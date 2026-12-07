@@ -1,0 +1,499 @@
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Autonomy;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    // docs/384 sliced lot page-in, stages P1 (freeze) and P3 (ETA pacing + household edge wait, option B). P4 (preload ring) is another
+    // lane: it calls SpiRequest / SpiCancel (docs/384 §12.2).
+    // Tunings (all default off, all need cloudedborn live):
+    //   kCloudedSlicedPageIn  P1: live page-ins go through one queue (earliest deadline first, one lot in flight). The native part runs
+    //                         in slices when ts3native has P2 (CloudedNative.PageInSlice, ic version >= 5, docs/384 §12), else in
+    //                         today's single call (logged once: "p2 missing"). From the page-in until its check finishes the lot is
+    //                         Loading: its new objects hidden (Model | Footprint, native flags only, never the saved script field),
+    //                         HpClouded answers yes (spawn gate shut, NPCs route around), NPC interactions on it are refused. One
+    //                         activation (flags back) right before CbFinish. Save / travel, CAS, Buy / Build: finished at once.
+    //   kCloudedPageInEta     P3: a queued interaction or a household route to a clouded lot queues it with a deadline from the ETA;
+    //                         a household Sim whose lot is still Loading waits (game running, budget 35 ms) at most 5 s, then keeps
+    //                         waiting only for the native part at 50 ms and goes on; the narrow household exception (Rodney 12-07).
+    //   kCloudedSliceBudgetMs test knob (0 = formula): fixed per-frame budget for deadline and preload slices.
+    // Household rule: refusals only for non-player Sims (IsPlayerSim: household, selected, unknown scope = player, never lifted by
+    // HouseholdToo because a refusal is a skip). Household Sims only wait; never refused, moved or teleported.
+    public static partial class Fixes
+    {
+        static bool SpiOn() { return Instantiator.kCloudedSlicedPageIn && ShortcutOn("cloudedborn") && CbLive(); }
+        static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta && SpiOn(); }
+
+        class SpiWant { public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why; }
+        class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs; public bool Preload, PausedLoad; public string Path; }
+
+        static readonly List<SpiWant> sSpiQueue = new List<SpiWant>();
+        static readonly Dictionary<ulong, SpiFrozen> sSpiLoading = new Dictionary<ulong, SpiFrozen>();
+        static readonly Dictionary<ulong, long> sSpiLoadedAt = new Dictionary<ulong, long>();
+        static readonly Dictionary<ulong, KeyValuePair<int, double>> sSpiDone = new Dictionary<ulong, KeyValuePair<int, double>>();
+        static readonly Dictionary<ulong, int> sSpiWaiters = new Dictionary<ulong, int>();   // lot -> wait state (1 edge, 2 ceiling)
+        static ulong sSpiFlight; static SpiWant sSpiFlightWant; static SpiFrozen sSpiFlightRec; static Dictionary<ulong, bool> sSpiPre;
+        static bool sSpiFallbackLogged;
+        static long sSpiPausedNextUs;   // paused single-call page-ins: next start (duty cycle, §13.2)
+        static ulong sSpiLast;   // harness hhvisit
+
+        static bool SpiP2() { int v = CloudedIc.Version(); if (v >= 5) return true; if (!sSpiFallbackLogged) { sSpiFallbackLogged = true; PatchCounters()[6028]++; DiagLine(CloudedSlicedCore.FallbackLine(v)); } return false; }
+        static bool SpiPipeline(ulong id) { return sSpiLoading.ContainsKey(id) || sSpiFlight == id || sSpiQueue.Exists(w => w.Id == id); }
+        static bool SpiLoading(ulong id) { return sSpiLoading.ContainsKey(id) || sSpiFlight == id; }   // HpClouded term
+
+        static void SpiReset()
+        {
+            sSpiQueue.Clear(); sSpiLoading.Clear(); sSpiLoadedAt.Clear(); sSpiDone.Clear(); sSpiWaiters.Clear();
+            sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
+        }
+
+        // ---- docs/384 §13.2 paused page-in (Rodney 12-07: load during a pause, show at unpause) ----
+        static bool SpiPaused() { return Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause; }
+        // a player pause: speed Pause with no speed lock. Build / Buy (LotManager.EnterBuildBuyMode), CAS (CASModeState), a pausing
+        // modal dialog (ModalDialog PauseSimulator) and the save menu (OptionsModel) lock it [verified, decompiled callers of
+        // LockGameSpeed]; live mode only, never travelling or saving
+        static bool SpiPlayerPaused()
+        {
+            return SpiPaused() && !Sims3.Gameplay.Gameflow.GameSpeedLocked && GameStates.IsLiveState && !GameStates.IsTravelling && !sCbSaving;
+        }
+
+        // CbRunChecks, a passed check of a Loading lot during any pause (not a save drain): the lot stays Loading (hidden, no footprint,
+        // NPCs refused, HpClouded yes) and its CbFinish waits for the first unpaused frame. true = parked
+        static bool SpiPark(CbCheck k)
+        {
+            SpiFrozen f;
+            if (sCbSaving || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;
+            k.Parked = true; f.PausedLoad = true;
+            PatchCounters()[6064]++;
+            DiagLine(CloudedSlicedCore.PausedLoadLine(k.Id, (CbNowUs() - f.StartUs) / 1000.0));
+            return true;
+        }
+
+        // CbStep, before the checks: the first unpaused frame hands every parked check back, household-needed first (a waiting
+        // household Sim, then the request class). CbRunChecks walks from the end and stops after 10 ms, so the reveals spread over
+        // frames; each lot still comes back whole in its own CbFinish (SpiActivate path=unpause).
+        static void SpiRevealAtUnpause()
+        {
+            if (SpiPaused()) return;
+            List<CbCheck> parked = sCbChecks.FindAll(c => c.Parked);
+            if (parked.Count == 0) return;
+            int[] keys = new int[parked.Count];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                SpiFrozen f; sSpiLoading.TryGetValue(parked[i].Id, out f);
+                keys[i] = CloudedSlicedCore.RevealKey(SpiWaitState(parked[i].Id) > 0, f == null ? CloudedSlicedCore.kPrioFill : f.Prio);
+            }
+            sCbChecks.RemoveAll(c => c.Parked);
+            foreach (int i in CloudedSlicedCore.RevealAppendOrder(keys)) { parked[i].Parked = false; sCbChecks.Add(parked[i]); }
+            PatchCounters()[6065] += parked.Count;
+            DiagLine(CloudedSlicedCore.RevealLine(parked.Count));
+        }
+
+        // queue a lot (no-op when it is not clouded or already ahead); a better priority / earlier deadline wins
+        static void SpiWantLot(ulong id, int prio, long deadlineUs, float dist, bool preload, string why)
+        {
+            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id)) return;
+            if (sSpiFlight == id) { if (prio < sSpiFlightWant.Prio) { sSpiFlightWant.Prio = prio; sSpiFlightWant.Preload = false; } sSpiFlightWant.DeadlineUs = Math.Min(sSpiFlightWant.DeadlineUs, deadlineUs); return; }
+            SpiWant w = sSpiQueue.Find(x => x.Id == id);
+            if (w == null) { w = new SpiWant(); w.Id = id; w.Prio = prio; w.DeadlineUs = deadlineUs; w.Dist = dist; w.Preload = preload; w.Why = why; sSpiQueue.Add(w); return; }
+            if (prio < w.Prio) { w.Prio = prio; w.Preload = preload; w.Why = why; }
+            w.DeadlineUs = Math.Min(w.DeadlineUs, deadlineUs); w.Dist = Math.Min(w.Dist, dist);
+        }
+
+        // ids in the lot's native vector now (the page-in hides only the ones it adds: Sims and kept spawns stay as they are)
+        static Dictionary<ulong, bool> SpiVector(ulong id)
+        {
+            Dictionary<ulong, bool> d = new Dictionary<ulong, bool>();
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < n; i++) d[CloudedIc.LotObject(Lo(id), Hi(id), i)] = true;
+            return d;
+        }
+
+        // P1 freeze: the page-in's new objects hidden with no footprint (native flags only), lot marked Loading
+        static void SpiFreeze(ulong id, Dictionary<ulong, bool> pre, SpiFrozen f)
+        {
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < n; i++)
+            {
+                ulong v = CloudedIc.LotObject(Lo(id), Hi(id), i);
+                if (v == 0 || (pre != null && pre.ContainsKey(v))) continue;
+                ObjectGuid g = new ObjectGuid(v);
+                try
+                {
+                    if (!Sims3.SimIFace.Objects.IsValid(g) || GameObject.GetObject<Sim>(g) != null) continue;   // never a Sim
+                    uint was = World.ObjectGetHiddenFlags(g);
+                    World.ObjectSetHiddenFlags(g, was | (uint)(HiddenFlags.Model | HiddenFlags.Footprint));
+                    f.Ids.Add(g); f.Flags.Add(was);
+                }
+                catch (Exception) { }
+            }
+            sSpiLoading[id] = f;
+        }
+
+        // activation: each object's flags back, unless something set them while frozen (its own OnStartup): that value stays
+        static int SpiRestore(SpiFrozen f)
+        {
+            int r = 0;
+            uint hide = (uint)(HiddenFlags.Model | HiddenFlags.Footprint);
+            for (int i = 0; i < f.Ids.Count; i++)
+            {
+                try
+                {
+                    ObjectGuid g = f.Ids[i];
+                    if (!Sims3.SimIFace.Objects.IsValid(g)) continue;
+                    if (World.ObjectGetHiddenFlags(g) == (f.Flags[i] | hide)) { World.ObjectSetHiddenFlags(g, f.Flags[i]); r++; }
+                }
+                catch (Exception) { }
+            }
+            return r;
+        }
+
+        // CbRunChecks, right before CbFinish (and every early end): the lot leaves Loading in one tick
+        static void SpiActivate(ulong id, string path)
+        {
+            SpiFrozen f;
+            if (!sSpiLoading.TryGetValue(id, out f)) return;
+            sSpiLoading.Remove(id);
+            CbCheck pk = sCbChecks.Find(c => c.Id == id && c.Parked);
+            if (pk != null) pk.Parked = false;   // §13.2: a flush, sync reader or wait cap ends the park; the check finishes as usual
+            if (f.PausedLoad && path == "check") path = "unpause";
+            int r = SpiRestore(f);
+            long now = CbNowUs();
+            sSpiLoadedAt[id] = now;
+            PatchCounters()[6023]++;
+            DiagLine(CloudedSlicedCore.ActivatedLine(id, f.Ticks, f.MaxTickMs, f.Ids.Count, r, (now - f.StartUs) / 1000.0, path));
+        }
+
+        // save, travel, a mode change, a sync reader: the native part now, every lot visible (its check goes on as before)
+        static void SpiFlushAll(string why)
+        {
+            if (sSpiFlight != 0) SpiSliceRest(why);
+            foreach (ulong id in new List<ulong>(sSpiLoading.Keys)) SpiActivate(id, why);
+        }
+
+        // native slice of the lot in flight; budgetUs < 0 = the rest now. On done: CbPageIn takes the rc (no second native call)
+        static bool SpiSlice(int budgetUs, string why)
+        {
+            ulong id = sSpiFlight;
+            long t0 = CbNowUs();
+            int rc;
+            sCdOwn++;
+            try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), budgetUs); }
+            finally { sCdOwn--; }
+            double ms = (CbNowUs() - t0) / 1000.0;
+            SpiFrozen f = sSpiFlightRec;
+            f.Ticks++; f.NativeMs += ms; if (ms > f.MaxTickMs) f.MaxTickMs = ms;
+            if (rc > 0) return false;
+            SpiFinishFlight(rc, why);
+            return true;
+        }
+
+        // the native part is done (rc <= 0): CbPageIn runs its post steps with this rc; why == null = sliced end (freeze until the
+        // check), else a flush (save, mode, sync reader): the lot stays visible
+        static void SpiFinishFlight(int rc, string why)
+        {
+            ulong id = sSpiFlight;
+            SpiFrozen f = sSpiFlightRec; SpiWant w = sSpiFlightWant; Dictionary<ulong, bool> pre = sSpiPre;
+            sSpiFlight = 0; sSpiFlightRec = null; sSpiFlightWant = null; sSpiPre = null;
+            sSpiDone[id] = new KeyValuePair<int, double>(rc, f.NativeMs);
+            if (!CbPageIn(id, w.Why) || !sCbChecks.Exists(c => c.Id == id)) return;
+            if (why == null) SpiFreeze(id, pre, f); else SpiLogUnfrozen(id, f, why);
+        }
+        // the rest of the native part at once (sync reader, save, mode, hard cap)
+        static void SpiSliceRest(string why)
+        {
+            if (sSpiFlight == 0) return;
+            int rc; sCdOwn++;
+            try { rc = CloudedIc.PageInSlice(Lo(sSpiFlight), Hi(sSpiFlight), -1); } finally { sCdOwn--; }
+            if (rc > 0) rc = -99;   // native broke the contract: the check reads it as a failed page-in (backoff), never a loop
+            SpiFinishFlight(rc, why);
+        }
+        static void SpiLogUnfrozen(ulong id, SpiFrozen f, string why)
+        {
+            sSpiLoadedAt[id] = CbNowUs(); PatchCounters()[6023]++;
+            DiagLine(CloudedSlicedCore.ActivatedLine(id, f.Ticks, f.MaxTickMs, 0, 0, (CbNowUs() - f.StartUs) / 1000.0, why));
+        }
+
+        // CbPageIn: a lot whose native part ran in slices hands its rc over (true = take it, no native call)
+        static bool SpiTakeDone(ulong id, out int rc, out double ms)
+        {
+            KeyValuePair<int, double> d;
+            if (sSpiDone.TryGetValue(id, out d)) { sSpiDone.Remove(id); rc = d.Key; ms = d.Value; return true; }
+            rc = 0; ms = 0; return false;
+        }
+
+        // CbPageIn from any other path (a sync reader: move-in, venue, real estate, save-complete): the slice in flight finishes first
+        static void SpiBeforeSync(ulong id)
+        {
+            if (sSpiFlight == 0 || sSpiDone.ContainsKey(id)) return;
+            if (sSpiFlight == id) { int rc; sCdOwn++; try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), -1); } finally { sCdOwn--; } if (rc > 0) rc = -99;
+                sSpiDone[id] = new KeyValuePair<int, double>(rc, sSpiFlightRec.NativeMs); sSpiFlight = 0; sSpiFlightRec = null; sSpiFlightWant = null; sSpiPre = null; return; }
+            SpiSliceRest("sync");
+        }
+
+        static double SpiWorkMs(ulong id) { return CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(id), Hi(id), 0)); }
+        static int SpiWaitState(ulong id) { int s; return sSpiWaiters.TryGetValue(id, out s) ? s : 0; }
+
+        // once a frame from CbStep (live; unpaused, or a player pause: §13.2): the lot in flight gets its slice, else the next lot
+        // starts. True = worked. paused: the idle-frame budget (25 ms a frame), no slack rule; a unit (never frozen) waits for unpause.
+        static bool SpiStep(double tickMs, bool paused)
+        {
+            if (!SpiOn()) return false;
+            if (sSpiFlight != 0)
+            {
+                SpiWant w = sSpiFlightWant;
+                double left = Math.Max(0, SpiWorkMs(w.Id) - sSpiFlightRec.NativeMs);
+                double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
+                    : CloudedSlicedCore.BudgetMs(left, (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, 33 - tickMs, SpiWaitState(w.Id), Instantiator.kCloudedSliceBudgetMs);
+                if (b <= 0) return false;
+                SpiSlice((int)(b * 1000), null);
+                return true;
+            }
+            if (paused && CbNowUs() < sSpiPausedNextUs) return false;
+            sSpiQueue.RemoveAll(x => CbIndex(x.Id) < 0 || LotManager.GetLot(x.Id) == null);
+            if (sSpiQueue.Count == 0) return false;
+            int[] pr = new int[sSpiQueue.Count]; long[] dl = new long[pr.Length]; float[] ds = new float[pr.Length];
+            for (int i = 0; i < pr.Length; i++) { SpiWant q = sSpiQueue[i]; pr[i] = CbBackedOff(q.Id) || (paused && HbUnitBorn(q.Id) > 0) ? int.MaxValue : q.Prio; dl[i] = q.DeadlineUs; ds[i] = q.Dist; }
+            int k = CloudedSlicedCore.Pick(pr, dl, ds);
+            if (k < 0 || pr[k] == int.MaxValue) return false;
+            SpiWant n = sSpiQueue[k];
+            if (!paused && n.Preload && 33 - tickMs <= 0 && Instantiator.kCloudedSliceBudgetMs <= 0) return false;   // preload only from a light tick's slack
+            sSpiQueue.RemoveAt(k);
+            return SpiStart(n, tickMs, paused);
+        }
+
+        static bool SpiStart(SpiWant w, double tickMs, bool paused)
+        {
+            ulong id = w.Id;
+            if (HbUnitBorn(id) > 0) { CbPageIn(id, w.Why); return true; }   // docs/370 §44 units page in whole (port lot first): not sliced
+            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { sSpiQueue.Add(w); return false; }
+            SpiFrozen f = new SpiFrozen(); f.Id = id; f.StartUs = CbNowUs(); f.Preload = w.Preload; f.Prio = w.Prio;
+            Dictionary<ulong, bool> pre = SpiVector(id);
+            if (w.Prio == CloudedSlicedCore.kPrioRing) { PatchCounters()[6027]++; DiagLine(CloudedSlicedCore.PreloadLine(id, w.Dist)); }
+            if (SpiP2())
+            {
+                f.Path = "sliced";
+                if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
+                RcBeforePageIn(id);
+                sSpiFlight = id; sSpiFlightWant = w; sSpiFlightRec = f; sSpiPre = pre;
+                double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
+                    : CloudedSlicedCore.BudgetMs(SpiWorkMs(id), (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, Math.Max(2, 33 - tickMs), SpiWaitState(id), Instantiator.kCloudedSliceBudgetMs);
+                SpiSlice((int)(b * 1000), null);
+                return true;
+            }
+            f.Path = "single";
+            long t0 = CbNowUs();
+            bool inNow = CbPageIn(id, w.Why);
+            double ms = (CbNowUs() - t0) / 1000.0;
+            f.Ticks = 1; f.MaxTickMs = ms; f.NativeMs = ms;
+            // shortcut: without P2 a paused page-in is one uncapped call; the next waits 3x its time (UI keeps >= 75 % of the frames). P2 caps it.
+            if (paused) sSpiPausedNextUs = CbNowUs() + (long)(ms * 3000);
+            if (inNow && sCbChecks.Exists(c => c.Id == id)) SpiFreeze(id, pre, f);
+            return true;
+        }
+
+        // CbStep, every frame before the live block: modes that read the whole lot finish it first (docs/384 §6)
+        static void SpiModeGate()
+        {
+            if (sSpiFlight == 0 && sSpiLoading.Count == 0) return;
+            if (!SpiOn() || !GameStates.IsLiveState || GameStates.IsTravelling) SpiFlushAll("mode");
+        }
+
+        // re-cloud (RcOut): never a lot in the sliced pipeline (P4 adds its ring and dwell refusals here)
+        static string SpiRecloudRefusal(ulong id) { return SpiOn() && SpiPipeline(id) ? "sliced-loading" : null; }
+
+        // ---- docs/384 §12.2: the page-in request interface (P3 hooks and the P4 ring call these; sim thread only) ----
+        // request: queue a clouded lot (no-op if not clouded or already Loading); prio CloudedSlicedCore.kPrio*, etaMs < 0 = no deadline
+        // (preload: budget from slack only); a better prio / earlier deadline replaces the queued one. cancel: drop a lot still queued
+        // (never one in flight or Loading: those finish). SpiState: 0 none, 1 queued, 2 in flight, 3 Loading (frozen), 4 Loaded.
+        public static void SpiRequest(ulong id, int prio, double etaMs, float distM, string why)
+        {
+            if (!SpiOn()) return;
+            SpiWantLot(id, prio, etaMs < 0 ? long.MaxValue : CbNowUs() + (long)(etaMs * 1000), distM, etaMs < 0, why);
+        }
+        public static bool SpiCancel(ulong id) { return sSpiQueue.RemoveAll(w => w.Id == id) > 0; }
+        public static int SpiState(ulong id)
+        {
+            if (sSpiLoading.ContainsKey(id)) return 3;
+            if (sSpiFlight == id) return 2;
+            if (sSpiQueue.Exists(w => w.Id == id)) return 1;
+            return sSpiLoadedAt.ContainsKey(id) ? 4 : 0;
+        }
+        public static long SpiLoadedAtUs(ulong id) { long t; return sSpiLoadedAt.TryGetValue(id, out t) ? t : -1; }
+
+        // ---- P3: ETA + edge wait ----
+        static double SpiEtaMs(float distM)
+        {
+            int sp = 1;
+            try { Sims3.SimIFace.Gameflow.GameSpeed g = Sims3.Gameplay.Gameflow.CurrentGameSpeed; sp = g == Sims3.SimIFace.Gameflow.GameSpeed.Double ? 2 : g == Sims3.SimIFace.Gameflow.GameSpeed.Triple ? 3 : g == Sims3.SimIFace.Gameflow.GameSpeed.Skip ? 4 : 1; } catch (Exception) { }
+            return CloudedSlicedCore.EtaMs(distM, sp);
+        }
+
+        // VnQueue.InsertHook: true = refuse (an NPC onto a Loading lot). A household / selected / unknown Sim queues the lot with its ETA.
+        static bool SpiQueueHook(InteractionInstance entry, Lot lot)
+        {
+            if (lot == null || !SpiOn()) return false;
+            ulong id = lot.LotId;
+            Sim a = entry.InstanceActor as Sim;
+            if (!IsPlayerSim(a)) { if (SpiLoading(id)) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(id, "queue")); return true; } return false; }
+            if (SpiEtaOn() && CbIndex(id) >= 0)
+            {
+                float d = a == null ? 0 : CldDist(a.Position, lot);
+                SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs() + (long)(SpiEtaMs(d) * 1000), d, false, "queue " + entry.GetType().Name);
+            }
+            return false;
+        }
+        // true = the lot is the sliced path's now (VnDest's sync page-in is skipped)
+        static bool SpiOwnsDest(Lot lot) { return lot != null && SpiEtaOn() && SpiPipeline(lot.LotId); }
+
+        // VnInst.RunHook: false = refuse (an NPC on a Loading lot); a household Sim waits for the lot (edge wait)
+        static bool SpiRunHook(InteractionInstance ii, Lot lot)
+        {
+            if (lot == null || !SpiOn() || !SpiPipeline(lot.LotId)) return true;
+            Sim a = ii.InstanceActor as Sim;
+            if (!IsPlayerSim(a)) { if (SpiLoading(lot.LotId)) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(lot.LotId, "run")); return false; } return true; }
+            if (SpiEtaOn()) SpiWaitLoaded(a, lot.LotId, "run", -1);
+            return true;
+        }
+
+        // BuRouteHook.RouteHook (a successful plan, before the walk): a household Sim's route that ends on a clouded / loading lot
+        // queues it with its ETA and waits only while the work left is longer than the trip (at most 5 s)
+        static void SpiRouteHook(Sim s, Route r)
+        {
+            if (!Instantiator.kCloudedPageInEta || s == null || r == null || !SpiEtaOn() || !IsPlayerSim(s)) return;
+            try
+            {
+                Lot lot = LotManager.GetLotAtPoint(r.GetDestPoint());
+                if (lot == null) return;
+                ulong id = lot.LotId;
+                if (CbIndex(id) < 0 && !SpiLoading(id)) return;
+                float dist = Math.Max(0f, r.GetDistanceRemaining());
+                double eta = SpiEtaMs(dist);
+                SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs() + (long)(eta * 1000), dist, false, "route");
+                // at the edge (under 1 s away): wait until Loaded (hidden objects have no footprint yet); farther: only while work > trip
+                SpiWaitLoaded(s, id, eta < CloudedSlicedCore.kDeadlineMarginMs ? "edge" : "route", eta < CloudedSlicedCore.kDeadlineMarginMs ? -1 : eta);
+            }
+            catch (Exception) { }
+        }
+
+        // the edge wait (option B, Rodney 12-07). etaMs < 0: until the lot is Loaded; else while the work left is longer than the trip.
+        // Past 5 s: only until the native part is in (budget 50 ms), then the lot is made visible and the Sim goes on (never stranded).
+        // 30 s: the rest at once. Time counts only unpaused frames. Never refuses, moves or cancels the Sim.
+        static void SpiWaitLoaded(Sim s, ulong id, string why, double etaMs)
+        {
+            if (!SpiPipeline(id)) return;
+            double waited = 0; long last = CbNowUs();
+            int prev; sSpiWaiters.TryGetValue(id, out prev);
+            bool ceilingLogged = false;
+            try
+            {
+                while (SpiPipeline(id))
+                {
+                    if (s.HasExitReason(ExitReason.Canceled) || s.HasExitReason(ExitReason.CanceledByScript)) break;
+                    if (etaMs >= 0)
+                    {
+                        double left = CloudedSlicedCore.LeftRealMs(sSpiLoading.ContainsKey(id) ? 0 : Math.Max(0, SpiWorkMs(id) - (sSpiFlight == id ? sSpiFlightRec.NativeMs : 0)), CloudedSlicedCore.kEdgeMs, 25);
+                        if (!CloudedSlicedCore.RouteWaitMore(left, etaMs, waited)) break;
+                    }
+                    int st = CloudedSlicedCore.WaitState(waited);
+                    sSpiWaiters[id] = st;
+                    SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs(), 0, false, "hh " + why);
+                    if (st >= 2 && !ceilingLogged) { ceilingLogged = true; PatchCounters()[6026]++; DiagLine(CloudedSlicedCore.CeilingLine(id, Math.Max(0, SpiWorkMs(id) - (sSpiFlight == id ? sSpiFlightRec.NativeMs : 0)))); }
+                    if (st >= 2 && sSpiFlight != id && !sSpiQueue.Exists(w => w.Id == id)) { SpiActivate(id, "ceiling"); break; }   // native part in: visible, go on
+                    if (st == 3) { SpiBeforeSync(id); SpiActivate(id, "hard-cap"); break; }
+                    Simulator.Sleep(0);
+                    long now = CbNowUs();
+                    if (Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause) waited += Math.Min(100.0, (now - last) / 1000.0);
+                    last = now;
+                }
+            }
+            finally { if (prev > 0) sSpiWaiters[id] = prev; else sSpiWaiters.Remove(id); }
+            if (waited > 0) { PatchCounters()[6025]++; DiagLine(CloudedSlicedCore.WaitLine(id, waited, why)); }
+        }
+
+        // harness (reflect_call Ts3Fixes.Fixes.SlicedPageInCheck): "status" one line of the state, "want:<hex>" queues a lot as a
+        // household destination now
+        public static string SlicedPageInCheck(string op)
+        {
+            if (!SpiOn()) return "sliced-pagein: off";
+            if (op != null && op.StartsWith("want:"))
+            {
+                ulong id; if (!ulong.TryParse(op.Substring(5).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out id)) return "sliced-pagein: REFUSED bad id";
+                if (CbIndex(id) < 0) return "sliced-pagein: REFUSED lot 0x" + id.ToString("X16") + " not clouded";
+                SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs(), 0, false, "harness");
+                return "sliced-pagein: want lot=0x" + id.ToString("X16");
+            }
+            // hhvisit / hhvisit2: the selected Sim gets EA's VisitCommunityLot to the biggest (second biggest) clouded community lot:
+            // the queue insert queues it with its ETA (P3), the run waits for it. "last" = that lot's state (4 = activated).
+            if (op == "hhvisit" || op == "hhvisit2")
+            {
+                Sim who = PlumbBob.SelectedActor;
+                if (who == null) return "sliced-pagein: hhvisit no selected sim";
+                Lot best = null, second = null; uint bn = 0, sn = 0;
+                for (int i = 0; i < CloudedIc.Count(); i++)
+                {
+                    ulong id = CloudedIc.Id(i); Lot l = LotManager.GetLot(id);
+                    if (l == null || !l.IsCommunityLot || l == who.LotCurrent || SpiPipeline(id)) continue;
+                    uint n = CloudedIc.Expect(Lo(id), Hi(id), 0);
+                    if (n > bn) { second = best; sn = bn; best = l; bn = n; } else if (n > sn) { second = l; sn = n; }
+                }
+                Lot lot = op == "hhvisit" ? best : second;
+                if (lot == null) return "sliced-pagein: hhvisit no clouded venue";
+                sSpiLast = lot.LotId;
+                InteractionInstance ii = VisitCommunityLot.Singleton.CreateInstance(lot, who, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+                bool queued = who.InteractionQueue.Add(ii);
+                string hv = "sliced-pagein: hhvisit lot=0x" + lot.LotId.ToString("X16") + " objects=" + (op == "hhvisit" ? bn : sn) + " dist=" + CldDist(who.Position, lot).ToString("F0") + " queued=" + queued + " state=" + SpiState(lot.LotId);
+                DiagLine(hv);
+                return hv;
+            }
+            // §13.2 pausewant: in a player pause, the biggest clouded community lot is requested (camera class, deadline now); "hidden":
+            // that lot's state, park and how many of its frozen objects still carry Model | Footprint (all = still hidden)
+            if (op == "pausewant")
+            {
+                if (!SpiPlayerPaused()) return "sliced-pagein: pausewant REFUSED not a player pause";
+                ulong best = 0; uint bn = 0;
+                for (int i = 0; i < CloudedIc.Count(); i++)
+                {
+                    ulong id = CloudedIc.Id(i); Lot l = LotManager.GetLot(id);
+                    if (l == null || !l.IsCommunityLot || SpiPipeline(id) || CbBackedOff(id) || HbUnitBorn(id) > 0) continue;
+                    uint n = CloudedIc.Expect(Lo(id), Hi(id), 0);
+                    if (n > bn) { bn = n; best = id; }
+                }
+                if (best == 0) return "sliced-pagein: pausewant no clouded venue";
+                sSpiLast = best;
+                SpiWantLot(best, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "harness pause");
+                string pw = "sliced-pagein: pausewant lot=0x" + best.ToString("X16") + " objects=" + bn + " state=" + SpiState(best);
+                DiagLine(pw);
+                return pw;
+            }
+            if (op == "hidden")
+            {
+                SpiFrozen f; int still = 0, n = 0;
+                uint hide = (uint)(HiddenFlags.Model | HiddenFlags.Footprint);
+                if (sSpiLoading.TryGetValue(sSpiLast, out f))
+                    foreach (ObjectGuid g in f.Ids) { try { if (!Sims3.SimIFace.Objects.IsValid(g)) continue; n++; if ((World.ObjectGetHiddenFlags(g) & hide) == hide) still++; } catch (Exception) { } }
+                CbCheck k = sCbChecks.Find(x => x.Id == sSpiLast);
+                string hl = "sliced-pagein: hidden lot=0x" + sSpiLast.ToString("X16") + " state=" + SpiState(sSpiLast) + " parked=" + (k != null && k.Parked ? 1 : 0)
+                    + " objects=" + n + " still-hidden=" + still + " paused=" + (SpiPlayerPaused() ? 1 : 0);
+                DiagLine(hl);
+                return hl;
+            }
+            if (op == "last") return "sliced-pagein: last lot=0x" + sSpiLast.ToString("X16") + " state=" + SpiState(sSpiLast);
+            // freeze / thaw: page-in checks stop (the lot stays Loading) so the edge wait reaches its 5 s cap; thaw lets them run
+            if (op == "freeze") { sCbFreezeChecks = true; return "sliced-pagein: checks frozen"; }
+            if (op == "thaw") { sCbFreezeChecks = false; return "sliced-pagein: checks thawed"; }
+            int[] c = PatchCounters();
+            string r = "sliced-pagein: status p2=" + (CloudedIc.Version() >= 5 ? 1 : 0) + " queue=" + sSpiQueue.Count + " flight=" + (sSpiFlight != 0 ? 1 : 0) + " loading=" + sSpiLoading.Count
+                + " activated=" + c[6023] + " npc-refused=" + c[6024] + " hh-wait=" + c[6025] + " hh-ceiling=" + c[6026] + " preload=" + c[6027]
+                + " paused-load=" + c[6064] + " revealed=" + c[6065] + " parked=" + sCbChecks.FindAll(x => x.Parked).Count;
+            DiagLine(r);
+            return r;
+        }
+    }
+}

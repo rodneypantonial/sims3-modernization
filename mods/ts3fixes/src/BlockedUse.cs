@@ -402,6 +402,7 @@ namespace Ts3Fixes
                     // here, not in a helper that runs the body: a helper frame under every walk hit the 63-frame interpreter
                     // limit (docs/130 §11, v0.3.3 gate 2026-12-03).
                     AlwBefore(OwnerSim, r);
+                    SpiRouteHook(OwnerSim, r);   // docs/384 P3: household route to a clouded / loading lot (kCloudedPageInEta, default off)
                     if (RouteOrig(r)) return true;
                     s = RouteEnded(r);
                 }
