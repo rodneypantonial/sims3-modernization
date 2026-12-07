@@ -316,7 +316,7 @@ Until GC-9 is built, the GC-2 build pins every TIMED object whose alarm is not o
 | GC-3 | M3 lot-local world-event list + M4 statics over every assembly | GC-2 | Sonnet | 30 min | built 12-05 with GC-2: M3 list trimmed (I-670-12: ObjectLotUpdate, LotBounds, LotType pin), M4 static refs over every loaded assembly (re-cloud only) |
 | GC-4 | dropped (M2): readers get not-there | - | - | - | - |
 | GC-5 | dropped (M1): replaced by GC-9 | - | - | - | - |
-| GC-6 | M6 offline behaviour scan for S3SA into `clouded-world-scan.ts` | - | Sonnet | 45 min | open |
+| GC-6 | M6 offline behaviour scan for S3SA into `clouded-world-scan.ts` | - | Sonnet | 45 min | built 12-07 (`feature/clouded-l4-1207`: `tools/clouded-asm-behaviour.ts` + `clouded-world-scan.ts --behaviour`; selftests only, not run on the store packages; text match, buckets [inferred]) |
 | GC-7 | M5 generic re-cloud capture | re-cloud lane | Opus | 3-4 h (design doc first) | open |
 | GC-8 | queue: store census with the switch on (11 worlds) + heavy-CC lot | GC-2..GC-3 | Sonnet | 30 min; 11 runs x 25-40 min | short correctness queue written 12-05 |
 | GC-9 | alarm end or park: §11.2 rules 2-5 per alarm at mark and page-out, generic once-on-return catch-up (random-equal) | GC-2, catch-up | Opus | RE 45 min + 2-3 h | built 12-05 (`gaps/lane-d-alarms-1205`, §11.6; queue `lane-d-alarms-1205`, not run) |
