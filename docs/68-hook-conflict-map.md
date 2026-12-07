@@ -640,3 +640,6 @@ Id reserve (docs/370 §65.10, `[Clouded] ReserveIds`, default 0, needs Born=1): 
 original targets. No Apex row.
 Born script state (docs/370 §64.5, `[Clouded] KeepScriptState=1`, default 0): rewrites the `call rel32` at `0x009503F3` (ScriptComponent_LoadFromStream
 queue push, target `0x0094FCE0`) to a recorder that tail-calls the original. No Apex row.
+Page-in cost timers (docs/384 §7.1, `[Clouded] PageInCost=1`, default 0, needs Born=1): no code patch. For one page-in the script
+context (vtable `0x01043F8C`) points at a private copy of its vtable whose slots +8 (`0x00950240`) and +0xC (`0x0094FB60`) are
+timed thunks that call EA's functions; EA's vtable is restored before the context is destroyed and never written. No Apex row.
