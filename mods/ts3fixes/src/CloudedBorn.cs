@@ -1090,7 +1090,8 @@ namespace Ts3Fixes
                 // later, after the destroyed world-builder data objects left the lot
                 // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
                 if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } continue; }   // §92: EA's own world start ran on a pre-start lot
-                if (lot != null) k.WbdLeft = lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length + CbStillOnLot(lot, k.Dropped);
+                // §141: a re-cloud row keeps its data objects (no world-builder step), so only its dropped twins are waited for
+                if (lot != null) k.WbdLeft = (CloudedCore.WbdReplayDue(k.Flags) ? lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length : 0) + CbStillOnLot(lot, k.Dropped);
 
                 // docs/370 §93: a data object that settled on the lot after its replay never leaves; at the ceiling it goes (once:
                 // a destroyed one is not counted again), then the check waits one more cap for it to leave the lot

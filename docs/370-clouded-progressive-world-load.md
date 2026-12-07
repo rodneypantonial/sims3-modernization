@@ -5859,3 +5859,36 @@ WorldBuilderData+WorldBuilderDataObject` (the lot's live data object, streamed a
 world-builder replay, `replay ... old-instance=1`) and `extra fx:0F5AC523 owner=JunkPileSmall` with `nulled JunkPile.mFullVFX`
 (`JunkPile.OnStartup` -> `UpdateVisualState` makes the effect unconditionally; the page's token then nulls the field). The job forbids
 `recloud in ... census=differs`, so its rerun still FAILs there until those two are fixed.
+
+## 141. Junkyard re-cloud page-in: the world-builder step destroyed the page's data object (2026-12-07, our bug, fixed, not run)
+
+**Evidence.** `spawngate-repro-sv-1207` on clouded-1207m and clouded-1207r1, junkyard `0x6C11001C94514660`: `cloudedborn: replay
+lot=0x6C11001C94514660 wbd-adopted=0 old-instance=1 replaced=0 others=3`, then `recloud in ... census=differs ... pose-was
+[...WorldBuilderData+WorldBuilderDataObject@1461.48,85.13,1236.57...]` and `objdiff kind=missing class=...WorldBuilderDataObject`.
+
+**Cause [verified, code].** The re-cloud page-in queues the born check, and its replay (`CbWorldStartReplay`) ran every step on a
+re-cloud row (`kFlagPaged`), the world-builder one included. That step is EA's world start: `StartupBegin` (`DestroyIfEmpty`, the
+more-than-one destroy, `ReplaceWithCorrectInstanceIfNecessary`), the readers, then `StartupComplete`'s destroy of every data object
+on the lot. A re-cloud page holds the lot as it was live: the junkyard's data object was live (vanilla keeps one that streams in
+after `StartupComplete`), so the page brought it back and the step destroyed it. `old-instance=1` is that destroy seen early
+[inferred]: the paged object has no world-builder data (`WorldBuilderData` is not persisted), `DestroyIfEmpty` destroys it, and the
+next loop reads it off the lot with the old product key. Had the step skipped it, the §41.9 sweep would still have taken it (a data
+object first seen between a page-in and its replay), and the check would have waited `kWbdMaxPasses` for it to leave.
+
+**Fix.** `CloudedCore.WbdReplayDue(rowFlags)`: the world-builder step runs on born rows only. A re-cloud row runs
+`CbWbdKeepPaged`: its data objects (on the lot, or off any lot and standing on it) move from the sweep's "ours" to "foreign", logged
+`cloudedborn: replay lot=0x... wbd re-cloud page kept=N`; its check waits only for dropped twins (`WbdLeft` without data objects).
+Readers skipped on a re-cloud row are restored by the page itself (their fields are in it). Born rows unchanged; no Sim touched.
+Selftest: `CloudedCensusTest` "world-builder step: born rows only".
+
+**Expect.** The junkyard `recloud in` line loses `missing [...WorldBuilderDataObject]` and `pose-was/pose-now` for it; the `kind=missing
+class=...WorldBuilderDataObject` objdiff row is gone.
+
+**Still open (not this fix).** `extra fx:0F5AC523 owner=JunkPileSmall` (FNV-1 of `ep2JunkPileTwinkleSmall`, the full-pile twinkle) with
+`nulled JunkPile.mFullVFX x1`, `grew +1 <no script>`. `JunkPile.UpdateVisualState` makes the effect only when the pile is not empty
+(not unconditionally, correcting §140). The page-out census had no line for the live effect (an EA-loaded lot does not list its
+startup effects, §117), so after the page-in one slotted twinkle is extra while the field that should own it reads null: a leaked
+effect that `DestroyVisualFX` can no longer stop when the pile empties. Which call nulls the field after `OnStartup` made the effect
+is not proven from the logs (§121's evidence says the page's VisualEffect is set before `OnStartup`, which would leave the field
+set). Next: one diag line per nulled VisualEffect field at `RcFinish` (owner state, e.g. `IsEmpty`, and the field's value before
+and after `OnStartup`), then the exact fix. Until then the junkyard line still reads `census=differs` on the fx.

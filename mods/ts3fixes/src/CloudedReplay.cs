@@ -204,7 +204,7 @@ namespace Ts3Fixes
             });
             CbReplayStep(id, "world builder data", ref fail, delegate
             {
-                CbWorldBuilderReplay(lot, (flags & CloudedCore.kFlagWbData) != 0);
+                if (CloudedCore.WbdReplayDue(flags)) CbWorldBuilderReplay(lot, (flags & CloudedCore.kFlagWbData) != 0); else CbWbdKeepPaged(lot);
             });
             // docs/370 §47 B2: tomb opacity cleanup + fog, keystone panels, treasure dedupe
             CbReplayStep(id, "tomb", ref fail, delegate
@@ -647,6 +647,21 @@ namespace Ts3Fixes
             // StartupComplete destroys every data object (with or without data); the mark never saw them
             foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !o.HasBeenDestroyed && (o.LotCurrent == lot || mine.Contains(o))) o.Destroy();
+        }
+
+        // docs/370 §141: a re-cloud page row's data objects are the ones the lot had live (vanilla keeps a data object streamed after
+        // StartupComplete; junkyard 0x6C11001C94514660 census=differs missing WorldBuilderDataObject, replay old-instance=1 = destroyed by
+        // DestroyIfEmpty). They stay, and the §41.9 sweep (data objects first seen between a page-in and its replay) leaves them.
+        static void CbWbdKeepPaged(Lot lot)
+        {
+            int kept = 0;
+            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) continue;
+                if (o.LotCurrent != lot && !((o.LotCurrent == null || o.LotCurrent.IsWorldLot) && LotManager.GetLotAtPoint(o.Position) == lot)) continue;
+                sCbWbdOurs.Remove(o.ObjectId); sCbWbdForeign[o.ObjectId] = true; kept++;
+            }
+            if (kept > 0) DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " wbd re-cloud page kept=" + kept);
         }
 
         // EA's three data-keyed readers in EA's order, each restricted to keys whose object is on this lot. Each key's loader is EA's
