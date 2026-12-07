@@ -646,3 +646,10 @@ EA's rollback at `0x00C6F9C4` stays) and `0x00C7122A` (loader tail placeholder b
 a thunk logs eax = object, then jumps to the target, so the rtsites / verify entry detours of `0x00939420` still run). Chains the
 lot vtable +0x24 slot `0x0106528C` after [Clouded] Born (accepts `0x00C70320` or the born thunk, else no chain). No other module
 names `0x00C6F9B4` / `0x00C7122A`; Apex (apex-sync 2026-12-06) and S3SS sources name none of the three. No Apex row.
+Version 2 (docs/370 §116, same switch): a 7-byte inline jmp at `0x0094F08B` inside the script pending-list drain `0x0094EF80`
+(`or eax,edx; je 0x0094F0CB; mov eax,[esi+0xC]`, bytes checked, replayed by the thunk, back to `0x0094F092` / `0x0094F0CB`), and
+17 more `call 0x00939420` sites rewritten one by one (a site that is not that call any more is skipped and named): `0x00571AB4`,
+`0x005816F2`, `0x0084CEA4`, `0x00939544`, `0x00B397B5`, `0x00C63EAC`, `0x00C63F4D`, `0x00C701FB`, `0x00CDBDAC`, `0x00D27FA3`,
+`0x00D4C7E1`, `0x00D6810C`, `0x00D683B7`, `0x00D686A0`, `0x00D70BAE`, `0x00D7BC70`, `0x00ECBE99`; the thunk logs a watched id
+and jumps to `0x00939420`, so the entry detours stay. The stack scan treats `0x00F90000` as the end of TS3W code. No other module
+of ours, no Apex row (apex-hooks.csv) and no S3SS source names these addresses.

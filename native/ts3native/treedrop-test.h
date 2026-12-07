@@ -43,6 +43,18 @@ static __declspec(naked) bool __cdecl TdtCallWrite(DWORD /*lot*/, DWORD /*svc*/,
 }
 struct TdtObj { DWORD vt, pad1; DWORD lo, hi; DWORD pad[6]; DWORD flags; };  // id +8/+0xC, flags +0x28
 static void TdtSetObj(TdtObj& o, ClU64 id) { memset(&o, 0, sizeof o), o.vt = 0x01234567, o.lo = (DWORD)id, o.hi = (DWORD)(id >> 32), o.flags = 0x400000; }
+// version 2: a DestroyById call through TdDestroyThunk (ecx = service), and FindById as 0x939560 (ret 8)
+static DWORD g_tdtFound;
+static DWORD __fastcall TdtFakeFind(DWORD, void*, DWORD, DWORD) { return g_tdtFound; }
+static __declspec(naked) void __cdecl TdtCallDestroy(DWORD /*svc*/, DWORD /*lo*/, DWORD /*hi*/) {
+    __asm {
+        mov ecx, [esp + 4]
+        push dword ptr [esp + 12]
+        push dword ptr [esp + 12]
+        call TdDestroyThunk
+        ret
+    }
+}
 
 static void TestTreeDropDiag() {
     static_assert(sizeof(TdtObj) == 0x2C, "fake object: flags at +0x28");
@@ -123,8 +135,31 @@ static void TestTreeDropDiag() {
     assert(k.passes == k0.passes + 1);
     g_tdWriteFn = w0;
     g_tdDestroy = d0, g_tdLotN = n0, g_tdLot[0] = l0, g_tdMaxLines = max0, g_tdLines = lines0, k = k0;
+    // 6b. version 2: bind line, bind counters (watched ids always, other ids only on a fail), destroy line through the thunk
+    TdFmtBind(line, sizeof line, 4, 0x2859003729D21E80ull, 812, -1, false, true);
+    assert(strcmp(line, "treedrop: bind #4 id=0x2859003729D21E80 index=812 stack=-1 result=fail watched=1") == 0);
+    const Ts3nTreeDrop k2 = k;
+    DWORD entry[4] = {0x29D21E80, 0x28590037, 812, (DWORD)-1};
+    g_tdLines = 0, g_tdMaxLines = 64;
+    TdOnBind((DWORD)(uintptr_t)entry, 0, 0);  // watched, failed
+    TdOnBind((DWORD)(uintptr_t)entry, 5, 0);  // watched, bound
+    entry[0] = 7;
+    TdOnBind((DWORD)(uintptr_t)entry, 5, 0);  // other id, bound: counted only
+    TdOnBind((DWORD)(uintptr_t)entry, 0, 0);  // other id, failed: a capped line
+    assert(k.bindFails == k2.bindFails + 2 && k.binds == k2.binds + 2 && k.watchedEvents == k2.watchedEvents + 2 && g_tdLines == 1);
+    DWORD fakeStack[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+    DWORD cs[6];
+    assert(TdCallers(fakeStack, cs, 6) == 0);  // no code addresses on a data stack
+    const DWORD ea0 = g_tdDestroyEa, f0 = g_tdFind;
+    g_tdDestroyEa = (DWORD)(uintptr_t)TdtFakeDestroy, g_tdFind = (DWORD)(uintptr_t)TdtFakeFind, g_tdtFound = (DWORD)(uintptr_t)&objs[0];
+    TdtCallDestroy(0x1234, 0x2A34AA10, 0x28590037);  // watched: logged, then reaches EA's destroy with both id halves
+    assert(g_tdtLo == 0x2A34AA10 && g_tdtHi == 0x28590037 && k.watchedEvents == k2.watchedEvents + 3);
+    TdtCallDestroy(0x1234, 9, 0);  // not watched: passes through, not counted
+    assert(g_tdtLo == 9 && g_tdtHi == 0 && k.watchedEvents == k2.watchedEvents + 3);
+    g_tdDestroyEa = ea0, g_tdFind = f0, k = k0, g_tdLines = lines0, g_tdMaxLines = max0;
     // 7. the sites are EA 1.67's (PatchCalls checks the E8 targets again at load)
-    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 1);
+    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 2);
+    assert(TD_BIND_SITE == 0x0094F08B && TD_BIND_BACK == TD_BIND_SITE + 7 && TD_BIND_FAIL == 0x0094F0CB && sizeof kTdDestroySites / 4 == 17);
 }
 #else
 static void TestTreeDropDiag() {}

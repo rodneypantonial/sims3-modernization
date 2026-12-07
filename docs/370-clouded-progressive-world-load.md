@@ -5450,3 +5450,59 @@ OL rerun1 (`clouded-ol-rerun1-1207`, 60782e8c5) passed the round trip 28/28, but
 **Not done (follow-up):** a native stub registration (icalls that return 0/-1 while clouding is off) needs a Mono-up hook that runs with Born=0 (today registration rides `ClThunk`), and registering stubs before the live set could leave already-JITted callers bound to the stub. Not small and safe; the managed guard plus its selftest cover it.
 
 **Test:** arm A (Born=0) of `clouded-bp-treewatch-1207` repinned to `ts3fixes.package.bp-tree-watch-1207b` (this fix merged) must run without the crash. Not run here.
+
+## 116. Who drops the two Bridgeport trees: script bind at load, and every native destroy (2026-12-07, built, not run; ledger §694)
+
+Input: §112.1 (arms A, B and C lose both trees; arm C runs without ts3native and ts3fixes; 0 `treewatch destroy` lines; the A780
+compare at the load slot is equal, so the native record is read back). Static pass over the load path between the load slot and
+world start, per candidate:
+
+- **Script bind fails [verified path, inferred for the trees]:** after the lot loader, the script pending-list drain `0x94EF80`
+  (callers `0x94F3BF`, `0x94FBB4`) calls the host vtable `0x108B690` slot `+0xEC` (`0xD7EC50`) per queued (id, index, stack
+  index) at `0x94F089`. `0xD7EC50` invokes managed `LoadSaveManager.BindLoadedObject` (method handle host `+0x1624`, looked up at
+  `0xD7E791` from the string at `0x108BDCC`; invoke at `0xD7EDBC`), which returns false when `mObjectGroupReader[index]` is null
+  (ScriptCore/LoadSaveManager.cs:251-256). Then `0xD7EC50` calls `Simulator.DerefObj` (handle `+0x163C`) and returns 0, and the
+  drain sets the placeholder bit `obj+0x28 |= 0x400000` at `0x94F0CB`. No `GameObject.Destroy` runs (there is no script object), so
+  this path leaves no managed trace. The reader slot is null when `PersistReader` could not make the object: unresolved class or
+  a throwing constructor, both swallowed (ScriptCore/PersistReader.cs:395-415). The bit is tested only at `0xC7120D` (lot loader
+  tail, before the drain) [verified: byte scan of `.text`], so what removes a bind-failed object later is not named statically.
+- **Unknown or missing script class [verified: no]:** `TreePlumbPurple` and `TreeBamboo` are base-game classes
+  (Sims3GameplayObjects, namespace `Sims3.Gameplay.Objects.Flora.Mimics`, TreePlumbPurple.cs:6, TreeBamboo.cs:6) on `Flora`
+  (Flora.cs:6: `GameObject, IFlora`, no members), with no `OnStartup`, `Destroy` or load override. They resolve in every install.
+- **World-builder ids recreated or deduplicated [verified: no such path]:** a save load restores saved ids (`ReserveId 0x9399F0`,
+  docs/344 §4) and drops only a record whose id is already live (§107 (a)); nothing re-reads the `.world` file for 0x2859 ids. The
+  compare at the load slot (§110) shows both ids read back, so no dedupe ran there.
+- **`LotManager.CleanupObjectsNotOnLot` [verified]:** no EA script calls it (grep of all decompiled assemblies: the definition
+  only, LotManager.cs:2631); if a mod calls it, it destroys through `GameObject.Destroy`, which the §112 watch would have logged.
+- **EA lot markers [verified]:** `SeasonalLotMarker` (SeasonalLotMarker.cs:944) and `EventLotMarker` (EventLotMarker.cs:698) skip
+  `IFlora` in their displace pass; their removal is `Destroy()` (managed trace).
+- **NRaas ErrorTrap [verified, read only]:** its deletions (`AddToBeDeleted`, `obj.Destroy()`, ErrorTrap.cs:371, 653) go through
+  `GameObject.Destroy` (managed trace); its `Simulator.DestroyObject` calls (ErrorTrap.cs:238, 1052) hit orphan one-shot functions
+  and reset failures, not world objects. It hooks a `ScriptCore.ExceptionTrap` type (ErrorTrap.cs:215-216) that EA's ScriptCore
+  does not have: the player setup runs a replacement ScriptCore (NRaas core), whose `PersistReader` / `LoadSaveManager` may differ
+  from EA's [inferred; core source not in the NRaas tree read here]. Arm C kept it, so it is not excluded.
+
+Top suspect [inferred]: the trees' script objects come back null from the save-wide script state, the bind at `0x94F089` fails,
+and the native object is then removed outside `GameObject.Destroy`. Which of EA's ScriptCore or the replacement core nulls them
+is the open half.
+
+Diag (`[Clouded] TreeDropDiag=1` version 2, treedrop.cpp, same switch, Steam 1.67 only, logging only, sim thread):
+- bind result: a 7-byte inline jmp at `0x94F08B` (`or eax,edx; je 0x94F0CB; mov eax,[esi+0xC]`, bytes checked, replayed by the
+  thunk) logs `treedrop: bind #n id= index= stack= result=ok|fail watched=0|1` for every fail (line cap `TreeDropMaxLines`) and
+  every watched id;
+- native destroy: the 17 other direct `call 0x939420` sites (each checked on its own; a moved site is skipped and named) plus the
+  §108 placeholder thunk at `0xC7122A` go through a thunk that logs a watched id as `treedrop: destroy #n id= site= obj=yes|no
+  vt= flags= callers ...` (call site, flags from FindById `0x939560`, up to 6 return addresses found on the stack), then jumps to
+  `0x939420` (entry detours of rtsites / verify stay). Script destroys arrive through site `0xD70BAE` (host `0xD70B80`).
+- `[Clouded] TreeDropIds` (hex, max 4; empty = the two trees). Counters export `ts3native_treedrop` version 2 (+binds, bindFails,
+  watchedEvents, destroySites). ts3fixes unchanged: the §112 `treewatch destroy` line already covers `GameObject.Destroy`.
+- Build `ts3native.asi.bp-tree-drop-who-1207` (`0.36.313-treedrop1207d`), selftest TestTreeDropDiag (bind line and counters,
+  destroy thunk on a fake FindById / destroy, the stack scan on a data stack). The satb cold-park test's fake sim thread now runs at
+  time-critical priority (it missed the 250 ms cap once beside other builds).
+- Queue `tools/harness/queues/clouded-bp-treewho-1207.json`: one arm (`bp-treewho-a-vanilla`, the steps and checks of
+  `clouded-bp-treewatch-rerun1-1207` arm A, Born=0, ts3fixes 1207b, no recordGif, `TreeDropMaxLines=400`) requires the v2 install
+  line and one bind line per tree. Dry-run 0 fail. Not run.
+
+Reading: `result=fail` for a tree id = the bind path; the next `destroy` line for that id names who removes it natively (site and
+callers). `result=ok` and no destroy line, with `object=none` at world start = a path outside both (next: a script-side diag in
+the replacement ScriptCore's load).

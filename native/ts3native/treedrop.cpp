@@ -13,9 +13,18 @@
 //      page-in both come through this slot; a clouded skip leaves the vector empty and logs nothing).
 // Lines: events (W, P) up to MaxLines (default 64) a session, then counted only; summary lines (save / compare / total) per
 // watched lot pass. Lots: [Clouded] TreeDropLots (hex ids, comma separated, max 4; empty = the two docs/370 §107 lots).
+// Version 2 (docs/370 §116): who drops a watched object after the load slot. [Clouded] TreeDropIds (hex, max 4; empty = the
+// two §107 trees). Sites [verified, Capstone, TS3W 1.67]:
+//   B  0x94F08B in the script pending-list drain 0x94EF80: eax:edx = host vtable 0x108B690 slot +0xEC (0xD7EC50, invokes
+//      managed LoadSaveManager.BindLoadedObject, handle host+0x1624) for the entry esi = {idLo, idHi, index, stackIdx},
+//      edi = the object; 0 = bind failed (saved script object null) and EA sets obj+0x28 |= 0x400000 at 0x94F0CB. 7 bytes
+//      `or eax,edx; je 0x94F0CB; mov eax,[esi+0xC]` -> jmp TdBindThunk + 2 nop; the thunk replays them. Logs every fail and
+//      every watched id.
+//   D  every direct `call 0x939420` (DestroyById; 18 sites, 0xC7122A through the placeholder thunk): a watched id logs the
+//      call site, the object's flags (FindById 0x939560) and up to 6 return addresses found on the stack.
 #ifndef TS3A_TABLE
-struct Ts3nTreeDrop { LONG version, on, saveFails, placeholders, linesDropped, passes, compares, differs; };
-extern "C" __declspec(dllexport) Ts3nTreeDrop ts3native_treedrop = {1, 0, 0, 0, 0, 0, 0, 0};
+struct Ts3nTreeDrop { LONG version, on, saveFails, placeholders, linesDropped, passes, compares, differs, binds, bindFails, watchedEvents, destroySites; };
+extern "C" __declspec(dllexport) Ts3nTreeDrop ts3native_treedrop = {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
 static const DWORD TD_WRITE_SITE = 0x00C6F9B4, TD_WRITE_FN = 0x00939220;
 static const DWORD TD_PH_SITE = 0x00C7122A, TD_DESTROY_FN = 0x00939420;
@@ -159,7 +168,129 @@ static void __cdecl TdOnPlaceholder(DWORD obj, DWORD lot) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
-static DWORD g_tdDestroy = TD_DESTROY_FN;
+static DWORD g_tdDestroy = TD_DESTROY_FN;  // the placeholder thunk's next hop: EA, or TdDestroyThunk when D is on
+
+// --- version 2: bind result (B) and every DestroyById of a watched id (D) ---
+static const DWORD TD_BIND_SITE = 0x0094F08B, TD_BIND_BACK = 0x0094F092, TD_BIND_FAIL = 0x0094F0CB, TD_FIND_FN = 0x00939560;
+static const u8 kTdBindBytes[7] = {0x0B, 0xC2, 0x74, 0x3C, 0x8B, 0x46, 0x0C};
+static const DWORD kTdDestroySites[] = {0x571AB4, 0x5816F2, 0x84CEA4, 0x939544, 0xB397B5, 0xC63EAC, 0xC63F4D, 0xC701FB, 0xCDBDAC,
+                                        0xD27FA3, 0xD4C7E1, 0xD6810C, 0xD683B7, 0xD686A0, 0xD70BAE, 0xD7BC70, 0xECBE99};
+static ClU64 g_tdIds[kTdLotMax] = {0x2859003729D21E80ull, 0x285900372A34AA10ull};
+static int g_tdIdN = 2;
+static DWORD g_tdBindBack = TD_BIND_BACK, g_tdBindFail = TD_BIND_FAIL, g_tdDestroyEa = TD_DESTROY_FN, g_tdFind = TD_FIND_FN;
+
+static bool TdWatchedId(ClU64 id) {
+    for (int i = 0; i < g_tdIdN; i++)
+        if (g_tdIds[i] == id) return true;
+    return false;
+}
+static void TdFmtBind(char* out, size_t n, LONG nr, ClU64 id, LONG index, LONG stack, bool ok, bool watched) {
+    _snprintf_s(out, n, _TRUNCATE, "treedrop: bind #%ld id=0x%016I64X index=%ld stack=%ld result=%s watched=%d", nr, id, index, stack,
+                ok ? "ok" : "fail", watched ? 1 : 0);
+}
+static void __cdecl TdOnBind(DWORD e, DWORD rlo, DWORD rhi) {
+    __try {
+        const ClU64 id = ((ClU64)CL_RD(e + 4) << 32) | CL_RD(e);
+        const bool ok = (rlo | rhi) != 0, watch = TdWatchedId(id);
+        const LONG nr = InterlockedIncrement(ok ? &ts3native_treedrop.binds : &ts3native_treedrop.bindFails);
+        if (watch) InterlockedIncrement(&ts3native_treedrop.watchedEvents);
+        if (ok && !watch) return;
+        if (!watch && !TdLine()) return;  // fails of other ids share the line cap; watched ids always log
+        char line[256];
+        TdFmtBind(line, sizeof line, nr, id, (LONG)CL_RD(e + 8), (LONG)CL_RD(e + 0xC), ok, watch);
+        Log("%s", line);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+static __declspec(naked) void TdBindThunk() {  // at 0x94F08B: eax:edx = bind result, esi = queue entry, edi = object
+    __asm {
+        pushad
+        push edx
+        push eax
+        push esi
+        call TdOnBind
+        add esp, 12
+        popad
+        or eax, edx
+        je fail
+        mov eax, dword ptr [esi + 0xC]
+        jmp dword ptr [g_tdBindBack]
+    fail:
+        jmp dword ptr [g_tdBindFail]
+    }
+}
+
+// return addresses on the stack above sp: a code value right after an E8 or FF /2 call (heuristic, EA code has no frames)
+static int TdCallers(const DWORD* sp, DWORD* out, int max) {
+    int n = 0;
+    for (int i = 0; i < 128 && n < max; i++) {
+        if (!Readable(sp + i, 4)) break;
+        const DWORD v = sp[i];
+        if (v < 0x00401000 || v >= 0x00F90000 || !Readable((const void*)(uintptr_t)(v - 6), 6)) continue;
+        const u8* p = (const u8*)(uintptr_t)v;
+        if (p[-5] == 0xE8 || (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) || (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) ||
+            (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10))
+            out[n++] = v;
+    }
+    return n;
+}
+typedef DWORD(__fastcall* TdFindFn)(DWORD svc, void* edx, DWORD lo, DWORD hi);
+static void __cdecl TdOnDestroy(DWORD svc, const DWORD* sp) {  // sp = ret, idLo, idHi of a DestroyById call
+    __try {
+        const ClU64 id = ((ClU64)sp[2] << 32) | sp[1];
+        if (!TdWatchedId(id)) return;
+        const LONG nr = InterlockedIncrement(&ts3native_treedrop.watchedEvents);
+        const DWORD obj = ((TdFindFn)(uintptr_t)g_tdFind)(svc, NULL, sp[1], sp[2]);
+        DWORD c[6];
+        const int nc = TdCallers(sp + 3, c, 6);
+        char cs[96] = "-";
+        for (int i = 0, w = 0; i < nc; i++) {
+            const int r = _snprintf_s(cs + w, sizeof cs - w, _TRUNCATE, "%s0x%08X", i ? "," : "", c[i]);
+            if (r < 0) break;
+            w += r;
+        }
+        Log("treedrop: destroy #%ld id=0x%016I64X site=0x%08X obj=%s vt=0x%08X flags=0x%08X callers %s", nr, id, sp[0] - 5,
+            obj ? "yes" : "no", obj ? CL_RD(obj) : 0, obj ? CL_RD(obj + 0x28) : 0, cs);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+static __declspec(naked) void TdDestroyThunk() {  // a `call 0x939420` site: ecx = service, stack = ret, idLo, idHi
+    __asm {
+        pushad
+        lea eax, [esp + 32]
+        push eax
+        push ecx
+        call TdOnDestroy
+        add esp, 8
+        popad
+        jmp dword ptr [g_tdDestroyEa]
+    }
+}
+// each site on its own: a site some other module moved is skipped (and named), the rest are hooked
+static int TdPatchDestroySites(char* skipped, size_t n) {
+    int ok = 0;
+    size_t w = 0;
+    skipped[0] = 0;
+    for (DWORD s : kTdDestroySites) {
+        const u8* p = (const u8*)(uintptr_t)s;
+        const LONG rel = (LONG)((uintptr_t)TdDestroyThunk - (s + 5));
+        if (Readable(p, 5) && p[0] == 0xE8 && (DWORD)(s + 5 + *(const LONG*)(p + 1)) == TD_DESTROY_FN && Write((u8*)p + 1, &rel, 4)) {
+            ok++;
+            continue;
+        }
+        const int r = w < n ? _snprintf_s(skipped + w, n - w, _TRUNCATE, " 0x%08X", s) : -1;
+        if (r > 0) w += (size_t)r;
+    }
+    return ok;
+}
+static bool TdPatchBind() {
+    const u8* p = (const u8*)(uintptr_t)TD_BIND_SITE;
+    if (!Readable(p, 7) || memcmp(p, kTdBindBytes, 7) != 0) return false;
+    u8 j[7] = {0xE9, 0, 0, 0, 0, 0x90, 0x90};
+    *(LONG*)(j + 1) = (LONG)((uintptr_t)TdBindThunk - (TD_BIND_SITE + 5));
+    return Write((u8*)p, j, 7);
+}
+
 static __declspec(naked) void TdPlaceholderThunk() {  // at 0xC7122A: eax = object, ebx = lot, stack = ret, idLo, idHi
     __asm {
         pushad
@@ -217,10 +348,25 @@ static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the 
     for (int i = 0; i < n; i++) g_tdLot[i].id = ids[i];
     const bool w = PatchCalls("treedrop: save writer fail (0x939220 at 0xC6F9B4)", kTdWriteSite, 1);
     const bool p = PatchCalls("treedrop: placeholder destroy (0x939420 at 0xC7122A)", kTdPhSite, 1);
+    wchar_t wids[256] = L"";
+    GetPrivateProfileStringW(L"Clouded", L"TreeDropIds", L"", wids, 256, ini);
+    ClU64 tids[kTdLotMax];
+    const int ni = TdParseLots(wids, tids, kTdLotMax);
+    if (ni < 0) Log("treedrop: TreeDropIds \"%S\" not a list of up to %d hex ids: the two docs/370 §107 trees", wids, kTdLotMax);
+    if (ni > 0) g_tdIdN = ni, memcpy(g_tdIds, tids, (size_t)ni * sizeof(ClU64));
+    const bool b = TdPatchBind();
+    char skipped[200];
+    const int nd = TdPatchDestroySites(skipped, sizeof skipped);
+    ts3native_treedrop.destroySites = nd;
+    if (p && nd) g_tdDestroy = (DWORD)(uintptr_t)TdDestroyThunk;  // 0xC7122A logs its placeholder line, then the destroy line
+    char idsA[160];
+    TdFmtIds(idsA, sizeof idsA, g_tdIds, g_tdIdN);
+    Log("%s treedrop: v2 ids %s; bind result (0x94F08B in 0x94EF80) %s; DestroyById call sites %d/%d%s%s", b && nd == 17 ? "OK  " : "SKIP",
+        idsA, b ? "hooked" : "bytes differ, not hooked", nd + (p ? 1 : 0), 18, skipped[0] ? " skipped" : "", skipped);
     const DWORD cur = Readable((const void*)(uintptr_t)CL_SLOT, 4) ? CL_RD(CL_SLOT) : 0;
     const char* why = cur != CL_EA_LOAD && cur != (DWORD)(uintptr_t)ClThunk ? "slot holds another module's function" : NULL;
     if (!why) g_tdPrevLoad = cur, why = ClSwap(CL_SLOT, cur, (DWORD)(uintptr_t)TdLoad);
-    ts3native_treedrop.on = (w ? 1 : 0) | (p ? 2 : 0) | (why ? 0 : 4);
+    ts3native_treedrop.on = (w ? 1 : 0) | (p ? 2 : 0) | (why ? 0 : 4) | (b ? 8 : 0) | (nd ? 16 : 0);
     char lotsA[160];
     TdFmtIds(lotsA, sizeof lotsA, ids, n);
     Log("%s treedrop: diag version %ld TreeDropDiag=1 sites=%ld lots %s MaxLines %ld; load slot 0x%08X %s", w && p && !why ? "OK  " : "SKIP",

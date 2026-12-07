@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.313-treedrop1207c"  // bp-tree-native-ids-1207: treedrop1207b merged on ol-rerun1-1207 (docs/370 §110)
+#define TS3NATIVE_VERSION "0.36.313-treedrop1207d"  // bp-tree-drop-who-1207: TreeDropDiag v2, bind result + DestroyById of watched ids (docs/370 §116)
+// was "0.36.313-treedrop1207c"  // bp-tree-native-ids-1207: treedrop1207b merged on ol-rerun1-1207 (docs/370 §110)
 // was "0.36.313-treedrop1207b"  // bp-tree-drop-writer-lot-1207: writer lot from the frame (docs/370 §109); d3 + bp-differs-cause-1206 + [Clouded] TreeDropDiag (docs/370 §108)
 // was "0.36.312-c1205c10"  // clouded integ set c1205c (gaps/clouded-integ-1205c: c1205b + lanes A-E, B3 houseboat units, npchome rows, sweep + rewind harness; docs/handoff/clouded-integ-1205c.md)
 // was "0.36.312-c1205b"  // clouded integ set c1205b (gaps/clouded-integ-1205b: 11 clouded lanes merged)
