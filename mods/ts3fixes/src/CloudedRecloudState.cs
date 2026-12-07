@@ -18,7 +18,10 @@ namespace Ts3Fixes
 
         static readonly Dictionary<Type, FieldInfo[]> sRsFields = new Dictionary<Type, FieldInfo[]>();
         static object sRsDb;
-        static MethodInfo sRsGet;
+        // GetPersistedClass is swapped by CachedReflection (ClassDBHook): MethodInfo.Invoke throws TargetException there
+        // (tools/selftest/swapinvoke), a bound delegate runs the swapped body with this = our DB like EA's callers.
+        delegate object RsGetFn(Type type, bool requireClassReference);
+        static RsGetFn sRsGet;
         static FieldInfo sRsPcFields, sRsPfiInfo;
         static bool sRsInit;
 
@@ -35,7 +38,7 @@ namespace Ts3Fixes
                     Assembly sc = typeof(ScriptCore.LoadSaveManager).Assembly;
                     Type db = sc.GetType("ScriptCore.PersistedClassDB"), pc = sc.GetType("ScriptCore.PersistedClass"), pfi = sc.GetType("ScriptCore.PersistedFieldInfo");
                     sRsDb = Activator.CreateInstance(db, true);   // our own class DB: EA's writers keep theirs untouched
-                    sRsGet = db.GetMethod("GetPersistedClass", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    sRsGet = (RsGetFn)Fixes.Bind(typeof(RsGetFn), sRsDb, db.GetMethod("GetPersistedClass", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
                     sRsPcFields = pc.GetField("mFields", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                     sRsPfiInfo = pfi.GetField("mFieldInfo", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 }
@@ -48,7 +51,7 @@ namespace Ts3Fixes
             {
                 for (Type b = t; b != null && b != typeof(object); b = b.BaseType)
                 {
-                    object pc = sRsGet.Invoke(sRsDb, new object[] { b, true });
+                    object pc = sRsGet(b, true);
                     if (pc == null) continue;   // EA does not persist this level
                     Array fs = sRsPcFields.GetValue(pc) as Array;
                     if (fs == null) continue;
