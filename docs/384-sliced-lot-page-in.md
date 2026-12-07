@@ -304,3 +304,43 @@ lot for b = 10 and 35 ms with f0 from the run:
   - household A/B: 30 min
 
 **Not checked:** `GetEstimatedTravelTime` units, car-leg plans, the footprint restore cost.
+
+## 12. Interfaces between the stages (2026-12-07, `feature/sliced-pagein-1207`)
+
+P1 + P3 are built in ts3fixes `CloudedSliced.cs` / `CloudedSlicedCore.cs`. P2 (native) and P4 (ring) are other lanes. They meet only
+here.
+
+### 12.1 P2 (native) -> P1: `PageInSlice`
+
+- New icall `Ts3Fixes.CloudedNative::PageInSlice(uint lo, uint hi, int budgetUs)`, registered only by a ts3native whose
+  `CL_IC_VERSION` is **5** or more (3 = M0 `PageInCost` §7.1, 4 = `TreeMerge` docs/370 §120). Managed calls it only when `CloudedNative.Version() >= 5`; an unregistered icall jumps to 0
+  (§113), so the version bump and the registration ship together.
+- `budgetUs > 0`: run one slice of the lot's page-in (open/read/CRC, script stream, create loop, binds), stop at the budget.
+  `budgetUs < 0`: run the rest now (save, mode change, a sync reader, the edge-wait hard cap).
+- Return: `1` = work left (call again next frame with the same lot). `<= 0` = done, the value is the rc `PageIn` would have
+  returned (`0`, `-7`, `-21`, ...). That return is the done callback: managed then runs `CbPageIn`'s post steps with that rc
+  (no second native call) and `Done(lo, hi, rc, 1)` as today.
+- One lot in flight. A call for another lot while one is in flight may return `-50` (busy); managed never does that (it finishes the
+  flight first, `SpiBeforeSync`).
+- The row stays until `Done`, as with `PageIn` (so `HpClouded` holds through the slices).
+- Native does not hide objects. Managed hides the page-in's new objects (lot vector ids not present before the first slice, never
+  a Sim) right after the done return, and restores them at activation. Objects made in slices before done are visible for those
+  frames; the lot is on its imposter and NPCs route around it [inferred harmless; P2 may hide in its loop later, then this
+  section changes].
+- Without P2 (`Version() < 5`) the managed side calls today's `PageIn` once and logs
+  `sliced-pagein: p2 missing (native ic version N < 5), single-call page-in` once per session (counter 6028).
+
+### 12.2 P1 -> P4 (ring) and P3: request / cancel
+
+All `public static` on `Ts3Fixes.Fixes`, sim thread only, no-ops unless `kCloudedSlicedPageIn` is on and clouding is live:
+
+| Call | Meaning |
+|---|---|
+| `SpiRequest(ulong lot, int prio, double etaMs, float distM, string why)` | Queue a clouded lot. `prio`: `CloudedSlicedCore.kPrioHousehold` 0, `kPrioCamera` 1, `kPrioRing` 2, `kPrioFill` 3 (lower first). `etaMs < 0` = no deadline (preload: budget `min(10, slack)` only). A better prio or earlier deadline replaces the queued one. No-op when the lot is not clouded or already Loading. `prio == kPrioRing` counts 6027 and logs `sliced-pagein: preload lot= dist=` at its start. |
+| `SpiCancel(ulong lot)` -> bool | Drop a lot still queued. A lot in flight or Loading always finishes. |
+| `SpiState(ulong lot)` -> int | 0 none, 1 queued, 2 native in flight, 3 Loading (frozen, waiting for its check), 4 Loaded (activated this session). |
+| `SpiLoadedAtUs(ulong lot)` -> long | `CbNowUs` of its activation, -1 if none (P4's dwell). |
+| `SpiRecloudRefusal(ulong lot)` | Re-cloud refusal hook in `RcOut`; P1 refuses `sliced-loading`. P4 adds its ring and dwell reasons here. |
+
+Order: earliest deadline first within the priority class (`CloudedSlicedCore.Pick`): class, then deadline, then distance. Ring
+budgets come from `CloudedSlicedCore.BudgetMs(..., preload: true, slack, ...)`.
