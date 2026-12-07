@@ -636,11 +636,12 @@ static bool sameObject(HANDLE p, ULONG_PTR value, HANDLE pin) {
 }
 // File type and position through a helper thread with a deadline: a query on a synchronous handle that another (now
 // suspended) thread is reading from would wait forever.
-struct FileJob { HANDLE go, done, h; int op; LONGLONG pos; bool ok; wchar_t name[260]; };
+struct FileJob { HANDLE go, done, h; int op; LONGLONG pos; bool ok; wchar_t name[260]; volatile LONG began; };
 static DWORD WINAPI fileWorker(void* a) {
   FileJob* j = (FileJob*)a;
   for (;;) {
     WaitForSingleObject(j->go, INFINITE);
+    j->began = 1;
     if (j->op == 3) {  // FileModeInformation: synchronous / write-through / no-buffering flags, the reopen's create options
       IO_STATUS_BLOCK io{}; ULONG m = 0;
       j->ok = NtQueryInformationFile_ && NtQueryInformationFile_(j->h, &io, &m, sizeof m, 16) >= 0;
@@ -666,8 +667,11 @@ static DWORD WINAPI fileWorker(void* a) {
 static bool fileOp(HANDLE h, int op, LONGLONG& pos, std::wstring* name = nullptr) {
   static FileJob* j; static HANDLE thread;
   if (!j) { j = new FileJob{CreateEventA(nullptr, FALSE, FALSE, nullptr), CreateEventA(nullptr, FALSE, FALSE, nullptr)}; thread = CreateThread(nullptr, 0, fileWorker, j, 0, nullptr); }
-  j->h = h; j->op = op; j->pos = pos; j->ok = false;
+  j->h = h; j->op = op; j->pos = pos; j->ok = false; j->began = 0;
   SetEvent(j->go);
+  // The 300 ms bound tells a query that blocks from one that is merely slow to start: it runs from when the worker has the
+  // job, not from the SetEvent (a worker starved for the CPU on a busy machine read as "would block": flake, selftest files)
+  for (int i = 0; i < 10000 && !j->began; ++i) Sleep(1);
   if (WaitForSingleObject(j->done, 300) != WAIT_OBJECT_0) {
     CancelSynchronousIo(thread);
     if (WaitForSingleObject(j->done, 2000) != WAIT_OBJECT_0) j = nullptr;  // stuck for good: leave that worker behind
