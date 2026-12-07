@@ -16,6 +16,7 @@
 //          format; a Mods file's size comes from the record, or from the live file after its sha matches the record). The old snapshot
 //          files go first to BASELINE_DIR/_prev-<yyyymmdd-hhmm>/ (nothing deleted). Refused while TS3W.exe or a queue.ts runs or a record
 //          is pending, unless --from-record names a finished record (a copy of a start record dir: manifest.json + configs/).
+//          Idle with no record pending (the normal case between queues): record() runs into a temp dir, accepts from it, deletes it.
 //   node tools/harness/player-baseline.ts check | status | restore | accept   (restore: game must be closed)
 //   node tools/harness/player-baseline.ts --self-check                 temp dirs only
 import assert from 'node:assert/strict';
@@ -183,9 +184,15 @@ const running = (): string => { // TS3W.exe or a queue.ts process, '' when none
 };
 const stamp = (d = new Date()) => { const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
 // start record -> new snapshot; the old snapshot files move to _prev-<stamp>/ first. Returns a log line.
-export function accept(fromRecord: string | undefined, base = BASELINE_DIR, o: { user?: string; busy?: string; now?: Date } = {}): string {
-  const dir = fromRecord ?? RECORD_DIR;
-  if (!fromRecord) { const b = o.busy ?? running(); if (b || pending(dir)) throw new Error(`accept needs --from-record <finished record dir> while a queue or the game runs or a record is pending (${b ? b.replace(/\s+/g, ' ') : 'record pending'})`); }
+export function accept(fromRecord: string | undefined, base = BASELINE_DIR, o: { user?: string; bin?: string; busy?: string; now?: Date; recordDir?: string } = {}): string {
+  if (!fromRecord) {
+    const b = o.busy ?? running();
+    if (b || pending(o.recordDir ?? RECORD_DIR)) throw new Error(`accept needs --from-record <finished record dir> while a queue or the game runs or a record is pending (${b ? b.replace(/\s+/g, ' ') : 'record pending'})`);
+    // idle, no record: take a fresh one now, accept from it, drop it
+    const tmp = mkdtempSync(join(tmpdir(), 'ts3-player-accept-'));
+    try { record(join(tmp, 'rec'), o.user ?? USER, o.bin ?? BIN); return accept(join(tmp, 'rec'), base, o); } finally { rmSync(tmp, { recursive: true, force: true }); }
+  }
+  const dir = fromRecord;
   if (!existsSync(mf(dir))) throw new Error(`no start record at ${dir}`);
   const r = load(dir), mods = join(o.user ?? r.user, 'Mods'), rows: string[] = [];
   for (const [rel, v] of Object.entries(r.mods)) {
@@ -296,6 +303,10 @@ function selfCheck() {
     assert.ok(existsSync(join(base, '_prev-20261207-0645', 'mods-manifest.tsv')));
     rmSync(join(user, 'Mods', 'Packages', 'cc-synth'), { recursive: true }); // check() has no MODS_SKIP
     assert.deepEqual(check(base, user, bin), [], 'check equals after accept');
+    // idle accept without a record: fresh temp record, snapshot updated, temp dir gone, no record left behind
+    put(join(user, 'Options.ini'), 'fullscreen = 2'); const tb = readdirSync(tmpdir()).filter(n => n.startsWith('ts3-player-accept-')).length;
+    assert.match(accept(undefined, base, { user, bin, busy: "", recordDir: join(d, "none"), now: new Date(2026, 11, 7, 6, 46) }), /accepted 3 config files .*_prev-20261207-0646/);
+    assert.equal(readFileSync(join(base, 'top', 'Options.ini'), 'utf8'), 'fullscreen = 2'); assert.equal(readdirSync(tmpdir()).filter(n => n.startsWith('ts3-player-accept-')).length, tb, 'temp record removed');
     put(join(user, 'Mods', 'Packages', 'his.package'), 'changed'); assert.throws(() => accept(ar, base, { user }), /no longer equals the record/);
     console.log('player-baseline self-check: OK');
   } finally { rmSync(d, { recursive: true, force: true }); }
