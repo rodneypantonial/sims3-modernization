@@ -33,12 +33,22 @@ static class CloudedSlicedTest
         Check(CloudedSlicedCore.WaitState(30000) == 3, "hard cap flushes");
         Check(CloudedSlicedCore.RouteWaitMore(3000, 1000, 0) && !CloudedSlicedCore.RouteWaitMore(500, 1000, 0) && !CloudedSlicedCore.RouteWaitMore(3000, 1000, 5000), "route wait: only while work > trip, at most 5 s");
         Check(CloudedSlicedCore.LeftRealMs(350, 35, 25) > 350 && CloudedSlicedCore.LeftRealMs(0, 35, 25) == 0, "real time left includes the live frame");
+        // §13.2 player pause: idle-frame budget 25 ms, the forced knob only lowers it
+        Check(CloudedSlicedCore.PausedBudgetMs(0) == 25 && CloudedSlicedCore.PausedBudgetMs(2) == 2 && CloudedSlicedCore.PausedBudgetMs(80) == 25, "paused budget: 25 ms cap");
+        // reveal order: CbRunChecks walks from the end, so the most urgent is appended last; a waiting household Sim beats every class
+        Check(CloudedSlicedCore.RevealKey(true, 3) < CloudedSlicedCore.RevealKey(false, 0), "waiting household first");
+        int[] o = CloudedSlicedCore.RevealAppendOrder(new[] { 1, -1, 3, 1 });
+        Check(o.Length == 4 && o[0] == 2 && o[1] == 3 && o[2] == 0 && o[3] == 1, "append order: fill, then camera (first parked nearer the end), household last (" + string.Join(",", Array.ConvertAll(o, x => x.ToString())) + ")");
+        Check(CloudedSlicedCore.RevealAppendOrder(new int[0]).Length == 0, "reveal order: empty");
         // lines (queue regexes in run.ts)
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 1840, "single"));
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 5020, "ceiling"));
         Console.WriteLine("LINE " + CloudedSlicedCore.WaitLine(0x7D6F001A00D62480UL, 5003, "run"));
         Console.WriteLine("LINE " + CloudedSlicedCore.CeilingLine(0x7D6F001A00D62480UL, 0));
         Console.WriteLine("LINE " + CloudedSlicedCore.FallbackLine(4));
+        Console.WriteLine("LINE " + CloudedSlicedCore.PausedLoadLine(0x7D6F001A00D62480UL, 2310.4));
+        Console.WriteLine("LINE " + CloudedSlicedCore.RevealLine(1));
+        Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 9100, "unpause"));
         Console.WriteLine(sFail == 0 ? "cloudedsliced core ok" : "cloudedsliced core FAIL " + sFail);
         return sFail == 0 ? 0 : 1;
     }

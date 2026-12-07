@@ -46,6 +46,28 @@ namespace Ts3Fixes
             return Math.Max(kMinMs, Math.Min(kMaxMs, workMs * kWorkFactor / f));
         }
 
+        // §13.2 player pause: frames are idle, so a larger slice, capped so the paused UI stays responsive. The forced knob only lowers it.
+        public const double kPausedMs = 25;
+        public static double PausedBudgetMs(double forcedMs) { return forcedMs > 0 ? Math.Min(forcedMs, kPausedMs) : kPausedMs; }
+
+        // §13.2 reveal at unpause: lower key first (a waiting household Sim -1, then the request class 0..3)
+        public static int RevealKey(bool householdWaits, int prio) { return householdWaits ? -1 : prio; }
+        // order to append the parked checks to sCbChecks: CbRunChecks walks from the end, so the most urgent goes last.
+        // Stable: equal keys keep their parked order (the first parked is checked first).
+        public static int[] RevealAppendOrder(int[] keys)
+        {
+            int[] o = new int[keys.Length];
+            for (int i = 0; i < o.Length; i++) o[i] = i;
+            // insertion sort, keys descending; ties: later index first (so the earlier one ends up nearer the end)
+            for (int i = 1; i < o.Length; i++)
+            {
+                int v = o[i], j = i - 1;
+                while (j >= 0 && (keys[o[j]] < keys[v] || (keys[o[j]] == keys[v] && o[j] < v))) { o[j + 1] = o[j]; j--; }
+                o[j + 1] = v;
+            }
+            return o;
+        }
+
         // EDF: priority class, then deadline, then distance; returns the index or -1
         public static int Pick(int[] prio, long[] deadlineUs, float[] dist)
         {
@@ -88,6 +110,8 @@ namespace Ts3Fixes
         public static string CeilingLine(ulong id, double leftMs) { return "sliced-pagein: hh-ceiling lot=" + Hex(id) + " left-ms=" + leftMs.ToString("F0"); }
         public static string RefuseLine(ulong id, string who) { return "sliced-pagein: npc-refused lot=" + Hex(id) + " via=" + who; }
         public static string PreloadLine(ulong id, float distM) { return "sliced-pagein: preload lot=" + Hex(id) + " dist=" + distM.ToString("F0"); }
+        public static string PausedLoadLine(ulong id, double ms) { return "clouded-sliced: paused-load lot=" + Hex(id) + " ms=" + ms.ToString("F0"); }
+        public static string RevealLine(int n) { return "clouded-sliced: reveal-at-unpause n=" + n; }
         public static string FallbackLine(int version) { return "sliced-pagein: p2 missing (native ic version " + version + " < 5), single-call page-in"; }
     }
 }

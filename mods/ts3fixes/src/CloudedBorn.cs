@@ -908,7 +908,7 @@ namespace Ts3Fixes
         // (ScriptProxy.PostLoad: OnLoad, PlaceObjectOnLot, OnStartup) runs in the host's next simulate pass, so until then lot
         // queries see none of them. rerun6: census 811c9dc5 (empty class list) on every page-in, and EnsureLotObjects in the
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
-        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; }
+        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -1087,6 +1087,7 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 if (SpiOn() && !sCbSaving && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail at most 10 ms a frame
                 CbCheck k = sCbChecks[i];
+                if (k.Parked) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause)
                 pk = k; pt = CbNowUs();
                 k.Passes++;
                 Lot lot = LotManager.GetLot(k.Id);
@@ -1105,6 +1106,7 @@ namespace Ts3Fixes
                 // a destroyed one is not counted again), then the check waits one more cap for it to leave the lot
                 if (lot != null && k.WbdLeft > 0 && k.Passes >= CloudedCore.kWbdMaxPasses && CbWbdLateKill(lot, k) > 0) { k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses; continue; }
                 if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
+                if (SpiPark(k)) continue;   // docs/384 §13.2: a Loading lot done in a pause stays hidden until unpause
                 sCbChecks.RemoveAt(i);
                 PcChecks(pk, pt); pk = null;
                 CbFinish(k, lot);
@@ -1397,6 +1399,7 @@ namespace Ts3Fixes
             BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
+            SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             long mt0 = CbNowUs();
             MtSweep();  // docs/370 sec. 62 map tags of lots paged in by any path reattach
@@ -1426,7 +1429,7 @@ namespace Ts3Fixes
                 return;   // one per frame
             }
             bool spiPaused = Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause;
-            if (SpiOn() && !spiPaused && SpiStep(tickMs)) return;   // docs/384: one lot per frame, never while paused
+            if (SpiOn() && (!spiPaused || SpiPlayerPaused()) && SpiStep(tickMs, spiPaused)) return;   // docs/384: one lot per frame; a player pause loads hidden (§13.2)
             if (CdPageOne()) return;   // §49: a lot an object was created on, fail-closed, one per frame
             if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
             ulong best = 0; float bestD = float.MaxValue;

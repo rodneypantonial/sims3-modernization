@@ -43,7 +43,23 @@ if (!pin.includes('if (spi) rc = spiRc;') || !pin.includes('if (!spi && sCbCheck
 if (!between(born, 'static void CbSaveFlush(bool travel)', 'CtsTick();').includes('SpiFlushAll(travel ? "travel" : "save")')) fail('save / travel flush every loading lot first');
 if (!between(born, 'static void CbStep(double tickMs)', 'ScStep();').includes('SpiModeGate();')) fail('CbStep: mode gate first');
 const step = between(born, 'static void CbStep(double tickMs)', 'class CbTask');
-if (!step.includes('if (SpiOn() && !spiPaused && SpiStep(tickMs)) return;')) fail('CbStep: no slicing while paused');
+// §13.2 paused page-in: a player pause slices (idle budget); the lot stays hidden until the first unpaused frame
+if (!step.includes('if (SpiOn() && (!spiPaused || SpiPlayerPaused()) && SpiStep(tickMs, spiPaused)) return;')) fail('CbStep: slicing unpaused or in a player pause only');
+const pp = between(sl, 'static bool SpiPlayerPaused()', 'static bool SpiPark(');
+for (const t of ['SpiPaused()', '!Sims3.Gameplay.Gameflow.GameSpeedLocked', 'GameStates.IsLiveState', '!GameStates.IsTravelling', '!sCbSaving'])
+  if (!pp.includes(t)) fail('player pause must test ' + t + ' (Build/Buy, CAS, menus, save lock the speed)');
+const park = between(sl, 'static bool SpiPark(CbCheck k)', 'static void SpiRevealAtUnpause()');
+if (!park.includes('if (sCbSaving || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;') || !park.includes('PatchCounters()[6064]++;')) fail('park: only a Loading lot, only in a pause, never in a save drain; counter 6064');
+const rv = between(sl, 'static void SpiRevealAtUnpause()', 'static bool SpiPipeline(');
+if (!rv.includes('if (SpiPaused()) return;') || !rv.includes('PatchCounters()[6065] += parked.Count;') || !rv.includes('CloudedSlicedCore.RevealAppendOrder(keys)')) fail('reveal: unpaused only, counter 6065, household-first order');
+if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause();')) fail('CbStep: reveal before the checks run');
+const rc = between(born, 'static void CbRunChecks()', 'static void CbHomeInventories(');
+if (!/CbCheck k = sCbChecks\[i\];\s+if \(k\.Parked\) continue;/.test(rc)) fail('CbRunChecks: a parked check is skipped');
+const pkAt = rc.indexOf('if (SpiPark(k)) continue;'), rmAt = rc.indexOf('sCbChecks.RemoveAt(i);');
+if (pkAt < 0 || pkAt > rmAt) fail('CbRunChecks: park before the check is removed and CbFinish runs');
+const act = between(sl, 'static void SpiActivate(ulong id, string path)', 'static void SpiFlushAll(');
+if (!act.includes('if (pk != null) pk.Parked = false;') || !act.includes('if (f.PausedLoad && path == "check") path = "unpause";')) fail('activate: a flush / sync / cap ends the park; reveal path=unpause');
+if (!between(sl, 'static bool SpiStep(double tickMs, bool paused)', 'static bool SpiStart(').includes('(paused && HbUnitBorn(q.Id) > 0) ? int.MaxValue')) fail('paused: a unit (never frozen) waits for unpause');
 if (!between(born, 'static void CbFirst(Lot lot, string why)', 'static void CbScan()').includes('SpiActivate(lot.LotId, "sync");')) fail('CbFirst: a sync reader sees the lot whole');
 if (!sl.includes('if (!Sims3.SimIFace.Objects.IsValid(g) || GameObject.GetObject<Sim>(g) != null) continue;   // never a Sim')) fail('freeze: never a Sim');
 if (!sl.includes('if (v == 0 || (pre != null && pre.ContainsKey(v))) continue;')) fail('freeze: only the page-in\'s new objects');
@@ -69,8 +85,13 @@ const reAct = /^sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tic
 const reCeilAct = /^sliced-pagein: activated lot=0x[0-9A-F]{16} .* path=ceiling$/;
 const reWait = /^sliced-pagein: hh-wait lot=0x[0-9A-F]{16} ms=[0-9]+ why=run$/;
 const reCeil = /^sliced-pagein: hh-ceiling lot=0x[0-9A-F]{16} left-ms=[0-9]+$/;
+const rePaused = /^clouded-sliced: paused-load lot=0x[0-9A-F]{16} ms=[0-9]+$/;
+const reReveal = /^clouded-sliced: reveal-at-unpause n=[1-9][0-9]*$/;
+const reUnpAct = /^sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[1-9][0-9]* total-ms=[0-9]+ path=unpause$/;
 const cases: [RegExp, string, boolean][] = [
   [reAct, lines[0], true], [reAct, lines[1], false], [reCeilAct, lines[1], true], [reCeilAct, lines[0], false],
+  [rePaused, lines[5], true], [rePaused, lines[6], false], [reReveal, lines[6], true], [reReveal, 'clouded-sliced: reveal-at-unpause n=0', false],
+  [reUnpAct, lines[7], true], [reUnpAct, lines[0], false],
   [reWait, lines[2], true], [reCeil, lines[3], true], [reCeil, lines[2], false],
   [reAct, 'sliced-pagein: activated lot=0x7D6F001A00D62480 ticks=1 max-tick-ms=612.4 hidden=0 restored=0 total-ms=1840 path=single', false],
 ];
@@ -79,7 +100,7 @@ const qf = join(ROOT, 'tools', 'harness', 'queues', 'clouded-sliced-pagein-1207.
 if (!existsSync(qf)) fail('queue clouded-sliced-pagein-1207 missing');
 else {
   const jobs = JSON.parse(readFileSync(qf, 'utf8')).jobs as { id: string; logRequire?: Record<string, number> }[];
-  for (const j of jobs) for (const k of Object.keys(j.logRequire ?? {}).filter((k) => /sliced-pagein: (activated|hh-wait|hh-ceiling|p2 missing)/.test(k))) {
+  for (const j of jobs) for (const k of Object.keys(j.logRequire ?? {}).filter((k) => /sliced-pagein: (activated|hh-wait|hh-ceiling|p2 missing)|clouded-sliced: (paused-load|reveal-at-unpause)/.test(k))) {
     const re = new RegExp(k.replace(/^\^ts3fixes: /, '^'));
     if (!lines.some((l) => re.test(l))) fail(`queue ${j.id}: ${k} matches no line the code writes`);
   }

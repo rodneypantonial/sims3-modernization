@@ -31,7 +31,7 @@ namespace Ts3Fixes
         static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta && SpiOn(); }
 
         class SpiWant { public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why; }
-        class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks; public double MaxTickMs, NativeMs; public bool Preload; public string Path; }
+        class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs; public bool Preload, PausedLoad; public string Path; }
 
         static readonly List<SpiWant> sSpiQueue = new List<SpiWant>();
         static readonly Dictionary<ulong, SpiFrozen> sSpiLoading = new Dictionary<ulong, SpiFrozen>();
@@ -40,6 +40,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sSpiWaiters = new Dictionary<ulong, int>();   // lot -> wait state (1 edge, 2 ceiling)
         static ulong sSpiFlight; static SpiWant sSpiFlightWant; static SpiFrozen sSpiFlightRec; static Dictionary<ulong, bool> sSpiPre;
         static bool sSpiFallbackLogged;
+        static long sSpiPausedNextUs;   // paused single-call page-ins: next start (duty cycle, §13.2)
         static ulong sSpiLast;   // harness hhvisit
 
         static bool SpiP2() { int v = CloudedIc.Version(); if (v >= 5) return true; if (!sSpiFallbackLogged) { sSpiFallbackLogged = true; PatchCounters()[6028]++; DiagLine(CloudedSlicedCore.FallbackLine(v)); } return false; }
@@ -49,7 +50,49 @@ namespace Ts3Fixes
         static void SpiReset()
         {
             sSpiQueue.Clear(); sSpiLoading.Clear(); sSpiLoadedAt.Clear(); sSpiDone.Clear(); sSpiWaiters.Clear();
-            sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null;
+            sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
+        }
+
+        // ---- docs/384 §13.2 paused page-in (Rodney 12-07: load during a pause, show at unpause) ----
+        static bool SpiPaused() { return Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause; }
+        // a player pause: speed Pause with no speed lock. Build / Buy (LotManager.EnterBuildBuyMode), CAS (CASModeState), a pausing
+        // modal dialog (ModalDialog PauseSimulator) and the save menu (OptionsModel) lock it [verified, decompiled callers of
+        // LockGameSpeed]; live mode only, never travelling or saving
+        static bool SpiPlayerPaused()
+        {
+            return SpiPaused() && !Sims3.Gameplay.Gameflow.GameSpeedLocked && GameStates.IsLiveState && !GameStates.IsTravelling && !sCbSaving;
+        }
+
+        // CbRunChecks, a passed check of a Loading lot during any pause (not a save drain): the lot stays Loading (hidden, no footprint,
+        // NPCs refused, HpClouded yes) and its CbFinish waits for the first unpaused frame. true = parked
+        static bool SpiPark(CbCheck k)
+        {
+            SpiFrozen f;
+            if (sCbSaving || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;
+            k.Parked = true; f.PausedLoad = true;
+            PatchCounters()[6064]++;
+            DiagLine(CloudedSlicedCore.PausedLoadLine(k.Id, (CbNowUs() - f.StartUs) / 1000.0));
+            return true;
+        }
+
+        // CbStep, before the checks: the first unpaused frame hands every parked check back, household-needed first (a waiting
+        // household Sim, then the request class). CbRunChecks walks from the end and stops after 10 ms, so the reveals spread over
+        // frames; each lot still comes back whole in its own CbFinish (SpiActivate path=unpause).
+        static void SpiRevealAtUnpause()
+        {
+            if (SpiPaused()) return;
+            List<CbCheck> parked = sCbChecks.FindAll(c => c.Parked);
+            if (parked.Count == 0) return;
+            int[] keys = new int[parked.Count];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                SpiFrozen f; sSpiLoading.TryGetValue(parked[i].Id, out f);
+                keys[i] = CloudedSlicedCore.RevealKey(SpiWaitState(parked[i].Id) > 0, f == null ? CloudedSlicedCore.kPrioFill : f.Prio);
+            }
+            sCbChecks.RemoveAll(c => c.Parked);
+            foreach (int i in CloudedSlicedCore.RevealAppendOrder(keys)) { parked[i].Parked = false; sCbChecks.Add(parked[i]); }
+            PatchCounters()[6065] += parked.Count;
+            DiagLine(CloudedSlicedCore.RevealLine(parked.Count));
         }
 
         // queue a lot (no-op when it is not clouded or already ahead); a better priority / earlier deadline wins
@@ -117,6 +160,9 @@ namespace Ts3Fixes
             SpiFrozen f;
             if (!sSpiLoading.TryGetValue(id, out f)) return;
             sSpiLoading.Remove(id);
+            CbCheck pk = sCbChecks.Find(c => c.Id == id && c.Parked);
+            if (pk != null) pk.Parked = false;   // §13.2: a flush, sync reader or wait cap ends the park; the check finishes as usual
+            if (f.PausedLoad && path == "check") path = "unpause";
             int r = SpiRestore(f);
             long now = CbNowUs();
             sSpiLoadedAt[id] = now;
@@ -194,37 +240,40 @@ namespace Ts3Fixes
         static double SpiWorkMs(ulong id) { return CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(id), Hi(id), 0)); }
         static int SpiWaitState(ulong id) { int s; return sSpiWaiters.TryGetValue(id, out s) ? s : 0; }
 
-        // once a frame from CbStep (live, unpaused): the lot in flight gets its slice, else the next lot starts. True = worked.
-        static bool SpiStep(double tickMs)
+        // once a frame from CbStep (live; unpaused, or a player pause: §13.2): the lot in flight gets its slice, else the next lot
+        // starts. True = worked. paused: the idle-frame budget (25 ms a frame), no slack rule; a unit (never frozen) waits for unpause.
+        static bool SpiStep(double tickMs, bool paused)
         {
             if (!SpiOn()) return false;
             if (sSpiFlight != 0)
             {
                 SpiWant w = sSpiFlightWant;
                 double left = Math.Max(0, SpiWorkMs(w.Id) - sSpiFlightRec.NativeMs);
-                double b = CloudedSlicedCore.BudgetMs(left, (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, 33 - tickMs, SpiWaitState(w.Id), Instantiator.kCloudedSliceBudgetMs);
+                double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
+                    : CloudedSlicedCore.BudgetMs(left, (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, 33 - tickMs, SpiWaitState(w.Id), Instantiator.kCloudedSliceBudgetMs);
                 if (b <= 0) return false;
                 SpiSlice((int)(b * 1000), null);
                 return true;
             }
+            if (paused && CbNowUs() < sSpiPausedNextUs) return false;
             sSpiQueue.RemoveAll(x => CbIndex(x.Id) < 0 || LotManager.GetLot(x.Id) == null);
             if (sSpiQueue.Count == 0) return false;
             int[] pr = new int[sSpiQueue.Count]; long[] dl = new long[pr.Length]; float[] ds = new float[pr.Length];
-            for (int i = 0; i < pr.Length; i++) { SpiWant q = sSpiQueue[i]; pr[i] = CbBackedOff(q.Id) ? int.MaxValue : q.Prio; dl[i] = q.DeadlineUs; ds[i] = q.Dist; }
+            for (int i = 0; i < pr.Length; i++) { SpiWant q = sSpiQueue[i]; pr[i] = CbBackedOff(q.Id) || (paused && HbUnitBorn(q.Id) > 0) ? int.MaxValue : q.Prio; dl[i] = q.DeadlineUs; ds[i] = q.Dist; }
             int k = CloudedSlicedCore.Pick(pr, dl, ds);
             if (k < 0 || pr[k] == int.MaxValue) return false;
             SpiWant n = sSpiQueue[k];
-            if (n.Preload && 33 - tickMs <= 0 && Instantiator.kCloudedSliceBudgetMs <= 0) return false;   // preload only from a light tick's slack
+            if (!paused && n.Preload && 33 - tickMs <= 0 && Instantiator.kCloudedSliceBudgetMs <= 0) return false;   // preload only from a light tick's slack
             sSpiQueue.RemoveAt(k);
-            return SpiStart(n, tickMs);
+            return SpiStart(n, tickMs, paused);
         }
 
-        static bool SpiStart(SpiWant w, double tickMs)
+        static bool SpiStart(SpiWant w, double tickMs, bool paused)
         {
             ulong id = w.Id;
             if (HbUnitBorn(id) > 0) { CbPageIn(id, w.Why); return true; }   // docs/370 §44 units page in whole (port lot first): not sliced
             if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { sSpiQueue.Add(w); return false; }
-            SpiFrozen f = new SpiFrozen(); f.Id = id; f.StartUs = CbNowUs(); f.Preload = w.Preload;
+            SpiFrozen f = new SpiFrozen(); f.Id = id; f.StartUs = CbNowUs(); f.Preload = w.Preload; f.Prio = w.Prio;
             Dictionary<ulong, bool> pre = SpiVector(id);
             if (w.Prio == CloudedSlicedCore.kPrioRing) { PatchCounters()[6027]++; DiagLine(CloudedSlicedCore.PreloadLine(id, w.Dist)); }
             if (SpiP2())
@@ -233,7 +282,8 @@ namespace Ts3Fixes
                 if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
                 RcBeforePageIn(id);
                 sSpiFlight = id; sSpiFlightWant = w; sSpiFlightRec = f; sSpiPre = pre;
-                double b = CloudedSlicedCore.BudgetMs(SpiWorkMs(id), (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, Math.Max(2, 33 - tickMs), SpiWaitState(id), Instantiator.kCloudedSliceBudgetMs);
+                double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
+                    : CloudedSlicedCore.BudgetMs(SpiWorkMs(id), (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, Math.Max(2, 33 - tickMs), SpiWaitState(id), Instantiator.kCloudedSliceBudgetMs);
                 SpiSlice((int)(b * 1000), null);
                 return true;
             }
@@ -242,6 +292,8 @@ namespace Ts3Fixes
             bool inNow = CbPageIn(id, w.Why);
             double ms = (CbNowUs() - t0) / 1000.0;
             f.Ticks = 1; f.MaxTickMs = ms; f.NativeMs = ms;
+            // shortcut: without P2 a paused page-in is one uncapped call; the next waits 3x its time (UI keeps >= 75 % of the frames). P2 caps it.
+            if (paused) sSpiPausedNextUs = CbNowUs() + (long)(ms * 3000);
             if (inNow && sCbChecks.Exists(c => c.Id == id)) SpiFreeze(id, pre, f);
             return true;
         }
@@ -400,13 +452,46 @@ namespace Ts3Fixes
                 DiagLine(hv);
                 return hv;
             }
+            // §13.2 pausewant: in a player pause, the biggest clouded community lot is requested (camera class, deadline now); "hidden":
+            // that lot's state, park and how many of its frozen objects still carry Model | Footprint (all = still hidden)
+            if (op == "pausewant")
+            {
+                if (!SpiPlayerPaused()) return "sliced-pagein: pausewant REFUSED not a player pause";
+                ulong best = 0; uint bn = 0;
+                for (int i = 0; i < CloudedIc.Count(); i++)
+                {
+                    ulong id = CloudedIc.Id(i); Lot l = LotManager.GetLot(id);
+                    if (l == null || !l.IsCommunityLot || SpiPipeline(id) || CbBackedOff(id) || HbUnitBorn(id) > 0) continue;
+                    uint n = CloudedIc.Expect(Lo(id), Hi(id), 0);
+                    if (n > bn) { bn = n; best = id; }
+                }
+                if (best == 0) return "sliced-pagein: pausewant no clouded venue";
+                sSpiLast = best;
+                SpiWantLot(best, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "harness pause");
+                string pw = "sliced-pagein: pausewant lot=0x" + best.ToString("X16") + " objects=" + bn + " state=" + SpiState(best);
+                DiagLine(pw);
+                return pw;
+            }
+            if (op == "hidden")
+            {
+                SpiFrozen f; int still = 0, n = 0;
+                uint hide = (uint)(HiddenFlags.Model | HiddenFlags.Footprint);
+                if (sSpiLoading.TryGetValue(sSpiLast, out f))
+                    foreach (ObjectGuid g in f.Ids) { try { if (!Sims3.SimIFace.Objects.IsValid(g)) continue; n++; if ((World.ObjectGetHiddenFlags(g) & hide) == hide) still++; } catch (Exception) { } }
+                CbCheck k = sCbChecks.Find(x => x.Id == sSpiLast);
+                string hl = "sliced-pagein: hidden lot=0x" + sSpiLast.ToString("X16") + " state=" + SpiState(sSpiLast) + " parked=" + (k != null && k.Parked ? 1 : 0)
+                    + " objects=" + n + " still-hidden=" + still + " paused=" + (SpiPlayerPaused() ? 1 : 0);
+                DiagLine(hl);
+                return hl;
+            }
             if (op == "last") return "sliced-pagein: last lot=0x" + sSpiLast.ToString("X16") + " state=" + SpiState(sSpiLast);
             // freeze / thaw: page-in checks stop (the lot stays Loading) so the edge wait reaches its 5 s cap; thaw lets them run
             if (op == "freeze") { sCbFreezeChecks = true; return "sliced-pagein: checks frozen"; }
             if (op == "thaw") { sCbFreezeChecks = false; return "sliced-pagein: checks thawed"; }
             int[] c = PatchCounters();
             string r = "sliced-pagein: status p2=" + (CloudedIc.Version() >= 5 ? 1 : 0) + " queue=" + sSpiQueue.Count + " flight=" + (sSpiFlight != 0 ? 1 : 0) + " loading=" + sSpiLoading.Count
-                + " activated=" + c[6023] + " npc-refused=" + c[6024] + " hh-wait=" + c[6025] + " hh-ceiling=" + c[6026] + " preload=" + c[6027];
+                + " activated=" + c[6023] + " npc-refused=" + c[6024] + " hh-wait=" + c[6025] + " hh-ceiling=" + c[6026] + " preload=" + c[6027]
+                + " paused-load=" + c[6064] + " revealed=" + c[6065] + " parked=" + sCbChecks.FindAll(x => x.Parked).Count;
             DiagLine(r);
             return r;
         }
