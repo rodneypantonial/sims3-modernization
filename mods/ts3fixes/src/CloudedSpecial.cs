@@ -94,7 +94,7 @@ namespace Ts3Fixes
             if (!sSpKeyLots.TryGetValue(lotId, out rec)) return;
             int ok = 0;
             foreach (KeyValuePair<string, ObjectGuid> e in rec)
-                if (CloudedNative.MarkKey(e.Key, Lo(lotId), Hi(lotId), Lo(e.Value.Value), Hi(e.Value.Value)) > 0) ok++;
+                if (CloudedIc.MarkKey(e.Key, Lo(lotId), Hi(lotId), Lo(e.Value.Value), Hi(e.Value.Value)) > 0) ok++;
             CbDiag("cloudedborn: adventure keys marked lot=0x" + lotId.ToString("X16") + " keys=" + ok + "/" + rec.Count);
         }
         static readonly Dictionary<ulong, bool> sSpRollLogged = new Dictionary<ulong, bool>();  // mark: one pin-reason line per lot
@@ -119,7 +119,7 @@ namespace Ts3Fixes
         // CbScan: live rule for a born lot (kCloudable = may stay out)
         static int CbSpecialMust(Lot lot, ulong id)
         {
-            if (CloudedCore.AdvKeysDue(CloudedNative.Expect(Lo(id), Hi(id), 5)))   // §70.4: before EA's opportunities ask
+            if (CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)))   // §70.4: before EA's opportunities ask
             {
                 if (!sSpDueLogged.ContainsKey(id)) { sSpDueLogged[id] = true; CbDiag("cloudedborn: special due lot=0x" + id.ToString("X16") + " kind=advkey"); }
                 return CloudedCore.kPinned;
@@ -192,7 +192,7 @@ namespace Ts3Fixes
         // objects' startup has added their keys already. Logged per lot with the keys gained.
         static void CbAdvKeysReplay(Lot lot)
         {
-            uint flags = CloudedNative.Expect(Lo(lot.LotId), Hi(lot.LotId), 3), ext = CloudedNative.Expect(Lo(lot.LotId), Hi(lot.LotId), 5);
+            uint flags = CloudedIc.Expect(Lo(lot.LotId), Hi(lot.LotId), 3), ext = CloudedIc.Expect(Lo(lot.LotId), Hi(lot.LotId), 5);
             int before = AdventureComponent.AdventureKeys.Count;
             bool wb = (flags & CloudedCore.kFlagWbData) != 0 && GameUtils.GetCurrentWorld() != WorldName.IslaParadiso && CbLotHasDataKey(lot);
             if (wb) AdventureComponent.LoadAdventureKeys();   // the whole-world rebuild only for a lot that carries a data key
@@ -249,10 +249,10 @@ namespace Ts3Fixes
             {
                 if (CbCount() <= 0) return;
                 sSpKeyEpoch = sCbEpoch; sSpKeyRows = new List<ulong>();
-                for (int i = 0; i < CloudedNative.Count(); i++)
+                for (int i = 0; i < CloudedIc.Count(); i++)
                 {
-                    ulong id = CloudedNative.Id(i);
-                    if (CloudedCore.AdvKeysDue(CloudedNative.Expect(Lo(id), Hi(id), 5))) sSpKeyRows.Add(id);
+                    ulong id = CloudedIc.Id(i);
+                    if (CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5))) sSpKeyRows.Add(id);
                 }
             }
             if (sSpKeyRows.Count == 0) return;
@@ -283,14 +283,14 @@ namespace Ts3Fixes
         {
             sSpRecs.Clear();
             if (born <= 0) return;
-            int n = CloudedNative.AdvKeyCount(), skipped = 0;
+            int n = CloudedIc.AdvKeyCount(), skipped = 0;
             for (int i = 0; i < n; i++)
             {
-                ulong lot = CloudedNative.AdvKeyId(i, 0), obj = CloudedNative.AdvKeyId(i, 1);
-                if (CbIndex(lot) < 0 || !CloudedCore.AdvKeysDue(CloudedNative.Expect(Lo(lot), Hi(lot), 5))) { skipped++; continue; }   // a lot that loads
+                ulong lot = CloudedIc.AdvKeyId(i, 0), obj = CloudedIc.AdvKeyId(i, 1);
+                if (CbIndex(lot) < 0 || !CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(lot), Hi(lot), 5))) { skipped++; continue; }   // a lot that loads
                 char[] k = new char[CloudedCore.kAdvKeyLen];
                 int len = 0;
-                for (int c; len < k.Length && (c = CloudedNative.AdvKeyChar(i, len)) != 0; len++) k[len] = (char)c;
+                for (int c; len < k.Length && (c = CloudedIc.AdvKeyChar(i, len)) != 0; len++) k[len] = (char)c;
                 sSpRecs.Add(new SpKeyRec { Key = new string(k, 0, len), Lot = lot, Obj = new ObjectGuid(obj) });
             }
             if (n > 0) CbDiag("cloudedborn: adventure keys from list n=" + n + " born=" + sSpRecs.Count + " skipped=" + skipped + " seeded=" + CbAdvKeysSeed(null));

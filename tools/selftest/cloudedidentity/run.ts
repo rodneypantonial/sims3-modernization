@@ -66,12 +66,12 @@ need.push(
   [rc, 'CiResAdd(id, vector);', 're-cloud page ids reserved after the write'],
   [glue, 'CiResPageIn(id);   // §58.8', 'page-in: ids leave the set, pairs remap'],
   [glue, 'h += CloudedIdentityCore.Remap(refs, o, nu);', 'pairs feed Remap'],
-  [glue, 'if (n > 0) CloudedNative.Reserve(10, 0, 0);', 'pairs dropped once read'],
+  [glue, 'if (n > 0) CloudedIc.Reserve(10, 0, 0);', 'pairs dropped once read'],
 );
 {
   const pin = glue.indexOf('CiResPageIn(id);   // §58.8'), att = glue.indexOf('CiReattach(id);', pin);
   if (pin < 0 || att < 0) { console.log('FAIL reserve: remap must run before the reattach'); process.exit(1); }
-  const w = rc.indexOf('CiResAdd(id, vector);'), wr = rc.indexOf('rc = CloudedNative.OutWrite(');
+  const w = rc.indexOf('CiResAdd(id, vector);'), wr = rc.indexOf('rc = CloudedIc.OutWrite(');
   if (w < wr) { console.log('FAIL reserve: re-cloud ids reserved before the page was written'); process.exit(1); }
 }
 {

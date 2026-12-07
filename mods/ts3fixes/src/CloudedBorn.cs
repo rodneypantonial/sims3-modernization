@@ -54,6 +54,45 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
     }
 
+    // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
+    // Born=1 went live; an unregistered icall jumps to address 0 (C0000005 at EIP 0, no managed catch), so every wrapper asks
+    // CbLive first (cached bool; native's viewer code 38 = registered) and returns the "no row / refused / none" value otherwise.
+    // tools/selftest/cloudednativeguard fails on any other CloudedIc.* call.
+    public static class CloudedIc
+    {
+        public static int Version() { return Fixes.CbLive() ? CloudedNative.Version() : 0; }
+        public static int Count() { return Fixes.CbLive() ? CloudedNative.Count() : 0; }
+        public static ulong Id(int i) { return Fixes.CbLive() ? CloudedNative.Id(i) : 0; }
+        public static uint Expect(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.Expect(lo, hi, what) : 0; }
+        public static int PageIn(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.PageIn(lo, hi) : -1; }
+        public static int Done(uint lo, uint hi, int rc, int censusOk) { return Fixes.CbLive() ? CloudedNative.Done(lo, hi, rc, censusOk) : -1; }
+        public static int Mark(int op, uint lo, uint hi, uint count, uint census, uint worth, uint flags) { return Fixes.CbLive() ? CloudedNative.Mark(op, lo, hi, count, census, worth, flags) : -1; }
+        public static int MarkExt(uint lo, uint hi, uint ext) { return Fixes.CbLive() ? CloudedNative.MarkExt(lo, hi, ext) : -1; }
+        public static void Clock(uint gLo, uint gHi, uint tLo, uint tHi) { if (Fixes.CbLive()) CloudedNative.Clock(gLo, gHi, tLo, tHi); }
+        public static int Open(string world, uint gLo, uint gHi, uint tLo, uint tHi) { return Fixes.CbLive() ? CloudedNative.Open(world, gLo, gHi, tLo, tHi) : -1; }
+        public static int Quit() { return Fixes.CbLive() ? CloudedNative.Quit() : -1; }
+        public static int LotCount(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.LotCount(lo, hi) : -1; }
+        public static void Log(string line) { if (Fixes.CbLive()) CloudedNative.Log(line); }
+        public static int Seen(string line) { return Fixes.CbLive() ? CloudedNative.Seen(line) : 1; }
+        public static uint ListRow(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.ListRow(lo, hi, what) : ~0u; }
+        public static int OutBegin(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.OutBegin(lo, hi) : -1; }
+        public static int OutWrite(int objectCount, uint census, int same) { return Fixes.CbLive() ? CloudedNative.OutWrite(objectCount, census, same) : -99; }
+        public static int OutAbort() { return Fixes.CbLive() ? CloudedNative.OutAbort() : 0; }
+        public static ulong LotObject(uint lo, uint hi, int index) { return Fixes.CbLive() ? CloudedNative.LotObject(lo, hi, index) : 0; }
+        public static int Imposter(uint lo, uint hi, int op) { return Fixes.CbLive() ? CloudedNative.Imposter(lo, hi, op) : -1; }
+        public static int PagedState(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.PagedState(lo, hi) : -1; }
+        public static int PagedExt(uint lo, uint hi, uint ext) { return Fixes.CbLive() ? CloudedNative.PagedExt(lo, hi, ext) : -1; }
+        public static int Reserve(int op, uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.Reserve(op, lo, hi) : -1; }
+        public static int Rng(int op) { return Fixes.CbLive() ? CloudedNative.Rng(op) : 0; }
+        public static uint RhRec(int i, int what) { return Fixes.CbLive() ? CloudedNative.RhRec(i, what) : 0; }
+        public static int MarkKey(string key, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() ? CloudedNative.MarkKey(key, lo, hi, objLo, objHi) : -1; }
+        public static int AdvKeyCount() { return Fixes.CbLive() ? CloudedNative.AdvKeyCount() : 0; }
+        public static ulong AdvKeyId(int i, int what) { return Fixes.CbLive() ? CloudedNative.AdvKeyId(i, what) : 0; }
+        public static int AdvKeyChar(int i, int j) { return Fixes.CbLive() ? CloudedNative.AdvKeyChar(i, j) : 0; }
+        public static int ScriptPairs() { return Fixes.CbLive() ? CloudedNative.ScriptPairs() : -1; }
+        public static uint ScriptPair(int i, int what) { return Fixes.CbLive() ? CloudedNative.ScriptPair(i, what) : 0; }
+    }
+
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
     // - Mark: after a first-visit load (a new game from a .world file) with no born set, the skip list of the world file:
     //   every lot CloudedCore.Decide finds cloudable on its lot facts (household, camera and active-lot facts are decided
@@ -181,14 +220,15 @@ namespace Ts3Fixes
             Patch(typeof(LoadSaveManager), "SaveTravel", Type.EmptyTypes, typeof(CbSaveHook), "SaveTravelHook", "SaveTravelOrig");
         }
 
-        // native first: CloudedNative is registered only when [Clouded] Born=1 went live
-        static bool CbLive()
+        // native first: CloudedNative is registered only when [Clouded] Born=1 went live; every CloudedIc wrapper asks this first.
+        // docs/370 §113: only a yes is cached (a no asked before native registered at the first lot load must not stick)
+        internal static bool CbLive()
         {
-            if (!sCbChecked) { sCbChecked = true; try { sCbNative = ViewerSend(38, 0) && CloudedNative.Version() >= 1; } catch (Exception) { sCbNative = false; } }
+            if (!sCbChecked) { try { sCbNative = ViewerSend(38, 0) && CloudedNative.Version() >= 1; } catch (Exception) { sCbNative = false; } sCbChecked = sCbNative; }
             return sCbNative;
         }
 
-        static int CbCount() { try { return CbLive() ? CloudedNative.Count() : -1; } catch (Exception) { return -1; } }
+        static int CbCount() { try { return CbLive() ? CloudedIc.Count() : -1; } catch (Exception) { return -1; } }
         static uint Lo(ulong v) { return (uint)v; }
         static uint Hi(ulong v) { return (uint)(v >> 32); }
 
@@ -196,7 +236,7 @@ namespace Ts3Fixes
         {
             ulong g = 0; long t = 0;
             try { g = LoadSaveManager.GetCurrentGameGuid(); t = SimClock.CurrentTicks; } catch (Exception) { }
-            CloudedNative.Clock(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+            CloudedIc.Clock(Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
         }
 
         static void CbWorldLoaded(object sender, EventArgs e)
@@ -215,7 +255,7 @@ namespace Ts3Fixes
             try
             {
                 ulong g = LoadSaveManager.GetCurrentGameGuid(); long t = SimClock.CurrentTicks;
-                n = CloudedNative.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
+                n = CloudedIc.Open(GameUtils.GetCurrentWorld().ToString(), Lo(g), Hi(g), Lo((ulong)t), Hi((ulong)t));
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
@@ -257,7 +297,7 @@ namespace Ts3Fixes
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
-            try { CloudedNative.Quit(); } catch (Exception) { }
+            try { CloudedIc.Quit(); } catch (Exception) { }
             sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear();
         }
 
@@ -266,7 +306,7 @@ namespace Ts3Fixes
         {
             Lot first = null;
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
-            if (first == null || CloudedNative.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
+            if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
             sCbMarkClasses.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
@@ -356,7 +396,7 @@ namespace Ts3Fixes
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
                     if (r != CloudedCore.kCloudable) continue;
                     bool vacant = CloudedCore.VacantRow(f, vacantOn);
-                    int count = CloudedNative.LotCount(Lo(lot.LotId), Hi(lot.LotId));
+                    int count = CloudedIc.LotCount(Lo(lot.LotId), Hi(lot.LotId));
                     if (count <= 0) { noCount++; continue; }
                     // rerun5: 12 of 18 marked lots held only Mailbox + TrashcanOutside, which EnsureLotObjects recreates on the skipped lot
                     // ponds too (rerun8): EA makes LotPond from the lot's terrain, also on a skipped lot
@@ -370,9 +410,9 @@ namespace Ts3Fixes
                         | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);   // §70.4 adventure-key tomb lot (ext bit 31)
                     if (!CbShellExt(lot, ref rowExt)) { CbDiag("cloudedborn: penthouse lot=0x" + lot.LotId.ToString("X16") + " kept (no ext room for the shell record)"); continue; }   // §63
                     if (hbUnit > 0) { HbDefer(hbUnit, lot, st, rowFlags, rowExt); continue; }   // marked after the loop, only whole units
-                    if (CloudedNative.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
+                    if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth, rowFlags) > 0)
                     {
-                        if (rowExt != 0) CloudedNative.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
+                        if (rowExt != 0) CloudedIc.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
                         CbSpecialMarkKeys(lot.LotId);   // §70.5 the row's adventure keys
                         CbSpecialState(lot, "mark");  
                         added++;
@@ -381,7 +421,7 @@ namespace Ts3Fixes
                         if (cloudIds != null)
                         {
                             int ok = 0;
-                            foreach (ObjectGuid o in cloudIds) if (CloudedNative.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
+                            foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
                         }
@@ -395,7 +435,7 @@ namespace Ts3Fixes
             }
             added += HbMarkUnits();
             RhRecMarkAll();   // docs/370 sec. 69.4: every rabbit hole in global query order (CloudedRhQuery.cs)
-            if (CloudedNative.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[6003]++;
+            if (CloudedIc.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[6003]++;
             // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count
             string mix = "";
             for (int i = 0; i < why.Length; i++) if (why[i] > 0 && i != CloudedCore.kCloudable) mix += (mix.Length > 0 ? ", " : "") + CloudedCore.Name(i) + " " + why[i];
@@ -537,10 +577,10 @@ namespace Ts3Fixes
             // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
             // §59 only for Sims in the native vector: a Sim the query lists through the global manager (residents at a load-time
             // venue arrival, c1207 fxjig 0x6C11001B1FD9D1B0 61/64, census and worth equal) is not in the count, so it is not subtracted
-            int vn = CloudedNative.LotCount(Lo(id), Hi(id)), vecSims = 0;
+            int vn = CloudedIc.LotCount(Lo(id), Hi(id)), vecSims = 0;
             for (int i = 0; i < vn; i++)
             {
-                ObjectGuid o = new ObjectGuid(CloudedNative.LotObject(Lo(id), Hi(id), i));
+                ObjectGuid o = new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i));
                 if (Simulator.GetProxy(o) != null) { if (GameObject.GetObject<Sim>(o) != null) vecSims++; continue; }
                 string key; uint kt = 0;
                 try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
@@ -682,7 +722,7 @@ namespace Ts3Fixes
             bool hhKnown = ah != null || GameStates.IsPlayFlowState;
             if (lot.Household != null && !hhKnown) return -7;
             if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
-            int n = CloudedNative.LotCount(Lo(id), Hi(id)), tries;
+            int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);
             if (!CloudedCore.KeepBeside(n, e.Count, p.Count, sp.Count, tries > 0))
@@ -695,15 +735,15 @@ namespace Ts3Fixes
             int hidden = n - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { g.Destroy(); PatchCounters()[6012]++; }
-            if (CloudedNative.LotCount(Lo(id), Hi(id)) != n - e.Count) { lag = CloudedCore.kLagDestroy; return -7; }
+            if (CloudedIc.LotCount(Lo(id), Hi(id)) != n - e.Count) { lag = CloudedCore.kLagDestroy; return -7; }
             // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.
-            if (n - e.Count > 0) CloudedNative.Mark(5, Lo(id), Hi(id), (uint)(n - e.Count), 0, 0, 0);
+            if (n - e.Count > 0) CloudedIc.Mark(5, Lo(id), Hi(id), (uint)(n - e.Count), 0, 0, 0);
             List<ObjectGuid> keep = new List<ObjectGuid>(), arch = new List<ObjectGuid>();
             List<GameObject> spKept = new List<GameObject>(), spArch = new List<GameObject>();
             foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else { keep.Add(g.ObjectId); spKept.Add(g); }
-            int rc = CloudedNative.PageIn(Lo(id), Hi(id));
+            int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             if ((rc == 0 || rc == -21) && keep.Count + hidden > 0)
             {
                 sCbKept[id] = keep;
@@ -786,7 +826,7 @@ namespace Ts3Fixes
             // drop: the layer copy is an extra object vanilla never has (docs/370 §38 G9); a copy in use stays (busy, differs)
             // §41.11: which pairing ran. defer = the native gates were written (Expect(id, 4) top bit) and the lot had no pre-existing
             // helper, so each record adopted its layer copy by id; position = pre-existing helpers paired by class + spot (fallback)
-            uint bits = 0; try { bits = CloudedNative.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
+            uint bits = 0; try { bits = CloudedIc.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
             if (!sCbArch.TryGetValue(id, out ids))
             {
                 CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=" + ((bits & 0x80000000u) != 0 ? "defer" : "none") + " defer=0x" + (bits & 0x7FFFFFFFu).ToString("X"));
@@ -834,8 +874,8 @@ namespace Ts3Fixes
 
         static int CbIndex(ulong id)
         {
-            int n = CloudedNative.Count();
-            for (int i = 0; i < n; i++) if (CloudedNative.Id(i) == id) return i;
+            int n = CloudedIc.Count();
+            for (int i = 0; i < n; i++) if (CloudedIc.Id(i) == id) return i;
             return -1;
         }
 
@@ -872,20 +912,20 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             CbCheck k = new CbCheck();
             k.Id = id; k.Why = why;
-            k.N = CloudedNative.Expect(Lo(id), Hi(id), 0); k.C = CloudedNative.Expect(Lo(id), Hi(id), 1);
-            k.W = CloudedNative.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedNative.Expect(Lo(id), Hi(id), 3);
+            k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
+            k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3);
             int rc = -40, lag = 0;
             if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
             sCdOwn++;   // §49: objects the page-in and its script init make are ours
             try
             {
                 RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
-                rc = CloudedNative.PageIn(Lo(id), Hi(id));
+                rc = CloudedIc.PageIn(Lo(id), Hi(id));
                 if (rc == -7) rc = CbClearEnsure(id, out lag);
                 if (rc == 0) BsBind(id);   // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState)
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
-            finally { sCdOwn--; CloudedNative.Done(Lo(id), Hi(id), rc, 1); }
+            finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
             k.Rc = rc; k.Ms = (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
@@ -1021,7 +1061,7 @@ namespace Ts3Fixes
                 CbCheck k = sCbChecks[i];
                 k.Passes++;
                 Lot lot = LotManager.GetLot(k.Id);
-                int nat = CloudedNative.LotCount(Lo(k.Id), Hi(k.Id));
+                int nat = CloudedIc.LotCount(Lo(k.Id), Hi(k.Id));
                 int vis = 0;
                 if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
                 if (lot != null && !CloudedCore.CheckReady(k.Passes, vis, nat)) continue;
@@ -1154,14 +1194,14 @@ namespace Ts3Fixes
         {
             if (CbCount() <= 0) return;
             List<ulong> ids = new List<ulong>();
-            for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+            for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
             int ep = sCbEpoch;
             foreach (ulong id in ids)
             {
                 if (ep != sCbEpoch) break;
                 // docs/370 §44: port units page in with the vacant homes (the move dialog's port pick lists loaded gangways only)
-                uint fl = CloudedNative.Expect(Lo(id), Hi(id), 3);
-                if (vacantOnly && (fl & 2) == 0 && CloudedHouseboatsCore.UnitOf(CloudedNative.Expect(Lo(id), Hi(id), 5)) == 0) continue;
+                uint fl = CloudedIc.Expect(Lo(id), Hi(id), 3);
+                if (vacantOnly && (fl & 2) == 0 && CloudedHouseboatsCore.UnitOf(CloudedIc.Expect(Lo(id), Hi(id), 5)) == 0) continue;
                 Lot lot = LotManager.GetLot(id);
                 if (structural != null && lot != null && !structural(lot)) continue;
                 if (CbBackedOff(id) || CbIndex(id) < 0) continue;
@@ -1257,10 +1297,10 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld();
             HpScanBegin(sims);   // docs/376 �11.6: household routes + camera eye (no-op when kCloudedHouseholdPlan is off)
-            int n = CloudedNative.Count();
+            int n = CloudedIc.Count();
             for (int i = 0; i < n; i++)
             {
-                ulong id = CloudedNative.Id(i);
+                ulong id = CloudedIc.Id(i);
                 Lot lot = LotManager.GetLot(id);
                 int r;
                 CloudedCore.LotFacts f = new CloudedCore.LotFacts();
@@ -1270,14 +1310,14 @@ namespace Ts3Fixes
                     CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, CwtLivePickServed(lot.LotId)));
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
-                    f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
+                    f.Objects = (int)CloudedIc.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;
                     // the venue type is a content fact too: the mark stored it in the row or pinned the lot (never born), and a re-cloud
                     // keeps the loaded type. Live, a born lot reads its sub type as kCommercialUndefined (sv-rhaway-sp-c1205c: all 4
                     // Sunset Valley rabbit-hole lots, Fort Gnome's kMisc_NoVisitors included, paged in at Play as "untagged venue type")
                     f.UntaggedVenue = CloudedCore.kNo;
-                    bool vac = (CloudedNative.Expect(Lo(id), Hi(id), 3) & 2) != 0;
+                    bool vac = (CloudedIc.Expect(Lo(id), Hi(id), 3) & 2) != 0;
                     r = CloudedCore.Decide(f, vac, VnOn());
-                    bool keeps = (CloudedNative.Expect(Lo(id), Hi(id), 3) & CloudedCore.kFlagKeeps) != 0;   // docs/370 sec. 56: kept objects in use = page in
+                    bool keeps = (CloudedIc.Expect(Lo(id), Hi(id), 3) & CloudedCore.kFlagKeeps) != 0;   // docs/370 sec. 56: kept objects in use = page in
                     if (HbUnitBorn(id) > 0) r = HbLive(lot, f, vac, r);   // docs/370 §44 unit member (its NPC homes go through UdLive)
                     else if (r != CloudedCore.kCloudable && UdOn() && !keeps && (UnloadDesimCore.Lifts(r) || (r == CloudedCore.kTombOrShell && f.ApartmentUnit == CloudedCore.kYes))) r = UdLive(lot, f, vac, r);   // docs/370 §42; §48 B2: a vacant apartment unit
                     if (r == CloudedCore.kCloudable) r = CbSpecialMust(lot, id);   // docs/370 sec. 70
@@ -1348,14 +1388,14 @@ namespace Ts3Fixes
             Vector3 cam = CameraController.GetTarget();
             for (int i = 0; i < n; i++)
             {
-                ulong id = CloudedNative.Id(i);
+                ulong id = CloudedIc.Id(i);
                 if (CbBackedOff(id) || RcIsOut(id)) continue;   // a re-clouded lot comes back on a must-load, never by the fill
                 Lot lot = LotManager.GetLot(id);
                 float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
                 if (d < bestD) { bestD = d; best = id; }
             }
             if (best == 0) return;
-            double need = CloudedCore.EstimateMs((int)CloudedNative.Expect(Lo(best), Hi(best), 0));
+            double need = CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best), Hi(best), 0));
             if (!CloudedCore.SlackStep(ref sCbBank, tickMs, need)) return;
             long t0 = CbNowUs();
             CbPageIn(best, "fill");
@@ -1464,7 +1504,7 @@ namespace Ts3Fixes
                 return m;
             }
             // harness: a repro's first game must be a first visit (the mark); a skip list from an earlier job would make it a born game
-            if (op == "clean") return "cloudedborn: clean skip lists " + CloudedNative.Mark(4, 0, 0, 0, 0, 0, 0);
+            if (op == "clean") return "cloudedborn: clean skip lists " + CloudedIc.Mark(4, 0, 0, 0, 0, 0, 0);
             int[] c = PatchCounters();
             return "cloudedborn: status left " + n + " marks " + c[6003] + " ok " + c[6004] + " failed " + c[6005] + " refills " + c[6006] + " forced " + c[6007]
                 + " manifests " + c[6008] + " unknown " + c[6009] + " differs " + c[6010] + " sitpending " + c[6011] + " checks " + sCbChecks.Count;
@@ -1478,7 +1518,7 @@ namespace Ts3Fixes
             ulong pick = 0; bool arch = false;
             for (int i = 0; i < CbCount() && !arch; i++)
             {
-                ulong id = CloudedNative.Id(i);
+                ulong id = CloudedIc.Id(i);
                 Lot lot = LotManager.GetLot(id);
                 if (lot == null || lot.Household != null || CbBackedOff(id)) continue;   // household lots are never forced
                 bool a = false;
@@ -1530,7 +1570,7 @@ namespace Ts3Fixes
             List<string> skips = new List<string>();   // cb1f: the "none placed" answer names each lot's reason (repro polls, never a silent skip)
             for (int i = 0; i < n; i++)
             {
-                ulong id = CloudedNative.Id(i);
+                ulong id = CloudedIc.Id(i);
                 Lot lot = LotManager.GetLot(id);
                 string skip = lot == null ? "no lot" : lot.Household != null ? "household" : null;   // household / unknown lots are never touched
                 if (skip != null) { skips.Add(id.ToString("X16") + " " + skip); continue; }
@@ -1593,7 +1633,7 @@ namespace Ts3Fixes
             try { sCbSaveGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sCbSaveGuid = 0; }
             foreach (Lot lot in LotManager.AllLots)
             {
-                if (lot == null || lot.IsWorldLot || CloudedNative.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;
+                if (lot == null || lot.IsWorldLot || CloudedIc.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;
                 if (CbIndex(lot.LotId) >= 0) sCbSaveBorn.Add(lot.LotId); else { CbLotState ss = CbState(lot, lot.LotId); ss.Recs = CbRecs(lot, ss); sCbSaveSnap[lot.LotId] = ss; }
             }
             CbDiag("cloudedborn: save-snap live " + sCbSaveSnap.Count + " born " + sCbSaveBorn.Count + " guid " + (sCbSaveGuid != 0 ? "set" : "none"));
@@ -1651,7 +1691,7 @@ namespace Ts3Fixes
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot) continue;
-                uint lo = Lo(lot.LotId), hi = Hi(lot.LotId), count = CloudedNative.ListRow(lo, hi, 0);
+                uint lo = Lo(lot.LotId), hi = Hi(lot.LotId), count = CloudedIc.ListRow(lo, hi, 0);
                 if (count == uint.MaxValue) continue;
                 listed++;
                 if (CbNotDone(lot.LotId)) { pending++; continue; }
@@ -1691,7 +1731,7 @@ namespace Ts3Fixes
                     continue;
                 }
                 int now = st.Count;
-                uint census = st.Census, want = CloudedNative.ListRow(lo, hi, 1);
+                uint census = st.Census, want = CloudedIc.ListRow(lo, hi, 1);
                 List<string> mk;
                 if ((now != (int)count || census != want) && sCbMarkClasses.TryGetValue(lot.LotId, out mk))
                 {

@@ -104,14 +104,14 @@ namespace Ts3Fixes
 
         static bool RecloudOn() { return ShortcutOn("cloudedrecloud"); }
 
-        // the re-cloud internal calls are newer than CloudedNative.Version 1: probed once in their own method (an unbound
+        // the re-cloud internal calls are newer than CloudedIc.Version 1: probed once in their own method (an unbound
         // internal call throws when the calling method is compiled)
         static bool RcNative()
         {
             if (sRcNative < 0) { try { sRcNative = CbLive() && RcProbe() ? 1 : 0; } catch (Exception) { sRcNative = 0; } }
             return sRcNative == 1;
         }
-        static bool RcProbe() { CloudedNative.PagedState(0, 0); return true; }
+        static bool RcProbe() { CloudedIc.PagedState(0, 0); return true; }
 
         static void RcWorldLoaded()
         {
@@ -135,10 +135,10 @@ namespace Ts3Fixes
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             List<string> lines = new List<string>();
-            int n = CloudedNative.LotCount(Lo(id), Hi(id));
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int i = 0; i < n; i++)
             {
-                ulong o = CloudedNative.LotObject(Lo(id), Hi(id), i);
+                ulong o = CloudedIc.LotObject(Lo(id), Hi(id), i);
                 lines.Add(RcLine(o));
                 if (ids != null) ids.Add(o);
             }
@@ -271,10 +271,10 @@ namespace Ts3Fixes
         static List<string> RcPose(ulong id)
         {
             List<string> lines = new List<string>();
-            int n = CloudedNative.LotCount(Lo(id), Hi(id));
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int i = 0; i < n; i++)
             {
-                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(CloudedNative.LotObject(Lo(id), Hi(id), i)));
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i)));
                 GameObject g = p == null ? null : p.Target as GameObject;
                 if (g == null) { lines.Add(RecloudCore.PoseLine(null, 0f, 0f, 0f, 0f, 0f)); continue; }
                 Vector3 v = g.Position, f = g.ForwardVector;
@@ -1055,8 +1055,8 @@ namespace Ts3Fixes
             uint lo = Lo(id), hi = Hi(id);
             List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
             RcStage("begin");
-            CloudedNative.Imposter(lo, hi, 0);
-            int rc = CloudedNative.OutBegin(lo, hi);
+            CloudedIc.Imposter(lo, hi, 0);
+            int rc = CloudedIc.OutBegin(lo, hi);
             if (rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL native fault in begin"); return "recloud: FAIL begin fault"; }
             if (rc != 0) { CiReattach(id); c[kRcRefused]++; string bl = "recloud " + (rc > -9 ? "refused" : "fail") + " lot=0x" + id.ToString("X16") + ": native begin " + rc + " (lot untouched)"; DiagLine(bl); return "recloud: " + bl; }
             RcStage("seed");
@@ -1067,14 +1067,14 @@ namespace Ts3Fixes
             // between OutBegin and OutWrite ends the cycle through OutAbort (no row, no page); else OutWrite.
             if (seeded.StartsWith("seed threw"))
             {
-                rc = CloudedNative.OutAbort();
+                rc = CloudedIc.OutAbort();
                 RcDropTokens(); CiReattach(id);
                 if (rc == -99) sRcDamaged = true;
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail " + seeded + " (aborted " + rc + ", lot untouched)");
                 return "recloud: FAIL " + seeded;
             }
             RcStage("write");
-            rc = CloudedNative.OutWrite(before.Count, census, same ? 1 : 0);
+            rc = CloudedIc.OutWrite(before.Count, census, same ? 1 : 0);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); return "recloud: FAIL write " + rc; }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); return "recloud: FAIL write " + rc + " (lot untouched)"; }
             string hullWhy = RcHullsOut(vector);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
@@ -1082,7 +1082,7 @@ namespace Ts3Fixes
             HpCancelWishes(wishes, id);   // the row is written: the lot goes out, its wishes drop through EA's CancelDream
             CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
-            int state = CloudedNative.PagedState(lo, hi);
+            int state = CloudedIc.PagedState(lo, hi);
             same = same && !RecloudCore.SavePageIn(state);
             // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
             RcStage("detach");
@@ -1116,11 +1116,11 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { DiagLine("recloud: drop native-only " + o.ToString("X16") + " threw " + x.GetType().Name); }
             }
-            int left = CloudedNative.LotCount(lo, hi);
+            int left = CloudedIc.LotCount(lo, hi);
             CiStaticAfterDrop(lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
             int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
-            CloudedNative.Imposter(lo, hi, 1);
+            CloudedIc.Imposter(lo, hi, 1);
             RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = before; rl2.Kept = kept; rl2.KeptLayout = keptLayout; rl2.Same = same; rl2.Pose = pose; rl2.Refs = fieldRefs;
             sRcLots[id] = rl2;
             c[kRcOuts]++;
@@ -1156,7 +1156,7 @@ namespace Ts3Fixes
         {
             RcMarshaler.sRead = RcMarshaler.sUnresolved = RcMarshaler.sByRef = 0; RcMarshaler.sFirstUnresolved = null;
             if (!RcNative()) return;
-            try { if (RecloudCore.SavePageIn(CloudedNative.PagedState(Lo(id), Hi(id)))) PatchCounters()[kRcRead]++; } catch (Exception) { }
+            try { if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id)))) PatchCounters()[kRcRead]++; } catch (Exception) { }
         }
 
         static bool RcIsOut(ulong id) { return sRcLots.ContainsKey(id); }
@@ -1272,7 +1272,7 @@ namespace Ts3Fixes
         static void RcSavePageInOne(ulong id, RcLot r)
         {
             {
-                int st = CloudedNative.PagedState(Lo(id), Hi(id));
+                int st = CloudedIc.PagedState(Lo(id), Hi(id));
                 if (!RecloudCore.SavePageIn(st)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
                 long t0 = CbNowUs();
                 CbPageIn(id, "save");
@@ -1283,15 +1283,15 @@ namespace Ts3Fixes
                 for (int pass = 0; k != null && pass < CloudedCore.kCheckMaxPasses; pass++)
                 {
                     k.Passes++;
-                    int nat = CloudedNative.LotCount(Lo(id), Hi(id)), vis = 0;
+                    int nat = CloudedIc.LotCount(Lo(id), Hi(id)), vis = 0;
                     if (lot != null) try { vis = lot.GetObjects<GameObject>().Length; } catch (Exception) { }
                     if (lot == null || CloudedCore.CheckReady(k.Passes, vis, nat)) break;
                     try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
                 }
                 if (k != null && sCbChecks.Remove(k)) CbFinish(k, lot);   // the task may have finished this check in the yield
-                int n = CloudedNative.LotCount(Lo(id), Hi(id));
+                int n = CloudedIc.LotCount(Lo(id), Hi(id));
                 sRcSaved[id] = RcCensus(id, null);
-                if (RecloudCore.SavePageIn(CloudedNative.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
+                if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
                 {
                     List<ulong> listed = new List<ulong>();
                     if (lot != null) foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) listed.Add(g.ObjectId.Value);

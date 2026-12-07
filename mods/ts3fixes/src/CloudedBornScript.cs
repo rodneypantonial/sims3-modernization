@@ -82,7 +82,7 @@ namespace Ts3Fixes
         static void BsCapture()
         {
             BsReset();
-            if (!BsOn() || CloudedNative.Count() <= 0) return;   // no born lot in this load: nothing is stranded by us
+            if (!BsOn() || CloudedIc.Count() <= 0) return;   // no born lot in this load: nothing is stranded by us
             object r = sBsReaderF == null ? null : sBsReaderF.GetValue(null);
             if (r == null) return;
             PropertyInfo cnt = r.GetType().GetProperty("Count"), item = r.GetType().GetProperty("Item");
@@ -161,13 +161,13 @@ namespace Ts3Fixes
         static void BsBind(ulong lot)
         {
             if (!BsOn()) return;
-            int n = CloudedNative.ScriptPairs();
+            int n = CloudedIc.ScriptPairs();
             if (n < 0) { if (n < -1 && sBsHeld.Count > 0) DiagLine("bornscript: lot=0x" + lot.ToString("X16") + " not bound (" + (n == -2 ? "refill" : "page file") + ")"); return; }
             int bound = 0, miss = 0;
             for (int i = 0; i < n; i++)
             {
-                int index = (int)CloudedNative.ScriptPair(i, 2);
-                ulong id = ((ulong)CloudedNative.ScriptPair(i, 1) << 32) | CloudedNative.ScriptPair(i, 0);
+                int index = (int)CloudedIc.ScriptPair(i, 2);
+                ulong id = ((ulong)CloudedIc.ScriptPair(i, 1) << 32) | CloudedIc.ScriptPair(i, 0);
                 GameObject logic;
                 if (!CloudedIdentityCore.ScriptBind(sBsHeld.TryGetValue(index, out logic), false, false)) { miss++; continue; }
                 sBsHeld.Remove(index);

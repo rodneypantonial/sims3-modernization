@@ -102,7 +102,7 @@ namespace Ts3Fixes
             IDictionary groups = sBuGroups.GetValue(sBuLsm.GetValue(null)) as IDictionary;
             if (groups == null) { DiagLine("bornurn: REFUSED no script groups"); return; }
             Dictionary<ulong, bool> mark = new Dictionary<ulong, bool>();
-            for (int i = 0; i < bornLots; i++) { List<ulong> ids; if (sCiMark.TryGetValue(CloudedNative.Id(i), out ids)) foreach (ulong v in ids) mark[v] = true; }
+            for (int i = 0; i < bornLots; i++) { List<ulong> ids; if (sCiMark.TryGetValue(CloudedIc.Id(i), out ids)) foreach (ulong v in ids) mark[v] = true; }
             List<BuPark> stranded = new List<BuPark>();
             Dictionary<string, int> other = new Dictionary<string, int>();
             foreach (object gv in groups.Values)

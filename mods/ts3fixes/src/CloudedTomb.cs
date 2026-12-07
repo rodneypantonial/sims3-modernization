@@ -41,7 +41,7 @@ namespace Ts3Fixes
 
         static bool CbBornLot(Lot lot)
         {
-            try { return !sCbTombReplay && lot != null && CbLive() && CloudedNative.Expect(Lo(lot.LotId), Hi(lot.LotId), 0) != 0; }
+            try { return !sCbTombReplay && lot != null && CbLive() && CloudedIc.Expect(Lo(lot.LotId), Hi(lot.LotId), 0) != 0; }
             catch (Exception) { return false; }
         }
 

@@ -240,7 +240,7 @@ namespace Ts3Fixes
             if (!sCwtPick.TryGetValue(id, out rec)) rec = null;
             return CloudedWorldTypes.Row(sCwtCeLots.ContainsKey(id), sCwtPickHooked && rec != null, rec != null ? rec[0] : -1, rec != null && rec[1] != 0) | CtsRow(id);   // §72 statue types (never on a pick lot)
         }
-        static uint CwtRowOf(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 5); }   // §55 ext word
+        static uint CwtRowOf(ulong id) { return CloudedIc.Expect(Lo(id), Hi(id), 5); }   // §55 ext word
         // the live scan's rule 12: a born residential lot stays cloudable only when its row carries the pick record
         static bool CwtLivePickServed(ulong id) { return sCwtPickHooked && CloudedWorldTypes.RowPick(CwtRowOf(id)); }
 
@@ -324,13 +324,13 @@ namespace Ts3Fixes
                         }
                         // lever 3c: EA's spawner clear + repopulate runs on live objects only (CloudedWorldTypes.PassPageIn)
                         List<ulong> ids = new List<ulong>();
-                        for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+                        for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
                         int paged = 0;
                         foreach (ulong id in ids)
                             if (CloudedWorldTypes.PassPageIn(pass != 0, CwtCeKeepBorn(CwtRowOf(id)))) { CbPageIn(id, "cause-effect pass"); paged++; }
                         if (paged > 0) DiagLine("cloudedworldtypes: pass paged-in=" + paged + " (spawner lots or rows without lever bits, dirty=" + (pass != 0) + ")");
                         sCwtBornAtPass.Clear();
-                        for (int i = 0; i < CloudedNative.Count(); i++) sCwtBornAtPass[CloudedNative.Id(i)] = true;
+                        for (int i = 0; i < CloudedIc.Count(); i++) sCwtBornAtPass[CloudedIc.Id(i)] = true;
                         // shortcut: dirty unread (EA field renamed) = no replay, logged; born lots then miss EA's cleanup pass.
                         // Upgrade to a mark-time refusal if this line is ever seen.
                         if (pass < 0) DiagLine("cloudedworldtypes: arrival pass state unknown, no replay");
@@ -389,7 +389,7 @@ namespace Ts3Fixes
         static void CwtPickFallback()
         {
             List<ulong> ids = new List<ulong>();
-            for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+            for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
             foreach (ulong id in ids) { Lot lot = LotManager.GetLot(id); if (lot != null && lot.LotType == LotType.Residential) CbPageIn(id, "descendant pick fallback"); }
         }
     }

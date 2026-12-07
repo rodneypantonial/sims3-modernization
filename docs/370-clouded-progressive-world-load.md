@@ -5267,3 +5267,19 @@ OL rerun1 (`clouded-ol-rerun1-1207`, 60782e8c5) passed the round trip 28/28, but
 3. **Log requires** (queue `clouded-spawngate-repro-1207`, one job, correctness, no timing): `spawngate cleared [1-9] ... via=recloud ... native-drop=N sum=N`, `spawngate blocked [1-9] ... while clouded`, `clouded-catchup: ... ObjectSpawner.TriggerSpawn:[1-9]` (the catch-up respawned), `recloud in lot=... census=equal` (forbid `differs`), every check line `ok` (forbid `FAIL|threw`), round trip differs 0, `scriptErrorsMax 0`. Regex cases for every new line are in the repro and the queue.
 4. **Risks** [inferred]: the moved spawner may find no free spot or a full set (the op tries up to 8 spawners, then FAILs with the count, never a hollow pass); the catch-up needs sim time between page-out and page-in (the ultra step) and a spawner alarm that fires in it; `AshPile` placement may be refused on the picked lot (the op then reports oneshot=0, and verify-clear requires class B only when one was seeded).
 5. Build `ts3fixes.package.spawngate-repro-1207` (the 47 kClouded* of ol-rerun1-1207, same tuning). Not run.
+
+## 113. Crash: CloudedNative icall with clouding off (C0000005 at EIP 0, 2026-12-07, fixed, build ts3fixes.package.clouded-native-guard-1207)
+
+**Crash** [verified, crash triage, 2 crashes, same signature]: `C0000005` at EIP `00000000`; stack Mono stub for `Ts3Fixes.CloudedNative.Count` <- `CbIndex` (CloudedBorn.cs) <- `HpClouded` <- `SgGate` <- `SpkPlaceHook.TryPlaceSpawnedObjectInWorld` <- `ObjectSpawner.TriggerSpawn` <- AlarmManager. Hit with `[Clouded] Born=0` and ts3fixes `kCloudedSpawnGate` on (tree A/B arm A); any player with the ts3fixes clouded switches on and clouding off in ts3native.ini hits it the first time a spawner fires. Release blocker.
+
+**Cause** [verified, source]: ts3native registers the `CloudedNative` icalls only in `ClRegisterIcs` (clouded.cpp), which only `ClThunk` calls, and `ClThunk` is swapped in only when `[Clouded] Born=1` goes live (Born=0 logs `SKIP clouded: ... off (Born=0)`). `SgOn()` checked only `cloudedborn` + `kCloudedSpawnGate`. Mono binds an unregistered icall to address 0 here [verified by the crash: EIP 0 in the icall stub]; a managed `try/catch` cannot catch the access violation.
+
+**Fix** (ts3fixes only, no switch, no behaviour change while clouding is live):
+1. `CloudedIc` (CloudedBorn.cs): one wrapper per `CloudedNative` icall; each asks `Fixes.CbLive()` first and otherwise returns the "none / refused / no row" value (counts and ids 0, status -1, `ListRow` ~0, `Seen` 1, `OutWrite` -99, `Rng` 0, `ScriptPairs` -1, `Clock`/`Log` no-op). Every call site (160 in 25 files) calls `CloudedIc.*`; only `CbLive` and the wrappers call `CloudedNative.*` (31 icalls + `CbLive`'s `Version`).
+2. `CbLive()` caches only a yes: a no asked before native registered (first lot load of the first world) no longer sticks until the next world load. With Born=0 every check re-asks native's viewer code 38 (one route-option icall).
+3. `SgOn()` also needs `CbLive()`: no clouded lot, no gate.
+4. Selftest `tools/selftest/cloudednativeguard` (static scan of mods/ts3fixes/src, comments and strings blanked): FAILs on any `CloudedNative.*` outside `CbLive` and `CloudedIc`, and on a wrapper without `CbLive()` before its icall; 12 own cases. `cloudedspawngate` checks the `SgOn` line.
+
+**Not done (follow-up):** a native stub registration (icalls that return 0/-1 while clouding is off) needs a Mono-up hook that runs with Born=0 (today registration rides `ClThunk`), and registering stubs before the live set could leave already-JITted callers bound to the stub. Not small and safe; the managed guard plus its selftest cover it.
+
+**Test:** arm A (Born=0) of `clouded-bp-treewatch-1207` repinned to `ts3fixes.package.bp-tree-watch-1207b` (this fix merged) must run without the crash. Not run here.

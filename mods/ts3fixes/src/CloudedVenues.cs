@@ -54,9 +54,9 @@ namespace Ts3Fixes
         {
             if (!VnOn() || CbCount() <= 0) return "cloudedborn: venuevisit off";
             Lot lot = null;
-            for (int i = 0; i < CloudedNative.Count() && lot == null; i++)
+            for (int i = 0; i < CloudedIc.Count() && lot == null; i++)
             {
-                Lot l = LotManager.GetLot(CloudedNative.Id(i));
+                Lot l = LotManager.GetLot(CloudedIc.Id(i));
                 if (l != null && l.IsCommunityLot && CbIndex(l.LotId) >= 0) lot = l;
             }
             if (lot == null) return "cloudedborn: venuevisit no born venue";
