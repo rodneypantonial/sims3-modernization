@@ -360,13 +360,6 @@ static class CloudedCensusTest
     static void Main()
     {
         Generic();
-        // docs/384 §13 sliced page-in budget: edge for household / selected / unknown-scope reasons, plain for the fill and lot-only ones, floor 2 ms
-        Check(CloudedCore.SlicedBudgetUs(-1, 8, 35) == 8000 && CloudedCore.SlicedBudgetUs(CloudedCore.kCameraNear, 8, 35) == 8000, "sliced: fill and camera-near use the plain budget");
-        Check(CloudedCore.SlicedBudgetUs(CloudedCore.kHome, 8, 35) == 35000 && CloudedCore.SlicedBudgetUs(CloudedCore.kUnknownFact, 8, 35) == 35000
-            && CloudedCore.SlicedBudgetUs(CloudedCore.kNoHousehold, 8, 35) == 35000 && CloudedCore.SlicedBudgetUs(CloudedCore.kSelectedNear, 8, 35) == 35000
-            && CloudedCore.SlicedBudgetUs(CloudedCore.kHouseholdNear, 8, 35) == 35000 && CloudedCore.SlicedBudgetUs(CloudedCore.kPendingRoutes, 8, 35) == 35000, "sliced: household, selected, unknown scope and Sim-driven reasons get the edge budget");
-        Check(CloudedCore.SlicedBudgetUs(-1, 0, 35) == 2000 && CloudedCore.SlicedBudgetUs(CloudedCore.kHome, 8, -5) == 2000, "sliced: never below 2 ms");
-        Check(!CloudedCore.SlicedEdge(CloudedCore.kPinned) && !CloudedCore.SlicedEdge(CloudedCore.kWorldLot) && !CloudedCore.SlicedEdge(-1), "sliced: lot-only reasons are not edge");
         // EA's Lot.UpdateVirtualResidentialSlots formula at the mark (bp-publicroom c1205c10)
         Check(CloudedCore.AptSlots(true, true, true, false) && CloudedCore.AptSlots(true, true, false, true), "apt slots: residential + PublicRoomMarker + NPC door or elevator");
         Check(!CloudedCore.AptSlots(true, true, false, false), "apt slots: marker without NPC door or elevator = not an apartment unit (EA clears the flag)");

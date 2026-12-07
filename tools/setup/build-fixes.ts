@@ -321,8 +321,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSpawnGate value="False" />
     <kCloudedPageInCost value="False" />
     <kCloudedSlicedPageIn value="False" />
-    <kCloudedSlicedBudgetMs value="8" />
-    <kCloudedSlicedEdgeMs value="35" />
+    <kCloudedPageInEta value="False" />
+    <kCloudedSliceBudgetMs value="0" />
     <kCloudedSaveComplete value="False" />
     <kCloudedRabbitHoleLive value="False" />
     <kCloudedRabbitHoleDeferredQuery value="False" />

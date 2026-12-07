@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ts3Fixes
+{
+    // docs/384 P1/P3 pure half (no game types: tools/selftest/cloudedsliced compiles it alone). Budget per frame, earliest
+    // deadline first, ETA from distance, the edge-wait states, the log lines. The P4 ring (another lane) adds its own rules.
+    public static class CloudedSlicedCore
+    {
+        // §3 / §5 budgets (ms per frame)
+        public const double kMinMs = 2, kMaxMs = 10, kEdgeMs = 35, kCeilingMs = 50;
+        public const double kEdgeCapMs = 5000;       // Rodney 12-07: a household Sim waits at most 5 s, game running
+        public const double kHardCapMs = 30000;      // past the cap the Sim keeps waiting while loading at 50 ms; this long ends it with a flush
+        public const double kDeadlineMarginMs = 1000;
+        public const double kWorkFactor = 1.5;       // §3: estimated work x 1.5 until M0 measures it [inferred]
+        public const double kWalkMps = 1.4;          // [inferred] walk speed; car legs are faster, so the ETA errs short (more budget)
+        // priority classes, lower first
+        public const int kPrioHousehold = 0, kPrioCamera = 1, kPrioRing = 2, kPrioFill = 3;
+
+        // real-time speed of the sim clock per game speed (Pause 0, Normal 1, Double, Triple, Skip) [inferred, rounded up: a short ETA
+        // only gives more budget]
+        public static double SpeedFactor(int speed)
+        {
+            switch (speed) { case 1: return 1; case 2: return 2.5; case 3: return 4; case 4: return 12; default: return 1; }
+        }
+
+        // ETA in real ms for a walk of distM metres at the given game speed
+        public static double EtaMs(double distM, int speed)
+        {
+            if (distM <= 0) return 0;
+            return distM / kWalkMps * 1000.0 / SpeedFactor(speed);
+        }
+
+        // §3: b = clamp(W / F, 2, 10), F = frames until the deadline minus 1 s. Waiting household Sim: 35, past its cap 50.
+        // Preload (no deadline): min(10, slack). forcedMs > 0 (tuning kCloudedSliceBudgetMs) replaces the deadline / preload formula.
+        public static double BudgetMs(double workMs, double deadlineInMs, double frameMs, bool preload, double slackMs, int waitState, double forcedMs)
+        {
+            if (waitState == 2) return kCeilingMs;
+            if (waitState == 1) return kEdgeMs;
+            if (forcedMs > 0) return forcedMs;
+            if (preload) return Math.Max(0, Math.Min(kMaxMs, slackMs));
+            if (frameMs <= 0) frameMs = 16;
+            double t = deadlineInMs - kDeadlineMarginMs;
+            if (t <= frameMs) return kMaxMs;
+            double f = t / frameMs;
+            return Math.Max(kMinMs, Math.Min(kMaxMs, workMs * kWorkFactor / f));
+        }
+
+        // §13.2 player pause: frames are idle, so a larger slice, capped so the paused UI stays responsive. The forced knob only lowers it.
+        public const double kPausedMs = 25;
+        public static double PausedBudgetMs(double forcedMs) { return forcedMs > 0 ? Math.Min(forcedMs, kPausedMs) : kPausedMs; }
+
+        // §13.2 reveal at unpause: lower key first (a waiting household Sim -1, then the request class 0..3)
+        public static int RevealKey(bool householdWaits, int prio) { return householdWaits ? -1 : prio; }
+        // order to append the parked checks to sCbChecks: CbRunChecks walks from the end, so the most urgent goes last.
+        // Stable: equal keys keep their parked order (the first parked is checked first).
+        public static int[] RevealAppendOrder(int[] keys)
+        {
+            int[] o = new int[keys.Length];
+            for (int i = 0; i < o.Length; i++) o[i] = i;
+            // insertion sort, keys descending; ties: later index first (so the earlier one ends up nearer the end)
+            for (int i = 1; i < o.Length; i++)
+            {
+                int v = o[i], j = i - 1;
+                while (j >= 0 && (keys[o[j]] < keys[v] || (keys[o[j]] == keys[v] && o[j] < v))) { o[j + 1] = o[j]; j--; }
+                o[j + 1] = v;
+            }
+            return o;
+        }
+
+        // EDF: priority class, then deadline, then distance; returns the index or -1
+        public static int Pick(int[] prio, long[] deadlineUs, float[] dist)
+        {
+            int best = -1;
+            for (int i = 0; i < prio.Length; i++)
+            {
+                if (best < 0) { best = i; continue; }
+                if (prio[i] != prio[best]) { if (prio[i] < prio[best]) best = i; continue; }
+                if (deadlineUs[i] != deadlineUs[best]) { if (deadlineUs[i] < deadlineUs[best]) best = i; continue; }
+                if (dist[i] < dist[best]) best = i;
+            }
+            return best;
+        }
+
+        // §5 edge wait: 0 = waiting (35 ms), 2 = past the 5 s cap (50 ms, Sim still waits for the native part), 3 = hard cap (flush now)
+        public static int WaitState(double waitedMs)
+        {
+            if (waitedMs >= kHardCapMs) return 3;
+            return waitedMs >= kEdgeCapMs ? 2 : 1;
+        }
+
+        // the route wait (P3): wait only while the work left is longer than the trip, at most the cap
+        public static bool RouteWaitMore(double leftMs, double etaMs, double waitedMs) { return leftMs > etaMs && waitedMs < kEdgeCapMs; }
+
+        // work left at the edge budget: est ms of native work left, spread at b per live frame of f0 ms -> real ms
+        public static double LeftRealMs(double workLeftMs, double budgetMs, double frameMs)
+        {
+            if (workLeftMs <= 0) return 0;
+            if (budgetMs <= 0) return double.MaxValue;
+            return workLeftMs / budgetMs * (budgetMs + Math.Max(1, frameMs));
+        }
+
+        static string Hex(ulong id) { return "0x" + id.ToString("X16"); }
+        public static string ActivatedLine(ulong id, int ticks, double maxTickMs, int hidden, int restored, double totalMs, string path)
+        {
+            return "sliced-pagein: activated lot=" + Hex(id) + " ticks=" + ticks + " max-tick-ms=" + maxTickMs.ToString("F1") + " hidden=" + hidden
+                + " restored=" + restored + " total-ms=" + totalMs.ToString("F0") + " path=" + path;
+        }
+        public static string WaitLine(ulong id, double ms, string why) { return "sliced-pagein: hh-wait lot=" + Hex(id) + " ms=" + ms.ToString("F0") + " why=" + why; }
+        public static string CeilingLine(ulong id, double leftMs) { return "sliced-pagein: hh-ceiling lot=" + Hex(id) + " left-ms=" + leftMs.ToString("F0"); }
+        public static string RefuseLine(ulong id, string who) { return "sliced-pagein: npc-refused lot=" + Hex(id) + " via=" + who; }
+        public static string PreloadLine(ulong id, float distM) { return "sliced-pagein: preload lot=" + Hex(id) + " dist=" + distM.ToString("F0"); }
+        public static string PausedLoadLine(ulong id, double ms) { return "clouded-sliced: paused-load lot=" + Hex(id) + " ms=" + ms.ToString("F0"); }
+        public static string RevealLine(int n) { return "clouded-sliced: reveal-at-unpause n=" + n; }
+        public static string FallbackLine(int version) { return "sliced-pagein: p2 missing (native ic version " + version + " < 5), single-call page-in"; }
+    }
+}

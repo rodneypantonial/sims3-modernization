@@ -166,7 +166,7 @@ Order is earliest deadline first: household, then camera / active lot, then the 
 |---|---|
 | Save | Finish first, across frames, behind the save modal. Hidden flags are never saved. |
 | Travel, quit, Edit Town | Finish first, inside the loading screen. |
-| Player pause | No slicing; the lot stays frozen (a consistent state). The only exception is our §5 hold. |
+| Player pause | Changed 12-07 (Rodney, §13.2): slicing goes on at 25 ms a frame; a lot that finishes stays frozen (hidden) and is shown in the first unpaused frame. A locked pause (Build / Buy, CAS, a pausing dialog, the save menu) stays gated. |
 | CAS, Buy / Build | No slicing. If the mode targets the Loading lot, finish first while the mode loads. |
 | Re-cloud request on a Loading lot | Refused until Loaded plus the dwell. |
 
@@ -305,9 +305,203 @@ lot for b = 10 and 35 ms with f0 from the run:
 
 **Not checked:** `GetEstimatedTravelTime` units, car-leg plans, the footprint restore cost.
 
-## 13. P2 native slicing: the create loop sliced on a fiber (2026-12-07, `feature/sliced-pagein-p2-1207`, built, not run)
+## 12. Interfaces between the stages (2026-12-07, `feature/sliced-pagein-1207`)
 
-Renumbered from §12 so it does not collide with P1's §12.x (`feature/sliced-pagein-1207`). The native entry is P1's §12.1
+P1 + P3 are built in ts3fixes `CloudedSliced.cs` / `CloudedSlicedCore.cs`. P2 (native) and P4 (ring) are other lanes. They meet only
+here.
+
+### 12.1 P2 (native) -> P1: `PageInSlice`
+
+- New icall `Ts3Fixes.CloudedNative::PageInSlice(uint lo, uint hi, int budgetUs)`, registered only by a ts3native whose
+  `CL_IC_VERSION` is **5** or more (3 = M0 `PageInCost` §7.1, 4 = `TreeMerge` docs/370 §120). Managed calls it only when `CloudedNative.Version() >= 5`; an unregistered icall jumps to 0
+  (§113), so the version bump and the registration ship together.
+- `budgetUs > 0`: run one slice of the lot's page-in (open/read/CRC, script stream, create loop, binds), stop at the budget.
+  `budgetUs < 0`: run the rest now (save, mode change, a sync reader, the edge-wait hard cap).
+- Return: `1` = work left (call again next frame with the same lot). `<= 0` = done, the value is the rc `PageIn` would have
+  returned (`0`, `-7`, `-21`, ...). That return is the done callback: managed then runs `CbPageIn`'s post steps with that rc
+  (no second native call) and `Done(lo, hi, rc, 1)` as today.
+- One lot in flight. A call for another lot while one is in flight may return `-50` (busy); managed never does that (it finishes the
+  flight first, `SpiBeforeSync`).
+- The row stays until `Done`, as with `PageIn` (so `HpClouded` holds through the slices).
+- Native does not hide objects. Managed hides the page-in's new objects (lot vector ids not present before the first slice, never
+  a Sim) right after the done return, and restores them at activation. Objects made in slices before done are visible for those
+  frames; the lot is on its imposter and NPCs route around it [inferred harmless; P2 may hide in its loop later, then this
+  section changes].
+- Without P2 (`Version() < 5`) the managed side calls today's `PageIn` once and logs
+  `sliced-pagein: p2 missing (native ic version N < 5), single-call page-in` once per session (counter 6028).
+
+### 12.2 P1 -> P4 (ring) and P3: request / cancel
+
+All `public static` on `Ts3Fixes.Fixes`, sim thread only, no-ops unless `kCloudedSlicedPageIn` is on and clouding is live:
+
+| Call | Meaning |
+|---|---|
+| `SpiRequest(ulong lot, int prio, double etaMs, float distM, string why)` | Queue a clouded lot. `prio`: `CloudedSlicedCore.kPrioHousehold` 0, `kPrioCamera` 1, `kPrioRing` 2, `kPrioFill` 3 (lower first). `etaMs < 0` = no deadline (preload: budget `min(10, slack)` only). A better prio or earlier deadline replaces the queued one. No-op when the lot is not clouded or already Loading. `prio == kPrioRing` counts 6027 and logs `sliced-pagein: preload lot= dist=` at its start. |
+| `SpiCancel(ulong lot)` -> bool | Drop a lot still queued. A lot in flight or Loading always finishes. |
+| `SpiState(ulong lot)` -> int | 0 none, 1 queued, 2 native in flight, 3 Loading (frozen, waiting for its check), 4 Loaded (activated this session). |
+| `SpiLoadedAtUs(ulong lot)` -> long | `CbNowUs` of its activation, -1 if none (P4's dwell). |
+| `SpiRecloudRefusal(ulong lot)` | Re-cloud refusal hook in `RcOut`; P1 refuses `sliced-loading`. P4 adds its ring and dwell reasons here. |
+
+Order: earliest deadline first within the priority class (`CloudedSlicedCore.Pick`): class, then deadline, then distance. Ring
+budgets come from `CloudedSlicedCore.BudgetMs(..., preload: true, slack, ...)`.
+
+## 13. P1 + P3 built (2026-12-07, `feature/sliced-pagein-1207` on merge/clouded-1207, not run)
+
+**Switches** (ts3fixes tunings, all default off, need the `cloudedborn` switch and clouding live):
+- `kCloudedSlicedPageIn` (P1): live page-ins (must-load, fill, P3 and P4 requests) go through one queue, earliest deadline first,
+  one lot per frame, nothing while paused. Native part through `CloudedIc.PageInSlice` (§12.1; single call without P2). After it
+  the lot is Loading until its check's `CbFinish`: its new objects hidden (`Model | Footprint`, native flags only), `HpClouded`
+  yes, NPC queue inserts and runs on it refused (counter 6024, `sliced-pagein: npc-refused lot= via=`). `CbFinish` activates
+  first (`sliced-pagein: activated lot= ticks= max-tick-ms= hidden= restored= total-ms= path=`, counter 6023). Save / travel,
+  leaving live mode (CAS, Buy / Build, Edit Town), a sync reader (`CbFirst`: move-in, real estate) and switching off activate at
+  once. `CbRunChecks` stops after 10 ms a frame (not during a save drain). `RcOut` refuses a lot in the pipeline.
+- `kCloudedPageInEta` (P3, needs P1): the venue queue insert of a household / selected / unknown-scope Sim queues the clouded
+  lot with deadline = now + ETA (distance / walk speed / game speed, I-706-3) instead of today's sync page-in; a household
+  route (`BuRouteHook`, successful plan) ending on a clouded / Loading lot does the same. Edge wait (option B, Rodney 12-07):
+  - at the interaction run, or a route that ends under 1 s away: the household Sim waits until the lot is activated;
+  - a longer route waits only while the work left (at 35 ms a frame) is longer than the trip;
+  - the game keeps running; only unpaused time counts; 35 ms budget while a Sim waits;
+  - at 5 s: `hh-ceiling` (counter 6026), 50 ms budget, the Sim keeps waiting only for the native part, then the lot activates
+    (`path=ceiling`) and the Sim goes on; at 30 s the rest runs at once (`path=hard-cap`). Never refused, moved or cancelled.
+  - `sliced-pagein: hh-wait lot= ms= why=` (counter 6025).
+  - Difference from §5 B: the wait happens where the Sim stands when its run or last leg starts (no first leg to the boundary),
+    so the path stays vanilla's and only the arrival time differs (at most 5 s, the granted exception). Decision for Rodney.
+- `kCloudedSliceBudgetMs` (test knob, 0): fixed slice budget for deadline and preload slices.
+- Counters 6023-6028 (registry fixes-6023): activated, npc-refused, hh-wait, hh-ceiling, preload starts (P4), p2 fallback.
+- Household: refusals use `IsPlayerSim` (selected and unknown scope = player; not `HouseholdExempt`, because HouseholdToo must not
+  lift a refusal). The wait is the only household change.
+- Harness: `Ts3Fixes.Fixes.SlicedPageInCheck(op)`: `status`, `want:<hex>`, `hhvisit` / `hhvisit2` (selected Sim visits the
+  biggest / second biggest clouded venue), `last` (state 0-4), `freeze` / `thaw` (page-in checks held).
+
+**Build** `ts3fixes.package.sliced-pagein-1207` (44 kClouded* of the M0 set without `kCloudedPageInCost`, plus the two switches).
+Native: `ts3native.asi.clouded-1207m` (ic version 4, so P2 is absent and the fallback line is required).
+
+**Queue** `tools/harness/queues/clouded-sliced-pagein-1207.json` (NOT RUN, correctness, SV, Apex baseline, dry-run clean):
+- `sliced-hhvisit-sv-1207` (repro `clouded-sliced-hhvisit-sv`): household visit to the biggest clouded venue; requires the
+  `hhvisit queued=True` line, `activated ... hidden>0 path=single`, both switch read-backs, the p2-missing line; forbids
+  `hh-ceiling`, `hard-cap`, census differs.
+- `sliced-edgecap-sv-1207` (repro `clouded-sliced-edgecap-sv`): checks frozen, the visit waits; requires `hh-ceiling`,
+  `activated path=ceiling`, `hh-wait ms>=5000 why=run`.
+- Not built here: the preload ring queue (P4 lane) and a 150 m ETA timing job (needs P2 to mean anything).
+
+**Selftest** `tools/selftest/cloudedsliced/run.ts`: budget, EDF, ETA, wait states, line shapes, wiring (switches off, version-5
+gate, freeze / activation order, household never refused, the wait never cancels or moves), queue regexes.
+
+**Risks:**
+- The `BuRouteHook.RouteHook` body changed (one call): a Sim saved mid-route resets once at the first load with this build
+  (docs/242 §2).
+- Objects made by P2 slices before done are visible until the done return (§12.1).
+- While paused, must-load lots wait in the queue (today they page in while paused). Fixed for a player pause by §13.2; in a locked
+  pause (dialog, Build / Buy entry) they still wait.
+- Ledger §706 (I-706-1..5).
+
+### 13.1 Handoff (2026-12-07, `feature/sliced-pagein-1207`)
+
+- **Done:** P1 freeze + P3 ETA / edge wait (§13), selftest `cloudedsliced`, repros + queue `clouded-sliced-pagein-1207`
+  (dry-run clean, NOT RUN), build `ts3fixes.package.sliced-pagein-1207` registered, ledger §706, PLAN / index lines,
+  interfaces §12 (pushed early for P2 and P4).
+- **Left:** run the queue; read `activated hidden=` against the page-in object count (I-706-1); P2's `PageInSlice` (ic
+  version 5) then a 150 m ETA job (`activated` before arrival, max tick under 16 ms); the P4 ring lane fills
+  `SpiRecloudRefusal` and uses `SpiRequest`.
+- **Next step:** run `clouded-sliced-pagein-1207` on a quiet game slot; FAILs through triage-diff.ts.
+- **Risks:** §13 risks; the edge wait happens where the Sim stands (not at the boundary): Rodney to confirm; a rebase onto
+  newer merge/clouded-1207 heads conflicts in `CbRunChecks` / `CbFinish` (M0 timers sit beside the sliced lines).
+- **Update 12-07 (§13.2):** paused page-in built; the queue now has 3 jobs and pins `ts3fixes.package.sliced-pagein-paused-1207`.
+
+### 13.2 Paused page-in: load in a player pause, show at unpause (2026-12-07, Rodney's rule, built, NOT RUN)
+
+Rodney 12-07: "They should load in during a pause but only update the display when pause ends. That way we get work done when
+user pauses the game itself." Part of `kCloudedSlicedPageIn` (no new switch: the rule replaces "nothing while paused").
+
+**Player pause** (`SpiPlayerPaused`): game speed Pause, `Gameflow.GameSpeedLocked` false, live mode, not travelling, not saving.
+Every pause that is not the player's takes the speed lock: Build / Buy (`LotManager.EnterBuildBuyMode`), CAS (`CASModeState`),
+a pausing modal dialog (`ModalDialog` `PauseMode.PauseSimulator`), the save menu (`OptionsModel`), thumbnails and
+`MiniSimDescription` [verified, decompiled callers of `LockGameSpeed`; I-706-8]. CAS / Build / Buy / Edit Town also leave live mode,
+so `SpiModeGate` flushes as before. The harness `set_speed pause` is a player pause (`SetGameSpeedContext.User`).
+
+**Built** (feature/sliced-pagein-1207):
+- `SpiStep(tickMs, paused)`: in a player pause the lot in flight gets `PausedBudgetMs` = 25 ms a frame (frames are idle; the
+  `kCloudedSliceBudgetMs` knob only lowers it), the slack rule for preloads is skipped, the EDF order is unchanged (household
+  first). A unit lot (docs/370 §44, paged whole, never frozen) waits for unpause. Without P2 (ic version < 5) the page-in is one
+  uncapped call; the next paused start then waits 3x that call's time (`sSpiPausedNextUs`, UI keeps >= 75 % of the frames;
+  shortcut until P2 caps the slice).
+- `SpiPark` (in `CbRunChecks`, right before `CbFinish`): a check of a Loading lot that passes during any pause (not a save drain) is
+  parked: the lot stays Loading (hidden Model | Footprint, no footprint, `HpClouded` yes, NPC queue / run refused) and its
+  `CbFinish` waits. Counter **6064**, line `clouded-sliced: paused-load lot=0x... ms=<start to loaded>`. A parked check is
+  skipped by later passes (no pass count, no data-object late kill).
+- `SpiRevealAtUnpause` (in `CbStep`, before the checks run): the first frame with speed not Pause hands every parked check back,
+  household-needed first (a household Sim waiting on the lot, then request class household / camera / ring / fill;
+  `CloudedSlicedCore.RevealAppendOrder`). `CbRunChecks` walks from the end and stops after 10 ms, so the first lot is shown in the
+  first unpaused frame and the rest follow a frame each when many finished. Each lot comes back whole in its own `CbFinish`
+  (`SpiActivate` path `unpause`, then EA's post-load step, census, catch-up as before). Counter **6065** (lots revealed), line
+  `clouded-sliced: reveal-at-unpause n=<parked>`.
+- A save / travel flush, a sync reader (move-in, real estate), the edge-wait ceiling or the hard cap activate a parked lot at once
+  (`SpiActivate` clears the park; the check finishes as usual). Hidden flags are never saved.
+- Edge wait: a household Sim waiting on a lot parked in the pause keeps waiting until the reveal; wait time counts only unpaused
+  frames (unchanged), so the 5 s cap is not used up by the pause.
+- Harness `SlicedPageInCheck`: `pausewant` (in a player pause, request the biggest clouded community lot, camera class, deadline
+  now; refused when not a player pause), `hidden` (that lot's state, park, objects still carrying Model | Footprint), `status`
+  adds `paused-load= revealed= parked=`.
+
+**Household:** the paused load changes no Sim; it only moves page-in work into the pause. Results for controlled Sims: a household
+Sim reaches a lot that was loaded while paused with no wait (better than §5); the arrival rules of §13 stay.
+
+**Nothing in the paused path advances sim time or runs a Sim interaction** (I-706-9):
+- [verified, code read] the managed path that runs in a pause: `SpiStep` / `SpiStart` -> `RcSliceFlush`, `RcBeforePageIn`,
+  `CloudedIc.PageInSlice` or `CbPageIn` (native page-in, `CbClearEnsure`, `BsBind`, `SgPagedIn`), `SpiFreeze`, the check passes
+  (`CbDropArchTwins`, `CbWorldStartReplay`, `CwtReplay`, `CbOowCleanup`, `CbWbdLateKill`, `CbWbdSweep`, `PcInitDone`). A scan of
+  these bodies and their Cb / Rc / Sg / Bs / Cwt / Hb / Pc / Cd callees for clock writes, game speed, `Simulator.Sleep`, alarms,
+  interaction queues / `CreateInstance`, autonomy, routing and `SetPosition` finds: `BsBind` re-adds held world-file alarms to
+  `AlarmManager.Global` (they fire only when sim time moves), `CbWorldStartReplay` moves an end table into its bed slot
+  (`TableEnd`, never a Sim) and adds art-pedestal interactions to the displayed object (registration, nothing runs),
+  `CbOowCleanup` removes out-of-world objects. No Sim is queued, run, moved or timed.
+- `CbFinish` (EA's post-load step, census, catch-up) now runs only unpaused, except the forced flushes above.
+- [verified, code read] today's page-in path already ran in a pause: a must-load called `CbPageIn` before the pause test in
+  `CbStep`, and `CbRunChecks` / `CbFinish` ran in every pause. Object startup scripts that EA's create loop runs inside the native
+  page-in (`OnStartup`, script init) are the same as today [inferred: unchanged code path, now also reached by fill / ring /
+  camera requests in a player pause].
+- [inferred, I-706-6 / I-706-7] the CloudedBorn task (`CbStep`) runs every frame of a pause, and a page-in check (script init done)
+  can pass while paused: the existing pause tests in `CbStep` only make sense if it does; the queue job proves both
+  (`hidden ... parked=1` while paused).
+
+**P4 ring** (feature/preload-ring-1207, separate commit): `PlGated` lets a player pause through (`PlPlayerPaused`, the same
+predicate); every other freeze still gates (counter 6044). The ring keeps judging anchors and requesting while paused. Its one-call
+seam fallback (`PsStep`) starts nothing in a pause, because it cannot hide a lot; after the merge the seam maps onto `SpiRequest`
+(§4.1) and the request loads hidden as above. Ring repro `clouded-preload-ring-sv`: the 60 s pause now expects `flat ok gated=0`
+(not gated, no request since the armed lot stays outside the ring while the Sim stands, nothing started). Build
+`ts3fixes.package.preload-ring-paused-1207`.
+
+**Queue** `clouded-sliced-pagein-1207` job 3 `sliced-paused-sv-1207` (repro `clouded-sliced-paused-sv`, NOT RUN, dry-run clean):
+pause (player), `pausewant`, wait until `hidden` shows `state=3 parked=1 objects=N still-hidden=N paused=1`, 15 s more paused and
+the same again, `status ... paused-load>=1 revealed=0 parked=1`, unpause, `last` state=4, `status ... revealed>=1 parked=0`;
+log requires `paused-load`, `reveal-at-unpause n>=1`, `activated ... restored>=1 path=unpause`. All three jobs repinned to
+`ts3fixes.package.sliced-pagein-paused-1207`.
+
+**Selftest** `cloudedsliced`: paused budget, reveal order (household first, stable), the line shapes, wiring (player-pause
+predicate terms, park only for a Loading lot in a pause and never in a save drain, parked checks skipped, park before
+`CbFinish`, reveal before the checks, `SpiActivate` ends a park, unit lots wait). `cloudedpreload`: the gate's player-pause
+exception and the seam's pause stop.
+
+**Risks:** without P2 a paused page-in is one uncapped call (a 0.1-1 s UI stall per lot while paused, duty-cycled); the reveal
+of many lots spreads over frames at 10 ms each (household first); a `CbFinish` that throws for a parked lot leaves it as
+before (logged).
+
+### 13.3 Handoff (2026-12-07, §13.2 paused page-in)
+
+- **Branches:** `feature/sliced-pagein-1207` (this commit, §13.2) and `feature/preload-ring-1207` (ring gate commit on 4c3c9e5a4).
+- **Done:** §13.2 code, selftests `cloudedsliced` / `cloudedpreload` pass, queue job `sliced-paused-sv-1207`, both queues dry-run
+  clean, ledger I-706-6..9, packages parked in game-copy (`ts3fixes.package.sliced-pagein-paused-1207`,
+  `ts3fixes.package.preload-ring-paused-1207`).
+- **Left:** full `selftest-all` was cut by the usage stop (all PASS so far except two load flakes that pass alone:
+  `offload3-closure`, the pre-existing repros order now fixed); register both packages in builds.json
+  (`node tools/builds.ts add game-copy/ts3fixes.package.sliced-pagein-paused-1207 --name ts3fixes.package.sliced-pagein-paused-1207 --commit <this>`;
+  same for the ring package on its branch); run both queues.
+- **Next step:** `node tools/selftest-all.ts`, then the builds.ts adds, then run `clouded-sliced-pagein-1207` on a quiet slot.
+- **Risks:** §13.2 risks; ring branch rewind toy selftest has one pre-existing FAIL (`gone != nullptr`), not touched here.
+
+## 14. P2 native slicing: the create loop sliced on a fiber (2026-12-07, `feature/sliced-pagein-p2-1207`, built, not run)
+
+Renumbered §14 at the P1 merge (it was §13 on `feature/sliced-pagein-p2-1207` and §13.2 the GC plan; code comments say §13). Earlier renumbered from §12 so it does not collide with P1's §12.x (`feature/sliced-pagein-1207`). The native entry is P1's §12.1
 `PageInSlice`; the design text below is the plan, §13.1 what was built and where it differs.
 
 M0 (SV Central Park, 694 objects) [verified log]: `load-us=761109` = `begin` 320 ms (script stream read + managed read) +
@@ -372,7 +566,7 @@ unrunnable-before-test surface. Atlas build A (Atlas docs/023 §9.10) never buil
 **Still whole after P2:** the begin (320 ms on Central Park, P5 cursor reader), the drain (binds + `EndLoadObjects`, L1b),
 the tail's per-object `+0x30` (microseconds each). P2's gain is the create share only (about 57% of Central Park's call).
 
-### 13.1 Built (2026-12-07, not run)
+### 14.1 Built (2026-12-07, not run)
 
 - **Native** (`clouded-sliced.inl` fiber core, `clouded-sliced-ops.inl` page-in side, `clouded-stubs.inl`; ts3native `0.36.314-sp1207`,
   `CL_IC_VERSION` 5). Switch `[Clouded] SlicedPageIn=0` (default), needs Born live; refused at start with one `SKIP` line when
@@ -416,7 +610,7 @@ the tail's per-object `+0x30` (microseconds each). P2's gain is the create share
   I-384-13-2 (a collection started by another Mono thread while the sim thread's sp is on the fiber), I-384-13-3 (objects visible
   mid-slice).
 
-### 13.2 P2 gaps: GC, re-cloud, visibility (2026-12-07, `feature/sliced-pagein-p2gc-1207`, HANDOFF, no code yet)
+### 14.2 P2 gaps: GC, re-cloud, visibility (2026-12-07, `feature/sliced-pagein-p2gc-1207`, HANDOFF, no code yet)
 
 Stopped at the usage limit after the static pass. Nothing is built on this branch; it holds the findings and the plan.
 
