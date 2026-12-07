@@ -242,7 +242,7 @@ namespace Ts3Fixes
             }
         }
 
-        static bool HpClouded(ulong id) { return CbIndex(id) >= 0 || RcIsOut(id) || RcSlicing(id); }   // §114: a lot mid-drop is clouding
+        static bool HpClouded(ulong id) { return CbIndex(id) >= 0 || RcIsOut(id) || RcSlicing(id) || SpiLoading(id); }   // docs/384 §2.1: a Loading lot too   // §114: a lot mid-drop is clouding
 
         // ---- harness (queue clouded-hhplan-1205): reflect_call Ts3Fixes.Fixes.HouseholdPlanCheck(op) ----
         static ulong sHpRouteLot, sHpCamLot;

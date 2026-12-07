@@ -54,6 +54,9 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint TreeMerge(int i, int what);   // docs/370 §120 (ic version 4; 3 on treedrop1207e only): i < 0 count; 0/1 removed, 2/3 kept, 4/5 lot (lo/hi)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInCost(int what);   // docs/384 §7: timers of the last page-in, us (CL_IC_VERSION 3)
+        // docs/384 §12 (P2, ic version >= 5 only: 3 = M0 PageInCost, 4 = TreeMerge): native page-in of one lot in slices. budgetUs > 0 = one slice,
+        // budgetUs < 0 = the rest now. Returns 1 while work is left, else the final PageIn rc (0, -7, -21, ...): the done signal.
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageInSlice(uint lo, uint hi, int budgetUs);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -95,6 +98,8 @@ namespace Ts3Fixes
         public static int ScriptPairs() { return Fixes.CbLive() ? CloudedNative.ScriptPairs() : -1; }
         public static uint ScriptPair(int i, int what) { return Fixes.CbLive() ? CloudedNative.ScriptPair(i, what) : 0; }
         public static uint PageInCost(int what) { return Fixes.CbLive() ? CloudedNative.PageInCost(what) : 0; }   // callers check Version() >= 3 first
+        // docs/384 §12: without P2 (ic version < 5) the icall is not registered: today's single call instead (done at once)
+        public static int PageInSlice(uint lo, uint hi, int budgetUs) { return !Fixes.CbLive() ? -40 : CloudedNative.Version() >= 5 ? CloudedNative.PageInSlice(lo, hi, budgetUs) : CloudedNative.PageIn(lo, hi); }
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -247,6 +252,7 @@ namespace Ts3Fixes
         {
             sCbChecked = false; sCbMarkedWorld = null; SpTravelHook();
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
+            SpiReset();   // docs/384
             if (!CbLive()) return;
             sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
@@ -295,7 +301,7 @@ namespace Ts3Fixes
         static void CbWorldQuit(object sender, EventArgs e)
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
-            RcWorldQuit(); ScReset(); sSpRecs.Clear(); BuReset(); BsReset(); TpWorldQuit();
+            RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit();
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             sCbPlaced.Clear();   // §104 R2b
             if (!CbLive()) return;
@@ -915,7 +921,10 @@ namespace Ts3Fixes
             // docs/370 §114: a sliced drop in progress ends before its lot pages in (not counted as ours). The page-in waits
             // RecloudCore.kFlushSettleUs: loaded in the flush's own call it gave 0 objects (rc -21, row kept, left=1), the next scan 694, so
             // one lot got two checks and census=differs (spawngate-repro-sv-1207, SV Central Park). false = not in yet, no backoff.
-            if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id))) return false;
+            SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
+            int spiRc; double spiMs;
+            bool spi = SpiTakeDone(id, out spiRc, out spiMs);   // its native part ran in slices: the rc, no second call
+            if (!spi && !RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id))) return false;
             if (CbCount() <= 0 || CbIndex(id) < 0) return true;
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
@@ -925,18 +934,18 @@ namespace Ts3Fixes
             k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
             k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3);
             int rc = -40, lag = 0;
-            if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
+            if (!spi && sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);   // sliced: noted at its start
             sCdOwn++;   // §49: objects the page-in and its script init make are ours
             try
             {
-                RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
-                rc = CloudedIc.PageIn(Lo(id), Hi(id));
+                if (spi) rc = spiRc;
+                else { RcBeforePageIn(id); rc = CloudedIc.PageIn(Lo(id), Hi(id)); }   // re-cloud: token counters start fresh, page rows counted
                 if (rc == -7) rc = CbClearEnsure(id, out lag);
                 if (rc == 0) BsBind(id);   // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState)
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
             finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
-            k.Rc = rc; k.Ms = (CbNowUs() - t0) / 1000.0;
+            k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides
             int[] st;
             sCbSettle.TryGetValue(id, out st);
@@ -1018,6 +1027,7 @@ namespace Ts3Fixes
         {
             CiTreeWatchLog("save");   // docs/370 s118 diag
             sCbFreezeChecks = false;
+            try { SpiFlushAll(travel ? "travel" : "save"); } catch (Exception) { }   // docs/384 §6: hidden flags never saved
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) CbSaveSnapAfterFlush(travel);   // nothing to drain: the §82 snapshot now
             if (sCbChecks.Count == 0 || !CbLive()) return;
@@ -1071,9 +1081,11 @@ namespace Ts3Fixes
             if (sCbChecks.Exists(c => !c.Replayed)) { if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign); }
             else CbWbdSweep();
             CbCheck pk = null; long pt = 0;   // docs/384 §7: per-check time of this pass
+            long spiT0 = CbNowUs();
             for (int i = sCbChecks.Count - 1; i >= 0; i--)
             {
-                PcChecks(pk, pt);
+                PcChecks(pk, pt); pk = null;
+                if (SpiOn() && !sCbSaving && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail at most 10 ms a frame
                 CbCheck k = sCbChecks[i];
                 pk = k; pt = CbNowUs();
                 k.Passes++;
@@ -1144,6 +1156,7 @@ namespace Ts3Fixes
         {
             ulong id = k.Id;
             long pf0 = CbNowUs();   // docs/384 §7: finish (EA's post-load step and ours) / census / catch-up split
+            SpiActivate(id, "check");   // docs/384 §2.5: a frozen lot comes back in one tick, then the CbFinish order as before
             if (lot != null)
                 try { CbHomeInventories(lot, id); }
                 catch (Exception x) { DiagLine("cloudedborn: inv-home lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
@@ -1304,6 +1317,7 @@ namespace Ts3Fixes
         static void CbFirst(Lot lot, string why)
         {
             if (lot == null || CbCount() <= 0) return;
+            SpiActivate(lot.LotId, "sync");   // docs/384: a reader that needs the lot now (move-in, real estate) sees it whole
             try { if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, why)) PatchCounters()[6007]++; }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); }
         }
@@ -1377,6 +1391,7 @@ namespace Ts3Fixes
         static void CbStep(double tickMs)
         {
             int n = CbCount();
+            SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job
             BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
@@ -1406,9 +1421,12 @@ namespace Ts3Fixes
                 ulong id = sCbMust[0].Key; int r = sCbMust[0].Value; sCbMust.RemoveAt(0);
                 if (CbBackedOff(id) || CbIndex(id) < 0) continue;
                 if (r == CloudedCore.kUnknownFact || r == CloudedCore.kNoHousehold) PatchCounters()[6009]++;   // unknown scope counts as household
+                if (SpiOn()) { SpiWantLot(id, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "must-load: " + CloudedCore.Name(r)); continue; }   // docs/384: queued, deadline now
                 CbPageIn(id, "must-load: " + CloudedCore.Name(r));
                 return;   // one per frame
             }
+            bool spiPaused = Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause;
+            if (SpiOn() && !spiPaused && SpiStep(tickMs)) return;   // docs/384: one lot per frame, never while paused
             if (CdPageOne()) return;   // §49: a lot an object was created on, fail-closed, one per frame
             if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
             ulong best = 0; float bestD = float.MaxValue;
@@ -1422,6 +1440,7 @@ namespace Ts3Fixes
                 if (d < bestD) { bestD = d; best = id; }
             }
             if (best == 0) return;
+            if (SpiOn()) { if (sSpiQueue.Count == 0 && sSpiFlight == 0) SpiWantLot(best, CloudedSlicedCore.kPrioFill, long.MaxValue, bestD, true, "fill"); return; }   // docs/384: the fill is a preload
             double need = CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best), Hi(best), 0));
             if (!CloudedCore.SlackStep(ref sCbBank, tickMs, need)) return;
             long t0 = CbNowUs();
