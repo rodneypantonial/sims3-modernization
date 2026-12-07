@@ -5833,3 +5833,24 @@ code on `merge/clouded-1207`]. §65.9 left three urn queries unserved. Static pa
 - Queue `tools/harness/queues/clouded-l3-1207.json` (clouded-ids repros on the clouded-1207m pair, with GC-7 on): correctness,
   dry-run clean, NOT RUN. Risk: a cemetery whose dead Sims know the household now refuses; `recloud-kind:cemetery` then tries
   the next cemetery, and a world where all do leaves the cemetery step without a re-cloud (read the refusal line).
+
+## 140. spawngate rerun4 on clouded-1207r1: "outside destroyed 1" was the game between drop slices (2026-12-07, our bug in the check, fixed, build clouded-1207r1b)
+
+**Evidence.** `spawngate-repro-sv-1207` (queue `clouded-spawngate-repro-rerun4-1207-clouded-1207r1`) junkyard lot
+`0x6C11001C94514660`: `recloud: sliced ... ticks=3 total-ms=364.8 busy-ms=142.6`, then `recloud: drop ... FAIL outside destroyed 1,
+kept destroyed 0, left 0`; the page-in later read `Dangling Sims3.Gameplay.Objects.Appliances.Mimics.BarbequeValue`. On clouded-1207m
+the same lot dropped the same way (3 ticks) with no FAIL, and its page-in read `Dangling ...DresserDesigner`: an outside object the lot's
+fields point at (a different class each run) is destroyed by the game at some point after the drop starts. Between §114 slices the sim
+runs; the outside-dead baseline was taken once before the first slice, so a death in those 365 ms counted as the drop's [verified,
+code: `RcSliceEnd` compared against `sl.OutsideDead` from `RcDrop`; inferred: the BBQ died in the game's step, not in a Destroy of ours,
+as the same-shape run on 1207m had no FAIL].
+
+**Fix.** `RcSliceAbsorb`: before every slice and before the end checks of a sliced drop, outside objects already dead join the
+baseline, so only deaths inside our own slice calls count. The one-call drop (and a flush) still compares within one call. The FAIL
+line now names the outside classes (up to 8). No behaviour change for any Sim; check only.
+
+**Still open, not this fix (seen identically on 1207m and r1):** the junkyard re-cloud page-in reads `census=differs`: `missing
+WorldBuilderData+WorldBuilderDataObject` (the lot's live data object, streamed after EA's `StartupComplete`, is destroyed by the
+world-builder replay, `replay ... old-instance=1`) and `extra fx:0F5AC523 owner=JunkPileSmall` with `nulled JunkPile.mFullVFX`
+(`JunkPile.OnStartup` -> `UpdateVisualState` makes the effect unconditionally; the page's token then nulls the field). The job forbids
+`recloud in ... census=differs`, so its rerun still FAILs there until those two are fixed.

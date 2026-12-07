@@ -1124,10 +1124,15 @@ namespace Ts3Fixes
         static ulong sRcFlushedId; static long sRcFlushedAt;   // the last lot whose drop a reader flushed (any path: page-in, venue run / queue)
         static long RcSinceFlushUs(ulong id) { return id == sRcFlushedId ? CbNowUs() - sRcFlushedAt : long.MaxValue; }
 
+        static void RcSliceAbsorb(RcSlice s) { foreach (object o in RcDeadOutside().Keys) s.OutsideDead[o] = true; }
+
         // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
         static bool RcSliceTick(RcSlice s, long budgetUs)
         {
             long t0 = CbNowUs();
+            // the game ran between two slices: an outside object it destroyed there is not the drop's (spawngate-repro-sv-1207
+            // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
+            RcSliceAbsorb(s);
             int n = s.Vector.Count + s.NativeOnly.Count;
             while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs))
             {
@@ -1191,7 +1196,9 @@ namespace Ts3Fixes
             RcDropBorn(id, vector);   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
             int left = CloudedIc.LotCount(lo, hi);
             CiStaticAfterDrop(s.Lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
-            int outByDrop = RcDeadOutside().Count - s.OutsideDead.Count, keptGone = 0;
+            List<string> outNames = new List<string>();   // which outside objects the drop took (class), for the FAIL line
+            foreach (object o in RcDeadOutside().Keys) if (!s.OutsideDead.ContainsKey(o)) outNames.Add(o.GetType().Name);
+            int outByDrop = outNames.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
             RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State;
@@ -1209,7 +1216,7 @@ namespace Ts3Fixes
             {
                 sRcDamaged = true;
                 List<string> leftLines = left > 0 ? RcLeftLines(id) : new List<string>();   // what outlived the drop (class / effect owner / product key)
-                DiagLine("recloud: drop lot=0x" + id.ToString("X16") + " FAIL outside destroyed " + outByDrop + ", kept destroyed " + keptGone + ", left " + left
+                DiagLine("recloud: drop lot=0x" + id.ToString("X16") + " FAIL outside destroyed " + outByDrop + (outByDrop > 0 ? " [" + string.Join(", ", outNames.GetRange(0, Math.Min(8, outByDrop)).ToArray()) + "]" : "") + ", kept destroyed " + keptGone + ", left " + left
                     + (leftLines.Count > 0 ? " [" + string.Join(", ", leftLines.GetRange(0, Math.Min(8, leftLines.Count)).ToArray()) + "]" : ""));
                 return "recloud: FAIL drop " + line;
             }
@@ -1603,6 +1610,7 @@ namespace Ts3Fixes
             {
                 if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }
                 sRcSlice = null;
+                RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's
                 r = RcSliceEnd(s);
             }
             catch (Exception x) { sRcSlice = null; sRcDamaged = true; r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }

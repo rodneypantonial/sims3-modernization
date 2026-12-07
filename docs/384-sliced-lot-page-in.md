@@ -172,7 +172,7 @@ Order is earliest deadline first: household, then camera / active lot, then the 
 
 ## 7. M0: measuring page-in cost (do first)
 
-**Job** `clouded-pagein-cost-1207`. Apex baseline, no recordGif.
+**Job** `clouded-pagein-cost-1207`. Apex baseline, no frame capture.
 
 - **SV Central Park** (`0x7D6F001A00D62480`). Festival up, filled to 726. `recloud:`; the special-due rule pages it straight back
   in.
@@ -230,7 +230,7 @@ Rodney 12-07: "measure first". Only M0 is built; no slicing.
 - `act` / `act-n`: activation proxy. One `World.ObjectGetHiddenFlags` + `ObjectSetHiddenFlags` (same value) per object of the
   lot, after the 10 frames. Net zero. Never on a household lot, the active lot or a Sim.
 
-**Queue** `tools/harness/queues/clouded-pagein-cost-1207.json` (NOT RUN, correctness gates only, Apex baseline, no recordGif):
+**Queue** `tools/harness/queues/clouded-pagein-cost-1207.json` (NOT RUN, correctness gates only, Apex baseline, no frame capture):
 - `pagein-cost-sv-1207` (repro `clouded-pagein-cost-sv`): born game, fill (Central Park born page-in), spawn-gate `seed` (since 69b170f33 on a lot that is not special due; Central Park keeps
   its festival count), then 3 x
   (`recloud:0x7D6F001A00D62480`, special-due page-in or `recloud-in`, wait for the line), round trip differs 0.
