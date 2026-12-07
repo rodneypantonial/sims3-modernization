@@ -2053,6 +2053,9 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
   `sv-smoke-c1205c` (rewindRequire snapshot; body steps 9-27 = save, `main_menu`, `load_save`) + `sv-smoke-rewind-c1205c13`
   (rewindRequire rewind) on the c12 set of c13b, Bin state player-rewind. Run from this worktree so its rewind-spike.exe is
   used (`rewind-smoke.ts` takes the checkout's own build). PASS = no WorldLoadFailed after the snapshot and the rewind job PASSes.
+- **Seen again 12-07** (docs/370 §115, `spawngate-repro-sv-1207`): same WorldLoadFailed on the reload after the snapshot, with a
+  pre-§43 exe (master's 11-26 build) copied into the worktree after checkout; its newer mtime hid it. `rewindExeState` now also
+  calls an exe stale when it lacks the source's serve command list.
 
 ## 45. Window-system objects: exact sets instead of counts (2026-12-06, branch `bugfix/rewind-gui-objects-1206`, not run in game)
 

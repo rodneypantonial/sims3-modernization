@@ -5302,3 +5302,23 @@ Rodney 12-07: clouding and re-clouding work on every lot size, no size cap, and 
    - **Not sliced yet:** the steps before the drop (facts + walks ~0.5 s, pageset, seed ~0.6 s, native `OutWrite` ~0.33 s) still run in one step: ~1.1-1.8 s on these lots. Splitting them needs a re-check of the facts at the write step and a native write in parts; next step if the sliced drop measures well.
 3. **Block step lot.** Central Park is a festival lot: `CbSpecialMust` pins it while the festival is due, so it paged back in right after the out and the block step read `blocked 0` [verified, log + code]. New harness pick `recloud-kind:spawnblock` (`SgPickBlockLot`): the community lot with the most objects that is not the seed lot, not special due (`CbSpecialMust == kCloudable`) and that `RecloudDecide` accepts; logged `spawngate block-lot pick lot= objects=`. `block` moves another spawner to that lot's centre; `verify-block` reads that lot's page-in line. Re-cloud and clear stay on Central Park; its special-due page-in now also exercises the flush of a sliced drop (`flushed-by=pagein-must-load...`).
 4. **Tests:** `tools/selftest/recloud` (slice budget, `SliceLine`, `DiffRow`; 3 mutations; wiring: RcStep slice, save flush, quit flush, sliced native-only drop order). Queue `clouded-spawngate-repro-rerun1-1207` repinned to `ts3fixes.package.recloud-sliced-1207`, repro `clouded-spawngate-sv-b` (block lot step), plus job `recloud-sliced-campus-ol-1207` (repro `clouded-recloud-sliced-ol`: OL through the time portal, fill, `recloud:0x37020057BB38CB80`, page-in): Central Park `left=0` and a sliced line under 16 ms or flushed by its page-in; The Campus `left=0`, `max-tick-ms` under 16, `census=equal`. No recordGif. Ledger: docs/51 I-370-114-1..3.
+
+## 115. spawngate-repro-sv-1207 rerun1: SV reload after the rewind snapshot failed (2026-12-07, harness bug, not our clouded code)
+
+- **Which load** [verified, chain log + ts3native.log]: the second one. Fresh load 03:48:58 -> live 03:53:08, rewind snapshot
+  03:53:37, then the body's `main_menu` + `load_world Sunset Valley.world` (03:53:47): EA's "A serious error has occurred while
+  loading 'Sunset Valley.world'" after 61 s. No save, no re-cloud ran before it (`status ... forced 0`), so the sliced drop, the
+  CloudedNative wrappers and the spawnblock pick were never reached in that game's load.
+- **Where** [verified, logs]: ts3native.log ends `Handlers.LoadWorld` -> `WorldLoadFailed..ctor < ToInWorldState.OnWorldLoadFailed
+  < World.OnWorldLoadFailed` with no load line between (no ghost census #2, no `clouded: born list`); Apex `[LaunchDiag] World mode
+  -1 -> 0` at 11:53:47.479 and `0 -> -1` 22 ms later: the native loader failed before the first lot. No exception, no ScriptError
+  for the reload (the one ErrorTrap xml, 03:53:10, is the first load's correction log only).
+- **Cause** [verified for the exe, inferred for the file]: the same failure as docs/270 §42-43 (handle pins). The worktree's
+  `tools/harness/rewind/out/rewind-spike.exe` was the main checkout's 11-26 build (sha256 `ee7011ed84ff...`, equal to master's),
+  copied in at 10:53 after the 10:38 checkout, so it looked newer than this branch's sources and passed the mtime stale check. It
+  has no `closed` command (the queue's `rwClosed` call got its usage line back, 03:54:59) and no §43 by-name file keep, so every
+  game file handle stayed pinned by object across the reload. The previous runs on this queue (02:17) took no snapshot and reloaded fine.
+- **Fix (harness)**: exe rebuilt from this branch (`build.cmd`, toy `files` case PASS); `queue-rewind.ts` `rewindExeState` also
+  calls the exe stale when it lacks the source's serve command list (`serveCommands`; self-check on the real source line and
+  the real 11-26 usage line). Rerun queue `clouded-spawngate-repro-rerun2-1207` (same pins). Still unproven: a world reload after
+  a snapshot with the §43 exe in the game (docs/270 §43 test never ran); if it fails again, the pinned file is named by `rwClosed`.

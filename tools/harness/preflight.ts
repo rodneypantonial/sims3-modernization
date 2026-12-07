@@ -227,7 +227,7 @@ export type Opts = { cwd?: string; atlasRepo?: string; rewindExe?: boolean | 'st
 // a queue that rewinds (top.rewind not off, or a rewindGames job) with a missing or stale rewind-spike.exe: its snapshots refuse (chain c12 12-06)
 export function rewindExeRow(q: any, jobs: any[], exe: boolean | 'stale'): Row | null {
   const used = (q.rewind && q.rewind !== 'off') || jobs.some(j => j.run?.rewindGames);
-  return used && exe !== true ? { job: '(queue)', level: 'FAIL', what: `rewind-spike.exe ${exe === 'stale' ? 'older than its sources' : 'missing'}: run tools\harness\rewind\build.cmd` } : null;
+  return used && exe !== true ? { job: '(queue)', level: 'FAIL', what: `rewind-spike.exe ${exe === 'stale' ? 'older than its sources or built from other sources' : 'missing'}: run tools\harness\rewind\build.cmd` } : null;
 }
 const requireLevelRaw = requireLevel, matchRuleRaw = matchRule;
 const candCache = new Map<string, [Cand[], Cand[] | null]>(), verdicts = new Map<string, Map<string, any>>(); // per process: pins are files on disk

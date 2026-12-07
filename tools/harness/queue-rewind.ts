@@ -143,10 +143,20 @@ export const COMBASE_KEPT = /^\[Rewind\] combase keepalive: patched /m;
 // exe 'stale': older than its sources (chain-1117g 11-17: a pre-merge exe answered the queue's "probe agent out" with its usage
 // line, refused the snapshot and left the route worker parked for the whole job: 0 async jobs, run void)
 // rewind-spike.exe: false = missing, 'stale' = older than a source next to it (rewindReady refuses both); queue.ts and repro.ts (clouded sweep)
-export const rewindExeState = (exe = EXE): boolean | 'stale' => !existsSync(exe) ? false : ['rewind-spike.cpp', 'rewind-toy.h', 'rewind-selftest.inl'].map(s => join(dirname(exe), '..', s)).some(s => existsSync(s) && statSync(s).mtimeMs > statSync(exe).mtimeMs) ? 'stale' : true;
+// 'stale' also when the exe lacks the source's serve command list: an mtime says nothing about a copy (12-07 spawngate-repro-sv-1207: the
+// main checkout's 11-26 exe copied into a worktree after its checkout looked newer, answered `closed` with its usage line and still pinned
+// file handles by object, so the world reload after the snapshot failed, docs/270 §43)
+// shortcut: catches a command-set change only, not a pure behaviour change; upgrade to a source sha baked into the exe if that bites
+export const serveCommands = (cpp: string): string | null => cpp.match(/commands: snapshot[^"\\]*/)?.[0] ?? null;
+export const rewindExeState = (exe = EXE): boolean | 'stale' => {
+  if (!existsSync(exe)) return false;
+  if (['rewind-spike.cpp', 'rewind-toy.h', 'rewind-selftest.inl'].map(s => join(dirname(exe), '..', s)).some(s => existsSync(s) && statSync(s).mtimeMs > statSync(exe).mtimeMs)) return 'stale';
+  const cpp = join(dirname(exe), '..', 'rewind-spike.cpp'), cmds = existsSync(cpp) ? serveCommands(readFileSync(cpp, 'latin1')) : null;
+  return cmds && !readFileSync(exe).includes(cmds, 0, 'latin1') ? 'stale' : true;
+};
 export function rewindReady(x: { exe: boolean | 'stale'; conf: string | null; bridgeRuns: boolean; log: string }): string {
   if (!x.exe) return 'rewind-spike.exe missing (tools\\harness\\rewind\\build.cmd)';
-  if (x.exe === 'stale') return 'rewind-spike.exe older than tools\\harness\\rewind\\rewind-spike.cpp or its headers: run tools\\harness\\rewind\\build.cmd';
+  if (x.exe === 'stale') return 'rewind-spike.exe older than tools\\harness\\rewind\\rewind-spike.cpp or its headers, or built from other sources: run tools\\harness\\rewind\\build.cmd';
   if (x.conf === null || !REWIND_ON.test(x.conf)) return 'Bin state is not apex-rewind (no rewindMode = True in Bin\\bridge.conf)';
   if (!x.bridgeRuns) return 'NvRemixBridge.exe does not run';
   if (!PARK_ON.test(x.log)) return 'no "[Rewind] Park on" line in ts3native.log (asi without [Rewind]?)';
@@ -333,6 +343,21 @@ async function selfCheck() {
   assert.equal(rewindReady({ exe: true, conf, bridgeRuns: true, log: logOk }), '');
   assert.match(rewindReady({ exe: false, conf, bridgeRuns: true, log: logOk }), /build\.cmd/);
   assert.match(rewindReady({ exe: 'stale', conf, bridgeRuns: true, log: logOk }), /older than .*build\.cmd/);
+  { // content check on the real source line and the real 11-26 exe usage (its queue answer at 12-07 03:54:59): newer mtime, other commands = stale
+    const newLine = '    else printf("result {\\"op\\":\\"?\\",\\"code\\":1,\\"why\\":[\\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | closed | quit\\"]}\\n"), fflush(stdout);';
+    const oldUsage = 'commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | quit';
+    assert.equal(serveCommands(newLine), 'commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | closed | quit');
+    assert.equal(serveCommands('printf("usage: rewind-spike selftest <rewind-toy.exe>\\n");'), null, 'no serve line: no content check');
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs'), { tmpdir } = await import('node:os');
+    const d = mkdtempSync(join(tmpdir(), 'qrw-exe-')), x = join(d, 'out', 'rewind-spike.exe');
+    try {
+      mkdirSync(join(d, 'out')); writeFileSync(join(d, 'rewind-spike.cpp'), newLine);
+      writeFileSync(x, Buffer.concat([Buffer.from([0x4D, 0x5A, 0, 1]), Buffer.from(`result {"op":"?","code":1,"why":["${oldUsage}"]}`, 'latin1')]));
+      assert.equal(rewindExeState(x), 'stale', 'copied older exe (newer mtime, no `closed`): stale');
+      writeFileSync(x, Buffer.from(`\0${serveCommands(newLine)}"]}\n\0`, 'latin1'));
+      assert.equal(rewindExeState(x), true, 'exe with the source command list: ok');
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
   assert.match(rewindReady({ exe: true, conf: 'serverChannelMemSize = 72MB\n# rewindMode = True\n', bridgeRuns: true, log: logOk }), /apex-rewind/);
   assert.match(rewindReady({ exe: true, conf: null, bridgeRuns: true, log: logOk }), /apex-rewind/);
   assert.match(rewindReady({ exe: true, conf, bridgeRuns: false, log: logOk }), /NvRemixBridge/);
