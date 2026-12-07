@@ -220598,7 +220598,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -221031,7 +221033,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -221464,7 +221468,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -221897,7 +221903,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -222330,7 +222338,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -222763,7 +222773,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -223196,7 +223208,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -223629,7 +223643,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -224062,7 +224078,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -224495,7 +224513,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -224928,7 +224948,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -225361,7 +225383,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -225794,7 +225818,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -226227,7 +226253,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -226660,7 +226688,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -227093,7 +227123,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -227526,7 +227558,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -227959,7 +227993,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -228549,7 +228585,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -229139,7 +229177,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -229729,7 +229769,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -230318,7 +230360,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -231003,7 +231047,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,
@@ -231437,7 +231483,9 @@
                 "speed": "normal"
               }
             }
-          ]
+          ],
+          "simCheck": true,
+          "simSettleS": 5
         },
         "mustMatch": "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
         "soft": true,

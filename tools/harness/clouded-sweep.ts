@@ -27,6 +27,7 @@
 //   and records the lot the game ended in as FAIL [crash]; its lots carry [resumed after crash] / [resumed after a failed rewind].
 import assert from 'node:assert/strict';
 import { switchDiff } from './queue-rewind.ts';
+import { mayBeStuck } from './stuck-rule.ts';
 
 export type AgRes = { ok: boolean; result?: any; error?: string };
 export type Deps = {
@@ -47,7 +48,7 @@ export type Deps = {
 export type RwOp = { code: number; why: string[] };
 export type Rw = { snapshot: () => Promise<RwOp>; rewind: () => Promise<RwOp>; quit: () => Promise<unknown> };
 export type LaneStep = { name: string; at?: 'clouded' | 'in' | 'out' | 'back'; gate?: { cmd: string; args?: any; mustMatch?: string }; cmd: string; args?: any; mustMatch?: string };
-export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[] };
+export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[] };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
@@ -90,6 +91,24 @@ export function sweepState(text: string): SweepState {
 // a resume job is due when this job's sweep began and did not end (crash in a lot, or a failed rewind asked for a fresh load)
 export const resumeDue = (s: SweepState) => s.begun && !s.ended;
 
+
+// Per-lot stuck-Sim check (backlog row 23): the sweep moves no Sim, so a non-household Sim on the lot that is in the same place on the
+// same interaction before and after the page-in / re-cloud cycle, and may be stuck (stuck-rule.ts), is a suspect. sims_activity rows.
+// N/A when no Sim off the lot changed (a paused game proves nothing). Household / unknown-scope Sims (active_household !== false) are never judged.
+export type SimRow = { id: string; x?: number; z?: number; lot?: string | null; interaction?: string | null; routing?: boolean; in_transit?: boolean; queue?: number; active_household?: boolean };
+const simKey = (s: SimRow) => `${s.x},${s.z},${s.interaction ?? ''},${s.routing ? 1 : 0}`;
+export function stuckSims(before: SimRow[], after: SimRow[], lotName: string): { na: boolean; stuck: string[] } {
+  const aft = new Map(after.map(s => [s.id, s]));
+  const clock = before.some(b => b.lot !== lotName && aft.has(b.id) && simKey(b) !== simKey(aft.get(b.id)!));
+  if (!clock) return { na: true, stuck: [] };
+  const stuck: string[] = [];
+  for (const b of before) {
+    const a = aft.get(b.id);
+    if (b.lot !== lotName || b.active_household !== false || !a || a.lot !== lotName || simKey(a) !== simKey(b)) continue;
+    if (mayBeStuck(a.interaction, !!a.routing, !!a.in_transit) || (!a.interaction && (a.queue ?? 0) > 0)) stuck.push(`${a.id} on "${a.interaction ?? 'idle with queue ' + a.queue}"`);
+  }
+  return { na: false, stuck };
+}
 export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean; result: string; rows: LotResult[] }> {
   const world = a.world ?? '?', pageInMs = (a.pageInS ?? 120) * 1000, recloudMs = (a.recloudS ?? 120) * 1000, budgetMs = (a.budgetS ?? 2700) * 1000;
   const poll = (a.pollS ?? 2) * 1000, t0 = d.now(), call = (op: string) => d.ag('reflect_call', { path: CHECK, args: [op] });
@@ -101,10 +120,12 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   if (!lots.ok || !Array.isArray(lots.result)) return { ok: false, result: `clouded-sweep: REFUSED list_lots failed: ${one(text(lots))}`, rows: [] };
   const act = await d.ag('reflect_get', { path: 'Sims3.Gameplay.CAS.Household.ActiveHousehold.Name' });
   const activeHh = act.ok && typeof act.result === 'string' ? act.result : null;   // null = unknown: every household lot counts as household
-  const clouded: { id: string; hh?: string }[] = [];
+  const clouded: { id: string; hh?: string; name?: string }[] = [];
+  const nameCount = new Map<string, number>();
+  for (const l of lots.result) nameCount.set(String(l.name), (nameCount.get(String(l.name)) ?? 0) + 1);
   for (const l of lots.result) {
     const r = await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [String(l.id)] });
-    if (r.ok && Number(r.result) >= 0) clouded.push({ id: String(l.id), hh: l.household });
+    if (r.ok && Number(r.result) >= 0) clouded.push({ id: String(l.id), hh: l.household, name: nameCount.get(String(l.name)) === 1 ? l.name : undefined });
   }
   clouded.sort((x, y) => (BigInt(x.id) < BigInt(y.id) ? -1 : 1));
   // resume (the job after a crash or a failed rewind, on a fresh load): lots the earlier job finished and the one it crashed in are not run again
@@ -177,6 +198,8 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
     };
     const runLot = async (): Promise<LotResult> => {
       if (lot.hh && (activeHh === null || lot.hh === activeHh)) return mk('SKIP', `household lot (${lot.hh}${activeHh === null ? ', active household unknown' : ''}): held, never re-clouded`);
+      const simsOf = async (): Promise<SimRow[] | null> => { if (!a.simCheck || !lot.name) return null; const r = await d.ag('sims_activity'); return r.ok && Array.isArray(r.result) ? r.result : null; };
+      const simsBefore = await simsOf();
       await lane('clouded');
       // 1 page in (born census against the world file)
       const pi = await call(`recloud-in:${hex}`);
@@ -208,6 +231,11 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (!l2) return mk('FAIL', `re-cloud page-in stalled: no "recloud in" line in ${pageInMs / 1000} s`);
       if (!recloudInOk(l2)) return mk('FAIL', one(l2.slice(l2.indexOf('recloud in')), 400));
       await lane('back');
+      if (simsBefore) {   // stuck-Sim check: read again after a short settle, judge the Sims that did not move across the cycle
+        if (a.simSettleS) await d.sleep(a.simSettleS * 1000);
+        const simsAfter = await simsOf();
+        if (simsAfter) { const sc = stuckSims(simsBefore, simsAfter, lot.name!); if (sc.na) na++; else if (sc.stuck.length) fails.push(`stuck Sims on the lot, same place and interaction across the cycle: ${sc.stuck.slice(0, 4).join(', ')}`); }
+      }
       return mk('PASS', one(l2.slice(l2.indexOf('census=')), 160));
     };
     const r = await runLot();
@@ -379,6 +407,25 @@ async function selfTest() {
   assert.ok(!resumeDue(sweepState('')), 'no progress: no resume');
   // verdict table keeps the flags
   assert.deepEqual(sweepRows('sweep 0x00000000000000FF: FAIL [rewound] census=differs'), ['0x00000000000000FF FAIL [rewound] census=differs']);
+  // stuck-Sim check (row 23)
+  const sm = (id: string, lot: string, x: number, i: string | null, x2: Partial<SimRow> = {}): SimRow => ({ id, lot, x, z: 0, interaction: i, routing: false, active_household: false, ...x2 });
+  const bef = [sm('a', 'L', 1, 'Go Home'), sm('h', 'L', 1, 'Go Home', { active_household: true }), sm('u', 'L', 1, 'Go Home', { active_household: undefined }), sm('s', 'L', 1, 'Sleep'), sm('m', 'L', 1, 'Chat'), sm('o', 'Other', 1, 'Chat')];
+  const aft = [sm('a', 'L', 1, 'Go Home'), sm('h', 'L', 1, 'Go Home', { active_household: true }), sm('u', 'L', 1, 'Go Home', { active_household: undefined }), sm('s', 'L', 1, 'Sleep'), sm('m', 'L', 2, 'Chat'), sm('o', 'Other', 5, 'Chat')];
+  assert.deepEqual(stuckSims(bef, aft, 'L'), { na: false, stuck: ['a on "Go Home"'] });   // household, unknown scope, sleeper, mover: not judged
+  assert.equal(stuckSims(bef, bef, 'L').na, true);   // nothing moved anywhere: paused, N/A
+  assert.deepEqual(stuckSims([sm('q', 'L', 1, null, { queue: 2 }), sm('o', 'Other', 1, 'Chat')], [sm('q', 'L', 1, null, { queue: 2 }), sm('o', 'Other', 2, 'Chat')], 'L').stuck, ['q on "idle with queue 2"']);
+  // sweep: lot 1 has a stuck Sim, the rest of the world moves
+  reset(); let tick = 0;
+  const agS = async (cmd: string, args?: any): Promise<AgRes> => cmd === 'sims_activity'
+    ? { ok: true, result: [sm('a', 'Lot1', 1, 'Go Home'), sm('o', 'Other', ++tick, 'Chat')] } : ag(cmd, args);
+  const lots1 = lotsW.map(l => ({ ...l, name: 'Lot' + l.id }));
+  const agL = async (cmd: string, args?: any): Promise<AgRes> => cmd === 'list_lots' ? { ok: true, result: lots1 } : agS(cmd, args);
+  const rS = await cloudedSweep({ world: 'Fake', pageInS: 10, simCheck: true }, { ...deps, ag: agL, out: () => {} });
+  assert.equal(rS.rows.find(x => x.id === '1')!.kind, 'FAIL'); assert.match(rS.rows.find(x => x.id === '1')!.detail, /stuck Sims on the lot/);
+  assert.equal(rS.rows.find(x => x.id === '3')!.kind, 'SKIP');
+  reset();
+  const rS2 = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agL, out: () => {} });
+  assert.equal(rS2.rows.find(x => x.id === '1')!.kind, 'PASS');   // off by default
   console.log('clouded-sweep selftest: PASS');
 }
 
