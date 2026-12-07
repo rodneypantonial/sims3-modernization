@@ -518,7 +518,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, Fx, Spawn; public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, Outside, Fx, Spawn; public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -547,7 +547,12 @@ namespace Ts3Fixes
                     else
                     {
                         int held = CbHeldKind(g);
-                        if (held == CloudedCore.kHeldSim) { s.SimHeld++; s.SimIds.Add(g.ObjectId.Value); continue; }   // §84: Sim content (EA's load: native keeps it, script never lists it)
+                        if (held == CloudedCore.kHeldSim)   // §84: Sim content (EA's load: native keeps it, script never lists it)
+                        {
+                            s.SimHeld++; s.SimIds.Add(g.ObjectId.Value);
+                            if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) { s.SimHeldVec++; if (s.SimHeldKeys.Count < 8) s.SimHeldKeys.Add(g.GetType().Name); }
+                            continue;
+                        }
                         s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value);
                         // §83: an inventory-held object (round trip compares it as inventory content). §85: Held counts only the ones in
                         // this lot's own vector (the native Count holds them); one in the global manager (inv-home, EA's load) is listed by
@@ -1157,7 +1162,10 @@ namespace Ts3Fixes
             if (lot != null)
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
-                try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
+                try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots();
+                      // §143: EA's slots formula on every page-in (a pre-start page-in skips the replay's apartment step and its line)
+                      if (sCbAptFlagLines < 40 && lot.IsResidentialLot && lot.GetObjects<Sims3.Gameplay.Objects.PublicRoomMarker>().Length > 0) { sCbAptFlagLines++; DiagLine("cloudedborn: apartment-flag lot=0x" + id.ToString("X16") + " flag=" + lot.HasVirtualResidentialSlots + " prestart=" + k.PreStart); }
+                      lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
                       // §43.4 / §43.6 G5 / §60 B3: EA's world-load venue step ran on 0 objects (untagged lots' type and sub type, pet bowls):
                       // an untagged lot gets EA's count with the stored type checked first, then the venue step is redone (idempotent public-meta add)
                       if (lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined) { CbVenueRecount(lot, k.Flags); }
@@ -1178,6 +1186,10 @@ namespace Ts3Fixes
             // the born formula (c1205c4 0x6C11001AFEEEF710 152/153 "diff none"): judged by its classes at the save
             bool rcRow = sRcSaved.ContainsKey(id);
             int markOut; if (!sCbMarkOut.TryGetValue(id, out markOut)) markOut = -1;
+            // §143: a visiting Sim's inventory (its phone) sits in the lot vector, so the native count holds it while the mark (no Sim
+            // there) did not; census and worth already leave it out (§84). r1c bp: 12 venue-arrival page-ins objects=N+1/N, diff none.
+            bool simOut = st.SimHeldVec > 0 && !CloudedCore.PageInCountSame(count, st.Outside, (int)k.N, markOut) && CloudedCore.PageInCountSame(count - st.SimHeldVec, st.Outside, (int)k.N, markOut);
+            if (simOut) { CbDiag("cloudedborn: simheld-out lot=0x" + id.ToString("X16") + " objects=" + count + "/" + k.N + " simheld=" + st.SimHeldVec + " " + string.Join(",", st.SimHeldKeys.ToArray())); count -= st.SimHeldVec; }
             bool ok = k.ReplayFail == 0 && (refill || (rcRow ? RcReloadSame(id) && twins == 0 : CloudedCore.PageInCountSame(count, st.Outside, (int)k.N, markOut) && census == k.C && worth == k.W && twins == 0));
             if (sCbReloaded && sCbSaveBorn.Contains(id)) sCbReloadIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;
             sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;   // §82.1: the no-reload round trip judges this check
@@ -1194,7 +1206,7 @@ namespace Ts3Fixes
                 string lvd = sCbMarkLv.TryGetValue(id, out markLv) ? CloudedCore.LevelDiff(markLv, st.Lv) : "mark classes not in this session";
                 if (markLv != null) CbSumDiff(markLv, st.Lv);
                 CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + (rcRow ? " rcrow" : "") + " objects=" + count + "/" + k.N + " outside=" + st.Outside + "/" + markOut + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
-                    + " worth " + worth + "/" + k.W + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " random=" + st.Rand + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes));
+                    + " worth " + worth + "/" + k.W + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " random=" + st.Rand + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes));
                 CbOowDiag(lot, id);
                 if (mark != null)
                 {

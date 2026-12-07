@@ -50,7 +50,7 @@ namespace Ts3Fixes
         // residents (Household.FindSuitableServiceAndTownieAccomodations walks AllHabitableShellLots), a saved change; AssignNPCDoors
         // would find no doors and drop every door mapping. Both keep the saved data while the lot is out; the page-in runs them.
         // GetAssociatedNPCDoor (virtual-home routes, Instantiate of a virtual resident at its door) pages the lot in first.
-        static int sCbAptKept;
+        static int sCbAptKept, sCbAptFlagLines;
         static bool CbOut(Lot lot) { return lot != null && CbCount() > 0 && CbIndex(lot.LotId) >= 0; }
         public class CbAptHooks
         {
