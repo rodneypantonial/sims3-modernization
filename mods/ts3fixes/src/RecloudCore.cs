@@ -118,6 +118,20 @@ namespace Ts3Fixes
         public const uint kEffectType = 0x2DA18F83;
         public static string EffectLine(ulong owner, ulong instance) { return "FX" + owner.ToString("X16") + "." + instance.ToString("X8") + ":<no script>"; }
 
+        // docs/370 §114 item 1: one census line that differs after a re-cloud page-in as a clouded-objdiff.ts row (the in line is cut
+        // at the log line cap, so its missing / extra lists never showed). An effect line keeps its owner and effect instance as key;
+        // ownerClass = the owner's class now ("-" when it has none), so a missing effect names the object that did not remake it.
+        public static string DiffRow(ulong lot, string kind, string line, string ownerClass)
+        {
+            string head = "cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " kind=" + kind + " ";
+            int c = line.IndexOf(':');
+            string cls = c < 0 ? line : line.Substring(c + 1);
+            cls = cls == "<no script>" ? "<no_script>" : cls.Replace(' ', '_');
+            if (line.StartsWith("FX") && c > 19 && line[18] == '.')
+                return head + "class=" + cls + " key=fx:" + line.Substring(19, c - 19) + " id=- pos=- owner=" + line.Substring(2, 16) + "/" + (ownerClass ?? "-");
+            return head + "class=" + cls + " key=- id=" + (c < 0 ? "-" : line.Substring(0, c)) + " pos=- owner=-";
+        }
+
         // docs/370 §98: what the re-cloud does with a native-only effect. Owned on the lot: its owner disposes and remakes it.
         // No owner: nobody remakes it and EA's writer never pages it, so it drops with the lot (out of the census on both sides).
         // Owned off the lot: dropping it would strip a live owner's effect until that owner restarts, so the lot is refused.
@@ -285,6 +299,20 @@ namespace Ts3Fixes
 
         // R5 (docs/370 §66): a queued re-cloud runs only unpaused and never during a save, including our pre-save page-in (EA sets
         // SaveGameInProgress inside OptionsModel.SaveGame, after the hook; the page-in yields to the clouded task).
+        // docs/370 §114: the re-cloud drop runs in slices across sim steps. 10 ms of drop work per step: one EA Destroy averages ~2.7 ms on
+        // a big lot (SV Central Park 726 objects in ~1.95 s), so a slice is ~3-4 objects and the step stays inside one 60 fps frame
+        // (16.7 ms) with room for one slow Destroy past the check; a lower budget only adds steps. The check runs before each object.
+        public const long kSliceBudgetUs = 10000;
+        public static bool SliceMore(long usedUs, long budgetUs) { return usedUs < budgetUs; }
+
+        // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
+        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, string flushed)
+        {
+            System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
+            return "recloud: sliced lot=0x" + lot.ToString("X16") + " ticks=" + ticks + " total-ms=" + totalMs.ToString("F1", ci) + " busy-ms=" + busyMs.ToString("F1", ci)
+                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
+        }
+
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }
 
         // rc1k root cause (docs/370 §78): EA's PersistWriter.AddObject returns the 0-based slot of the new record (the reader's

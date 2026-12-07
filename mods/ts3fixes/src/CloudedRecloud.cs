@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null;
+            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null;
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -124,6 +124,7 @@ namespace Ts3Fixes
         static void RcWorldQuit()
         {
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
+            RcSliceFlushAny("quit");   // docs/370 §114: the row is written; the drop ends as the one-call drop would
             sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
         }
@@ -992,7 +993,10 @@ namespace Ts3Fixes
 
         // ---- out ----
 
-        static string RcOut(ulong id)
+        static string RcOut(ulong id) { return RcOut(id, false); }
+
+        // sliced: the drop continues in RcStep slices and this returns null once the row is written (docs/370 §114)
+        static string RcOut(ulong id, bool sliced)
         {
             int[] c = PatchCounters();
             if (sRcDamaged) return "recloud: REFUSED an earlier step left the world in an unknown state";
@@ -1094,40 +1098,106 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL detach " + x.GetType().Name);
                 return "recloud: FAIL detach";
             }
-            Dictionary<object, bool> outsideDead = RcDeadOutside();
+            RcSlice sl = new RcSlice();
+            sl.Id = id; sl.Lot = lot; sl.Vector = vector; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
+            sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached;
+            sl.OutsideDead = RcDeadOutside();
             RcStage("destroy");
-            int destroyed = 0, gone = 0;
-            foreach (ulong o in vector)
+            // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
+            // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)
+            if (sliced) { sRcSlice = sl; DiagLine("recloud: slicing lot=0x" + id.ToString("X16") + " objects=" + (vector.Count + nativeOnly.Count)); return null; }
+            RcSliceTick(sl, long.MaxValue);
+            return RcSliceEnd(sl);
+        }
+
+        // ---- sliced drop (docs/370 §114) ----
+        class RcSlice
+        {
+            public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose;
+            public Dictionary<string, string> Refs; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
+            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, T0 = CbNowUs(); public string Cancel;
+        }
+        static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
+
+        static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
+
+        // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
+        static bool RcSliceTick(RcSlice s, long budgetUs)
+        {
+            long t0 = CbNowUs();
+            int n = s.Vector.Count + s.NativeOnly.Count;
+            while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs))
             {
-                GameObject g = RcObj(o);
-                if (g == null) { gone++; continue; } // went with its parent
-                try { g.Destroy(); destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
-            }
-            // docs/376 §11.10: native-only objects by id, EA's ScriptObject.Destroy native pair (one a parent took is gone: no-op);
-            // the left check below proves the vector empty
-            int nativeDropped = 0;
-            foreach (ulong o in nativeOnly)
-            {
+                int i = s.Next++;
+                if (i < s.Vector.Count)
+                {
+                    ulong o = s.Vector[i];
+                    GameObject g = RcObj(o);
+                    if (g == null) { s.Gone++; continue; } // went with its parent
+                    try { g.Destroy(); s.Destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
+                    continue;
+                }
+                // docs/376 §11.10: native-only objects by id, EA's ScriptObject.Destroy native pair (one a parent took is gone: no-op);
+                // the left check in RcSliceEnd proves the vector empty
+                ulong no = s.NativeOnly[i - s.Vector.Count];
                 try
                 {
-                    if (orphanFx.Contains(o)) RcFxDispose(o);   // §98: no owner disposed it; EA's own effect teardown
-                    else { World.RemoveObjectFromObjectManager(new ObjectGuid(o)); Simulator.DestroyObject(new ObjectGuid(o)); }
-                    nativeDropped++;
+                    if (s.OrphanFx.Contains(no)) RcFxDispose(no);   // §98: no owner disposed it; EA's own effect teardown
+                    else { World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no)); }
+                    s.NativeDropped++;
                 }
-                catch (Exception x) { DiagLine("recloud: drop native-only " + o.ToString("X16") + " threw " + x.GetType().Name); }
+                catch (Exception x) { DiagLine("recloud: drop native-only " + no.ToString("X16") + " threw " + x.GetType().Name); }
             }
-            RcDropBorn(id, vector);   // docs/370 §112: owner-less effects the drop itself made (EA teardown) go with the lot
+            long us = CbNowUs() - t0;
+            s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
+            if (budgetUs != long.MaxValue && us > budgetUs + RecloudCore.kSliceBudgetUs / 2) DiagLine("recloud: slice over-budget lot=0x" + s.Id.ToString("X16") + " tick=" + s.Ticks + " ms=" + (us / 1000.0).ToString("F1") + " at=" + s.Next + "/" + n);   // one slow Destroy names itself
+            return s.Next >= n;
+        }
+
+        // a reader of the half-dropped lot (its page-in, a save, an interaction on it, world quit) must see what the one-call drop
+        // leaves: the rest drops now and the op ends here with the same end checks; the answer waits for the next recloud-poll
+        static void RcSliceFlush(ulong id, string why)
+        {
+            if (!RcSlicing(id)) return;
+            RcSlice s = sRcSlice;
+            sRcSlice = null;
+            s.Cancel = why;
+            string r;
+            try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
+            catch (Exception x) { sRcDamaged = true; r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
+            if (sRcJob != null) { sRcJob = null; sRcJobAnswer = r; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
+        }
+
+        // docs/370 §114: an interaction run or queued on an object of the lot mid-drop (any Sim) sees the lot as the one-call drop leaves it
+        static void RcSliceFlushLot(Lot l, string why) { if (sRcSlice != null && l != null) RcSliceFlush(l.LotId, why); }
+
+        static void RcSliceFlushAny(string why) { if (sRcSlice != null) RcSliceFlush(sRcSlice.Id, why); }
+
+        // the end of the out, after the last slice: drop-born effects, the left / outside / kept checks, the row's bookkeeping
+        static string RcSliceEnd(RcSlice s)
+        {
+            int[] c = PatchCounters();
+            ulong id = s.Id;
+            uint lo = Lo(id), hi = Hi(id);
+            List<ulong> vector = s.Vector;
+            List<RcKept> kept = s.Kept;
+            bool same = s.Same;
+            long e0 = CbNowUs();
+            RcDropBorn(id, vector);   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
             int left = CloudedIc.LotCount(lo, hi);
-            CiStaticAfterDrop(lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
-            int outByDrop = RcDeadOutside().Count - outsideDead.Count, keptGone = 0;
+            CiStaticAfterDrop(s.Lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
+            int outByDrop = RcDeadOutside().Count - s.OutsideDead.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
-            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = before; rl2.Kept = kept; rl2.KeptLayout = keptLayout; rl2.Same = same; rl2.Pose = pose; rl2.Refs = fieldRefs;
+            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs;
             sRcLots[id] = rl2;
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
-            string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + before.Count + " census=0x" + census.ToString("X8") + " same=" + (same ? 1 : 0)
-                + " kept=" + kept.Count + " (detached " + detached + ", layout " + keptLayout.Count + ") destroyed=" + destroyed + " native-only=" + nativeDropped + " orphan-fx=" + orphanFx.Count + " gone=" + gone + " left=" + left + " tokens " + seeded;
+            long endUs = CbNowUs() - e0;   // the end checks are one more step of their own
+            s.Ticks++; s.BusyUs += endUs; if (endUs > s.MaxTickUs) s.MaxTickUs = endUs;
+            DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.Cancel));
+            string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + s.Before.Count + " census=0x" + s.Census.ToString("X8") + " same=" + (same ? 1 : 0)
+                + " kept=" + kept.Count + " (detached " + s.Detached + ", layout " + s.KeptLayout.Count + ") destroyed=" + s.Destroyed + " native-only=" + s.NativeDropped + " orphan-fx=" + s.OrphanFx.Count + " gone=" + s.Gone + " left=" + left + " tokens " + s.Seeded;
             DiagLine(line);
             // an outside object may be a household one (unknown scope counts as household): never accepted
             if (outByDrop > 0 || keptGone > 0 || left != 0)
@@ -1253,8 +1323,31 @@ namespace Ts3Fixes
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(r.Census, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, r.Census).ToArray()) + "]";
             DiagLine(l);
+            if (!equal) RcDiffRows(k.Id, r.Census, now);   // docs/370 §114: the differing lines as clouded-objdiff.ts rows
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
+        }
+
+        // docs/370 §114 item 1: each census line missing or extra after the page-in, one row each (up to 64 per kind) and a sum line
+        static void RcDiffRows(ulong id, List<string> was, List<string> now)
+        {
+            List<string> miss = RecloudCore.Missing(was, now), extra = RecloudCore.Missing(now, was);
+            int rows = 0;
+            foreach (string kind in new string[] { "missing", "extra" })
+            {
+                List<string> ls = kind == "missing" ? miss : extra;
+                for (int i = 0; i < ls.Count && i < 64; i++, rows++) DiagLine(RecloudCore.DiffRow(id, kind, ls[i], RcOwnerClass(ls[i])));
+            }
+            DiagLine("cloudedborn: objdiff-sum lot=0x" + id.ToString("X16") + " via=recloud missing=" + miss.Count + " extra=" + extra.Count + " changed=0 rows=" + rows);
+        }
+
+        // the class of an effect line's owner now (an FX census line), else null
+        static string RcOwnerClass(string line)
+        {
+            ulong o;
+            if (!line.StartsWith("FX") || line.Length < 18 || !ulong.TryParse(line.Substring(2, 16), System.Globalization.NumberStyles.HexNumber, null, out o)) return null;
+            IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+            return p == null || p.Target == null ? null : p.Target.GetType().Name;
         }
 
         // Atlas Dangling: instance fields from the lot's objects (depth 6, 100,000 nodes): game objects destroyed or without a
@@ -1298,6 +1391,7 @@ namespace Ts3Fixes
         // is kept for the reload check.
         static void RecloudSavePageIn()
         {
+            RcSliceFlushAny("save");   // docs/370 §114: a save never sees a half-dropped lot
             if (sRcLots.Count == 0 || !RcNative()) return;
             try { sRcSavedGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sRcSavedGuid = 0; }
             sRcSaved.Clear(); sRcSavedPose.Clear();
@@ -1410,11 +1504,12 @@ namespace Ts3Fixes
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())) return;
             if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
+            if (sRcSlice != null) { RcSliceStep(); return; }   // docs/370 §114: one slice of the drop per step
             sRcOp = new RcWalk(); sRcT0 = CbNowUs();
             string r;
-            try { r = RcRun(op); }
+            try { r = RcRun(op); if (r == null && sRcSlice != null) { sRcOp = null; return; } }   // the row is written; slices follow
             catch (Exception x) { r = "recloud: FAIL threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
-            finally { sRcOp = null; sRcJob = null; }
+            finally { sRcOp = null; if (sRcSlice == null) sRcJob = null; }
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
@@ -1422,6 +1517,24 @@ namespace Ts3Fixes
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
+            RcStage("done");
+            sRcJobAnswer = r;
+        }
+
+        // one RcStep slice of the drop; the step after the last slice runs the end checks and answers the op as the one-call drop did
+        static void RcSliceStep()
+        {
+            RcSlice s = sRcSlice;
+            string r = null;
+            try
+            {
+                if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }
+                sRcSlice = null;
+                r = RcSliceEnd(s);
+            }
+            catch (Exception x) { sRcSlice = null; sRcDamaged = true; r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
+            sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
+            if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + ((CbNowUs() - sRcNpcT0) / 1000)); sRcRetries = 0; }
             RcStage("done");
             sRcJobAnswer = r;
         }
@@ -1435,7 +1548,7 @@ namespace Ts3Fixes
             if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
             if (id == 0) id = RcPick();
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
-            return RcOut(id);
+            return RcOut(id, true);   // docs/370 §114: the drop goes on in RcStep slices
         }
 
         // a houseboat unit member (port lot, houseboat lot, or a unit at the mark): native OutWrite writes ext = 0 on a page row, so
@@ -1464,7 +1577,8 @@ namespace Ts3Fixes
                 sRcLastReason = -1;
                 ulong pick = ids[i] != 0 ? ids[i] : RcPick();   // 0 = the trailing "*" (RecloudCore.ParseCandidates)
                 if (pick == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); }
-                string r = pick == 0 ? "recloud: REFUSED no lot RecloudDecide accepts" : RcOut(pick);
+                string r = pick == 0 ? "recloud: REFUSED no lot RecloudDecide accepts" : RcOut(pick, true);
+                if (r == null) return null;   // docs/370 §114: out, the drop goes on in RcStep slices
                 if (ids.Count == 1) return r;
                 if (!RecloudCore.NextCandidate(r)) return r;
                 int k = r.IndexOf(": ", 9);
@@ -1515,6 +1629,7 @@ namespace Ts3Fixes
         static ulong RcPickKind(string kind)
         {
             if (kind == "spawnseed") return sSgChkLot;   // docs/370 §111: the lot CloudedSpawnGateCheck(seed) filled; RcOut still applies RecloudDecide
+            if (kind == "spawnblock") return SgPickBlockLot();   // docs/370 §114 item 3: a lot that stays clouded for the block step
             Household hh = Household.ActiveHousehold;
             ulong any = 0;
             foreach (Lot lot in LotManager.AllLots)

@@ -906,6 +906,7 @@ namespace Ts3Fixes
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
         {
+            RcSliceFlush(id, "pagein " + why);   // docs/370 §114: a sliced drop in progress ends before its lot pages in (not counted as ours)
             if (CbCount() <= 0 || CbIndex(id) < 0) return true;
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first

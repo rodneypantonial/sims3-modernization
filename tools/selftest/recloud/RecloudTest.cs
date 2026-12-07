@@ -236,6 +236,15 @@ static class RecloudTest
         Chk(RecloudCore.FxFate(true, true) == RecloudCore.kFxOwned, "effect fate: owner on the lot remakes it");
         Chk(RecloudCore.FxFate(true, false) == RecloudCore.kFxOwnerOffLot, "effect fate: owner off the lot refuses");
         // §112 drop-born objects (12-07 SV Central Park festival: left=56 <no script>, ids newer than every vector object)
+        // docs/370 §114 item 1: in-census diff rows in clouded-objdiff.ts ROW shape
+        Chk(RecloudCore.DiffRow(0x7D6F001A00D62480UL, "missing", RecloudCore.EffectLine(0xF87500F611A1E000UL, 0x6fdb3ffeUL), "Stereo") == "cloudedborn: objdiff lot=0x7D6F001A00D62480 kind=missing class=<no_script> key=fx:6FDB3FFE id=- pos=- owner=F87500F611A1E000/Stereo", "diff row: effect by owner + instance");
+        Chk(RecloudCore.DiffRow(1UL, "extra", RecloudCore.CensusLine(0xABUL, "Sims3.Gameplay.Objects.FoodObjects.Pumpkin"), null) == "cloudedborn: objdiff lot=0x0000000000000001 kind=extra class=Sims3.Gameplay.Objects.FoodObjects.Pumpkin key=- id=00000000000000AB pos=- owner=-", "diff row: script object by id");
+        Chk(RecloudCore.DiffRow(1UL, "missing", RecloudCore.CensusLine(0xABUL, null), null).Contains(" class=<no_script> key=- id=00000000000000AB "), "diff row: native-only by id");
+        // docs/370 §114 sliced drop: budget check before each object; the summary line the queue requires
+        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs) && RecloudCore.SliceMore(9999, 10000) && !RecloudCore.SliceMore(10000, 10000), "slice: work until the budget is used");
+        Chk(RecloudCore.kSliceBudgetUs >= 8000 && RecloudCore.kSliceBudgetUs <= 16000, "slice: budget 8-16 ms");
+        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 11.36, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=11.4 budget-ms=10", "slice: summary line");
+        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
         Chk(RecloudCore.DropBornGoes(false, false, true, false), "drop-born: an owner-less effect made by the drop goes");
         Chk(!RecloudCore.DropBornGoes(true, false, true, false), "drop-born: a vector object is never swept here");
         Chk(!RecloudCore.DropBornGoes(false, true, true, false), "drop-born: an object with a script proxy stays (FAIL)");

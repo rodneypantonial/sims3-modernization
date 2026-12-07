@@ -1,5 +1,5 @@
 {
-  "note": "rerun1 of clouded-spawngate-repro-1207 (docs/370 s112): same job, ts3fixes.package.recloud-dropborn-1207 (drop-born owner-less effects go with the lot). docs/370 s111: forced repro that proves the clouded spawn gate acts (OL rerun1 had cleared 0 / blocked 0 in natural play). One short job on Sunset Valley, correctness only (no timing). Build ts3fixes.package.spawngate-repro-1207; not run.",
+  "note": "rerun1 of clouded-spawngate-repro-1207 (docs/370 s112): same job, ts3fixes.package.recloud-dropborn-1207 (drop-born owner-less effects go with the lot). docs/370 s111: forced repro that proves the clouded spawn gate acts (OL rerun1 had cleared 0 / blocked 0 in natural play). One short job on Sunset Valley, correctness only (no timing). Build ts3fixes.package.spawngate-repro-1207; not run. | 12-07 §114: repinned to recloud-sliced-1207 (sliced drop, diff rows, block lot), + The Campus sliced job.",
   "rewind": "auto",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -742,6 +742,73 @@
       "noMatch": [
         "ts3fixes: cloudedborn: spawngate check block ok lot=0x0812000000000123 blocked-delta=1 spawner=InsectSpawner"
       ]
+    },
+    "^ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=[0-9]+ total-ms=[0-9.]+ busy-ms=[0-9.]+ max-tick-ms=(([0-9]|1[0-5])\\.[0-9] budget-ms=10$|[0-9.]+ budget-ms=10 flushed-by=pagein-)": {
+      "match": [
+        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=11.4 budget-ms=10",
+        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=4 total-ms=90.1 busy-ms=1940.2 max-tick-ms=1902.3 budget-ms=10 flushed-by=pagein-must-load:-festival"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.0 budget-ms=10",
+        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=4 total-ms=90.1 busy-ms=1940.2 max-tick-ms=1902.3 budget-ms=10 flushed-by=save"
+      ]
+    },
+    "^ts3fixes: recloud: sliced lot=0x37020057BB38CB80 ticks=[0-9]+ total-ms=[0-9.]+ busy-ms=[0-9.]+ max-tick-ms=([0-9]|1[0-5])\\.[0-9] budget-ms=10$": {
+      "match": [
+        "ts3fixes: recloud: sliced lot=0x37020057BB38CB80 ticks=190 total-ms=6400.0 busy-ms=1800.5 max-tick-ms=15.9 budget-ms=10"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: sliced lot=0x37020057BB38CB80 ticks=190 total-ms=6400.0 busy-ms=1800.5 max-tick-ms=16.0 budget-ms=10",
+        "ts3fixes: recloud: sliced lot=0x37020057BB38CB80 ticks=2 total-ms=10.0 busy-ms=1800.5 max-tick-ms=9.0 budget-ms=10 flushed-by=quit"
+      ]
+    },
+    "^ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ .* left=0 ": {
+      "match": [
+        "ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=726 census=0x5B1F4E0A same=0 kept=0 (detached 0, layout 0) destroyed=694 native-only=32 orphan-fx=0 gone=0 left=0 tokens 3"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=726 census=0x5B1F4E0A same=0 kept=0 (detached 0, layout 0) destroyed=694 native-only=32 orphan-fx=0 gone=32 left=56 tokens 3"
+      ]
+    },
+    "^ts3fixes: recloud out lot=0x37020057BB38CB80 objects=[0-9]+ .* left=0 ": {
+      "match": [
+        "ts3fixes: recloud out lot=0x37020057BB38CB80 objects=725 census=0xF7A8938F same=0 kept=27 (detached 27, layout 27) destroyed=677 native-only=48 orphan-fx=0 gone=0 left=0 tokens 9"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud out lot=0x37020057BB38CB80 objects=725 census=0xF7A8938F same=0 kept=27 (detached 27, layout 27) destroyed=677 native-only=48 orphan-fx=0 gone=0 left=10 tokens 9"
+      ]
+    },
+    "^ts3fixes: recloud in lot=0x37020057BB38CB80 census=equal": {
+      "match": [
+        "ts3fixes: recloud in lot=0x37020057BB38CB80 census=equal objects=725/725 same=0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in lot=0x37020057BB38CB80 census=differs objects=711/725"
+      ]
+    },
+    "^ts3fixes: cloudedborn: spawngate block-lot pick lot=0x[0-9A-F]{16} objects=[0-9]+$": {
+      "match": [
+        "ts3fixes: cloudedborn: spawngate block-lot pick lot=0x6C11001CCF084CC0 objects=114"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: spawngate block-lot pick lot=0x6C11001CCF084CC0 objects=-1"
+      ]
+    },
+    "^ts3fixes: recloud: FAIL slice": {
+      "match": [
+        "ts3fixes: recloud: FAIL slice threw NullReferenceException: x"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud: sliced lot=0x1"
+      ]
+    },
+    "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": {
+      "match": [
+        "ts3fixes: recloud: drop lot=0x7D6F001A00D62480 FAIL outside destroyed 0, kept destroyed 0, left 56"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud drop-born lot=0x7D6F001A00D62480 seen=56 owner-less-fx=56 dropped=56"
+      ]
     }
   },
   "jobs": [
@@ -750,8 +817,8 @@
       "note": "Forced repro of the clouded spawn gate (docs/370 s111) on Sunset Valley: one community lot gets a spawner spawn (class A) and an AshPile (class B) by EA's own calls, is re-clouded (cleared >= 1, native-drop = sum), a spawner moved onto it for one attempt is blocked, then it pages in (catch-up TriggerSpawn, round trip equal); a spawn forced onto the household lot is never cleared or blocked. Pass = every check line ok, spawngate cleared [1-9] with native-drop = sum, blocked [1-9], catch-up ObjectSpawner.TriggerSpawn:[1-9], scriptErrorsMax 0. Correctness only.",
       "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
       "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
-      "fixesPackage": "game-copy/ts3fixes.package.recloud-dropborn-1207",
-      "pinReason": "recloud-dropborn-1207 (bugfix/recloud-dropborn-fx-1207 d0339df8e = 302dcfbab + a2d23a515 + docs/370 s112, 47 kClouded* on). spawngate-repro-1207 (feature/spawngate-repro-1207 = bugfix/ol-rerun1-1207 60782e8c5 + CloudedSpawnGateCheck helper, docs/370 s111): ts3fixes.package.spawngate-repro-1207c (1207b source rebuilt with the --on list: 1207b had 0 kClouded* on), the same 47 kClouded* as ol-rerun1-1207",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-sliced-1207",
+      "pinReason": "recloud-sliced-1207 (bugfix/recloud-sliced-1207, 47 kClouded* on): docs/370 §114: sliced re-cloud drop, recloud in diff rows, block step on a lot that stays clouded",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -769,7 +836,7 @@
         "UserDiag.LinesPerPrefix": 8000
       },
       "run": {
-        "repro": "clouded-spawngate-sv"
+        "repro": "clouded-spawngate-sv-b"
       },
       "logRequire": {
         "^ts3native 0.36.312-c1205c10 ": 1,
@@ -830,7 +897,10 @@
         "cloudedborn: spawngate check seed ok ": 1,
         "cloudedborn: spawngate check verify-clear ok ": 1,
         "cloudedborn: spawngate check block ok ": 1,
-        "cloudedborn: spawngate check verify-block ok ": 1
+        "cloudedborn: spawngate check verify-block ok ": 1,
+        "^ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=[0-9]+ total-ms=[0-9.]+ busy-ms=[0-9.]+ max-tick-ms=(([0-9]|1[0-5])\\.[0-9] budget-ms=10$|[0-9.]+ budget-ms=10 flushed-by=pagein-)": 1,
+        "^ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ .* left=0 ": 1,
+        "^ts3fixes: cloudedborn: spawngate block-lot pick lot=0x[0-9A-F]{16} objects=[0-9]+$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -856,7 +926,121 @@
         "cloudedborn: (ce-catchup|wildflower|meteor draw) .*threw": 0,
         "cloudedborn: spawngate cleared [0-9]+ oneshot [0-9]+ native-drop=(-?[0-9]+) lot=0x[0-9A-F]{16} .* sum=(?!\\1$)": 0,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
-        "cloudedborn: spawngate check \\S+ (FAIL|threw)": 0
+        "cloudedborn: spawngate check \\S+ (FAIL|threw)": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "agentPackage": "game-copy/ts3agent.package.gif-worldview-1206"
+    },
+    {
+      "id": "recloud-sliced-campus-ol-1207",
+      "note": "docs/370 §114 item 2: The Campus (Oasis Landing, 725 objects) re-cloud out in 10 ms slices, left=0, max tick under 16 ms, page-in census equal",
+      "asi": "game-copy/ts3native.asi.clouded-integ-1205d1",
+      "iniBase": "game-copy/ts3native.ini.clouded-integ-1205c",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-sliced-1207",
+      "pinReason": "recloud-sliced-1207 (bugfix/recloud-sliced-1207, 47 kClouded* on): docs/370 §114: sliced re-cloud drop, recloud in diff rows, block step on a lot that stays clouded",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "clouded-recloud-sliced-ol"
+      },
+      "logRequire": {
+        "^ts3native 0.36.312-c1205c10 ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: id reserve .*: 3 call sites$": 1,
+        "^OK   clouded: born script state \\(KeepScriptState=1": 1,
+        "^OK   clouded: born helper creators deferred ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal": 1,
+        "^ts3fixes: recloud: sliced lot=0x37020057BB38CB80 ticks=[0-9]+ total-ms=[0-9.]+ busy-ms=[0-9.]+ max-tick-ms=([0-9]|1[0-5])\\.[0-9] budget-ms=10$": 1,
+        "^ts3fixes: recloud out lot=0x37020057BB38CB80 objects=[0-9]+ .* left=0 ": 1,
+        "^ts3fixes: recloud in lot=0x37020057BB38CB80 census=equal": 1
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: cloudedhooks: disagree ": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: spawner \\S+ (threw|FAIL)": 0,
+        "cloudedborn: (ce-catchup|wildflower|meteor draw) .*threw": 0,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

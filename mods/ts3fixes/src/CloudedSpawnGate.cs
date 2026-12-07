@@ -256,7 +256,7 @@ namespace Ts3Fixes
         }
 
         // world quit (CdQuit): a clean slate
-        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgChkLot = 0; }
+        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgChkLot = 0; sSgBlockLot = 0; }
 
         // CbPageIn, the lot is in: how many spawns (A) and one-shots (B) the gate blocked while it was clouded (one line per lot, also 0)
         static void SgPagedIn(ulong id)

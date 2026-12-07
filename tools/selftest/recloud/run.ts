@@ -24,6 +24,9 @@ execFileSync(exe, [], { stdio: 'inherit' });
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
   ['grown counts kept items', 'keptIds.Contains(v)) continue;', 'false) continue;'],
+  ['§114 diff row loses the effect owner', '" id=- pos=- owner=" + line.Substring(2, 16)', '" id=- pos=- owner=" + "-"'],
+  ['§114 slice ignores the budget', 'return usedUs < budgetUs; }', 'return true; }'],
+  ['§114 slice line drops max tick', '" max-tick-ms=" + maxTickMs', '" max-tick=" + maxTickMs'],
   ['paged save census counts listed spawns', 'out id) && listed.Contains(id)) continue;', 'out id) && false) continue;'],
   ['paged save census without the page', 'List<string> r = new List<string>(page);', 'List<string> r = new List<string>();'],
   ['grown ignores new ids', 'if (had.ContainsKey(id)) continue;', 'if (!had.ContainsKey(id) || had.ContainsKey(id)) continue;'],
@@ -84,6 +87,8 @@ console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caugh
 // pre-fix text and must fail there)
 const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8');
 const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
+// each part after the one before it (wiring checks of call order)
+const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
   ['R3 CbTask takes its epoch at creation', (b) => b.includes('new CbTask(sCbEpoch)') && b.includes('int ep = mEp;') && b.includes('RecloudCore.TaskRuns(ep, sCbEpoch,'),
     (b, r) => [b.replace('int ep = mEp;', 'int ep = sCbEpoch;'), r]],
@@ -105,8 +110,14 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('if (!RecloudCore.NextCandidate(r)) return r;', 'if (!r.StartsWith("recloud: recloud refused")) return r;')]],
   ['§11.10 a proxyless object is judged by ProxyKind, not refused as unknown scope', (_b, r) => r.includes('== RecloudCore.kPxInitPending) return at + "script init pending";') && !r.includes('no script proxy (unknown scope)'),
     (b, r) => [b, r.replace('if (RecloudCore.ProxyKind(false, Simulator.GetProxyPreInit(new ObjectGuid(id)) != null) == RecloudCore.kPxInitPending) return at + "script init pending";', 'return at + "no script proxy (unknown scope)";')]],
-  ['§11.10 native-only objects dropped by id after the managed destroys', (_b, r) => /List<ulong> nativeOnly = RcNativeOnly\(id, vector\);[^]*?g\.Destroy\(\); destroyed\+\+;[^]*?foreach \(ulong o in nativeOnly\)[^]*?World\.RemoveObjectFromObjectManager\(new ObjectGuid\(o\)\); Simulator\.DestroyObject\(new ObjectGuid\(o\)\);[^]*?int left = CloudedIc\.LotCount/.test(r),
-    (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(o)); Simulator.DestroyObject(new ObjectGuid(o)); ', '')]],
+  ['§11.10 native-only objects dropped by id after the managed destroys (§114 sliced: one index over vector then native-only)', (_b, r) => inOrder(r, ['List<ulong> nativeOnly = RcNativeOnly(id, vector);', 'g.Destroy(); s.Destroyed++;', 'ulong no = s.NativeOnly[i - s.Vector.Count];', 'World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no));', 'int left = CloudedIc.LotCount']),
+    (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no)); ', '')]],
+  ['§114 sliced drop: RcStep runs one slice per step with the budget', (_b, r) => r.includes('if (sRcSlice != null) { RcSliceStep(); return; }') && r.includes('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }') && r.includes('return RcOut(id, true);'),
+    (b, r) => [b, r.replace('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }', 'RcSliceTick(s, long.MaxValue); return; }')]],
+  ['§114 a save flushes a sliced drop first', (_b, r) => inOrder(r, ['RcSliceFlushAny("save");', 'if (sRcLots.Count == 0 || !RcNative()) return;']),
+    (b, r) => [b, r.replace('RcSliceFlushAny("save");', '')]],
+  ['§114 world quit flushes a sliced drop first', (_b, r) => r.includes('RcSliceFlushAny("quit");'),
+    (b, r) => [b, r.replace('RcSliceFlushAny("quit");', '')]],
   ['§88 reload-in census drops load-time native-only objects (RecloudCore.ReloadNow)', (_b, r) => r.includes('now = RecloudCore.ReloadNow(now, saved, hidden);'),
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
 ];

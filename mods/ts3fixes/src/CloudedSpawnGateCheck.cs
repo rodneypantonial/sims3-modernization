@@ -26,11 +26,36 @@ namespace Ts3Fixes
     // Unknown-scope: no active household = every op FAILs, nothing is touched.
     public static partial class Fixes
     {
-        static ulong sSgChkLot;
+        static ulong sSgChkLot, sSgBlockLot;
         static Vector3 sSgChkPos;
         static int sSgChkSpawns, sSgChkOnce;
         static readonly Dictionary<ulong, int[]> sSgLast = new Dictionary<ulong, int[]>();      // lot -> {cleared, oneshot, native-drop} of its last clear
         static readonly Dictionary<ulong, int[]> sSgPagedBlocked = new Dictionary<ulong, int[]>(); // lot -> {A, B} of its last page-in line
+
+        // docs/370 §114 item 3: the block step needs a lot that stays clouded. A festival, dive or beach lot that is due (or an
+        // adventure-key lot) pages back in at once ("special due", SV Central Park 12-07: blocked 0), so recloud-kind:spawnblock takes
+        // the community lot with the most objects that is not the seed lot, not special due and that RecloudDecide accepts
+        static ulong SgPickBlockLot()
+        {
+            ulong best = 0;
+            int most = -1;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                try
+                {
+                    if (lot == null || lot.IsWorldLot || !lot.IsCommunityLot || lot.Household != null || lot.LotId == sSgChkLot || CbIndex(lot.LotId) >= 0 || RcIsOut(lot.LotId)) continue;
+                    if (CbSpecialMust(lot, lot.LotId) != CloudedCore.kCloudable) continue;
+                    List<ulong> ids = new List<ulong>();
+                    RcCensus(lot.LotId, ids);
+                    if (ids.Count <= most || CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue;
+                    best = lot.LotId; most = ids.Count;
+                }
+                catch (Exception) { }
+            }
+            sSgBlockLot = best;
+            if (best != 0) DiagLine("cloudedborn: spawngate block-lot pick lot=0x" + best.ToString("X16") + " objects=" + most);
+            return best;
+        }
 
         public static string CloudedSpawnGateCheck(string op)
         {
@@ -114,31 +139,35 @@ namespace Ts3Fixes
                 }
                 case "block":
                 {
-                    if (sSgChkLot == 0 || !HpClouded(sSgChkLot)) return "FAIL seed lot is not clouded";
+                    ulong bl = sSgBlockLot != 0 ? sSgBlockLot : sSgChkLot;   // §114: the block lot (recloud-kind:spawnblock) when one was picked
+                    if (bl == 0 || !HpClouded(bl)) return "FAIL block lot is not clouded" + (bl == 0 ? "" : " lot=0x" + bl.ToString("X16"));
+                    Lot blot = LotManager.GetLot(bl);
+                    Vector3 at0 = bl == sSgChkLot ? sSgChkPos : blot.GetCenterPosition();
                     int tried = 0;
                     foreach (ObjectSpawner s in SgSpawners())
                     {
                         ulong at = SgLotAt(s.Position);
                         Lot sl = at == 0 ? null : LotManager.GetLot(at);
-                        if (at == sSgChkLot || sl == null || sl.Household != null || HpClouded(at)) continue;   // another community lot's spawner only
+                        if (at == bl || sl == null || sl.Household != null || HpClouded(at)) continue;   // another community lot's spawner only
                         if (++tried > 8) break;
                         int b0 = c[6021];
                         Vector3 orig = s.Position;
                         try
                         {
-                            s.SetPosition(sSgChkPos);
+                            s.SetPosition(at0);
                             for (int i = 0; i < 4 && c[6021] == b0; i++) { try { s.ForceAnUnscheduledSpawnAttempt(); } catch (Exception) { } }
                         }
                         finally { try { s.SetPosition(orig); } catch (Exception) { } }
-                        if (c[6021] > b0) return "ok lot=0x" + sSgChkLot.ToString("X16") + " blocked-delta=" + (c[6021] - b0) + " spawner=" + s.GetType().Name;
+                        if (c[6021] > b0) return "ok lot=0x" + bl.ToString("X16") + " blocked-delta=" + (c[6021] - b0) + " spawner=" + s.GetType().Name;
                     }
                     return "FAIL no spawn was blocked, spawners tried " + tried + sSgEnum;
                 }
                 case "verify-block":
                 {
                     int[] k;
-                    if (sSgChkLot == 0 || !sSgPagedBlocked.TryGetValue(sSgChkLot, out k)) return "FAIL no page-in line for the seed lot";
-                    return (k[0] >= 1 ? "ok" : "FAIL") + " lot=0x" + sSgChkLot.ToString("X16") + " blocked=" + k[0] + " oneshot=" + k[1];
+                    ulong vb = sSgBlockLot != 0 ? sSgBlockLot : sSgChkLot;
+                    if (vb == 0 || !sSgPagedBlocked.TryGetValue(vb, out k)) return "FAIL no page-in line for the block lot";
+                    return (k[0] >= 1 ? "ok" : "FAIL") + " lot=0x" + vb.ToString("X16") + " blocked=" + k[0] + " oneshot=" + k[1];
                 }
                 case "hh":
                 {
