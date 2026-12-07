@@ -936,6 +936,8 @@ namespace Ts3Fixes
                 // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState). -21 is a lot that is
                 // in (count differs before script init) with its pairs recorded: §64.6, most born page-ins are -21 and were never bound
                 if (rc == 0 || rc == -21) BsBind(id);
+                RcLot rcl;   // §142 diag: VisualEffect fields as the page left them, before script init (OnStartup)
+                if ((rc == 0 || rc == -21) && sRcLots.TryGetValue(id, out rcl)) try { RcFxDiag(id, rcl.Refs, "pre"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
             // native's census field is not the check any more (that comes after init): the managed pagein line is the result
             finally { sCdOwn--; CloudedIc.Done(Lo(id), Hi(id), rc, 1); }
