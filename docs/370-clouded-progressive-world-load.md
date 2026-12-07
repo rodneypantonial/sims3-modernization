@@ -5642,3 +5642,28 @@ kClouded* of 1207c). Queue `tools/harness/queues/clouded-bp-treededupe-1207.json
 merge lines (removed `...1E80` kept `...1E70`, removed `...AA10` kept `...A9B0`) and forbids a kept twin as removed; arm B
 (clouding on, the bp round trip) requires `roundtrip listed N equal N differs 0 pending 0` and both `left-out via=treededupe`
 lines. No recordGif. Dry-run 0 fail. Not run.
+
+**Verdict: the merge is EA's tree clustering, not a visible-tree delete; no fix built (2026-12-07, branch
+`bugfix/bp-tree-merge-keep-1207`, ledger §703).** Asked: fix the merge if it deletes trees the player can see (rule fix-ea-bugs-too).
+- **It is a designed feature [verified, Capstone + decompiled scripts]:** `0xC6DE80(lot, 1, 1, 0, 0)` is the same call as the script
+  API `World.LotClusterTrees(lotId, cluster: true)` (icall `0x7868A0`); `cluster: false` calls `0xC71C90`, the inverse. EA's
+  `LotManager` unclusters the active lot on Build/Buy entry, clusters it again on exit, and `ClusterAllLotTrees` clusters every lot.
+  The group key (model, the `0x11ECF08` `+0x18` value, a `1 x 1` cell) never compares positions: distinct trees at different
+  positions are the intended input. So arm A of `clouded-bp-treededupe-1207` will show different kept/removed positions, and that
+  alone does not mean a visible loss.
+- **The removed tree stays drawn [verified]:** `0x95C810` (kept `ecx`, removed arg) checks the 16-byte keys equal, copies the kept
+  tree's shared instance list if its refcount is above 1 (`0x95C6C0`), and appends the removed tree's list (`0x7B7D20`). An instance
+  is 0x50 bytes (`0x95BBE0` returns `(end - begin) / 0x50`). The tree component (vtable `0x1044988`, string
+  "SpeedTree/TreeTemplateData") writes the instance count and then every instance's transform and `+0x48` scale (`0x95BC70`, and
+  `0x95BD60` the same with another stream), and its readers (`0x95D7A0`, `0x95DAC0`) loop over 0x50-byte instances. `0xC71C90`
+  walks the lot's tree components and hands every one with more than 1 instance to `0x95DC60`, which goes through the object
+  service (`0x938B50`, `0x93A2A0`) to make tree objects again.
+- **[inferred, I-703-1]** the lot save reaches one of those writers through the object writer `0x939220`, so the kept tree's
+  reloaded instance list still holds the removed tree. Not traced call by call.
+- **So:** what the merge loses is the removed tree's object id (and its script object), not the tree on screen. The census rule
+  above (`left-out via=treededupe`, twin alive) stays the right handling. A switch that skips the merge would only turn off EA's
+  render batching on the lot.
+- **If a run ever shows a missing tree on screen** (not only a missing id): the hook is site M's loop at `0x95EFA0..0x95EFC9`;
+  skipping one member must skip both `0x95C810` and the `+0x3C` destroy (skipping only the destroy draws the tree twice: its own
+  object plus its instance in the kept list). A check for that: log `0x95BBE0` of the kept tree after the reload (expect
+  1 + removed count).
