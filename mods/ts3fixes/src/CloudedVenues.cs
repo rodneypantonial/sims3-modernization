@@ -81,6 +81,45 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.UI.RealEstateModel), "GetPropertiesForSale", typeof(VnRealEstate), "ForSaleHook", "ForSaleOrig");
             sVnGigLot = typeof(Gig).GetProperty("Lot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             Patch(typeof(Gig), "PrepareVenueForShow", typeof(VnGig), "ShowHook", "ShowOrig");
+            if (Instantiator.kCloudedVenueRouteHook) ApplyVenueRouteHook();   // docs/370 §131 H3, default off: no hook at all
+        }
+
+        // docs/370 §131 H3 (kCloudedVenueRouteHook, default off; RUN FIRST gate: build kept off until the lever1 run counts an H8
+        // venue-missed hit): every plan to a lot ends in Lot.PlanToLot(Route) or Lot.PlanToLotEx(Route) [verified, 21 caller files,
+        // RoutingComponent.RouteToLot and the static Lot.PlanToLot(ulong, Route) included], so a born venue pages in before the plan
+        // reads its entry points. LotManager.GetFarthestLot(Lot, Sim, bool) plans to every lot only to test reachability: inside it
+        // nothing pages in (a born lot keeps its Lot object and entry points) [inferred: the plan result equals vanilla]. Household /
+        // selected / unknown Sims: a page-in only brings the vanilla objects back; nothing changes a Sim. Counters [6032] page-ins
+        // asked by a plan, [6033] plans inside the reachability scan (no page-in).
+        static bool tVnScan;   // plain static: [ThreadStatic] crashes EA's Mono (docs/191); planning runs on the sim thread
+        static void ApplyVenueRouteHook()
+        {
+            Patch(typeof(Lot), "PlanToLot", new Type[] { typeof(Route) }, typeof(VnLotRoute), "PlanHook", "PlanOrig");
+            Patch(typeof(Lot), "PlanToLotEx", new Type[] { typeof(Route) }, typeof(VnLotRoute), "PlanExHook", "PlanExOrig");
+            Patch(typeof(LotManager), "GetFarthestLot", new Type[] { typeof(Lot), typeof(Sim), typeof(bool) }, typeof(VnScan), "FarHook", "FarOrig");
+        }
+        static void VnRoute(Lot lot)
+        {
+            if (lot == null || !VnOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;
+            if (tVnScan) { PatchCounters()[6033]++; return; }
+            PatchCounters()[6032]++;
+            VnDest(lot, "route");
+        }
+        public class VnLotRoute
+        {
+            public RoutePlanResult PlanHook(Route route) { try { VnRoute((Lot)(object)this); } catch (Exception) { } return PlanOrig(route); }
+            public RoutePlanResult PlanOrig(Route route) { return default(RoutePlanResult); } // receives Lot.PlanToLot(Route)
+            public RoutePlanResult PlanExHook(Route route) { try { VnRoute((Lot)(object)this); } catch (Exception) { } return PlanExOrig(route); }
+            public RoutePlanResult PlanExOrig(Route route) { return default(RoutePlanResult); } // receives Lot.PlanToLotEx(Route)
+        }
+        public static class VnScan
+        {
+            public static Lot FarHook(Lot inputLot, Sim actor, bool bSimCanRoute)
+            {
+                bool was = tVnScan; tVnScan = true;
+                try { return FarOrig(inputLot, actor, bSimCanRoute); } finally { tVnScan = was; }
+            }
+            public static Lot FarOrig(Lot inputLot, Sim actor, bool bSimCanRoute) { return null; } // receives LotManager.GetFarthestLot
         }
 
         public class VnInst

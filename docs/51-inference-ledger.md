@@ -8564,6 +8564,20 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-370-114-2 | 370 §114.2 | One EA `Destroy` on a big lot costs ~2.7 ms on average, so a 10 ms slice holds 3-4 objects and no single object exceeds ~6 ms | stage times: drop ~1.95 s for 726 objects; per-object cost not measured | `recloud-sliced-campus-ol-1207` `sliced` + `over-budget` lines | `max-tick-ms` under 16, no over-budget line |
 | I-370-114-3 | 370 §114.2 | A lot whose row `OutWrite` has written is avoided by household routing like any clouded lot, before the drop ends | the household route-around is keyed on the native clouded row (not re-read for the mid-drop window) | read the route-option path in clouded.cpp for the row test; a household route during a slice in the rerun | no household route onto the lot while `recloud: slicing` is open |
 
+## 698. Lever 1 H3: route plans to a born venue (2026-12-07, docs/370 §131; built, not run)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-698-1 | 370 §131 | `LotManager.GetFarthestLot`'s reachability plan to a born lot gives vanilla's result without a page-in (the `Lot` object and its entry points stay while clouded) | `Lot.PlanToLot(Route)` reads lot entry points and `route.PlanToLotCore(LotId)`, no lot object [verified read]; terrain and portals of a clouded lot not checked | queue `clouded-l1-1207` job `sv-l1-venue-1207` with counter 6033 > 0 | no `venue-missed`, no route failure line | an NPC picks another farthest lot than the switch-off control | open |
+| I-698-2 | 370 §131 | Every route to a lot ends in `Lot.PlanToLot(Route)` / `PlanToLotEx(Route)` | grep of the decompiled 1.67 scripts: 21 caller files, the two statics forward to the instance [verified]; native plans not checked | same job | H8 `venue-missed` stays 0 | a `venue-missed` line with H3 on | open |
+
+## 697. ProSports household jobs park (2026-12-07, docs/370 §130; built, not run)
+
+| Id | Source | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-697-1 | 370 §130 | No ProSports or stadium reader of a parked job's stadium runs outside the game-day window except `GamesTillSeasonEnds` (served), `ScheduleGameDayCarpool` (lent) and the §74 readers | decompiled ProSports.cs / Stadium.cs alarm list [verified]; mod readers and the sandwich-board reset alarm (`TimeAfterShowToReset`, cosmetic, on-lot) not followed | queue `clouded-l1-1207` job `sv-l1-prosports-1207` | readers ok, no `rhhh prosports late`, careers equal control | a `rhhh ... threw` line or a career that differs from control | open |
+| I-697-2 | 370 §130 | With the stadium in on every game day the static season counter (`mGamesPlayedInSeason`) advances as in vanilla | `StartNewGame` runs from each loaded stadium's `ResetScore` once per day [verified]; NPC-only stadiums that are out still freeze it (GC-9, unchanged) | same job, 2 sim-days crossing a game day | `GamesTillSeasonEnds` equal to control | differs | open |
+
 ## 696. Who drops the Bridgeport trees: script bind at load (2026-12-07, docs/370 §119; diag built, not run)
 
 | Id | Source | Claim | Evidence | Test | Pass | Fail | Status |

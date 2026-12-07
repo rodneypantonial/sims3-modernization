@@ -260,6 +260,16 @@ namespace Ts3Fixes
                 "Sims3.Gameplay.Tutorial.IntroTutorial.TutorialOverEvents",   // IStadium / ITheatre / ShoppingRabbitHole
             }) CloudedRhQueryCore.Site(s, CloudedRhQueryCore.kPad);
             CloudedRhQueryCore.Site("Sims3.Gameplay.Situations.BarBrawlSituation.CallPoliceAndJoinBrawl", CloudedRhQueryCore.kPadDraw);   // draw, result unused
+            // docs/370 §133 class 1 (kCloudedRhqLength, default off; RUN FIRST gate: build only pays if the rhquery run shows lookups
+            // cost): these sites read only the array Length [verified, decompiled 1.67: Subway.cs:706 / :943 `Length > 1`, School.cs:2435
+            // `Length == 0`], so the null-padded answer (loaded objects in their slots, nulls for out records) is exact and pages nothing
+            // in. Opportunity.CheckRequirement stays paging in: it removes the workplace, filters by type name and university (reads each).
+            if (Instantiator.kCloudedRhqLength)
+                foreach (string s in new string[] {
+                    "Sims3.Gameplay.Objects.RabbitHoles.Subway+TravelTo+Definition.Test",
+                    "Sims3.Gameplay.Objects.RabbitHoles.Subway+TravelToWith+Definition.Test",
+                    "Sims3.Gameplay.Careers.School.ShowGraduationMessageCallback",
+                }) CloudedRhQueryCore.Site(s, CloudedRhQueryCore.kPadDraw);
             sRhqJoin["Sims3.Gameplay.Actors.Sim+GoShopping.Run"] = new RabbitHoleType[] { RabbitHoleType.Clothing, RabbitHoleType.Grocery };
             Patch(typeof(SimRoutingComponent), "CheckAndUpdateRouteForStations", typeof(RhqStationHook), "StationsHook", "StationsOrig");
             Patch(typeof(Sims3.SimIFace.Queries), "CountObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "CountObjHook", "CountObjOrig");

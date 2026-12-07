@@ -5642,3 +5642,69 @@ kClouded* of 1207c). Queue `tools/harness/queues/clouded-bp-treededupe-1207.json
 merge lines (removed `...1E80` kept `...1E70`, removed `...AA10` kept `...A9B0`) and forbids a kept twin as removed; arm B
 (clouding on, the bp round trip) requires `roundtrip listed N equal N differs 0 pending 0` and both `left-out via=treededupe`
 lines. No recordGif. Dry-run 0 fail. Not run.
+
+## 130. ProSports household jobs park; the stadium is in on every game day (2026-12-07, lane L1, `kCloudedRhHhProSports`, static, built, NOT RUN)
+Backlog row 5 (docs/handoff/clouded-backlog-1207.md), §74.7 / §79.1 follow-up. Switch `kCloudedRhHhProSports` (default off, needs
+`kCloudedRabbitHoleHousehold`). With it off `RhHhNoPark` still holds every ProSports job (old hold). Code `CloudedRhHhProSports.cs`,
+rule `CloudedRhHouseholdCore.GameDayWindow`. Ledger docs/51 §697.
+- **Stadium state [verified, decompiled 1.67 `Stadium.cs`]:** `OnStartupRabbitHole` adds per-object game-day alarms: sandwich boards
+  at kick-off - `TimeBeforeShowToUpdate` (3 h), search lights at kick-off - 1 h, `ResetScore` at kick-off (18:45: `StartNewGame`
+  advances the static season counter once per day and, past `kGameDaysInSeason`, resets every loaded stadium worker's record),
+  `GameScoreUpdate` every few minutes, `StopScore` at the end - 5 min (`PlayerWinPercentage`). No record can stand in for the score,
+  so the row must be in for the whole game.
+- **Rule:** a household / selected / unknown-scope ProSports job counts `InWindow` on a game day (`ProSports.IsGameDay(today)`)
+  from the first game-day alarm that reads the stadium (min of hour-before push, carpool pick-up, search lights, sandwich boards;
+  14:45 with EA tunings) minus the 60 min page-in margin, to the take-home carpool drop-off (`GameEndTime + 1`) plus the 15 min end
+  margin; whether or not this Sim plays (`mPlayInNextGame`), so the season counter advances as vanilla. The regular practice window
+  (§74.1) still applies. Not a game day: the row may stay out.
+- **Readers (rows in readers.tsv, all G now):** `GamesTillSeasonEnds` (career panel, reads `mCareerLoc` directly) on a parked job
+  returns `Stadium.kGameDaysInSeason - mGamesPlayedInSeason` (statics; both combo stadiums answer through `GetStadium()` the same
+  way [verified]), no page-in. `ScheduleGameDayCarpool`, `StartGame`, `GameDayEndAlarmHandler` on a parked job are lent (§74.9):
+  the row pages in, EA's body runs bound. A parked job at the game end means the window failed (page-in refused): logged
+  `cloudedborn: rhhh prosports late sim=` (capped 20), the score is not vanilla; the queue forbids it. PlayGame push: the
+  existing `Sim.CareerLocation` lend. `Stadium.PlayerWinPercentage` and `PlayGame.Definition.Test` (`CareerLoc.Owner == this`,
+  `CareerLoc != value`) join the §74.10 getter stand-in frames: a parked job answers vanilla's "not this stadium" while its
+  stadium is out, and the stadium's own `CareerLocation` once it is in.
+- **Household:** only household-scope jobs park (unchanged §74 masks); results for controlled Sims equal vanilla while the window
+  holds [inferred, I-697-1: no game-day reader outside the window]. Unknown (mod) readers of a parked job read `CareerLoc` null,
+  as for every parked job.
+- Counters 6029 game-day window holds, 6030 lends, 6031 season answers served. Self-test rhhousehold: 6 window cases, 2 new
+  mutants (29/29), shape checks (switch off by default, lends only when parked and always undone), 91 reader rows.
+- Queue `tools/harness/queues/clouded-l1-1207.json` job `sv-l1-prosports-1207` (NOT RUN).
+
+## 131. Lever 1 H3: route plans page a born venue in (2026-12-07, lane L1, `kCloudedVenueRouteHook`, static, built, NOT RUN)
+Backlog row 10 (§43.5). **RUN FIRST gate (kept):** the backlog builds H3 only if the lever1 run (`clouded-lever1-1205`) counts an H8
+`venue-missed` hit; built now behind its own switch (default off: no hook is even patched) so it is ready if that run shows a miss.
+Ledger docs/51 §698.
+- **Choke point [verified, decompiled 1.67, 21 caller files]:** every plan to a lot ends in the instance `Lot.PlanToLot(Route)` or
+  `Lot.PlanToLotEx(Route)` (`RoutingComponent.RouteToLot` and the static `Lot.PlanToLot(ulong, Route)` included). The hooks page a
+  born venue in (`VnDest`, synchronous) before EA's plan reads its entry points.
+- **Exception:** `LotManager.GetFarthestLot(Lot, Sim, bool)` plans to every lot only to test reachability; inside it nothing pages in
+  (a plain static flag, not `[ThreadStatic]`, docs/191). [inferred, I-698-1] the plan result on a born lot equals vanilla (the `Lot`
+  object and its entry points stay). `PassportPickupReturnedSimSituation` also plans to several lots in a loop: the lots it tries
+  page in (rare, WA only).
+- Household / selected / unknown Sims: a page-in only brings the vanilla objects back; nothing changes a Sim.
+- Counters 6032 route-plan page-ins, 6033 plans inside the scan. Self-test cloudedcensus: page-in before EA's plan in both hooks,
+  switch gate and scan guard. Queue job `sv-l1-venue-1207` forbids `venue-missed`.
+
+## 132. Lever 3c pick record and the pinned holders: already built (2026-12-07, lane L1, checked, nothing new)
+Backlog rows 13 and 22 were stale [verified, code read on merge/clouded-1207 @ 42db99c97]:
+- Lever 3c pick record: `kRowPick` / `kRowCwt` row bits (`CloudedWorldTypesCore`, §47); the time statue keep / serve / replay is §72
+  (`kCloudedTimeStatue`, `CloudedTimeStatue.cs`).
+- B1 vacation `ObjectSpawner`: §63 round 2b (`kCloudedSpawners`, `CbVacationPreSpawn` at page-in, random-equal accepted by Rodney).
+- `SlidingBookcase`, `SculptingStation`: lifted by `CloudedCore.PinLifted` (§41.8 per-lot replays in `CloudedReplay.cs`).
+- `SeasonalLotMarker`: lifted by `kCloudedFestivals` (§70, `CloudedSpecial.cs`, `UpdateSeason` replay).
+All are built and not run; they ride on their own queues (holders r2, special, lever3b).
+
+## 133. Deferred rabbit-hole queries, class 1 Length-only sites (2026-12-07, lane L1, `kCloudedRhqLength`, static, built, NOT RUN)
+Backlog row 19 (§69, §79.2). **RUN FIRST gate (kept):** worth arming only if the rhquery run (`clouded-rhquery-1205`, `rhqstats
+lookups`) shows the class 1 page-ins cost ms/s (rule measure-before-build). Switch `kCloudedRhqLength` (default off, needs
+`kCloudedRabbitHoleDeferredQuery`).
+- Sites [verified, decompiled 1.67]: `Subway+TravelTo+Definition.Test` (Subway.cs:706) and `Subway+TravelToWith+Definition.Test`
+  (:943) read only `GetObjects<Subway>().Length > 1`; `School.ShowGraduationMessageCallback` (School.cs:2435) reads only
+  `GetObjects<ISchoolRabbitHole>().Length == 0`. They register as `kPadDraw` (§69.4: loaded objects in their slots, nulls for out
+  records, vanilla length, no page-in). `NPCUseHoverTrain` is already `kAway` (§79.2).
+- Not built: `Opportunity.CheckRequirement` (WorldHasRabbitHoleType) removes the workplace, filters by `IsNotUniversityRabbitHole`
+  and by type `Name` (reads each element): a null pad would throw; it keeps its type-narrowed page-in.
+- No new counter: the per-site `rhqstats` line counts the calls. Self-test rhquery: 24 registered site lines, the switch-gated block.
+  Queue job `sv-l1-rhquery-1207`.

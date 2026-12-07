@@ -20,7 +20,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 let fails = 0;
 const must = (ok: boolean, what: string) => { if (!ok) { fails++; console.log('FAIL ' + what); } };
-const hh = readFileSync(join(SRC, 'CloudedRabbitHoleHousehold.cs'), 'utf8');
+const hh = readFileSync(join(SRC, 'CloudedRabbitHoleHousehold.cs'), 'utf8') + readFileSync(join(SRC, 'CloudedRhHhProSports.cs'), 'utf8');
 const live = readFileSync(join(SRC, 'CloudedRabbitHoleLive.cs'), 'utf8');
 const proxy = readFileSync(join(SRC, 'CloudedProxy.cs'), 'utf8');
 const fixes = readFileSync(join(SRC, 'Fixes.cs'), 'latin1');
@@ -37,7 +37,11 @@ must(/masked = RhHhMaskAll\(cm\);/.test(proxy) && /finally \{ if \(masked != nul
 must(/sRhOwner\.SetValue\(c, ObjectGuid\.InvalidObjectGuid\)/.test(hh) && /RhScope\(c\.OwnerDescription\) == CloudedRhLiveCore\.kUnseen\) continue;/.test(hh), 'only household-scope careers are masked (unseen NPCs never park)');
 must(/if \(!RhHhOn\(\) \|\| !sRhHhReadersOk \|\| CbCount\(\) <= 0\) return null;/.test(hh), 'readers not ok = no park (fail closed)');
 must(/RhHhLotOf\(c\) == 0\) \{ CbDiag\([^;]*\); continue; \}/.test(hh), 'a career with no unique out row is not masked (fail closed, logged)');
-must(/RhHhNoPark\(c\)\) continue;/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports; }'), 'ProSports never parks');
+must(/RhHhNoPark\(c\)\) continue;/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports && !RhHhPsOn(); }'), 'ProSports parks only with kCloudedRhHhProSports (docs/370 §130)');
+must(/static bool RhHhPsOn\(\) \{ return RhHhOn\(\) && Instantiator\.kCloudedRhHhProSports; \}/.test(hh) && /kCloudedRhHhProSports = false;/.test(inst) && /<kCloudedRhHhProSports value="False" \/>/.test(bf), 'ProSports switch defaults off, needs the household switch');
+must(/if \(c is ProSports && RhHhPsWindow\(\)\) f\.InWindow\+\+;/.test(hh), 'ProSports game-day window keeps the stadium in');
+must(/RhHhPsOn\(\) && RhHhParkedOcc\(c\) \? RhHhPsLend\(c, "game-day carpool"\)/.test(hh) && /RhHhPsLend\(c, "game end"\)/.test(hh) && /RhHhPsLend\(c, "start game"\)/.test(hh), 'ProSports readers lent only when parked');
+must(/try \{ EndOrig\(\); \} finally \{ RhHhUnlend\(l\); \}/.test(hh), 'ProSports lend always undone');
 must(/"CreateWorkInteractionInstance", Type\.EmptyTypes, typeof\(RhHhWorkHook\)/.test(hh) && /if \(RhHhParkedOcc\(c\) && c\.OwnerDescription\.CreatedSim != null\) \{ sRhHhGuardHits\+\+; return RhHhStandIn\(c, null\); \}/.test(hh), 'work-trip choke point returns the stand-in for a parked job');
 must(/while \(RhHhParkedOcc\(c\)\)/.test(hh) && /Actor\.InteractionQueue\.PushAsContinuation\(w, true\)/.test(hh), 'stand-in waits for the bind, then runs EA\'s interaction');
 must(/RhHhBind\(d\)\) \{ RhHhAfterRebind\(d\);/.test(proxy), 'rebind of a parked Sim is EA\'s bind step only');
@@ -90,6 +94,8 @@ const mutants: [string, string, string][] = [
   ['Sim at work clouds', 'if (f.AtLotOrInside > 0) return', 'if (f.AtLotOrInside > 9) return'],
   ['commute clouds', 'if (f.Commuting > 0) return', 'if (f.Commuting > 9) return'],
   ['on demand clouds', 'if (f.OnDemand > 0) return', 'if (f.OnDemand > 9) return'],
+  ['game day ignored', 'if (!gameDay) return false;', 'if (gameDay) return false;'],
+  ['game-day margin dropped', 'nowHour >= firstAlarmHour - kPageInMarginMinutes / 60.0', 'nowHour >= firstAlarmHour'],
   ['unknown schedule clouds', 'if (f.ScheduleUnknown > 0) return', 'if (f.ScheduleUnknown > 9) return'],
   ['window ignored', 'if (f.InWindow > 0) return', 'if (f.InWindow > 9) return'],
   ['no page-in margin', 'public const double kPageInMarginMinutes = 60;', 'public const double kPageInMarginMinutes = 0;'],
