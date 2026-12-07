@@ -759,3 +759,53 @@ page-in could never run in the shipping set. Removed; what a worker's collection
 - Start line `OK   clouded: sliced page-in with [MonoThread] Mode=N: ...` when both are on. ts3native `0.36.315-c1207r2d`.
 - Tests: native `TestMonoThread` (ESP on / off the registered stack; a victim on a fiber: registers + whole main stack, the fiber not
   read), `TestClSliced` (a foreign thread collects with the sim thread on each side: fiber marker, spilled ebx, main marker).
+
+## 15. Chain clouded-1207r2d: the first real P2 runs (2026-12-08, `bugfix/r2-p2-fiber-1208`, set clouded-1207r2e, NOT RUN)
+
+### 15.1 `create-fail-msg-on-fiber`: EA's missing-object message, not a fiber failure
+
+p2gc-gcstress-sv / p2gc-paused-sv logged `sliced-pagein: create-fail-msg-on-fiber` for the same three records in both runs (Sacred
+Spleen `0x6C1100229223EE60` object `0x6C110026A1AB44B0`; Fort Gnome `0x0908001FD5991D50` objects `...4060`, `...4070`) and, in
+p2gc-recloud-sv, for two native-only records of Central Park (`0xF87500F617A82030`, `...2040`).
+- **The create runs on the main fiber** (the served `CL_SL_CREATE`); it is EA's create `0x939B60` that returns 0. **What runs on the
+  fiber** is the loader's reaction to that 0 [verified, capstone on Steam 1.67]: `0xC710C6` tests the record's report byte
+  (`[esp+0x1E]`, create arg 10, the byte docs/370 §57's `RkBefore` clears "no missing-object message"), `0xC710CD` gets the script
+  message server (`0x7692C0` -> `[0x11D4BC0]`) and `0xC7111D` calls its vtable `+0x18` = `EAMessageServer_Send 0x44D5A0`
+  (synchronous, docs/61) with message `0x7E44AD3` and a 5-dword payload {lot id lo/hi from the loader `+0x48/+0x4C`, the record id
+  lo/hi, the loader}. The only reference to `0x7E44AD3` besides the send is `RoutingWorld_OnMessage 0x835300` (`0x835885`; branch
+  `0x835987`: loader `+0x10` vtable `+0x40` == 1, then `0x82C120(...)` with the ids, flags `+0x976/+0x97E/+0x97F`): native routing
+  bookkeeping, no script VM [verified: byte scan of the exe for the id: three hits, the send, the handler compare, one data dword
+  `0x1021D8C`]. No managed handler: the script server has no wildcard handler (docs/61 §1, [inferred from the empty handler sets]).
+  Same thread, same TLS; 1 MB fiber reserve; Mono not reached, and with the §14.3 hook a collection there would still push the main
+  stack. I-384-13-1 is closed for this callee.
+- **Not new with P2**: these lots lose the same records in every one-call page-in since 12-05 (`born pagein-native ... rc=-21
+  objects=5 vanilla=7` Sacred Spleen, `objects=11 vanilla=13` Fort Gnome, 200+ lines over the c1205-c1207 queues), and the managed
+  page-in check counts them back (`clouded-ids: ... remade=2 remade-classes RabbitHoleDoorJig`, census equal). Which record fails and
+  why (an id still live, or EA refusing the class) is now logged on both paths: `clouded: create-fail lot= object= live= report=`
+  (one-call) and `sliced-pagein: create-fail-msg-on-fiber lot= object= live= report=` (fiber), first 20 per session.
+- **rc=-21** in `sliced-pagein: done` is `ClPageInEnd`'s "native object count != the row's count" (refill path off). It is the
+  normal native result for these lots and for every re-cloud page-in of Central Park (row 726 / 711, native 694: native-only objects
+  the page does not carry), one-call or sliced; correctness is the managed census. The p2gc forbid `done ... rc=-` becomes
+  `rc=-(?!21 )` and the requires accept `rc=(0|-21)`; the forbid on the create-fail line is dropped.
+
+### 15.2 p2gc-recloud-sv: the done lines were capped
+
+`sliced-pagein: begin` / `done` / create-fail logged the first 5 per session (`ClSlLogOk`); the born fill used all five before the
+three re-cloud page-ins, so the job showed `begin 5 done 5` and three `activated ... path=sliced` for Central Park with no native
+line. These three codes now log every line (one per page-in / failed record). The require for Central Park is 3 done lines (it is
+refused at mark, `pinned object`, so it has no born page-in), not 4.
+
+### 15.3 Repro fixes
+- **p2gc-hhvisit-sv hollow** (`hhvisit no clouded venue`, `left 0` after Play): the weather stone drew the last non-must-load venue
+  (`0x090800218A79BDF0 why=weather stone`), the rest are must-load at Play. New harness op `SlicedPageInCheck hhvisit-arm` (polled
+  until `arm ready`): ready when a clouded venue is left, else re-clouds the two nearest community lots outside the must-load radius
+  of every household Sim (+90 m, as the preload arm), asking again at most every 10 s.
+- **sliced-paused-sv** (`paused-load=4 revealed=3 parked=1`): the status counters are per session; the three earlier ones are Play's
+  own paused page-ins, revealed at its unpause (`paused-load lot=0x7D6F0014C9E07310`, `reveal-at-unpause n=1`, `path=unpause`). The
+  parked lot was hidden and not revealed (`state=3 parked=1 objects=18 still-hidden=18 paused=1`). New op `pausecount` (deltas since
+  `pausewant`); the step requires `paused-load=+N revealed=+0 parked=1`.
+- **preload-ring-sv** (`req=0 done=0` 5 s after unpause): the step polled `done=[1-9]` with an until (600 s) but also carried
+  `mustMatch`, which `profile-world.ts reproStep` applies to the step's own first answer before the until runs [verified]. The wait
+  and the check are now two steps (until with a hollow text, then a status step with the mustMatch).
+- **Seen, not fixed here**: p2gc-recloud-sv cycle 1 `recloud in ... census=differs objects=711/726` (FirePit.mPlaced x5,
+  Stereo.mLastPlayedStation x4; cycles 2-3 equal). Also in c1207r2c, where P2 was refused: a re-cloud issue, not slicing.

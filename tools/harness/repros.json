@@ -234446,9 +234446,20 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600,
+          "hollow": "the ring never paged the armed lot in (10 min after unpause)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "status"
+          ]
         },
-        "mustMatch": " req=[1-9][0-9]* done=[1-9]"
+        "mustMatch": " req=[1-9][0-9]* done=[1-9]",
+        "note": "a step's mustMatch reads its own first answer, before its until (profile-world.ts reproStep): checked here, after the wait (c1207r2d FAILed 5 s after unpause)"
       },
       {
         "cmd": "reflect_call",
@@ -245457,6 +245468,34 @@
         "args": {
           "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
           "args": [
+            "hhvisit-arm"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "hhvisit-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^sliced-pagein: arm ready lot=0x[0-9A-F]{16}$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "no clouded venue left after Play and none re-clouded in 3 min"
+        },
+        "note": "force a clouded venue: Play can page every venue in (must-load radius, weather stone draw: p2gc-hhvisit-sv c1207r2d 'hhvisit no clouded venue'); then the two nearest community lots outside the must-load radius are re-clouded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
             "hhvisit"
           ]
         },
@@ -246042,11 +246081,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
           "args": [
-            "status"
+            "pausecount"
           ]
         },
-        "mustMatch": " paused-load=[1-9][0-9]* revealed=0 parked=1$",
-        "note": "counters before unpause"
+        "mustMatch": "^sliced-pagein: pausecount paused-load=\\+[1-9][0-9]* revealed=\\+0 parked=1$",
+        "note": "counters since pausewant, before unpause: loaded in this pause, nothing revealed yet (the status line counts the whole session: Play's own paused page-ins, c1207r2d paused-load=4 revealed=3)"
       },
       {
         "cmd": "set_speed",

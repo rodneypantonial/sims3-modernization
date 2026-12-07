@@ -737,6 +737,17 @@ static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A1
 static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start);  // clouded-recskip.inl (§57)
 static void RkAfter(DWORD ctx, ClU64 obj, int start, DWORD created);
 static int g_rkMode;  // §57: 0 off, 1 world-file load (measure + skip), 2 subset page-in
+// docs/384 §15.1: EA's create 0x939B60 returned 0 inside a page-in. The loader 0xC70320 then sends the missing-object message
+// 0x7E44AD3 on the script message server ([0x11D4BC0] vtable +0x18 = EAMessageServer_Send 0x44D5A0, synchronous, 0xC710CD..
+// 0xC7111D) when the record's report byte (create arg 10) is set; its handler is RoutingWorld_OnMessage 0x835300 (native).
+// live = an object with that id exists already (FindById 0x939560). First 20 lines per session (Verbose: all).
+static LONG g_clCreateFailN;
+static bool RkLive(DWORD svc, ClU64 obj);
+static void ClCreateFailLog(const char* what, ClU64 lot, DWORD svc, DWORD lo, DWORD hi, DWORD report) {
+    if (InterlockedIncrement(&g_clCreateFailN) > 20 && !g_clVerbose) return;
+    const int rep = report && Readable((const void*)(uintptr_t)report, 1) ? *(const u8*)(uintptr_t)report : -1;
+    Log("%s lot=0x%016I64X object=0x%08X%08X live=%d report=%d", what, lot, hi, lo, RkLive(svc, lo | (ClU64)hi << 32) ? 1 : 0, rep);
+}
 static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11) {
     typedef DWORD(__fastcall * Fn)(DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
     const Fn ea = (Fn)(uintptr_t)CL_CREATE_FN;
@@ -759,7 +770,9 @@ static DWORD __fastcall ClCreateGate(DWORD svc, DWORD, DWORD a1, DWORD a2, DWORD
         const DWORD v[12] = {svc, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11};
         return ClSlCall(CL_SL_CREATE, v, 12);
     }
-    return ClCreateBody(svc, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
+    const DWORD r = ClCreateBody(svc, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
+    if (!r && g_clReq) ClCreateFailLog("clouded: create-fail", g_clReq, svc, lo, hi, a10);  // one-call page-in: compares with the sliced path's line
+    return r;
 }
 static const CallSite kClKeepSite[] = {{CL_CREATE_SITE, CL_CREATE_FN, (void*)ClCreateGate}};
 #include "clouded-recskip.inl"  // docs/370 §57 [Clouded] RecordSkip: index, pick list, gate choice

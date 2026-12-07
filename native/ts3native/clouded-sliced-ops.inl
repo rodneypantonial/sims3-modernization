@@ -25,7 +25,9 @@ static ClSlLoad g_clSlL;
 static bool g_clSlOn, g_clSlBad;
 static LONG g_clSlLogN[6];  // per log code: first 5 lines, then counted only (Verbose logs all)
 enum { CL_SLL_BEGIN, CL_SLL_DONE, CL_SLL_FLUSH, CL_SLL_REFUSED, CL_SLL_CREATEFAIL, CL_SLL_VT };
-static bool ClSlLogOk(int code) { return InterlockedIncrement(&g_clSlLogN[code]) <= 5 || g_clVerbose; }
+// begin / done / create-fail: every line (one per page-in or failed record); docs/384 §15.2: with 5 per session a born fill
+// used them all and the re-cloud page-ins after it logged no done line
+static bool ClSlLogOk(int code) { return code == CL_SLL_BEGIN || code == CL_SLL_DONE || code == CL_SLL_CREATEFAIL || InterlockedIncrement(&g_clSlLogN[code]) <= 5 || g_clVerbose; }
 static void ClSlRefused(ClU64 id, const char* why) {
     InterlockedIncrement(&ts3native_counters.spRefused);
     if (ClSlLogOk(CL_SLL_REFUSED)) Log("sliced-pagein: refused why=%s lot=0x%016I64X (one-call page-in)", why, id);
@@ -84,9 +86,9 @@ static DWORD ClSlServeEa(int kind, const DWORD* a) {  // on the main fiber: the 
         r = ClCreateBody(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11]);
         if (r) ClSlHide(a[3], a[4]);
         ClSlStressCollect();  // [Clouded] SlicedGcStress: a collection with the fiber dormant (its stack and spilled registers pushed)
-        if (!r) {  // EA's create-fail script message ([0x11D4BC0] vtable +0x18) then runs on the fiber: counted, not proxied
+        if (!r) {  // EA's missing-object Send 0x7E44AD3 then runs on the fiber (docs/384 §15.1: native handler 0x835300): counted
             InterlockedIncrement(&ts3native_counters.spCreateFailFiber);
-            if (ClSlLogOk(CL_SLL_CREATEFAIL)) Log("sliced-pagein: create-fail-msg-on-fiber lot=0x%016I64X object=0x%08X%08X", g_clSlL.id, a[4], a[3]);
+            if (ClSlLogOk(CL_SLL_CREATEFAIL)) ClCreateFailLog("sliced-pagein: create-fail-msg-on-fiber", g_clSlL.id, a[0], a[3], a[4], a[10]);
         }
         return r;
     case CL_SL_PROGRESS: ((void(__cdecl*)())(uintptr_t)CL_PROGRESS_FN)(); return 0;

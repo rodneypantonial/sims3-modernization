@@ -419,6 +419,8 @@ namespace Ts3Fixes
 
         // harness (reflect_call Ts3Fixes.Fixes.SlicedPageInCheck): "status" one line of the state, "want:<hex>" queues a lot as a
         // household destination now
+        static long sSpiArmAtUs;
+        static int sSpiPauseLoads, sSpiPauseRevealed;
         public static string SlicedPageInCheck(string op)
         {
             if (!SpiOn()) return "sliced-pagein: off";
@@ -428,6 +430,47 @@ namespace Ts3Fixes
                 if (CbIndex(id) < 0) return "sliced-pagein: REFUSED lot 0x" + id.ToString("X16") + " not clouded";
                 SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs(), 0, false, "harness");
                 return "sliced-pagein: want lot=0x" + id.ToString("X16");
+            }
+            // hhvisit-arm (poll until "arm ready"): a clouded venue for hhvisit. Play can page every venue in (must-load radius, the
+            // weather stone's draw: p2gc-hhvisit-sv c1207r2d "hhvisit no clouded venue", left 0); then the two nearest loaded
+            // community lots outside the must-load radius and the ring of every household Sim are re-clouded (as the preload arm),
+            // asked again at most every 10 s while none is out (a refusal retries)
+            if (op == "hhvisit-arm")
+            {
+                Sim who = PlumbBob.SelectedActor;
+                if (who == null) return "sliced-pagein: arm no selected sim";
+                for (int i = 0; i < CloudedIc.Count(); i++)
+                {
+                    ulong id = CloudedIc.Id(i); Lot l = LotManager.GetLot(id);
+                    if (l != null && l.IsCommunityLot && l != who.LotCurrent && !SpiPipeline(id)) return "sliced-pagein: arm ready lot=0x" + id.ToString("X16");
+                }
+                long nowUs = CbNowUs();
+                if (sSpiArmAtUs != 0 && nowUs - sSpiArmAtUs < 10000000) return "sliced-pagein: arm waiting (re-cloud asked " + ((nowUs - sSpiArmAtUs) / 1000000) + " s ago)";
+                List<KeyValuePair<float, ulong>> cand = new List<KeyValuePair<float, ulong>>();
+                foreach (Lot l in LotManager.AllLots)
+                {
+                    if (l == null || l.IsWorldLot || !l.IsCommunityLot || l == LotManager.ActiveLot || l == who.LotCurrent || CbIndex(l.LotId) >= 0) continue;
+                    float d = float.MaxValue;
+                    foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && !s.HasBeenDestroyed && IsPlayerSim(s)) d = Math.Min(d, CldDist(s.Position, l));
+                    if (d >= PreloadCore.InM(kCldFarM, true) + 90f) cand.Add(new KeyValuePair<float, ulong>(d, l.LotId));
+                }
+                if (cand.Count == 0) return "sliced-pagein: arm no community lot outside the must-load radius";
+                cand.Sort((a, b) => a.Key.CompareTo(b.Key));
+                string list = "";
+                for (int i = 0; i < cand.Count && i < 2; i++) list += (i > 0 ? "," : "") + "0x" + cand[i].Value.ToString("X16");
+                sSpiArmAtUs = nowUs;
+                string al = "sliced-pagein: arm recloud " + list + "; " + CloudedBornCheck("recloud:" + list);
+                DiagLine(al);
+                return al;
+            }
+            // pausecount: paused-load / revealed since the last pausewant (the status line's counters are per session: earlier
+            // page-ins at Play already loaded in a pause and were revealed, sliced-paused-sv c1207r2d "paused-load=4 revealed=3")
+            if (op == "pausecount")
+            {
+                int[] pc = PatchCounters();
+                string cl = "sliced-pagein: pausecount paused-load=+" + (pc[6064] - sSpiPauseLoads) + " revealed=+" + (pc[6065] - sSpiPauseRevealed) + " parked=" + sCbChecks.FindAll(x => x.Parked).Count;
+                DiagLine(cl);
+                return cl;
             }
             // hhvisit / hhvisit2: the selected Sim gets EA's VisitCommunityLot to the biggest (second biggest) clouded community lot:
             // the queue insert queues it with its ETA (P3), the run waits for it. "last" = that lot's state (4 = activated).
@@ -468,6 +511,8 @@ namespace Ts3Fixes
                 }
                 if (best == 0) return "sliced-pagein: pausewant no clouded venue";
                 sSpiLast = best;
+                int[] pw0 = PatchCounters();
+                sSpiPauseLoads = pw0[6064]; sSpiPauseRevealed = pw0[6065];
                 SpiWantLot(best, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "harness pause");
                 string pw = "sliced-pagein: pausewant lot=0x" + best.ToString("X16") + " objects=" + bn + " state=" + SpiState(best);
                 DiagLine(pw);
