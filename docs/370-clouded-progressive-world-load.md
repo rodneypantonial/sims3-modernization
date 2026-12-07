@@ -5974,7 +5974,7 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
   a matched object whose sources changed to or from native-only too (`both>native`). One line per differing page-in, <= 24 entries plus totals,
   under the §96 cap of 20 lots per world (rest in `objdiff more-lots=`):
   `cloudedborn: objdiff lot=0x.. via=pagein basis=identity total=N shown=N missing=N[..] extra=N[..] moved=N[..] nativeonly=N[..]`; each entry
-  `[side ]0xID Class key=T-G-I [name=..] src=native|script|native+script [spawn=..] [inv=sim|obj:Type:0xID] [parent=Type:0xID slot=0x..] lot=this|0x..|none Ln pos=x,y,z [destroyed] [no-target] [simheld] [was=..]`.
+  entries are `key=value` fields (schema below).
   Sets equal but the check differs: `objdiff ... none identity-equal basis=identity` (the count formula, not an object). `basis=classcount` only
   when identity cannot be read (switch off, lot over the cap, mark of another session, a throw).
 - **Price, logged.** `cloudedborn: fp lot=0x.. at=pagein objects=N us=N mark-objects=N mark-us=N` once per page-in lot; `cloudedborn: fp mark
@@ -5982,6 +5982,30 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
 - **Never in timing.** On in the r1f correctness queues (settings read-back `^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)`),
   off in the -pc arm and M0. `tools/harness/preflight.ts` FAILs a queue that measures ms (profile timing job, pagein-cost / m0 / timing
   queue name, a `-pc` ts3fixes pin, or `measuresMs: true`) whose ts3fixes pin has it on.
+- **Line schema (stable; offline tools and the static knowledge base read it).** One line per differing page-in lot:
+  `cloudedborn: objdiff lot=0x<16 hex> via=pagein basis=identity total=<n> shown=<n> missing=<n>[<e>; <e>] extra=<n>[..] moved=<n>[..] nativeonly=<n>[..]`.
+  Each entry is space-separated `key=value` fields in this order; values never hold a space, `; ` or `]`. Required: id, class, key, src, lot, level, pos.
+
+  | field | value | meaning |
+  |---|---|---|
+  | id | `0x` + 16 hex, or `?` | object id |
+  | class | short script class (`NoScript` = native entry without a script object) | type |
+  | key | `0xTTTTTTTT-0xGGGGGGGG-0xIIIIIIIIIIIIIIII` (or `-`) | product key, hex; instance = OBJD instance (static name) |
+  | name | runtime `CatalogName`, spaces as `_` | optional |
+  | src | `native` / `script` / `native+script` | which source(s) list it |
+  | spawn | `spawner` / `spawned` / `oneshot` | optional: ObjectSpawner, a spawner set member, a §105 one-shot class |
+  | inv | `sim:` or `obj:` + `<owner class>:0x<owner id>` | optional: inventory kind and owner |
+  | parent | `<parent class>:0x<parent id>` | optional |
+  | slot | `0x` + 8 hex | with parent: `Slots.GetParentSlot` |
+  | lot | `this` / `none` / `0x` + 16 hex | LotCurrent |
+  | level | integer | floor level |
+  | pos | `x,y,z` in tenths | position |
+  | flags | comma list of `destroyed`, `no-target`, `simheld` | optional |
+  | side | `+` (only now) / `-` (only at the mark) / `<src>><src>` | nativeonly only |
+  | was | `[parent:<class>,slot:0x..,][inv:<class>,]lot:..,level:..,pos:x,y,z` | moved only: the mark's place |
+
+  Parser and one regex case set per field: `tools/harness/clouded-objdiff.ts` (`IDENT`, `IDENT_FIELDS`, `FIELD_CASES`, `parseEntry`); writer
+  `CloudedCore.FpRec.Text` / `IdentityDiff` (selftest cloudedcensus). A format change must update both and this table.
 - **Offline names.** `tools/product-names.ts` reads the game packages (OBJD `CatalogObjects/Name:<key>` big-endian UTF-16, OBJK script class;
   [verified 2026-12-08: 1251 of 1296 OBJD in FullBuild0, the other 45 empty]; cache `game-copy/analysis/product-names.json`).
   `clouded-objdiff.ts` parses the line (`IDENT`, `parseIdentity`, `explain`); `triage-diff.ts` adds an `objdiff (identity)` block to every

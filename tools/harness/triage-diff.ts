@@ -250,7 +250,7 @@ function selfCheck() {
   assert.deepEqual(sliceJobLog('20:11:00 a\n20:16:50 b\nFAIL: step failed\n20:17:00 c', '2026-12-05T20:11:30Z', '2026-12-05T20:16:53Z'), ['20:16:50 b', 'FAIL: step failed']);
   assert.deepEqual(joinPieces('ts3fixes: a\nts3fixes: + b\nx'), ['ts3fixes: ab', 'x']);
   {   // docs/370 §145: identity entries named in the report (static name when the game logged none); cap with a more line
-    const il = 'ts3fixes: cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=3 shown=1 missing=0[] extra=1[0x000000000000001F Phone key=0x319E4F1D-0x00000000-0x000000000000000D src=script inv=sim:Sim:0x0000000000000077 lot=this L0 pos=0.4,0,0] moved=0[] nativeonly=0[]';
+    const il = 'ts3fixes: cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=3 shown=1 missing=0[] extra=1[id=0x000000000000001F class=Phone key=0x319E4F1D-0x00000000-0x000000000000000D src=script inv=sim:Sim:0x0000000000000077 lot=this level=0 pos=0.4,0,0] moved=0[] nativeonly=0[]';
     const nm = new Map([['000000000000000d', { name: 'PhoneCell' }]]);
     assert.deepEqual(identityLines(joinPieces(il), nm), ["extra: PhoneCell (Phone) in Sim 0x0000000000000077's inventory at lot 0x0000000000000ABC [script] id 0x000000000000001F", 'lot 0x0000000000000ABC: 2 more entries not logged (cap)']);
     assert.equal(identityLines([il, il, il], nm, 4).at(-1), '... 2 more (clouded-objdiff.ts on the log)');

@@ -788,13 +788,13 @@ static class CloudedCensusTest
                 nb[2].Fl = 2; nb[2].Class = "NoScript";
                 CloudedCore.FpRec inv = F(31, 13, 2, 4); inv.InvK = 1; inv.InvT = "Sim"; inv.InvId = 0x77; inv.Name = "Cell Phone"; nb[3] = inv;
                 string idd = CloudedCore.IdentityDiff(0xABC, "pagein", ma, nb, 24);
-                Check(idd.StartsWith("cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=4 shown=4 missing=1[0x0000000000000003 Obj11 "), "identity: summary + missing names the object: " + idd);
-                Check(idd.Contains(" extra=1[0x000000000000001F Obj13 key=0x319E4F1D-0x00000000-0x000000000000000D name=Cell_Phone src=script inv=sim:Sim:0x0000000000000077 lot=this L0 pos=0.4,0,0]"), "identity: extra names inventory owner + catalog name");
-                Check(idd.Contains(" moved=1[0x0000000000000016 Obj10 ") && idd.Contains("was=lot:this,L0,0.5,0,0]"), "identity: moved shows where it was");
-                Check(idd.Contains(" nativeonly=1[+ 0x000000000000001E NoScript key=0x319E4F1D-0x00000000-0x000000000000000C src=native lot=this L0 pos=0,0,0 no-target]"), "identity: native-only entry named with its side: " + idd);
+                Check(idd.StartsWith("cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=4 shown=4 missing=1[id=0x0000000000000003 class=Obj11 "), "identity: summary + missing names the object: " + idd);
+                Check(idd.Contains(" extra=1[id=0x000000000000001F class=Obj13 key=0x319E4F1D-0x00000000-0x000000000000000D name=Cell_Phone src=script inv=sim:Sim:0x0000000000000077 lot=this level=0 pos=0.4,0,0]"), "identity: extra names inventory owner + catalog name");
+                Check(idd.Contains(" moved=1[id=0x0000000000000016 class=Obj10 ") && idd.Contains("was=lot:this,level:0,pos:0.5,0,0]"), "identity: moved shows where it was");
+                Check(idd.Contains(" nativeonly=1[id=0x000000000000001E class=NoScript key=0x319E4F1D-0x00000000-0x000000000000000C src=native lot=this level=0 pos=0,0,0 flags=no-target side=+]"), "identity: native-only entry named with its side: " + idd);
                 // a script-listed object at the mark that only the native vector lists now
                 List<CloudedCore.FpRec> sa = new List<CloudedCore.FpRec> { F(5, 14, 3, 1) }, sb = new List<CloudedCore.FpRec> { F(5, 14, 1, 1) };
-                Check(CloudedCore.IdentityDiff(1, "pagein", sa, sb, 24).Contains("nativeonly=1[both>native 0x0000000000000005"), "identity: source change to native-only");
+                Check(CloudedCore.IdentityDiff(1, "pagein", sa, sb, 24).Contains("nativeonly=1[id=0x0000000000000005 ") && CloudedCore.IdentityDiff(1, "pagein", sa, sb, 24).EndsWith(" side=both>native]"), "identity: source change to native-only");
                 // cap: 30 missing, 24 shown, total 30
                 List<CloudedCore.FpRec> big2 = new List<CloudedCore.FpRec>();
                 for (ulong i = 1; i <= 30; i++) big2.Add(F(i, 15, 3, (int)i));
