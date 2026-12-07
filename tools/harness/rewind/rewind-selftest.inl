@@ -551,7 +551,9 @@ static void caseCatch(const char* exe) {
     // the shallow wait still shows up for a few us now and then; when the catch hits one, the rewind is exact instead
     if (ok(r)) CHECK(r.stat("threadsCaught") >= 1 && t.state().busyRuns == bs && t.audit() && t.advancing());
     else {
-      CHECK(refused(r, "differs: esp") && r.stat("catchPolls") > 0 && r.stat("threadsCaught") == 0);
+      // threadsCaught is not asserted: under load the catch can hit the shallow wait once (threadsCaught 1) and a later
+      // freeze attempt still sees the deep one; the refusal is the safe answer either way (6 parallel runs, 1 in 6 failed)
+      CHECK(refused(r, "differs: esp") && r.stat("catchPolls") > 0);
       CHECK(t.state().busyRuns > b0 && t.advancing() && t.state().bad == 0);
     } }
   Toy t; if (!t.start(exe, "")) return;  // ~300 us gap per pulse: caught there
