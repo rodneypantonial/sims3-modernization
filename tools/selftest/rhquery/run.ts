@@ -42,7 +42,8 @@ must(/try \{ return RhqLiveOf\(c\[draw \? Sims3\.Gameplay\.Core\.RandomUtil\.Get
 must(/if \(!draw && !\(c\[0\] is RhqRec\)\) return c\[0\];/.test(q), 'one candidate: no draw (EA returns [0])');
 must(/Array a = Array\.CreateInstance\(t, c\.Count\);/.test(q), 'padded answer keeps the vanilla length');
 must(/if \(go == null \|\| !rank\.TryGetValue\(go\.ObjectId\.Value, out k\)\) return null;/.test(q), 'a loaded candidate without a rank: cannot order, fall back');
-must((q.match(/^\s*"Sims3\.Gameplay\.[\w.+]+",/gm) || []).length === 21, '21 pick-one sites registered');
+must((q.match(/^\s*"Sims3\.Gameplay\.[\w.+]+",/gm) || []).length === 24, '21 pick-one sites + 3 class 1 Length sites registered');
+must(/if \(Instantiator\.kCloudedRhqLength\)\s*foreach \(string s in new string\[\] \{\s*"Sims3\.Gameplay\.Objects\.RabbitHoles\.Subway\+TravelTo\+Definition\.Test",\s*"Sims3\.Gameplay\.Objects\.RabbitHoles\.Subway\+TravelToWith\+Definition\.Test",\s*"Sims3\.Gameplay\.Careers\.School\.ShowGraduationMessageCallback",\s*\}\) CloudedRhQueryCore\.Site\(s, CloudedRhQueryCore\.kPadDraw\);/.test(q), 'class 1 Length sites: null-padded, only with kCloudedRhqLength (docs/370 §133)');
 must(/BarBrawlSituation\.CallPoliceAndJoinBrawl", CloudedRhQueryCore\.kPadDraw\)/.test(q), 'bar-brawl police draw: no page-in');
 must(/if \(p\.Type == t && p\.Site == RhqCaller\(\)\) return RhqFill\(p\.Winner, p\.Count\);/.test(q), 'joined pick: second half answered from the same draw');
 must(/site \+= " \(pad fallback\)"; cls = CloudedRhQueryCore\.kUnknown;/.test(q), 'pad fallback narrows as unknown');

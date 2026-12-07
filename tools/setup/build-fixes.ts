@@ -326,6 +326,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRhAway value="False" />
     <kCloudedMapTags value="False" />
     <kCloudedRabbitHoleHousehold value="False" />
+    <kCloudedRhHhProSports value="False" />
+    <kCloudedVenueRouteHook value="False" />
+    <kCloudedRhqLength value="False" />
     <kCloudedTombs value="False" />
     <kCloudedTombKeys value="False" />
     <kCloudedTombTreasure value="False" />

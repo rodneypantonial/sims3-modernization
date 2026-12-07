@@ -162,6 +162,7 @@ namespace Ts3Fixes
                 if (sRhHhDemand.ContainsKey(d)) f.OnDemand++;
                 if (c == null || c.CurLevel == null) f.ScheduleUnknown++;
                 else if (CloudedRhHouseholdCore.InWindow(c.IsWorkDay, SimClock.HoursPassedOfDay, c.StartTime, c.CurLevel.DayLength)) f.InWindow++;
+                if (c is ProSports && RhHhPsWindow()) f.InWindow++;   // docs/370 §130: stadium in on game days
                 f.Known = true;
             }
             catch (Exception) { f.Known = false; }
@@ -361,7 +362,7 @@ namespace Ts3Fixes
 
         // careers that never park: ProSports reads the live stadium any time (GamesTillSeasonEnds, career panel) and pushes its
         // game on Sim.CareerLocation from a game-day alarm outside the work-day window; no record stands in for the stadium state
-        static bool RhHhNoPark(Career c) { return c is ProSports; }
+        static bool RhHhNoPark(Career c) { return c is ProSports && !RhHhPsOn(); }   // docs/370 §130: parks with kCloudedRhHhProSports
 
         // Career.RepairLocation on a parked career: vanilla's career is bound (RepairLocation returns at once), so nothing happens
         public class RhHhRepairHook
@@ -879,6 +880,7 @@ namespace Ts3Fixes
             sHkAssignJob = Patch(typeof(CareerManager), "AssignJob", new Type[] { typeof(Occupation) }, typeof(RhHhManagerHook), "JobHook", "JobOrig");
             sHkAssignJob = Patch(typeof(CareerManager), "AssignSchool", new Type[] { typeof(School) }, typeof(RhHhManagerHook), "SchoolHook", "SchoolOrig") && sHkAssignJob;
             RhHhInstallHooks6();
+            RhHhInstallProSports();
         }
         static bool RhHhOfficeOk() { return sHkOffice; }
         static bool RhHhSimLocOk() { return sHkSimLoc; }
@@ -1057,7 +1059,9 @@ namespace Ts3Fixes
             if (declaring == null) return false;
             Type d = declaring.IsGenericType ? declaring.GetGenericTypeDefinition() : declaring;
             return (name == "InRabbitHole" && d == typeof(RabbitHole.VisitRabbitHoleBase<>))
-                || (name == "BeforeExitRabbitHoleAndRouteAway" && d == typeof(RabbitHole.RabbitHoleInteraction<,>));
+                || (name == "BeforeExitRabbitHoleAndRouteAway" && d == typeof(RabbitHole.RabbitHoleInteraction<,>))
+                || (Instantiator.kCloudedRhHhProSports && ((name == "PlayerWinPercentage" && d == typeof(Sims3.Gameplay.Objects.RabbitHoles.Stadium))
+                    || (name == "Test" && sRhPlayDefT != null && d == sRhPlayDefT)));   // docs/370 §130: Owner == stadium compares
         }
         static bool RhHhRhCaller()
         {
@@ -1248,11 +1252,12 @@ namespace Ts3Fixes
                 new RhHhReader("LawEnforcement.AddCoworker / HasValidPartner (LawEnforcement.cs:620,695)", 'W', null),
                 new RhHhReader("LawEnforcement.BeeperEventHandler (LawEnforcement.cs:960)", 'P', RhHhBeepLawOk),
                 new RhHhReader("Medical.BeeperEventHandler (Medical.cs:1071)", 'P', RhHhBeepMedOk),
-                new RhHhReader("ProSports PlayGame push (ProSports.cs:650)", 'G', RhHhNoParkOk),
-                new RhHhReader("ProSports.ScheduleGameDayCarpool (ProSports.cs:746,750)", 'G', RhHhNoParkOk),
-                new RhHhReader("ProSports.GamesTillSeasonEnds (ProSports.cs:483)", 'G', RhHhNoParkOk),
-                new RhHhReader("ProSports.GameDayEndAlarmHandler / StartGame (ProSports.cs:678,850)", 'W', null),
-                new RhHhReader("Stadium.PlayerWinPercentage (Stadium.cs:1267)", 'W', null),
+                new RhHhReader("ProSports PlayGame push (ProSports.cs:650)", 'G', RhHhPsCarpoolOk),
+                new RhHhReader("ProSports.ScheduleGameDayCarpool (ProSports.cs:746,750)", 'G', RhHhPsCarpoolOk),
+                new RhHhReader("ProSports.GamesTillSeasonEnds (ProSports.cs:483)", 'G', RhHhPsSeasonOk),
+                new RhHhReader("ProSports.GameDayEndAlarmHandler / StartGame (ProSports.cs:678,850)", 'G', RhHhPsGameOk),
+                new RhHhReader("Stadium.PlayerWinPercentage (Stadium.cs:1267)", 'G', RhHhPsOwnerOk),
+                new RhHhReader("ProSports PlayGame.Definition.Test (ProSports.cs:90)", 'G', RhHhPsOwnerOk),
                 new RhHhReader("Restaurant.GetCostForSim (Restaurant.cs:391)", 'P', RhHhCostOk),
                 new RhHhReader("Tablet.ShowShoppingDialog (Tablet.cs:2210)", 'G', RhHhPolicy),
                 new RhHhReader("RabbitHole.BeforeExitRabbitHoleAndRouteAway (RabbitHole.cs:548)", 'G', RhHhRhExitOk),
