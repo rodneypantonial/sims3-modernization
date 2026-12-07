@@ -5891,3 +5891,28 @@ effect that `DestroyVisualFX` can no longer stop when the pile empties. Which ca
 is not proven from the logs (§121's evidence says the page's VisualEffect is set before `OnStartup`, which would leave the field
 set). Next: one diag line per nulled VisualEffect field at `RcFinish` (owner state, e.g. `IsEmpty`, and the field's value before
 and after `OnStartup`), then the exact fix. Until then the junkyard line still reads `census=differs` on the fx.
+
+## 142. Junkyard JunkPile twinkle: field null, effect alive after the re-cloud page-in (2026-12-07, static + diag, cause not proven, build ts3fixes.package.junkpile-fxdiag-1207, not run)
+
+Open item of §141: `recloud in lot=0x6C11001C94514660 ... nulled=1 [JunkPile.mFullVFX x1]` and `objdiff ... kind=extra key=fx:0F5AC523
+owner=F87500F615C2FF60/JunkPileSmall` (clouded-1207r1 spawngate rerun4, 14:14 job). No `recloud fx-restore` line (lost=0: the page-out
+census had no line for the live twinkle, so `RcRestoreFx` touched nothing and is not the maker) [verified, log + code].
+- EA's only writes of `mFullVFX` [verified, decompiled 1.67 `JunkPile`]: `UpdateVisualState` (`DestroyVisualFX` = Stop, Dispose, null;
+  then, only when `mScrapAmount != 0`, `VisualEffect.Create` + `ParentTo(_FX_0_junk)` + `Start`), called from `OnStartup`, `DoReset`
+  (scrap 0 first), `RollForFillUp` (fills only), `Detonate`, `DecrementScrapAmount` (at empty), the debug setter; `Dispose` nulls via
+  `DestroyVisualFX`. So the field is set at page-out = the pile was full, and after any full-pile `OnStartup` the field is set again.
+- `ScriptCore.VisualEffect` is `[Persistable]`; its `PersistPostLoad` makes a NEW native effect (`Swarm_CreateVisualEffect`), parents it
+  to the saved `mParentId` (the pile keeps its id) and starts it, on the instance it runs on [verified, decompiled].
+- Candidates left [inferred, not settled statically]: (a) the page's field value is written after `OnStartup` (the field ends null and
+  `OnStartup`'s V2 is orphaned); (b) `PersistPostLoad` runs on a page-held VisualEffect that the field no longer holds (orphan effect)
+  while the pile reads empty or `OnStartup` threw before `Create`; (c) the original live twinkle (never in the EA-loaded lot's vector,
+  §117, so never dropped at page-out) survived and re-slotted to the pile id. `state=differs fields=531 n=4 [GameObject.mFlags x4]`
+  lists no `mScrapAmount` change, which speaks against "pile emptied".
+- Diag (kCloudedRecloud only, re-cloud lots only, one line per owner whose VisualEffect field was set at the page-out):
+  `recloud fx-diag lot=0x... stage=out|pre|finish owner=<id>/<class>[ preinit] JunkPile.mFullVFX=null|h:<handle> disposed=0|1 live=0|1
+  parent=<id> empty=0|1 fx-on-lot=[<effect id>:<instance>,...]`. `out` = page-out (before the drop), `pre` = right after the native
+  page-in, before script init (`OnStartup`), `finish` = `RcFinish` before the fx restore.
+- Read on rerun: `pre` field null -> the page lost it (marshaler); `pre` h = `out` h and `finish` fx-on-lot id = that h -> case (c);
+  `pre` h != `out` h -> `PersistPostLoad` ran before `OnStartup`; `finish` fx id not equal to any logged handle and `empty=0` ->
+  case (a) (OnStartup's V2, field overwritten). Then the exact fix (re-bind the field to the live slotted effect of its name, or
+  dispose the orphan), selftest case. Household lots are never re-clouded; nothing here changes behaviour.

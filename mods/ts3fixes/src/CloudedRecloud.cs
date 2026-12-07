@@ -1103,6 +1103,7 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.Vector = vector; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
             sl.OutsideDead = RcDeadOutside();
+            try { RcFxDiag(id, fieldRefs, "out"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
             // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)
@@ -1305,6 +1306,7 @@ namespace Ts3Fixes
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
+            try { RcFxDiag(k.Id, r.Refs, "finish"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
             try { RcRestoreFx(k.Id, r.Census); } catch (Exception x) { DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
             List<string> nowRaw = RcCensus(k.Id, null), was, now;
             List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
@@ -1404,6 +1406,72 @@ namespace Ts3Fixes
             }
             DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " restored=" + done + " failed=" + failed);
         }
+        // docs/370 §142 diag (light, re-cloud lots only): for each owner whose VisualEffect field the page-out saw set, one line per
+        // stage (out = at the page-out, pre = right after the native page-in before script init, finish = at RcFinish before the fx
+        // restore) with each such field (null, or handle / disposed / live / slot parent), JunkPile.IsEmpty, and the effects on the
+        // lot's vector slotted to the owner. Names who nulls JunkPile.mFullVFX and which handle the extra twinkle is.
+        static void RcFxDiag(ulong lotId, Dictionary<string, string> refs, string stage)
+        {
+            if (refs == null) return;
+            Dictionary<ulong, List<string>> by = new Dictionary<ulong, List<string>>();
+            foreach (KeyValuePair<string, string> e in refs)
+            {
+                if (e.Value != "VisualEffect") continue;
+                int c = e.Key.IndexOf(':');
+                ulong o = Convert.ToUInt64(e.Key.Substring(0, c), 16);
+                List<string> fs; if (!by.TryGetValue(o, out fs)) by[o] = fs = new List<string>();
+                fs.Add(e.Key.Substring(c + 1));
+            }
+            if (by.Count == 0) return;
+            if (sRcFxDisposed == null) sRcFxDisposed = typeof(ScriptCore.VisualEffect).GetField("mDisposed", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<ulong> vec = new List<ulong>();
+            try { RcCensus(lotId, vec); } catch (Exception) { }
+            Dictionary<ulong, List<string>> fxBy = new Dictionary<ulong, List<string>>();   // slot parent -> "effect id:instance"
+            foreach (ulong o in vec)
+            {
+                try
+                {
+                    ObjectGuid g = new ObjectGuid(o);
+                    if (Simulator.GetProxy(g) != null) continue;
+                    ResourceKey key = World.ObjectGetProductKey(g);
+                    if (key.TypeId != RecloudCore.kEffectType) continue;
+                    ulong par = Slots.GetParentId(g).Value;
+                    List<string> fl; if (!fxBy.TryGetValue(par, out fl)) fxBy[par] = fl = new List<string>();
+                    fl.Add(o.ToString("X16") + ":" + key.InstanceId.ToString("X8"));
+                }
+                catch (Exception) { }
+            }
+            foreach (KeyValuePair<ulong, List<string>> ow in by)
+            {
+                ObjectGuid og = new ObjectGuid(ow.Key);
+                IScriptProxy p = Simulator.GetProxy(og);
+                bool pre = false;
+                if (p == null) { p = Simulator.GetProxyPreInit(og); pre = p != null; }
+                object t = p == null ? null : p.Target;
+                string l = "recloud fx-diag lot=0x" + lotId.ToString("X16") + " stage=" + stage + " owner=" + ow.Key.ToString("X16") + "/" + (t == null ? "none" : t.GetType().Name) + (pre ? " preinit" : "");
+                if (t != null)
+                {
+                    foreach (string k in ow.Value)
+                    {
+                        FieldInfo f = null;
+                        foreach (FieldInfo x in RcRefFields(t.GetType())) if (x.DeclaringType.Name + "." + x.Name == k) { f = x; break; }
+                        object v = null;
+                        try { v = f == null ? null : f.GetValue(t); } catch (Exception) { }
+                        ScriptCore.VisualEffect ve = v as ScriptCore.VisualEffect;
+                        if (ve == null) { l += " " + k + "=" + (v == null ? "null" : v.GetType().Name); continue; }
+                        ObjectGuid h = ve.ObjectId;
+                        bool live = h.IsValid && Sims3.SimIFace.Objects.IsValid(h);
+                        l += " " + k + "=h:" + h.Value.ToString("X16") + " disposed=" + (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(ve) ? 1 : 0)
+                            + " live=" + (live ? 1 : 0) + " parent=" + (live ? Slots.GetParentId(h).Value.ToString("X16") : "-");
+                    }
+                    Sims3.Gameplay.Objects.Environment.JunkPile jp = t as Sims3.Gameplay.Objects.Environment.JunkPile;
+                    if (jp != null) l += " empty=" + (jp.IsEmpty ? 1 : 0);
+                }
+                List<string> fx; if (!fxBy.TryGetValue(ow.Key, out fx)) fx = new List<string>();
+                DiagLine(l + " fx-on-lot=[" + string.Join(",", fx.ToArray()) + "]");
+            }
+        }
+
         // the VisualEffect values an object holds in its own instance fields (single, array or List), up the class chain
         static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g)
         {
