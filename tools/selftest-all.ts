@@ -35,6 +35,7 @@ const ARGS: Record<string, string[]> = {
   'tools/github/create-issues.ts': ['--dry-run'], // validates labels/milestones/issues.json, no gh call
   'tools/harness/fixes-require.ts': [],
   'tools/harness/hitch-tasks.ts': [],
+  'tools/imposter-count.ts': ['--self-check'],
   'tools/harness/machine-load.ts': [],         // samples the machine for 15 s (5 s gives no sample)
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json
   'tools/harness/session-reuse.ts': [],
@@ -258,7 +259,6 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/'];
 const NO_SELF_CHECK: Record<string, string> = {
-  'tools/imposter-count.ts': 'read-only count over the installed .world files (docs/382 §1); needs the game install, no synthetic input',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
   'tools/local-re/prep.ts': 'one-off pilot data prep (docs/871); needs game copy + packets',
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
