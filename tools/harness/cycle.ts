@@ -6,6 +6,8 @@
 //     launch "direct", Apex Radiance's launcher path): no main menu and no load_save, only the wait for that world (same
 //     timeouts and guards), then the save read back from game_state and one "direct load:" line (load-split.ts DIRECT_LOAD_RE);
 //     FAIL when the game sits at the main menu instead
+//   node tools/harness/cycle.ts --switch [--save X.sims3]   queue rewindMulti (docs/270 §49.4): the game is in a world of this
+//     process; out to the main menu and EA's settle, then (with --save) the same load as above, without the menu start waits
 // Windows-only by nature (TS3W.exe, taskkill).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -17,9 +19,10 @@ import { focusGame, giveFocusBack } from './focus-game.ts';
 import { captureHang, hangDir, launchGuard, stallGuard } from './game-alive.ts';
 import { BIN, GAME_EXE, killLeftovers } from './game-exe.ts';
 import { defaultSpec, problems, vanilla } from './vanilla.ts';
-import { atMenu, directLoadLine, loadSplitLine, peakPrivateMB, sameSave } from './load-split.ts';
+import { atMenu, directLoadLine, loadSplitLine, monoJitMode, peakPrivateMB, s3ssHidesDialog, sameSave } from './load-split.ts';
+import { untilMainMenu, untilMenuSettled } from './repro-loop.ts';
 
-const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, direct: { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
+const { values } = parseArgs({ options: { save: { type: 'string' }, restart: { type: 'boolean' }, direct: { type: 'boolean' }, switch: { type: 'boolean' }, port: { type: 'string', default: '47891' } } });
 const direct = !!values.direct;
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const USER_DIR = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
@@ -118,6 +121,16 @@ if (values.restart) {
   }
 }
 
+// --switch: out of the world to the main menu (rewind-multi.ts toWorld: the agent keeps load_file after a quit, so not atMenu)
+if (values.switch) {
+  if (direct) throw new Error('--switch loads from the main menu: not with --direct');
+  const m = await agent('main_menu');
+  if (!m.ok) throw new Error(`switch: main_menu: ${m.error}`);
+  await until('out of the world', 300, async () => { const g = await agent('game_state'); return g.ok && g.result?.in_world === false && !g.result?.shutting_down; }, 2000);
+  const why = await untilMenuSettled(agent, { sleep, now: Date.now, log });
+  if (why) throw new Error(`switch: ${why}`);
+  if (!values.save) log('switch: at the main menu');
+}
 // load a save, ending in live mode (a save can come back in Edit Town, which pauses the clock)
 if (values.save) {
   const tStart = Date.now(); // load split (docs/17 M1, docs/302 §6.3): the probe launches the game right before this process starts
@@ -142,9 +155,16 @@ if (values.save) {
   // queued main-menu transition quits the fresh world. The menu guard fails a real stall; this cap only ends a menu without the dialog.
   // Accepting it during a load leaves the game stuck on the loading screen, so clear it first and wait for quiet.
   // direct: no menu to wait for (the load already runs); a dialog during the load is the world-load loop's accept below
-  let quietSince = Date.now(), sawWarning = direct;
+  // TS3_MENU_DIALOG_WAIT_S (default 300): how long to wait for the warning before loading anyway. S3SS with 'Hide Dialogue' never
+  // creates it (12-07: every fresh start on the test PC waited the 300 s since 11-07): then 5 s and EA's own main-menu state
+  // (untilMainMenu below), unless MonoJit Mode=2 (the menu comes 110-150+ s late) or the mode does not parse.
+  const readOr = (p: string) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } }, mj = monoJitMode(readOr(join(BIN, 'ts3native.ini')));
+  const hidden = existsSync(join(BIN, 'Sims3SettingsSetter.asi')) && s3ssHidesDialog(readOr(join(USER_DIR, 'S3SS', 'S3SS.toml'))) && Number.isFinite(mj) && mj !== 2;
+  const dialogWaitMs = 1000 * Number(process.env.TS3_MENU_DIALOG_WAIT_S ?? (hidden ? 5 : 300));
+  if (hidden && !direct && !values.switch) log(`S3SS StartupWarningDialogFix 'Hide Dialogue' is on: no "Mod Scripts Found" comes; menu wait ${dialogWaitMs / 1000} s, then until EA's main menu`);
+  let quietSince = Date.now(), sawWarning = direct || !!values.switch; // --switch: the warning came at this process's first menu
   const t0 = Date.now(), menuGuard = stallGuard('main menu', { port: Number(values.port) });
-  while (!direct && Date.now() - t0 < 330000 && (!sawWarning ? Date.now() - t0 < 300000 : Date.now() - quietSince < 5000)) {
+  while (!direct && Date.now() - t0 < dialogWaitMs + 30000 && (!sawWarning ? Date.now() - t0 < dialogWaitMs : Date.now() - quietSince < 5000)) {
     const why = await menuGuard();
     if (why) throw new Error(why);
     const d = await agent('auto_dialog');
@@ -155,7 +175,8 @@ if (values.save) {
     }
     await sleep(2000);
   }
-  if (!sawWarning) log('no "Mod Scripts Found" warning within 300 s; loading anyway');
+  if (!sawWarning) log(`no "Mod Scripts Found" warning within ${dialogWaitMs / 1000} s; loading anyway${process.env.TS3_MENU_DIALOG_WAIT_S ? ' (TS3_MENU_DIALOG_WAIT_S)' : hidden ? ' (S3SS hides it)' : ''}`);
+  if (hidden && !direct && !sawWarning) { const why = await untilMainMenu(agent, { sleep, now: Date.now, log }); if (why) throw new Error(why); }
   // in-game autopilot clears popups within a frame once in a world (load, Edit Town, live); speed left alone
   await agent('autopilot', { enabled: true, speed: 'none', dialogs: true });
   // On a slow first start (script cache just rebuilt) the reply can time out although the load started

@@ -11,6 +11,7 @@
 // Options: --allow-game  --plan-only (no memory copy, rewinds only list what they would do and why they would refuse)
 //   --no-coop (do not require the cooperation block; the caller has paused the target)  --quiesce-ms N  --no-time-fix
 //   --reap-workers  --recreate-views  --no-view-probe  --allow-shared-views  --allow-audio  --allow-gui  --gui-budget <gdi> <user>  --allow-module <name>
+//   --game-folder (keep EA's CurrentGame.sims3 with each snapshot, put it back at a rewind: a world load empties it; docs/270 §49.2)
 //   --allow-gpu (a Vulkan loader or driver module in the target is otherwise refused: the GPU device is then in this process)
 //   --catch-ms N (time a rewind may spend catching busy threads in their snapshot wait, default 2000; 0 = off; docs/270 §18)
 // Under the RTX Remix bridge (docs/270 §12) the bridge client publishes the cooperation block: the tool sends it the ops
@@ -84,6 +85,7 @@ static DWORD rwFor(DWORD p) { return (p & 0xF0) ? PAGE_EXECUTE_READWRITE : PAGE_
 struct Opt {
   bool allowGame = false, coop = true, timeFix = true, reapWorkers = false, recreateViews = false, allowShared = false;
   bool allowAudio = false, allowGui = false, planOnly = false, viewProbe = true;
+  bool gameFolder = false;  // keep EA's CurrentGame.sims3 with each snapshot and put it back at a rewind (docs/270 §49.2)
   DWORD quiesceMs = 5000;
   long gdiBudget = 2000, userBudget = 500;  // window-system objects made after the snapshot a process may leak, summed over its rewinds (docs/270 §45)
   int retries = 40;
@@ -96,6 +98,9 @@ struct Opt {
   // bits to be a superset only (TS3W.exe: Mono's statically linked Boehm GC, docs/270 §15)
   std::vector<std::string> wwOwners = {"ts3w.exe", "rewind-toy.exe", "kernel32.dll", "kernelbase.dll", "ntdll.dll"};
   bool wwRedirty = true;  // selftest only: false shows that the toy GC catches missing dirty bits
+  // several snapshots (docs/270 §49): before a new one, the least recently used held ones are dropped while the held stores
+  // plus the new one would pass keepMB, or while less than minAvailMB of physical memory is free. 0 = no limit.
+  size_t keepMB = 0, minAvailMB = 0;
 };
 struct Result {
   const char* op = "";
@@ -205,9 +210,29 @@ struct Snap {
   std::vector<std::pair<HANDLE, ULONG>> poolMin;  // worker factories held at their thread count: our handle, the minimum to put back (docs/270 §25)
   std::map<ULONG_PTR, std::string> sysViews;  // the window system's read-only views (win32k maps them into every GUI process): base -> what
   std::set<ULONG_PTR> audioViews;  // foreign views of the audio engine: other holder audiodg.exe, or one the tool cannot open with a sound module's object keeping the view (docs/270 §23)
+  // --game-folder (docs/270 §49.2): EA's working copy of the save, CurrentGame.sims3, as at the snapshot (NT path, file name -> bytes)
+  std::wstring gameDir; std::map<std::wstring, std::string> gameFiles; bool gameDirOk = false;
 };
+// A snapshot waiting on the shelf (docs/270 §49): its bridge slot and when an op last used it.
+struct Held { Snap s; uint32_t slot = 0; uint64_t used = 0; };
 struct Sess {
   HANDLE p = nullptr; DWORD pid = 0; Opt o; Snap s; ULONG64 coop = 0; std::string name;
+  // several snapshots (docs/270 §49): s is the one the last op used, under id cur and bridge slot `slot`; the others wait on
+  // the shelf. poolKeep: worker factory minimums of dropped snapshots, put back only when no snapshot is held.
+  std::string cur = "0"; uint32_t slot = 0; uint64_t used = 0, clock = 0;
+  std::map<std::string, Held> shelf;
+  std::vector<std::pair<HANDLE, ULONG>> poolKeep;
+  // threads made after the current state's snapshot that another held snapshot has: kept suspended (one suspension of
+  // ours past the thaw) with their TEBs and stacks, so that snapshot's rewind finds them; left out of new snapshots
+  std::map<DWORD, HANDLE> stash;
+  // per kept thread: the handles it waits on, as our duplicates of their objects when it was kept. The rewind that keeps it
+  // closes the handles made after its snapshot; the rewind that brings it back checks the snapshot's handle is that object
+  std::map<DWORD, std::map<DWORD, HANDLE>> keptWaits;
+  // kept threads whose stacks were released for the state that needs their place (docs/270 §49.2): the thread state and the
+  // stack bytes at the release, read by the plans instead of the target (its WOW64 context sits on the 64-bit stack) until the
+  // rewind that brings the thread back puts the stacks back from that snapshot
+  struct Released { TS ts; std::vector<std::pair<ULONG_PTR, std::string>> mem; };
+  std::map<DWORD, Released> released;
   bool bridge = false;                           // the cooperation block comes from a renderer bridge client (docs/270 §12)
   std::map<DWORD, std::string> stubs;            // 32-bit syscall stub address -> export name
   std::map<ULONG, std::wstring> kinds;           // object type index -> name
@@ -420,7 +445,19 @@ static bool sameParked(const TS& o, const TS& n) {
          a.Edx == b.Edx && a.EFlags == b.EFlags && a.SegCs == b.SegCs && a.SegSs == b.SegSs && a.SegFs == b.SegFs;
 }
 
+// Target memory as a thread's plan reads it: from the bytes saved when its stacks were released, else the target.
+static bool readFor(Sess& S, DWORD tid, ULONG_PTR a, void* b, size_t n) {
+  if (auto it = S.released.find(tid); it != S.released.end())
+    for (auto& [base, bytes] : it->second.mem)
+      if (a >= base && a + n <= base + bytes.size()) { memcpy(b, bytes.data() + (a - base), n); return true; }
+  SIZE_T got = 0;
+  return ReadProcessMemory(S.p, (void*)a, b, n, &got) && got == n;
+}
 static bool classify(Sess& S, const Th& t, TS& o) {
+  if (auto it = S.released.find(t.tid); it != S.released.end()) {  // suspended since its stacks were released: as then
+    o = it->second.ts; o.prevSuspend = t.prev; o.prio = GetThreadPriority(t.h);
+    return true;
+  }
   o.tid = t.tid; o.prevSuspend = t.prev; o.prio = GetThreadPriority(t.h);
   o.ctx.ContextFlags = WOW64_CONTEXT_ALL;
   if (!Wow64GetThreadContext(t.h, &o.ctx)) return false;
@@ -550,13 +587,15 @@ static std::string exeOf(DWORD pid) {
 // Holders of one section: "exe xN" per process, and whether any process but the target (and this tool) holds it. Every
 // handle seen also has its duplicate here, so a section with more than twice the handles seen is also held where the tool
 // cannot look (a protected process such as audiodg): foreign too, named through the system handle table when it shows
-// object addresses. `audio`: the only other holder is audiodg.exe.
+// object addresses. `audio`: every other holder is audiodg.exe, whether the tool could open it or only name it (12-06: on
+// this PC the tool opens audiodg, so the buffer was a plain shared view and a sound played after the snapshot refused).
 static std::string sectionOwners(const std::vector<SecHolder>& all, HANDLE pin, DWORD target, bool& foreign, bool* audio = nullptr) {
   std::map<std::string, int> n;
   std::set<DWORD> opened;
   foreign = false;
   ULONG seen = 0;
-  bool others = false;
+  int others = 0, audiodg = 0;  // handles of processes other than the target and this tool, and those of audiodg.exe
+  bool unnamed = false;
   for (auto& x : all)
     if (CompareObjectHandles_ && CompareObjectHandles_(x.h, pin)) {
       ++seen;
@@ -564,25 +603,24 @@ static std::string sectionOwners(const std::vector<SecHolder>& all, HANDLE pin, 
       if (x.pid == GetCurrentProcessId()) continue;
       n[x.pid == target ? x.exe + " (the target)" : fmt("%s pid %lu", x.exe.c_str(), x.pid)]++;
       foreign |= x.pid != target;
-      others |= x.pid != target;
+      if (x.pid != target) { ++others; audiodg += _stricmp(x.exe.c_str(), "audiodg.exe") == 0; }
     }
   struct { ULONG attr, access, handles, pointers; ULONG rest[10]; } obi{};
   NtQueryObject_(pin, 0, &obi, sizeof obi, nullptr);
-  bool onlyAudiodg = false;
   if (obi.handles > 2 * seen) {
     foreign = true;
-    int named = 0, audiodg = 0;
+    int named = 0;
     for (auto& [pid, c] : objectHolders(pin)) {
       if (opened.count(pid)) continue;
       std::string exe = exeOf(pid);
       n[fmt("%s pid %lu (the tool cannot open it)", exe.c_str(), pid)] += c;
-      named += c;
+      named += c; others += c;
       audiodg += _stricmp(exe.c_str(), "audiodg.exe") == 0 ? c : 0;
     }
-    onlyAudiodg = named && audiodg == named && !others;
+    unnamed = !named;
     if (!named) n[fmt("processes the tool cannot open (%lu handles)", obi.handles - 2 * seen)] = 1;
   }
-  if (audio) *audio = onlyAudiodg;
+  if (audio) *audio = others && audiodg == others && !unnamed;
   std::string out;
   for (auto& [k, c] : n) out += fmt("%s%s x%d", out.empty() ? "" : ", ", k.c_str(), c);
   return out.empty() ? "no other process found" : out;
@@ -746,6 +784,132 @@ static void poolHold(Snap& s, Result& r) {
     r.add("poolFactoriesHeld", 1); r.add("poolWorkersHeld", tot);
   }
 }
+// ---------------------------------------------------------------- EA's working folder (docs/270 §49.2, --game-folder)
+// Every world load empties CurrentGame.sims3 and fills it with the loaded save's files (two-world run 3, 12-06: the rewind to
+// Bridgeport refused, its ExportDB.package gone, Sunset Valley's files there). The snapshot keeps the folder's files; a rewind
+// makes the folder equal to them. Only a folder named CurrentGame.sims3 that a file handle of the target is in, and only when it
+// holds plain files (no subfolder).
+static const wchar_t* kGameDir = L"\\CurrentGame.sims3\\";
+static std::wstring win32Of(const std::wstring& nt) { return L"\\\\?\\GLOBALROOT" + nt; }  // a Win32 path for an NT name
+static bool inGameDir(const Snap& s, const std::wstring& nt, std::wstring* name = nullptr) {
+  if (!s.gameDirOk || nt.size() <= s.gameDir.size() + 1 || _wcsnicmp(nt.c_str(), s.gameDir.c_str(), s.gameDir.size()) || nt[s.gameDir.size()] != L'\\') return false;
+  std::wstring n = nt.substr(s.gameDir.size() + 1);
+  if (n.find(L'\\') != std::wstring::npos) return false;
+  if (name) *name = n;
+  return true;
+}
+// Reads or writes a whole file through a duplicate of a target handle, its position put back. On a worker with a time limit:
+// a frozen target thread may sit in a synchronous I/O on that file object and hold its lock (as fileOp, docs/270 §43).
+struct WholeJob { HANDLE h; std::string* data; bool write; bool ok = false; };
+static DWORD WINAPI wholeWorker(void* p) {
+  auto* j = (WholeJob*)p;
+  LARGE_INTEGER zero{}, pos{}, sz{};
+  if (!SetFilePointerEx(j->h, zero, &pos, FILE_CURRENT)) return 0;
+  OVERLAPPED at0{}; DWORD n = 0;
+  if (j->write) {
+    FILE_END_OF_FILE_INFO eof{}; eof.EndOfFile.QuadPart = (LONGLONG)j->data->size();
+    j->ok = (j->data->empty() || (WriteFile(j->h, j->data->data(), (DWORD)j->data->size(), &n, &at0) && n == j->data->size())) &&
+            SetFileInformationByHandle(j->h, FileEndOfFileInfo, &eof, sizeof eof);
+  } else if (GetFileSizeEx(j->h, &sz) && sz.QuadPart <= (64ll << 20)) {
+    j->data->resize((size_t)sz.QuadPart);
+    j->ok = j->data->empty() || (ReadFile(j->h, j->data->data(), (DWORD)j->data->size(), &n, &at0) && n == j->data->size());
+  }
+  SetFilePointerEx(j->h, pos, nullptr, FILE_BEGIN);
+  return 0;
+}
+static bool wholeVia(Sess& S, ULONG_PTR value, std::string& data, bool write) {
+  HANDLE d = nullptr;
+  if (!DuplicateHandle(S.p, (HANDLE)value, GetCurrentProcess(), &d, 0, FALSE, DUPLICATE_SAME_ACCESS)) return false;
+  auto* j = new WholeJob{d, &data, write};
+  HANDLE t = CreateThread(nullptr, 0, wholeWorker, j, 0, nullptr);
+  bool done = t && WaitForSingleObject(t, 2000) == WAIT_OBJECT_0;
+  if (t && !done) { CancelSynchronousIo(t); done = WaitForSingleObject(t, 2000) == WAIT_OBJECT_0; }
+  bool ok = done && j->ok;
+  if (t) CloseHandle(t);
+  if (done) { CloseHandle(d); delete j; }  // stuck for good: the job and the duplicate stay with the worker
+  return ok;
+}
+// A file of EA's folder by name (shared, so the game's handles do not block it), else through the target's handle `via`.
+static bool readGameFile(Sess& S, const std::wstring& nt, const HRec* via, std::string& out) {
+  out.clear();
+  HANDLE fh = CreateFileW(win32Of(nt).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+  if (fh == INVALID_HANDLE_VALUE) return via && (via->access & FILE_READ_DATA) && wholeVia(S, via->value, out, false);
+  LARGE_INTEGER sz{}; DWORD got = 0;
+  bool ok = GetFileSizeEx(fh, &sz) && sz.QuadPart <= (64ll << 20);
+  if (ok) { out.resize((size_t)sz.QuadPart); ok = out.empty() || (ReadFile(fh, out.data(), (DWORD)out.size(), &got, nullptr) && got == out.size()); }
+  CloseHandle(fh);
+  return ok;
+}
+// The target's handle to file nt that it had at the snapshot, preferring one with write access (null: none)
+static const HRec* gameHandle(const Snap& s, const std::wstring& nt, const std::set<ULONG_PTR>* open = nullptr) {
+  const HRec* via = nullptr;
+  for (auto& h : s.handles)
+    if (h.kind == L"File" && !_wcsicmp(h.path.c_str(), nt.c_str()) && (!open || open->count(h.value)) && (!via || (h.access & FILE_WRITE_DATA))) via = &h;
+  return via;
+}
+static void keepGameFolder(Sess& S, Snap& s, Result& r) {
+  for (auto& h : s.handles) {
+    size_t at = h.path.find(kGameDir);
+    if (h.kind == L"File" && at != std::wstring::npos) { s.gameDir = h.path.substr(0, at + wcslen(kGameDir) - 1); break; }
+  }
+  if (s.gameDir.empty()) return;
+  WIN32_FIND_DATAW f;
+  HANDLE e = FindFirstFileW((win32Of(s.gameDir) + L"\\*").c_str(), &f);
+  if (e == INVALID_HANDLE_VALUE) { r.notes.push_back(fmt("game folder: cannot list (error %lu): not kept", GetLastError())); return; }
+  bool ok = true; size_t bytes = 0;
+  do {
+    std::wstring n = f.cFileName;
+    if (n == L"." || n == L"..") continue;
+    if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { r.notes.push_back("game folder: has a subfolder: not kept"); ok = false; break; }
+    std::string data; std::wstring nt = s.gameDir + L"\\" + n;
+    // the game may hold it without read sharing: then read through its own handle (the target is frozen)
+    if (!readGameFile(S, nt, gameHandle(s, nt), data)) { r.notes.push_back(fmt("game folder: cannot read %ls: not kept", n.c_str())); ok = false; break; }
+    bytes += data.size();
+    s.gameFiles[n] = std::move(data);
+  } while (FindNextFileW(e, &f));
+  FindClose(e);
+  s.gameDirOk = ok;
+  if (!ok) s.gameFiles.clear();
+  r.add("gameFiles", (double)s.gameFiles.size()); r.add("gameFolderKB", (double)(bytes >> 10));
+}
+// Makes the folder equal to the snapshot's copy: files it did not have deleted, the files the plan found different written
+// (`write`: name, the target's handle to write through or 0 = by name). After the target's later handles are closed, before
+// the files kept by name are reopened.
+static bool restoreGameFolder(Sess& S, Result& r, const std::vector<std::pair<std::wstring, ULONG_PTR>>& write, std::string& err) {
+  const Snap& s = S.s;
+  WIN32_FIND_DATAW f;
+  HANDLE e = FindFirstFileW((win32Of(s.gameDir) + L"\\*").c_str(), &f);
+  if (e != INVALID_HANDLE_VALUE) {
+    do {
+      std::wstring n = f.cFileName;
+      if (n == L"." || n == L".." || (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || s.gameFiles.count(n)) continue;
+      if (!DeleteFileW(win32Of(s.gameDir + L"\\" + n).c_str())) { err = fmt("game folder: cannot delete %ls (error %lu)", n.c_str(), GetLastError()); FindClose(e); return false; }
+      r.add("gameFilesDeleted", 1);
+    } while (FindNextFileW(e, &f));
+    FindClose(e);
+  } else if (!CreateDirectoryW(win32Of(s.gameDir).c_str(), nullptr)) { err = fmt("game folder: cannot make it again (error %lu)", GetLastError()); return false; }
+  for (auto& [n, via] : write) {
+    std::string data = s.gameFiles.at(n);
+    if (via) {
+      if (!wholeVia(S, via, data, true)) { err = fmt("game folder: cannot write %ls through the game's handle %zx (error %lu)", n.c_str(), (size_t)via, GetLastError()); return false; }
+      r.add("gameFilesWrittenVia", 1);
+      continue;
+    }
+    DWORD put = 0, why = 0; bool ok = false;
+    for (int i = 0; i < 10 && !ok; ++i) {  // another process's open (an indexer, a scanner) is short: a second
+      if (i) Sleep(100);
+      HANDLE fh = CreateFileW(win32Of(s.gameDir + L"\\" + n).c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, 0, nullptr);
+      if (fh == INVALID_HANDLE_VALUE) { why = GetLastError(); if (why != ERROR_SHARING_VIOLATION) break; continue; }
+      ok = data.empty() || (WriteFile(fh, data.data(), (DWORD)data.size(), &put, nullptr) && put == data.size());
+      why = GetLastError();
+      CloseHandle(fh);
+    }
+    if (!ok) { err = fmt("game folder: cannot write %ls (error %lu)", n.c_str(), why); return false; }
+    r.add("gameFilesWritten", 1);
+  }
+  return true;
+}
+
 static void freeSnap(Snap& s) {
   for (auto& [f, mn] : s.poolMin) { poolSetMin(f, mn); CloseHandle(f); }
   for (auto& h : s.handles) { if (h.pin) CloseHandle(h.pin); if (h.strong) CloseHandle(h.strong); if (h.open) CloseHandle(h.open); }
@@ -936,7 +1100,7 @@ static ULONG64 coopFind(DWORD pid) {
   HANDLE m = OpenFileMappingA(FILE_MAP_READ, FALSE, fmt("Local\\rewind-coop-%lu", pid).c_str());
   if (!m) return 0;
   RewindCoop* c = (RewindCoop*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0);
-  ULONG64 a = c && c->magic == REWIND_COOP_MAGIC && c->version == 1 ? c->self : 0;
+  ULONG64 a = c && c->magic == REWIND_COOP_MAGIC && (c->version == 1 || c->version == 2) ? c->self : 0;  // 2: a bridge client with server slots (docs/270 §49)
   if (c) UnmapViewOfFile(c);
   CloseHandle(m);
   return a;
@@ -991,7 +1155,7 @@ static void unpark(Sess& S) {
 // Sends one op (1 snapshot, 2 rewind, 3 plan) to the bridge server through the parked bridge client and waits for the
 // acknowledgement. False = refused or no answer (reason in r); the caller decides whether that is harmless.
 static bool bridgeOp(Sess& S, Result& r, uint32_t op) {
-  wr<uint32_t>(S.p, COOP(op), op);
+  wr<uint32_t>(S.p, COOP(op), op | (S.slot << 8));  // bits 8-15: the server's slot (docs/270 §49); 0 for a version 1 client
   LONGLONG end = qpc() + 20 * qpf();
   while (rd<uint32_t>(S.p, COOP(op)) != 0 && qpc() < end) Sleep(1);
   if (rd<uint32_t>(S.p, COOP(op)) != 0) { wr<uint32_t>(S.p, COOP(op), 0); r.refuse(fmt("the bridge client did not answer op %u within 20 s", op)); return false; }
@@ -1070,9 +1234,11 @@ static bool xstate(HANDLE h, const TS& o, bool set) {
 // that only waits, or parked in a wait for another process (parkedWait). Tries again a few times; false = refused (reasons
 // in r, with how often each thread was caught there), threads resumed.
 static bool freezeClean(Sess& S, Result& r, std::vector<TS>& out) {
-  std::map<DWORD, int> badTries;
+  std::map<DWORD, int> badTries, waited, ranRun;  // per thread: tries caught in a wait, tries in a row caught running
+  int softTries = 0;
   for (int attempt = 0; attempt <= S.o.retries; ++attempt) {
     std::vector<std::pair<size_t, std::string>> bad;
+    bool soft = false;
     std::vector<std::string> noCtx;
     out.clear();
     if (!freeze(S)) { thaw(S); r.refuse("cannot suspend the target"); return false; }
@@ -1096,8 +1262,16 @@ static bool freezeClean(Sess& S, Result& r, std::vector<TS>& out) {
       if (why.empty() && poolStarts.count(ts.start) && !(ts.kernel && ts.name == "NtWaitForWorkViaWorkerFactory"))
         why = "is a thread-pool worker inside a work item (the stack modules below name its callback)";
       if (!why.empty()) { bad.push_back({i, why}); ++badTries[ts.tid]; }
+      // A thread running at the snapshot must be caught running again by the rewind, and one that then blocks for good
+      // refuses it (two-world runs 15 and 23, 12-07: dsound's worker ran at the SV snapshot and waited in Bridgeport
+      // through 41 tries). So in the first half of the tries a thread is taken running only after 3 tries in a row running
+      // and none in a wait: a busy thread goes as before, one that also waits is taken in its wait
+      bool running = !ts.kernel && !ts.transit;
+      if (why.empty() && running && attempt < S.o.retries / 2 && (waited[ts.tid] || ranRun[ts.tid] < 2)) soft = true;
+      waited[ts.tid] += !running; ranRun[ts.tid] = running ? ranRun[ts.tid] + 1 : 0;
     }
-    if (bad.empty() && noCtx.empty()) { r.add("freezeAttempts", attempt + 1); return true; }
+    softTries += soft && bad.empty() && noCtx.empty();
+    if (bad.empty() && noCtx.empty() && !soft) { r.add("freezeAttempts", attempt + 1); r.add("freezeSoftTries", softTries); return true; }
     if (attempt == S.o.retries) {  // last try: say who and what while the threads are still held
       auto views = viewsOf(S.p, regions(S.p));
       for (auto& [i, why] : bad) r.refuse(fmt("thread %lu %s (%s; caught there in %d of %d tries)", out[i].tid, why.c_str(), detail(S, out[i], views).c_str(), badTries[out[i].tid], attempt + 1));
@@ -1155,12 +1329,14 @@ static long wwTouch(HANDLE p, ULONG_PTR a, ULONG_PTR e) {
 
 // Before any change: every committed write-watch page can be written by this tool, and one clean page shows that such a
 // write sets its dirty bit (the write is content-equal, harmless to a superset-safe owner). Not run by --plan-only.
-static void wwProbe(Sess& S, Result& r) {
+// Memory there that the plan frees is another allocation now (a thread stack with its guard page, one-world run 9, 12-06:
+// `write-watch pages at 72C2C000 have protection 104`): the snapshot's block is reserved again with write watch instead.
+static void wwProbe(Sess& S, Result& r, const std::set<ULONG_PTR>& gone) {
   bool proved = false;
   MEMORY_BASIC_INFORMATION m;
   for (auto& [b, e] : S.s.ww)
     for (ULONG_PTR x = b; x < e && VirtualQueryEx(S.p, (void*)x, &m, sizeof m) == sizeof m; x = (ULONG_PTR)m.BaseAddress + m.RegionSize) {
-      if (m.State != MEM_COMMIT) continue;
+      if (m.State != MEM_COMMIT || gone.count((ULONG_PTR)m.AllocationBase)) continue;
       if (!writable(m.Protect) || (m.Protect & PAGE_GUARD)) { r.refuse(fmt("write-watch pages at %p have protection %lx: they cannot be marked dirty", m.BaseAddress, m.Protect)); return; }
       for (ULONG_PTR pg = x; !proved && pg < (ULONG_PTR)m.BaseAddress + m.RegionSize && pg < x + 64 * 4096; pg += 4096) {
         if (wwDirty(S.p, pg, 4096) != 0) continue;
@@ -1258,6 +1434,10 @@ static void guiCheck(Sess& S, Result& r) {
   r.notes.push_back("rewind gui: residual risk: an object destroyed and made again since the snapshot keeps the count, so count-only objects cannot tell it apart");
 }
 static void (*testBeforeCopy)(Sess&) = nullptr;  // selftest only: changes the target between the map and the copy (docs/270 §46)
+static void (*testBeforeRead)(Sess&, ULONG_PTR) = nullptr;  // selftest only: changes the target before one region's read (docs/270 §48)
+struct Keep { std::set<ULONG_PTR> allocs; std::vector<std::pair<ULONG_PTR, ULONG_PTR>> pages; };  // kept threads' memory (docs/270 §49)
+static void threadAllocs(HANDLE p, const TS& t, Keep& k);
+static std::vector<Reg> punch(const std::vector<Reg>& v, const Keep& k);
 static Result snapshot(Sess& S) {
   Result r; r.op = "snapshot";
   Lap lap{r};
@@ -1277,6 +1457,13 @@ static Result snapshot(Sess& S) {
   LONGLONG tFreeze = qpc();
   lap("freeze");
   s.regs = regions(S.p);
+  if (!S.stash.empty()) {  // threads kept for another held snapshot are not part of this state: left out with their TEBs and stacks
+    Keep keep;
+    for (auto& t : s.threads) if (S.stash.count(t.tid)) threadAllocs(S.p, t, keep);
+    s.threads.erase(std::remove_if(s.threads.begin(), s.threads.end(), [&](const TS& t) { return S.stash.count(t.tid) > 0; }), s.threads.end());
+    s.regs = punch(s.regs, keep);
+    r.add("threadsKeptOut", (double)S.stash.size());
+  }
   s.views = viewsOf(S.p, s.regs);
   for (auto& t : s.threads) {
     const View* v = viewAt(s.views, t.start);
@@ -1312,6 +1499,7 @@ static Result snapshot(Sess& S) {
     for (size_t i = 0; i < s.regs.size() && !r.code; ++i) {
       Reg g = s.regs[i];
       if (!g.copied) continue;
+      if (testBeforeRead) testBeforeRead(S, g.base);
       ULONG_PTR bad = 0; DWORD err = 0; bool paged = false;
       bool ok = readMem(S.p, g.base, g.size, g.prot, s.store + g.off, &bad, &err, &paged);
       if (paged) r.add(ok ? "regionsReadByPage" : "regionsUnreadable", 1);
@@ -1330,6 +1518,27 @@ static Result snapshot(Sess& S) {
         --i;  // the pieces are read next
         continue;
       }
+      // the whole allocation freed after the map (a view unmapped or a release from outside the frozen target, error 299 with
+      // the page now MEM_FREE): the snapshot takes it as free, the way the walk skips free space, so the rewind's region diff
+      // frees or unmaps whatever sits there later and never maps it back. Any piece still committed or reserved keeps the
+      // refusal (docs/270 §48)
+      size_t a0 = i, a1 = i;
+      while (a0 > 0 && s.regs[a0 - 1].abase == g.abase) --a0;
+      while (a1 + 1 < s.regs.size() && s.regs[a1 + 1].abase == g.abase) ++a1;
+      ULONG_PTR lo = s.regs[a0].base, hi = s.regs[a1].base + s.regs[a1].size;
+      std::vector<Reg> all = regionsIn(S.p, lo, hi - lo);
+      bool freed = !all.empty() && all.back().base + all.back().size == hi;
+      for (auto& x : all) freed &= x.state == MEM_FREE;
+      if (freed) {
+        r.add("allocsFreedDuringCopy", 1);
+        r.notes.push_back(fmt("snapshot: %s allocation %p (+%zx) was freed during the copy (page %p error %lu): taken as free space",
+                              g.type == MEM_IMAGE ? "image" : g.type == MEM_MAPPED ? "mapped" : "private", (void*)g.abase, (size_t)(hi - lo), (void*)bad, err));
+        s.regs.erase(s.regs.begin() + a0, s.regs.begin() + a1 + 1);
+        s.views.erase(std::remove_if(s.views.begin(), s.views.end(), [&](const View& v) { return v.base == g.abase; }), s.views.end());
+        s.ww.erase(g.abase);
+        i = a0 - 1;  // wraps at 0; ++i brings it back
+        continue;
+      }
       MEMORY_BASIC_INFORMATION m{};
       VirtualQueryEx(S.p, (void*)bad, &m, sizeof m);
       std::wstring file = g.type == MEM_PRIVATE ? L"" : mappedFile(S.p, bad);
@@ -1337,6 +1546,25 @@ static Result snapshot(Sess& S) {
                    (void*)g.base, (size_t)g.size, g.prot, (void*)bad, err, g.type == MEM_IMAGE ? "image" : g.type == MEM_MAPPED ? "mapped" : "private",
                    (void*)g.abase, g.aprot, file.empty() ? "" : ", file ", baseName(file).c_str(), m.State, m.Protect,
                    moved ? (sameAlloc ? ": still moving after 64 re-queries" : ": the map changed beyond the allocation") : ""));
+    }
+    // a thread that started after the freeze (a pool worker the kernel made, a remote thread) ran during the copy: what it
+    // wrote may be half in the copy, and it is the one thread of the target that could free memory the copy then misses
+    // (allocsFreedDuringCopy), so the snapshot is refused and the note names it (docs/270 §48)
+    if (r.code == 0) {
+      std::set<DWORD> held;
+      for (auto& t : S.frozen) held.insert(t.tid);
+      for (HANDLE h : threadHandles(S.p)) {
+        DWORD tid = GetThreadId(h);
+        if (!held.count(tid) && WaitForSingleObject(h, 0) == WAIT_TIMEOUT) {
+          ULONG64 start = 0;
+          NtQueryInformationThread_(h, 9, &start, sizeof start, nullptr);
+          const View* v = viewAt(s.views, (ULONG_PTR)start);
+          r.add("threadsStartedDuringCopy", 1);
+          r.refuse(fmt("thread %lu (start %p%s%s) started after the freeze and ran during the copy", tid, (void*)(ULONG_PTR)start,
+                       v ? " in " : "", v ? baseName(v->file).c_str() : ""));
+        }
+        CloseHandle(h);
+      }
     }
     if (r.code == 0) {  // chained per copied region, as verify hashes it: pieces a re-query left uncopied hold no bytes
       s.hash = 1;
@@ -1346,6 +1574,7 @@ static Result snapshot(Sess& S) {
   }
   lap("copy");
   pinHandles(S, s, r);
+  if (S.o.gameFolder) keepGameFolder(S, s, r);
   lap("handles");
   matchViews(S, s, r);
   systemViews(S, s, r);
@@ -1375,6 +1604,12 @@ struct Plan {
   std::vector<std::pair<const TS*, const Th*>> alert;            // in an ntdll alert wait at another depth: snapshot context, then alerted
   int deadRegs = 0;                                              // left although callee-saved registers differ (dead at the return site)
   std::vector<const Th*> reap;
+  std::vector<std::pair<const Th*, const TS*>> stash;  // made after the snapshot, held by another snapshot: kept suspended (Sess::stash)
+  Keep keep;                     // their stacks and TEB pages: not freed or decommitted, shown as before by verify
+  Keep reaped;                   // stacks and TEBs of the threads in reap: the kernel frees them as the thread ends
+  struct Rel { const TS* ts; ULONG_PTR ab; bool is64; };
+  std::vector<Rel> release;      // kept threads' stacks where the snapshot's memory goes back: freed (Sess::released)
+  std::vector<std::pair<std::wstring, ULONG_PTR>> gameWrite;  // EA's folder: files that differ, the target handle to write through (0 = by name)
   std::vector<ULONG_PTR> closeHandles, unmap, freeAllocs;
   std::vector<const HRec*> reinsert;
   std::vector<const View*> remap, recreate;
@@ -1389,7 +1624,7 @@ struct Plan {
 // effect at that return.
 static bool shortSleep(Sess& S, const TS& n) {
   if (!n.kernel || n.name != "NtDelayExecution") return false;
-  LONGLONG interval = rd<LONGLONG>(S.p, n.sig[8]);
+  LONGLONG interval = 0; readFor(S, n.tid, n.sig[8], &interval, 8);
   return interval < 0 && interval >= -10000000;
 }
 // Bytes of the snapshot's memory copy at a target address (false when that range was not copied).
@@ -1473,17 +1708,32 @@ static bool sameWait(Sess& S, const TS& o, const TS& n, std::string& diff, std::
   if (w->handle && arg(w->handle) && arg(w->handle) < 0xFFFFFFF0) handles.push_back(arg(w->handle));
   bool copy = S.s.store != nullptr;  // --plan-only has no memory copy to compare inputs with: a plan only lists
   if (copy && w->timeout && arg(w->timeout)) {
-    LONGLONG was = 0, is = rd<LONGLONG>(S.p, arg(w->timeout));
+    LONGLONG was = 0, is = 0; readFor(S, n.tid, arg(w->timeout), &is, 8);
     if (!snapBytes(S.s, arg(w->timeout), 8, &was) || was != is) diff += " timeout value";
   }
   if (w->array) {
     DWORD cnt = std::min<DWORD>(arg(w->count), 64);
     std::vector<DWORD> was(cnt), is(cnt);
-    if (cnt) ReadProcessMemory(S.p, (void*)(ULONG_PTR)arg(w->array), is.data(), cnt * 4, nullptr);
+    if (cnt) readFor(S, n.tid, arg(w->array), is.data(), cnt * 4);
     if (copy && cnt && (!snapBytes(S.s, arg(w->array), cnt * 4, was.data()) || was != is)) diff += " handle array";
     for (DWORD h : is) if (h && h < 0xFFFFFFF0) handles.push_back(h);
   }
   return diff.empty();
+}
+// The handles a thread in a kernel wait names now (its syscall arguments), read as sameWait reads them.
+static std::vector<DWORD> waitedHandles(HANDLE p, const TS& t) {
+  std::vector<DWORD> hs;
+  const WaitShape* w = nullptr;
+  for (auto& x : waitShapes) if (t.kernel && t.name == x.name) w = &x;
+  if (!w) return hs;
+  auto arg = [&](int k) { return t.sig[6 + k]; };
+  if (w->handle && arg(w->handle) && arg(w->handle) < 0xFFFFFFF0) hs.push_back(arg(w->handle));
+  if (w->array) {
+    std::vector<DWORD> is(std::min<DWORD>(arg(w->count), 64));
+    if (!is.empty()) ReadProcessMemory(p, (void*)(ULONG_PTR)arg(w->array), is.data(), is.size() * 4, nullptr);
+    for (DWORD h : is) if (h && h < 0xFFFFFFF0) hs.push_back(h);
+  }
+  return hs;
 }
 // A thread in NtWaitForAlertByThreadId at the snapshot and again now, but at another depth (another lock or address).
 // Every user of that call is ntdll's own wait-on-address, SRW lock and condition variable code, built to take a
@@ -1515,6 +1765,63 @@ static std::string callers(Sess& S, const TS& o) {
     if (system || !ReadProcessMemory(S.p, (void*)(ULONG_PTR)(d - 6), b, 6, nullptr)) continue;
     bool call = b[1] == 0xE8 || (b[0] == 0xFF && (b[1] & 0x38) == 0x10) || (b[3] == 0xFF && (b[4] & 0x38) == 0x10) || (b[4] == 0xFF && (b[5] & 0xF8) == 0xD0);
     if (call) out += fmt("%s%s+%lx", found++ ? ", " : ", called from ", mod.c_str(), (unsigned long)(d - v->base));
+  }
+  return out;
+}
+// A kept thread is no longer kept (ended, back in its snapshot, or the session ends): our handles to it and to what it waits on go.
+static bool unkeep(Sess& S, DWORD tid) {
+  auto it = S.stash.find(tid);
+  if (it == S.stash.end()) return false;
+  CloseHandle(it->second); S.stash.erase(it);
+  for (auto& [h, o] : S.keptWaits[tid]) CloseHandle(o);
+  S.keptWaits.erase(tid);
+  S.released.erase(tid);
+  return true;
+}
+// Another held snapshot (not the one the rewind goes to) has this view, at the same place, size, type and file.
+static bool viewHeldElsewhere(const Sess& S, const View& w) {
+  for (auto& [id, h] : S.shelf) for (auto& v : h.s.views) if (v.base == w.base && v.size == w.size && v.type == w.type && v.file == w.file) return true;
+  return false;
+}
+// Another held snapshot (not the one the rewind goes to) has this thread.
+static bool heldElsewhere(const Sess& S, DWORD tid) {
+  for (auto& [id, h] : S.shelf) for (auto& o : h.s.threads) if (o.tid == tid) return true;
+  return false;
+}
+// What a thread needs to run again: its TEB block and both its stacks. A stack is an allocation of its own; the TEB blocks
+// sit in one allocation all threads share, 0x4000 apart: TEB64 (2 pages), TEB32 at +0x2000 and a 4th page the kernel also
+// holds (toy 12-06, Windows 11 26300: decommitting any of the 4 fails with error 87), so there only those 4 pages are kept.
+static void threadAllocs(HANDLE p, const TS& t, Keep& k) {
+  if (!t.teb) return;
+  auto extent = [&](ULONG_PTR ab) {  // end of the allocation that starts at ab
+    ULONG_PTR e = ab; MEMORY_BASIC_INFORMATION m{};
+    while (VirtualQueryEx(p, (void*)e, &m, sizeof m) && (ULONG_PTR)m.AllocationBase == ab && m.State != MEM_FREE) e = (ULONG_PTR)m.BaseAddress + m.RegionSize;
+    return e;
+  };
+  auto add = [&](ULONG64 a, ULONG_PTR lo, ULONG_PTR hi) {
+    MEMORY_BASIC_INFORMATION m{};
+    if (!a || !VirtualQueryEx(p, (void*)a, &m, sizeof m) || m.State == MEM_FREE) return;
+    ULONG_PTR ab = (ULONG_PTR)m.AllocationBase;
+    if (!hi || (ab >= lo && extent(ab) <= hi)) k.allocs.insert(ab); else k.pages.push_back({lo, hi});
+  };
+  add(rd<ULONG64>(p, t.teb + 0x1478), 0, 0);                          // TEB64.DeallocationStack: the 64-bit stack
+  add(rd<DWORD>(p, t.teb + 0x2000 + 0xE0C), 0, 0);                    // TEB32.DeallocationStack: the 32-bit stack
+  add(t.teb, (ULONG_PTR)t.teb, (ULONG_PTR)t.teb + 0x4000);            // the TEB block
+}
+static bool kept(const Keep& k, ULONG_PTR a) { for (auto& [lo, hi] : k.pages) if (a >= lo && a < hi) return true; return false; }
+// A map as it was before the kept threads existed: their allocations left out, their TEB pages reserved and not copied.
+static std::vector<Reg> punch(const std::vector<Reg>& v, const Keep& k) {
+  std::vector<Reg> out;
+  for (const Reg& g : v) {
+    if (k.allocs.count(g.abase)) continue;
+    std::vector<ULONG_PTR> cut{g.base, g.base + g.size};
+    for (auto& [lo, hi] : k.pages) for (ULONG_PTR c : {lo, hi}) if (c > g.base && c < g.base + g.size) cut.push_back(c);
+    std::sort(cut.begin(), cut.end());
+    for (size_t i = 0; i + 1 < cut.size(); ++i) {
+      Reg x = g; x.base = cut[i]; x.size = cut[i + 1] - cut[i]; x.off = g.off + (x.base - g.base);
+      if (kept(k, x.base)) { x.state = MEM_RESERVE; x.prot = 0; x.copied = false; }
+      out.push_back(x);
+    }
   }
   return out;
 }
@@ -1550,12 +1857,16 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
       else pl.set.push_back({&o, th});
       continue;
     }
-    if (shortSleep(S, *n) && o.xs.empty()) { pl.late.push_back({&o, th}); continue; }  // a late context cannot carry the vector state
+    // A late context cannot carry the vector state, and its registers cannot be read back after the Sleep returns. Only a
+    // snapshot context at a system call stub goes late: a thread running at the snapshot is retried until it is caught
+    // running, then set and checked (queue runs 10-11, 12-06/07: TS3W's mixer thread, running at the snapshot, came back
+    // from its Sleep with esi = its TEB and crashed, twice; the toy's registers come back whole, so the cause is not known)
+    if (o.kernel && shortSleep(S, *n) && o.xs.empty()) { pl.late.push_back({&o, th}); continue; }
     std::string where;
-    if (o.kernel && n->kernel) {  // which code waits: start and return sites, so the next run names the owner
+    if (n->kernel) {  // which code waits: start and return sites, so the next run names the owner
       auto views = viewsOf(S.p, regions(S.p));
       auto at = [&](DWORD a) { const View* v = viewAt(views, a); return v && v->type == MEM_IMAGE ? fmt("%s+%lx", baseName(v->file).c_str(), (unsigned long)(a - v->base)) : fmt("%08lx", a); };
-      where = fmt("; start %s, returns to %s (snapshot %s)", at(o.start).c_str(), at(n->sig[6]).c_str(), at(o.sig[6]).c_str());
+      where = fmt("; start %s, returns to %s (snapshot %s)", at(o.start).c_str(), at(n->sig[6]).c_str(), at(o.sig[o.kernel ? 6 : 0]).c_str());
     }
     if (o.kernel) pl.catchable.push_back(o.tid);
     pl.retry.push_back(fmt("thread %lu is %s; at the snapshot it was %s%s%s%s", o.tid, describe(*n).c_str(), describe(o).c_str(),
@@ -1575,7 +1886,11 @@ static void planThreads(Sess& S, Result& r, Plan& pl, std::vector<TS>& now) {
     bool waiting = n.kernel && restartable(n.name);
     bool ownsMutex = false;
     for (auto& h : s.handles) if (h.kind == L"Mutant") { HRec q = h; syncState(q); ownsMutex |= q.owner == n.tid; }
-    if ((idleWorker || waiting) && !ownsMutex && S.o.reapWorkers) pl.reap.push_back(&S.frozen[i]);
+    // a thread another held snapshot has (made between the two): ending it would refuse that snapshot's rewind for good
+    // (12-06 game run 3: five Apex workers made between a and b, ended by the rewind to a, refused the rewind to b). Kept
+    // suspended in its wait with its TEB and stacks instead; the memory of state a does not know it (docs/270 §49)
+    if ((idleWorker || waiting) && !ownsMutex && heldElsewhere(S, n.tid)) { pl.stash.push_back({&S.frozen[i], &n}); threadAllocs(S.p, n, pl.keep); continue; }
+    if ((idleWorker || waiting) && !ownsMutex && S.o.reapWorkers) { pl.reap.push_back(&S.frozen[i]); threadAllocs(S.p, n, pl.reaped); }
     else if (idleWorker && !ownsMutex) r.refuse(fmt("thread %lu is a pool worker made after the snapshot (--reap-workers ends idle ones)", n.tid));
     else if (waiting && !ownsMutex) r.refuse(fmt("thread %lu (start %s, %s) was made after the snapshot (--reap-workers ends threads in a wait)", n.tid, where.c_str(), describe(n).c_str()));
     else if (n.kernel && n.name == "NtWaitForWorkViaWorkerFactory") pl.retry.push_back(fmt("pool worker %lu made after the snapshot is not idle and clean", n.tid));
@@ -1632,7 +1947,12 @@ static std::string reinsertProbe(Sess& S, const HRec& h) {
   HANDLE got = nullptr, src = h.pin;
   if (!src) {  // a file recorded by name: reopen it once here, closed again below
     LONG st = 0;
-    if (!(src = reopenFile(h, st))) return st == (LONG)0xC0000043 ? "" : fmt("cannot be reopened by name (status %lx)", (unsigned long)st);  // sharing violation: the target's own later handle, closed before the reopen
+    if (!(src = reopenFile(h, st))) {
+      if (st == (LONG)0xC0000043) return "";  // sharing violation: the target's own later handle, closed before the reopen
+      std::wstring n;  // gone with a world load, written back from the snapshot's copy of EA's folder before the reopen
+      if ((st == (LONG)0xC0000034 || st == (LONG)0xC000003A) && S.o.gameFolder && inGameDir(S.s, h.path, &n) && S.s.gameFiles.count(n)) return "";
+      return fmt("cannot be reopened by name (status %lx)", (unsigned long)st);
+    }
   }
   struct Own { HANDLE h, pin; ~Own() { if (h != pin) CloseHandle(h); } } own{src, h.pin};
   if (!DuplicateHandle(GetCurrentProcess(), src, S.p, &got, 0, (h.attrs & 2) != 0, DUPLICATE_SAME_ACCESS)) return fmt("cannot be duplicated back (error %lu)", GetLastError());
@@ -1673,9 +1993,20 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
     if (why.empty()) pl.reinsert.push_back(&h);
     else r.refuse(fmt("handle %zx (%s) was closed or replaced after the snapshot and would not come back as the snapshot's object: %s", (size_t)h.value, handleWhat(h).c_str(), why.c_str()));
   }
+  std::map<ULONG_PTR, const HRec*> back;  // snapshot handles this rewind puts back
+  for (auto* h : pl.reinsert) back[h->value] = h;
   for (auto& [o, hs] : pl.waitOn)
-    for (DWORD h : hs)
-      if (!kept.count(h)) r.refuse(fmt("thread %lu %s in %s on handle %lx, which is no longer the snapshot's object", o->tid, o->parked ? "is parked" : "waits", o->name.c_str(), h));
+    for (DWORD h : hs) {
+      if (kept.count(h)) continue;
+      // a kept thread (49.2) still waits on the object its handle named when it was kept; the rewind that kept it closed the
+      // handle. Fine when this rewind puts the snapshot's handle back and that handle is the same object
+      HANDLE was = nullptr;
+      if (auto k = S.keptWaits.find(o->tid); k != S.keptWaits.end())
+        if (auto w = k->second.find(h); w != k->second.end()) was = w->second;
+      auto b = back.find(h);
+      if (was && b != back.end() && b->second->pin && CompareObjectHandles_ && CompareObjectHandles_(was, b->second->pin)) { r.add("keptWaitsBack", 1); continue; }
+      r.refuse(fmt("thread %lu %s in %s on handle %lx, which is no longer the snapshot's object", o->tid, o->parked ? "is parked" : "waits", o->name.c_str(), h));
+    }
   for (auto& [v, e] : cur) {
     if (kept.count(v)) continue;
     if (e.attrs & 1) r.refuse(fmt("handle %zx (%s) made after the snapshot is protected from close (window-system state of a thread)", (size_t)v, newHandleWhat(S, e).c_str()));
@@ -1700,12 +2031,30 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
     else r.refuse(fmt("%s %p (+%zx) was unmapped after the snapshot and no section handle is left to map it again%s", v.type == MEM_IMAGE ? "module" : "view",
                       (void*)v.base, (size_t)v.size, v.anon ? " (--recreate-views makes a fresh one)" : ""));
   }
-  for (auto& w : nowViews) if (!keptViews.count(w.base)) pl.unmap.push_back(w.base);
-  // private allocations: base -> end
+  for (auto& w : nowViews) {
+    if (keptViews.count(w.base)) continue;
+    // a view made after this snapshot that another held snapshot has: unmapped, it has no section left for the rewind to that
+    // snapshot (game run 6, 12-06: 3 views made between a and b refused the rewind to b). Left mapped where this snapshot has
+    // nothing; the restored memory does not know it, so verify leaves it out as a kept thread's stack (docs/270 §49.2)
+    bool free = true;
+    for (auto& g : s.regs) free &= !(g.base < w.base + w.size && w.base < g.base + g.size);
+    if (free && viewHeldElsewhere(S, w)) { pl.keep.allocs.insert(w.base); r.add("viewsKept", 1); continue; }
+    // EA's folder is put back before views are unmapped: a later view of a file there would block its delete or rewrite after the
+    // first change. shortcut: a view kept from the snapshot whose file the game rewrote meanwhile is not caught; check if a run hits it
+    if (S.o.gameFolder && s.gameDirOk && inGameDir(s, w.file))
+      r.refuse(fmt("view %p maps %ls in EA's folder, which the rewind puts back before it unmaps views", (void*)w.base, w.file.c_str()));
+    pl.unmap.push_back(w.base);
+  }
+  // private allocations: base -> end, and their allocation protection. Same base and extent with another protection is
+  // another allocation, freed and made again (two-world run 10, 12-06: `alloc 32610000/4, now .../40` at the verify, game ended)
   std::map<ULONG_PTR, ULONG_PTR> was, is;
-  for (auto& g : s.regs) if (g.type == MEM_PRIVATE) was[g.abase] = g.base + g.size;
-  for (auto& g : now) if (g.type == MEM_PRIVATE) is[g.abase] = g.base + g.size;
-  for (auto& [b, e] : is) if (!was.count(b) || was[b] != e) pl.freeAllocs.push_back(b);
+  std::map<ULONG_PTR, DWORD> wasP, isP;
+  for (auto& g : s.regs) if (g.type == MEM_PRIVATE) { was[g.abase] = g.base + g.size; wasP[g.abase] = g.aprot; }
+  for (auto& g : now) if (g.type == MEM_PRIVATE) { is[g.abase] = g.base + g.size; isP[g.abase] = g.aprot; }
+  // write watch is fixed at the reserve too: a block of the snapshot's write-watch set must still have it
+  // shortcut: a block that gained write watch is not caught (no owner reads it after the rewind); check if one shows up
+  auto same = [&](ULONG_PTR b) { return was.count(b) && is.count(b) && was[b] == is[b] && wasP[b] == isP[b] && (!s.ww.count(b) || wwDirty(S.p, b, 4096) >= 0); };
+  for (auto& [b, e] : is) if (!same(b) && !pl.keep.allocs.count(b)) pl.freeAllocs.push_back(b);
   // memory the kernel secured (win32k: the page a first solid brush brings) refuses a protection change and a free
   // (error 87): probed here, on the frozen target, so the rewind refuses instead of failing half way (docs/270 §45)
   std::set<ULONG_PTR> fresh(pl.freeAllocs.begin(), pl.freeAllocs.end());
@@ -1717,7 +2066,48 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
       fresh.erase(g.abase);
     } else if (!VirtualProtectEx(S.p, (void*)g.base, g.size, old, &old)) r.refuse(fmt("cannot put back the protection of %p after the free probe: error %lu", (void*)g.base, GetLastError()));
   }
-  for (auto& [b, e] : was) if (!is.count(b) || is[b] != e) pl.reserve.push_back({b, e});
+  for (auto& [b, e] : was) if (!same(b)) pl.reserve.push_back({b, e});
+  // a reaped thread's stack at a base the snapshot also has is another allocation even with the same extent: it goes with the
+  // thread, so the snapshot's is reserved again (selftest 12-06: a 64 MB stack in a freed 64 MB reservation, commit error 487)
+  for (ULONG_PTR k : pl.reaped.allocs)
+    if (same(k)) { pl.freeAllocs.push_back(k); pl.reserve.push_back({k, was[k]}); }
+  {  // what stays through the apply (kept thread memory, views left mapped, memory not freed) must not sit where the snapshot's
+    // allocations and views go back: the reserve or map fails after the first change and the target ends (two-world run 4, 12-06:
+    // `cannot reserve 68120000 (+aa000) again: error 487`, game ended). Refused here instead, naming what is in the way.
+    std::set<ULONG_PTR> gone(pl.freeAllocs.begin(), pl.freeAllocs.end());
+    gone.insert(pl.unmap.begin(), pl.unmap.end());
+    std::vector<std::pair<ULONG_PTR, ULONG_PTR>> need(pl.reserve.begin(), pl.reserve.end());
+    for (auto* v : pl.remap) need.push_back({v->base, v->base + v->size});
+    for (auto* v : pl.recreate) need.push_back({v->base, v->base + v->size});
+    // a kept thread was made after the snapshot, so its memory at a base the snapshot also has is another allocation, even
+    // with the same extent (the plan above would take it for the snapshot's and copy into it)
+    for (ULONG_PTR k : pl.keep.allocs) if (was.count(k)) need.push_back({k, was[k]});
+    std::set<ULONG_PTR> told;
+    for (auto& [b, e] : need) for (auto& g : now) {
+      if (gone.count(g.abase) || g.base >= e || b >= g.base + g.size || !told.insert(g.abase).second) continue;
+      // a kept thread's stack: released. The snapshot holding the thread has its bytes and puts them back with the thread, which
+      // stays suspended in its wait meanwhile (two-world run 5, 12-06: both stacks of 4 kept threads where BP's memory goes back)
+      bool rel = false;
+      for (auto& [th, ts] : pl.stash) {
+        auto ab = [&](ULONG64 a) { MEMORY_BASIC_INFORMATION m{}; return a && VirtualQueryEx(S.p, (void*)a, &m, sizeof m) && m.State != MEM_FREE ? (ULONG_PTR)m.AllocationBase : 0; };
+        ULONG_PTR b64 = ab(rd<ULONG64>(S.p, ts->teb + 0x1478)), b32 = ab(rd<DWORD>(S.p, ts->teb + 0x2000 + 0xE0C));
+        if (g.abase == b64 || g.abase == b32) {
+          pl.release.push_back({ts, g.abase, g.abase == b64}); pl.keep.allocs.erase(g.abase); pl.freeAllocs.push_back(g.abase); gone.insert(g.abase);
+          if (same(g.abase)) pl.reserve.push_back({g.abase, was[g.abase]});  // same extent: not reserved above
+          rel = true; break;
+        }
+      }
+      if (rel) { r.add("stacksReleased", 1); continue; }
+      std::string what = g.type == MEM_PRIVATE ? "allocation" : g.type == MEM_IMAGE ? "module " + baseName(mappedFile(S.p, g.base)) : "view of " + baseName(mappedFile(S.p, g.base));
+      for (auto& [th, ts] : pl.stash) {
+        Keep k; threadAllocs(S.p, *ts, k);
+        bool in = k.allocs.count(g.abase);
+        for (auto& [lo, hi] : k.pages) in |= lo < g.base + g.size && g.base < hi;
+        if (in) { what = fmt("thread %lu's stack or TEB (kept: another snapshot holds the thread; drop it to free the range)", th->tid); break; }
+      }
+      r.refuse(fmt("the snapshot's memory at %p (+%zx) cannot go back: %s at %p (+%zx) stays there through the rewind", (void*)b, (size_t)(e - b), what.c_str(), (void*)g.abase, (size_t)g.size));
+    }
+  }
   // pages committed inside a kept view cannot be taken back
   for (auto& g : s.regs)
     if (g.type != MEM_PRIVATE && g.state == MEM_RESERVE && keptViews.count(g.abase))
@@ -1736,6 +2126,26 @@ static void planRest(Sess& S, Result& r, Plan& pl, const std::vector<Reg>& now) 
       }
   for (auto& v : nowViews)
     if (v.type == MEM_IMAGE && hasAny(baseName(v.file), S.o.forbid)) r.refuse("module " + baseName(v.file) + " is loaded (detach the probe first)");
+  // EA's folder (--game-folder, docs/270 §49.2): which files differ and how each goes back, decided on the frozen target so the
+  // apply does not fail half way (two-world run 6, 12-06: `cannot write TravelDB.package (error 32)` after the first changes,
+  // game ended). A file the target still holds through a handle it had at the snapshot is written through that handle: its
+  // share mode may refuse any new open. Others by name, once the later handles are closed.
+  if (S.o.gameFolder && s.gameDirOk)
+    for (auto& [n, data] : s.gameFiles) {
+      std::wstring nt = s.gameDir + L"\\" + n;
+      const HRec* via = gameHandle(s, nt, &kept);
+      std::string bytesNow;
+      if (readGameFile(S, nt, via, bytesNow) && bytesNow == data) continue;
+      bool mapped = false;
+      for (auto& v : s.views) mapped |= keptViews.count(v.base) && !_wcsicmp(v.file.c_str(), nt.c_str());
+      if (mapped) { r.refuse(fmt("game folder: %ls changed since the snapshot and a view of it stays mapped", n.c_str())); continue; }
+      if (via && !(via->access & FILE_WRITE_DATA)) {  // read-only: by name, if its share mode lets a writer in
+        HANDLE t = CreateFileW(win32Of(nt).c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (t == INVALID_HANDLE_VALUE) { r.refuse(fmt("game folder: %ls changed since the snapshot and the game holds it through handle %zx, read-only and not shared for writing", n.c_str(), (size_t)via->value)); continue; }
+        CloseHandle(t); via = nullptr;
+      }
+      pl.gameWrite.push_back({n, via ? via->value : 0});
+    }
   guiCheck(S, r);
 }
 
@@ -1762,7 +2172,7 @@ static bool reinsert(Sess& S, const std::vector<const HRec*>& want) {
   return open.empty();
 }
 
-static bool restoreMemory(Sess& S, Result& r, std::string& err) {
+static bool restoreMemory(Sess& S, Result& r, std::string& err, const Keep& keep) {
   const Snap& s = S.s;
   std::vector<unsigned char> buf;
   auto now = regions(S.p);
@@ -1782,7 +2192,22 @@ static bool restoreMemory(Sess& S, Result& r, std::string& err) {
     if (covered < g.base + g.size) anyOther = true;
     if (g.state == MEM_RESERVE) {
       if (anyCommit) {
-        if (g.type != MEM_PRIVATE || !VirtualFreeEx(S.p, (void*)g.base, g.size, MEM_DECOMMIT)) { err = fmt("decommit %p: error %lu", (void*)g.base, GetLastError()); return false; }
+        // only the committed pieces, and not a kept thread's TEB pages: in the TEB allocation a decommit fails with error 87
+        // even on pages that are only reserved (toy 12-06), so reserved pages are never passed
+        for (size_t j = ni; j < now.size() && now[j].base < g.base + g.size; ++j) {
+          if (now[j].state != MEM_COMMIT) continue;
+          ULONG_PTR lo = std::max(now[j].base, g.base), hi = std::min(now[j].base + now[j].size, g.base + g.size);
+          std::vector<ULONG_PTR> cut{lo, hi};
+          for (auto& [klo, khi] : keep.pages) for (ULONG_PTR c : {klo, khi}) if (c > lo && c < hi) cut.push_back(c);
+          std::sort(cut.begin(), cut.end());
+          for (size_t i = 0; i + 1 < cut.size(); ++i) {
+            if (kept(keep, cut[i])) continue;
+            if (g.type != MEM_PRIVATE || !VirtualFreeEx(S.p, (void*)cut[i], cut[i + 1] - cut[i], MEM_DECOMMIT)) {
+              err = fmt("decommit %p +%zx (allocation %p): error %lu", (void*)cut[i], (size_t)(cut[i + 1] - cut[i]), (void*)g.abase, GetLastError());
+              return false;
+            }
+          }
+        }
         r.add("decommitted", 1);
       }
       continue;
@@ -1857,7 +2282,7 @@ static bool bridgeHandshake(HANDLE h) {
 }
 static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   const Snap& s = S.s;
-  auto mine = [&](std::vector<Reg> v) { v.erase(std::remove_if(v.begin(), v.end(), [&](const Reg& g) { return s.sysViews.count(g.abase) > 0; }), v.end()); return v; };  // the window system's views change on their own
+  auto mine = [&](std::vector<Reg> v) { v.erase(std::remove_if(v.begin(), v.end(), [&](const Reg& g) { return s.sysViews.count(g.abase) > 0; }), v.end()); return punch(v, pl.keep); };  // the window system's views change on their own
   if (!sameMap(mine(s.regs), mine(regions(S.p)), err)) return false;
   std::vector<unsigned char> buf;
   uint64_t h = 1;
@@ -1892,7 +2317,7 @@ static bool verify(Sess& S, Result& r, const Plan& pl, std::string& err) {
   auto ids = threadHandles(S.p);
   size_t live = 0;
   for (HANDLE th : ids) { live += WaitForSingleObject(th, 0) == WAIT_TIMEOUT; CloseHandle(th); }
-  if (live != s.threads.size()) { err = fmt("verify: %zu threads, %zu at the snapshot", live, s.threads.size()); return false; }
+  if (live != s.threads.size() + pl.stash.size()) { err = fmt("verify: %zu threads, %zu at the snapshot and %zu kept for another", live, s.threads.size(), pl.stash.size()); return false; }
   for (auto& [o, th] : pl.set) {
     WOW64_CONTEXT c{}; c.ContextFlags = WOW64_CONTEXT_ALL;
     WOW64_CONTEXT want = o->ctx;
@@ -1978,6 +2403,10 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   std::vector<TS> now;
   std::vector<Reg> nowRegs;
   double catchSpent = 0;
+  // what the plan of pass 0 counted (planRest, wwProbe): taken back before pass 1 counts again (two-world run 8, 12-06:
+  // `stacksReleased` 12 for 5 threads, every plan count doubled under the bridge)
+  std::map<std::string, double> planAdd;
+  auto counts = [&]() { std::map<std::string, double> m; for (auto& x : r.stats) m[x.first] = x.second; return m; };
   for (int pass = 0;; ++pass) {  // under the bridge the plan runs twice: before and after the server went back
   for (int attempt = 0;; ++attempt) {
     pl = Plan{}; now.clear();
@@ -2008,9 +2437,18 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   }
   lap("freeze");
   nowRegs = regions(S.p);
+  if (pass == 1) for (auto& x : r.stats) if (auto it = planAdd.find(x.first); it != planAdd.end()) x.second -= it->second;
+  auto pre = counts();
   planRest(S, r, pl, nowRegs);
+  if (pass == 0) for (auto& [k, v] : counts()) if (v != pre[k]) planAdd[k] = v - pre[k];
   if (pass == 0) foreignCheck(S, r);
-  if (!planOnly && S.o.wwRedirty && !r.code) wwProbe(S, r);
+  if (!planOnly && S.o.wwRedirty && !r.code) {
+    auto w0 = counts();
+    std::set<ULONG_PTR> gone(pl.freeAllocs.begin(), pl.freeAllocs.end());
+    gone.insert(pl.reaped.allocs.begin(), pl.reaped.allocs.end());
+    wwProbe(S, r, gone);
+    if (pass == 0) for (auto& [k, v] : counts()) if (v != w0[k]) planAdd[k] += v - w0[k];
+  }
   lap("plan");
   if (pass == 1) {
     if (r.code) { dirty(S, r, "the bridge server went back to the snapshot, then the plan for the game process refused"); return r; }
@@ -2020,6 +2458,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   r.add("handlesClosed", (double)pl.closeHandles.size()); r.add("handlesReinserted", (double)pl.reinsert.size());
   r.add("viewsUnmapped", (double)pl.unmap.size()); r.add("viewsRemapped", (double)pl.remap.size()); r.add("viewsRecreated", (double)pl.recreate.size());
   r.add("allocsFreed", (double)pl.freeAllocs.size()); r.add("allocsReserved", (double)pl.reserve.size());
+  r.add("threadsKept", (double)pl.stash.size());
   for (auto& [o, th] : pl.set) r.add("threadsRestarted", o->kernel);
   if (r.code || planOnly) { thaw(S); unpark(S); return r; }
   S.gdiLeft = S.gdiPend; S.wndLeft = S.wndPend; S.gdiGrow = S.gdiGrowPend; S.userGrow = S.userGrowPend;  // from here on the additions are orphans: restored memory does not know them
@@ -2061,7 +2500,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
       r.refuse(why); thaw(S); unpark(S); return r;
     }
     pl.closeHandles.clear(); pl.unmap.clear(); pl.freeAllocs.clear(); pl.reinsert.clear(); pl.remap.clear(); pl.recreate.clear(); pl.reserve.clear(); pl.waitOn.clear();
-    for (const char* k : {"handlesUnverified", "viewsUnverified", "gdiDelta", "userDelta"})  // counted again by the new plan
+    for (const char* k : {"handlesUnverified", "viewsUnverified", "gdiDelta", "userDelta", "keptWaitsBack", "viewsKept", "stacksReleased", "viewsSystemGrew"})  // counted again by the new plan
       r.stats.erase(std::remove_if(r.stats.begin(), r.stats.end(), [&](auto& x) { return x.first == k; }), r.stats.end());
     nowRegs = regions(S.p);
     planRest(S, r, pl, nowRegs);
@@ -2072,8 +2511,49 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   std::string err;
   for (auto* th : pl.reap) {
     if (!TerminateThread(th->h, 0) || WaitForSingleObject(th->h, 3000) != WAIT_OBJECT_0) { dirty(S, r, fmt("cannot end pool worker %lu", th->tid)); return r; }
+    unkeep(S, th->tid);  // no held snapshot has it any more
+  }
+  for (auto& [th, ts] : pl.stash) {  // one suspension of ours past the thaw, until the rewind to a snapshot that has it
+    const ULONG64 teb = ts->teb;
+    // its TLS vectors are heap blocks of the state it leaves: a DLL with static TLS loaded in the restored state makes the
+    // kernel swap every thread's vector (ProcessTlsInformation) and ntdll frees the old one in a heap that never had it (game
+    // run 4, 12-06: LdrpHandleTlsData -> RtlFreeHeap AV at the probe's re-attach after the rewind to a). Zero = no vector yet,
+    // which the swap skips. At every rewind that keeps it, since a load in the state it leaves may have put a vector there;
+    // the rewind to a snapshot that has it puts its TEB back from that snapshot's copy.
+    ULONG64 none64 = 0; DWORD none32 = 0;
+    if (!WriteProcessMemory(S.p, (void*)(teb + 0x58), &none64, sizeof none64, nullptr) ||            // TEB64.ThreadLocalStoragePointer
+        !WriteProcessMemory(S.p, (void*)(teb + 0x2000 + 0x2C), &none32, sizeof none32, nullptr)) {  // TEB32.ThreadLocalStoragePointer
+      dirty(S, r, fmt("cannot clear the TLS vector of kept thread %lu: error %lu", th->tid, GetLastError())); return r;
+    }
+    if (S.stash.count(th->tid)) continue;
+    HANDLE d = nullptr;
+    if (Wow64SuspendThread(th->h) == (DWORD)-1 || !DuplicateHandle(GetCurrentProcess(), th->h, GetCurrentProcess(), &d, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+      dirty(S, r, fmt("cannot keep thread %lu suspended for another snapshot", th->tid)); return r;
+    }
+    S.stash[th->tid] = d;
+    for (DWORD h : waitedHandles(S.p, *ts)) {  // before the handles made after the snapshot are closed below
+      HANDLE o = nullptr;
+      if (DuplicateHandle(S.p, (HANDLE)(ULONG_PTR)h, GetCurrentProcess(), &o, 0, FALSE, DUPLICATE_SAME_ACCESS)) S.keptWaits[th->tid][h] = o;
+    }
+  }
+  for (auto& x : pl.release) {  // kept stacks where the restored state's memory goes (docs/270 §49.2): their bytes and the
+    // thread state stay with the tool for the plans. DeallocationStack zeroed: the kernel frees that range when the thread ends,
+    // and it will hold the restored state's memory. The rewind that brings the thread back puts its TEB back from its snapshot.
+    auto& rel = S.released[x.ts->tid];
+    rel.ts = *x.ts;
+    MEMORY_BASIC_INFORMATION m{};
+    for (ULONG_PTR a = x.ab; VirtualQueryEx(S.p, (void*)a, &m, sizeof m) && (ULONG_PTR)m.AllocationBase == x.ab && m.State != MEM_FREE; a = (ULONG_PTR)m.BaseAddress + m.RegionSize) {
+      if (m.State != MEM_COMMIT || (m.Protect & (PAGE_GUARD | PAGE_NOACCESS))) continue;
+      std::string b(m.RegionSize, '\0'); SIZE_T got = 0;
+      if (ReadProcessMemory(S.p, m.BaseAddress, b.data(), b.size(), &got) && got == b.size()) rel.mem.push_back({(ULONG_PTR)m.BaseAddress, std::move(b)});
+    }
+    ULONG64 none = 0;
+    if (!WriteProcessMemory(S.p, (void*)(x.ts->teb + (x.is64 ? 0x1478 : 0x2000 + 0xE0C)), &none, x.is64 ? 8 : 4, nullptr)) {
+      dirty(S, r, fmt("cannot clear the stack field of kept thread %lu: error %lu", x.ts->tid, GetLastError())); return r;
+    }
   }
   for (ULONG_PTR v : pl.closeHandles) if (!closeIn(S.p, v)) { dirty(S, r, fmt("cannot close handle %zx: error %lu", (size_t)v, GetLastError())); return r; }
+  if (S.o.gameFolder && s.gameDirOk && !restoreGameFolder(S, r, pl.gameWrite, err)) { dirty(S, r, err); return r; }
   for (auto* h : pl.reinsert) {  // disk files recorded by name (docs/270 §43): reopened now that the target's later handles are closed
     if (h->pin) continue;
     LONG st = 0;
@@ -2111,7 +2591,7 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
     if (st < 0 || (ULONG_PTR)base != v->base) { dirty(S, r, fmt("cannot make view %p again: status %lx", (void*)v->base, st)); return r; }
   }
   lap("map");
-  if (!restoreMemory(S, r, err)) { dirty(S, r, err); return r; }
+  if (!restoreMemory(S, r, err, pl.keep)) { dirty(S, r, err); return r; }
   lap("memory");
   // the GC may have read and reset dirty bits after the snapshot: make every write-watch page dirty (a superset)
   for (auto& [b, e] : s.ww) {
@@ -2150,11 +2630,15 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
   lap("threads");
   if (!verify(S, r, pl, err)) { dirty(S, r, err); return r; }
   lap("verify");
+  // kept threads this snapshot has: the suspend-count step above already took our suspension back (snapshot count 0, live 1)
+  for (auto& o : s.threads) if (unkeep(S, o.tid)) r.add("threadsBack", 1);
   // after the check: the few words that must differ from the snapshot
   for (auto& [o, th] : pl.late) {  // a thread in a short Sleep takes the snapshot context when the Sleep returns (WOW64 keeps it in memory until then)
     WOW64_CONTEXT c = o->ctx, got{};
     got.ContextFlags = WOW64_CONTEXT_CONTROL;
     if (o->kernel) c.Eip = o->stub;
+    // named, so a crash after the rewind can be matched to a thread (two-world queue run 10, 12-06: unexplained, eip mid-copy)
+    r.notes.push_back(fmt("thread %lu (start %08lx) late: eip %08lx esp %08lx eax %08lx edx %08lx (%s)", o->tid, o->start, c.Eip, c.Esp, c.Eax, c.Edx, o->kernel ? "stub" : "running"));
     if (!Wow64SetThreadContext(th->h, &c) || !Wow64GetThreadContext(th->h, &got) || got.Eip != c.Eip || got.Esp != c.Esp) { dirty(S, r, fmt("cannot set the context of sleeping thread %lu", o->tid)); return r; }
   }
   for (auto& [o, th] : pl.alert) {  // realert(): the memory restore wrote the snapshot's WOW64 state back: the stub context again
@@ -2179,6 +2663,131 @@ static Result rewind(Sess& S, bool planOnly, uint32_t runTicks = 0) {
 }
 
 // ---------------------------------------------------------------- command line
+// ---------------------------------------------------------------- several snapshots (docs/270 §49)
+// One serve session holds snapshots under ids. S.s is the one the last op used; the rest wait on S.shelf. A rewind compares
+// memory, handles and threads with the snapshot it goes to, not with the last one, so any held snapshot can come next (a
+// thread or handle that one needs and that is gone since refuses, as for a single snapshot). The bridge server keeps one
+// state per slot only from cooperation block version 2 on; with a version 1 client (and Apex up to 4.3.9) a new snapshot
+// replaces the server's one state, so the tool drops every other held snapshot first.
+// read from the block, not S.bridge: that is set at the first park, after the first snapshot chose its slot
+static bool bridgeClient(Sess& S) {  // a bridge client answers in the block (found here too: park finds it only at the first op)
+  if (!S.coop && S.o.coop) S.coop = coopFind(S.pid);
+  return S.coop && rd<int32_t>(S.p, COOP(bridge)) == 1;
+}
+static bool bridgeSlots(Sess& S) { return !bridgeClient(S) || rd<uint32_t>(S.p, COOP(version)) >= 2; }
+static size_t heldBytes(Sess& S) { size_t n = S.s.have ? S.s.bytes : 0; for (auto& [k, h] : S.shelf) n += h.s.bytes; return n; }
+static size_t heldCount(Sess& S) { return (S.s.have ? 1 : 0) + S.shelf.size(); }
+static void shelve(Sess& S) {  // S.s goes onto the shelf under S.cur
+  if (!S.s.have) { freeSnap(S.s); return; }
+  Held& h = S.shelf[S.cur];
+  freeSnap(h.s);
+  h.s = std::move(S.s); h.slot = S.slot; h.used = S.used;
+  S.s = Snap{};
+}
+// The pool minimums of a dropped snapshot stay held while another snapshot is: its workers may be the ones a later rewind
+// needs (docs/270 §25). freeAll puts them back, the oldest record last, so each factory ends at its first minimum.
+static void dropSnap(Sess& S, Snap& s) {
+  for (auto& x : s.poolMin) S.poolKeep.push_back(x);
+  s.poolMin.clear();
+  freeSnap(s);
+}
+static void freeAll(Sess& S) {
+  for (auto& [k, h] : S.shelf) dropSnap(S, h.s);
+  S.shelf.clear();
+  dropSnap(S, S.s);
+  // threads kept for snapshots that are gone now: the state the target runs in does not know them
+  for (auto& [tid, h] : S.stash) { TerminateThread(h, 0); WaitForSingleObject(h, 3000); }
+  while (!S.stash.empty()) unkeep(S, S.stash.begin()->first);
+  for (auto it = S.poolKeep.rbegin(); it != S.poolKeep.rend(); ++it) { poolSetMin(it->first, it->second); CloseHandle(it->first); }
+  S.poolKeep.clear();
+}
+// Tells the bridge server to let a slot's state go (op 4). Without a bridge, or for a version 1 client whose one state the
+// next snapshot replaces anyway, nothing is sent.
+static void bridgeDrop(Sess& S, Result& r, uint32_t slot) {
+  if (!bridgeClient(S) || !bridgeSlots(S)) return;
+  uint32_t was = S.slot; S.slot = slot;
+  Result x;
+  if (park(S, x)) { bridgeOp(S, x, 4); unpark(S); }
+  S.slot = was;
+  if (x.code) r.notes.push_back(fmt("bridge slot %u not dropped: %s", slot, x.why.empty() ? "?" : x.why[0].c_str()));
+  else r.add("bridgeSlotsDropped", 1);
+}
+static void dropId(Sess& S, Result& r, std::string id) {  // by value: the caller may pass a shelf key this erases
+  if (id == S.cur && S.s.have) { bridgeDrop(S, r, S.slot); dropSnap(S, S.s); }
+  else { auto it = S.shelf.find(id); if (it == S.shelf.end()) return; bridgeDrop(S, r, it->second.slot); dropSnap(S, it->second.s); S.shelf.erase(it); }
+  r.notes.push_back("dropped " + id);
+  r.add("dropped", 1);
+}
+static uint32_t freeSlot(Sess& S) {
+  for (uint32_t k = 1; k < 255; ++k) {
+    bool used = S.s.have && S.slot == k;
+    for (auto& [id, h] : S.shelf) used |= h.slot == k;
+    if (!used) return k;
+  }
+  return 0;
+}
+static size_t availMB() { MEMORYSTATUSEX m{sizeof m}; return GlobalMemoryStatusEx(&m) ? (size_t)(m.ullAvailPhys >> 20) : 0; }
+static Result snapshotAs(Sess& S, const std::string& id) {
+  Result pre;
+  if (id != S.cur) shelve(S);
+  auto same = S.shelf.find(id);
+  uint32_t slot = id == "0" ? 0 : same != S.shelf.end() ? same->second.slot : 0;
+  if (same != S.shelf.end()) { dropSnap(S, same->second.s); S.shelf.erase(same); }  // the same id again: replaced (its slot is reused)
+  bool slotted = bridgeClient(S) && bridgeSlots(S);  // a version 2 bridge client: one server state per slot
+  if (!bridgeSlots(S)) { while (!S.shelf.empty()) dropId(S, pre, S.shelf.begin()->first); slot = 0; }
+  else if (!slotted) slot = 0;  // no bridge: nothing on another side to name
+  else if (id != "0" && !slot) slot = freeSlot(S);
+  if (slotted && id != "0" && !slot) { pre.op = "snapshot"; pre.refuse("no free bridge slot (254 held)"); return pre; }
+  // budget: the least recently used first; the new store is estimated as the largest held one
+  size_t est = 0; for (auto& [k, h] : S.shelf) est = std::max(est, h.s.bytes);
+  while (!S.shelf.empty() && ((S.o.keepMB && (heldBytes(S) + est) >> 20 > S.o.keepMB) || (S.o.minAvailMB && availMB() < S.o.minAvailMB))) {
+    auto lru = S.shelf.begin();
+    for (auto it = S.shelf.begin(); it != S.shelf.end(); ++it) if (it->second.used < lru->second.used) lru = it;
+    dropId(S, pre, lru->first);
+  }
+  S.cur = id; S.slot = slot;
+  Result r = snapshot(S);
+  S.used = ++S.clock;
+  for (auto& n : pre.notes) r.notes.push_back(n);
+  for (auto& [k, v] : pre.stats) r.add(k.c_str(), v);
+  r.add("held", (double)heldCount(S)); r.add("heldMB", (double)(heldBytes(S) >> 20)); r.add("slot", slot);
+  if (r.code) S.s = Snap{}, freeSnap(S.s);  // a refused snapshot holds nothing under its id
+  return r;
+}
+static Result rewindTo(Sess& S, const std::string& id, bool planOnly, uint32_t runTicks = 0) {
+  if (id != S.cur || !S.s.have) {
+    auto it = S.shelf.find(id);
+    if (it == S.shelf.end()) { Result r; r.op = planOnly ? "plan" : "rewind"; r.refuse("no snapshot " + id + " is held"); return r; }
+    Held h = std::move(it->second);
+    S.shelf.erase(it);
+    shelve(S);
+    S.s = std::move(h.s); S.slot = h.slot; S.used = h.used; S.cur = id;
+  }
+  Result r = rewind(S, planOnly, runTicks);
+  S.used = ++S.clock;
+  r.add("held", (double)heldCount(S));
+  return r;
+}
+static Result dropAs(Sess& S, const std::string& id) {
+  Result r; r.op = "drop";
+  if (!(id == S.cur && S.s.have) && !S.shelf.count(id)) { r.refuse("no snapshot " + id + " is held"); return r; }
+  dropId(S, r, id);
+  r.add("held", (double)heldCount(S)); r.add("heldMB", (double)(heldBytes(S) >> 20));
+  return r;
+}
+static Result listHeld(Sess& S) {
+  Result r; r.op = "list";
+  auto one = [&](const std::string& id, const Snap& s, uint32_t slot, uint64_t used, bool cur) {
+    r.notes.push_back(fmt("%s: slot %u, %zu MB, %zu threads, %zu handles, used %llu%s", id.c_str(), slot, s.bytes >> 20, s.threads.size(),
+                          s.handles.size(), (unsigned long long)used, cur ? ", current" : ""));
+  };
+  if (S.s.have) one(S.cur, S.s, S.slot, S.used, true);
+  for (auto& [k, h] : S.shelf) one(k, h.s, h.slot, h.used, false);
+  r.add("held", (double)heldCount(S)); r.add("heldMB", (double)(heldBytes(S) >> 20)); r.add("bridgeSlots", bridgeSlots(S) ? 1 : 0);
+  r.add("availMB", (double)availMB());
+  return r;
+}
+
 static bool attach(Sess& S, DWORD pid, bool watchdog = true) {
   S.pid = pid;
   if (!S.p) S.p = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
@@ -2198,6 +2807,7 @@ static Opt options(int argc, char** argv, int from) {
     else if (a == "--no-time-fix") o.timeFix = false;
     else if (a == "--reap-workers") o.reapWorkers = true;
     else if (a == "--recreate-views") o.recreateViews = true;
+    else if (a == "--game-folder") o.gameFolder = true;
     else if (a == "--allow-shared-views") o.allowShared = true;
     else if (a == "--allow-audio") o.allowAudio = true;
     else if (a == "--allow-gui") o.allowGui = true;
@@ -2206,6 +2816,8 @@ static Opt options(int argc, char** argv, int from) {
     else if (a == "--no-view-probe") o.viewProbe = false;
     else if (a == "--quiesce-ms" && i + 1 < argc) o.quiesceMs = strtoul(argv[++i], nullptr, 10);
     else if (a == "--catch-ms" && i + 1 < argc) o.catchMs = strtoul(argv[++i], nullptr, 10);
+    else if (a == "--keep-mb" && i + 1 < argc) o.keepMB = strtoull(argv[++i], nullptr, 10);
+    else if (a == "--min-avail-mb" && i + 1 < argc) o.minAvailMB = strtoull(argv[++i], nullptr, 10);
     else if (a == "--allow-module" && i + 1 < argc) { std::string m = lower(argv[++i]); o.forbid.erase(std::remove(o.forbid.begin(), o.forbid.end(), m), o.forbid.end()); }
     else { fprintf(stderr, "unknown option %s\n", a.c_str()); exit(2); }
   }
@@ -2284,14 +2896,54 @@ static Result settle(Sess& S, unsigned secs, const std::string& mod, bool busy =
 // waited out here instead: no thread may start or end for window s in a row, at most secs. Without a freeze, by thread id and
 // creation time (a reused id is another thread). Refused (code 2, nothing changed) when the set never holds still, naming the
 // threads that came or went with their start site, so the log says which worker to classify.
+// Threads that end on their own long after they start (full queue runs 12 and 17, 12-07: TS3W's movie decode thread, alive at
+// snapshot b, ended in the 90 s before the rewind to a, so the rewind to b was refused for good, §32). Known by a return
+// address in the top 4 pages of the 32-bit stack: the thread procedure's frames. brief waits for them to end with the game
+// running, before the pause for a snapshot; steady, with the game paused, notes one still alive.
+struct ShortLived { std::string mod; DWORD off; std::string what; };
+static std::vector<ShortLived> shortLived = {{"ts3w.exe", 0xb19588, "TS3W movie decode thread, ends with its movie"}};
+static std::string shortLivedOf(Sess& S, HANDLE th, const std::vector<View>& views) {
+  struct { LONG status; PVOID teb; ULONG_PTR pid, tid, affinity; LONG prio, basePrio; } tbi{};
+  if (NtQueryInformationThread_(th, 0, &tbi, sizeof tbi, nullptr) < 0 || !tbi.teb) return "";
+  DWORD top = rd<DWORD>(S.p, (ULONG64)tbi.teb + 0x2000 + 4);  // TEB32 StackBase
+  std::vector<std::pair<DWORD, const ShortLived*>> want;
+  for (auto& k : shortLived)
+    for (auto& v : views) if (v.type == MEM_IMAGE && baseName(v.file) == k.mod) { want.push_back({(DWORD)v.base + k.off, &k}); break; }
+  DWORD page[1024];
+  for (DWORD n = 1; n <= 4 && top > n * 4096; ++n) {
+    if (!ReadProcessMemory(S.p, (void*)(ULONG_PTR)(top - n * 4096), page, sizeof page, nullptr)) break;
+    for (DWORD d : page) for (auto& [a, k] : want) if (d == a) return k->what;
+  }
+  return "";
+}
+// With the game running, before the pause for a snapshot: no short-lived thread alive, at most secs. Never refuses: at the
+// limit a note, and the snapshot goes ahead (a rewind before the thread ends still works).
+static Result brief(Sess& S, unsigned secs) {
+  Result r; r.op = "brief";
+  ULONGLONG t0 = GetTickCount64();
+  for (;;) {
+    auto views = viewsOf(S.p, regions(S.p));
+    std::string alive;
+    for (HANDLE th : threadHandles(S.p)) {
+      if (WaitForSingleObject(th, 0) == WAIT_TIMEOUT) { std::string w = shortLivedOf(S, th, views); if (!w.empty()) alive += fmt(" %lu (%s);", GetThreadId(th), w.c_str()); }
+      CloseHandle(th);
+    }
+    if (alive.empty()) break;
+    if (GetTickCount64() - t0 >= secs * 1000ull) { r.notes.push_back(fmt("brief: short-lived thread still alive after %u s:%s", secs, alive.c_str())); r.add("shortLived", 1); break; }
+    Sleep(500);
+  }
+  r.add("briefMs", (double)(GetTickCount64() - t0));
+  return r;
+}
 static Result steady(Sess& S, unsigned secs, unsigned window) {
   Result r; r.op = "steady";
   ULONGLONG t0 = GetTickCount64(), quiet = t0;
   std::map<std::pair<DWORD, ULONGLONG>, std::string> was;
-  std::string churn;
+  std::string churn, brief;
   for (bool first = true;; first = false) {
     auto views = viewsOf(S.p, regions(S.p));
     std::map<std::pair<DWORD, ULONGLONG>, std::string> now;
+    brief.clear();
     for (HANDLE th : threadHandles(S.p)) {
       FILETIME c{}, e{}, k{}, u{}; ULONG64 st = 0;
       if (WaitForSingleObject(th, 0) == WAIT_TIMEOUT && GetThreadTimes(th, &c, &e, &k, &u)) {
@@ -2299,6 +2951,8 @@ static Result steady(Sess& S, unsigned secs, unsigned window) {
         const View* v = viewAt(views, (DWORD)st);
         now[{GetThreadId(th), ((ULONGLONG)c.dwHighDateTime << 32) | c.dwLowDateTime}] =
           v && v->type == MEM_IMAGE ? fmt("%s+%lx", baseName(v->file).c_str(), (unsigned long)((DWORD)st - v->base)) : fmt("%08lx", (DWORD)st);
+        std::string w = shortLivedOf(S, th, views);
+        if (!w.empty()) brief += fmt(" %lu (%s);", GetThreadId(th), w.c_str());
       }
       CloseHandle(th);
     }
@@ -2313,6 +2967,8 @@ static Result steady(Sess& S, unsigned secs, unsigned window) {
     if (GetTickCount64() - t0 >= secs * 1000ull) { r.refuse(fmt("thread set not steady for %u s within %u s; last change:%s", window, secs, churn.c_str())); break; }
     Sleep(250);
   }
+  // paused here, and a movie decode thread does not end while the game is (run 19, 12-07: alive through 60 s): only noted
+  if (!brief.empty()) { r.notes.push_back(fmt("steady: short-lived thread alive:%s a rewind to this snapshot is refused once it ends", brief.c_str())); r.add("shortLived", 1); }
   r.add("steadyMs", (double)(GetTickCount64() - t0)); r.add("threads", (double)was.size());
   return r;
 }
@@ -2364,15 +3020,19 @@ static int serve(DWORD pid, const Opt& o) {
   int code = 0;
   while (code != 3 && fgets(line, sizeof line, stdin)) {
     unsigned ticks = 0;
-    if (!strncmp(line, "snapshot", 8)) { Result r = snapshot(S); r.print(); code = r.code; }
-    else if (!strncmp(line, "rewind", 6)) { Result r = rewind(S, false); r.print(); code = r.code; }
-    else if (!strncmp(line, "plan", 4)) { Result r = rewind(S, true); r.print(); code = r.code; }
-    else if (sscanf_s(line, "ticks %u", &ticks) == 1) { Result r = rewind(S, false, ticks); r.print(); code = r.code; }
+    char id[64] = "";  // an optional snapshot id after the command (docs/270 §49); none = "0", the single snapshot of before
+    if (!strncmp(line, "snapshot", 8)) { sscanf_s(line + 8, "%63s", id, (unsigned)sizeof id); Result r = snapshotAs(S, *id ? id : "0"); r.print(); code = r.code; }
+    else if (!strncmp(line, "rewind", 6)) { sscanf_s(line + 6, "%63s", id, (unsigned)sizeof id); Result r = rewindTo(S, *id ? id : "0", false); r.print(); code = r.code; }
+    else if (!strncmp(line, "plan", 4)) { sscanf_s(line + 4, "%63s", id, (unsigned)sizeof id); Result r = rewindTo(S, *id ? id : "0", true); r.print(); code = r.code; }
+    else if (sscanf_s(line, "ticks %u %63s", &ticks, id, (unsigned)sizeof id) >= 1) { Result r = rewindTo(S, *id ? id : "0", false, ticks); r.print(); code = r.code; }
+    else if (sscanf_s(line, "drop %63s", id, (unsigned)sizeof id) == 1) dropAs(S, id).print();
+    else if (!strncmp(line, "list", 4)) listHeld(S).print();
     else if (sscanf_s(line, "settle %u", &ticks) == 1) {  // settle <s> [module] [busy], default combase.dll
       char mod[64] = "combase.dll", how[16] = "";
       sscanf_s(line, "settle %*u %63s %15s", mod, (unsigned)sizeof mod, how, (unsigned)sizeof how);
       settle(S, ticks, mod, !strcmp(how, "busy")).print();
     }
+    else if (sscanf_s(line, "brief %u", &ticks) == 1) brief(S, ticks).print();  // brief <s>: no short-lived thread alive, game running
     else if (sscanf_s(line, "steady %u", &ticks) == 1) {  // steady <s> [window s, default 10]: no thread starts or ends for window s
       unsigned window = 10;
       sscanf_s(line, "steady %*u %u", &window);
@@ -2382,9 +3042,9 @@ static int serve(DWORD pid, const Opt& o) {
     else if (!strncmp(line, "park", 4)) { Result r; r.op = "park"; parkWorker(S, r); r.print(); }  // held until the next op ends
     else if (!strncmp(line, "closed", 6)) closedPins(S).print();  // snapshot handles the target closed since (docs/270 §43)
     else if (!strncmp(line, "quit", 4)) break;
-    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot | rewind | plan | ticks <n> | settle <s> [module] [busy] | steady <s> [window] | gone <s> | park | closed | quit\"]}\n"), fflush(stdout);
+    else printf("result {\"op\":\"?\",\"code\":1,\"why\":[\"commands: snapshot [id] | rewind [id] | plan [id] | ticks <n> [id] | drop <id> | list | settle <s> [module] [busy] | brief <s> | steady <s> [window] | gone <s> | park | closed | quit\"]}\n"), fflush(stdout);
   }
-  freeSnap(S.s);
+  freeAll(S);
   return code;
 }
 
