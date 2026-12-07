@@ -48,8 +48,46 @@ namespace Ts3Fixes
         // docs/370 §102 diag: a world-file-id object (in its lot's mark) that goes through GameObject.Destroy names its lot, class and
         // callers; non-plant ones logged (max 64, watch ids always), plant disposes counted, total in the check line's summary. No line for a mark id gone after a reload = EA's native load dropped it (no script destroy).
         static int sCiMarkGone, sCiMarkPlants, sCiMarkLogged, sCiMarkSummed;
+        // shortcut: hardcoded watch ids of the bp-publicroom repro (TreeBamboo, TreePlumbPurple), always logged; drop with the diag
+        static bool CiTreeWatchId(ulong id) { return id == 0x2859003729D21E80UL || id == 0x285900372A34AA10UL; }
+
+        // docs/370 s111: one watched tree's state: position, InWorld, parent, the lot its floor lies on (as EA's CleanupObjectsNotOnLot
+        // decides: World.GetLotLocation of PositionOnFloor) and LotCurrent
+        static string CiTreeState(GameObject g, ulong id)
+        {
+            if (g == null) return "id=0x" + id.ToString("X16") + " object=none";
+            try
+            {
+                Vector3 pos = g.Position, floor = g.PositionOnFloor;
+                string fl = "none";
+                if (floor != Vector3.OutOfWorld && floor != Vector3.Empty) { LotLocation loc = LotLocation.Invalid; fl = "0x" + World.GetLotLocation(floor, ref loc).ToString("X16"); }
+                else fl = floor == Vector3.OutOfWorld ? "oow" : "empty";
+                string par = "none";
+                if (g.Parent != null) { GameObject pg = g.Parent as GameObject; par = pg != null ? "0x" + pg.ObjectId.Value.ToString("X16") : "other"; }
+                return "id=0x" + id.ToString("X16") + " class=" + g.GetType().Name + " pos=" + pos.x.ToString("F1") + "," + pos.y.ToString("F1") + "," + pos.z.ToString("F1")
+                    + " inworld=" + g.InWorld + " destroyed=" + g.HasBeenDestroyed + " parent=" + par + " floorlot=" + fl
+                    + " lotcurrent=" + (g.LotCurrent != null ? "0x" + g.LotCurrent.LotId.ToString("X16") : "none");
+            }
+            catch (Exception x) { return "id=0x" + id.ToString("X16") + " state threw " + x.GetType().Name; }
+        }
+
+        // both watch trees once, at a phase (save, world-start end): "cloudedborn: treewatch <phase> ..."
+        static void CiTreeWatchLog(string phase)
+        {
+            try
+            {
+                foreach (ulong id in new ulong[] { 0x2859003729D21E80UL, 0x285900372A34AA10UL })
+                    CbDiag("cloudedborn: treewatch " + phase + " " + CiTreeState(GameObject.GetObject<GameObject>(new ObjectGuid(id)), id));
+            }
+            catch (Exception) { }
+        }
+
         static void CiMarkDestroy(GameObject o, ulong id)
         {
+            if (id != 0 && CiTreeWatchId(id))   // every destroy of a watched tree, whatever its lot or the mark (arm A has no mark)
+            {
+                try { CbDiag("cloudedborn: treewatch destroy " + CiTreeState(o, id) + " by " + Callers()); } catch (Exception) { }
+            }
             if (id == 0 || sCiMark.Count == 0 || !CiOn()) return;
             try
             {
@@ -57,8 +95,7 @@ namespace Ts3Fixes
                 if (lot == null || !sCiMark.TryGetValue(lot.LotId, out ids) || !ids.Contains(id)) return;
                 sCiMarkGone++;
                 string by = Callers();
-                // shortcut: hardcoded watch ids of the bp-publicroom repro (TreeBamboo, TreePlumbPurple), always logged; drop with the diag
-                bool watch = id == 0x2859003729D21E80UL || id == 0x285900372A34AA10UL;
+                bool watch = CiTreeWatchId(id);
                 if (!watch)
                 {
                     if (by.Contains("Plant.Dispose")) { sCiMarkPlants++; return; }   // harvested-plant disposes are counted only

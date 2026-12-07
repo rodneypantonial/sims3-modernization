@@ -5382,3 +5382,21 @@ What the rerun decides:
   destroy-side diag on the vector between the load slot and the load snap).
 - `native=yes proxy=no` (or `noproxy` names it): the world-file object stayed in the vector without script init: our page-in /
   born path skipped script init for it = ours, fix exactly.
+
+## 111. Tree watch: who destroys the two Bridgeport trees (2026-12-07, build ts3fixes.package.bp-tree-watch-1207, not run)
+
+`CiMarkDestroy` (CloudedIdentity.cs) logged a destroy only when the object's `LotCurrent` was the marked lot and the id was in the
+mark, so a destroy of an off-lot or out-of-world tree, or any destroy in arm A (no mark), passed silently. Suspects [inferred]: EA's
+`LotManager.CleanupObjectsNotOnLot` (destroys an object whose floor lies on another lot, §86), NRaas ErrorTrap
+`AddToBeDeleted`/`ProcessToBeDeleted` (out-of-world objects), the native `Simulator.DestroyObject` -> `0xD70B80` -> `0x939420`.
+Change (diag, always logged for exactly the two ids `0x2859003729D21E80` and `0x285900372A34AA10`, nothing else):
+- every `GameObject.Destroy` of a watched id, before any mark or lot test: `cloudedborn: treewatch destroy id= class= pos=x,y,z
+  inworld= destroyed= parent= floorlot= lotcurrent= by <callers>` (`floorlot` = `World.GetLotLocation(PositionOnFloor)`, the test
+  `CleanupObjectsNotOnLot` uses; `oow` / `empty` / `none` when there is no floor lot);
+- the same fields once at `CbSaveFlush` (`treewatch save`) and at the end of EA's world-start initializers
+  (`WorldBuilderData.StartupComplete`, `treewatch world-start`; a missing object reads `object=none`).
+Read: callers with `CleanupObjectsNotOnLot` and `floorlot != lotcurrent` = EA's cleanup; `ErrorTrap` in the callers = NRaas delete;
+`object=none` at the next phase with no destroy line = native drop (not through `GameObject.Destroy`). Item 3 (name whether
+`CleanupObjectsNotOnLot` ran on the load) not built: a hook-free check does not exist (no state it leaves is distinguishable from
+a vanilla world-start), the destroy line's callers name it when it destroys the trees. Queue `clouded-bp-treewatch-1207` (arms A
+Born=0 and B clouded, steps of `clouded-bp-treedrop-ab-rerun2-1207`, no recordGif); native unchanged.
