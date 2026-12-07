@@ -30,7 +30,7 @@ Tags: [verified] = read in code, log or decompiled scripts; [inferred] = not pro
   - One activation tick at the end.
 - **ETA:** the page-in starts at queue time (`VnQueue.InsertHook` / `VnDest`) and at the route plan (a `DoRoute` pre-hook). ETA comes
   from `Route.GetEstimatedTravelTime` [verified API]. Lots in flight are ordered earliest deadline first, at 2-10 ms per frame.
-- **Early arrival:** clock hold (game paused by us), capped at 5 s, at about 35 ms per frame. Recommended; Rodney decides against
+- **Early arrival:** Rodney decided 12-07: **accept the delay** (option B, §5). The Sim waits at the edge, capped at 5 s, with the game running, at about 35 ms per frame. The clock hold was the recommendation; Rodney chose the delay over
   "accept the delay" (§5).
 - **Preload ring:** 60 m in, 120 m out, 120 s dwell, at most 8 lots or 64 MB, stopped when memory is tight. The ring is shared with
   the near rule of re-cloud on demand.
@@ -153,7 +153,7 @@ Order is earliest deadline first: household, then camera / active lot, then the 
      - Outcome identical. The player sees up to 5 s of pause, with a "Loading <lot>" notice. The player's own pause or unpause
        ends the hold.
      - Exception to pause gating: the page-in may run while *we* hold the pause.
-   - **B, accept the delay:** up to 5 s real later than vanilla, with a different path. That breaks the household rule, so it
+   - **B, accept the delay (CHOSEN by Rodney 12-07):** up to 5 s real later than vanilla, with a different path. Rodney granted this as a narrow exception to the household rule; it
      needs Rodney's exception.
    - With either option: at the cap with work left, keep loading at 50 ms until done. The Sim is never moved, refused or
      stranded. Logged as `sliced-pagein: hh-ceiling lot= left-ms=`.
