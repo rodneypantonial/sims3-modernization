@@ -231976,7 +231976,7 @@
     "bug": "docs/380 §6 S9: wildflower growth on a born community lot (Sunset Valley spring)",
     "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedWildflowerSkip)",
     "save": "menu",
-    "note": "Forced: test_env season spring, wildflower op (EA's OnGrowWildflowersOnLot on a list holding one born community lot), pagein-due op (that lot's page-in check places the flower). Not forced: EA's own grow alarm timing.",
+    "note": "Forced: test_env season spring, a re-clouded plain venue (recloud-kind:venue; must-loads page every born community lot in by 10:00), wildflower op (EA's OnGrowWildflowersOnLot on a list holding one born community lot), pagein-due op (that lot's page-in check places the flower). Not forced: EA's own grow alarm timing.",
     "expect": "wildflower skip line (pick popped, lot stays born), then placed ok=1 after the page-in; roundtrip differs 0",
     "steps": [
       {
@@ -232171,6 +232171,35 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:venue"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:venue$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+        },
+        "note": "forces the born community lot: on Sunset Valley with Alto every born community lot is paged in by a must-load before 10:00 (rabbit holes at the 08:00 job start, Maywood Glen by the weather stone, Recurve Strand and the hospital near a household Sim; d4 run 12-06), so re-cloud one plain venue (no rabbit hole, no urnstone)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
           "args": [
             "wildflower"
@@ -232239,6 +232268,22 @@
         ],
         "noMatch": [
           "cloudedborn: spawner pagein-due FAIL no lot"
+        ]
+      },
+      "^recloud: begun recloud-kind:venue$": {
+        "match": [
+          "recloud: begun recloud-kind:venue"
+        ],
+        "noMatch": [
+          "recloud: REFUSED clouded task not running"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] ": {
+        "match": [
+          "recloud: recloud out lot=0x0908001F397A8970 objects=22 census=0xC988D0AC same=0 kept=0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED every candidate: near a household Sim; unknown holder SimDescription.m"
         ]
       }
     }
