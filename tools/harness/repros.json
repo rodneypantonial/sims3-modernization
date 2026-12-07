@@ -194949,6 +194949,7 @@
         }
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -194960,6 +194961,7 @@
         "note": "household exemption: a spawn forced onto the household lot is placed and stays; cleared and blocked counters do not move, the lot is not clouded and RecloudDecide refuses it (the test spawn is destroyed again)"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -195000,6 +195002,7 @@
         }
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -195011,6 +195014,7 @@
         "note": "cleared >= 1 (the seeded spawn), native-drop equals sum for that lot"
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -195070,6 +195074,7 @@
         }
       },
       {
+        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",

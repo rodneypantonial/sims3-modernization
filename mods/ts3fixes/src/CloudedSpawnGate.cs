@@ -109,9 +109,8 @@ namespace Ts3Fixes
             try
             {
                 if (sSgSet == null) sSgSet = typeof(ObjectSpawner).GetField("mObjectSet", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-                foreach (ICauseEffectSpawner c in Sims3.Gameplay.Queries.GetObjects<ICauseEffectSpawner>())
+                foreach (ObjectSpawner s in SgSpawners())
                 {
-                    ObjectSpawner s = c as ObjectSpawner;
                     if (s == null || s.HasBeenDestroyed || SgLotAt(s.Position) != lot.LotId) continue;
                     IDictionary set = sSgSet == null ? null : sSgSet.GetValue(s) as IDictionary;
                     if (set == null || set.Count == 0) continue;

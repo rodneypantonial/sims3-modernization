@@ -34,6 +34,11 @@ if (!(clr >= 0 && clr < mk)) fail('CbMark: SgClear must run right before the mar
 const rc = between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'static Dictionary<object, bool> RcDeadOutside()');
 const rclr = rc.indexOf('if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector);');
 if (!(rclr > rc.indexOf('CloudedCore.RecloudDecide(rf)') && rclr < rc.indexOf('RcPageSet(vector, kept, out why)') && rclr < rc.indexOf('CloudedNative.OutBegin('))) fail('RcOut: SgClear after the decision, before the page set and OutBegin');
+// enumeration (1207b): SgClear and the repro helper share SgSpawners (class + interface + per-lot queries); the interface-only query found no spawner in the repro run
+const clearBody = between(gate, 'static int SgClear(', 'static ');
+if (!clearBody.includes('in SgSpawners()') || clearBody.includes('GetObjects<ICauseEffectSpawner>')) fail('SgClear must enumerate through SgSpawners(), not the interface query alone');
+const chk = src('CloudedSpawnGateCheck.cs');
+if (!between(chk, 'static List<ObjectSpawner> SgSpawners()', 'static IDictionary SgSet(').includes('GetObjects<ObjectSpawner>()') || !chk.includes('lot.GetObjects<ObjectSpawner>()')) fail('SgSpawners must include the class query and every lot query');
 // page-in line
 if (!between(src('CloudedBorn.cs'), 'static bool CbPageIn(', 'static void CbWbdNote').includes('SgPagedIn(id);')) fail('CbPageIn: blocked-count line missing');
 // the gate runs at every exit of the spawner placement hook (3 exits)

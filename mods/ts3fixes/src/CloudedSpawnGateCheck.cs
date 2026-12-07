@@ -41,14 +41,19 @@ namespace Ts3Fixes
             return r;
         }
 
+        // Every ObjectSpawner of the world, no InWorld filter: the interface query alone found none on the first run (hh "spawners tried 0",
+        // spawngate-repro-sv-1207). Union of the class query, the interface query and every lot's own query; sSgEnum names the counts.
+        static bool SgSeen(Dictionary<ObjectSpawner, bool> d, ObjectSpawner s) { if (d.ContainsKey(s)) return false; d[s] = true; return true; }
+        static string sSgEnum = "";
         static List<ObjectSpawner> SgSpawners()
         {
             List<ObjectSpawner> l = new List<ObjectSpawner>();
-            foreach (ICauseEffectSpawner c in Sims3.Gameplay.Queries.GetObjects<ICauseEffectSpawner>())
-            {
-                ObjectSpawner s = c as ObjectSpawner;
-                if (s != null && !s.HasBeenDestroyed && s.InWorld) l.Add(s);
-            }
+            Dictionary<ObjectSpawner, bool> seen = new Dictionary<ObjectSpawner, bool>();
+            int a = 0, b = 0, c = 0;
+            try { foreach (ObjectSpawner s in Sims3.Gameplay.Queries.GetObjects<ObjectSpawner>()) if (s != null && !s.HasBeenDestroyed && SgSeen(seen, s)) { l.Add(s); a++; } } catch (Exception) { }
+            try { foreach (ICauseEffectSpawner i in Sims3.Gameplay.Queries.GetObjects<ICauseEffectSpawner>()) { ObjectSpawner s = i as ObjectSpawner; if (s != null && !s.HasBeenDestroyed && SgSeen(seen, s)) { l.Add(s); b++; } } } catch (Exception) { }
+            try { foreach (Lot lot in LotManager.AllLots) { if (lot == null) continue; foreach (ObjectSpawner s in lot.GetObjects<ObjectSpawner>()) if (s != null && !s.HasBeenDestroyed && SgSeen(seen, s)) { l.Add(s); c++; } } } catch (Exception) { }
+            sSgEnum = " (found: class query " + a + ", interface query +" + b + ", lot queries +" + c + ")";
             return l;
         }
 
@@ -98,7 +103,7 @@ namespace Ts3Fixes
                         sSgChkLot = id; sSgChkPos = s.Position; sSgChkSpawns = n; sSgChkOnce = once;
                         return "ok lot=0x" + id.ToString("X16") + " spawns=" + n + " oneshot=" + once + " spawner=" + s.GetType().Name;
                     }
-                    return "FAIL no community lot with a spawner that RecloudDecide accepts";
+                    return "FAIL no community lot with a spawner that RecloudDecide accepts" + sSgEnum;
                 }
                 case "verify-clear":
                 {
@@ -127,7 +132,7 @@ namespace Ts3Fixes
                         finally { try { s.SetPosition(orig); } catch (Exception) { } }
                         if (c[6021] > b0) return "ok lot=0x" + sSgChkLot.ToString("X16") + " blocked-delta=" + (c[6021] - b0) + " spawner=" + s.GetType().Name;
                     }
-                    return "FAIL no spawn was blocked, spawners tried " + tried;
+                    return "FAIL no spawn was blocked, spawners tried " + tried + sSgEnum;
                 }
                 case "verify-block":
                 {
@@ -171,7 +176,7 @@ namespace Ts3Fixes
                         bool ok = inHome && alive && da == 0 && db == 0 && !cloudable && !HpClouded(hid) && CbIndex(hid) < 0;
                         return (ok ? "ok" : "FAIL") + " lot=0x" + hid.ToString("X16") + " spawned=1 in-household-lot=" + (inHome ? 1 : 0) + " alive=" + (alive ? 1 : 0) + " cleared-delta=" + da + " blocked-delta=" + db + " cloudable=" + (cloudable ? 1 : 0) + " clouded=" + (HpClouded(hid) ? 1 : 0);
                     }
-                    return "FAIL no spawn placed on the household lot, spawners tried " + tried;
+                    return "FAIL no spawn placed on the household lot, spawners tried " + tried + sSgEnum;
                 }
             }
             return "FAIL unknown op";
