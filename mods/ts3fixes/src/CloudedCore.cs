@@ -1181,6 +1181,81 @@ namespace Ts3Fixes
             return res;
         }
 
+        // docs/370 §145 (kCloudedBornIdentity): one object's fingerprint from BOTH sources of a lot, the native lot vector (Src 1) and
+        // the script lot query (Src 2). Spawn 0 none, 1 spawner, 2 spawned by a spawner, 3 one-shot spawn class. InvK 0 none, 1 a Sim's
+        // inventory, 2 an object's inventory. Fl 1 destroyed, 2 native entry without a script target, 4 Sim-held. ParKI / InvKI = the
+        // parent's / inventory owner's product instance (ids change when a page-in remakes the objects; keys and slots do not).
+        public class FpRec : ObjRec
+        {
+            public byte Src, Spawn, InvK, Fl; public string Name, InvT; public ulong InvId, InvKI, ParKI, LotCur; public uint Slot;
+            public bool SamePlace(FpRec o) { return ParKI == o.ParKI && Slot == o.Slot && InvK == o.InvK && InvKI == o.InvKI && LotCur == o.LotCur; }
+            public string Text(ulong lot)
+            {
+                string s = (Id == 0 ? "?" : "0x" + Id.ToString("X16")) + " " + ObjShort(Class) + " key=" + KeyText().Replace(' ', '_');
+                if (!string.IsNullOrEmpty(Name)) s += " name=" + Safe(Name);
+                s += " src=" + ((Src & 3) == 3 ? "native+script" : (Src & 1) != 0 ? "native" : "script");
+                if (Spawn != 0) s += " spawn=" + (Spawn == 1 ? "spawner" : Spawn == 2 ? "spawned" : "oneshot");
+                if (InvK != 0) s += " inv=" + (InvK == 1 ? "sim:" : "obj:") + Safe(InvT ?? "?") + ":0x" + InvId.ToString("X16");
+                if (OwnK == 1) s += " parent=" + Safe(OwnT ?? "?") + ":0x" + OwnId.ToString("X16") + " slot=0x" + Slot.ToString("X8");
+                s += " lot=" + (LotCur == 0 ? "none" : LotCur == lot ? "this" : "0x" + LotCur.ToString("X16")) + " L" + Lv + " pos=" + PosText();
+                if ((Fl & 1) != 0) s += " destroyed"; if ((Fl & 2) != 0) s += " no-target"; if ((Fl & 4) != 0) s += " simheld";
+                return s;
+            }
+            static string Safe(string t) { return t.Replace(' ', '_').Replace(';', ',').Replace('[', '(').Replace(']', ')'); }
+        }
+
+        // §145: which objects differ between the mark (a) and the page-in (b), matched by identity: same id first, then a remade object
+        // by product key + parent key/slot + inventory owner key + lot + tenth-unit position, then by the same without position (moved).
+        // Unmatched entries listed by the native vector only go to nativeonly (- = only at the mark, + = only now); a matched entry whose
+        // sources changed to or from native-only too (a>b). One line, <= cap entries over all buckets, totals in total=; empty when equal.
+        public static string IdentityDiff(ulong lot, string via, List<FpRec> a, List<FpRec> b, int cap)
+        {
+            IdAcc c = new IdAcc(lot, cap);
+            bool[] ua = new bool[a.Count], ub = new bool[b.Count];
+            Dictionary<ulong, int> bi = new Dictionary<ulong, int>();
+            for (int j = 0; j < b.Count; j++) if (b[j].Id != 0 && !bi.ContainsKey(b[j].Id)) bi[b[j].Id] = j;
+            for (int i = 0; i < a.Count; i++) { int j; if (a[i].Id != 0 && bi.TryGetValue(a[i].Id, out j) && !ub[j]) { ua[i] = ub[j] = true; c.Pair(a[i], b[j]); } }
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < a.Count; i++)
+                {
+                    if (ua[i]) continue;
+                    for (int j = 0; j < b.Count; j++)
+                        if (!ub[j] && a[i].SameKey(b[j]) && a[i].SamePlace(b[j]) && (pass == 1 || a[i].SamePos(b[j]))) { ua[i] = ub[j] = true; c.Pair(a[i], b[j]); break; }
+                }
+            for (int i = 0; i < a.Count; i++) if (!ua[i]) c.Add(a[i].Src == 1 ? 3 : 0, (a[i].Src == 1 ? "- " : "") + a[i].Text(lot));
+            for (int j = 0; j < b.Count; j++) if (!ub[j]) c.Add(b[j].Src == 1 ? 3 : 1, (b[j].Src == 1 ? "+ " : "") + b[j].Text(lot));
+            return c.Line(via);
+        }
+        // buckets of IdentityDiff: 0 missing, 1 extra, 2 moved, 3 nativeonly
+        class IdAcc
+        {
+            readonly ulong lot; readonly int cap; int shown; readonly int[] n = new int[4];
+            readonly List<string>[] bk = { new List<string>(), new List<string>(), new List<string>(), new List<string>() };
+            public IdAcc(ulong l, int c) { lot = l; cap = c; }
+            public void Add(int k, string t) { n[k]++; if (shown < cap) { bk[k].Add(t); shown++; } }
+            public void Pair(FpRec x, FpRec y)
+            {
+                if ((x.Src == 1) != (y.Src == 1)) { Add(3, SrcName(x.Src) + ">" + SrcName(y.Src) + " " + y.Text(lot)); return; }
+                if (x.SamePlace(y) && x.SamePos(y) && x.Lv == y.Lv) return;
+                Add(2, y.Text(lot) + " was=" + (x.OwnK == 1 ? "parent:" + (x.OwnT ?? "?") + "/0x" + x.Slot.ToString("X8") + "," : "") + (x.InvK != 0 ? "inv:" + (x.InvT ?? "?") + "," : "")
+                    + "lot:" + (x.LotCur == lot ? "this" : x.LotCur == 0 ? "none" : "0x" + x.LotCur.ToString("X16")) + ",L" + x.Lv + "," + x.PosText());
+            }
+            public string Line(string via)
+            {
+                int t = n[0] + n[1] + n[2] + n[3];
+                if (t == 0) return "";
+                string s = "cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " via=" + via + " basis=identity total=" + t + " shown=" + shown;
+                string[] names = { "missing", "extra", "moved", "nativeonly" };
+                for (int k = 0; k < 4; k++) s += " " + names[k] + "=" + n[k] + "[" + string.Join("; ", bk[k].ToArray()) + "]";
+                return s;
+            }
+        }
+        static string SrcName(byte s) { return (s & 3) == 3 ? "both" : (s & 1) != 0 ? "native" : "script"; }
+        // §145 memory bound: <= kFpLotMax fingerprints per lot (more = the lot keeps the classcount diff), <= kFpTotalMax held over all
+        // marked lots (~100 B each, ~4 MB at the cap); a lot's set is freed at its page-in check, all of them at the next mark
+        public const int kFpLotMax = 1024, kFpTotalMax = 40000;
+        public static bool FpFits(int lotRecs, int heldNow) { return lotRecs <= kFpLotMax && heldNow + lotRecs <= kFpTotalMax; }
+
         // docs/370 §104 R1: a native-only entry (no script proxy) of the effect type is an owner's VisualEffect or a saved copy of one;
         // it leaves the lot count at every end, slotted or not (the owner is counted and censused on its own). Only this one type.
         public const uint kFxType = 0x2DA18F83;

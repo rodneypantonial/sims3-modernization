@@ -25,7 +25,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { csFormatToRegex, escapeRe, isCsFormat, lineNfa, literalWords, minWildLetters, printfToRegex, ruleAnchor, ruleLetters, ruleNfa, rulePairs, ruleWords, Unsupported, WILD } from './regex-intersect.ts';
 import { s3saImages } from '../extract-assemblies.ts';
-import { agentDbProblem, loadDb, type Build } from '../builds.ts';
+import { agentDbProblem, loadDb, packageTuning, type Build } from '../builds.ts';
 import { rewindExeState } from './queue-rewind.ts';
 import { EXE as REWIND_EXE } from './rewind-smoke.ts';
 
@@ -229,6 +229,16 @@ export function rewindExeRow(q: any, jobs: any[], exe: boolean | 'stale'): Row |
   const used = (q.rewind && q.rewind !== 'off') || jobs.some(j => j.run?.rewindGames);
   return used && exe !== true ? { job: '(queue)', level: 'FAIL', what: `rewind-spike.exe ${exe === 'stale' ? 'older than its sources or built from other sources' : 'missing'}: run tools\harness\rewind\build.cmd` } : null;
 }
+// docs/370 §145 (Rodney 12-08): diagnostics that cost per page-in run in correctness queues only; a queue that measures ms (profile timing
+// jobs, M0 / pagein-cost / timing queues, the -pc ts3fixes arm) refuses with one on
+export const TIMING_OFF = ['kCloudedBornIdentity'];
+export const measuresMs = (queueFile: string, j: any): boolean => (!!j.run?.profile && j.noiseCheck !== false) || j.measuresMs === true
+  || /pagein-cost|(^|[-_])m0([-_.]|$)|timing/i.test(basename(queueFile)) || /-pc$/.test(String(j.fixesPackage ?? ''));
+export function timingDiagProblem(timing: boolean, tuning: Record<string, unknown>): string | null {
+  const on = TIMING_OFF.filter(k => tuning[k] === true || String(tuning[k]).toLowerCase() === 'true');
+  return timing && on.length ? `timing queue with diagnostic ${on.join(', ')} on (docs/370 §145: correctness queues only)` : null;
+}
+const tuningOf = new Map<string, Record<string, unknown> | null>();
 const requireLevelRaw = requireLevel, matchRuleRaw = matchRule;
 const candCache = new Map<string, [Cand[], Cand[] | null]>(), verdicts = new Map<string, Map<string, any>>(); // per process: pins are files on disk
 export function preflight(queueFile: string, o: Opts = {}): Row[] {
@@ -243,6 +253,11 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     // a3. agentPackage against builds.json: the same refusal queue.ts's installAgent makes at the job (2026-12-06: dry-run passed, the job refused)
     { const ap = j.agentPackage ?? top.agentPackage;
       if (typeof ap === 'string' && ap && existsSync(pathIn(root, ap))) { const dbp = agentDbProblem(o.db ?? loadDb(), ap, createHash('sha256').update(readFileSync(pathIn(root, ap))).digest('hex')); if (dbp.refuse) add('FAIL', `pin: agentPackage ${ap} ${dbp.text}`); } }
+    // a4. §145: no per-page-in diagnostic in a queue that measures ms
+    { const fp = j.fixesPackage;
+      if (typeof fp === 'string' && fp && existsSync(pathIn(root, fp))) {
+        const pp = pathIn(root, fp); if (!tuningOf.has(pp)) { try { tuningOf.set(pp, packageTuning(readFileSync(pp)).tuning); } catch { tuningOf.set(pp, null); } }
+        const t = tuningOf.get(pp), p = t ? timingDiagProblem(measuresMs(queueFile, j), t) : null; if (p) add('FAIL', `pin: fixesPackage ${fp}: ${p}`); } }
     // b. pins
     let atlasSrcs: Src[] = [], manifest: Manifest | null = null, asiStrings: string[] = [], pkgStrings: string[] = [];
     if (j.extraAsi?.asi) {
@@ -337,6 +352,12 @@ export const failed = (rows: Row[]) => rows.some(r => r.level === 'FAIL');
 
 // ---- self-check: fixtures for a stale regex, a moved string, a wrong sha, a missing commit, a forbid with no match ----
 function selfCheck() {
+  // §145: identity diag on = FAIL only in a queue that measures ms
+  assert.ok(measuresMs('q/clouded-pagein-cost-1207-clouded-1207r1f.json', {}) && measuresMs('q/x.json', { fixesPackage: 'game-copy/ts3fixes.package.clouded-1207r1f-pc' }) && measuresMs('x.json', { run: { profile: '10m' } }));
+  assert.ok(measuresMs('q/chain-m0.json', {}) && !measuresMs('q/clouded-bornscript-save-1207-clouded-1207r1f.json', { fixesPackage: 'game-copy/ts3fixes.package.clouded-1207r1f' }) && !measuresMs('x.json', { run: { profile: '10m' }, noiseCheck: false }));
+  assert.ok(!measuresMs('q/clouded-pcgate-1207.json', { fixesPackage: 'game-copy/ts3fixes.package.x-pcx' }) && !measuresMs('q/m0re.json', {}), 'pc / m0 only as whole tokens');
+  assert.match(timingDiagProblem(true, { kCloudedBornIdentity: true })!, /kCloudedBornIdentity on/); assert.equal(timingDiagProblem(false, { kCloudedBornIdentity: true }), null);
+  assert.equal(timingDiagProblem(true, { kCloudedBornIdentity: false }), null); assert.equal(timingDiagProblem(true, {}), null); assert.ok(timingDiagProblem(true, { kCloudedBornIdentity: 'True' }));
   assert.equal(rewindExeRow({ rewind: 'auto' }, [], 'stale')?.level, 'FAIL'); assert.equal(rewindExeRow({}, [{ run: { rewindGames: {} } }], false)?.level, 'FAIL');
   assert.equal(rewindExeRow({ rewind: 'auto' }, [], true), null); assert.equal(rewindExeRow({}, [{}], 'stale'), null); assert.equal(rewindExeRow({ rewind: 'off' }, [], false), null);
   const d = mkdtempSync(join(tmpdir(), 'preflight-'));

@@ -117,7 +117,58 @@ function report(p: string, lots: boolean): string[] {
   return tail();
 }
 
+// docs/370 §145 (kCloudedBornIdentity): one identity diff line per differing page-in, both sources (native vector + script query)
+// `cloudedborn: objdiff lot=0x.. via=pagein basis=identity total=N shown=N missing=N[e; e] extra=N[..] moved=N[..] nativeonly=N[..]`
+export const IDENT = /cloudedborn: objdiff lot=(0x[0-9A-F]{16}) via=(\w+) basis=identity total=(\d+) shown=(\d+) missing=(\d+)\[(.*?)\] extra=(\d+)\[(.*?)\] moved=(\d+)\[(.*?)\] nativeonly=(\d+)\[(.*?)\]\s*$/;
+// one entry: [side ](0xID|?) Class key=K [name=N] src=S [spawn=K] [inv=sim|obj:T:0xID] [parent=T:0xID slot=0xS] lot=L Ln pos=P [flags] [was=W]
+export const IDENT_ENTRY = /^(?:(\+|-|\w+>\w+) )?(0x[0-9A-F]{16}|\?) (\S+) key=(\S+)(?: name=(\S+))? src=(native\+script|native|script)(?: spawn=(spawner|spawned|oneshot))?(?: inv=(sim|obj):(\S+):(0x[0-9A-F]{16}))?(?: parent=(\S+):(0x[0-9A-F]{16}) slot=(0x[0-9A-F]{8}))? lot=(this|none|0x[0-9A-F]{16}) L(-?\d+) pos=(\S+)((?: (?:destroyed|no-target|simheld))*)(?: was=(\S+))?$/;
+export type IdEntry = { bucket: 'missing' | 'extra' | 'moved' | 'nativeonly'; side: string; id: string; cls: string; key: string; name: string; src: string; spawn: string;
+  inv: string; invT: string; invId: string; parT: string; parId: string; slot: string; lot: string; level: number; pos: string; flags: string[]; was: string };
+export type IdLine = { lot: string; via: string; total: number; shown: number; counts: Record<IdEntry['bucket'], number>; entries: IdEntry[]; bad: string[] };
+export function parseIdentity(line: string): IdLine | null {
+  const m = IDENT.exec(line); if (!m) return null;
+  const r: IdLine = { lot: m[1], via: m[2], total: +m[3], shown: +m[4], counts: { missing: +m[5], extra: +m[7], moved: +m[9], nativeonly: +m[11] }, entries: [], bad: [] };
+  for (const [b, txt] of [['missing', m[6]], ['extra', m[8]], ['moved', m[10]], ['nativeonly', m[12]]] as const)
+    for (const e of txt ? txt.split('; ') : []) {
+      const x = IDENT_ENTRY.exec(e);
+      if (!x) { r.bad.push(e); continue; }
+      r.entries.push({ bucket: b, side: x[1] ?? '', id: x[2], cls: x[3], key: x[4], name: x[5] ?? '', src: x[6], spawn: x[7] ?? '', inv: x[8] ?? '', invT: x[9] ?? '', invId: x[10] ?? '',
+        parT: x[11] ?? '', parId: x[12] ?? '', slot: x[13] ?? '', lot: x[14] === 'this' ? m[1] : x[14], level: +x[15], pos: x[16], flags: x[17].trim() ? x[17].trim().split(' ') : [], was: x[18] ?? '' });
+    }
+  return r;
+}
+// "extra: Cell_Phone (Phone) in Sim 0x..'s inventory at lot 0x.. [script only]": runtime catalog name, else the static name
+// (tools/product-names.ts), class from the line, else the static class; spawner / one-shot / effect type named
+export function explain(e: IdEntry, names?: Map<string, { name?: string; cls?: string }>): string {
+  const inst = /([0-9A-Fa-f]{1,16})$/.exec(e.key)?.[1]?.toLowerCase().padStart(16, '0'), st = inst ? names?.get(inst) : undefined;
+  const nm = e.name || st?.name || '?', cls = e.cls !== 'NoScript' ? e.cls : st?.cls?.split('.').pop() ?? 'no script object';
+  const tags = [e.spawn, /^0x2DA18F83-/i.test(e.key) ? 'effect' : '', /Spawner/i.test(cls) && !e.spawn ? 'spawner class' : '', ...e.flags].filter(Boolean);
+  const where = e.inv ? `in ${e.inv === 'sim' ? 'Sim' : e.invT} ${e.invId}'s inventory` : e.parT ? `on ${e.parT} ${e.parId} slot ${e.slot}` : `at pos ${e.pos} L${e.level}`;
+  const side = e.side === '+' ? ' (only now)' : e.side === '-' ? ' (only at the mark)' : e.side ? ` (sources ${e.side})` : '';
+  return `${e.bucket}${side}: ${nm} (${cls}${tags.length ? ', ' + tags.join(', ') : ''}) ${where} at lot ${e.lot} [${e.src}${e.was ? ', was ' + e.was : ''}] id ${e.id}`;
+}
+
 function selfCheck(): void {
+  {   // §145 identity line (the game's CloudedCore.IdentityDiff output, selftest cloudedcensus)
+    const ln = '07:01:02 cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=4 shown=4 missing=1[0x0000000000000003 Obj11 key=0x319E4F1D-0x00000000-0x000000000000000B src=native+script lot=this L0 pos=0.9,0,0] extra=1[0x000000000000001F Obj13 key=0x319E4F1D-0x00000000-0x000000000000000D name=Cell_Phone src=script inv=sim:Sim:0x0000000000000077 lot=this L0 pos=0.4,0,0] moved=1[0x0000000000000016 Obj10 key=0x319E4F1D-0x00000000-0x000000000000000A src=native+script lot=this L0 pos=0.6,0,0 was=lot:this,L0,0.5,0,0] nativeonly=1[+ 0x000000000000001E NoScript key=0x319E4F1D-0x00000000-0x000000000000000C src=native lot=this L0 pos=0,0,0 no-target]';
+    const p = parseIdentity(ln)!;
+    assert.ok(p && p.bad.length === 0 && p.entries.length === 4, JSON.stringify(p?.bad));
+    assert.deepEqual(p.counts, { missing: 1, extra: 1, moved: 1, nativeonly: 1 });
+    const names = new Map([['000000000000000c', { name: 'SculptureRock', cls: 'Sims3.Gameplay.Objects.Decorations.Sculpture' }], ['000000000000000b', { name: 'StoveCountry' }]]);
+    assert.equal(explain(p.entries[1], names), 'extra: Cell_Phone (Obj13) in Sim 0x0000000000000077\'s inventory at lot 0x0000000000000ABC [script] id 0x000000000000001F');
+    assert.equal(explain(p.entries[3], names), 'nativeonly (only now): SculptureRock (Sculpture, no-target) at pos 0,0,0 L0 at lot 0x0000000000000ABC [native] id 0x000000000000001E');
+    assert.equal(explain(p.entries[0], names), 'missing: StoveCountry (Obj11) at pos 0.9,0,0 L0 at lot 0x0000000000000ABC [native+script] id 0x0000000000000003');
+    assert.match(explain(p.entries[2]), /^moved: \? \(Obj10\) .* was lot:this,L0,0.5,0,0\] /);
+    const sl = parseIdentity('cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=1 shown=1 missing=0[] extra=1[0x0000000000000009 RockSpawner key=0x319E4F1D-0x00000000-0x0000000000000009 src=script spawn=spawner parent=Counter:0x0000000000000002 slot=0x0000ABCD lot=0x0000000000000DEF L1 pos=1,2,3 destroyed simheld] moved=0[] nativeonly=0[]')!;
+    assert.equal(sl.entries[0].parT, 'Counter'); assert.deepEqual(sl.entries[0].flags, ['destroyed', 'simheld']);
+    assert.equal(explain(sl.entries[0]), 'extra: ? (RockSpawner, spawner, destroyed, simheld) on Counter 0x0000000000000002 slot 0x0000ABCD at lot 0x0000000000000DEF [script] id 0x0000000000000009');
+    for (const bad of ['cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=classcount total=1 shown=1 missing=0[] extra=0[] moved=0[] nativeonly=0[]',
+      'cloudedborn: objdiff lot=0x0ABC via=pagein basis=identity total=1 shown=1 missing=0[] extra=0[] moved=0[] nativeonly=0[]',
+      'cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=1 shown=1 missing=0[] extra=0[] moved=0[]']) assert.equal(IDENT.test(bad), false, bad);
+    assert.equal(IDENT_ENTRY.test('0x0000000000000003 Obj11 key=x src=both lot=this L0 pos=0,0,0'), false, 'src both is not a value');
+    // the identity-equal none line still parses as a none line
+    assert.ok(NONE.test('cloudedborn: objdiff lot=0x0000000000000ABC via=pagein none identity-equal basis=identity'));
+  }
   const log = [
     '12:00:01 cloudedborn: objdiff-sum lot=0x00000000000000AB via=save missing=1 extra=2 changed=1 rows=4',
     '12:00:01 cloudedborn: objdiff lot=0x00000000000000AB kind=missing class=TreePlumbPurple key=0x1234 id=0x00000000000000C1 pos=3,0,3 owner=-',

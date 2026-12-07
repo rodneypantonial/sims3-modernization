@@ -771,6 +771,37 @@ static class CloudedCensusTest
             d = CloudedCore.ObjDiff(5, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", "");
             Check(d.Count == 1 && d[0].EndsWith("none - basis=id"), "objdiff none line with no field text uses -");
             Check(CloudedCore.ObjDiff(6, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", null).Count == 0, "objdiff none == null: no line");
+
+            // docs/370 §145: identity diff of both sources (id, then key + place + pos for remade objects, then key + place = moved)
+            {
+                Func<ulong, ulong, byte, int, CloudedCore.FpRec> F = delegate(ulong id, ulong ki, byte src, int x)
+                {
+                    CloudedCore.FpRec r = new CloudedCore.FpRec(); r.Id = id; r.Class = "G.Obj" + ki; r.HasKey = true; r.KT = 0x319E4F1D; r.KI = ki; r.Src = src;
+                    r.HasPos = true; r.PX = x; r.LotCur = 0xABC; return r;
+                };
+                // same set, every object remade (new ids, same key + place + pos): equal
+                List<CloudedCore.FpRec> ma = new List<CloudedCore.FpRec> { F(1, 10, 3, 5), F(2, 10, 3, 7), F(3, 11, 3, 9) };
+                List<CloudedCore.FpRec> nb = new List<CloudedCore.FpRec> { F(21, 10, 3, 7), F(22, 10, 3, 5), F(23, 11, 3, 9) };
+                Check(CloudedCore.IdentityDiff(0xABC, "pagein", ma, nb, 24) == "", "identity: remade objects match by key + place + pos");
+                // r1e case: one more native-only entry now; one object moved; one missing; one script extra
+                nb = new List<CloudedCore.FpRec> { F(21, 10, 3, 7), F(22, 10, 3, 6), F(30, 12, 1, 0), F(31, 13, 2, 4) };
+                nb[2].Fl = 2; nb[2].Class = "NoScript";
+                CloudedCore.FpRec inv = F(31, 13, 2, 4); inv.InvK = 1; inv.InvT = "Sim"; inv.InvId = 0x77; inv.Name = "Cell Phone"; nb[3] = inv;
+                string idd = CloudedCore.IdentityDiff(0xABC, "pagein", ma, nb, 24);
+                Check(idd.StartsWith("cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=4 shown=4 missing=1[0x0000000000000003 Obj11 "), "identity: summary + missing names the object: " + idd);
+                Check(idd.Contains(" extra=1[0x000000000000001F Obj13 key=0x319E4F1D-0x00000000-0x000000000000000D name=Cell_Phone src=script inv=sim:Sim:0x0000000000000077 lot=this L0 pos=0.4,0,0]"), "identity: extra names inventory owner + catalog name");
+                Check(idd.Contains(" moved=1[0x0000000000000016 Obj10 ") && idd.Contains("was=lot:this,L0,0.5,0,0]"), "identity: moved shows where it was");
+                Check(idd.Contains(" nativeonly=1[+ 0x000000000000001E NoScript key=0x319E4F1D-0x00000000-0x000000000000000C src=native lot=this L0 pos=0,0,0 no-target]"), "identity: native-only entry named with its side: " + idd);
+                // a script-listed object at the mark that only the native vector lists now
+                List<CloudedCore.FpRec> sa = new List<CloudedCore.FpRec> { F(5, 14, 3, 1) }, sb = new List<CloudedCore.FpRec> { F(5, 14, 1, 1) };
+                Check(CloudedCore.IdentityDiff(1, "pagein", sa, sb, 24).Contains("nativeonly=1[both>native 0x0000000000000005"), "identity: source change to native-only");
+                // cap: 30 missing, 24 shown, total 30
+                List<CloudedCore.FpRec> big2 = new List<CloudedCore.FpRec>();
+                for (ulong i = 1; i <= 30; i++) big2.Add(F(i, 15, 3, (int)i));
+                idd = CloudedCore.IdentityDiff(2, "pagein", big2, new List<CloudedCore.FpRec>(), 24);
+                Check(idd.Contains("total=30 shown=24 missing=30[") && idd.Split(';').Length == 24, "identity: capped at 24 entries with the total");
+                Check(CloudedCore.FpFits(1024, 0) && !CloudedCore.FpFits(1025, 0) && !CloudedCore.FpFits(10, 39995), "identity: memory bound per lot and total");
+            }
             // docs/370 §104 R1: only the effect type leaves the count, never an OBJD native-only entry
             Check(CloudedCore.NativeOnlyOut(0x2DA18F83) && !CloudedCore.NativeOnlyOut(0x319E4F1D) && !CloudedCore.NativeOnlyOut(0), "R1: effect type out, OBJD and unknown counted");
             // §104 R3: mark keys vs check keys diff per key (missing / extra), equal keys pair; class entries still pair by class

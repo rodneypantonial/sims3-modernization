@@ -15,6 +15,8 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmS
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { findJsonl } from './verdict.ts';
+import { explain, IDENT, parseIdentity } from './clouded-objdiff.ts';
+import { productNames, type Product } from '../product-names.ts';
 
 export type Cause = { id: string; on: 'verdict' | 'lot'; verdict: 'known' | 'expected' | 'collateral' | 'byLots'; fix?: string[]; class: string;
   match: string; when?: string; lots?: 'rt' | 'differs'; cases?: { match?: string[]; noMatch?: string[]; when?: string[] } };
@@ -106,7 +108,13 @@ export function classifyRun(run: Run, cat: Cause[], inBuild: InBuild): { hits: H
 
 // ---- report
 const short = (s: string, n = 150) => s.length > n ? s.slice(0, n - 3) + '...' : s;
-export function report(run: Run, r: ReturnType<typeof classifyRun>, allLots = false): { text: string; unknown: boolean } {
+// docs/370 §145: each differing page-in's identity diff entries, named (runtime catalog name, else the static product name)
+export function identityLines(native: string[], names?: Map<string, Product>, cap = 20): string[] {
+  const all = native.map(l => parseIdentity(l)).filter(x => x !== null).flatMap(x => [...x!.entries.map(e => explain(e, names)), ...(x!.total > x!.shown ? [`lot ${x!.lot}: ${x!.total - x!.shown} more entries not logged (cap)`] : []), ...x!.bad.map(b => `unparsed entry: ${b}`)]);
+  return all.length > cap ? [...all.slice(0, cap), `... ${all.length - cap} more (clouded-objdiff.ts on the log)`] : all;
+}
+
+export function report(run: Run, r: ReturnType<typeof classifyRun>, allLots = false, names?: Map<string, Product>): { text: string; unknown: boolean } {
   const unknown = r.hits.some(h => h.status === 'UNKNOWN');
   const head = `## ${run.queue} ${run.job} ${run.time.slice(11, 16)} build ${run.build}: ${unknown ? 'UNKNOWN (needs agent)' : r.hits.some(h => h.status === 'KNOWN') ? 'KNOWN' : 'EXPECTED'}`;
   const groups = new Map<string, { h: Hit; n: number; lotIds: Set<string> }>();
@@ -133,6 +141,8 @@ export function report(run: Run, r: ReturnType<typeof classifyRun>, allLots = fa
     for (const x of show.slice(0, allLots ? 999 : 12)) lines.push(`| ${x.lot.lot} | ${x.lot.judged || 'page-in'} | ${x.lot.counts} | ${short(x.lot.diff || '-', 90)} | ${x.hit.status === 'UNKNOWN' ? `UNKNOWN${x.hit.note.startsWith('fix') ? ' ' + x.hit.cause!.id + ': ' + x.hit.note : ''}` : `${x.hit.status} ${x.hit.cause!.id}`} |`);
     if (show.length > 12 && !allLots) lines.push(`(${show.length - 12} more unexplained lots: --lots)`);
   }
+  const idl = identityLines(run.native, names);
+  if (idl.length) lines.push('', 'objdiff (identity, docs/370 §145):', ...idl.map(l => '  ' + l));
   if (unknown) {
     const ids = new Set(r.lots.filter(x => x.hit.status === 'UNKNOWN').map(x => x.lot.lot));
     const raw = [...r.hits.filter(h => h.status === 'UNKNOWN').map(h => `check: ${h.what}`),
@@ -239,6 +249,13 @@ function selfCheck() {
   // job log slice by UTC time, untimed lines follow the last timed one
   assert.deepEqual(sliceJobLog('20:11:00 a\n20:16:50 b\nFAIL: step failed\n20:17:00 c', '2026-12-05T20:11:30Z', '2026-12-05T20:16:53Z'), ['20:16:50 b', 'FAIL: step failed']);
   assert.deepEqual(joinPieces('ts3fixes: a\nts3fixes: + b\nx'), ['ts3fixes: ab', 'x']);
+  {   // docs/370 §145: identity entries named in the report (static name when the game logged none); cap with a more line
+    const il = 'ts3fixes: cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=3 shown=1 missing=0[] extra=1[0x000000000000001F Phone key=0x319E4F1D-0x00000000-0x000000000000000D src=script inv=sim:Sim:0x0000000000000077 lot=this L0 pos=0.4,0,0] moved=0[] nativeonly=0[]';
+    const nm = new Map([['000000000000000d', { name: 'PhoneCell' }]]);
+    assert.deepEqual(identityLines(joinPieces(il), nm), ["extra: PhoneCell (Phone) in Sim 0x0000000000000077's inventory at lot 0x0000000000000ABC [script] id 0x000000000000001F", 'lot 0x0000000000000ABC: 2 more entries not logged (cap)']);
+    assert.equal(identityLines([il, il, il], nm, 4).at(-1), '... 2 more (clouded-objdiff.ts on the log)');
+    assert.deepEqual(identityLines(['cloudedborn: objdiff lot=0x0000000000000ABC via=pagein none - basis=classcount']), []);
+  }
   // end to end on a temp queue dir: exit 2 for the novel row, 0 for the known one
   const t = mkdtempSync(join(tmpdir(), 'triage-diff-'));
   try {
@@ -266,7 +283,8 @@ if (import.meta.main) {
   try { src = resolveInput(a[0]); } catch (e) { console.error(`triage-diff: ${(e as Error).message}`); process.exit(1); }
   let runs = runsFrom(src.jsonl, job ?? src.job, since); if (last) runs = runs.slice(-1);
   const cat = loadCatalog(), inBuild = gitInBuild(REPO);
-  const out = runs.map(run => report(run, classifyRun(run, cat, inBuild), allLots));
+  const names = runs.some(run => run.native.some(l => IDENT.test(l))) ? productNames() : undefined;   // only when a run has identity lines
+  const out = runs.map(run => report(run, classifyRun(run, cat, inBuild), allLots, names));
   const text = runs.length ? out.map(o => o.text).join('\n\n') : `no failed row in ${src.jsonl}${job ? ` for job ${job}` : ''}`;
   console.log(text);
   if (append) { const q = runs[0]?.queue ?? basename(src.jsonl).replace(/-\d{4}-\d\d-\d\d\.jsonl$/, ''); appendFileSync(join(dirname(src.jsonl), `triage-${q}.md`), `\n<!-- triage-diff ${new Date().toISOString()} -->\n${text}\n`); }
