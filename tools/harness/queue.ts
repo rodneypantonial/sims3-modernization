@@ -1703,7 +1703,7 @@ export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: stri
     if (!o.exists(bd) && o.mkdir) { try { o.mkdir(bd); o.log?.(`preflight: build/ created: ${bd}`); } catch (e: any) { out.push(`build/ missing in ${o.root} and mkdir failed: ${e.message}`); } }
   } else if (!o.exists(gc)) out.push(`game-copy missing in ${o.root} (no main checkout game-copy to link to)`);
   for (const j of jobs) {
-    const pins: [string, unknown][] = PIN_FILE_KEYS.filter(k => !(k === 'asi' && j.asi === 'tested')).map(k => [k, (j as any)[k]]);
+    const pins: [string, unknown][] = PIN_FILE_KEYS.filter(k => !(k === 'asi' && (j.asi === 'tested' || (j.asi === 'none' && j.ourMods === false)))).map(k => [k, (j as any)[k]]);
     pins.push(['extraAsi.asi', j.extraAsi?.asi]);
     for (const [k, v] of pins) if (typeof v === 'string' && v && !o.exists(resolve(o.root, v))) out.push(`${j.id}: ${k} missing: ${v}`);
     for (const id of o.reproIds(j)) if (!o.knownRepros.has(id)) out.push(`${j.id}: repro ${id} not in tools/harness/repros.json`);
@@ -1732,7 +1732,7 @@ if (values['self-check']) {
       assert.deepEqual(preflightProblems([mk({})], h('link')), []); assert.deepEqual(dirs, ['/main/wt/build'], 'missing build/ created'); assert.equal(logs.length, 1);
       assert.match(preflightProblems([mk({})], h('other'))[0], /real file or directory/);
       assert.match(preflightProblems([mk({})], h('link', '/elsewhere/game-copy'))[0], /not to /);
-      made.length = 0; ex.delete('/main/wt/game-copy'); assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], h('none')), []); assert.deepEqual(made, ['/main/wt/game-copy'], 'missing link recreated');
+      made.length = 0; ex.delete('/main/wt/game-copy'); assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], h('none')), []); assert.deepEqual(preflightProblems([mk({ asi: 'none', ourMods: false })], h('link')), [], 'ourMods false asi none: no pin'); assert.equal(preflightProblems([mk({ asi: 'none' })], h('link')).length, 1, 'asi none without ourMods false stays a pin'); assert.deepEqual(made, ['/main/wt/game-copy'], 'missing link recreated');
     }
   }
   { // keep-crash-logging: log, bridge logs, Apex crash file, new ScriptError xml kept; old ones and missing sources skipped

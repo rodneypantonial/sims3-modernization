@@ -5401,6 +5401,32 @@ Read: callers with `CleanupObjectsNotOnLot` and `floorlot != lotcurrent` = EA's 
 a vanilla world-start), the destroy line's callers name it when it destroys the trees. Queue `clouded-bp-treewatch-1207` (arms A
 Born=0 and B clouded, steps of `clouded-bp-treedrop-ab-rerun2-1207`, no recordGif); native unchanged.
 
+### 112.1 Run 1 result (queue `clouded-bp-treewatch-1207`, 2026-12-07) and rerun 1
+
+- [verified, log] Arm A (Born=0, TreeDropDiag=1, ts3fixes 1207b with 0 kClouded* on, ts3native `0.36.313-treedrop1207c` on
+  iniBase clouded-integ-1205c): `treewatch world-start` (fresh loads #1 and #2) and `treewatch save` show both trees
+  `inworld=True destroyed=False` on their own lots; `treedrop: compare lot=0xF59000345CBEA780 saved=83 loaded=83 missing=0 extra=0
+  equal`; after the reload `treewatch world-start id=0x2859003729D21E80 object=none` and the same for `0x285900372A34AA10`;
+  0 `treewatch destroy` lines. So the trees are lost with clouding off and no `GameObject.Destroy` of either id ran.
+- [inferred] Per §110 the native lot vector held both trees at the load slot (compare equal), so the script object is never
+  made (or the native object goes) after the load slot without a script destroy: a native drop or a script init that skips
+  the object. Still on in arm A and so not excluded: ~250 non-clouded ts3fixes switches (`settings on:` lines 904-914 of the A
+  ts3native.log, e.g. kDeadRefSweep, kErrorTrapSpread, kSeasonDup, kWildflowerTask), the native patches of iniBase
+  clouded-integ-1205c, and NRaas ErrorTrap from the player Mods (it destroyed a `UniversityWelcomeKit` in the same run, not a tree).
+  Not settled statically (the REA session failed this pass; no tree-specific load cleanup was traced).
+- Arm C added (`bp-treedrop-c-nomods`, `ourMods: false`: no ts3native, no ts3fixes; repro `clouded-bp-treedrop-nomods`): the
+  agent reads `@obj:<id>.InWorld` for both ids after the fresh load (`mustMatch` True, else hollow) and, soft, after the reload.
+  Gone in C = EA or another mod (next: a no-NRaas arm); present in C = ours (next: ts3native-only vs ts3fixes-only arms).
+- Arm B FAILed on a harness pin: 1207b was built without `--on`, 0 of 47 kClouded* on, 0 marks (same as spawngate-repro-1207b).
+  `ts3fixes.package.bp-tree-watch-1207c` = same source, the 47 kClouded* of spawngate-repro-1207c on; queue.ts `tuningPinMiss`
+  (merged 302dcfbab) now refuses the old pin. Arm A stays on 1207b so clouding stays off on both the native and the managed side.
+- Arm A check: the 58C0 compare `missing=1 ... missing-ids 0xF87500F611C19350` is the §104 R1 runtime effect EA drops at load
+  (§110, [inferred]: the native line has no type, and the CloudedIc lot reads need Born=1). The require/forbid now accept on
+  lot 58C0 only `missing=0 ... equal` or exactly one `0xF87500F6` runtime-session id with `extra=0`; any other missing id
+  (a tree id, a second id, an extra) still FAILs, and lot A780 keeps `missing=[1-9]` forbidden. Exact by type needs the
+  product type in the native compare line (next native diag build). Rerun queue `clouded-bp-treewatch-rerun1-1207`;
+  preflight/queue.ts no longer refuse `asi: "none"` on an `ourMods: false` job (self-checks added).
+
 ## 111. Forced repro of the spawn gate (2026-12-07, built, not run)
 OL rerun1 (`clouded-ol-rerun1-1207`, 60782e8c5) passed the round trip 28/28, but all 74 gate lines read `spawngate cleared 0 oneshot 0` and blocked was always 0 [verified, log count]: natural play seldom has a spawn on a lot that clouds, so the project rule asks for a forced repro that shows the counters. Branch `feature/spawngate-repro-1207` on `bugfix/ol-rerun1-1207`.
 1. **Helper** `Ts3Fixes.Fixes.CloudedSpawnGateCheck(op)` (`CloudedSpawnGateCheck.cs`, test-only; refuses unless `kCloudedSpawnGate` is on and a household is active, so it adds no behaviour switch; no active household = unknown scope = nothing touched). One line `cloudedborn: spawngate check <op> ok|FAIL ...` per call. Ops: `seed` (a community lot with a spawner that `RecloudDecide` accepts: EA's `ObjectSpawner.ForceAnUnscheduledSpawnAttempt` until its set holds a spawn = class A, plus one `AshPile` = class B; stores the lot and position), `verify-clear`, `block`, `verify-block`, `hh`. `recloud-kind:spawnseed` (in `RcPickKind`) re-clouds that lot through the normal `RcOut`. `SgClear` and `SgPagedIn` record the last clear / page-in counts per lot for the verify ops.

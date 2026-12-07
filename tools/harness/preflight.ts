@@ -239,7 +239,7 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     const add = (level: Level, what: string) => rows.push({ job: j.id, level, what });
     const gone: string[] = [...(top.preflightGone ?? []), ...(j.preflightGone ?? [])];
     // a2. every pinned file reachable from the queue's cwd (or, for game-copy/, from the main checkout: queue.ts relinks the junction at start)
-    for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && v === 'tested') && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
+    for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && (v === 'tested' || (v === 'none' && j.ourMods === false))) && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
     // a3. agentPackage against builds.json: the same refusal queue.ts's installAgent makes at the job (2026-12-06: dry-run passed, the job refused)
     { const ap = j.agentPackage ?? top.agentPackage;
       if (typeof ap === 'string' && ap && existsSync(pathIn(root, ap))) { const dbp = agentDbProblem(o.db ?? loadDb(), ap, createHash('sha256').update(readFileSync(pathIn(root, ap))).digest('hex')); if (dbp.refuse) add('FAIL', `pin: agentPackage ${ap} ${dbp.text}`); } }
@@ -356,6 +356,8 @@ function selfCheck() {
     const run = (jobs: any[], top: any = {}) => preflight((writeFileSync(join(d, 'q.json'), JSON.stringify({ ...top, jobs })), join(d, 'q.json')), { cwd: d, atlasRepo: d });
     { const rr = preflight((writeFileSync(join(d, 'q2.json'), JSON.stringify({ agentPackage: 'game-copy/ts3agent.package.zz', jobs: [{ id: 'p', asi: 'tested' }] })), join(d, 'q2.json')), { cwd: d, atlasRepo: d });
       assert.ok(rr.some(r => r.level === 'FAIL' && /pin: agentPackage game-copy\/ts3agent\.package\.zz not reachable/.test(r.what)), 'unreachable pinned package refuses'); }
+    { const pin = (j: any) => preflight((writeFileSync(join(d, 'q3.json'), JSON.stringify({ jobs: [j] })), join(d, 'q3.json')), { cwd: d, atlasRepo: d }).some(r => r.level === 'FAIL' && /pin: asi none not reachable/.test(r.what));
+      assert.ok(!pin({ id: 'c', asi: 'none', ourMods: false }), 'ourMods false asi none: no pin'); assert.ok(pin({ id: 'c', asi: 'none' }), 'asi none without ourMods false stays a pin'); }
     { const ag = join(d, 'ts3agent.package.zq'); writeFileSync(ag, 'agent-bytes'); const ah = createHash('sha256').update('agent-bytes').digest('hex');
       const qa = (db: Build[]) => preflight((writeFileSync(join(d, 'q3.json'), JSON.stringify({ agentPackage: 'ts3agent.package.zq', jobs: [{ id: 'p', asi: 'tested' }] })), join(d, 'q3.json')), { cwd: d, atlasRepo: d, db });
       const ent = (sha256: string) => [{ name: 'ts3agent.package.zq', kind: 'ts3agent', sha256, created: 'x' } as unknown as Build];
