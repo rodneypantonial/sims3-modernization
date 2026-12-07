@@ -172,7 +172,7 @@ Order is earliest deadline first: household, then camera / active lot, then the 
 
 ## 7. M0: measuring page-in cost (do first)
 
-**Job** `clouded-pagein-cost-1207`. Apex baseline, no recordGif.
+**Job** `clouded-pagein-cost-1207`. Apex baseline, no frame capture.
 
 - **SV Central Park** (`0x7D6F001A00D62480`). Festival up, filled to 726. `recloud:`; the special-due rule pages it straight back
   in.
