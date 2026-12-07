@@ -1152,6 +1152,38 @@ namespace Ts3Fixes
             if (n > 0) CbDiag("cloudedborn: oow lot=0x" + id.ToString("X16") + " n=" + n + " [" + string.Join("; ", parts.ToArray()) + "]");
         }
 
+        // docs/370 §144 (diag only): r1d bp 12 venue-arrival page-ins objects=N+1/N with classes, census and simheld equal: the native
+        // count holds a proxied vector entry the lot query does not list. Names each one (id, type, lot, inventory, parent, owner); 8 per lot.
+        static void CbExtraDiag(Lot lot, ulong id, CbLotState st)
+        {
+            if (lot == null) return;
+            Dictionary<ulong, bool> listed = new Dictionary<ulong, bool>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) listed[g.ObjectId.Value] = true;
+            int n = 0;
+            List<string> parts = new List<string>();
+            for (int i = 0; i < st.NatIds.Count; i++)
+            {
+                if (!st.NatPx[i] || listed.ContainsKey(st.NatIds[i])) continue;
+                ObjectGuid o = new ObjectGuid(st.NatIds[i]);
+                if (GameObject.GetObject<Sim>(o) != null) continue;   // subtracted as vecSims
+                n++;
+                if (parts.Count >= 8) continue;
+                IScriptProxy px = Simulator.GetProxy(o);
+                object t = px != null ? px.Target : null;
+                GameObject g = t as GameObject;
+                string s = "0x" + st.NatIds[i].ToString("X16") + " " + (t == null ? "<no target>" : t.GetType().FullName) + " key=" + st.NatKeys[i];
+                if (g != null)
+                {
+                    Inventory inv = g.ItemComp != null ? g.ItemComp.InventoryParent : null;
+                    s += " lot=" + (g.LotCurrent == null ? "none" : g.LotCurrent == lot ? "this" : "0x" + g.LotCurrent.LotId.ToString("X16")) + " inv=" + (g.InInventory ? 1 : 0)
+                        + " owner=" + (inv == null || inv.Owner == null ? "none" : inv.Owner.GetType().Name) + " parent=" + (g.Parent == null ? "none" : g.Parent.GetType().Name)
+                        + " level=" + g.Level + " destroyed=" + (g.HasBeenDestroyed ? 1 : 0);
+                }
+                parts.Add(s);
+            }
+            CbDiag("cloudedborn: extra lot=0x" + id.ToString("X16") + " n=" + n + " native=" + st.Native + " fx=" + st.Fx + " sims=" + st.Sims + " listed=" + listed.Count + " [" + string.Join("; ", parts.ToArray()) + "]");
+        }
+
         static void CbFinish(CbCheck k, Lot lot)
         {
             ulong id = k.Id;
@@ -1208,6 +1240,8 @@ namespace Ts3Fixes
                 CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + (rcRow ? " rcrow" : "") + " objects=" + count + "/" + k.N + " outside=" + st.Outside + "/" + markOut + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
                     + " worth " + worth + "/" + k.W + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " random=" + st.Rand + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes));
                 CbOowDiag(lot, id);
+                try { CbExtraDiag(lot, id, st); }
+                catch (Exception x) { DiagLine("cloudedborn: extra lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
                 if (mark != null)
                 {
                     List<CloudedCore.ObjRec> ma = new List<CloudedCore.ObjRec>();
