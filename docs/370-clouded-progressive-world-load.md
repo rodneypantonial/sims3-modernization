@@ -5322,3 +5322,32 @@ Rodney 12-07: clouding and re-clouding work on every lot size, no size cap, and 
   calls the exe stale when it lacks the source's serve command list (`serveCommands`; self-check on the real source line and
   the real 11-26 usage line). Rerun queue `clouded-spawngate-repro-rerun2-1207` (same pins). Still unproven: a world reload after
   a snapshot with the §43 exe in the game (docs/270 §43 test never ran); if it fails again, the pinned file is named by `rwClosed`.
+
+## 116. spawngate rerun2: blocked spawns left two Null objects, the block lot paged in (2026-12-07, our bug, fixed, build ts3fixes.package.spawngate-precreate-1207)
+
+Evidence (rerun2 `spawngate-repro-sv-1207`, ts3native.log): `spawngate check block ok lot=0x6C11001C113080A0 blocked-delta=2
+spawner=InsectSpawner3`; within the 30 s at ultra the lot paged in and `recloud: FAIL page-in created objects lot=0x6C11001C113080A0
+grew +3 <no script>,Nullx2`; objdiff: extra `Sims3.Gameplay.Core.Null` ids F87500F6124A0D00 and F87500F6124A0D30, both at
+1488.72,85.86,1188.67 with forward 0,1 (one spot, unrotated: not a placed spawn, EA's TryPlace sets a random forward), pose-was
+empty; the third row is the MoonDial swapping one moon-phase effect for another (missing fx:13A6C8FB, extra fx:5C0B2BBE), a state
+change, not a spawn.
+
+What a blocked spawn created [verified, decompile]: `ForceAnUnscheduledSpawnAttempt -> TrySpawnObject -> InsectSpawner.SpawnObject`
+runs EP2 `SpiritMaker.MakeSpiritFromSpawner(LotCurrent)` first (creates a Spirit and places it in the spawner's lot, no
+TryPlace), then may make a MinorPet (`MinorPet.Make(startBehavior: true)` acquires its behaviour state machine), a Wildflower, and
+an `InsectJig` (`GlobalFunctions.CreateObject("InsectJig", Origin, UnitZ)`); only these last three pass TryPlace, where SgGate
+destroyed them. Which call makes the two Nulls is [inferred]: no decompiled path names a Null (`Null.cs` is a bare GameObject
+script class), so they are made by name/OBJD from the pre-placement work above; the delta of 2 matches the 2 blocks.
+
+Fix: a pre-gate before anything is made. `SpawnFixHook.TrySpawnHook` (TrySpawnObject is already swapped unconditionally) calls
+`SgPreBlock` first: a spawner whose position lies inside a clouded lot does not run EA's SpawnObject at all (counted as blocked,
+[6021], same per-lot page-in line). Not while a page-in owns the frame (`sCdOwn`, kCloudedSpawnerCatchUp replays there); EA's
+UpdateSpawnAlarm keeps the alarm. SgGate stays for spawners outside the lot that place into it. Household lots never cloud. Side
+effect: an EP2 spirit is not made for a clouded lot while it is out (it would land in the clouded lot; class C keeps existing
+spirits, it never made new ones there).
+
+Proof in the repro (`clouded-spawngate-sv-b`, queue `clouded-spawngate-repro-rerun3-1207`): the block step counts every world
+object around the forced attempts and FAILs unless `world-delta=0`; a new `held` step after the 30 s ultra requires the block lot
+still clouded and never paged in (`clouded=1 paged-in=0 world-delta=0`, so no grew and no in-why line for it). Selftest:
+tools/selftest/cloudedspawngate (wiring + regex cases on real lines). Still unproven: spawners outside a clouded lot placing into
+it (create-then-destroy through SgGate) leave nothing; the block-lot check now uses the pre-gate path only.

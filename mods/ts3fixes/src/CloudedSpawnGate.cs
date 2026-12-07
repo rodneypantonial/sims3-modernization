@@ -202,6 +202,26 @@ namespace Ts3Fixes
             catch (Exception) { PatchCounters()[6022]++; }
         }
 
+        // docs/370 §116, SpawnFixHook.TrySpawnHook, before EA's SpawnObject: a spawner standing inside a clouded lot spawns
+        // nothing, so nothing is created to be destroyed again. rerun2 (2026-12-07): two create-then-destroy blocks of a forced
+        // InsectSpawner3 left two Sims3.Gameplay.Core.Null objects at one spot on the lot (objdiff extra, ids F87500F6124A0D00/
+        // 0D30) and the page-in FAILed grew +3 [creator inferred: SpawnObject's pre-placement work (EP2 SpiritMaker, the MinorPet
+        // behaviour state machine, the InsectJig) — none names a Null in the decompile]. SgGate stays for spawners outside the
+        // lot that place into it. EA's UpdateSpawnAlarm (TriggerSpawn's next step) keeps the alarm going; kCloudedSpawnerCatchUp
+        // replays it at page-in (sCdOwn > 0: never blocked there).
+        static bool SgPreBlock(ObjectSpawner sp)
+        {
+            if (sp == null || sCdOwn > 0 || !SgOn()) return false;
+            try
+            {
+                ulong lot = SgLotAt(sp.Position);
+                if (lot == 0 || !HpClouded(lot)) return false;
+                SgBlockedAdd(lot, 0);
+                return true;
+            }
+            catch (Exception) { PatchCounters()[6022]++; return false; }
+        }
+
         static void SgBlockedAdd(ulong lot, int cls)
         {
             int[] k;
@@ -256,7 +276,7 @@ namespace Ts3Fixes
         }
 
         // world quit (CdQuit): a clean slate
-        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgChkLot = 0; sSgBlockLot = 0; }
+        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgChkLot = 0; sSgBlockLot = 0; sSgBlockWorldDelta = -1; }
 
         // CbPageIn, the lot is in: how many spawns (A) and one-shots (B) the gate blocked while it was clouded (one line per lot, also 0)
         static void SgPagedIn(ulong id)

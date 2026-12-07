@@ -79,5 +79,28 @@ if (existsSync(q)) {
   }
   if (n === 0) fail('queue clouded-spawngate-1207b has no spawngate requirement');
 }
+// §116: a spawner inside a clouded lot creates nothing (pre-gate before EA's SpawnObject); the block check proves world-delta 0
+{
+  const hook = between(src('SpawnFix.cs'), 'public void TrySpawnHook()', 'TrySpawnOrig();');
+  if (!/^public void TrySpawnHook\(\)\s*\{\s*if \(SgPreBlock\(/.test(hook)) fail('TrySpawnHook must call SgPreBlock first, before any EA create');
+  const pre = between(gate, 'static bool SgPreBlock(', 'static void SgBlockedAdd(');
+  if (!pre.includes('sCdOwn > 0') || !pre.includes('!SgOn()') || !pre.includes('HpClouded(lot)') || !pre.includes('SgBlockedAdd(lot, 0)')) fail('SgPreBlock: page-in owns (sCdOwn), switch, clouded lot only, counted as blocked');
+  const chk = src('CloudedSpawnGateCheck.cs');
+  if (!chk.includes('sSgBlockWorldDelta == 0 ? "ok" : "FAIL"') || !chk.includes('case "held":')) fail('block check must FAIL on a world-delta != 0; held check must exist');
+  const reBlock = /^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* world-delta=0 spawner=\w+$/;
+  const reHeld = /^cloudedborn: spawngate check held ok lot=0x[0-9A-F]{16} clouded=1 paged-in=0 world-delta=0$/;
+  const cases: [RegExp, string, boolean][] = [
+    [reBlock, 'cloudedborn: spawngate check block ok lot=0x6C11001C113080A0 blocked-delta=1 world-delta=0 spawner=InsectSpawner3', true],
+    [reBlock, 'cloudedborn: spawngate check block FAIL lot=0x6C11001C113080A0 blocked-delta=2 world-delta=2 spawner=InsectSpawner3', false],
+    [reBlock, 'cloudedborn: spawngate check block ok lot=0x6C11001C113080A0 blocked-delta=2 spawner=InsectSpawner3', false],
+    [reHeld, 'cloudedborn: spawngate check held ok lot=0x6C11001C113080A0 clouded=1 paged-in=0 world-delta=0', true],
+    [reHeld, 'cloudedborn: spawngate check held FAIL lot=0x6C11001C113080A0 clouded=1 paged-in=1 world-delta=0', false],
+  ];
+  for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`§116 regex ${re} on "${l}" should be ${want}`);
+  const rp = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8'));
+  const sv = (Array.isArray(rp) ? rp : rp.repros ?? []).find((r: { id?: string }) => r.id === 'clouded-spawngate-sv-b');
+  const musts = JSON.stringify(sv ?? {});
+  if (!musts.includes(JSON.stringify(reBlock.source).slice(1, -1)) || !musts.includes(JSON.stringify(reHeld.source).slice(1, -1))) fail('repro clouded-spawngate-sv-b must require block world-delta=0 and the held step');
+}
 if (bad) process.exit(1);
 console.log('cloudedspawngate wiring ok');

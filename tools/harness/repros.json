@@ -195022,7 +195022,7 @@
             "block"
           ]
         },
-        "mustMatch": "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* spawner=\\w+$",
+        "mustMatch": "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* world-delta=0 spawner=\\w+$",
         "note": "block path: another spawner is moved onto the clouded lot for one attempt, EA's spawn is placed there and the gate destroys it (counter 6021)"
       },
       {
@@ -195142,13 +195142,14 @@
           "cloudedborn: spawngate check verify-clear FAIL lot=0x0812000000000123 seeded=2+1 cleared=0 oneshot=0 native-drop=0 sum=0"
         ]
       },
-      "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* spawner=\\w+$": {
+      "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* world-delta=0 spawner=\\w+$": {
         "match": [
-          "cloudedborn: spawngate check block ok lot=0x0812000000000123 blocked-delta=1 spawner=InsectSpawner"
+          "cloudedborn: spawngate check block ok lot=0x0812000000000123 blocked-delta=1 world-delta=0 spawner=InsectSpawner"
         ],
         "noMatch": [
           "cloudedborn: spawngate check block FAIL no spawn was blocked, spawners tried 8",
-          "cloudedborn: spawngate check block FAIL seed lot is not clouded"
+          "cloudedborn: spawngate check block FAIL seed lot is not clouded",
+          "cloudedborn: spawngate check block FAIL lot=0x0812000000000123 blocked-delta=2 world-delta=2 spawner=InsectSpawner"
         ]
       },
       "^cloudedborn: spawngate check verify-block ok lot=0x[0-9A-F]{16} blocked=[1-9][0-9]* oneshot=[0-9]+$": {
@@ -195473,7 +195474,7 @@
             "block"
           ]
         },
-        "mustMatch": "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* spawner=\\w+$",
+        "mustMatch": "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* world-delta=0 spawner=\\w+$",
         "note": "block path: another spawner is moved onto the clouded lot for one attempt, EA's spawn is placed there and the gate destroys it (counter 6021)"
       },
       {
@@ -195491,6 +195492,17 @@
         },
         "waitS": 5,
         "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "held"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check held ok lot=0x[0-9A-F]{16} clouded=1 paged-in=0 world-delta=0$",
+        "note": "docs/370 §116: 30 s at ultra after the block, the block lot is still clouded, never paged in (no grew, no in-why) and the blocked spawns left nothing in the world"
       },
       {
         "cmd": "reflect_call",
@@ -195593,13 +195605,23 @@
           "cloudedborn: spawngate check verify-clear FAIL lot=0x0812000000000123 seeded=2+1 cleared=0 oneshot=0 native-drop=0 sum=0"
         ]
       },
-      "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* spawner=\\w+$": {
+      "^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* world-delta=0 spawner=\\w+$": {
         "match": [
-          "cloudedborn: spawngate check block ok lot=0x0812000000000123 blocked-delta=1 spawner=InsectSpawner"
+          "cloudedborn: spawngate check block ok lot=0x0812000000000123 blocked-delta=1 world-delta=0 spawner=InsectSpawner"
         ],
         "noMatch": [
           "cloudedborn: spawngate check block FAIL no spawn was blocked, spawners tried 8",
-          "cloudedborn: spawngate check block FAIL seed lot is not clouded"
+          "cloudedborn: spawngate check block FAIL seed lot is not clouded",
+          "cloudedborn: spawngate check block FAIL lot=0x0812000000000123 blocked-delta=2 world-delta=2 spawner=InsectSpawner"
+        ]
+      },
+      "^cloudedborn: spawngate check held ok lot=0x[0-9A-F]{16} clouded=1 paged-in=0 world-delta=0$": {
+        "match": [
+          "cloudedborn: spawngate check held ok lot=0x6C11001C113080A0 clouded=1 paged-in=0 world-delta=0"
+        ],
+        "noMatch": [
+          "cloudedborn: spawngate check held FAIL lot=0x6C11001C113080A0 clouded=0 paged-in=1 world-delta=0",
+          "cloudedborn: spawngate check held FAIL lot=0x6C11001C113080A0 clouded=1 paged-in=0 world-delta=2"
         ]
       },
       "^cloudedborn: spawngate check verify-block ok lot=0x[0-9A-F]{16} blocked=[1-9][0-9]* oneshot=[0-9]+$": {

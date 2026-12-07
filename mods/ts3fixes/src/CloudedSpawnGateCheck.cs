@@ -28,7 +28,7 @@ namespace Ts3Fixes
     {
         static ulong sSgChkLot, sSgBlockLot;
         static Vector3 sSgChkPos;
-        static int sSgChkSpawns, sSgChkOnce;
+        static int sSgChkSpawns, sSgChkOnce, sSgBlockWorldDelta = -1;
         static readonly Dictionary<ulong, int[]> sSgLast = new Dictionary<ulong, int[]>();      // lot -> {cleared, oneshot, native-drop} of its last clear
         static readonly Dictionary<ulong, int[]> sSgPagedBlocked = new Dictionary<ulong, int[]>(); // lot -> {A, B} of its last page-in line
 
@@ -155,15 +155,27 @@ namespace Ts3Fixes
                         if (++tried > 8) break;
                         int b0 = c[6021];
                         Vector3 orig = s.Position;
+                        int w0 = (int)Sims3.Gameplay.Queries.CountObjects<GameObject>();   // §116: a blocked spawn leaves nothing in the world
                         try
                         {
                             s.SetPosition(at0);
                             for (int i = 0; i < 4 && c[6021] == b0; i++) { try { s.ForceAnUnscheduledSpawnAttempt(); } catch (Exception) { } }
                         }
                         finally { try { s.SetPosition(orig); } catch (Exception) { } }
-                        if (c[6021] > b0) return "ok lot=0x" + bl.ToString("X16") + " blocked-delta=" + (c[6021] - b0) + " spawner=" + s.GetType().Name;
+                        if (c[6021] > b0)
+                        {
+                            sSgBlockWorldDelta = (int)Sims3.Gameplay.Queries.CountObjects<GameObject>() - w0;
+                            return (sSgBlockWorldDelta == 0 ? "ok" : "FAIL") + " lot=0x" + bl.ToString("X16") + " blocked-delta=" + (c[6021] - b0) + " world-delta=" + sSgBlockWorldDelta + " spawner=" + s.GetType().Name;
+                        }
                     }
                     return "FAIL no spawn was blocked, spawners tried " + tried + sSgEnum;
+                }
+                case "held":   // §116: after the block and 30 s at ultra the block lot is still clouded and never paged in
+                {
+                    ulong hb = sSgBlockLot != 0 ? sSgBlockLot : sSgChkLot;
+                    if (hb == 0) return "FAIL no block lot";
+                    bool cl = HpClouded(hb), paged = sSgPagedBlocked.ContainsKey(hb);
+                    return (cl && !paged && sSgBlockWorldDelta == 0 ? "ok" : "FAIL") + " lot=0x" + hb.ToString("X16") + " clouded=" + (cl ? 1 : 0) + " paged-in=" + (paged ? 1 : 0) + " world-delta=" + sSgBlockWorldDelta;
                 }
                 case "verify-block":
                 {
