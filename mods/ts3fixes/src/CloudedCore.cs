@@ -114,10 +114,11 @@ namespace Ts3Fixes
             // reads owner validity at world start, page-in can only read it now) and Wildflower (winter ends loaded flowers'
             // lifespan; a winter that fires while the lot is paged out never reaches its objects).
             // §63: ClothingPedestal, DigitalFishTank, MinorPetBirdLarge moved to RP (per-object fixups, CbSmallReplay; pin without
-            // kCloudedSmallReplays through PinLifted). TimePortal stays: its arrival reader is the travel return spot (§63).
+            // kCloudedSmallReplays through PinLifted). docs/370 §77: TimePortal moved to RP (CbTimePortalReplay; pin without kCloudedTimePortal).
             H3(kRulePin, "BotShopRegister", "ElevatorInterior", "FishTank",
                 "KeystonePanel", "Scrap", "SeasonalLotMarker",
-                "TimePortal", "TraitChip", "TreasureSpawnPoint", "Urnstone", "Wildflower");
+                "TraitChip", "TreasureSpawnPoint", "Urnstone", "Wildflower");
+            H3(kRuleRp, "TimePortal");
             // docs/370 §63 [verified]: TubeElevator.PostWorldInit (shaft geometry + portals per lot) and HoloGraphicPlantObject.PostLoadFixup
             // (destroy a plant with no parent) act on the lot's own objects; CbFutureReplay runs them at page-in. Lifted only with
             // kCloudedFutureReplays (FutureReplaysLift), else they pin as before.
@@ -171,6 +172,7 @@ namespace Ts3Fixes
                 case "Vehicle": case "BikeRack": case "Crib": return OwnablesLift;   // §50: replayed by CbOwnablesReplay
                 case "TubeElevator": case "HoloGraphicPlantObject": return FutureReplaysLift;   // §63: replayed by CbFutureReplay
                 case "DigitalFishTank": case "ClothingPedestal": case "MinorPetBirdLarge": return SmallReplaysLift;   // §63: replayed by CbSmallReplay
+                case "TimePortal": return TimePortalLift;   // §77: replayed by CbTimePortalReplay
                 default: return false;
             }
         }
@@ -188,6 +190,7 @@ namespace Ts3Fixes
             {
                 case "TombRoomMarker": case "KeystonePanel": case "TreasureSpawnPoint": return (SpecialLift & kSpTombs) != 0;
                 case "SeasonalLotMarker": return (SpecialLift & kSpFestivals) != 0;
+                case "Urnstone": case "urnstone": return UrnLift;   // §71.4: one rule for the class list (CldPinOf) and the hooks; lifted = the per-urn hold (BuMarkHold) decides
                 default: return false;
             }
         }
@@ -234,9 +237,17 @@ namespace Ts3Fixes
         public static bool UrnLift;
         // docs/370 §63 (kCloudedFutureReplays, default off): set by cloudedborn's mark. Off: TubeElevator and HoloGraphicPlantObject pin.
         public static bool FutureReplaysLift;
+        // docs/376 GC-2 (kCloudedGenericClass, default off): set by cloudedborn's mark. On: a class level outside EA's catalogue
+        // no longer pins by its hooks (H3/H4/H5 "unknown scope"); the object is judged by BehaviourOf instead (HookResult.Foreign).
+        public static bool GenericLift;
         // docs/370 §63 (kCloudedSmallReplays, default off): DigitalFishTank / ClothingPedestal / MinorPetBirdLarge world-start fixups
         // are per object (own items, own outfits, own flight state); CbSmallReplay runs them at page-in. Off: they pin as before.
         public static bool SmallReplaysLift;
+        // docs/370 §77 (kCloudedTimePortal, default off): set by cloudedborn's mark. Off: TimePortal pins as before.
+        public static bool TimePortalLift;
+        // §77: EA's per-portal PostWorldInit body is replayed at page-in only after EA's own call ran this world (initTravel = its
+        // HasTravelData, -1 = not run yet: EA's call still comes and covers the paged lot)
+        public static bool TimePortalInitDue(int initTravel) { return initTravel >= 0; }
         // docs/370 §63 (kCloudedHorseJump, default off): a born lot's content comes from the world file and never had EA's new-game
         // HorseJump link, whatever this load is; a page-in that is not a re-cloud (kFlagPaged) links them. Off: new game only (§60).
         public static bool WorldStartLinkDue(bool switchOn, bool newGame, uint rowFlags) { return newGame || (switchOn && (rowFlags & kFlagPaged) == 0); }
@@ -254,7 +265,7 @@ namespace Ts3Fixes
             return null;
         }
 
-        // mark flag bits (CloudedNative.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
+        // mark flag bits (CloudedIc.Mark flags; 2 vacant, 4 refill are taken): 8 = EA's world-start step ran with world-builder
         // data (WorldBuilderData.HasData), so a page-in replays LoadWorldBuilderData on the lot
         public const uint kFlagWbData = 8;
         // docs/370 §47 B3: bits 24-31 = the counted MetaAutonomyType of an untagged venue lot (0 = none), stored at the mark when
@@ -347,6 +358,30 @@ namespace Ts3Fixes
             if (f.PinnedObject != null) return kPinned;
             if (f.Objects == 0) return kNoObjects;
             return kCloudable;
+        }
+
+        // Row flag 2 (vacant home) of a cloudable mark: the native born thunk takes a residential lot only with it. Read from the
+        // facts, not as Decide(f, false) != kCloudable: with unloaddesim (DesimClear) the residential rule lifts there too, so no
+        // home got the flag and every residential row was refused at load (clouded-integ-1205 bp: 41 lots why 10).
+        // NPC home (docs/370 §42, clouded-npchome-1205): marked only under the unloaddesim lift (DesimClear), so the row carries
+        // flag 2 too, else native refuses it (why 10). Explicit household exemption here as well as in Decide: household home /
+        // property / active lot never; unknown counts as household. Live, the occupied rule goes to UdLive, or pages in when
+        // unloaddesim is off; vacant-only page-alls (play flow, move dialog, NPC pick) page these in too (conservative).
+        public static bool VacantRow(LotFacts f, bool vacantLater)
+        {
+            if (f == null || f.Residential != kYes) return false;
+            if (f.Occupied == kNo) return vacantLater;
+            return f.Occupied == kYes && f.DesimClear == kYes && f.HouseholdKnown == kYes && f.HouseholdHome == kNo
+                && f.HouseholdProperty == kNo && f.ActiveLot == kNo;
+        }
+
+        // May a page-in of a born lot that has a Household go on (CbClearEnsure)? Only an NPC home (VacantRow, unloaddesim) is born
+        // with a Household; it must page in (play flow pages every home before the picker sets the active household, so the picked
+        // family never lands on an empty lot: clouded-integ-1205b sv-smoke, Villa Alto household-born). The active household's lot,
+        // the active lot and an unknown active-household state (hhKnown false) never: unknown counts as household.
+        public static bool BornHouseholdPageIn(bool hasHousehold, bool hhKnown, bool isActiveHousehold, bool isActiveLot)
+        {
+            return !hasHousehold || (hhKnown && !isActiveHousehold && !isActiveLot);
         }
 
         // Re-cloud on demand (docs/370 §75, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
@@ -581,6 +616,7 @@ namespace Ts3Fixes
         public sealed class CatchUpAlarm
         {
             public object Key; public double LeftH, PeriodH; public bool Allowed; public string Name;
+            public bool Once;   // docs/376 GC-9: a parked lot-local alarm, fired at most once over dt (random-equal), then moved to vanilla's phase
             public double Off, Next;   // set by CatchUpRun: virtual time it was set at, virtual time of its next fire (0 = born, dt = now)
         }
 
@@ -620,7 +656,8 @@ namespace Ts3Fixes
                 if (fires >= cap) { capped = true; break; }
                 double tau = due.Next;
                 fire(due);
-                if (due.PeriodH > 0) due.Next += due.PeriodH; else known.Remove(due.Key);
+                if (due.PeriodH > 0) { due.Next += due.PeriodH; if (due.Once) while (due.Next <= dtH) due.Next += due.PeriodH; }   // GC-9: once, then vanilla's phase
+                else known.Remove(due.Key);
                 fires++;
                 Dictionary<object, bool> seen = new Dictionary<object, bool>();
                 foreach (CatchUpAlarm a in snapshot())
@@ -630,6 +667,7 @@ namespace Ts3Fixes
                     CatchUpAlarm k;
                     if (known.TryGetValue(a.Key, out k)) { k.LeftH = a.LeftH; continue; }
                     if (a.Key.Equals(due.Key)) continue;   // the one-shot just fired, if the snapshot still lists it
+                    if (a.Once) continue;   // GC-9: an alarm a once-fire set stays as EA set it (counts from now): one fire per parked alarm
                     a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH); known[a.Key] = a;
                 }
                 List<object> gone = new List<object>();
@@ -697,7 +735,7 @@ namespace Ts3Fixes
             public int Statics, Instance; public bool Cctor;   // declared world-start statics, hook overrides, static constructor
             public HookLevel(string name, bool known, int statics, int instance, bool cctor) { Name = name; Known = known; Statics = statics; Instance = instance; Cctor = cctor; }
         }
-        public sealed class HookResult { public int Rule, Mask; public string Hook, Key; public bool Pins; }   // Mask: bit per rule of every hook matched
+        public sealed class HookResult { public int Rule, Mask; public string Hook, Key; public bool Pins, Foreign; }   // Foreign: GenericLift dropped a non-catalogue hook pin; BehaviourOf decides   // Mask: bit per rule of every hook matched
         public static bool Has(HookResult h, int rule) { return h != null && (h.Mask & (1 << rule)) != 0; }
 
         // H3: object classes that declare a member of EA's PostWorldInitializers list (Steam 1.67, every pack; docs/370 §41.1).
@@ -727,6 +765,11 @@ namespace Ts3Fixes
 
         // docs/370 §48 B2: shared apartment shell objects, replayed by CbReplayEpB's apartment step when the whole lot pages in
         // (I-660-61: ShellWithDoor / Hybrid PostLoadFixup are empty, the slots flag and NPC doors are kept while out)
+        // EA's Lot.UpdateVirtualResidentialSlots formula (Lot.cs:5301): residential with a PublicRoomMarker, and an NPC door or an
+        // elevator. The flag itself is first computed in PlayFlowModel's start, after the new-game mark (bp-publicroom c1205c10:
+        // 0xF5900033BA9E8B40 read flag false at the mark, PublicRoomMarker stayed pinned); the mark reads it from the objects.
+        public static bool AptSlots(bool residential, bool publicRoom, bool npcDoor, bool elevator) { return residential && publicRoom && (npcDoor || elevator); }
+
         public static bool AptUnitLifted(string key) { return key == "TombRoomMarker" || key == "PublicRoomMarker" || key == "ElevatorInterior" || key == "BuildableShell"; }
 
         // aptUnit: the mark classifies an object on an apartment unit lot (B2); its shell pins are lifted
@@ -742,12 +785,16 @@ namespace Ts3Fixes
         {
             List<HookResult> m = new List<HookResult>();
             if (HasName(chain, "RabbitHole")) Add(m, kRulePin, "H7", "rabbit hole");
-            if (HasIface(ifaces, "IUrnstone") && !UrnLift) Add(m, kRulePin, "H7", "urnstone");   // §71.4: UrnLift decides per urn (BuMarkHold)
+            if (HasIface(ifaces, "IUrnstone")) Add(m, kRulePin, "H7", "urnstone");   // §71.4: UrnLift decides per urn (BuMarkHold)
             if (HasIface(ifaces, "IHasWorldBuilderData")) Add(m, kRuleRp, "H2", kPinWorldBuilder);
             if (community && HasIface(ifaces, "IRoleGiver")) Add(m, kRulePin, "H7", "role giver");
+            bool foreign = false;
             foreach (HookLevel l in chain)
                 if (!l.Known && (l.Statics > 0 || l.Instance > 0 || l.Cctor))
+                {
+                    if (GenericLift) { foreign = true; continue; }   // docs/376 §3: behaviour, not assembly, decides
                     Add(m, kRulePin, l.Instance > 0 ? "H4" : l.Statics > 0 ? "H3" : "H5", "unknown scope " + l.Name);
+                }
             foreach (string n in kH1Rec) if (HasName(chain, n)) Add(m, kRuleRec, "H1", n);
             if (HasName(chain, "LotPond")) Add(m, kRuleEng, "H1", "LotPond");
             foreach (HookLevel l in chain)
@@ -766,7 +813,7 @@ namespace Ts3Fixes
             foreach (HookLevel l in chain) if (l.Known && l.Instance > 0) { Add(m, kRuleWF, "H4", l.Name); break; }
             int mask = 0;
             foreach (HookResult h in m) mask |= 1 << h.Rule;
-            foreach (HookResult h in m) h.Mask = mask;
+            foreach (HookResult h in m) { h.Mask = mask; h.Foreign = foreign; }
             foreach (HookResult h in m)
             {
                 if (h.Rule == kRulePin) h.Pins = !(lifts && ((aptUnit && AptUnitLifted(h.Key)) || SpecialLifted(h.Key)));
@@ -775,8 +822,161 @@ namespace Ts3Fixes
             }
             if (m.Count > 0) return m[0];
             HookResult none = new HookResult(); none.Rule = kRuleWF; none.Hook = "-"; none.Key = chain.Length > 0 ? chain[0].Name : "?"; none.Mask = 1 << kRuleWF;
+            none.Foreign = foreign;
             return none;
         }
+
+        // ---- docs/376 §3 + §11 (clouded = away): the behaviour classifier for an object of a non-catalogue class. Pure: the
+        // live collector (GC-2) fills the facts. First match wins; unknown facts fail closed (Unreadable = pin). Readers are no
+        // holders (§11.1: they get EA's not-there answer). Until GC-9 (alarm end or park) is built every alarm not on the
+        // catch-up list pins; Local only changes the logged reason.
+        public const int kBhHousehold = 0, kBhBusy = 1, kBhUnreadable = 2, kBhListener = 3, kBhTask = 4, kBhStaticRef = 5,
+            kBhTimedOut = 6, kBhTimedLocal = 7, kBhTimedKnown = 8, kBhStatic = 9;
+        static readonly string[] sBhNames = { "HOUSEHOLD", "BUSY", "UNREADABLE", "LISTENER", "TASK", "STATIC-REF", "TIMED-OUT", "TIMED-LOCAL", "TIMED-KNOWN", "STATIC" };
+        public static string BucketName(int b) { return b >= 0 && b < sBhNames.Length ? sBhNames[b] : "bucket " + b; }
+        public sealed class BehaviourFacts
+        {
+            public bool Household, Busy, Unreadable, Recloud, CatchUpOn, ParkOn;   // ParkOn: GC-9 kCloudedAlarmPark (lot-local alarms park)
+            public int Listeners, AlarmsKnown, AlarmsLocal, AlarmsOut;   // B3 listeners; B1/B2 alarms by callback kind
+            public string WorldEvent, TaskField, StaticRef, Why;          // first non-lot-local World event, task field, static field (re-cloud)
+        }
+        public sealed class Behaviour { public int Bucket; public bool Pins; public string Why; }
+        public static Behaviour BehaviourOf(BehaviourFacts f)
+        {
+            Behaviour b = new Behaviour();
+            if (f == null) return Bh(b, kBhUnreadable, true, "unreadable no facts");
+            if (f.Household) return Bh(b, kBhHousehold, true, "household");
+            if (f.Busy) return Bh(b, kBhBusy, true, "busy");
+            if (f.Unreadable) return Bh(b, kBhUnreadable, true, "unreadable " + (f.Why ?? "?"));
+            if (f.Listeners > 0) return Bh(b, kBhListener, true, "listeners " + f.Listeners);
+            if (f.WorldEvent != null) return Bh(b, kBhListener, true, "world event " + f.WorldEvent);
+            if (f.TaskField != null) return Bh(b, kBhTask, true, "task " + f.TaskField);
+            if (f.Recloud && f.StaticRef != null) return Bh(b, kBhStaticRef, true, "static " + f.StaticRef);
+            if (f.AlarmsOut > 0) return Bh(b, kBhTimedOut, true, "alarm reaches outside (" + f.AlarmsOut + ")");
+            if (f.AlarmsLocal > 0) return Bh(b, kBhTimedLocal, !f.ParkOn, f.ParkOn ? "park" : "alarm park off (" + f.AlarmsLocal + ")");
+            if (f.AlarmsKnown > 0) return Bh(b, kBhTimedKnown, !f.CatchUpOn, f.CatchUpOn ? "catch-up" : "catch-up off (" + f.AlarmsKnown + ")");
+            return Bh(b, kBhStatic, false, "static");
+        }
+        static Behaviour Bh(Behaviour b, int bucket, bool pins, string why) { b.Bucket = bucket; b.Pins = pins; b.Why = why; return b; }
+        // logged once per foreign type and for every pinned object: cloudedgeneric: type=<T> asm=<A> bucket=<B>[ pin=<why>]
+        public static string BehaviourLine(string type, string asm, Behaviour b)
+        {
+            return "cloudedgeneric: type=" + type + " asm=" + asm + " bucket=" + BucketName(b.Bucket) + (b.Pins ? " pin=" + b.Why : "");
+        }
+
+        // docs/376 M3 (GC-3): World static events that fire only for a loaded lot being edited or objects placed on a loaded lot
+        // (build/buy hand tool, footprints, walls, lot edit zones). A subscriber to one of these is no holder while its lot is
+        // out; any other World event (world load/quit, routing, sound, destruction, lot add/remove) pins. I-670-12 (docs/51):
+        // every catalogue placed-in-lot subscriber filters to its own ObjectId [verified, 6 store classes]; ObjectLotUpdate (any
+        // object crossing lots/rooms) and LotBounds/LotType (Edit Town, any lot) carry no own-lot filter: they pin.
+        static readonly string[] kLotLocalEvents = { "sOnObjectPlacedInLotEventHandler", "OnPlaceObjectIntoInventoryCallback", "OnLotEditZonesChangedCallback", "OnFootprintChangedCallback",
+            "OnWallsChangedCallback", "OnBuildBuyFeedbackCallback", "OnHideAllBuildBuyFeedbackCallback", "OnUndoRedoStateChangeCallback",
+            "OnEyedropperPickCallback", "OnLotLevelInfoChangeCallback" };
+        public static bool LotLocalEvent(string field) { return field != null && (field.StartsWith("OnHandTool") || Array.IndexOf(kLotLocalEvents, field) >= 0); }
+
+        // ---- docs/376 §11.2 GC-9: does an alarm callback reach outside its lot? Static, per callback method: its IL member
+        // references and those of the callees it follows. Out = the lot stays loaded (rule 5); local = park (rule 2) and one
+        // catch-up fire at page-in. Fail closed: unreadable IL, a static store or the walk cap = out. [inferred I-671-1: the
+        // leaf types below act on the calling object or its own lot only]
+        public const int kReachLeaf = 0, kReachFollow = 1, kReachOut = 2;
+        static readonly string[] kReachOutTypes = { "Sims3.Gameplay.Actors.Sim", "Sims3.Gameplay.CAS.SimDescription", "Sims3.Gameplay.CAS.MiniSimDescription",
+            "Sims3.Gameplay.CAS.Household", "Sims3.Gameplay.Core.LotManager", "Sims3.Gameplay.EventSystem.EventTracker", "Sims3.SimIFace.Simulator",
+            "Sims3.Gameplay.Queries", "Sims3.SimIFace.Queries" };
+        static readonly string[] kReachOutPrefixes = { "Sims3.Gameplay.Actors.Sim+", "Sims3.Gameplay.CAS.Household+", "Sims3.Gameplay.ActorSystems.", "Sims3.Gameplay.Situations.", "Sims3.Gameplay.Opportunities.",
+            "Sims3.Gameplay.Careers.", "Sims3.Gameplay.ActiveCareer.", "Sims3.Gameplay.Services.", "Sims3.Gameplay.Autonomy.", "Sims3.Gameplay.Socializing.",
+            "Sims3.Gameplay.StoryProgression.", "Sims3.Gameplay.Interactions.", "Sims3.Gameplay.Skills.", "Sims3.Gameplay.Academics.", "Sims3.Gameplay.Roles.",
+            "Sims3.Gameplay.MapTags.", "Sims3.UI.", "Sims3.Gameplay.UI." };
+        static readonly string[] kReachLeafTypes = { "Sims3.Gameplay.Abstracts.GameObject", "Sims3.Gameplay.Abstracts.ScriptObject", "Sims3.Gameplay.Core.Lot",
+            "Sims3.Gameplay.Utilities.AlarmManager", "Sims3.Gameplay.Utilities.RandomUtil", "Sims3.Gameplay.Utilities.SimClock",
+            "Sims3.Gameplay.Utilities.Localization", "Sims3.Gameplay.Abstracts.ObjectGuid" };
+        static readonly string[] kReachLeafPrefixes = { "System.", "Sims3.SimIFace.", "Sims3.Gameplay.ObjectComponents.", "Sims3.Gameplay.Core.Lot+" };
+
+        // op: "call" (call, callvirt, newobj), "ftn" (ldftn, ldvirtftn), "stsfld" (stsfld, ldsflda). lotArg: the call takes a Lot
+        // (a typed query of one lot is lot-local).
+        public static int ReachOf(string op, string type, string member, bool lotArg, out string why)
+        {
+            why = null;
+            if (op == "stsfld") { why = "static write " + type + "::" + member; return kReachOut; }
+            if (type == null) { why = "unresolved " + member; return kReachOut; }
+            if (type == "Sims3.Gameplay.Utilities.AlarmManager" && member == "get_Global") { why = "global alarms"; return kReachOut; }
+            bool query = type == "Sims3.Gameplay.Queries" || type == "Sims3.SimIFace.Queries";
+            if (query && lotArg) return kReachLeaf;
+            if (Array.IndexOf(kReachOutTypes, type) >= 0 || StartsAny(type, kReachOutPrefixes)) { why = "reaches " + type + "::" + member; return kReachOut; }
+            if (Array.IndexOf(kReachLeafTypes, type) >= 0 || StartsAny(type, kReachLeafPrefixes)) return kReachLeaf;
+            return kReachFollow;
+        }
+        static bool StartsAny(string s, string[] pre) { foreach (string p in pre) if (s.StartsWith(p, StringComparison.Ordinal)) return true; return false; }
+
+        public sealed class ReachRef { public string Op, Type, Member; public bool LotArg; public object Callee; }
+        public delegate List<ReachRef> ReachRefs(object method);   // null = unreadable (no IL, a token that does not resolve)
+        // Walks root and the callees ReachOf follows (breadth first, each method once). null = local; else why it is out.
+        public static string ReachWalk(object root, ReachRefs refs, int maxDepth, int maxMethods)
+        {
+            Dictionary<object, bool> seen = new Dictionary<object, bool>();
+            List<object> level = new List<object>(); level.Add(root); seen[root] = true;
+            for (int depth = 0; level.Count > 0; depth++)
+            {
+                List<object> next = new List<object>();
+                foreach (object m in level)
+                {
+                    List<ReachRef> rs = refs(m);
+                    if (rs == null) return "unreadable " + m;
+                    foreach (ReachRef r in rs)
+                    {
+                        string why;
+                        int k = ReachOf(r.Op, r.Type, r.Member, r.LotArg, out why);
+                        if (k == kReachOut) return why;
+                        if (k == kReachLeaf || r.Callee == null || seen.ContainsKey(r.Callee)) continue;
+                        if (depth + 1 > maxDepth || seen.Count >= maxMethods) return "walk cap at " + r.Type + "::" + r.Member;
+                        seen[r.Callee] = true; next.Add(r.Callee);
+                    }
+                }
+                level = next;
+            }
+            return null;
+        }
+
+        // Callbacks read in the Steam 1.67 decompile (docs/376 §11.7): +1 = lot-local (park, one catch-up fire), -1 = reaches
+        // outside (household funds, notifications, Sims, global alarms: the lot stays loaded), 0 = not listed (the IL walk decides).
+        static readonly string[] kAlarmLocalRead = { "FishTank.OnIncreaseDirtiness", "FishTank.OnFilthyFishShouldDie", "FishTank.OnHungryFishShouldDie",
+            "FishTank.OnShouldWoohoo", "FishTank.OnShouldPrey", "FishTank.OnShouldReturnToSwim", "FishBowlBase.KillFish", "ChickenCoopClassic.AddEggs",
+            "BotShopRegister.OnMagicHourAlarm", "RelicStoreRegister.UpdateRegisterItems", "BakeSaleTable.UpdateBakedGoodsDemand",
+            "ShoppingPedestal.OnSaleCallback", "ShoppingPedestal.EndSaleCallback", "FishingSpot.ActivateSpawner", "FishingSpot.DeactivateSpawner" };
+        static readonly string[] kAlarmOutRead = { "FishTank.OnShouldFeedAutonomously", "FishBowlBase.StartFeedAutonomouslyBroadcaster",
+            "ChickenCoopClassic.OnEggGoesPutrid", "ChickenCoopClassic.RemoveChicks", "PetFeedingStation.AutoFeedAlarmCallback",
+            "ConsignmentRegister.OnDailyAlarm", "BotShopRegister.OnDailyAlarm", "BakeSaleTable.ReenableAutonomyAndCleanupAlarm", "BakeSaleTable.NPCCleanUpAlarmHandler" };
+        // Has Mono run this class's static constructor? monoType = MonoType* of a class or value type: +0 MonoClass*, +4 bits 16-23
+        // the element type (0x12 class, 0x11 value type; anything else, e.g. a generic instance, = unknown). MonoClass +0xB8 =
+        // runtime info: u16 max domain id at +0, one vtable per domain from +4; vtable +0x18 bit 2 = initialized (offsets as native
+        // satb.cpp SatbVtable / SatbStaticAddr). No vtable in any domain = never initialised (a vtable is made before the
+        // constructor runs). 1 = ran, 0 = never ran, -1 = unknown (a pointer outside user space, too many domains, a read that throws).
+        public delegate int ReadWord(int addr);
+        public static int MonoClassInit(int monoType, ReadWord rd)
+        {
+            if (!UserPtr(monoType)) return -1;
+            int kind = (rd(monoType + 4) >> 16) & 0xFF;
+            if (kind != 0x12 && kind != 0x11) return -1;
+            int klass = rd(monoType);
+            if (!UserPtr(klass)) return -1;
+            int info = rd(klass + 0xB8);
+            if (info == 0) return 0;
+            if (!UserPtr(info)) return -1;
+            int max = rd(info) & 0xFFFF;
+            if (max > 16) return -1;
+            bool any = false;
+            for (int d = 0; d <= max; d++)
+            {
+                int vt = rd(info + 4 + 4 * d);
+                if (vt == 0) continue;
+                if (!UserPtr(vt)) return -1;
+                any = true;
+                if ((rd(vt + 0x18) & 2) == 0) return 0;   // shortcut: one domain answers for all (TS3 runs one script domain)
+            }
+            return any ? 1 : 0;
+        }
+        static bool UserPtr(int p) { uint u = (uint)p; return u >= 0x10000 && u < 0xFFFF0000u && (u & 3) == 0; }
+
+        public static int AlarmRead(string key) { return Array.IndexOf(kAlarmLocalRead, key) >= 0 ? 1 : Array.IndexOf(kAlarmOutRead, key) >= 0 ? -1 : 0; }
         static void Add(List<HookResult> m, int rule, string hook, string key) { HookResult h = new HookResult(); h.Rule = rule; h.Hook = hook; h.Key = key; m.Add(h); }
 
         // the line a type logs once: cloudedhooks: type=<T> hook=<H> rule=<R>
@@ -855,6 +1055,142 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §96: one object of a lot's snapshot for the object diff, numbers only (no string is built until a row is logged).
+        // Id 0 = a class-only entry (the world-file mark holds classes, not ids). Class is a reference to a string the snapshot already holds.
+        // Position in tenths. OwnK: 0 none, 1 parent (OwnT:OwnId), 2 other owner lot (OwnId).
+        public class ObjRec
+        {
+            public ulong Id; public string Class = "", KeyStr; public bool HasKey, HasPos; public uint KT, KG; public ulong KI; public int PX, PY, PZ; public byte OwnK; public string OwnT; public ulong OwnId; public int Lv;
+            public bool SameKey(ObjRec o) { return KeyStr == o.KeyStr && HasKey == o.HasKey && KT == o.KT && KG == o.KG && KI == o.KI; }
+            public bool SamePos(ObjRec o) { return HasPos == o.HasPos && PX == o.PX && PY == o.PY && PZ == o.PZ; }
+            public bool SameOwner(ObjRec o) { return OwnK == o.OwnK && OwnT == o.OwnT && OwnId == o.OwnId; }
+            public string KeyText() { return KeyStr != null ? KeyStr : HasKey ? "0x" + KT.ToString("X8") + "-0x" + KG.ToString("X8") + "-0x" + KI.ToString("X16") : "-"; }
+            public string PosText() { return HasPos ? Tenth(PX) + "," + Tenth(PY) + "," + Tenth(PZ) : "-"; }
+            public string OwnText() { return OwnK == 1 ? (OwnT ?? "") + ":" + OwnId.ToString("X16") : OwnK == 2 ? "lot:0x" + OwnId.ToString("X16") : "-"; }
+            static string Tenth(int v) { int m = Math.Abs(v); return (v < 0 ? "-" : "") + (m / 10) + (m % 10 != 0 ? "." + (m % 10) : ""); }
+        }
+
+        static string ObjShort(string c) { int i = c.LastIndexOf('.'); string r = i >= 0 ? c.Substring(i + 1) : c; return r.Length == 0 ? "-" : r.Replace(' ', '_').Replace("<no script>", "NoScript"); }
+        static string ObjRow(ulong lot, string kind, ObjRec r, string fields)
+        {
+            string k = r.KeyText(), o = r.OwnText();
+            return "cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " kind=" + kind + " class=" + ObjShort(r.Class) + " key=" + (k.Length == 0 ? "-" : k.Replace(' ', '_'))
+                + " id=" + (r.Id == 0 ? "?" : "0x" + r.Id.ToString("X16")) + " pos=" + r.PosText() + " owner=" + (o.Length == 0 ? "-" : o.Replace(' ', '_')) + (fields.Length > 0 ? " fields=" + fields : "");
+        }
+
+        // one differing object, sortable without a string: Kind 1 missing, 2 extra, 3 changed; F = changed-field flags (1 key, 2 pos, 4 owner, 8 level, 16 class)
+        struct OdRow { public int Kind, F; public ObjRec R; }
+        static int ShortAt(string c) { return c.LastIndexOf('.') + 1; }
+        static int OdCmp(OdRow x, OdRow y)
+        {
+            if (x.Kind != y.Kind) return x.Kind - y.Kind;
+            int c = string.CompareOrdinal(x.R.Class, ShortAt(x.R.Class), y.R.Class, ShortAt(y.R.Class), int.MaxValue);
+            return c != 0 ? c : x.R.Id.CompareTo(y.R.Id);
+        }
+
+        // docs/370 §96: which objects differ between two snapshots of a lot (a = save / mark side, b = reload / now side).
+        // Same id at both ends = changed when key, pos, owner or level differ; an id at one end only = missing (a only) / extra (b only);
+        // a class-only entry (Id 0) of a is matched to b by class count. Rows are counted and sorted as numbers; only the first cap are formatted.
+        // Lines: summary (with basis=id|classcount), <= cap rows, "more=N". No row (the check differs on census, worth, level or random only):
+        // one "objdiff lot= via= none <none> basis=" line when none != null; empty when none == null.
+        public static List<string> ObjDiff(ulong lot, string via, List<ObjRec> a, List<ObjRec> b, int cap, string basis, string none)
+        {
+            List<OdRow> rows = new List<OdRow>();
+            int miss = 0, extra = 0, chg = 0;
+            Dictionary<ulong, ObjRec> bi = new Dictionary<ulong, ObjRec>();
+            foreach (ObjRec r in b) if (r.Id != 0) bi[r.Id] = r;
+            List<ObjRec> aLeft = new List<ObjRec>();   // class-only entries of a
+            Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+            foreach (ObjRec r in a)
+            {
+                if (r.Id == 0) { aLeft.Add(r); continue; }
+                ObjRec n;
+                if (!bi.TryGetValue(r.Id, out n)) { miss++; rows.Add(new OdRow { Kind = 1, R = r }); continue; }
+                seen[r.Id] = true;
+                int f = (r.SameKey(n) ? 0 : 1) | (r.SamePos(n) ? 0 : 2) | (r.SameOwner(n) ? 0 : 4) | (r.Lv != n.Lv ? 8 : 0) | (r.Class != n.Class ? 16 : 0);
+                if (f == 0) continue;
+                chg++;
+                rows.Add(new OdRow { Kind = 3, F = f, R = n });
+            }
+            List<ObjRec> bLeft = new List<ObjRec>();
+            foreach (ObjRec r in b) if (r.Id == 0 || !seen.ContainsKey(r.Id)) { if (r.Id != 0 && a.Count > 0 && aLeft.Count == 0) { extra++; rows.Add(new OdRow { Kind = 2, R = r }); } else bLeft.Add(r); }
+            // class-count match of the class-only entries
+            foreach (ObjRec r in aLeft)
+            {
+                int k = -1;
+                for (int i = 0; i < bLeft.Count; i++) if (bLeft[i].Class == r.Class && bLeft[i].KeyStr == r.KeyStr) { k = i; break; }   // §104 R3: a "<no script>" entry matches by its key
+                if (k >= 0) bLeft.RemoveAt(k); else { miss++; rows.Add(new OdRow { Kind = 1, R = r }); }
+            }
+            foreach (ObjRec r in bLeft) { extra++; rows.Add(new OdRow { Kind = 2, R = r }); }
+            List<string> res = new List<string>();
+            if (rows.Count == 0)
+            {
+                if (none != null) res.Add("cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " via=" + via + " none " + (none.Length > 0 ? none : "-") + " basis=" + basis);
+                return res;
+            }
+            rows.Sort(OdCmp);
+            res.Add("cloudedborn: objdiff-sum lot=0x" + lot.ToString("X16") + " via=" + via + " basis=" + basis + " missing=" + miss + " extra=" + extra + " changed=" + chg + " rows=" + rows.Count);
+            for (int i = 0; i < rows.Count && i < cap; i++)
+            {
+                OdRow w = rows[i];
+                string fl = (w.F & 1) != 0 ? "key," : ""; if ((w.F & 2) != 0) fl += "pos,"; if ((w.F & 4) != 0) fl += "owner,"; if ((w.F & 8) != 0) fl += "level,"; if ((w.F & 16) != 0) fl += "class,";
+                res.Add(ObjRow(lot, w.Kind == 1 ? "missing" : w.Kind == 2 ? "extra" : "changed", w.R, fl.TrimEnd(',')));
+            }
+            if (rows.Count > cap) res.Add("cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " more=" + (rows.Count - cap));
+            return res;
+        }
+
+        // docs/370 §104 R1: a native-only entry (no script proxy) of the effect type is an owner's VisualEffect or a saved copy of one;
+        // it leaves the lot count at every end, slotted or not (the owner is counted and censused on its own). Only this one type.
+        public const uint kFxType = 0x2DA18F83;
+        public static bool NativeOnlyOut(uint typeId) { return typeId == kFxType; }
+
+        // §104 R3: the mark's native-only keys as class-only records of the page-in compare list (ObjDiff matches them by key)
+        public const string kNoScript = "<no script>";
+        public static void AddNoScript(List<ObjRec> l, List<string> keys)
+        {
+            if (keys == null) return;
+            foreach (string k in keys) { ObjRec r = new ObjRec(); r.Class = kNoScript; r.KeyStr = k; l.Add(r); }
+        }
+
+        // §104 R2: the ids in any spawner's spawn set, with the spawn sets of spawned spawners up to depth levels (3 at the call)
+        public delegate List<KeyValuePair<ulong, object>> SpawnSetOf(object spawner);   // (id, child spawner or null); null = unreadable
+        public static Dictionary<ulong, bool> SpawnWalk(List<object> roots, SpawnSetOf setOf, int depth)
+        {
+            Dictionary<ulong, bool> ids = new Dictionary<ulong, bool>();
+            List<object> level = roots;
+            for (int d = 0; d < depth && level.Count > 0; d++)
+            {
+                List<object> next = new List<object>();
+                foreach (object s in level)
+                {
+                    List<KeyValuePair<ulong, object>> set = setOf(s);
+                    if (set == null) continue;
+                    foreach (KeyValuePair<ulong, object> e in set)
+                    {
+                        if (ids.ContainsKey(e.Key)) continue;
+                        ids[e.Key] = true;
+                        if (e.Value != null) next.Add(e.Value);
+                    }
+                }
+                level = next;
+            }
+            return ids;
+        }
+        // §104 R2: the spawn-set objects leave the parallel id / class / level lists by id; returns how many left (the caller fixes count and census)
+        public static int SpawnOut(List<ulong> ids, List<string> classes, List<string> lv, Dictionary<ulong, bool> spawned)
+        {
+            int n = 0;
+            if (spawned == null || spawned.Count == 0) return 0;
+            for (int i = ids.Count - 1; i >= 0; i--)
+            {
+                if (!spawned.ContainsKey(ids[i])) continue;
+                ids.RemoveAt(i); classes.RemoveAt(i); lv.RemoveAt(i); n++;
+            }
+            return n;
+        }
+        public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
+
         // docs/370 §37 (collect-all runs): the class diff with each object's level, as the class entry "<FullName>@L<level>":
         // tokens "+Class@L1 x2" (now holds more than the mark) and "-Class@L0" (now holds fewer), sorted, "" when equal
         public static List<KeyValuePair<string, int>> DiffTokens(List<string> mark, List<string> now)
@@ -881,6 +1217,113 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, int> p in DiffTokens(mark, now)) r += (r.Length > 0 ? "," : "") + p.Key + (p.Value > 1 ? " x" + p.Value : "");
             return r;
         }
+
+        // round trip gate, ruled entries (docs/376 §11, live EA churn on a paged-in NPC home, never a silent drop): each one needs
+        // a live object as evidence and only covers a class the diff already names.
+        //   spawned: full names of EA spawner products on the lot now (Spirit, SpiritMaker.MakeSpiritFromSpawner): removed from
+        //            now only beyond the mark's count of that class;
+        //   away:    "<full>@L<level>" of the residents' vehicles alive off the lot (rode away with their owner): added to now
+        //            only while the mark holds more of that class than now.
+        // now / nowLv are changed in place; log gets one "spawned X" / "away X" per entry; returns now's count change.
+        public static int RuleRoundTrip(List<string> mark, List<string> now, List<string> nowLv, List<string> spawned, List<string> away, List<string> log)
+        {
+            int delta = 0;
+            foreach (string c in spawned)
+                if (Count(now, c) > Count(mark, c))
+                {
+                    now.Remove(c);
+                    int k = nowLv.FindIndex(delegate(string s) { return s.StartsWith(c + "@L", StringComparison.Ordinal); });
+                    if (k >= 0) nowLv.RemoveAt(k);
+                    log.Add("spawned " + ShortName(c)); delta--;
+                }
+            foreach (string lv in away)
+            {
+                int at = lv.LastIndexOf("@L", StringComparison.Ordinal);
+                string c = at < 0 ? lv : lv.Substring(0, at);
+                if (Count(mark, c) <= Count(now, c)) continue;
+                now.Add(c); nowLv.Add(lv);
+                log.Add("away " + ShortName(c)); delta++;
+            }
+            return delta;
+        }
+        static int Count(List<string> l, string c) { int n = 0; foreach (string s in l) if (s == c) n++; return n; }
+
+        // docs/370 §82: which baseline the round trip gate uses for a lot: the world-file row (no reload of this session's save),
+        // the save-time state (live at the save, snapshot after the reload), or its page-in check after the reload (born at the save).
+        // §82.1: without a reload, a lot paged in this world is judged by its page-in check; the row only for a lot never paged in
+        public const int kRtRow = 0, kRtSave = 1, kRtPageIn = 2;
+        public static int RoundTripBase(bool reloaded, bool loadSnap, bool reloadIn, bool pagedIn)
+        {
+            if (!reloaded) return pagedIn ? kRtPageIn : kRtRow;
+            if (loadSnap) return kRtSave;
+            return reloadIn ? kRtPageIn : kRtRow;
+        }
+
+        // docs/370 §83: the save round trip of a live lot. Objects held in an inventory are not in EA's lot vector after a load
+        // (marks and reloads: 0x6C11001FE4606BD0 278 with 48 shelf books, 0x6C11001B51A4D8B0 259 with 32 toy-box toys) but our
+        // page-ins leave them there (save 326 / 291): they leave the count and class census and are compared instead as the
+        // inventory contents of the lot's objects ("Container>Item" lines), so a duplicated or lost inventory item still differs.
+        // docs/370 §84: what an object is to the lot census, by EA's load rule. kHeldLot = in a lot object's inventory (EA's load
+        // leaves it out of the lot vector: out of count and census); kHeldSim = in a Sim's inventory or carried by a Sim (EA's load
+        // keeps it in the native vector but script queries never list it, c1205c5 PhoneSmart@L0 x4: out of the census only, native
+        // count unchanged); kLotContent = everything else.
+        public const int kLotContent = 0, kHeldLot = 1, kHeldSim = 2;
+        public static int HeldKind(bool inInventory, bool ownerIsSim, bool carriedBySim)
+        {
+            if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;
+            return inInventory ? kHeldLot : kLotContent;
+        }
+
+        // docs/370 §85: an inventory-held object is in the lot's own vector (counted by the native count) unless its object manager is
+        // the global one (0 reads as global, EA's GameObject.ObjectGroupId)
+        public static bool HeldInVector(ulong manager, ulong global) { return manager != 0 && manager != global; }
+
+        // docs/370 §86: EA's world-start initializer LotManager.CleanupObjectsNotOnLot, one object of a paged-in lot (the initializer
+        // ran before the lot was in). Branch order as EA's: an inventory item is put out of the world (kOowStow; a held umbrella
+        // stays); a parented object keeps (chair / plant fixup, kOowParented); out of the world: an IDeletedIfOutOfWorldOnLoad
+        // object not in an inventory and not interactions-disabled is destroyed (c1205c8 0x6C11001B51A4D8B0: 32 world-file toys);
+        // no floor position or a floor on another lot: destroyed unless it may exist off a lot or a Sim holds it. Sims are never
+        // page content (a live Sim on the lot): left to EA (its Sim reset branch is not replayed, household rule).
+        public const int kOowKeep = 0, kOowStow = 1, kOowParented = 2, kOowDestroy = 3;
+        public static int OowCleanup(bool sim, bool inventoryParent, bool heldUmbrella, bool parented, bool outOfWorld, bool deletableOow,
+            bool interactionsDisabled, bool inInventory, bool emptyPos, bool otherLot, bool canExistOffLot, bool simHolds)
+        {
+            if (sim) return kOowKeep;
+            if (inventoryParent) return heldUmbrella ? kOowKeep : kOowStow;
+            if (parented) return kOowParented;
+            if (outOfWorld) return deletableOow && !interactionsDisabled && !inInventory ? kOowDestroy : kOowKeep;
+            if (emptyPos) return kOowDestroy;
+            if (!otherLot || canExistOffLot || simHolds) return kOowKeep;
+            return kOowDestroy;
+        }
+
+        // docs/370 §87: the save round trip's census without the objects whose id the other end holds as Sim content (§84): an NPC's
+        // trash bag on the floor at the save and in the Sim's hand after the reload is the same object (c1205c11 0x6C11001ADE9027C0)
+        public static uint CensusWithout(List<string> classes, List<ulong> ids, List<ulong> simIds, out int moved)
+        {
+            List<string> keep = new List<string>();
+            moved = 0;
+            for (int i = 0; i < classes.Count; i++) if (i < ids.Count && simIds.Contains(ids[i])) moved++; else keep.Add(classes[i]);
+            return ClassCensus(keep);
+        }
+
+        // docs/370 §99: the page-in check's count against the mark. Listed lot content in the global manager (Outside, §94) is not
+        // in the native count; a pre-start page-in's layer load puts it in the lot vector (bp c1205d2: 11 lots objects +1, census
+        // equal). Count + Outside at both ends, as the round trip does; markOut < 0 (mark not from this session): plain count.
+        public static bool PageInCountSame(int count, int outside, int markN, int markOut)
+        {
+            return markOut < 0 ? count == markN : count + outside == markN + markOut;
+        }
+
+        public static bool RoundTripSame(int countA, int heldA, uint censusA, List<string> invA, int countB, int heldB, uint censusB, List<string> invB)
+        {
+            if (countA - heldA != countB - heldB || censusA != censusB || invA == null || invB == null || invA.Count != invB.Count) return false;
+            List<string> a = new List<string>(invA), b = new List<string>(invB);
+            a.Sort(string.CompareOrdinal); b.Sort(string.CompareOrdinal);
+            for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
         // the session's diff classes, most frequent first: "+Stairs@L1 x2,-Mailbox@L0 x1" (ties by name), at most max tokens
         public static string TopTokens(Dictionary<string, int> d, int max)
         {

@@ -85,7 +85,7 @@ namespace Ts3Fixes
             return true;
         }
 
-        static uint CbRow(ulong id) { return CloudedNative.Expect(Lo(id), Hi(id), 3); }
+        static uint CbRow(ulong id) { return CloudedIc.Expect(Lo(id), Hi(id), 3); }
         static bool CbIsProxy(ulong id, uint family) { uint f = CbRow(id); return (f & CloudedReaderProxyCore.kFlagProxy) != 0 && (f & family) != 0; }
 
         static readonly Dictionary<ulong, string> sCbProxyWhy = new Dictionary<ulong, string>();   // one line per lot and reason
@@ -140,7 +140,7 @@ namespace Ts3Fixes
         static bool CbRhOut()
         {
             int n = CbCount();
-            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) return true;
+            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) return true;
             return false;
         }
 
@@ -186,7 +186,15 @@ namespace Ts3Fixes
                     sRhRebind = true;
                     RhHhAfterRebind(d);
                     try { cm.OnLoadFixup(); } finally { sRhRebind = false; }   // EA's own fixup: binds by owner id, else drops (vanilla)
-                    if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) ok++; else dropped++;
+                    if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) ok++;
+                    else
+                    {   // light key logging: which Sim lost which held job at the rebind (clouded-integ-1205c13 dropped=1 had no name)
+                        dropped++;
+                        // DiagLine too: ShortcutLog is the in-memory recent log only (sv-rhaway-sp-c1205c dropped=1 again had no name)
+                        if (dropped <= 5) { string dl = "cloudedborn: rabbit-hole rebind dropped sim=" + d.FullName + " id=0x" + d.SimDescriptionId.ToString("X16")
+                            + " held " + (h.Job != null ? RhOcc(h.Job) : "-") + "/" + (h.School != null ? RhOcc(h.School) : "-") + " now " + RhOcc(cm.Occupation) + "/" + RhOcc(cm.School);
+                            ShortcutLog(dl); DiagLine(dl); }
+                    }
                 }
                 catch (Exception x) { dropped++; ShortcutLog("cloudedborn: rabbit-hole rebind threw " + x.GetType().Name + ": " + x.Message); }
             }
@@ -200,26 +208,58 @@ namespace Ts3Fixes
         // harness: every Sim's job and school (occupation, level, bound rabbit hole) keyed by Sim id. "careers-base" stores it (the
         // first-visit game, every lot loaded = the vanilla control), "careers" compares the born game against it. Kept across world
         // loads (script statics), never saved.
-        static Dictionary<ulong, string> sCbCareerBase;
+        // Both games are new games of the same .world (PlayFlow), so two EA random effects are left out (docs/370 sec. 77.1,
+        // sv-rhaway-prosports-c1205c): Sims without a home lot (townies, services, special households) are generated with new ids on
+        // every new game ("regen", never paired), and the household Sims' boss and coworkers are random EA picks made at the join
+        // (Career.ChooseCoworkerFromSet / ChooseBossFromSet give a random unemployed NPC the job: "picks"). Residents of a lot, clouded
+        // homes included, and household Sims stay strict.
+        static Dictionary<ulong, string> sCbCareerBase, sCbCareerBaseRes;
+        static Dictionary<ulong, bool> sCbCareerBasePick;   // no HashSet: System.Core is not referenced
         static string CbCareersCheck(bool store)
         {
-            Dictionary<ulong, string> now = new Dictionary<ulong, string>();
+            Dictionary<ulong, string> now = new Dictionary<ulong, string>(), res = new Dictionary<ulong, string>();
+            Dictionary<ulong, bool> pick = new Dictionary<ulong, bool>();
             foreach (Household h in Household.sHouseholdList)
                 if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
-                        if (d != null && d.CareerManager != null) now[d.SimDescriptionId] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
+                        if (d != null && d.CareerManager != null)
+                        {
+                            now[d.SimDescriptionId] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
+                            if (h.LotHome != null) res[d.SimDescriptionId] = d.FullName;
+                            Occupation o = h == Household.ActiveHousehold ? d.CareerManager.Occupation : null;
+                            if (o == null) continue;
+                            if (o.Boss != null) pick[o.Boss.SimDescriptionId] = true;
+                            if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) pick[c.SimDescriptionId] = true;
+                        }
             string held = " held " + sRhHeld.Count;
-            if (store) { sCbCareerBase = now; return "cloudedborn: careers stored " + now.Count + held; }
+            if (store) { sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick; return "cloudedborn: careers stored " + now.Count + held + " residents " + res.Count + " picks " + pick.Count; }
             if (sCbCareerBase == null) return "cloudedborn: careers REFUSED no baseline";
-            int eq = 0, diff = 0, missing = 0, jobs = 0;
+            int eq = 0, diff = 0, missing = 0, jobs = 0, regen = 0, picks = 0;
             string first = null;
             foreach (KeyValuePair<ulong, string> kv in sCbCareerBase)
             {
-                string v;
-                if (!now.TryGetValue(kv.Key, out v)) { missing++; continue; }
+                string v, nm;
+                if (!now.TryGetValue(kv.Key, out v))
+                {
+                    if (!sCbCareerBaseRes.TryGetValue(kv.Key, out nm)) { regen++; continue; }
+                    missing++;
+                    if (first == null) first = " first 0x" + kv.Key.ToString("X16") + " " + nm + " missing";
+                    continue;
+                }
                 if (kv.Value != "-/-") jobs++;
-                if (v == kv.Value) eq++; else { diff++; if (first == null) first = " first 0x" + kv.Key.ToString("X16") + " " + kv.Value + " -> " + v; }
+                if (v == kv.Value) eq++;
+                else if (sCbCareerBasePick.ContainsKey(kv.Key) || pick.ContainsKey(kv.Key)) picks++;
+                else
+                {
+                    diff++;
+                    if (first == null)
+                    {   // name + household flag: tells a household loss from an NPC one in the log line itself
+                        SimDescription fd = SimDescription.Find(kv.Key);
+                        first = " first 0x" + kv.Key.ToString("X16") + (fd == null ? "" : " " + fd.FullName + (fd.Household != null && fd.Household == Household.ActiveHousehold ? " (household)" : ""))
+                            + " " + kv.Value + " -> " + v;
+                    }
+                }
             }
-            string l = "cloudedborn: careers equal " + eq + " differs " + diff + " missing " + missing + " jobs " + jobs + held + (first ?? "");
+            string l = "cloudedborn: careers equal " + eq + " differs " + diff + " missing " + missing + " jobs " + jobs + held + " regen " + regen + " picks " + picks + (first ?? "");
             DiagLine(l);
             return l;
         }

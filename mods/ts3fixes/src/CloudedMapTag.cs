@@ -192,13 +192,13 @@ namespace Ts3Fixes
         }
 
         // ---- mark (RhRecMarkAll, every lot in): EA's draw point per rabbit hole, then every shell, then the marker record ----
-        static bool MtMarkOk() { try { return CloudedNative.Version() >= 2; } catch (Exception) { return false; } }   // Mark op 9 / RhRec 10..13
+        static bool MtMarkOk() { try { return CloudedIc.Version() >= 2; } catch (Exception) { return false; } }   // Mark op 9 / RhRec 10..13
         static void MtMarkTag(ulong lot, RabbitHole rh)
         {
             if (!MtMarkOk()) return;
             Vector3 v = MtVanillaPos(rh);
             if (v == Vector3.Invalid) return;   // unread: the record position stands in (sec. 62.2 note)
-            CloudedNative.Mark(9, Lo(lot), Hi(lot), CloudedRhQueryCore.FloatBits(v.x), CloudedRhQueryCore.FloatBits(v.y), CloudedRhQueryCore.FloatBits(v.z), 0);
+            CloudedIc.Mark(9, Lo(lot), Hi(lot), CloudedRhQueryCore.FloatBits(v.x), CloudedRhQueryCore.FloatBits(v.y), CloudedRhQueryCore.FloatBits(v.z), 0);
         }
         static void MtMarkShells()
         {
@@ -210,12 +210,12 @@ namespace Ts3Fixes
                 if (lot == null) continue;
                 ulong id = sh.ObjectId.Value;
                 Vector3 p = sh.Position;
-                if (CloudedNative.Mark(7, Lo(lot.LotId), Hi(lot.LotId), Lo(id), Hi(id), CloudedRhQueryCore.TypeHash(sh.GetType().FullName), 0) <= 0) return;   // no marker: shells fail closed
-                CloudedNative.Mark(8, Lo(lot.LotId), Hi(lot.LotId), CloudedRhQueryCore.FloatBits(p.x), CloudedRhQueryCore.FloatBits(p.y), CloudedRhQueryCore.FloatBits(p.z), 0);
+                if (CloudedIc.Mark(7, Lo(lot.LotId), Hi(lot.LotId), Lo(id), Hi(id), CloudedRhQueryCore.TypeHash(sh.GetType().FullName), 0) <= 0) return;   // no marker: shells fail closed
+                CloudedIc.Mark(8, Lo(lot.LotId), Hi(lot.LotId), CloudedRhQueryCore.FloatBits(p.x), CloudedRhQueryCore.FloatBits(p.y), CloudedRhQueryCore.FloatBits(p.z), 0);
                 n++;
             }
             ulong k = CloudedMapTagCore.kShellsMarkedLot;
-            if (CloudedNative.Mark(7, Lo(k), Hi(k), 0, 0, CloudedMapTagCore.kShellsMarkedKey, 0) > 0) CloudedNative.Mark(8, Lo(k), Hi(k), 0, 0, 0, 0);
+            if (CloudedIc.Mark(7, Lo(k), Hi(k), 0, 0, CloudedMapTagCore.kShellsMarkedKey, 0) > 0) CloudedIc.Mark(8, Lo(k), Hi(k), 0, 0, 0, 0);
             ShortcutLog("maptag: mark shells " + n);
         }
 
@@ -304,7 +304,7 @@ namespace Ts3Fixes
             bool ok = false;
             int tries = 0;
             while (!ok && CloudedMapTagCore.RetryPageIn(tries)) { tries++; ok = CbPageIn(r.Lot, "maptag " + what); }
-            if (ok) { PatchCounters()[1956]++; sRhAnyOut = CbRhOut(); }
+            if (ok) { PatchCounters()[6007]++; sRhAnyOut = CbRhOut(); }
             sMtPageIns++;
             if (tries > 1) sMtRetries += tries - 1;
             if (CloudedMapTagCore.FirstSite(sMtSites, site))

@@ -139,6 +139,8 @@ export function restore(dir = RECORD_DIR, stores = { saves: SAVE_STORE, worlds: 
 // native/remix-bridge equal to our fork's), so the state is only `rewindMode = True` in both bridge.conf copies. Set by queue.ts
 // after the player record (the record holds both confs), put back by restore() like every config: queue end, exit handler,
 // chain.ts after each queue, the next queue start after a kill.
+export const REWIND_MAX_KEPT_MB = 4096;
+export const REWIND_CAP = /^[ \t]*rewindMaxKeptMB[ \t]*=/m;
 export const REWIND_CONFS = ['bridge.conf', '.trex/bridge.conf'];
 export const rewindPairWhy = (bin = BIN) => ['d3d9.dll', '.trex/NvRemixBridge.exe'].map(f => !existsSync(join(bin, f)) ? `no Bin ${f}` : readFileSync(join(bin, f)).includes('Bridge_Rewind') ? '' : `Bin ${f} has no rewind mode`).filter(Boolean).join(', ');
 export function playerRewindOn(dir = RECORD_DIR): string {
@@ -151,8 +153,11 @@ export function playerRewindOn(dir = RECORD_DIR): string {
     const p = join(r.bin, c);
     if (!REWIND_ON.test(readFileSync(p, 'utf8'))) appendFileSync(p, '\r\nrewindMode = True\r\n');
     if (!REWIND_ON.test(readFileSync(p, 'utf8'))) throw new Error(`Bin ${c}: rewindMode = True not read back`);
+    // a menu-prefix group snapshots at the main menu; the world load then pushed the 1 GB default over (12-06: every group fell back to fresh)
+    if (!REWIND_CAP.test(readFileSync(p, 'utf8'))) appendFileSync(p, `\r\nrewindMaxKeptMB = ${REWIND_MAX_KEPT_MB}\r\n`);
+    if (!REWIND_CAP.test(readFileSync(p, 'utf8'))) throw new Error(`Bin ${c}: rewindMaxKeptMB not read back`);
   }
-  return 'Bin state player-rewind: rewindMode = True in Bin\\bridge.conf and Bin\\.trex\\bridge.conf (the player\'s bridge pair; both put back at the queue end)';
+  return 'Bin state player-rewind: rewindMode = True and rewindMaxKeptMB = 4096 in Bin\\bridge.conf and Bin\\.trex\\bridge.conf (the player\'s bridge pair; both put back at the queue end)';
 }
 
 // his folder vs the 12-05 snapshot: config bytes + mods-manifest.tsv (size<TAB>date<TAB>./rel); '' lines = equal
@@ -290,6 +295,7 @@ function selfCheck() {
     assert.ok(REWIND_CONFS.every(c => REWIND_ON.test(readFileSync(join(b2, c), 'utf8'))), 'both confs on');
     assert.match(playerRewindOn(r2), /player-rewind/, 'twice: no second line');
     assert.equal(readFileSync(join(b2, 'bridge.conf'), 'utf8').match(/^rewindMode/gm)!.length, 1);
+    assert.ok(REWIND_CONFS.every(c => /^rewindMaxKeptMB = 4096\r?$/m.test(readFileSync(join(b2, c), 'utf8'))) && readFileSync(join(b2, 'bridge.conf'), 'utf8').match(/^rewindMaxKeptMB/gm)!.length === 1, 'cap set once in both confs');
     const rr = restore(r2, { saves: ss, worlds: ws });
     assert.match(rr.line, /2 config file\(s\) put back \(Bin\/bridge\.conf, Bin\/\.trex\/bridge\.conf\)/);
     assert.ok(REWIND_CONFS.every(c => readFileSync(join(b2, c), 'utf8') === conf), 'player confs back byte for byte');
@@ -308,6 +314,12 @@ function selfCheck() {
     assert.match(accept(undefined, base, { user, bin, busy: "", recordDir: join(d, "none"), now: new Date(2026, 11, 7, 6, 46) }), /accepted 3 config files .*_prev-20261207-0646/);
     assert.equal(readFileSync(join(base, 'top', 'Options.ini'), 'utf8'), 'fullscreen = 2'); assert.equal(readdirSync(tmpdir()).filter(n => n.startsWith('ts3-player-accept-')).length, tb, 'temp record removed');
     put(join(user, 'Mods', 'Packages', 'his.package'), 'changed'); assert.throws(() => accept(ar, base, { user }), /no longer equals the record/);
+    // killed queue: Bin conf still holds rewindMode, the pending record holds the player's conf without it; guardStart puts it back, then player-rewind turns on again
+    record(r2, user, b2); put(join(b2, 'bridge.conf'), conf + 'rewindMode = True\r\n'); assert.ok(pending(r2));
+    guardStart(join(d, 'q.json'), join(d, 'root'), { dir: r2, stores: { saves: ss, worlds: ws }, user, bin: b2, base: join(d, 'nobase') });
+    assert.ok(!REWIND_ON.test(readFileSync(join(b2, 'bridge.conf'), 'utf8')), 'the restore put the conf back without rewindMode');
+    assert.match(playerRewindOn(r2), /^Bin state player-rewind/); assert.ok(REWIND_ON.test(readFileSync(join(b2, 'bridge.conf'), 'utf8')), 'player-rewind on after the resume restore');
+    restore(r2, { saves: ss, worlds: ws });
     console.log('player-baseline self-check: OK');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }

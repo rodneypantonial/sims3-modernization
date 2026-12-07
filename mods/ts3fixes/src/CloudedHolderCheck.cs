@@ -24,7 +24,7 @@ namespace Ts3Fixes
         {
             List<ulong> ids = new List<ulong>();
             int n = CbCount();
-            for (int i = 0; i < n; i++) ids.Add(CloudedNative.Id(i));
+            for (int i = 0; i < n; i++) ids.Add(CloudedIc.Id(i));
             foreach (ulong id in ids)
             {
                 Lot lot = LotManager.GetLot(id);

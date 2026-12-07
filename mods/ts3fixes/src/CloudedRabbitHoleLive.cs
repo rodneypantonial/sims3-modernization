@@ -36,6 +36,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.SimIFace.Queries), "GetObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "GetObjectsHook", "GetObjectsOrig");
             Patch(typeof(Sims3.SimIFace.Queries), "CountGlobalObjects", new Type[] { typeof(Type) }, typeof(RhLiveQueryHook), "CountHook", "CountOrig");
             if (Instantiator.kCloudedMapTags) ApplyCloudedMapTags();   // docs/370 sec. 62 (CloudedMapTag.cs): map tags of out rabbit holes served from records
+            if (Instantiator.kCloudedRhAway) ApplyCloudedRhAway();   // docs/370 sec. 77 (CloudedRhAway.cs): clouded = away for readers without a household plan
             ApplyCloudedRhQuery();   // docs/370 sec. 69: CountObjects(Type) (also pages in with the deferred switch off) + the H3 / H4 helper hooks
             Patch(typeof(Career), "get_Locations", typeof(RhLiveLocHook), "LocHook", "LocOrig");
             Type gj = typeof(Career).Assembly.GetType("Sims3.Gameplay.StoryProgression.GetJob");
@@ -113,11 +114,11 @@ namespace Ts3Fixes
                 int c = CbCount();
                 for (int i = 0; i < c; i++)
                 {
-                    ulong id = CloudedNative.Id(i);
+                    ulong id = CloudedIc.Id(i);
                     uint f = CbRow(id);
                     if ((f & CloudedReaderProxyCore.kFlagProxy) != 0 && (f & CloudedReaderProxyCore.kPxRabbitHole) != 0 && want(f)) ids.Add(id);
                 }
-                foreach (ulong id in ids) if (CbPageIn(id, why)) { n++; PatchCounters()[1956]++; }
+                foreach (ulong id in ids) if (CbPageIn(id, why)) { n++; PatchCounters()[6007]++; }
             }
             catch (Exception x) { ShortcutLog("rhlive: page-in threw " + x.GetType().Name); }
             finally { sRhPaging = false; }
@@ -189,6 +190,7 @@ namespace Ts3Fixes
                         if (pad != null) return pad;
                     }
                     finally { tRhqPass = false; }
+                    if (RhAwayOn() && CloudedRhQueryCore.Away(cls, site)) { RhqNote(CloudedRhQueryCore.kAway, site, 0); return GetObjectsOrig(type); }   // docs/376 sec. 11.1: not there
                     if (RhqObjects(type, ref site, ref cls)) return GetObjectsOrig(type);
                     RhqNote(cls, site, RhqNarrow(type, RabbitHoleType.Any, "query " + type.Name));
                     return GetObjectsOrig(type);
@@ -219,7 +221,7 @@ namespace Ts3Fixes
         {
             public List<CareerLocation> LocHook()
             {
-                if (sRhAnyOut && !sRhPaging && GameStates.IsLiveState)
+                if (sRhAnyOut && !sRhPaging && GameStates.IsLiveState && !RhLocAway())
                 {
                     Career c = (Career)(object)this;
                     ulong g = (ulong)c.Guid;
@@ -253,7 +255,7 @@ namespace Ts3Fixes
             int n = CbCount();
             for (int i = 0; i < n; i++)
             {
-                uint f = CbRow(CloudedNative.Id(i));
+                uint f = CbRow(CloudedIc.Id(i));
                 if ((f & CloudedReaderProxyCore.kFlagProxy) != 0 && (f & CloudedReaderProxyCore.kPxRabbitHole) != 0 && CloudedRhLiveCore.MayHost(f, (ulong)o.Guid)) return false;
             }
             return true;
@@ -325,7 +327,7 @@ namespace Ts3Fixes
         static string RhLiveCheck(string op)
         {
             int before = 0, n = CbCount();
-            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) before++;
+            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) before++;
             if (op == "rhquery") Sims3.Gameplay.Queries.GetObjects<RabbitHole>();
             if (op == "rhjoblist")
                 foreach (Household h in Household.sHouseholdList)
@@ -347,7 +349,7 @@ namespace Ts3Fixes
             }
             int after = 0, held = 0, hhHeld = 0;
             n = CbCount();
-            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedNative.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) after++;
+            for (int i = 0; i < n; i++) if (CbIsProxy(CloudedIc.Id(i), CloudedReaderProxyCore.kPxRabbitHole)) after++;
             foreach (KeyValuePair<SimDescription, RhHeld> kv in sRhHeld) { held++; if (RhScope(kv.Key) == CloudedRhLiveCore.kHousehold) hhHeld++; }
             return "cloudedborn: " + op + " rhout " + before + " -> " + after + " held " + held + " hh " + hhHeld + " anyout " + sRhAnyOut + " on " + RhLiveOn();
         }

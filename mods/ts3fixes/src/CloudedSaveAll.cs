@@ -42,7 +42,7 @@ namespace Ts3Fixes
         static bool ScOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSaveComplete; }
 
         static readonly List<ulong> sScQueue = new List<ulong>();
-        static readonly Dictionary<ulong, long> sScFirst = new Dictionary<ulong, long>();
+        static readonly Dictionary<ulong, long> sScFirst = new Dictionary<ulong, long>(), sScDue = new Dictionary<ulong, long>();
         static ulong sScRunning;
         static bool sScHold;   // harness savecomplete-hold: the re-cloud waits so a step can read the in state after the save
         static int sScLots, sScReclouded, sScRefused, sScLeft;
@@ -50,7 +50,7 @@ namespace Ts3Fixes
         static string sScSave;
         static long sScT0;
 
-        static void ScReset() { sScQueue.Clear(); sScFirst.Clear(); sScRunning = 0; sScHold = false; sScLots = 0; }
+        static void ScReset() { sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear(); sScRunning = 0; sScHold = false; sScLots = 0; }
 
         // CbSaveFlush, first: page every out lot in. Normal saves then drain the checks (CbSaveFlush), travel saves force them.
         static List<ulong> ScPageInAll()
@@ -59,7 +59,7 @@ namespace Ts3Fixes
             if (!ScOn() || CbCount() <= 0) return done;
             long t0 = CbNowUs();
             List<ulong> ids = new List<ulong>();
-            for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+            for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
             bool rcSaving = sRcSaving;
             sRcSaving = true;   // no page-out while the save window is open (RcStep waits)
             try
@@ -91,7 +91,7 @@ namespace Ts3Fixes
                 DiagLine(SaveAllCore.Line(sScLots, sScPageMs, travel ? "skip-travel" : "off", sScSave, sScLeft, 0, 0));
                 return;
             }
-            sScQueue.Clear(); sScFirst.Clear();
+            sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear();
             sScQueue.AddRange(done);
             sScT0 = CbNowUs();
             if (sScQueue.Count == 0) DiagLine(SaveAllCore.Line(sScLots, sScPageMs, "0.0", sScSave, sScLeft, 0, 0));
@@ -107,17 +107,19 @@ namespace Ts3Fixes
                 ulong id = sScRunning; sScRunning = 0;
                 long first; sScFirst.TryGetValue(id, out first);
                 int a = SaveAllCore.After(sRcJobAnswer, first, CbNowUs());
-                if (a == 0) sScReclouded++; else if (a == 2) sScQueue.Add(id); else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + sRcJobAnswer); }
+                if (a == 0) sScReclouded++; else if (a == 2) { sScQueue.Add(id); sScDue[id] = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - first); }   // docs/370 §78.3: not every frame else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + sRcJobAnswer); }
                 if (sScQueue.Count == 0)
                     DiagLine(SaveAllCore.Line(sScLots, sScPageMs, ((CbNowUs() - sScT0) / 1000.0).ToString("F1"), sScSave, sScLeft, sScReclouded, sScRefused));
                 return;
             }
             if (sScQueue.Count == 0 || sScHold || sRcJob != null || sRcSaving || sCbSaving || SaveInProgress()) return;
-            ulong next = sScQueue[0];
+            int at = sScQueue.FindIndex(x => { long due; return !sScDue.TryGetValue(x, out due) || due <= CbNowUs(); });
+            if (at < 0) return;   // every queued lot waits for its retry gap
+            ulong next = sScQueue[at];
             bool pending = false;
             foreach (CbCheck k in sCbChecks) if (k.Id == next) pending = true;
             if (pending) return;   // its page-in check finishes first (a forced or slow check)
-            sScQueue.RemoveAt(0);
+            sScQueue.RemoveAt(at);
             if (LotManager.GetLot(next) == null) { sScRefused++; return; }
             if (!sScFirst.ContainsKey(next)) sScFirst[next] = CbNowUs();
             sScRunning = next;

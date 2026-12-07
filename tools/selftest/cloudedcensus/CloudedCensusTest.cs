@@ -25,6 +25,15 @@ static class CloudedCensusTest
     static void Hooks()
     {
         CloudedCore.HookResult h;
+        // UrnstoneHuman: the hooks (H3 class name Urnstone, H7 IUrnstone) and the class list (CldPinOf: IUrnstone && !(lift && UrnLift)) must agree
+        foreach (bool on in new[] { false, true })
+        {
+            CloudedCore.UrnLift = on;
+            bool classList = !(on && CloudedCore.SpecialLifted("urnstone"));   // CldPinOf, lifts = true
+            Check(C(new[] { EA("UrnstoneHuman"), EA("Urnstone") }, "IUrnstone").Pins == classList && classList == !on, "UrnstoneHuman: hooks = class list, UrnLift=" + on);
+            Check(CloudedCore.ClassifyHooks(new[] { EA("UrnstoneHuman"), EA("Urnstone") }, new[] { "IUrnstone" }, false, true, true).Pins, "UrnstoneHuman not the mark: pins, UrnLift=" + on);
+        }
+        CloudedCore.UrnLift = false;
         h = C(new[] { EA("RabbitHole") }); Check(h.Pins && h.Hook == "H7", "H7 rabbit hole pins");
         h = C(new[] { EA("StairsModern"), EA("Stairs") }, "IHasWorldBuilderData");
         Check(!h.Pins && CloudedCore.Has(h, CloudedCore.kRuleRec) && CloudedCore.Has(h, CloudedCore.kRuleRp), "H1 stairs with lifted world-builder data: REC, no pin");
@@ -37,6 +46,9 @@ static class CloudedCensusTest
         Check(C(new[] { EA("CribModern"), EA("Crib") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
         Check(C(new[] { EA("FishTankModern"), EA("FishTank") }).Pins, "H3 subclass of an initializer class pins (no class name needed)");
         Check(!C(new[] { EA("GuitarX"), EA("BandInstrument") }).Pins && !C(new[] { EA("SculptingStation") }).Pins && C(new[] { EA("TraitChip") }).Pins && C(new[] { EA("Urnstone") }).Pins, "H3 §41.8: BandInstrument WF; SculptingStation replayed; TraitChip, Urnstone pin");
+        CloudedCore.UrnLift = true;
+        Check(!C(new[] { EA("UrnstoneHuman"), EA("Urnstone") }, "IUrnstone").Pins && C(new[] { EA("TraitChip") }).Pins, "§71.4 UrnLift: an urn subclass is decided per urn (no H3 or H7 pin); other H3 pins stay");
+        CloudedCore.UrnLift = false;
         Check(CloudedCore.PinLifted("Potion", false, false) && CloudedCore.PinLifted("SlidingBookcase", false, false) && !CloudedCore.PinLifted("Wildflower", true, true), "§41.8 replays lift; Wildflower stays pinned");
         // docs/370 §48: EP-B per-object statics replayed by CbReplayEpB: lifted at the mark, pinned elsewhere; bars stay role-giver pins
         foreach (string k in new[] { "StereoCommunity", "BuffetTable", "PoolBar", "BarProfessional", "VelvetRopes" })
@@ -95,6 +107,12 @@ static class CloudedCensusTest
         CloudedCore.SmallReplaysLift = true;
         Check(CloudedCore.PinLifted("DigitalFishTank", true, true) && CloudedCore.PinLifted("ClothingPedestal", true, true) && CloudedCore.PinLifted("MinorPetBirdLarge", true, true) && !CloudedCore.PinLifted("TimePortal", true, true), "small replays on: three lifted, time portal not");
         CloudedCore.SmallReplaysLift = false;
+        // §77 kCloudedTimePortal: the portal is RP, lifted only with the switch; the page-in replays EA's init only after EA's call ran
+        Check(C(new[] { EA("TimePortal") }).Pins && C(new[] { EA("TimePortal") }).Rule == CloudedCore.kRuleRp && !CloudedCore.PinLifted("TimePortal", true, true), "time portal off: RP, pins");
+        CloudedCore.TimePortalLift = true;
+        Check(!C(new[] { EA("TimePortal") }).Pins && CloudedCore.PinLifted("TimePortal", true, true) && !CloudedCore.PinLifted("DigitalFishTank", true, true), "time portal on: lifted, fish tank not");
+        CloudedCore.TimePortalLift = false;
+        Check(!CloudedCore.TimePortalInitDue(-1) && CloudedCore.TimePortalInitDue(0) && CloudedCore.TimePortalInitDue(1), "time portal init replay only after EA's PostWorldInit ran");
         Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
         Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
@@ -136,13 +154,13 @@ static class CloudedCensusTest
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
-    sealed class FakeAlarm { public string Key; public double Left, Period; public bool Allowed; public CloudedCore.CatchUpFire OnFire; }
+    sealed class FakeAlarm { public string Key; public double Left, Period; public bool Allowed, Once; public CloudedCore.CatchUpFire OnFire; }
     static int RunFake(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order)
     {
         CloudedCore.CatchUpSnapshot snap = delegate
         {
             List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
-            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Name = f.Key; l.Add(a); }
+            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; l.Add(a); }
             return l;
         };
         CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
@@ -191,6 +209,23 @@ static class CloudedCensusTest
         live.Add(new FakeAlarm { Key = "tick", Left = 0.5, Period = 0.5, Allowed = true });
         Check(RunFake(live, 24, 10, sh, out capped, order) == 10 && capped && sh.Count == 0, "capped at 10 fires, nothing moved");
         Check(RunFake(live, 0, 10, sh, out capped, order) == 0 && !capped, "no elapsed time: nothing");
+        // docs/376 GC-9 once: a parked daily alarm (GalleryShop sale at 0:00) over 52 h fires once, then sits at vanilla's next 0:00, not moved
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "sale", Left = 12, Period = 24, Allowed = true, Once = true });
+        Check(RunFake(live, 52, 100, sh, out capped, order) == 1 && string.Join(",", order.ToArray()) == "sale@16" && sh.Count == 0, "once: daily alarm fires once over two days, phase kept");
+        // once one-shot chain (fish tank dirt re-arms itself): the first fires, the one it sets stays as EA set it (counts from now)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "dirt0", Left = 3, Period = 0, Allowed = true, Once = true, OnFire = delegate(CloudedCore.CatchUpAlarm a) { live.Add(new FakeAlarm { Key = "dirt1", Left = 3, Period = 0, Allowed = true, Once = true }); } });
+        Check(RunFake(live, 30, 100, sh, out capped, order) == 1 && string.Join(",", order.ToArray()) == "dirt0@3" && !sh.ContainsKey("dirt1"), "once: a one-shot chain fires one link; the re-armed alarm is left alone");
+        // once next to a replayed alarm: the replay still runs every period; the once repeat moves to vanilla's phase
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "honey", Left = 6, Period = 6, Allowed = true });
+        live.Add(new FakeAlarm { Key = "sign", Left = 4, Period = 4, Allowed = true, Once = true });
+        Check(RunFake(live, 13, 100, sh, out capped, order) == 3 && string.Join(",", order.ToArray()) == "sign@4,honey@6,honey@12" && Math.Abs(sh["sign"] - -1) < 1e-9, "once: 4 h repeat fires once, next at 16 (3 h left)");
+        // not due within dt: no fire, moved like any parked alarm
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "late", Left = 40, Period = 0, Allowed = true, Once = true });
+        Check(RunFake(live, 13, 100, sh, out capped, order) == 0 && Math.Abs(sh["late"] - -13) < 1e-9, "once: not due, moved by dt");
         Check(Math.Abs(CloudedCore.CatchUpFirst(17, 24, 0, 52) - 21) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(4, 24, 0, 52) - 8) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(20, 24, 0, 52) - 24) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(3, 0, 10, 52) - 13) < 1e-9, "first fire: day phase kept, at 24 not 0; one-shot from its set time");
     }
 
@@ -232,8 +267,103 @@ static class CloudedCensusTest
         return f;
     }
 
+    // docs/376 GC-1: behaviour classifier (clouded = away, §11) and the GenericLift switch of ClassifyHooks
+    static CloudedCore.Behaviour B(CloudedCore.BehaviourFacts f) { return CloudedCore.BehaviourOf(f); }
+    static void Generic()
+    {
+        CloudedCore.HookLevel cc = new CloudedCore.HookLevel("GalleryShopPedestal", false, 0, 1, false);
+        CloudedCore.GenericLift = false;
+        CloudedCore.HookResult h = C(new[] { cc, EA("GameObjectBase") });
+        Check(h.Pins && h.Key == "unknown scope GalleryShopPedestal" && !h.Foreign, "generic off: a non-catalogue OnStartup class pins (today)");
+        CloudedCore.GenericLift = true;
+        h = C(new[] { cc, EA("GameObjectBase") });
+        Check(!h.Pins && h.Foreign, "generic on: the unknown-scope pin is dropped and the object goes to BehaviourOf");
+        h = C(new[] { new CloudedCore.HookLevel("ModRabbitHole", false, 0, 1, false), EA("RabbitHole") });
+        Check(h.Pins && h.Hook == "H7" && h.Foreign, "generic on: identity rules still apply to a foreign class (rabbit hole pins)");
+        h = C(new[] { EAi("Lamp") });
+        Check(!h.Foreign, "generic on: a catalogue class is never foreign");
+        CloudedCore.GenericLift = false;
+
+        CloudedCore.BehaviourFacts f = new CloudedCore.BehaviourFacts();
+        Check(!B(f).Pins && B(f).Bucket == CloudedCore.kBhStatic, "no behaviour: STATIC, clouds");
+        Check(B(null).Pins && B(null).Bucket == CloudedCore.kBhUnreadable, "null facts fail closed");
+        f = new CloudedCore.BehaviourFacts(); f.Unreadable = true; f.Why = "timer target";
+        Check(B(f).Pins && B(f).Why == "unreadable timer target", "unreadable fails closed");
+        f = new CloudedCore.BehaviourFacts(); f.Household = true; f.Unreadable = true;
+        Check(B(f).Bucket == CloudedCore.kBhHousehold && B(f).Pins, "household first, always held");
+        f = new CloudedCore.BehaviourFacts(); f.Busy = true; f.AlarmsKnown = 1; f.CatchUpOn = true;
+        Check(B(f).Bucket == CloudedCore.kBhBusy && B(f).Pins, "busy before alarms");
+        f = new CloudedCore.BehaviourFacts(); f.Listeners = 2; Check(B(f).Bucket == CloudedCore.kBhListener && B(f).Pins, "listener pins");
+        f = new CloudedCore.BehaviourFacts(); f.WorldEvent = "sOnWorldQuitEventHandler"; Check(B(f).Bucket == CloudedCore.kBhListener && B(f).Pins, "world event pins");
+        f = new CloudedCore.BehaviourFacts(); f.TaskField = "mDealer"; Check(B(f).Bucket == CloudedCore.kBhTask && B(f).Pins, "task pins");
+        f = new CloudedCore.BehaviourFacts(); f.StaticRef = "Mod.Cache.sObjs";
+        Check(!B(f).Pins, "a static ref does not pin a born mark (the object never existed for the mod)");
+        f.Recloud = true; Check(B(f).Bucket == CloudedCore.kBhStaticRef && B(f).Pins, "a static ref pins a re-cloud");
+        f = new CloudedCore.BehaviourFacts(); f.AlarmsOut = 1; f.AlarmsKnown = 3; f.CatchUpOn = true;
+        Check(B(f).Bucket == CloudedCore.kBhTimedOut && B(f).Pins, "an alarm reaching outside pins even with catch-up alarms");
+        f = new CloudedCore.BehaviourFacts(); f.AlarmsLocal = 1; Check(B(f).Bucket == CloudedCore.kBhTimedLocal && B(f).Pins, "local alarm pins with alarm park off");
+        f.ParkOn = true; Check(B(f).Bucket == CloudedCore.kBhTimedLocal && !B(f).Pins && B(f).Why == "park", "GC-9: local alarm parks with alarm park on");
+        f.AlarmsOut = 1; Check(B(f).Bucket == CloudedCore.kBhTimedOut && B(f).Pins, "GC-9: an out-reaching alarm pins even with park on");
+        Reach();
+        f = new CloudedCore.BehaviourFacts(); f.AlarmsKnown = 1; f.CatchUpOn = true;
+        Check(B(f).Bucket == CloudedCore.kBhTimedKnown && !B(f).Pins, "catch-up alarm with catch-up on: clouds");
+        f.CatchUpOn = false; Check(B(f).Pins, "catch-up alarm with catch-up off: pins");
+        Check(CloudedCore.BehaviourLine("A.B", "Mod", B(f)) == "cloudedgeneric: type=A.B asm=Mod bucket=TIMED-KNOWN pin=catch-up off (1)", "behaviour line shape");
+        Check(CloudedCore.LotLocalEvent("OnHandToolMovementCallback") && CloudedCore.LotLocalEvent("sOnObjectPlacedInLotEventHandler"), "lot-local events");
+        Check(!CloudedCore.LotLocalEvent("sOnWorldLoadFinishedEventHandler") && !CloudedCore.LotLocalEvent("OnRoutingEventCallback") && !CloudedCore.LotLocalEvent(null), "world-wide events are not lot-local");
+        Check(!CloudedCore.LotLocalEvent("sOnObjectLotUpdateEventHandler") && !CloudedCore.LotLocalEvent("sOnLotTypeChangedEventHandler") && !CloudedCore.LotLocalEvent("sOnLotBoundsChangedEventHandler"), "I-670-12: unfiltered lot events pin");
+    }
+
+    // docs/376 §11.2 GC-9: static reach of an alarm callback
+    static void Reach()
+    {
+        string why;
+        Check(CloudedCore.ReachOf("stsfld", "Mod.Cache", "sAll", false, out why) == CloudedCore.kReachOut && why == "static write Mod.Cache::sAll", "static store is out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.CAS.Household", "ModifyFamilyFunds", false, out why) == CloudedCore.kReachOut, "household funds are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Actors.Sim+Placeholder", "X", false, out why) == CloudedCore.kReachOut, "nested Sim types are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.UI.StyledNotification", "Show", false, out why) == CloudedCore.kReachOut, "notifications are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Utilities.AlarmManager", "get_Global", false, out why) == CloudedCore.kReachOut, "global alarms are out");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Utilities.AlarmManager", "RemoveAlarm", false, out why) == CloudedCore.kReachLeaf, "own alarm manager is local");
+        Check(CloudedCore.ReachOf("call", "Sims3.Gameplay.Queries", "GetObjects", true, out why) == CloudedCore.kReachLeaf && CloudedCore.ReachOf("call", "Sims3.Gameplay.Queries", "GetObjects", false, out why) == CloudedCore.kReachOut, "query of one lot is local, a world query is out");
+        Check(CloudedCore.ReachOf("call", "System.Collections.Generic.List`1", "Add", false, out why) == CloudedCore.kReachLeaf && CloudedCore.ReachOf("call", "Sims3.Gameplay.Abstracts.GameObject", "Destroy", false, out why) == CloudedCore.kReachLeaf, "BCL and GameObject are leaves");
+        Check(CloudedCore.ReachOf("call", "Sims3.Store.Objects.GalleryShopBase", "DoSale", false, out why) == CloudedCore.kReachFollow, "own object code is followed");
+        Check(CloudedCore.ReachOf("call", null, "token", false, out why) == CloudedCore.kReachOut, "unresolved is out");
+        // walk: a -> b (follow) -> List.Add (leaf) = local; a -> c -> Household = out; cycles visit once; unreadable and cap fail closed
+        Dictionary<string, List<CloudedCore.ReachRef>> g = new Dictionary<string, List<CloudedCore.ReachRef>>();
+        g["a"] = new List<CloudedCore.ReachRef> { R("call", "Obj.T", "b", "b"), R("call", "Obj.T", "a", "a") };
+        g["b"] = new List<CloudedCore.ReachRef> { R("call", "System.Collections.Generic.List`1", "Add", null), R("call", "Obj.T", "a", "a") };
+        g["c"] = new List<CloudedCore.ReachRef> { R("call", "Obj.T", "d", "d") };
+        g["d"] = new List<CloudedCore.ReachRef> { R("call", "Sims3.Gameplay.CAS.Household", "get_ActiveHousehold", null) };
+        g["e"] = new List<CloudedCore.ReachRef> { R("call", "Obj.T", "x", "x") };
+        CloudedCore.ReachRefs refs = delegate(object m) { List<CloudedCore.ReachRef> l; return g.TryGetValue((string)m, out l) ? l : null; };
+        Check(CloudedCore.ReachWalk("a", refs, 4, 64) == null, "walk: local graph with a cycle is local");
+        Check(CloudedCore.ReachWalk("c", refs, 4, 64) == "reaches Sims3.Gameplay.CAS.Household::get_ActiveHousehold", "walk: a callee reaching the household is out");
+        Check(CloudedCore.ReachWalk("e", refs, 4, 64) == "unreadable x", "walk: unreadable callee is out");
+        Check(CloudedCore.ReachWalk("c", refs, 0, 64) == "walk cap at Obj.T::d", "walk: depth cap is out");
+        Check(CloudedCore.ReachWalk("a", refs, 4, 1) == "walk cap at Obj.T::b", "walk: method cap is out");
+        // class init check (static ctor risk of the M4 static scan): fake Mono memory
+        Dictionary<int, int> mem = new Dictionary<int, int>();
+        CloudedCore.ReadWord rd = delegate(int a) { int v; return mem.TryGetValue(a, out v) ? v : 0; };
+        int T = 0x100000, K = 0x200000, I = 0x300000, V = 0x400000;
+        mem[T] = K; mem[T + 4] = 0x12 << 16; mem[K + 0xB8] = I; mem[I] = 1; mem[I + 4] = 0; mem[I + 8] = V; mem[V + 0x18] = 2;
+        Check(CloudedCore.MonoClassInit(T, rd) == 1, "class init: vtable in domain 1 initialized = ran");
+        mem[V + 0x18] = 0; Check(CloudedCore.MonoClassInit(T, rd) == 0, "class init: vtable without the flag = never ran");
+        mem[I + 8] = 0; Check(CloudedCore.MonoClassInit(T, rd) == 0, "class init: no vtable = never ran");
+        mem[K + 0xB8] = 0; Check(CloudedCore.MonoClassInit(T, rd) == 0, "class init: no runtime info = never ran");
+        mem[K + 0xB8] = I; mem[I] = 99; Check(CloudedCore.MonoClassInit(T, rd) == -1, "class init: too many domains = unknown");
+        mem[I] = 1; mem[T + 4] = 0x15 << 16; Check(CloudedCore.MonoClassInit(T, rd) == -1, "class init: generic instance = unknown");
+        mem[T + 4] = 0x12 << 16; mem[T] = 0x20; Check(CloudedCore.MonoClassInit(T, rd) == -1 && CloudedCore.MonoClassInit(0, rd) == -1, "class init: pointer outside user space = unknown");
+        Check(CloudedCore.AlarmRead("FishTank.OnIncreaseDirtiness") == 1 && CloudedCore.AlarmRead("ConsignmentRegister.OnDailyAlarm") == -1 && CloudedCore.AlarmRead("Mod.X") == 0, "read verdicts");
+    }
+    static CloudedCore.ReachRef R(string op, string type, string member, string callee) { CloudedCore.ReachRef r = new CloudedCore.ReachRef(); r.Op = op; r.Type = type; r.Member = member; r.Callee = callee; return r; }
+
     static void Main()
     {
+        Generic();
+        // EA's Lot.UpdateVirtualResidentialSlots formula at the mark (bp-publicroom c1205c10)
+        Check(CloudedCore.AptSlots(true, true, true, false) && CloudedCore.AptSlots(true, true, false, true), "apt slots: residential + PublicRoomMarker + NPC door or elevator");
+        Check(!CloudedCore.AptSlots(true, true, false, false), "apt slots: marker without NPC door or elevator = not an apartment unit (EA clears the flag)");
+        Check(!CloudedCore.AptSlots(false, true, true, true) && !CloudedCore.AptSlots(true, false, true, true), "apt slots: community lot or no marker = none");
         Check(CloudedCore.Decide(Clear()) == CloudedCore.kCloudable, "a clear community lot is cloudable");
         // docs/370 §27: replayed pins lift only under their condition; every other pin stays
         Check(CloudedCore.PinLifted("world builder data", true, false) && !CloudedCore.PinLifted("world builder data", false, true), "world builder data lifts only when HasData was seen");
@@ -474,6 +604,14 @@ static class CloudedCensusTest
         Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
         Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
         Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
+        // docs/370 §99: page-in count vs mark = Count+Outside at both ends (bp c1205d2: 168 listed vs 167 native, outside 1 vs 0)
+        Check(CloudedCore.PageInCountSame(167, 1, 167, 1), "pagein count: outside on both ends, equal");
+        Check(CloudedCore.PageInCountSame(168, 0, 167, 1), "pagein count: pre-start, the outside object now in the lot vector (168 = 167 + 1), same lot");
+        Check(CloudedCore.PageInCountSame(167, 0, 167, 0), "pagein count: no outside, equal");
+        Check(CloudedCore.PageInCountSame(167, 0, 167, -1), "pagein count: mark without outside info = plain count, equal");
+        Check(!CloudedCore.PageInCountSame(168, 0, 167, -1), "pagein count: mark without outside info, a real +1 still differs");
+        Check(!CloudedCore.PageInCountSame(169, 0, 167, 1), "pagein count: a real extra object beyond the outside one still differs");
+        Check(!CloudedCore.PageInCountSame(166, 0, 167, 0), "pagein count: a missing object still differs");
         // docs/370 §53 S3: a save never captures a page-in mid-check
         Check(CloudedCore.SaveDrainMore(false, 1, 0), "S3: a check pending at a normal save: wait a frame");
         Check(!CloudedCore.SaveDrainMore(false, 0, 0), "S3: nothing pending: save at once");
@@ -585,6 +723,136 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.PlantBoxwood", "G.Chair", "G.LotPond" }) == "missing Ingredientx2; extra Chair", "diff both ways, counted");
         Check(CloudedCore.ClassDiff(mk, new List<string>(mk)) == "", "equal lists: empty diff");
 
+        // docs/370 §96: object diff by id (save vs reload), by class count (mark vs now), cap with "more=N", equal = no lines
+        {
+            Func<ulong, string, string, string, CloudedCore.ObjRec> R = delegate(ulong id, string c, string pos, string own)
+            {
+                CloudedCore.ObjRec r = new CloudedCore.ObjRec(); r.Id = id; r.Class = c; r.KeyStr = "0xAB";
+                if (pos != "-") { string[] p = pos.Split(','); r.HasPos = true; r.PX = (int)(double.Parse(p[0]) * 10); r.PY = (int)(double.Parse(p[1]) * 10); r.PZ = (int)(double.Parse(p[2]) * 10); }
+                if (own != "-") { r.OwnK = 1; r.OwnT = own.Split(':')[0]; r.OwnId = Convert.ToUInt64(own.Split(':')[1], 16); }
+                return r;
+            };
+            List<CloudedCore.ObjRec> sv = new List<CloudedCore.ObjRec> { R(1, "G.Chair", "1,0,2", "-"), R(2, "G.TreePlumbPurple", "3,0,3", "-"), R(3, "G.Fx", "4,0,4", "Door:0000000000000009") };
+            List<CloudedCore.ObjRec> rl = new List<CloudedCore.ObjRec> { R(1, "G.Chair", "1,5,2", "-"), R(3, "G.Fx", "4,0,4", "Door:0000000000000009"), R(7, "G.WeatherStone", "9,0,9", "-") };
+            List<string> d = CloudedCore.ObjDiff(0xABCUL, "save", sv, rl, 40, "id", null);
+            Check(d.Count == 4 && d[0] == "cloudedborn: objdiff-sum lot=0x0000000000000ABC via=save basis=id missing=1 extra=1 changed=1 rows=3", "objdiff summary");
+            Check(d[1].Contains("kind=missing class=TreePlumbPurple key=0xAB id=0x0000000000000002 pos=3,0,3 owner=-"), "objdiff missing row");
+            Check(d[2].Contains("kind=extra class=WeatherStone key=0xAB id=0x0000000000000007"), "objdiff extra row");
+            Check(d[3].Contains("kind=changed class=Chair") && d[3].EndsWith("fields=pos"), "objdiff changed row names pos");
+            Check(CloudedCore.ObjDiff(1, "save", sv, new List<CloudedCore.ObjRec>(sv), 40, "id", null).Count == 0, "objdiff equal: no lines");
+            List<CloudedCore.ObjRec> mk2 = new List<CloudedCore.ObjRec> { R(0, "G.Ingredient", "-", "-"), R(0, "G.Ingredient", "-", "-"), R(0, "G.LotPond", "-", "-") };
+            List<CloudedCore.ObjRec> nw = new List<CloudedCore.ObjRec> { R(5, "G.Ingredient", "1,1,1", "-"), R(6, "G.LotPond", "2,2,2", "-"), R(8, "G.Chair", "3,3,3", "-") };
+            d = CloudedCore.ObjDiff(2, "pagein", mk2, nw, 40, "classcount", null);
+            Check(d.Count == 3 && d[0].Contains("missing=1 extra=1") && d[1].Contains("kind=missing class=Ingredient") && d[1].Contains("id=?") && d[2].Contains("kind=extra class=Chair key=0xAB id=0x0000000000000008"), "objdiff mark side by class count");
+            List<CloudedCore.ObjRec> big = new List<CloudedCore.ObjRec>();
+            for (ulong i = 1; i <= 45; i++) big.Add(R(i, "G.Rock", "0,0,0", "-"));
+            d = CloudedCore.ObjDiff(3, "save", big, new List<CloudedCore.ObjRec>(), 40, "id", null);
+            Check(d.Count == 42 && d[41] == "cloudedborn: objdiff lot=0x0000000000000003 more=5", "objdiff capped at 40 with more=N");
+            // a differing lot with no object row gets one none line naming the check fields (+ basis); none == null: no line
+            d = CloudedCore.ObjDiff(0xABCUL, "pagein", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "classcount", "census=0000000a/0000000b worth=5/6");
+            Check(d.Count == 1 && d[0] == "cloudedborn: objdiff lot=0x0000000000000ABC via=pagein none census=0000000a/0000000b worth=5/6 basis=classcount", "objdiff none line");
+            d = CloudedCore.ObjDiff(5, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", "");
+            Check(d.Count == 1 && d[0].EndsWith("none - basis=id"), "objdiff none line with no field text uses -");
+            Check(CloudedCore.ObjDiff(6, "save", new List<CloudedCore.ObjRec>(), new List<CloudedCore.ObjRec>(), 40, "id", null).Count == 0, "objdiff none == null: no line");
+            // docs/370 §104 R1: only the effect type leaves the count, never an OBJD native-only entry
+            Check(CloudedCore.NativeOnlyOut(0x2DA18F83) && !CloudedCore.NativeOnlyOut(0x319E4F1D) && !CloudedCore.NativeOnlyOut(0), "R1: effect type out, OBJD and unknown counted");
+            // §104 R3: mark keys vs check keys diff per key (missing / extra), equal keys pair; class entries still pair by class
+            List<CloudedCore.ObjRec> mk3 = new List<CloudedCore.ObjRec> { R(0, "G.Chair", "-", "-") }, nw3 = new List<CloudedCore.ObjRec> { R(9, "G.Chair", "1,1,1", "-") };
+            CloudedCore.AddNoScript(mk3, new List<string> { "319e4f1d:00000000:0000000000000b86", "319e4f1d:00000000:0000000000000b87" });
+            CloudedCore.AddNoScript(nw3, new List<string> { "319e4f1d:00000000:0000000000000b86", "319e4f1d:00000000:0000000000000c1f" });
+            d = CloudedCore.ObjDiff(7, "pagein", mk3, nw3, 40, "classcount", null);
+            Check(d.Count == 3 && d[0].Contains("missing=1 extra=1") && d[1].Contains("kind=missing class=<no_script> key=319e4f1d:00000000:0000000000000b87") && d[2].Contains("kind=extra class=<no_script> key=319e4f1d:00000000:0000000000000c1f"), "R3: no-script keys diff by key");
+            List<CloudedCore.ObjRec> nw4 = new List<CloudedCore.ObjRec> { R(9, "G.Chair", "1,1,1", "-") };
+            CloudedCore.AddNoScript(nw4, new List<string> { "319e4f1d:00000000:0000000000000b87", "319e4f1d:00000000:0000000000000b86" });
+            Check(CloudedCore.ObjDiff(8, "pagein", mk3, nw4, 40, "classcount", null).Count == 0, "R3: same keys in any order: no row");
+            CloudedCore.AddNoScript(nw4, null); Check(nw4.Count == 3, "R3: null keys add nothing");
+            // §104 R2: spawn r2Sets 3 levels deep (spawner -> spawner -> spawner -> jig), cycles once, unreadable set skipped
+            Dictionary<string, List<KeyValuePair<ulong, object>>> r2Sets = new Dictionary<string, List<KeyValuePair<ulong, object>>>();
+            r2Sets["A"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(10, "B"), new KeyValuePair<ulong, object>(11, null) };
+            r2Sets["B"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(20, "C"), new KeyValuePair<ulong, object>(10, "B") };
+            r2Sets["C"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(30, "D") };
+            r2Sets["D"] = new List<KeyValuePair<ulong, object>> { new KeyValuePair<ulong, object>(40, null) };
+            CloudedCore.SpawnSetOf r2Of = delegate(object s) { List<KeyValuePair<ulong, object>> l; return r2Sets.TryGetValue((string)s, out l) ? l : null; };
+            Dictionary<ulong, bool> r2Sp = CloudedCore.SpawnWalk(new List<object> { "A", "X" }, r2Of, 3);
+            Check(r2Sp.Count == 4 && r2Sp.ContainsKey(10) && r2Sp.ContainsKey(11) && r2Sp.ContainsKey(20) && r2Sp.ContainsKey(30) && !r2Sp.ContainsKey(40), "R2: spawn walk 3 levels, unreadable root skipped");
+            List<ulong> r2Ids = new List<ulong> { 5, 10, 30, 7 }; List<string> r2Cls = new List<string> { "a", "b", "c", "d" }, r2Lv = new List<string> { "a@L0", "b@L0", "c@L0", "d@L0" };
+            Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, r2Sp) == 2 && r2Ids.Count == 2 && r2Ids[0] == 5 && r2Ids[1] == 7 && r2Cls[1] == "d" && r2Lv[1] == "d@L0", "R2: spawn-set r2Ids leave the parallel lists");
+            Check(CloudedCore.SpawnOut(r2Ids, r2Cls, r2Lv, null) == 0 && r2Ids.Count == 2, "R2: no r2Sets: nothing leaves");
+            Check(CloudedCore.LeftOutLine(0x5DE50057603B9C90UL, "pagein", 3, 1) == "cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=3 spawn=1", "left-out line shape");
+            // numeric position text: tenths, negative, locale free
+            CloudedCore.ObjRec pr = new CloudedCore.ObjRec(); pr.HasPos = true; pr.PX = -5; pr.PY = 0; pr.PZ = 125;
+            Check(pr.PosText() == "-0.5,0,12.5", "position text from tenths");
+        }
+
+        // c1205b round trip ruled entries: real cases (CarUsed1 missing, Spirit extra), each only with evidence and only on the diff
+        {
+            List<string> rm = new List<string> { "V.CarUsed1", "G.Sofa" };
+            List<string> rn = new List<string> { "G.Sofa", "S.Spirit" }, rl = new List<string> { "G.Sofa@L0", "S.Spirit@L1" }, why = new List<string>();
+            int dl = CloudedCore.RuleRoundTrip(rm, rn, rl, new List<string> { "S.Spirit" }, new List<string> { "V.CarUsed1@L0" }, why);
+            Check(dl == 0 && CloudedCore.ClassCensus(rn) == CloudedCore.ClassCensus(rm) && CloudedCore.LevelDiff(new List<string> { "V.CarUsed1@L0", "G.Sofa@L0" }, rl) == "", "ruled: away car back, spawned spirit out -> census equal");
+            Check(string.Join(",", why.ToArray()) == "spawned Spirit,away CarUsed1", "ruled: one log entry per ruled object");
+            List<string> n2 = new List<string> { "G.Sofa" }, l2 = new List<string> { "G.Sofa@L0" }, w2 = new List<string>();
+            Check(CloudedCore.RuleRoundTrip(rm, n2, l2, new List<string>(), new List<string>(), w2) == 0 && n2.Count == 1 && w2.Count == 0, "ruled: missing car without a live away vehicle stays missing");
+            List<string> n3 = new List<string> { "V.CarUsed1", "G.Sofa" }, l3 = new List<string> { "V.CarUsed1@L0", "G.Sofa@L0" }, w3 = new List<string>();
+            Check(CloudedCore.RuleRoundTrip(rm, n3, l3, new List<string>(), new List<string> { "V.CarUsed1@L0" }, w3) == 0 && n3.Count == 2, "ruled: away car never added when the lot already holds the marked count (no twin)");
+            List<string> m4 = new List<string> { "S.Spirit" }, n4 = new List<string> { "S.Spirit" }, l4 = new List<string> { "S.Spirit@L0" }, w4 = new List<string>();
+            Check(CloudedCore.RuleRoundTrip(m4, n4, l4, new List<string> { "S.Spirit" }, new List<string>(), w4) == 0 && n4.Count == 1, "ruled: a marked spirit is lot content, not dropped");
+            // §82 round trip baseline
+            Check(CloudedCore.RoundTripBase(false, true, true, false) == CloudedCore.kRtRow, "rt base: no reload, never paged in = world-file row");
+            Check(CloudedCore.RoundTripBase(false, false, false, true) == CloudedCore.kRtPageIn, "rt base §82.1: no reload, paged in this world = its page-in check (not the row after live play)");
+            Check(CloudedCore.RoundTripBase(true, true, false, true) == CloudedCore.kRtSave, "rt base: live at the save = save vs reload snapshot");
+            Check(CloudedCore.RoundTripBase(true, false, true, true) == CloudedCore.kRtPageIn, "rt base: born at the save = its page-in after the reload");
+            Check(CloudedCore.RoundTripBase(true, false, false, true) == CloudedCore.kRtRow, "rt base: reload, a page-in before the save is not the reload's check = row (fail closed)");
+            // §83: inventory-held objects leave the count and census, the inventory contents are compared instead
+            List<string> shelf48 = new List<string>(), shelf49 = new List<string>();
+            for (int i = 0; i < 48; i++) { shelf48.Add("Bookshelf>BookGeneral"); shelf49.Add("Bookshelf>BookGeneral"); }
+            shelf49.Add("Bookshelf>BookGeneral");
+            Check(CloudedCore.RoundTripSame(326, 48, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: 48 shelf books in the vector at the save, not after the reload (c1205c5 0x6C11001FE4606BD0)");
+            Check(!CloudedCore.RoundTripSame(326, 48, 7u, shelf48, 278, 0, 7u, shelf49), "rt same: one book more in a shelf after the reload = duplicate, differs");
+            Check(!CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, new List<string>()), "rt same: shelf emptied by the reload = lost, differs");
+            List<string> swapped = new List<string>(shelf48); swapped[0] = "Bookshelf>BookSkill";
+            Check(!CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, swapped), "rt same: same item count, another item class, differs");
+            Check(!CloudedCore.RoundTripSame(226, 0, 7u, shelf48, 226, 0, 8u, shelf48), "rt same: count equal, census differs (PhoneSmart) still differs");
+            Check(!CloudedCore.RoundTripSame(327, 48, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: one non-inventory object more at the save, differs");
+            // §87: same id placed at the save, Sim-held after the reload: out of both censuses; a destroyed one still differs
+            {
+                List<string> saveC = new List<string> { "Sink", "TrashPile" }, loadC = new List<string> { "Sink" };
+                List<ulong> saveI = new List<ulong> { 1UL, 2UL }, loadI = new List<ulong> { 1UL };
+                int m1, m2, m3;
+                uint cs = CloudedCore.CensusWithout(saveC, saveI, new List<ulong> { 2UL }, out m1), cl = CloudedCore.CensusWithout(loadC, loadI, new List<ulong>(), out m2);
+                Check(cs == cl && m1 == 1 && m2 == 0, "census without: bag on the floor at the save, in the Sim's hand after the reload = same");
+                Check(CloudedCore.CensusWithout(saveC, saveI, new List<ulong> { 3UL }, out m3) != cl && m3 == 0, "census without: another id Sim-held, the lost bag still differs");
+                Check(CloudedCore.CensusWithout(saveC, saveI, new List<ulong>(), out m3) == CloudedCore.ClassCensus(saveC), "census without: nothing Sim-held = plain census");
+            }
+            // §84: EA's load rule per object
+            Check(CloudedCore.HeldKind(false, false, false) == CloudedCore.kLotContent, "held kind: a placed object is lot content");
+            Check(CloudedCore.HeldKind(true, false, false) == CloudedCore.kHeldLot, "held kind: a shelf book is held by the lot (out of vector after EA's load)");
+            Check(CloudedCore.HeldKind(true, true, false) == CloudedCore.kHeldSim, "held kind: a Sim's inventory phone is Sim content (native keeps it, script hides it)");
+            Check(CloudedCore.HeldKind(false, false, true) == CloudedCore.kHeldSim, "held kind: a phone in a Sim's hand is Sim content");
+            Check(CloudedCore.HeldKind(true, false, true) == CloudedCore.kHeldSim, "held kind: carried wins over a container");
+            // docs/370 §86 EA's CleanupObjectsNotOnLot per paged-in object (c1205c8 0x6C11001B51A4D8B0: 32 world-file toys)
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, true, false, false, false, false, false, false) == CloudedCore.kOowDestroy, "oow: a loose out-of-world toy is destroyed");
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, false, false, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: an out-of-world object without the interface stays");
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, true, true, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: interactions-disabled stays");
+            Check(CloudedCore.OowCleanup(false, false, false, false, true, true, false, true, false, false, false, false) == CloudedCore.kOowKeep, "oow: flagged in-inventory stays");
+            Check(CloudedCore.OowCleanup(false, true, false, false, true, true, false, false, false, false, false, false) == CloudedCore.kOowStow, "oow: a toy in a toy box inventory is stowed, never destroyed");
+            Check(CloudedCore.OowCleanup(false, true, true, false, false, false, false, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: a held umbrella stays");
+            Check(CloudedCore.OowCleanup(false, false, false, true, true, true, false, false, false, true, false, false) == CloudedCore.kOowParented, "oow: a parented object is never destroyed");
+            Check(CloudedCore.OowCleanup(true, false, false, false, true, true, false, false, true, true, false, false) == CloudedCore.kOowKeep, "oow: a Sim is never touched (household rule)");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, true, false, false, false) == CloudedCore.kOowDestroy, "oow: no floor position is destroyed (EA)");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: a placed object on its lot stays");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, true, false, false) == CloudedCore.kOowDestroy, "oow: an object on another lot is destroyed (EA)");
+            Check(CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, true, true, false) == CloudedCore.kOowKeep && CloudedCore.OowCleanup(false, false, false, false, false, false, false, false, false, true, false, true) == CloudedCore.kOowKeep, "oow: may exist off a lot, or a Sim holds it: stays");
+            // c1205c5 0x6C11001A7D98EA10: phone seen at the save (Sim content, not held), native 236 both times, census without it
+            Check(CloudedCore.RoundTripSame(221, 0, 7u, shelf48, 221, 0, 7u, shelf48), "rt same: Sim-held phone out of the census, count unchanged");
+            // §85: Held = held objects in the lot's own vector; inv-home moved them to the global manager (c1205c7 0x6C11001FE4606BD0)
+            Check(CloudedCore.HeldInVector(0x6C11001FE4606BD0UL, 0x10UL), "held in vector: manager is the lot");
+            Check(!CloudedCore.HeldInVector(0x10UL, 0x10UL), "held in vector: global manager (inv-home / EA's load) not counted");
+            Check(!CloudedCore.HeldInVector(0UL, 0x10UL), "held in vector: manager 0 reads as global");
+            Check(CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: books in the global manager on both sides, native 278/278 equal (c1205c7)");
+            Check(!CloudedCore.RoundTripSame(326, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: inv-home missed 48 books (still in the vector, global test false) differs");
+        }
+
         // docs/370 §37: level diff, session top classes, the end summary line
         List<string> lm = new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Mailbox@L0" };
         Check(CloudedCore.LevelDiff(lm, new List<string> { "G.Stairs@L0", "G.Stairs@L1", "G.Stairs@L1", "G.Stairs@L1", "G.Mailbox@L0" }) == "+Stairs@L1 x2", "level diff: two extra Stairs on level 1");
@@ -636,6 +904,28 @@ static class CloudedCensusTest
         rc = RcClear(); rc.DesimClear = 1; rc.HouseholdHome = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kHome, "recloud D10: household home never lifts");
         rc = RcClear(); rc.SimsOn = 1; rc.ActiveLot = 1; Check(CloudedCore.RecloudDecide(rc) == CloudedCore.kActive, "recloud: household rules first");
 
+        // vacant row flag: unchanged by the unloaddesim lift (clouded-integ-1205 bp), only with vacantLater, never an NPC home
+        {
+            CloudedCore.LotFacts v = Clear(); v.Residential = 1; v.DesimClear = 1;
+            Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, true), "vacant home with the stub: row flagged vacant");
+            Check(!CloudedCore.VacantRow(v, false), "vacant flag only with kCloudedVacant");
+            Check(CloudedCore.BornHouseholdPageIn(false, false, false, false), "born page-in: no household, always");
+            Check(CloudedCore.BornHouseholdPageIn(true, true, false, false), "born page-in: NPC home pages in once the active household is known");
+            Check(!CloudedCore.BornHouseholdPageIn(true, false, false, false), "born page-in: active household unknown counts as household");
+            Check(!CloudedCore.BornHouseholdPageIn(true, true, true, false), "born page-in: active household's lot never");
+            Check(!CloudedCore.BornHouseholdPageIn(true, true, false, true), "born page-in: active lot never");
+            v.Occupied = 1; Check(CloudedCore.Decide(v, false) == CloudedCore.kCloudable && CloudedCore.VacantRow(v, false), "NPC home with the stub: row flagged (native takes it)");
+            Check(CloudedCore.VacantRow(v, true), "NPC home with the stub: flagged with kCloudedVacant too");
+            CloudedCore.LotFacts n = Clear(); n.Residential = 1; n.Occupied = 1;
+            Check(!CloudedCore.VacantRow(n, true), "NPC home without the stub: no flag");
+            n.DesimClear = 1; n.HouseholdHome = 1; Check(!CloudedCore.VacantRow(n, true), "household home: never flagged");
+            n.HouseholdHome = 0; n.HouseholdProperty = 1; Check(!CloudedCore.VacantRow(n, true), "household property: never flagged");
+            n.HouseholdProperty = 0; n.ActiveLot = 1; Check(!CloudedCore.VacantRow(n, true), "active lot: never flagged");
+            n.ActiveLot = 0; n.HouseholdKnown = -1; Check(!CloudedCore.VacantRow(n, true), "unknown household scope: never flagged");
+            n.HouseholdKnown = 1; n.HouseholdHome = -1; Check(!CloudedCore.VacantRow(n, true), "unknown home fact: never flagged");
+            n.HouseholdHome = 0; n.Occupied = -1; Check(!CloudedCore.VacantRow(n, true), "unknown occupancy: never flagged");
+            Check(!CloudedCore.VacantRow(Clear(), true), "community lot: no vacant flag");
+        }
         Console.WriteLine(sFails == 0 ? "cloudedcensus selftest: PASS" : "cloudedcensus selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

@@ -36,7 +36,7 @@ const need: [string, string, string][] = [
   [born, 'CloudedCore.UrnLift = BuOn();', 'urn lift only with the switch'],
   [born, 'BuWorldLoaded(n);', 'park at the born world load'],
   [src('CloudedCensus.cs'), 'if (pin == null && sCldLiftWb >= 0 && CloudedCore.UrnLift && g is IUrnstone) pin = key = BuMarkHold(g);', 'per-urn mark decision'],
-  [src('CloudedCore.cs'), 'if (HasIface(ifaces, "IUrnstone") && !UrnLift)', 'type pin kept when off'],
+  [src('CloudedCore.cs'), 'case "Urnstone": case "urnstone": return UrnLift;', 'type pin kept when off'],
   [src('CloudedIdentityUrn.cs'), 'BuReattach();', 'page-in transplant'],
   [src('DisposeSpread.cs'), 'BuSaveAttach();', 'save carries parked urns'],
   [inst, 'public static bool kCloudedBornScriptState = false;', 'born script switch default off'],
@@ -55,7 +55,7 @@ need.push(
   [urn, 'd != null && d.IsPlayableGhost, UdOn());', 'ghost rule reads playable ghost + unloaddesim'],
   [urn, 'foreach (Urnstone u in ghosts) CiGhostOut(u);', 'ghost desims start after the urn loop'],
   [urn, 'bool onScreen = !alive || player || UcOnScreen(w.G);', 'ghost on-screen test (unknown = seen)'],
-  [rc, 'if (r != null && r.Contains("desim in flight") && CbNowUs() - sRcNpcT0 < 60000000L)', 're-cloud retries a ghost in flight'],
+  [rc, 'if (r != null && r.Contains(" in flight") && waited < 60000000L)', 're-cloud retries a ghost in flight'],
   [urn, 'sCiGhostAlarm.SetValue(u, u.AddAlarm((float)idle, TimeUnit.Hours, u.CreateAlarmSpawnGhost,', 'page-in re-adds the required-idle alarm'],
   [src('UnloadDesim.cs'), 'if (CiGhostTake(s)) return true;', 'UnloadDesim hands urn ghosts to the ghost rule (no walk-off, no pop)'],
   [src('UnloadDesim.cs'), 'foreach (CiGhostWait w in sCiGhosts)', 'a waiting urn ghost holds its lot'],
@@ -66,12 +66,12 @@ need.push(
   [rc, 'CiResAdd(id, vector);', 're-cloud page ids reserved after the write'],
   [glue, 'CiResPageIn(id);   // §58.8', 'page-in: ids leave the set, pairs remap'],
   [glue, 'h += CloudedIdentityCore.Remap(refs, o, nu);', 'pairs feed Remap'],
-  [glue, 'if (n > 0) CloudedNative.Reserve(10, 0, 0);', 'pairs dropped once read'],
+  [glue, 'if (n > 0) CloudedIc.Reserve(10, 0, 0);', 'pairs dropped once read'],
 );
 {
   const pin = glue.indexOf('CiResPageIn(id);   // §58.8'), att = glue.indexOf('CiReattach(id);', pin);
   if (pin < 0 || att < 0) { console.log('FAIL reserve: remap must run before the reattach'); process.exit(1); }
-  const w = rc.indexOf('CiResAdd(id, vector);'), wr = rc.indexOf('rc = CloudedNative.OutWrite(');
+  const w = rc.indexOf('CiResAdd(id, vector);'), wr = rc.indexOf('rc = CloudedIc.OutWrite(');
   if (w < wr) { console.log('FAIL reserve: re-cloud ids reserved before the page was written'); process.exit(1); }
 }
 {

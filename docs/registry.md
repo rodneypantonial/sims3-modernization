@@ -929,6 +929,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 1974-1979 | reserved (clouded-load-1204, `fixes-1974`) | cloudedcensus: clouded load must-load census (lots, cloudable, objects, est ms, unknown, errors) |
 | 1981-1999 | `UnseenOutfitDefer.cs` (`kOd = 1981`, the in-code slots of contributor range 2570-2588) | unseenoutfitdefer: listed 2026-12-04 so no reserve hands them out again (cloudedborn collided) |
 | 6000-6002 | reserved (lane-b3-houseboat-1205, `fixes-6000`) | houseboat unit re-cloud: unit outs, unit refused, hull rebinds (docs/370 §77.2) |
+| 6013-6018 | reserved (spawner-handling-1206, `fixes-6013`) | clouded spawner handling docs/380 S5 S6 S9 S21 S24: ceCaught meteorRepick wfSkipped wfPlaced stockRuled partyPaged |
 | 6019 | reserved (feature/clouded-imposter-veto-1206, `fixes-6019`) | seasonimposter: RegenImposter skipped on a clouded / born-paged lot (docs/382) |
 | 6020-6022 | reserved (clouded-spawn-gate-1207, `fixes-6020`) | kCloudedSpawnGate: spawns cleared before mark, creates blocked on clouded lots, errors |
 | **6023+** | next free | reserve here  |

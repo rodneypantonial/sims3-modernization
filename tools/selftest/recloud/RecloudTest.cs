@@ -198,6 +198,87 @@ static class RecloudTest
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0], c1[0] }), "a twin is not the same census");
         Chk(!RecloudCore.SameLines(c1, new List<string> { c1[0] }), "one object fewer differs");
         Chk(RecloudCore.Missing(new List<string> { "a", "a", "b" }, new List<string> { "a", "b" }).Count == 1, "multiset difference");
+        // §86 a refused save page-in: the page's census plus the native-only objects beside it (c1205c8 reload-in 154/2)
+        List<string> pg = new List<string> { RecloudCore.CensusLine(0x10, "S.Fridge"), RecloudCore.CensusLine(0x11, null) };
+        List<string> bes = new List<string> { RecloudCore.CensusLine(0xA0, "S.WeatherStone"), RecloudCore.CensusLine(0xA1, null) };
+        List<string> ps = RecloudCore.PagedSaveCensus(pg, bes, new List<ulong> { 0xA0 });
+        Chk(ps.Count == 3 && ps.Contains(bes[1]) && !ps.Contains(bes[0]) && ps.Contains(pg[0]) && ps.Contains(pg[1]), "paged save census: page + native-only beside, a listed spawn left out");
+        Chk(RecloudCore.SameLines(RecloudCore.Classes(ps), new List<string> { "<no script>", "<no script>", "S.Fridge" }), "paged save census: classes of page + beside native-only");
+        Chk(RecloudCore.PagedSaveCensus(pg, new List<string>(), new List<ulong>()).Count == 2, "paged save census: nothing beside = the page");
+        // §88 reload-in: c13 numbers (page native-only 0x11 + saved beside 0xA1 + one load-time native-only 0xB0, hidden=2)
+        List<string> rn = new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, null) };
+        Chk(RecloudCore.SameLines(RecloudCore.Classes(RecloudCore.ReloadNow(rn, ps, 2)), RecloudCore.Classes(ps)), "reload-in: a load-time native-only object beside the page is left out");
+        Chk(RecloudCore.ReloadNow(rn, ps, 0).Count == 4, "reload-in: no hidden at the page-in leaves nothing out");
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, null), RecloudCore.CensusLine(0xB1, null) }, ps, 1).Count == 4, "reload-in: at most hidden left out");
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1], RecloudCore.CensusLine(0xB0, "S.Fridge") }, ps, 2).Count == 4, "reload-in: a new script object always counts");
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], bes[1] }, ps, 2).Count == 3, "reload-in: saved ids are never left out");
+        // rerun1 numbers: the saved native-only 0xA1 reloads as 0xC0, the transient one already gone (hidden=2): nothing left out
+        Chk(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], RecloudCore.CensusLine(0xC0, null) }, ps, 2).Count == 3, "reload-in: a saved native-only object under a new id still counts");
+        // c13 numbers with the new id: 0xC0 (the saved one) + 0xB0 (load-time) -> one left out
+        Chk(RecloudCore.SameLines(RecloudCore.Classes(RecloudCore.ReloadNow(new List<string> { pg[0], pg[1], RecloudCore.CensusLine(0xC0, null), RecloudCore.CensusLine(0xB0, null) }, ps, 2)), RecloudCore.Classes(ps)), "reload-in: renamed saved one kept, the surplus left out");
+        // §83 duplicate guard
+        List<string> gOut = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa") };
+        List<string> gNow = new List<string> { RecloudCore.CensusLine(1, "S.Shelf"), RecloudCore.CensusLine(2, "S.Sofa"), RecloudCore.CensusLine(0x30, "S.Book") };
+        Chk(RecloudCore.Grown(gOut, gNow, new List<ulong> { 0x30 }).Count == 0, "grown: a kept item joining the lot vector is not growth");
+        Chk(RecloudCore.Grown(gOut, gNow, new List<ulong>()).Count == 1, "grown: an id new since the page-out is growth");
+        Chk(RecloudCore.Grown(gOut, new List<string> { RecloudCore.CensusLine(1, "S.Shelf") }, null).Count == 0, "grown: a missing object is not growth (census check names it)");
+        // owned effects (c1205c13 OL fountains / stereo): remade under new ids, named by owner + effect
+        List<string> fOut = new List<string> { RecloudCore.CensusLine(1, "S.Fountain"), RecloudCore.EffectLine(1, 0x6D8EBE60), RecloudCore.EffectLine(2, 0xB119EAEF), RecloudCore.EffectLine(2, 0xB119EAEF) };
+        List<string> fNow = new List<string>(fOut);
+        Chk(RecloudCore.SameLines(fOut, fNow) && RecloudCore.Grown(fOut, fNow, null).Count == 0, "effect: same owner + effect after a page-in is equal, not growth");
+        fNow.Add(RecloudCore.EffectLine(2, 0xB119EAEF));
+        Chk(!RecloudCore.SameLines(fOut, fNow), "effect: a third speaker effect on the owner still differs");
+        fNow = new List<string> { fOut[0], RecloudCore.EffectLine(3, 0x6D8EBE60), fOut[2], fOut[3] };
+        Chk(!RecloudCore.SameLines(fOut, fNow) && RecloudCore.Grown(fOut, fNow, null).Count == 1, "effect: the effect under another owner differs and is growth");
+        Chk(!RecloudCore.SameLines(fOut, new List<string> { fOut[0], RecloudCore.EffectLine(1, 0x11111111), fOut[2], fOut[3] }), "effect: another effect on the same owner differs");
+        // §117 restated state effect (spawngate-repro-sv-1207 80A0: MoonDial 13A6C8FB out, 5C0B2BBE in)
+        List<string> mOut = new List<string> { RecloudCore.CensusLine(8, "S.MoonDial"), RecloudCore.EffectLine(8, 0x13A6C8FB), RecloudCore.EffectLine(9, 0x6D8EBE60) };
+        List<string> mNow = new List<string> { mOut[0], RecloudCore.EffectLine(8, 0x5C0B2BBE), mOut[2] };
+        Converter<string, string> moon = delegate (string s) { return s.StartsWith("FX0000000000000008") ? "MoonDial" : "Fountain"; };
+        List<string> mw, mn;
+        List<string> rs = RecloudCore.RestatedFx(mOut, mNow, moon, out mw, out mn);
+        Chk(rs.Count == 1 && RecloudCore.SameLines(mw, mn) && RecloudCore.Grown(mw, mn, null).Count == 0, "restated: MoonDial's one effect swapped for another is equal, not growth");
+        Chk(RecloudCore.RestatedFx(mOut, mNow, delegate (string s) { return "Fountain"; }, out mw, out mn).Count == 0 && !RecloudCore.SameLines(mw, mn), "restated: the same swap on an unlisted owner still differs");
+        mNow.Add(RecloudCore.EffectLine(8, 0x5C0B2BBE));
+        Chk(RecloudCore.RestatedFx(mOut, mNow, moon, out mw, out mn).Count == 0 && RecloudCore.Grown(mw, mn, null).Count == 2, "restated: a MoonDial with two new effects is growth");
+        Chk(RecloudCore.RestatedFx(mOut, new List<string> { mOut[0], mOut[2] }, moon, out mw, out mn).Count == 0 && !RecloudCore.SameLines(mw, mn), "restated: a lost MoonDial effect still differs");
+        // §117 startup effects joining the vector (spawngate-repro-sv-1207 1B90: AlchemyStation 7 x 4888F8F6, none at the page-out)
+        List<string> aOut = new List<string> { RecloudCore.CensusLine(5, "S.AlchemyStation") }, aNow = new List<string>(aOut);
+        for (int i = 0; i < 7; i++) aNow.Add(RecloudCore.EffectLine(5, 0x4888F8F6));
+        Converter<string, string> alch = delegate (string s) { return "AlchemyStation"; };
+        List<string> an;
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 1 && RecloudCore.SameLines(aOut, an) && RecloudCore.Grown(aOut, an, null).Count == 0, "startup fx: the 7 AlchemyStation candles joining the vector are equal, not growth");
+        aNow.Add(RecloudCore.EffectLine(5, 0x4888F8F6));
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 0 && RecloudCore.Grown(aOut, an, null).Count == 8, "startup fx: an 8th candle is growth");
+        aNow.RemoveAt(aNow.Count - 1);
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, delegate (string s) { return "Fountain"; }, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: 7 effects on an unlisted owner still differ");
+        aNow[1] = RecloudCore.EffectLine(5, 0x11111111);
+        Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: another effect among the 7 still differs");
+        // §98 owner-less effects (d1 IP Plaza Park festival: stereoWallSpeakerFx, ep8LoveTesterInactive, ep10FirewalkPitHot, ep8AppleBobbingRampDown)
+        Chk(RecloudCore.FxFate(false, false) == RecloudCore.kFxOrphanDrop, "effect fate: no slot parent drops with the lot");
+        Chk(RecloudCore.FxFate(true, true) == RecloudCore.kFxOwned, "effect fate: owner on the lot remakes it");
+        Chk(RecloudCore.FxFate(true, false) == RecloudCore.kFxOwnerOffLot, "effect fate: owner off the lot refuses");
+        // §112 drop-born objects (12-07 SV Central Park festival: left=56 <no script>, ids newer than every vector object)
+        // docs/370 §114 item 1: in-census diff rows in clouded-objdiff.ts ROW shape
+        Chk(RecloudCore.DiffRow(0x7D6F001A00D62480UL, "missing", RecloudCore.EffectLine(0xF87500F611A1E000UL, 0x6fdb3ffeUL), "Stereo") == "cloudedborn: objdiff lot=0x7D6F001A00D62480 kind=missing class=<no_script> key=fx:6FDB3FFE id=- pos=- owner=F87500F611A1E000/Stereo", "diff row: effect by owner + instance");
+        Chk(RecloudCore.DiffRow(1UL, "extra", RecloudCore.CensusLine(0xABUL, "Sims3.Gameplay.Objects.FoodObjects.Pumpkin"), null) == "cloudedborn: objdiff lot=0x0000000000000001 kind=extra class=Sims3.Gameplay.Objects.FoodObjects.Pumpkin key=- id=00000000000000AB pos=- owner=-", "diff row: script object by id");
+        Chk(RecloudCore.DiffRow(1UL, "missing", RecloudCore.CensusLine(0xABUL, null), null).Contains(" class=<no_script> key=- id=00000000000000AB "), "diff row: native-only by id");
+        // docs/370 §114 sliced drop: budget check before each object; the summary line the queue requires
+        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs) && RecloudCore.SliceMore(9999, 10000) && !RecloudCore.SliceMore(10000, 10000), "slice: work until the budget is used");
+        Chk(RecloudCore.kSliceBudgetUs >= 8000 && RecloudCore.kSliceBudgetUs <= 16000, "slice: budget 8-16 ms");
+        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 11.36, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=11.4 budget-ms=10", "slice: summary line");
+        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
+        Chk(!RecloudCore.PageInAfterFlush(true, long.MaxValue) && !RecloudCore.PageInAfterFlush(false, 0) && !RecloudCore.PageInAfterFlush(false, 999999) && RecloudCore.PageInAfterFlush(false, 1000000) && RecloudCore.PageInAfterFlush(false, long.MaxValue), "slice: a lot flushed now or < 1 s ago waits; never flushed or older pages in");
+        Chk(RecloudCore.DropBornGoes(false, false, true, false), "drop-born: an owner-less effect made by the drop goes");
+        Chk(!RecloudCore.DropBornGoes(true, false, true, false), "drop-born: a vector object is never swept here");
+        Chk(!RecloudCore.DropBornGoes(false, true, true, false), "drop-born: an object with a script proxy stays (FAIL)");
+        Chk(!RecloudCore.DropBornGoes(false, false, false, false), "drop-born: a native-only non-effect stays (FAIL)");
+        Chk(!RecloudCore.DropBornGoes(false, false, true, true), "drop-born: an effect with a live slot parent stays (FAIL)");
+        List<string> oOut = new List<string>(fOut); oOut.Add(RecloudCore.CensusLine(0xF87500F60C223A20, null));
+        oOut.Remove(RecloudCore.CensusLine(0xF87500F60C223A20, null));   // RcOrphanFx takes it out of `before`
+        Chk(RecloudCore.SameLines(oOut, new List<string>(fOut)), "orphan effect: dropped and not remade, census equal");
+        List<string> oNow = new List<string>(fOut); oNow.Add(RecloudCore.CensusLine(0xF87500F60C223A20, null));
+        Chk(!RecloudCore.SameLines(oOut, oNow), "orphan effect: one that outlives the drop or comes back still differs");
         Chk(RecloudCore.ClassOf(c1[0]) == "Bookshelf", "class part of a census line");
         Chk(RecloudCore.Hash(new List<string>()) == 2166136261u && RecloudCore.Hash(c1) != RecloudCore.Hash(new List<string> { c1[1], c1[0] }), "FNV over the sorted lines (order matters, callers sort)");
 
@@ -281,6 +362,46 @@ static class RecloudTest
         Chk(s1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !s1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
         scan.Get(new System.Reflection.Assembly[] { typeof(RecloudTest).Assembly, typeof(object).Assembly }, strings);
         Chk(scan.Builds == 2, "a new assembly set rescans");
+        // rc1k root cause (docs/370 §78): EA writer model. Records sit at 0-based slots; mVisited (TryAdd) gives 1-based indexes; an
+        // ObjectRef writes the visited index and the reader takes table[ref - 1] (0 = null). AddObject returns the slot.
+        {
+            List<string> records = new List<string> { "lot object A", "lot object B" };   // slots 0, 1 written before the seed
+            Dictionary<string, int> visited = new Dictionary<string, int>();
+            string[] outside = { "PlantDef Big Ol Tree", "PlantDef Ground Vines", "Sim X" };
+            foreach (string o in outside) { records.Add("token " + o); visited[o] = RecloudCore.VisitedIndex(records.Count - 1); }
+            bool all = true;
+            foreach (string o in outside) { int vi = visited[o]; string read = vi == 0 ? null : records[vi - 1]; if (read != "token " + o) all = false; }
+            Chk(all, "a seeded outside reference reads back its own token (not the record before it)");
+            Chk(RecloudCore.VisitedIndex(0) == 1, "the first record (slot 0) is visited index 1, never 0 (= null)");
+        }
+        // §78.3: retry gap while Sims or ghosts leave a lot
+        Chk(RecloudCore.RetryGapUs(0) == RecloudCore.kRetryGapMinUs, "first retry after the minimum gap, not the next frame");
+        Chk(RecloudCore.RetryGapUs(4000000L) == 500000L, "gap grows with the wait (4 s waited: 0.5 s)");
+        Chk(RecloudCore.RetryGapUs(59000000L) == RecloudCore.kRetryGapMaxUs, "gap capped at 1 s (a Sim gone is seen within 1 s)");
+        // §11.9: routes across a re-cloud lot
+        Chk(RecloudCore.RouteStep(true, true, false, 0) == RecloudCore.kRtRefuse && RecloudCore.RouteStep(true, false, true, 9000000L) == RecloudCore.kRtRefuse,
+            "household / unknown-scope route: refuses, even long after (never cancelled)");
+        Chk(RecloudCore.RouteStep(false, false, false, 0) == RecloudCore.kRtCancel && RecloudCore.RouteStep(false, true, false, 9000000L) == RecloudCore.kRtCancel,
+            "NPC route: EA cancel first, near or reach");
+        Chk(RecloudCore.RouteStep(false, true, true, 1999999L) == RecloudCore.kRtWait, "NPC cancelled < 2 s ago: wait (no fade before the ceiling)");
+        Chk(RecloudCore.RouteStep(false, true, true, 2000000L) == RecloudCore.kRtFade, "NPC still routing to the lot at the 2 s ceiling: EA fade");
+        Chk(RecloudCore.RouteStep(false, false, true, 2000000L) == RecloudCore.kRtClear, "NPC only routing near after its cancel: no longer holds the lot");
+        // §11.10: objects with no script proxy (sv-smoke-c1205c: 4522001F28A14F00 refused every candidate as "unknown scope")
+        Chk(RecloudCore.ProxyKind(true, false) == RecloudCore.kPxScript && RecloudCore.ProxyKind(true, true) == RecloudCore.kPxScript, "a proxy: judged by its script object");
+        Chk(RecloudCore.ProxyKind(false, true) == RecloudCore.kPxInitPending, "pre-init proxy only: script init pending, refused (never paged as native-only)");
+        Chk(RecloudCore.ProxyKind(false, false) == RecloudCore.kPxNativeOnly, "no proxy at all: native-only, paged and dropped with the lot");
+        // §11.10: recloud:<A>,<B> advances on any refusal, never on a retry, an out or a FAIL
+        Chk(RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: object 4522001F28A14F00: script init pending"), "object refusal: next candidate");
+        Chk(RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: occupied"), "lot rule refusal: next candidate");
+        Chk(RecloudCore.NextCandidate("recloud: REFUSED lot 0x6C11001AFEEEF710 is clouded already"), "per-lot REFUSED: next candidate");
+        Chk(!RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: route cancel in flight 3 (retry)"), "route cancel in flight: the op retries, no advance");
+        Chk(!RecloudCore.NextCandidate("recloud: recloud refused lot=0x6C11001AFEEEF710: desim in flight (retry)"), "desim in flight: the op retries, no advance");
+        Chk(!RecloudCore.NextCandidate("recloud: REFUSED switch cloudedrecloud off") && !RecloudCore.NextCandidate("recloud: REFUSED not in live mode"), "global refusal: answer, no advance");
+        Chk(!RecloudCore.NextCandidate("recloud: FAIL drop recloud out lot=0x1") && !RecloudCore.NextCandidate("recloud: recloud out lot=0x1 objects=3") && !RecloudCore.NextCandidate(null), "out, FAIL or null: answer");
+        List<ulong> cl = RecloudCore.ParseCandidates("0x6C1100337D1DB570, F5900033F6B258B0,*");
+        Chk(cl != null && cl.Count == 3 && cl[0] == 0x6C1100337D1DB570UL && cl[1] == 0xF5900033F6B258B0UL && cl[2] == 0, "candidates: hex ids then * as 0");
+        Chk(RecloudCore.ParseCandidates("*,0x6C1100337D1DB570") == null, "candidates: * only last");
+        Chk(RecloudCore.ParseCandidates("0x0") == null && RecloudCore.ParseCandidates("0x6C11,zz") == null && RecloudCore.ParseCandidates("") == null, "candidates: zero, bad or empty id = bad list");
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }

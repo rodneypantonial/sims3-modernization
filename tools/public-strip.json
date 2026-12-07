@@ -158,6 +158,15 @@
           "correctness only:"
         ]
       ]
+    },
+    {
+      "file": "tools/harness/queues/clouded-integ-1205d2.json",
+      "replace": [
+        [
+          ",\r?\n *\"recordGif\": {[^}]*}",
+          ""
+        ]
+      ]
     }
   ]
 }

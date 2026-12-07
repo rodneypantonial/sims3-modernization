@@ -190,9 +190,20 @@ namespace Ts3Fixes
             return refs;
         }
 
+        // docs/370 ง103 (kCloudedPinUnderRe, test only): exact lot ids under RE, never a pattern. Bridgeport 0xF59000345CBEA780 (TreePlumbPurple twin)
+        // and 0xF5900033449658C0 (TreeBamboo twin): native tree drop (ง93/ง102); Oasis Landing 0x5DE500574031EB30 and 0x5DE50057603B9C90: insect jig children.
+        static readonly ulong[] sCldPinIds = { 0xF59000345CBEA780UL, 0xF5900033449658C0UL, 0x5DE500574031EB30UL, 0x5DE50057603B9C90UL };
+        static bool CldPinned(ulong id)
+        {
+            if (!Instantiator.kCloudedPinUnderRe) return false;
+            for (int i = 0; i < sCldPinIds.Length; i++) if (sCldPinIds[i] == id) return true;
+            return false;
+        }
+
         static void CldScriptFact(CloudedCore.LotFacts f, Lot lot, Dictionary<ulong, bool> scriptRefs, bool scriptKnown)
         {
             if (f.ScriptRefers != CloudedCore.kUnknown || f.WorldLot != CloudedCore.kNo) return;
+            if (CldPinned(lot.LotId)) { f.ScriptRefers = CloudedCore.kYes; return; }   // docs/370 ง103: reported as the script-refers must-load reason
             int svc = CldServiceRefers(lot);
             f.ScriptRefers = !scriptKnown || svc == CloudedCore.kUnknown ? CloudedCore.kUnknown
                 : CldB(scriptRefs.ContainsKey(lot.LotId) || svc == CloudedCore.kYes);
@@ -216,7 +227,7 @@ namespace Ts3Fixes
             foreach (Household h in Household.sHouseholdList)
                 if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
                     {
-                        IGameObject v = d == null ? null : d.GetPreferredVehicle();
+                        IGameObject v = d == null || !HpCarPins(d) ? null : d.GetPreferredVehicle();   // docs/376 GC-12: NPC cars do not pin
                         if (v != null) sCldVehPicks[v.ObjectId] = true;
                     }
             foreach (Sim s in sims)
@@ -274,7 +285,7 @@ namespace Ts3Fixes
         static int sCldHooksCtx = -1;
         static void CldHooksReset(bool wb, bool spawner)
         {
-            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3 | (CloudedCore.UrnLift ? 1 << 9 : 0) | (CloudedCore.FutureReplaysLift ? 1 << 10 : 0);   // SpecialLift takes bits 3-8
+            int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3 | (CloudedCore.UrnLift ? 1 << 9 : 0) | (CloudedCore.FutureReplaysLift ? 1 << 10 : 0) | (CloudedCore.GenericLift ? 1 << 11 : 0);   // SpecialLift takes bits 3-8
             if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksOff.Clear(); sCldHooksAptOff.Clear(); sCldHooksCtx = ctx; }
         }
 
@@ -288,13 +299,19 @@ namespace Ts3Fixes
             CloudedCore.HookResult h = CldHooksOf(g.GetType(), aptUnit, g.LotCurrent == null || g.LotCurrent.IsCommunityLot);   // ยง48: role givers pin community lots only
             key = h.Pins ? h.Key : null;
             Type t = g.GetType();
+            // docs/376 GC-2: under the lift a class outside the catalogue is judged by its behaviour (class list not compared)
+            bool generic = CloudedCore.GenericLift && GnForeign(t);
             if (!aptUnit && !sCldHookLogged.ContainsKey(t))
             {
                 sCldHookLogged[t] = true;
                 DiagLine(CloudedCore.HookLine(t.FullName, h));
-                if ((old != null) != h.Pins) DiagLine("cloudedhooks: disagree type=" + t.FullName + " classlist=" + (oldKey ?? "none") + " hooks=" + (h.Pins ? h.Key : "none"));
+                if ((old != null) != h.Pins && !(generic && oldKey != null && oldKey.StartsWith("unknown scope"))) DiagLine("cloudedhooks: disagree type=" + t.FullName + " classlist=" + (oldKey ?? "none") + " hooks=" + (h.Pins ? h.Key : "none"));
             }
-            return h.Pins ? "hook " + h.Hook + " " + h.Key : null;
+            if (h.Pins || !generic) return h.Pins ? "hook " + h.Hook + " " + h.Key : null;
+            CloudedCore.Behaviour b = GnJudge(g, g.LotCurrent, false);
+            if (!b.Pins) return null;
+            key = "generic " + CloudedCore.BucketName(b.Bucket);
+            return "generic " + b.Why;
         }
 
         // the pin an object puts on its lot (null = none); key = short name for counts (class name, or the pin kind)
@@ -302,14 +319,16 @@ namespace Ts3Fixes
         {
             key = null;
             if (g is RabbitHole) { key = "rabbit hole"; return key; }
-            if (g is IUrnstone && !(sCldLiftWb >= 0 && CloudedCore.UrnLift)) { key = "urnstone"; return key; }
+            if (g is IUrnstone && !(sCldLiftWb >= 0 && CloudedCore.SpecialLifted("urnstone"))) { key = "urnstone"; return key; }
             if (g is IHasWorldBuilderData && !CldLifted(CloudedCore.kPinWorldBuilder)) { key = CloudedCore.kPinWorldBuilder; return key; }
             // RoleManagerTask fills roles from Queries.GetObjects<IRoleGiver>() every tick (docs/370 12.2, docs/901 ยง5): any role
             // giver keeps its lot loaded, by interface, so classes not on the pin list are covered too
-            if (g is IRoleGiver) { key = "role giver"; return key; }
+            // sec. 48 as the hooks (ClassifyHooks H7): EA's FillRoleGiverObjects skips role givers off community lots (OL FutureFoodSynthesizer at home)
+            if (g is IRoleGiver && (g.LotCurrent == null || g.LotCurrent.IsCommunityLot)) { key = "role giver"; return key; }
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
+            bool community = g.LotCurrent == null || g.LotCurrent.IsCommunityLot;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
-                if (CloudedCore.PinClass(t.Name))
+                if (CloudedCore.PinClass(t.Name) && (community || !CloudedCore.RoleGiverClass(t.Name)))   // sec. 48 as ClassifyHooks H7: role-giver classes pin community lots only
                 {
                     if (CldLifted(t.Name)) return null;   // replayed at page-in; a pinned subclass name was met first in the walk
                     key = t.Name; return "world-start fixup class " + t.Name;
@@ -352,8 +371,15 @@ namespace Ts3Fixes
             // Not TombRoomManager != null: a save load gives every lot with saved data an empty manager (Lot ObjectGroupsPostLoad)
             // and only the world-builder first visit prunes them, so after a save every born lot read "tomb room" (rerun8 game 2).
             // A born lot has no objects yet; the mark found no marker on it (TombRoomMarker is a pin class).
-            f.TombOrShell = CldB(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0 || lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
-            f.ApartmentUnit = CldB(lot.HasVirtualResidentialSlots || lot.IsApartmentLot);
+            bool aptSlots = lot.HasVirtualResidentialSlots || lot.IsApartmentLot;
+            if (!aptSlots && lot.IsResidentialLot && lot.GetObjects<Sims3.Gameplay.Objects.PublicRoomMarker>().Length != 0)
+            {
+                bool npcDoor = false;
+                foreach (Sims3.Gameplay.Abstracts.Door d in lot.GetObjects<Sims3.Gameplay.Abstracts.Door>()) if (d != null && d.IsNPCDoor) { npcDoor = true; break; }
+                aptSlots = CloudedCore.AptSlots(true, true, npcDoor, lot.GetObjects<Sims3.Gameplay.Interfaces.IElevatorObject>().Length != 0);
+            }
+            f.TombOrShell = CldB(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0 || aptSlots);
+            f.ApartmentUnit = CldB(aptSlots);
             // ยง48 B2: the mark with the de-sim stub on lifts the shared shell pins of an apartment lot (the lot then clouds whole)
             bool aptUnit = sCldLiftWb >= 0 && f.ApartmentUnit == CloudedCore.kYes && UdOn();
             int n = 0;

@@ -78,6 +78,7 @@ namespace Ts3Fixes
                 try { done = CbStoneOn() && CbStoneSpawn(); }
                 catch (Exception x) { DiagLine("cloudedborn: weather stone threw " + x.GetType().Name + ": " + x.Message); done = WeatherStone.Instance != null; }
                 if (!done) SpawnOrig();
+                try { CbKeepLate(WeatherStone.Instance); } catch (Exception) { }   // a stone placed on a lot whose check is pending
             }
             public static void SpawnOrig() { } // receives WeatherStone.TrySpawnWeatherStone's original body
         }

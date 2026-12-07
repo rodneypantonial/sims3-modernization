@@ -45,6 +45,45 @@ namespace Ts3Fixes
             CbDiag("clouded-ids: mark lot=0x" + lot.ToString("X16") + " ids=" + ids.Count + " hash=0x" + CloudedIdentityCore.IdHash(ids).ToString("X8"));
         }
 
+        // docs/370 §102 diag: a world-file-id object (in its lot's mark) that goes through GameObject.Destroy names its lot, class and
+        // callers; non-plant ones logged (max 64, watch ids always), plant disposes counted, total in the check line's summary. No line for a mark id gone after a reload = EA's native load dropped it (no script destroy).
+        static int sCiMarkGone, sCiMarkPlants, sCiMarkLogged, sCiMarkSummed;
+        static void CiMarkDestroy(GameObject o, ulong id)
+        {
+            if (id == 0 || sCiMark.Count == 0 || !CiOn()) return;
+            try
+            {
+                Lot lot = o.LotCurrent; List<ulong> ids;
+                if (lot == null || !sCiMark.TryGetValue(lot.LotId, out ids) || !ids.Contains(id)) return;
+                sCiMarkGone++;
+                string by = Callers();
+                // shortcut: hardcoded watch ids of the bp-publicroom repro (TreeBamboo, TreePlumbPurple), always logged; drop with the diag
+                bool watch = id == 0x2859003729D21E80UL || id == 0x285900372A34AA10UL;
+                if (!watch)
+                {
+                    if (by.Contains("Plant.Dispose")) { sCiMarkPlants++; return; }   // harvested-plant disposes are counted only
+                    if (sCiMarkLogged >= 64) return;
+                }
+                sCiMarkLogged++;
+                CbDiag("clouded-ids: mark-destroy lot=0x" + lot.LotId.ToString("X16") + " id=0x" + id.ToString("X16") + " class=" + o.GetType().Name + " n=" + sCiMarkGone + " by " + by);
+            }
+            catch (Exception) { }
+        }
+
+        // §102 diag: gone ids that are still live objects (moved off the lot, e.g. a resident car driven away) as " alive <id>@<lot|none>"; max 4
+        static string CiAliveGone(List<ulong> want, List<ulong> ids)
+        {
+            string r = ""; int n = 0;
+            foreach (ulong v in want)
+            {
+                if (n >= 4 || ids.Contains(v)) continue;
+                GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v));
+                if (g == null || g.HasBeenDestroyed) continue;
+                n++; r += " alive " + v.ToString("X16") + "@" + (g.LotCurrent != null ? g.LotCurrent.LotId.ToString("X16") : "none");
+            }
+            return r;
+        }
+
         // after a page-in's check (when = pagein) or in the round trip: ids against the mark, then the released holders back
         static void CiPageIn(Lot lot, ulong id, List<ulong> ids, List<string> classes, string when)
         {
@@ -63,7 +102,7 @@ namespace Ts3Fixes
         static bool CiResOn()
         {
             if (!CiOn()) return false;
-            if (sCiResLive < 0) { try { sCiResLive = CloudedNative.Reserve(13, 0, 0) == 1 ? 1 : 0; } catch (Exception) { sCiResLive = 0; } }
+            if (sCiResLive < 0) { try { sCiResLive = CloudedIc.Reserve(13, 0, 0) == 1 ? 1 : 0; } catch (Exception) { sCiResLive = 0; } }
             return sCiResLive == 1;
         }
 
@@ -74,10 +113,10 @@ namespace Ts3Fixes
             if (!CiResOn()) return;
             try
             {
-                CloudedNative.Reserve(0, 0, 0);
+                CloudedIc.Reserve(0, 0, 0);
                 if (!born) return;
-                int n = CloudedNative.Count();
-                for (int i = 0; i < n; i++) { ulong lot = CloudedNative.Id(i); List<ulong> ids; if (sCiMark.TryGetValue(lot, out ids)) CiResAdd(lot, ids); }
+                int n = CloudedIc.Count();
+                for (int i = 0; i < n; i++) { ulong lot = CloudedIc.Id(i); List<ulong> ids; if (sCiMark.TryGetValue(lot, out ids)) CiResAdd(lot, ids); }
                 CbDiag("clouded-ids: reserve world born=" + n + " ids=" + sCiResAdded + " full=" + sCiResFull);
             }
             catch (Exception x) { sCiResLive = 0; DiagLine("clouded-ids: reserve threw " + x.GetType().Name); }
@@ -91,7 +130,7 @@ namespace Ts3Fixes
             if (!sCiRes.TryGetValue(lot, out have)) sCiRes[lot] = have = new List<ulong>();
             foreach (ulong v in ids)
             {
-                int r = CloudedNative.Reserve(1, Lo(v), Hi(v));
+                int r = CloudedIc.Reserve(1, Lo(v), Hi(v));
                 if (r == 1) { have.Add(v); sCiResAdded++; }
                 else if (r < 0) sCiResFull++;   // set full: the page-in remap is the backstop
             }
@@ -104,19 +143,19 @@ namespace Ts3Fixes
             try
             {
                 List<ulong> have;
-                if (sCiRes.TryGetValue(lot, out have)) { foreach (ulong v in have) CloudedNative.Reserve(2, Lo(v), Hi(v)); sCiRes.Remove(lot); }
-                int n = CloudedNative.Reserve(5, 0, 0);
+                if (sCiRes.TryGetValue(lot, out have)) { foreach (ulong v in have) CloudedIc.Reserve(2, Lo(v), Hi(v)); sCiRes.Remove(lot); }
+                int n = CloudedIc.Reserve(5, 0, 0);
                 for (int k = 0; k < n; k++)
                 {
-                    ulong o = CloudedIdentityCore.U64(CloudedNative.Reserve(6, (uint)k, 0), CloudedNative.Reserve(7, (uint)k, 0));
-                    ulong nu = CloudedIdentityCore.U64(CloudedNative.Reserve(8, (uint)k, 0), CloudedNative.Reserve(9, (uint)k, 0));
+                    ulong o = CloudedIdentityCore.U64(CloudedIc.Reserve(6, (uint)k, 0), CloudedIc.Reserve(7, (uint)k, 0));
+                    ulong nu = CloudedIdentityCore.U64(CloudedIc.Reserve(8, (uint)k, 0), CloudedIc.Reserve(9, (uint)k, 0));
                     int h = 0;
                     foreach (List<CloudedIdentityCore.Ref> refs in sCiOut.Values) h += CloudedIdentityCore.Remap(refs, o, nu);
                     foreach (List<CiUrn> urns in sCiUrns.Values) foreach (CiUrn e in urns) if (e.UrnId == o) { e.UrnId = nu; h++; }
                     sCiRemaps++;
                     CbDiag(CloudedIdentityCore.RemapLine(o, nu, h));
                 }
-                if (n > 0) CloudedNative.Reserve(10, 0, 0);
+                if (n > 0) CloudedIc.Reserve(10, 0, 0);
             }
             catch (Exception x) { DiagLine("clouded-ids: reserve page-in threw " + x.GetType().Name); }
         }
@@ -130,7 +169,7 @@ namespace Ts3Fixes
             {
                 string d = CloudedIdentityCore.IdDiff(want, ids, 4);
                 if (d.Length == 0) sCiEqual++;
-                else { sCiDiffer++; CbDiag("clouded-ids: differs lot=0x" + id.ToString("X16") + " when=" + when + " " + d); }
+                else { sCiDiffer++; CbDiag("clouded-ids: differs lot=0x" + id.ToString("X16") + " when=" + when + " " + d + CiAliveGone(want, ids)); }
                 return true;
             }
             if (!sCiMark.TryGetValue(id, out want) || !sCbMarkClasses.TryGetValue(id, out markCls) || markCls.Count != want.Count || classes == null || classes.Count != ids.Count) return false;
@@ -294,7 +333,10 @@ namespace Ts3Fixes
             CareerLocation cl = v as CareerLocation;
             try
             {
-                if (g != null) on = !(g is Sim) && !g.HasBeenDestroyed && g.LotCurrent == lot;
+                // a Lot is no page object (its LotCurrent is itself; page-out keeps it, as CiStaticScan skips it): an NPC's
+                // SimDescription.mVirtualLotHome refused every apartment re-cloud as "unknown holder" (bp-publicroom c1205d3).
+                // A household / unknown-scope description pointing at the lot still refuses (household untouched).
+                if (g != null) on = !(g is Sim) && !(g is Lot && !player) && !g.HasBeenDestroyed && g.LotCurrent == lot;
                 else if (cl != null) on = cl.Owner != null && cl.Owner.LotCurrent == lot;
             }
             catch (Exception) { on = true; key += " (threw)"; }   // unknown = treated as a holder: refuses unless catalogued
@@ -382,13 +424,14 @@ namespace Ts3Fixes
         {
             if (!CiOn()) return "clouded-ids: off";
             int lots = 0, equal = 0, pending = 0, careerBad = 0, vehBad = 0;
+            Dictionary<ulong, bool> sp = null;
             foreach (Lot lot in LotManager.AllLots)
             {
                 List<ulong> mark;
                 if (lot == null || !sCiMark.TryGetValue(lot.LotId, out mark)) continue;
-                if (CbIndex(lot.LotId) >= 0) { pending++; continue; }
+                if (CbNotDone(lot.LotId)) { pending++; continue; }
                 lots++;
-                CbLotState st = CbState(lot, lot.LotId);
+                CbLotState st = CbStateMk(lot, lot.LotId, sp ?? (sp = CbSpawned()), null);   // §104 R2: as the mark ids
                 int before = sCiDiffer;
                 if (CiCompare(lot.LotId, st.Ids, st.Classes, "op") && sCiDiffer == before) equal++;
             }
@@ -406,6 +449,7 @@ namespace Ts3Fixes
                 + " pageins " + sCiChecks + "/" + sCiEqual + "/" + sCiDiffer + " attached " + sCiAttached + " dangling " + sCiDangling + " refused " + sCiRefused
                 + " out " + sCiOut.Count + " urns " + sCiUrnOut + "/" + sCiUrnIn + "/" + sCiUrnDangling + " held " + sCiHeld.Count + " ghosts " + sCiGhostDesim + "/" + sCiGhostGaveUp + " reserve " + (sCiResLive == 1 ? sCiResAdded + "/" + sCiResFull : "off") + " remaps " + sCiRemaps + " static-pinned " + sCiStaticPinned.Count + (refs ? " career-unresolved " + careerBad + " vehicle-unresolved " + vehBad + " vehicle-new " + Math.Max(0, vehBad - Math.Max(0, sCiVehBase)) : "");
             DiagLine(r);
+            if (sCiMarkGone != sCiMarkSummed) { sCiMarkSummed = sCiMarkGone; CbDiag("clouded-ids: mark-destroy total " + sCiMarkGone + " plants " + sCiMarkPlants + " logged " + sCiMarkLogged); }
             return r;
         }
 

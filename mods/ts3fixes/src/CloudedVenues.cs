@@ -54,9 +54,9 @@ namespace Ts3Fixes
         {
             if (!VnOn() || CbCount() <= 0) return "cloudedborn: venuevisit off";
             Lot lot = null;
-            for (int i = 0; i < CloudedNative.Count() && lot == null; i++)
+            for (int i = 0; i < CloudedIc.Count() && lot == null; i++)
             {
-                Lot l = LotManager.GetLot(CloudedNative.Id(i));
+                Lot l = LotManager.GetLot(CloudedIc.Id(i));
                 if (l != null && l.IsCommunityLot && CbIndex(l.LotId) >= 0) lot = l;
             }
             if (lot == null) return "cloudedborn: venuevisit no born venue";
@@ -87,7 +87,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; RcSliceFlushLot(VnLotOf(ii.Target), "run"); VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -97,7 +97,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) VnDest(VnLotOf(entry.Target), "queue " + entry.GetType().Name); } catch (Exception) { }
+                try { if (entry != null) { RcSliceFlushLot(VnLotOf(entry.Target), "queue"); } if (entry != null) VnDest(VnLotOf(entry.Target), "queue " + entry.GetType().Name); } catch (Exception) { }
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction

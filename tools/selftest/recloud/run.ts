@@ -23,6 +23,19 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['grown counts kept items', 'keptIds.Contains(v)) continue;', 'false) continue;'],
+  ['§114 diff row loses the effect owner', '" id=- pos=- owner=" + line.Substring(2, 16)', '" id=- pos=- owner=" + "-"'],
+  ['§114 slice ignores the budget', 'return usedUs < budgetUs; }', 'return true; }'],
+  ['§114 slice line drops max tick', '" max-tick-ms=" + maxTickMs', '" max-tick=" + maxTickMs'],
+  ['paged save census counts listed spawns', 'out id) && listed.Contains(id)) continue;', 'out id) && false) continue;'],
+  ['paged save census without the page', 'List<string> r = new List<string>(page);', 'List<string> r = new List<string>();'],
+  ['§117 restated fx on any owner class', 'if (cls == null || Array.IndexOf(kStateFxOwners, cls) < 0) continue;', 'if (cls == null) continue;'],
+  ['§117 restated fx takes any effect count', 'if (kv.Value.Count != 1 || !x.TryGetValue(kv.Key, out xs) || xs.Count != 1) continue;', 'if (!x.TryGetValue(kv.Key, out xs)) continue;'],
+  ['§117 startup fx any count', 'if (i < 0 || kv.Value.Count != kStartupFxCount[i]) continue;', 'if (i < 0) continue;'],
+  ['grown ignores new ids','if (had.ContainsKey(id)) continue;', 'if (!had.ContainsKey(id) || had.ContainsKey(id)) continue;'],
+  ["seed maps the 0-based AddObject slot (rc1k off-by-one)", "return addObjectSlot + 1;", "return addObjectSlot;"],
+  ["retry every frame", "return g < kRetryGapMinUs ? kRetryGapMinUs", "return g < kRetryGapMinUs ? 0"],
+  ["retry gap uncapped", "g > kRetryGapMaxUs ? kRetryGapMaxUs : g", "g"],
   ['kept inventory written inline (pre-option-B Seed, Atlas 169/167)', 'return kind != kPaged;', 'return kind != kPaged && kind != kKeptInventory;'],
   ['unknown inventory owner not household', 'if (!nodes.TryGetValue(up, out u) || u.IsSim) return kHousehold;', 'if (!nodes.TryGetValue(up, out u)) return kOutside; if (u.IsSim) return kHousehold;'],
   ['riding treated as kept', 'return hop > 0 ? kRiding : viaInv', 'return hop > 99 ? kRiding : viaInv'],
@@ -31,6 +44,8 @@ const MUTATIONS: [string, string, string][] = [
   ['save pages in born rows too', 'return pagedState >= 0 && (pagedState & kClPaged) != 0;', 'return pagedState >= 0;'],
   ['census multiset ignores twins', 'return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;', 'return a != null && b != null && Missing(a, b).Count == 0 && Missing(b, a).Count == 0 || (a != null && b != null && a.Count != b.Count && Missing(b, a).Count == 0);'],
   ['Sim keyed by ObjectId', 'if (sim) return kTokSim;', 'if (sim) return kTokObject;'],
+  ['candidate * accepted anywhere', 'if (i != ps.Length - 1) return null; ids.Add(0);', 'ids.Add(0);'],
+  ['candidate zero id accepted', 'out id) || id == 0) return null;', 'out id)) return null;'],
   ['lot keyed by ObjectId', 'if (lot) return kTokLot;', 'if (lot && !gameObject) return kTokLot;'],
   ['pick ignores changed', 'return changed ? 0 : hasBaseline ? 1 : 2;', 'return hasBaseline ? 1 : 2;'],
   ['pick order in world order (ranks ignored)', 'if (ranks[i] == r) order.Add(i);', 'if (r == 0) order.Add(i);'],
@@ -42,6 +57,19 @@ const MUTATIONS: [string, string, string][] = [
   ['R3 task serves the epoch at its first frame', 'return createdEpoch == epoch && !shuttingDown;', 'return !shuttingDown;'],
   ['R5 re-cloud runs during the save page-in', 'return job && !paused && !saving;', 'return job && !paused;'],
   ['R2 statics rescanned at every re-cloud', 'if (mFields != null && mAsms == asms.Length) return mFields;', ''],
+  ['household route cancelled like an NPC route', 'if (household) return kRtRefuse;', ''],
+  ['NPC route waited on without a cancel', 'if (!cancelled) return kRtCancel;', 'if (!cancelled) return kRtWait;'],
+  ['NPC faded before the 2 s ceiling', 'if (sinceCancelUs < kRtCeilingUs) return kRtWait;', ''],
+  ['near-only NPC faded at the ceiling', 'return reach ? kRtFade : kRtClear;', 'return kRtFade;'],
+  ['reach NPC let through at the ceiling', 'return reach ? kRtFade : kRtClear;', 'return kRtClear;'],
+  ['§11.10 init-pending object paged as native-only', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxNativeOnly;'],
+  ['§11.10 proxyless object refused (pre-fix)', 'return preInit ? kPxInitPending : kPxNativeOnly;', 'return kPxInitPending;'],
+  ['§11.10 a proxy object treated as native-only', 'if (proxy) return kPxScript;', ''],
+  ['§88 reload-in leaves out saved ids too', 'if (ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s)))', 'if (ClassOf(s) == "<no script>")'],
+  ['§88 reload-in leaves out script objects too', 'if (ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s)))', 'if (!had.ContainsKey(IdOf(s)))'],
+  ['§88 reload-in leaves out a saved native-only object under a new id (rerun1)', 'if (renamed > 0) renamed--;', 'if (renamed > 1000000) renamed--;'],
+  ['§11.10 candidate list advances on a retry in flight', 'if (answer == null || answer.Contains(" in flight")) return false;', 'if (answer == null) return false;'],
+  ['§11.10 candidate list stops at a non-household refusal (pre-fix)', 'return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");', 'return false;'],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
@@ -62,6 +90,8 @@ console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caugh
 // pre-fix text and must fail there)
 const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8');
 const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
+// each part after the one before it (wiring checks of call order)
+const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
   ['R3 CbTask takes its epoch at creation', (b) => b.includes('new CbTask(sCbEpoch)') && b.includes('int ep = mEp;') && b.includes('RecloudCore.TaskRuns(ep, sCbEpoch,'),
     (b, r) => [b.replace('int ep = mEp;', 'int ep = sCbEpoch;'), r]],
@@ -73,6 +103,26 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('RcLot r;', 'RcLot r = sRcLots[id];')]],
   ['R2 statics scan cached', (_b, r) => r.includes('List<FieldInfo> fields = sRcScan.Get(') && !/RcBuildStatics\(\)\s*\{[^}]*GetTypes\(\)/.test(r),
     (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Get(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Get(')]],
+  ['§11.9 RcOut clears NPC routes before the objects check', (_b, r) => r.includes('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, vector);'),
+    (b, r) => [b, r.replace('why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, vector);', 'why = RcObjectsRefusal(lot, vector);')]],
+  ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && waited < 60000000L'),
+    (b, r) => [b, r.replace('r.Contains(" in flight")', 'r.Contains("desim in flight")')]],
+  ['§11.9 only household routes refuse', (_b, r) => r.includes('f.PendingRoutes = CldB(hhRoute);'),
+    (b, r) => [b, r.replace('f.PendingRoutes = CldB(hhRoute);', 'f.PendingRoutes = CldB(by.Count > 0);')]],
+  ['§11.10 next candidate after any refusal (RecloudCore.NextCandidate)', (_b, r) => r.includes('if (!RecloudCore.NextCandidate(r)) return r;'),
+    (b, r) => [b, r.replace('if (!RecloudCore.NextCandidate(r)) return r;', 'if (!r.StartsWith("recloud: recloud refused")) return r;')]],
+  ['§11.10 a proxyless object is judged by ProxyKind, not refused as unknown scope', (_b, r) => r.includes('== RecloudCore.kPxInitPending) return at + "script init pending";') && !r.includes('no script proxy (unknown scope)'),
+    (b, r) => [b, r.replace('if (RecloudCore.ProxyKind(false, Simulator.GetProxyPreInit(new ObjectGuid(id)) != null) == RecloudCore.kPxInitPending) return at + "script init pending";', 'return at + "no script proxy (unknown scope)";')]],
+  ['§11.10 native-only objects dropped by id after the managed destroys (§114 sliced: one index over vector then native-only)', (_b, r) => inOrder(r, ['List<ulong> nativeOnly = RcNativeOnly(id, vector);', 'g.Destroy(); s.Destroyed++;', 'ulong no = s.NativeOnly[i - s.Vector.Count];', 'World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no));', 'int left = CloudedIc.LotCount']),
+    (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no)); ', '')]],
+  ['§114 sliced drop: RcStep runs one slice per step with the budget', (_b, r) => r.includes('if (sRcSlice != null) { RcSliceStep(); return; }') && r.includes('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }') && r.includes('return RcOut(id, true);'),
+    (b, r) => [b, r.replace('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }', 'RcSliceTick(s, long.MaxValue); return; }')]],
+  ['§114 a save flushes a sliced drop first', (_b, r) => inOrder(r, ['RcSliceFlushAny("save");', 'if (sRcLots.Count == 0 || !RcNative()) return;']),
+    (b, r) => [b, r.replace('RcSliceFlushAny("save");', '')]],
+  ['§114 world quit flushes a sliced drop first', (_b, r) => r.includes('RcSliceFlushAny("quit");'),
+    (b, r) => [b, r.replace('RcSliceFlushAny("quit");', '')]],
+  ['§88 reload-in census drops load-time native-only objects (RecloudCore.ReloadNow)', (_b, r) => r.includes('now = RecloudCore.ReloadNow(now, saved, hidden);'),
+    (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {

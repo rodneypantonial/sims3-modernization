@@ -83,6 +83,25 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §83: census lines after a page-in whose id was not on the lot at the page-out and is no kept item: objects the
+        // page-in created (a duplicate of a live object, or a twin). A kept item joining the lot vector is not growth.
+        public static List<string> Grown(List<string> outLines, List<string> nowLines, ICollection<ulong> keptIds)
+        {
+            Dictionary<string, bool> had = new Dictionary<string, bool>();
+            foreach (string s in outLines) had[IdOf(s)] = true;
+            List<string> r = new List<string>();
+            foreach (string s in nowLines)
+            {
+                string id = IdOf(s);
+                ulong v;
+                if (had.ContainsKey(id)) continue;
+                if (keptIds != null && ulong.TryParse(id, System.Globalization.NumberStyles.HexNumber, null, out v) && keptIds.Contains(v)) continue;
+                r.Add(s);
+            }
+            return r;
+        }
+        static string IdOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(0, i); }
+
         public static bool SameLines(List<string> a, List<string> b)
         {
             return a != null && b != null && a.Count == b.Count && Missing(a, b).Count == 0;
@@ -90,6 +109,106 @@ namespace Ts3Fixes
 
         // census line of one native lot-vector object; the census is the vector only, so kept (outside the vector) never counts
         public static string CensusLine(ulong id, string cls) { return id.ToString("X16") + ":" + (cls ?? "<no script>"); }
+
+        // VFX effect object (kEffectsObjectResourceID, docs/662 §5): EA's script owner makes it in OnStartup / its state code
+        // (Fountain.StartSoundAndEffects, Stereo speakers: VisualEffect.Create + ParentTo) and Dispose destroys it, so every
+        // page-in remakes it under a new id (c1205c13 OL 0x37020057BB38CB80: FountainModern x5 "fountainModern", StereoExpensive
+        // x2 "stereoExpensiveModernFx"). A slotted effect is named by its owner and effect instance instead of its id: same owner,
+        // same effect = same line; another owner, another effect, a lost or extra one still differs. No owner = plain id line.
+        public const uint kEffectType = 0x2DA18F83;
+        public static string EffectLine(ulong owner, ulong instance) { return "FX" + owner.ToString("X16") + "." + instance.ToString("X8") + ":<no script>"; }
+
+        // docs/370 §117: owners whose OnStartup picks their one effect from world state, so a page-in (like EA's own load) remakes the
+        // effect of the state now. MoonDial: StartLunarFX(mLunarFXLookUp[World.GetLunarPhase()]) (spawngate-repro-sv-1207: 13A6C8FB
+        // out, 5C0B2BBE in after 30 s at ultra). Owner class = the short type name (RcOwnerClass).
+        public static readonly string[] kStateFxOwners = { "MoonDial" };
+
+        // One missing + one extra effect line on the same listed owner = that owner's restated effect: both leave the compared lists
+        // (wasN / nowN). Any other count, owner class or a plain object line stays and still differs. Returns the restated owners.
+        public static List<string> RestatedFx(List<string> was, List<string> now, Converter<string, string> ownerClass, out List<string> wasN, out List<string> nowN)
+        {
+            wasN = new List<string>(was); nowN = new List<string>(now);
+            List<string> r = new List<string>();
+            List<string> miss = Missing(was, now), extra = Missing(now, was);
+            Dictionary<string, List<string>> m = FxByOwner(miss), x = FxByOwner(extra);
+            foreach (KeyValuePair<string, List<string>> kv in m)
+            {
+                List<string> xs;
+                if (kv.Value.Count != 1 || !x.TryGetValue(kv.Key, out xs) || xs.Count != 1) continue;
+                string cls = ownerClass(xs[0]);
+                if (cls == null || Array.IndexOf(kStateFxOwners, cls) < 0) continue;
+                wasN.Remove(kv.Value[0]); nowN.Remove(xs[0]);
+                r.Add(kv.Key + "/" + cls);
+            }
+            return r;
+        }
+        // docs/370 §117: owners whose OnStartup makes a fixed set of effects unconditionally, so they exist from the world load on,
+        // but an EA-loaded lot does not list them in its vector while a page-in does. AlchemyStation: 7 x VisualEffect.Create(
+        // "ep7CandleStationStart_main") into mLitCandleVFX[7] in OnStartup, freed only in Dispose (spawngate-repro-sv-1207 1B90:
+        // page-out 0, page-in 7 x 4888F8F6, inferred = the candle effect). Exactly that count of that effect on a listed owner
+        // that had none of it at the page-out leaves the compared "now" list; any other count, effect or owner still differs.
+        public static readonly string[] kStartupFxOwners = { "AlchemyStation" };
+        public static readonly uint[] kStartupFxInstance = { 0x4888F8F6 };
+        public static readonly int[] kStartupFxCount = { 7 };
+        public static List<string> StartupFxJoined(List<string> was, List<string> now, Converter<string, string> ownerClass, out List<string> nowN)
+        {
+            nowN = new List<string>(now);
+            List<string> r = new List<string>();
+            Dictionary<string, List<string>> x = FxByOwner(Missing(now, was));
+            Dictionary<string, List<string>> had = FxByOwner(was);
+            foreach (KeyValuePair<string, List<string>> kv in x)
+            {
+                string cls = ownerClass(kv.Value[0]);
+                int i = cls == null ? -1 : Array.IndexOf(kStartupFxOwners, cls);
+                if (i < 0 || kv.Value.Count != kStartupFxCount[i]) continue;
+                string line = EffectLine(ulong.Parse(kv.Key, System.Globalization.NumberStyles.HexNumber), kStartupFxInstance[i]);
+                if (kv.Value.FindAll(delegate (string s) { return s == line; }).Count != kv.Value.Count) continue;
+                List<string> h;
+                if (had.TryGetValue(kv.Key, out h) && h.Contains(line)) continue;
+                foreach (string s in kv.Value) nowN.Remove(s);
+                r.Add(kv.Key + "/" + cls + "x" + kv.Value.Count);
+            }
+            return r;
+        }
+        static Dictionary<string, List<string>> FxByOwner(List<string> lines)
+        {
+            Dictionary<string, List<string>> d = new Dictionary<string, List<string>>();
+            foreach (string s in lines)
+            {
+                if (!s.StartsWith("FX") || s.Length < 19 || s[18] != '.') continue;
+                string o = s.Substring(2, 16);
+                List<string> l;
+                if (!d.TryGetValue(o, out l)) d[o] = l = new List<string>();
+                l.Add(s);
+            }
+            return d;
+        }
+
+        // docs/370 §114 item 1: one census line that differs after a re-cloud page-in as a clouded-objdiff.ts row (the in line is cut
+        // at the log line cap, so its missing / extra lists never showed). An effect line keeps its owner and effect instance as key;
+        // ownerClass = the owner's class now ("-" when it has none), so a missing effect names the object that did not remake it.
+        public static string DiffRow(ulong lot, string kind, string line, string ownerClass)
+        {
+            string head = "cloudedborn: objdiff lot=0x" + lot.ToString("X16") + " kind=" + kind + " ";
+            int c = line.IndexOf(':');
+            string cls = c < 0 ? line : line.Substring(c + 1);
+            cls = cls == "<no script>" ? "<no_script>" : cls.Replace(' ', '_');
+            if (line.StartsWith("FX") && c > 19 && line[18] == '.')
+                return head + "class=" + cls + " key=fx:" + line.Substring(19, c - 19) + " id=- pos=- owner=" + line.Substring(2, 16) + "/" + (ownerClass ?? "-");
+            return head + "class=" + cls + " key=- id=" + (c < 0 ? "-" : line.Substring(0, c)) + " pos=- owner=-";
+        }
+
+        // docs/370 §98: what the re-cloud does with a native-only effect. Owned on the lot: its owner disposes and remakes it.
+        // No owner: nobody remakes it and EA's writer never pages it, so it drops with the lot (out of the census on both sides).
+        // Owned off the lot: dropping it would strip a live owner's effect until that owner restarts, so the lot is refused.
+        public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
+        public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
+
+        // docs/370 §112: an object on the lot after the drop that was not in the paged vector was made by the drop itself (EA's
+        // teardown of a dropped object). Only a native-only effect with no slot parent goes, through EA's own effect pair: it is
+        // not in the census, nobody remakes it and the writer never pages it. Anything else stays and the drop FAILs as before.
+        public static bool DropBornGoes(bool inVector, bool hasProxy, bool isEffect, bool parentValid)
+        { return !inVector && !hasProxy && isEffect && !parentValid; }
 
         // the class part of a census line (a reload check that does not depend on ids)
         public static string ClassOf(string line) { int i = line.IndexOf(':'); return i < 0 ? line : line.Substring(i + 1); }
@@ -132,6 +251,50 @@ namespace Ts3Fixes
         // flags < 0 = no row (paged in already)
         public const int kClPaged = 0x00800000;   // = CloudedCore.kFlagPaged (this core compiles alone in its selftest)
         public static bool SavePageIn(int pagedState) { return pagedState >= 0 && (pagedState & kClPaged) != 0; }
+
+        // docs/370 §86: a lot whose save page-in was refused (objects beside the page: native keeps the row paged in the save) reloads
+        // as its page plus the objects saved beside it. Its census at the save = the page's census at the re-cloud plus each vector
+        // object script does not list (native-only: it stays beside the layer at the reload and counts there); a listed one is a kept
+        // spawn, an arch twin, a pond or an ensure object, which the reload check leaves out or the page already holds
+        // (c1205c8 0x6C11001AFEEEF710: the live 2 objects alone were the baseline, reload-in 154/2)
+        public static List<string> PagedSaveCensus(List<string> page, List<string> beside, ICollection<ulong> listed)
+        {
+            List<string> r = new List<string>(page);
+            foreach (string s in beside)
+            {
+                ulong id;
+                if (ulong.TryParse(IdOf(s), System.Globalization.NumberStyles.HexNumber, null, out id) && listed.Contains(id)) continue;
+                r.Add(s);
+            }
+            r.Sort(string.CompareOrdinal);
+            return r;
+        }
+
+        // docs/370 §88: the reload-in census of a §86 row. A native-only object that sat beside the layer at the reload's page-in
+        // (hidden, §22) and whose id neither the page nor the save held arrived with the load (EA's, §33: the page-in check already
+        // leaves hidden objects out): left out like a kept spawn, at most hidden of them. A page or saved id and every script object
+        // always count, so a lost page object, a script twin or a native-only object past the hidden count still differs (c13 0x6C11001AFEEEF710: hidden=2, saved 1 beside, reload-in 155/154 extra <no script>).
+        // rerun1: a native-only object saved beside the page comes back under a new id, so each saved native-only id not seen now is
+        // matched by one new-id native-only object first; only the surplus is left out.
+        public static List<string> ReloadNow(List<string> now, List<string> saved, int hidden)
+        {
+            Dictionary<string, bool> had = new Dictionary<string, bool>(), seen = new Dictionary<string, bool>();
+            foreach (string s in saved) had[IdOf(s)] = true;
+            foreach (string s in now) seen[IdOf(s)] = true;
+            int renamed = 0;
+            foreach (string s in saved) if (ClassOf(s) == "<no script>" && !seen.ContainsKey(IdOf(s))) renamed++;
+            List<string> r = new List<string>();
+            foreach (string s in now)
+            {
+                if (ClassOf(s) == "<no script>" && !had.ContainsKey(IdOf(s)))
+                {
+                    if (renamed > 0) renamed--;
+                    else if (hidden > 0) { hidden--; continue; }
+                }
+                r.Add(s);
+            }
+            return r;
+        }
 
         // which lot the harness op "recloud" without an id takes: changed lots first (an NPC or the harness changed them since the
         // born page-in), then lots with a born baseline (their same=1 path), then the rest; lower = earlier
@@ -202,7 +365,92 @@ namespace Ts3Fixes
 
         // R5 (docs/370 §66): a queued re-cloud runs only unpaused and never during a save, including our pre-save page-in (EA sets
         // SaveGameInProgress inside OptionsModel.SaveGame, after the hook; the page-in yields to the clouded task).
+        // docs/370 §114: the re-cloud drop runs in slices across sim steps. 10 ms of drop work per step: one EA Destroy averages ~2.7 ms on
+        // a big lot (SV Central Park 726 objects in ~1.95 s), so a slice is ~3-4 objects and the step stays inside one 60 fps frame
+        // (16.7 ms) with room for one slow Destroy past the check; a lower budget only adds steps. The check runs before each object.
+        public const long kSliceBudgetUs = 10000;
+        public static bool SliceMore(long usedUs, long budgetUs) { return usedUs < budgetUs; }
+        // docs/370 §114: a lot whose sliced drop was flushed pages in no sooner than kFlushSettleUs later. In the flush's own call native
+        // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
+        public const long kFlushSettleUs = 1000000;
+        public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
+
+        // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
+        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, string flushed)
+        {
+            System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
+            return "recloud: sliced lot=0x" + lot.ToString("X16") + " ticks=" + ticks + " total-ms=" + totalMs.ToString("F1", ci) + " busy-ms=" + busyMs.ToString("F1", ci)
+                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
+        }
+
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }
+
+        // rc1k root cause (docs/370 §78): EA's PersistWriter.AddObject returns the 0-based slot of the new record (the reader's
+        // table index), but mVisited holds 1-based indexes (ReferenceHashtable.TryAdd = ++count; an ObjectRef writes it and the
+        // reader takes table[ref - 1], 0 = null). Seeding mVisited with AddObject's value made every reference to an outside object
+        // name the record before its token: the previous token's object (a wrong PlantDefinition, Sim, object, ...), a type that
+        // does not fit (field left null, e.g. Plant.PlantDef) or null for the first token.
+        public static int VisitedIndex(int addObjectSlot) { return addObjectSlot + 1; }
+
+        // re-cloud retry while Sims or urn ghosts leave a lot (docs/370 §78.3): the whole op reruns at most once per gap instead of
+        // every frame; the gap grows with the wait (1/8 of it, 100 ms .. 1 s), the decision stays the op's own (exact).
+        public const long kRetryGapMinUs = 100000L, kRetryGapMaxUs = 1000000L;
+
+        // docs/376 §11.9 (sim-blocked unload): one Sim whose route ends on, crosses (reach: its route state names the lot, or it
+        // could not be read) or passes near (near only) a lot being re-clouded. A household, selected or unknown-scope Sim refuses
+        // the lot (never cloud under it). A non-household Sim never blocks: EA's own cancel first, then the op retries; past the
+        // 2 s seen-NPC ceiling a Sim still routing to the lot gets EA's fade (never a teleport, never a pop); a Sim only routing
+        // near it after its cancel no longer holds the lot (its new route plans against the world as it is).
+        public const int kRtRefuse = 0, kRtCancel = 1, kRtWait = 2, kRtFade = 3, kRtClear = 4;
+        public const long kRtCeilingUs = 2000000L;
+        public static int RouteStep(bool household, bool reach, bool cancelled, long sinceCancelUs)
+        {
+            if (household) return kRtRefuse;
+            if (!cancelled) return kRtCancel;
+            if (sinceCancelUs < kRtCeilingUs) return kRtWait;
+            return reach ? kRtFade : kRtClear;
+        }
+        public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
+
+        // docs/376 §11.10: an object in the native lot vector with no script proxy. A pre-init proxy = script init still pending
+        // (its script state is not readable yet): refused, the lot stays. No proxy at all = native-only: no script alarm, listener
+        // or reference can hold it (a script reference holds the proxy's target), EA's per-lot writer 0xC6F520 writes it from the
+        // lot vector like every record (docs/370 §53.1 W1, W4: script index -1 with no proxy) and EA's own ScriptObject.Destroy
+        // pair removes it by id (docs/361 §5): paged with the lot, census line "<no script>" checked at the page-in.
+        public const int kPxScript = 0, kPxInitPending = 1, kPxNativeOnly = 2;
+        public static int ProxyKind(bool proxy, bool preInit)
+        {
+            if (proxy) return kPxScript;
+            return preInit ? kPxInitPending : kPxNativeOnly;
+        }
+
+        // harness "recloud:<A>,<B>,..." (docs/376 §11.10): the next candidate is tried after ANY refusal of this one (each logged);
+        // a retry in flight (the op reruns), an out, or a FAIL is the op's answer
+        public static bool NextCandidate(string answer)
+        {
+            if (answer == null || answer.Contains(" in flight")) return false;
+            return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");
+        }
+
+        // harness candidate list "<A>,<B>,...[,*]": hex lot ids (0x optional); a trailing "*" (id 0 in the list) = after every listed
+        // lot was refused, the first lot RecloudDecide accepts in RcPick's rank order, so a world whose listed lots all sit near a
+        // household Sim never leaves the repro hollow. "*" anywhere but last, an empty, zero or bad id = null (bad list)
+        public static List<ulong> ParseCandidates(string s)
+        {
+            if (s == null) return null;
+            string[] ps = s.Split(',');
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < ps.Length; i++)
+            {
+                string p = ps[i].Trim();
+                if (p == "*") { if (i != ps.Length - 1) return null; ids.Add(0); continue; }
+                if (p.StartsWith("0x") || p.StartsWith("0X")) p = p.Substring(2);
+                ulong id;
+                if (!ulong.TryParse(p, System.Globalization.NumberStyles.HexNumber, null, out id) || id == 0) return null;
+                ids.Add(id);
+            }
+            return ids;
+        }
 
         // R2 (docs/370 §66): the static-field scan behind RcBuildStatics, once per set of loaded assemblies (types never change
         // inside a session). Values are still read at every re-cloud: tuning objects are set lazily.

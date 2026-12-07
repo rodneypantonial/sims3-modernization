@@ -129,12 +129,12 @@ namespace Ts3Fixes
                 int k; got.TryGetValue(r.Unit, out k);
                 if (!CloudedHouseboatsCore.Whole(sHbMembers[r.Unit], k)) continue;
                 ulong id = r.Lot.LotId;
-                if (CloudedNative.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags) > 0)
+                if (CloudedIc.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags) > 0)
                 {
-                    CloudedNative.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit));
+                    CloudedIc.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit));
                     CiMark(id, r.St.Ids);   // docs/370 sec. 65
                     added++;
-                    sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv;
+                    sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv; sCbMarkOut[id] = r.St.Outside; sCbMarkNoScript[id] = r.St.NoScript;
                     HbLog("cloudedhouseboats: marked unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " objects=" + r.St.Count + " classes " + CloudedCore.ClassList(r.St.Classes));
                 }
             }
@@ -143,7 +143,7 @@ namespace Ts3Fixes
             return added;
         }
 
-        static int HbUnitBorn(ulong id) { return CloudedHouseboatsCore.UnitOf(CloudedNative.Expect(Lo(id), Hi(id), 5)); }
+        static int HbUnitBorn(ulong id) { return CloudedHouseboatsCore.UnitOf(CloudedIc.Expect(Lo(id), Hi(id), 5)); }
 
         // live scan of a born unit member: household on a houseboat pages every unit in; else the unit's houseboat-lot lift
         static int HbLive(Lot lot, CloudedCore.LotFacts f, bool vacant, int r)
@@ -156,7 +156,7 @@ namespace Ts3Fixes
         static bool HbPageUnit(ulong id, int unit, string why)
         {
             List<ulong> ids = new List<ulong>();
-            for (int i = 0; i < CloudedNative.Count(); i++) { ulong x = CloudedNative.Id(i); if (HbUnitBorn(x) == unit) ids.Add(x); }
+            for (int i = 0; i < CloudedIc.Count(); i++) { ulong x = CloudedIc.Id(i); if (HbUnitBorn(x) == unit) ids.Add(x); }
             if (ids.IndexOf(id) < 0) ids.Add(id);
             bool[] port = new bool[ids.Count];
             for (int i = 0; i < ids.Count; i++) { Lot l = LotManager.GetLot(ids[i]); port[i] = l != null && l.IsPortLot(); }
@@ -178,7 +178,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots)
             {
                 if (l == null || l.IsWorldLot) continue;
-                int u = CloudedHouseboatsCore.UnitOf(CloudedNative.ListRow(Lo(l.LotId), Hi(l.LotId), 5));
+                int u = CloudedHouseboatsCore.UnitOf(CloudedIc.ListRow(Lo(l.LotId), Hi(l.LotId), 5));
                 if (u == 0) continue;
                 int k; listed.TryGetValue(u, out k); listed[u] = k + 1;
                 if (CbIndex(l.LotId) >= 0) { born.TryGetValue(u, out k); born[u] = k + 1; anyBorn[u] = l.LotId; }

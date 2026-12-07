@@ -202,7 +202,7 @@ static void TestClouded() {
     *(DWORD*)(lot + 0x48) = 8, assert(ClWhy(W, L, S, &id, s2) == 6), *(DWORD*)(lot + 0x48) = 0x4F3A21;
     *(DWORD*)lot = CL_LOT_VT + 4, assert(ClWhy(W, L, S, &id, s2) == 2), *(DWORD*)lot = CL_LOT_VT;
     *(DWORD*)(lot + 0x408) = 0, assert(ClWhy(W, L, S, &id, s2) == 10);  // residential, row not flagged vacant
-    *(DWORD*)(lot + 0x48) = 0x51, assert(ClWhy(W, L, S, &id, s2) == 0 && id == 0x51);  // residential, row flagged vacant: skipped
+    *(DWORD*)(lot + 0x48) = 0x51, assert(ClWhy(W, L, S, &id, s2) == 0 && id == 0x51);  // residential, row flagged 2 (vacant, or NPC home under unloaddesim): skipped
     *(DWORD*)(lot + 0x408) = 2, assert(ClWhy(W, L, S, &id, s2) == 10), *(DWORD*)(lot + 0x408) = 1, *(DWORD*)(lot + 0x48) = 0x4F3A21;
     wcscpy_s(g_clSrc, L"C:\\W\\Other.world"), g_clSetN = 1, g_clSet[0].id = 1;
     assert(ClWhy(W, L, S, &id, s2) == 8);  // one world file per set
@@ -224,6 +224,14 @@ static void TestClouded() {
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
     assert(g_clSetN == 2 && (g_clSet[0].flags & CL_FOREIGN));
+    {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
+        const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
+        g_clSet[1].flags |= CL_PAGED, g_clSet[1].ext = 0;
+        assert(ClPagedExtImpl(g_clSet[1].id, 0x3) == 2 && g_clSet[1].ext == 0x3);
+        assert(ClPagedExtImpl(g_clSet[0].id, 0x3) == -2 && g_clSet[0].ext == keep0.ext);  // born row: refused
+        assert(ClPagedExtImpl(0x7777, 1) == -1);
+        g_clSet[0] = keep0, g_clSet[1] = keep1;
+    }
     {  // re-cloud page rows (docs/370 §75): generation survives the manifest round trip, old 5-column rows read gen 0
         ClLot pr[2] = {};
         pr[0].id = 0x0908001D21C2C960ull, pr[0].count = 54, pr[0].flags = CL_PAGED | CL_FOREIGN, pr[0].gen = 3;
