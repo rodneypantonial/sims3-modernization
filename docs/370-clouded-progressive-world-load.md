@@ -5917,3 +5917,26 @@ census had no line for the live twinkle, so `RcRestoreFx` touched nothing and is
   `pre` h != `out` h -> `PersistPostLoad` ran before `OnStartup`; `finish` fx id not equal to any logged handle and `empty=0` ->
   case (a) (OnStartup's V2, field overwritten). Then the exact fix (re-bind the field to the live slotted effect of its name, or
   dispose the orphan), selftest case. Household lots are never re-clouded; nothing here changes behaviour.
+
+## 143. r1c smoke bp-bornscript-save FAIL: inherited BP checks, a visiting Sim's inventory in the page-in count (2026-12-08, built, not run)
+
+Chain clouded-1207r1c stopped at its smoke (FAIL in 9 min). The save-drain checks of the job passed; the four failures are the
+Bridgeport checklist the queue copied, and they are not a round-3 regression [verified, logs]: the r1 run of the same queue
+(pre-round-3 build) and c1205d3 `clouded-bp-rerun4-1206` logged the same `differs lot=` x12, `cloudedhooks: disagree` x24/25,
+0 `arch-twins .. wbd=` and 0 `apartment-replay lot=0xF5900033BA9E8B40`.
+- `differs lot=` x12: all venue-arrival page-ins at world load (pre-start, §92), `objects=N+1/N`, census, worth, class and level diff
+  equal, objdiff none; native `pagein-native rc=-21 objects=N+1 vanilla=N`. The extra entry is in the native vector but in no class:
+  a Sim-held object (§84: a visiting Sim's inventory, e.g. its phone, stays in the lot vector and out of the census), which the mark
+  (no Sim on the lot) never counted [inferred from CbState and §84 c1205c5 PhoneSmart]. Fix: when the count differs and the count
+  without the in-vector Sim-held objects equals the mark, those leave the count (`cloudedborn: simheld-out lot= objects= simheld=N
+  <classes>`); `differs` lines now carry `simheld=<all>/<in vector>`. Census, worth and the round trip are unchanged.
+- `arch-twins .. wbd=`: the line logs only on `pairing path=position`; every lot pairs `path=defer` since c1205d2 (0 position
+  pairings in the 150 newest logs) [verified]. The require is dropped from every r1d queue.
+- `apartment-replay lot=0xF5900033BA9E8B40`: the lot pages in pre-start (venue arrival), which skips our replay and its apartment
+  step (§92: EA's own world start runs on it). `CbFinish` already calls EA's `UpdateVirtualResidentialSlots` on every page-in; it now
+  logs `cloudedborn: apartment-flag lot= flag= prestart=` for residential PublicRoomMarker lots (first 40). The queues accept either
+  line. EA's formula (`Lot.cs:5301`: residential + PublicRoomMarker + an NPC door or an elevator; `Door.mIsNPCDoor` is world-builder
+  data) decides the flag, as vanilla.
+- `cloudedhooks: disagree`: listed, not forbidden (§40), as the tpgate rerun queue already does; dropped from every r1d queue.
+Set clouded-1207r1d (ts3fixes 4 arms, tuning = r1c key by key; asi/ini/agent = r1c bytes). Rerun check: 0 `differs lot=`, and
+`simheld-out` lines on the venue-arrival lots; a `differs` line with `simheld=x/0` means the extra entry is something else.
