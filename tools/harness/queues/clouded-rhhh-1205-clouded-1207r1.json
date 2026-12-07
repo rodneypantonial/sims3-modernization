@@ -1,7 +1,7 @@
 {
   "note": "docs/370 sec. 56 household job / school lots clouded between commutes (kCloudedRabbitHoleHousehold on rh-live, branch gaps/rh-household-1205). NOT ARMED: game 2 needs readers ok (73 of 73 guards built 12-05c; ProSports still old hold; census tools/selftest/rhhousehold/readers.tsv); until then rhhh fails at its mustMatch (fail closed = lots stay in). SV + BP, 2 + 2 sim-days.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -629,9 +629,9 @@
     {
       "id": "sv-clouded-rhhh",
       "note": "docs/370 sec. 56 household job lots clouded (sv)",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -724,9 +724,9 @@
     {
       "id": "bp-clouded-rhhh",
       "note": "docs/370 sec. 56 household job lots clouded (bp)",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

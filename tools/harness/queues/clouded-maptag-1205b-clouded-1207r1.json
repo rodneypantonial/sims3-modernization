@@ -1,7 +1,7 @@
 {
   "note": "docs/370 sec. 62.7 (kCloudedMapTags, design C second step): born tag height equal to vanilla (mark op 9), shell tags on clouded lots, City Hall at Reset from records. NOT ARMED, correctness only, SV + BP. Build ts3fixes.clouded-maptag-1205b + native.clouded-maptag-1205b (IC version 2). Steps of clouded-maptag-1205 plus maptagpos hard, maptagshells, maptagch, maptagch-in.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -692,9 +692,9 @@
     {
       "id": "sv-clouded-maptag-b",
       "note": "docs/370 sec. 62 map tags design C (Sunset Valley): served draw readers, outside Target read pages in, save while clouded; sec. 62.7 born tag height, shells, City Hall",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -793,9 +793,9 @@
     {
       "id": "bp-clouded-maptag-b",
       "note": "docs/370 sec. 62 map tags design C (Bridgeport): served draw readers, outside Target read pages in, save while clouded; sec. 62.7 born tag height, shells, City Hall",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

@@ -1,7 +1,7 @@
 {
   "note": "docs/370 §60.4 born cemeteries (branch gaps/born-urn-1205): kCloudedBornUrns. ts3fixes.clouded-bornurn-1205 (--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub,kCloudedStableIds,kCloudedBornUrns), native game-copy/ts3native.asi.clouded-gape2-1205 unchanged. MF (the only installed world with world-file urns: 5) + SV 0-urn control. Game 1 = mark game, reference hash of every dead Sim (relationships, family tree, alarms) and the per-lot urn map; game 2 born: equal at load, after a mid-fill save, after the reload, after cemetery page-in; no duplicate description; ghost the next night (soft). NOT ARMED, correctness only (no timing arm).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -294,9 +294,9 @@
     {
       "id": "mf-clouded-bornurn",
       "note": "MF: the 5 world-file urns stop pinning their lots at the mark, parked at the born load, back at page-in; hashes equal",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -360,9 +360,9 @@
     {
       "id": "sv-clouded-bornurn",
       "note": "SV 0-urn control: nothing stranded, hashes equal (empty), no regression",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

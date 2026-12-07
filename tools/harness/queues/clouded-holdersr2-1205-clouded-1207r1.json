@@ -1,7 +1,7 @@
 {
   "note": "clouded-holdersr2-1205: collect-all correctness queue for holder round 2 (docs/370 §63, docs/handoff/holders-r2-1205.md), Bin state apex, one job per world with these holders (BP Piano, OL TubeElevator/HoloGraphicPlantObject, AP HorseJump), integ switches + kCloudedFutureReplays, kCloudedHorseJump, kCloudedSpawners, kCloudedSpawnerCatchUp. Per-holder steps (CloudedHolderCheck: play piano, ride tube elevator, horse jump link after save-load, spawner state, weather stone via EA TrySpawnWeatherStone) and an Egypt vacation job (spawners without the keep). NOT ARMED. Read with: node tools/harness/clouded-digest.ts probe-out/queue --prefix clouded-holdersr2-1205",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1207r1b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -580,9 +580,9 @@
     {
       "id": "bp-clouded-holdersr2",
       "note": "holder round 2 (Piano (BP 14 lots, scan rule; game: residential pianos born, community pianos via the reader proxy)); integrated clouded build (docs/handoff/clouded-integ-1205.md), every clouded switch on except RecordSkip; collect-all, repro clouded-born-bp.",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -674,9 +674,9 @@
     {
       "id": "ol-clouded-holdersr2",
       "note": "holder round 2 (TubeElevator / HoloGraphicPlantObject replays (OL 19 lots)); integrated clouded build (docs/handoff/clouded-integ-1205.md), every clouded switch on except RecordSkip; collect-all, repro clouded-lever3c-ol.",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -768,9 +768,9 @@
     {
       "id": "ap-clouded-holdersr2",
       "note": "holder round 2 (HorseJump link (AP 4 lots)); integrated clouded build (docs/handoff/clouded-integ-1205.md), every clouded switch on except RecordSkip; collect-all, repro clouded-integ-ap.",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -861,9 +861,9 @@
     {
       "id": "egypt-clouded-holdersr2",
       "note": "holder round 2: vacation spawners born without the keep (kCloudedSpawners: EA pre-spawn at page-in, random-equal, Rodney 2026-12-05); two new games from BP, Egypt trip 1 marks, trip 2 is born; repro clouded-holders-egypt. BP-only lines (round trip, hold, manifest-read, kept spawns, twins, pairing) dropped: no save-load in this repro.",
-      "asi": "game-copy/ts3native.asi.clouded-1207r1",
-      "iniBase": "game-copy/ts3native.ini.clouded-1207r1",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1",
+      "asi": "game-copy/ts3native.asi.clouded-1207r1b",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r1b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1207r1b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
