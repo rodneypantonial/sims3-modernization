@@ -5876,3 +5876,43 @@ WorldBuilderData+WorldBuilderDataObject` (the lot's live data object, streamed a
 world-builder replay, `replay ... old-instance=1`) and `extra fx:0F5AC523 owner=JunkPileSmall` with `nulled JunkPile.mFullVFX`
 (`JunkPile.OnStartup` -> `UpdateVisualState` makes the effect unconditionally; the page's token then nulls the field). The job forbids
 `recloud in ... census=differs`, so its rerun still FAILs there until those two are fixed.
+
+## 145. Identity objdiff: the census diff names every differing object itself (2026-12-08, built, not run)
+
+Why §144 missed it: the page-in check counts the lot's native object vector, but `objdiff` compared class counts of the script lot query
+(`basis=classcount`), and both sides of that diff use the query. An entry only the native vector holds can never show there [verified in
+CbState / CbObjDiff: classes from `lot.GetObjects`, count from `CloudedIc.LotCount`]. The r1e `cloudedborn: extra` one-off is removed.
+
+Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; CloudedFingerprint.cs + `CloudedCore.FpRec` / `IdentityDiff`):
+- **Capture.** At the mark (after the lot's row is written) and at the page-in check: one fingerprint per object from BOTH sources, the native
+  lot vector and the script lot query, as the check counts them (no Sims, no PlumbBob, no kept spawns, no random fruit, no effect type §104 R1).
+  Fields: object id, product key, runtime catalog name (`GameObject.CatalogName`), script class, spawner kind (ObjectSpawner = spawner, a
+  spawner's set member = spawned, a §105 one-shot class = oneshot), inventory owner type + id + kind (Sim / object), parent type + id + slot
+  (`Slots.GetParentSlot`) + the parent's product instance, current lot, level, tenth-unit position, destroyed / no script target / Sim-held,
+  and which source(s) list it.
+- **Memory only, bounded.** Never in a save. <= 1024 fingerprints per lot (more: the lot keeps the classcount diff) and <= 40000 held over all
+  marked lots (~100 B each, ~4 MB at the cap; the class/name strings are shared); a lot's set is freed at its page-in check, all sets at the next mark.
+- **Diff by identity.** Object id first, then a remade object by product key + parent key/slot + inventory owner key + lot + rounded position,
+  then the same without position (= moved). Native-only entries that do not match go to `nativeonly` (`-` only at the mark, `+` only now);
+  a matched object whose sources changed to or from native-only too (`both>native`). One line per differing page-in, <= 24 entries plus totals,
+  under the §96 cap of 20 lots per world (rest in `objdiff more-lots=`):
+  `cloudedborn: objdiff lot=0x.. via=pagein basis=identity total=N shown=N missing=N[..] extra=N[..] moved=N[..] nativeonly=N[..]`; each entry
+  `[side ]0xID Class key=T-G-I [name=..] src=native|script|native+script [spawn=..] [inv=sim|obj:Type:0xID] [parent=Type:0xID slot=0x..] lot=this|0x..|none Ln pos=x,y,z [destroyed] [no-target] [simheld] [was=..]`.
+  Sets equal but the check differs: `objdiff ... none identity-equal basis=identity` (the count formula, not an object). `basis=classcount` only
+  when identity cannot be read (switch off, lot over the cap, mark of another session, a throw).
+- **Price, logged.** `cloudedborn: fp lot=0x.. at=pagein objects=N us=N mark-objects=N mark-us=N` once per page-in lot; `cloudedborn: fp mark
+  lots= objects= us= over= held=` once per mark pass.
+- **Never in timing.** On in the r1f correctness queues (settings read-back `^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)`),
+  off in the -pc arm and M0. `tools/harness/preflight.ts` FAILs a queue that measures ms (profile timing job, pagein-cost / m0 / timing
+  queue name, a `-pc` ts3fixes pin, or `measuresMs: true`) whose ts3fixes pin has it on.
+- **Offline names.** `tools/product-names.ts` reads the game packages (OBJD `CatalogObjects/Name:<key>` big-endian UTF-16, OBJK script class;
+  [verified 2026-12-08: 1251 of 1296 OBJD in FullBuild0, the other 45 empty]; cache `game-copy/analysis/product-names.json`).
+  `clouded-objdiff.ts` parses the line (`IDENT`, `parseIdentity`, `explain`); `triage-diff.ts` adds an `objdiff (identity)` block to every
+  failed row, e.g. `extra: PhoneCell (Phone) in Sim 0x..'s inventory at lot 0x.. [script] id 0x..`. Catalog category (buy flags) is not
+  read: its OBJD offset is not verified.
+- Not covered: re-cloud page-outs (their census diff is §114 `RcDiffRows`), houseboat-unit rows marked after the loop (HbDefer), and a save
+  reload (`via=save` keeps `basis=id`).
+
+Set clouded-1207r1f = r1e + this (ts3fixes 4 arms; main / -rhqoff / -desimfar with `kCloudedBornIdentity=True`, -pc as r1e; asi/ini/agent = r1e
+bytes, the native vector is read through the existing `CloudedIc` export). The 20 r1e queues are copied to r1f (differs forbid kept);
+chain `probe-out/queue/chain-clouded-1207r1f.sh` (not started) replaces the waiting r1e script.

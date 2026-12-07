@@ -368,7 +368,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear();
+            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -487,6 +487,7 @@ namespace Ts3Fixes
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; CiMark(lot.LotId, st.Ids);
+                        FpMark(lot, lot.LotId, markSp);   // docs/370 §145 (kCloudedBornIdentity; nothing when off)
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
                     }
@@ -509,6 +510,7 @@ namespace Ts3Fixes
             ShortcutLog(ml);
             foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
             CbDiag("cloudedborn: npc-homes world " + GameUtils.GetCurrentWorld() + " marked " + sCbSumNpcHomes + " unloaddesim " + UdOn());   // NPC home rows (CloudedCore.VacantRow)
+            FpMarkSum();   // docs/370 §145: the identity capture price of the mark pass
             sCbMarkedWorld = GameUtils.GetCurrentWorld().ToString();
         }
 
@@ -1207,38 +1209,6 @@ namespace Ts3Fixes
             if (n > 0) CbDiag("cloudedborn: oow lot=0x" + id.ToString("X16") + " n=" + n + " [" + string.Join("; ", parts.ToArray()) + "]");
         }
 
-        // docs/370 §144 (diag only): r1d bp 12 venue-arrival page-ins objects=N+1/N with classes, census and simheld equal: the native
-        // count holds a proxied vector entry the lot query does not list. Names each one (id, type, lot, inventory, parent, owner); 8 per lot.
-        static void CbExtraDiag(Lot lot, ulong id, CbLotState st)
-        {
-            if (lot == null) return;
-            Dictionary<ulong, bool> listed = new Dictionary<ulong, bool>();
-            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) listed[g.ObjectId.Value] = true;
-            int n = 0;
-            List<string> parts = new List<string>();
-            for (int i = 0; i < st.NatIds.Count; i++)
-            {
-                if (!st.NatPx[i] || listed.ContainsKey(st.NatIds[i])) continue;
-                ObjectGuid o = new ObjectGuid(st.NatIds[i]);
-                if (GameObject.GetObject<Sim>(o) != null) continue;   // subtracted as vecSims
-                n++;
-                if (parts.Count >= 8) continue;
-                IScriptProxy px = Simulator.GetProxy(o);
-                object t = px != null ? px.Target : null;
-                GameObject g = t as GameObject;
-                string s = "0x" + st.NatIds[i].ToString("X16") + " " + (t == null ? "<no target>" : t.GetType().FullName) + " key=" + st.NatKeys[i];
-                if (g != null)
-                {
-                    Inventory inv = g.ItemComp != null ? g.ItemComp.InventoryParent : null;
-                    s += " lot=" + (g.LotCurrent == null ? "none" : g.LotCurrent == lot ? "this" : "0x" + g.LotCurrent.LotId.ToString("X16")) + " inv=" + (g.InInventory ? 1 : 0)
-                        + " owner=" + (inv == null || inv.Owner == null ? "none" : inv.Owner.GetType().Name) + " parent=" + (g.Parent == null ? "none" : g.Parent.GetType().Name)
-                        + " level=" + g.Level + " destroyed=" + (g.HasBeenDestroyed ? 1 : 0);
-                }
-                parts.Add(s);
-            }
-            CbDiag("cloudedborn: extra lot=0x" + id.ToString("X16") + " n=" + n + " native=" + st.Native + " fx=" + st.Fx + " sims=" + st.Sims + " listed=" + listed.Count + " [" + string.Join("; ", parts.ToArray()) + "]");
-        }
-
         static void CbFinish(CbCheck k, Lot lot)
         {
             ulong id = k.Id;
@@ -1262,6 +1232,7 @@ namespace Ts3Fixes
             if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census; no catch-up on this path
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             CbLotState st = CbStateMk(lot, id, null, "pagein");   // §104 R1 + R2, as the mark
+            List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             int twins = CbSettleKept(lot, id, st.Classes);
             int count = st.Count;
@@ -1289,9 +1260,14 @@ namespace Ts3Fixes
                 CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + (rcRow ? " rcrow" : "") + " objects=" + count + "/" + k.N + " outside=" + st.Outside + "/" + markOut + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
                     + " worth " + worth + "/" + k.W + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " random=" + st.Rand + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes));
                 CbOowDiag(lot, id);
-                try { CbExtraDiag(lot, id, st); }
-                catch (Exception x) { DiagLine("cloudedborn: extra lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-                if (mark != null)
+                // §145: identity diff of both sources (names every entry); classcount only when identity cannot be read
+                string idl = null;
+                bool capped = fpNow != null && sCbOdLogged[1] >= kCbOdLots;   // the §96 lot cap: counted in more-lots
+                if (capped) sCbOdMore[1]++;
+                else if (fpNow != null) { sCbOdLogged[1]++; try { idl = CloudedCore.IdentityDiff(id, "pagein", fpMark, fpNow, 24); } catch (Exception x) { DiagLine("cloudedborn: objdiff lot=0x" + id.ToString("X16") + " identity threw " + x.GetType().Name); } }
+                if (capped) { }
+                else if (idl != null) CbDiag(idl.Length > 0 ? idl : "cloudedborn: objdiff lot=0x" + id.ToString("X16") + " via=pagein none identity-equal basis=identity");
+                else if (mark != null)
                 {
                     List<CloudedCore.ObjRec> ma = new List<CloudedCore.ObjRec>();
                     foreach (string mc in mark) { CloudedCore.ObjRec mr = new CloudedCore.ObjRec(); mr.Class = mc; ma.Add(mr); }

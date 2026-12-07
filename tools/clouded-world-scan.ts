@@ -50,7 +50,7 @@ const T_OBJK = 0x02dc343f, T_OBJD = 0x319e4f1d;
 
 // ---- DBPF --------------------------------------------------------------------------------------------------------
 // index of a package without reading its body (game packages are 0.1-1.8 GB)
-function packageIndex(path: string): { fd: number; e: Entry[] } {
+export function packageIndex(path: string): { fd: number; e: Entry[] } {
   const fd = openSync(path, 'r'), h = Buffer.alloc(96);
   readSync(fd, h, 0, 96, 0);
   const off = h.readUInt32LE(64), size = h.readUInt32LE(44), ib = Buffer.alloc(size);
@@ -59,7 +59,7 @@ function packageIndex(path: string): { fd: number; e: Entry[] } {
   fake.writeUInt32LE(96, 64);
   return { fd, e: readIndex(fake) };
 }
-const unpack = (raw: Buffer, e: Entry) => e.compressed === 0xffff ? refpack(raw) : raw;
+export const unpack = (raw: Buffer, e: Entry) => e.compressed === 0xffff ? refpack(raw) : raw;
 
 export function scriptClassOf(objk: Buffer): string | null {
   const m = /scriptClass[\s\S]{1,8}?(Sims3\.[A-Za-z0-9_.+]+)/.exec(objk.toString('latin1'));
