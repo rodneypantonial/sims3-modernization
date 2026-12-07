@@ -203873,7 +203873,7 @@
             "rhhhreaders"
           ]
         },
-        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]d* parked d+ throws 0",
+        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]\\d* parked \\d+ throws 0",
         "note": "after the quit: no reader throws"
       },
       {
@@ -203905,7 +203905,7 @@
             "rhhh"
           ]
         },
-        "mustMatch": "cloudedborn: rhhh parked d+ rhout [1-9]d* readers ok ",
+        "mustMatch": "cloudedborn: rhhh parked \\d+ rhout [1-9]\\d* readers ok ",
         "note": "guards and readers still ok after the car menu"
       },
       {
@@ -203963,7 +203963,7 @@
             "rhhhreaders"
           ]
         },
-        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]d* parked d+ throws 0",
+        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]\\d* parked \\d+ throws 0",
         "note": "readers after the extra steps and a sim-day"
       },
       {
@@ -203974,7 +203974,7 @@
             "commute"
           ]
         },
-        "mustMatch": "cloudedborn: commute control d+ late d+ born [1-9]d* late d+ waited 0 ok",
+        "mustMatch": "cloudedborn: commute control \\d+ late \\d+ born [1-9]\\d* late \\d+ waited 0 ok",
         "optional": true,
         "note": "the new steps change commutes (a quit Sim has none): soft"
       }
@@ -204009,7 +204009,8 @@
           "cloudedborn: rhhhreaders sims 2 parked 0 throws 0"
         ],
         "noMatch": [
-          "cloudedborn: rhhhreaders sims 2 parked 0 throws 1"
+          "cloudedborn: rhhhreaders sims 2 parked 0 throws 1",
+          "cloudedborn: rhhhreaders sims 0 parked 0 throws 0"
         ]
       },
       "cloudedborn: commute control \\d+ late \\d+ born [1-9]\\d* late \\d+ waited 0 ok": {
@@ -204017,8 +204018,7 @@
           "cloudedborn: commute control 4 late 0 born 4 late 0 waited 0 ok"
         ],
         "noMatch": [
-          "cloudedborn: commute control 4 late 0 born 4 late 1 waited 0 MORE-LATE",
-          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 1 ok"
+          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 2 ok"
         ]
       },
       "^recloud: begun recloud$": {
@@ -204047,16 +204047,7 @@
           "cloudedborn: hold left 3"
         ]
       },
-      "cloudedborn: rhhhreaders sims [1-9]d* parked d+ throws 0": {
-        "match": [
-          "cloudedborn: rhhhreaders sims 2 parked 0 throws 0"
-        ],
-        "noMatch": [
-          "cloudedborn: rhhhreaders sims 2 parked 0 throws 1",
-          "cloudedborn: rhhhreaders sims 0 parked 0 throws 0"
-        ]
-      },
-      "cloudedborn: rhhh parked d+ rhout [1-9]d* readers ok ": {
+      "cloudedborn: rhhh parked \\d+ rhout [1-9]\\d* readers ok ": {
         "match": [
           "cloudedborn: rhhh parked 0 rhout 11 readers ok guards 3 demand 0 on True",
           "cloudedborn: rhhh parked 2 rhout 11 readers ok guards 3 demand 0 on True"
@@ -204072,14 +204063,6 @@
         ],
         "noMatch": [
           "cloudedborn: prosports join ok=False bound=False"
-        ]
-      },
-      "cloudedborn: commute control d+ late d+ born [1-9]d* late d+ waited 0 ok": {
-        "match": [
-          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 0 ok"
-        ],
-        "noMatch": [
-          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 2 ok"
         ]
       }
     }
@@ -204431,7 +204414,7 @@
             "rhhhreaders"
           ]
         },
-        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]d* parked d+ throws 0",
+        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]\\d* parked \\d+ throws 0",
         "note": "every household worker still has its job and its readers answer"
       },
       {
@@ -204454,7 +204437,7 @@
             "rhhhreaders"
           ]
         },
-        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]d* parked d+ throws 0",
+        "mustMatch": "cloudedborn: rhhhreaders sims [1-9]\\d* parked \\d+ throws 0",
         "note": "after a sim-day on the reloaded save"
       }
     ],
@@ -204483,23 +204466,6 @@
           "cloudedborn: rhhhreaders sims 2 parked 1 throws 3"
         ]
       },
-      "cloudedborn: rhhhreaders sims [1-9]\\d* parked \\d+ throws 0": {
-        "match": [
-          "cloudedborn: rhhhreaders sims 2 parked 0 throws 0"
-        ],
-        "noMatch": [
-          "cloudedborn: rhhhreaders sims 2 parked 0 throws 1"
-        ]
-      },
-      "cloudedborn: commute control \\d+ late \\d+ born [1-9]\\d* late \\d+ waited 0 ok": {
-        "match": [
-          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 0 ok"
-        ],
-        "noMatch": [
-          "cloudedborn: commute control 4 late 0 born 4 late 1 waited 0 MORE-LATE",
-          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 1 ok"
-        ]
-      },
       "^recloud: begun recloud$": {
         "match": [
           "recloud: begun recloud"
@@ -204507,15 +204473,6 @@
         "noMatch": [
           "recloud: REFUSED busy with recloud",
           "recloud: begun recloud:0x6C1100337D1DB570"
-        ]
-      },
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
-          "recloud: REFUSED no lot RecloudDecide accepts"
-        ],
-        "noMatch": [
-          "recloud: running recloud"
         ]
       },
       "cloudedborn: status left [0-9]+ marks ": {
@@ -204526,39 +204483,13 @@
           "cloudedborn: hold left 3"
         ]
       },
-      "cloudedborn: rhhhreaders sims [1-9]d* parked d+ throws 0": {
+      "cloudedborn: rhhhreaders sims [1-9]\\d* parked \\d+ throws 0": {
         "match": [
           "cloudedborn: rhhhreaders sims 2 parked 0 throws 0"
         ],
         "noMatch": [
           "cloudedborn: rhhhreaders sims 2 parked 0 throws 1",
           "cloudedborn: rhhhreaders sims 0 parked 0 throws 0"
-        ]
-      },
-      "cloudedborn: rhhh parked d+ rhout [1-9]d* readers ok ": {
-        "match": [
-          "cloudedborn: rhhh parked 0 rhout 11 readers ok guards 3 demand 0 on True",
-          "cloudedborn: rhhh parked 2 rhout 11 readers ok guards 3 demand 0 on True"
-        ],
-        "noMatch": [
-          "cloudedborn: rhhh parked 2 rhout 11 readers FAIL x guards 0 demand 0 on True",
-          "cloudedborn: rhhh parked 2 rhout 0 readers ok guards 0 demand 0 on True"
-        ]
-      },
-      "cloudedborn: prosports join ok=True bound=True": {
-        "match": [
-          "cloudedborn: prosports join ok=True bound=True"
-        ],
-        "noMatch": [
-          "cloudedborn: prosports join ok=False bound=False"
-        ]
-      },
-      "cloudedborn: commute control d+ late d+ born [1-9]d* late d+ waited 0 ok": {
-        "match": [
-          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 0 ok"
-        ],
-        "noMatch": [
-          "cloudedborn: commute control 4 late 0 born 4 late 0 waited 2 ok"
         ]
       }
     }
