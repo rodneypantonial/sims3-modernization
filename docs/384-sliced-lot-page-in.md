@@ -148,6 +148,13 @@ Order is earliest deadline first: household, then camera / active lot, then the 
   lo `0x20100 + bit`; no answer = 30. New joins go earliest ETA first (`(d - kCldFarM) / 2 m/s` plus the Sim's own travel for a route
   end). No new joins while the memory gate (op 7 `0x20000`) says tight; requested members finish.
 - **Gating:** no work while `SimFrozenOrNotLive`, CAS, Buy/Build, Edit Town or a save; queued requests wait (counter 6044 per gated second).
+  **Changed 12-07 (Rodney: load during a pause, show at unpause; docs/384 §13.2 on `feature/sliced-pagein-1207`):** a player pause
+  (`PlPlayerPaused`: speed Pause, `Gameflow.GameSpeedLocked` false, live, not travelling or shutting down) is not gated: the ring
+  keeps judging and requesting. Every pause that is not the player's holds the speed lock (Build / Buy, CAS, pausing dialogs, save
+  menu; verified, decompiled `LockGameSpeed` callers), so it still gates, as do a still clock while running and CAS / Buy-Build /
+  Edit Town / save. The one-call seam fallback (`PsStep`) starts nothing in a pause because it cannot hide a lot; after the merge the
+  seam maps onto P1's `SpiRequest`, which loads hidden in a player pause and reveals at unpause. Repro `clouded-preload-ring-sv`: the
+  60 s pause expects `flat ok gated=0`. Build `ts3fixes.package.preload-ring-paused-1207`; queue repinned.
 - **Seam (P1/P3 interface, assumed):** `PsRequest(lot, reason, etaS)`, `PsCancel(lot)`, `PsStep(tickMs)` (true = a page-in started this
   frame). Until P1/P3 lands it falls back to today's one-call `CbPageIn(lot, "preload")`, one per frame within its own slack bank
   (`CloudedCore.SlackStep`, as the fill). On a machine whose frames never drop under 33 ms the fallback never starts and the
@@ -311,7 +318,7 @@ lot for b = 10 and 35 ms with f0 from the run:
 3. **ETA repro:** a `venuehh` visit from about 150 m. `activated` must come before arrival, with `max-tick-ms < 16` (after L1).
 4. **Early arrival:** the same visit from 20 m. `hh-wait` 5 s or less, no `hh-ceiling`; under A, the sim clock equal.
 5. **Household regression:** `cloudedhousehold` selftest plus a Go Here A/B against vanilla.
-6. **Gating:** pause 60 s, CAS, Buy/Build, and a save during Loading.
+6. **Gating:** pause 60 s (a player pause loads hidden and shows at unpause, §13.2), CAS, Buy/Build, and a save during Loading.
 7. **Ring soak:** 1 h. No lot in or out more than once per 120 s; preloaded count within the cap.
 8. **Selftests:** budget formula, EDF order, hysteresis, `CloudedIc` guard scan, hook wiring.
 

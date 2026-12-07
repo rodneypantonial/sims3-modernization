@@ -1,5 +1,5 @@
 {
- "note": "docs/384 §4 P4 preload ring correctness queue (feature/preload-ring-1207). One job: SV born game, re-clouded community lot, household Go Here toward it; ring start + done before the must-load radius, pause gate flat, census equal. Builds ts3native.asi.preload-ring-1207 + ts3fixes.package.preload-ring-1207. Apex baseline, no recordGif. NOT RUN (dry-run only); runs after P1/P3 merge or as is on the seam fallback.",
+ "note": "docs/384 §4 P4 preload ring correctness queue (feature/preload-ring-1207). One job: SV born game, re-clouded community lot, household Go Here toward it; ring start + done before the must-load radius, player-pause gate open (gated=0) with counters flat, census equal. Builds ts3native.asi.preload-ring-1207 + ts3fixes.package.preload-ring-paused-1207. Apex baseline, no recordGif. NOT RUN (dry-run only); runs after P1/P3 merge or as is on the seam fallback.",
  "rewind": "auto",
  "stopQueueOnFail": false,
  "regexCases": {
@@ -755,11 +755,11 @@
  "jobs": [
   {
    "id": "preload-ring-sv-1207",
-   "note": "docs/384 §4 P4 correctness: the preload ring pages a re-clouded community lot in while the selected Sim walks toward it, before the household reaches the 250 m must-load radius (done line hh-m >= 250 and the Sim still routing: in before the must-load could fire); pause 60 s with counters flat; census equal; scriptErrorsMax 0. Apex baseline. NOT RUN.",
+   "note": "docs/384 §4 P4 correctness: the preload ring pages a re-clouded community lot in while the selected Sim walks toward it, before the household reaches the 250 m must-load radius (done line hh-m >= 250 and the Sim still routing: in before the must-load could fire); player pause 60 s: not gated (gated=0), counters flat (docs/384 §13.2); census equal; scriptErrorsMax 0. Apex baseline. NOT RUN.",
    "asi": "game-copy/ts3native.asi.preload-ring-1207",
    "iniBase": "game-copy/ts3native.ini.clouded-1207m",
-   "fixesPackage": "game-copy/ts3fixes.package.preload-ring-1207",
-   "pinReason": "preload-ring-1207 (feature/preload-ring-1207 on merge/clouded-1207): 47 kClouded* of clouded-1207m + kCloudedPreload on; native [Clouded] Level=normal via UserDiag op 7 lo 0x20100",
+   "fixesPackage": "game-copy/ts3fixes.package.preload-ring-paused-1207",
+   "pinReason": "preload-ring-paused-1207 (feature/preload-ring-1207 on merge/clouded-1207, docs/384 §13.2 player-pause exception): 47 kClouded* of clouded-1207m + kCloudedPreload on; native [Clouded] Level=normal via UserDiag op 7 lo 0x20100",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",

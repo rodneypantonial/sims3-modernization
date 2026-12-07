@@ -33,6 +33,9 @@ namespace Ts3Fixes
         {
             sPsQueue.RemoveAll(x => CbIndex(x.Id) < 0);   // in by another path (must-load, fill, save)
             if (sPsQueue.Count == 0) return false;
+            // docs/384 §13.2: this one-call fallback cannot hide a lot, so in a pause it starts nothing (requests wait); P1's sliced queue
+            // (SpiRequest) loads in a player pause and keeps the lot hidden until unpause
+            if (Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return false;
             PsReq best = null;
             foreach (PsReq q in sPsQueue) if (!CbBackedOff(q.Id) && (best == null || q.EtaS < best.EtaS)) best = q;
             if (best == null) return false;

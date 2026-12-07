@@ -233513,7 +233513,7 @@
           "speed": "pause"
         },
         "waitS": 2,
-        "note": "pause gate: the ring does nothing while paused"
+        "note": "player pause (User speed, no lock): not gated since docs/384 §13.2; the one-call seam fallback starts nothing while paused"
       },
       {
         "cmd": "reflect_call",
@@ -233555,8 +233555,8 @@
             "flat"
           ]
         },
-        "mustMatch": "^clouded-preload: flat ok gated=([3-9][0-9]|[1-9][0-9]{2,})$",
-        "note": "no request, done or cancel while paused; gated seconds counted"
+        "mustMatch": "^clouded-preload: flat ok gated=0$",
+        "note": "player pause: not gated (gated=0); the armed lot stays outside the ring while the Sim stands, so no request; the seam starts nothing, so no done or cancel"
       },
       {
         "cmd": "set_speed",

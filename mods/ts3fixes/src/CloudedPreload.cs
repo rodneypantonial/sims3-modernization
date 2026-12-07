@@ -47,9 +47,18 @@ namespace Ts3Fixes
             return sPlCap;
         }
 
+        // docs/384 §13.2 (Rodney 12-07): a player pause (speed Pause, no speed lock: Build/Buy, CAS, pausing modal dialogs and the save
+        // menu lock it [verified, decompiled LockGameSpeed callers]) is not gated: the ring keeps judging and requesting, the page-in
+        // loads hidden and shows at unpause (P1). Every other freeze (locked pause, clock still while running, not live) still gates.
+        static bool PlPlayerPaused()
+        {
+            return Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause && !Sims3.Gameplay.Gameflow.GameSpeedLocked && GameStates.IsLiveState
+                && !GameStates.IsTravelling && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown;
+        }
+
         static bool PlGated()
         {
-            return SimFrozenOrNotLive() || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || sCbSaving;
+            return (!PlPlayerPaused() && SimFrozenOrNotLive()) || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || sCbSaving;
         }
 
         // CbStep, before the background fill; true = a page-in started this frame
