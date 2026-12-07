@@ -52,6 +52,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int AdvKeyChar(int i, int j);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ScriptPairs();   // docs/370 §64.5: (id, stream index) pairs of the last page-in; -1 off, -2 refill, -3 page file
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ScriptPair(int i, int what);   // 0 id lo, 1 id hi, 2 stream index
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint TreeMerge(int i, int what);   // docs/370 §120 (ic version 3): i < 0 count; 0/1 removed, 2/3 kept, 4/5 lot (lo/hi)
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -85,6 +86,7 @@ namespace Ts3Fixes
         public static int Reserve(int op, uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.Reserve(op, lo, hi) : -1; }
         public static int Rng(int op) { return Fixes.CbLive() ? CloudedNative.Rng(op) : 0; }
         public static uint RhRec(int i, int what) { return Fixes.CbLive() ? CloudedNative.RhRec(i, what) : 0; }
+        public static uint TreeMerge(int i, int what) { return Fixes.CbLive() && CloudedNative.Version() >= 3 ? CloudedNative.TreeMerge(i, what) : 0; }   // older ts3native: no icall, no records
         public static int MarkKey(string key, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() ? CloudedNative.MarkKey(key, lo, hi, objLo, objHi) : -1; }
         public static int AdvKeyCount() { return Fixes.CbLive() ? CloudedNative.AdvKeyCount() : 0; }
         public static ulong AdvKeyId(int i, int what) { return Fixes.CbLive() ? CloudedNative.AdvKeyId(i, what) : 0; }
@@ -513,7 +515,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, Fx, Spawn; public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, Outside, Fx, Spawn; public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -581,9 +583,11 @@ namespace Ts3Fixes
             for (int i = 0; i < vn; i++)
             {
                 ObjectGuid o = new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i));
-                if (Simulator.GetProxy(o) != null) { if (GameObject.GetObject<Sim>(o) != null) vecSims++; continue; }
                 string key; uint kt = 0;
                 try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
+                bool px = Simulator.GetProxy(o) != null;
+                s.NatIds.Add(o.Value); s.NatKeys.Add(key); s.NatPx.Add(px);   // §110 diag: every vector entry by id (roundtrip-native lines)
+                if (px) { if (GameObject.GetObject<Sim>(o) != null) vecSims++; continue; }
                 // §104 R1 (replaces §102's owner-less-only test): every native-only effect, slotted or not, is an owner's VisualEffect or a saved
                 // copy of one, made again at each owner startup and freed by GC timing; out of the count at every end. Its owner still counts.
                 if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }
@@ -1007,6 +1011,7 @@ namespace Ts3Fixes
         static bool sCbSaving;
         static void CbSaveFlush(bool travel)
         {
+            CiTreeWatchLog("save");   // docs/370 s118 diag
             sCbFreezeChecks = false;
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) CbSaveSnapAfterFlush(travel);   // nothing to drain: the §82 snapshot now
@@ -1710,9 +1715,13 @@ namespace Ts3Fixes
                     int ma, mb;
                     uint ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, b.SimIds, out ma), cb = CloudedCore.CensusWithout(b.Rt, b.RtIds, a.SimIds, out mb);
                     // §94: an object listed from the global manager at one end counts there too (same object set at both ends)
-                    if (CloudedCore.RoundTripSame(a.Count + a.Outside, a.Held, ca, a.Inv, b.Count + b.Outside, b.Held, cb, b.Inv))
+                    // §120: a tree EA's save-time merge destroyed, its kept twin alive after the reload (ts3native records, TreeDropDiag)
+                    List<ulong> twins = new List<ulong>(), merged = CbTreeMerged(lot.LotId, a, b, twins);
+                    if (merged.Count > 0) { List<ulong> gone = new List<ulong>(b.SimIds); gone.AddRange(merged); int mt; ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, gone, out mt); }
+                    if (CloudedCore.RoundTripSame(a.Count - merged.Count + a.Outside, a.Held, ca, a.Inv, b.Count + b.Outside, b.Held, cb, b.Inv))
                     {
                         equal++;
+                        for (int t = 0; t < merged.Count; t++) CbDiag(CloudedCore.TreeLeftOutLine(lot.LotId, merged[t], twins[t]));
                         if (ma + mb > 0) CbDiag("cloudedborn: roundtrip simheld lot=0x" + lot.LotId.ToString("X16") + " placed at the save " + ma + " at the reload " + mb);
                         continue;
                     }
@@ -1722,6 +1731,8 @@ namespace Ts3Fixes
                         + " outside " + b.Outside + "/" + a.Outside + " fx " + b.Fx + "/" + a.Fx + " odd [" + string.Join(",", b.Odd.ToArray()) + "]/[" + string.Join(",", a.Odd.ToArray()) + "]");
                     // §94 diag: each save-side id of a class the reload lacks, m = in the world-file mark, r = alive after the reload
                     if (sd.Length > 0) CbDiag("cloudedborn: roundtrip-ids lot=0x" + lot.LotId.ToString("X16") + " " + CbRtIds(lot.LotId, a, b));
+                    // §110: native vector at the save vs the reload by id: destroyed after the load (missing) or kept without a script proxy
+                    foreach (string ln in CloudedCore.NativeIdLines("cloudedborn: roundtrip-native lot=0x" + lot.LotId.ToString("X16"), a.NatIds, a.NatKeys, a.NatPx, b.NatIds, b.NatKeys, b.NatPx, a.Ids, b.Ids, 16)) CbDiag(ln);
                     CbObjDiff(lot, lot.LotId, "save", a.Recs, b, CbF(CbF(CbF(CbF(CbF(CbF("", "census", b.HeldCensus.ToString("x8"), a.HeldCensus.ToString("x8"), b.HeldCensus != a.HeldCensus), "worth", b.Worth.ToString(), a.Worth.ToString(), b.Worth != a.Worth),
                         "level", sl.Replace(' ', '_'), null, sl.Length > 0), "random", b.Rand.ToString(), a.Rand.ToString(), b.Rand != a.Rand), "objects", b.Count.ToString(), a.Count.ToString(), b.Count != a.Count), "inv", b.Inv.Count.ToString(), a.Inv.Count.ToString(), si.Length > 0));   // docs/370 §96: which objects, by id
                     continue;
@@ -1770,6 +1781,21 @@ namespace Ts3Fixes
             int[] cc = PatchCounters();
             DiagLine("cloudedborn: counters marks " + cc[6003] + " ok " + cc[6004] + " failed " + cc[6005] + " forced " + cc[6007] + " unknown " + cc[6009] + " differs " + cc[6010] + " sitpending " + cc[6011]);
             return r;
+        }
+
+        // docs/370 §120: the save-time tree merge records ts3native keeps (TreeDropDiag=1; none on an older build or with the diag off,
+        // so nothing is left out and a lost tree stays a diff)
+        static List<ulong> CbTreeMerged(ulong lot, CbLotState a, CbLotState b, List<ulong> twins)
+        {
+            int n = (int)CloudedIc.TreeMerge(-1, 0);
+            List<ulong> rl = new List<ulong>(), rr = new List<ulong>(), rk = new List<ulong>();
+            for (int i = 0; i < n; i++)
+            {
+                rr.Add(((ulong)CloudedIc.TreeMerge(i, 1) << 32) | CloudedIc.TreeMerge(i, 0));
+                rk.Add(((ulong)CloudedIc.TreeMerge(i, 3) << 32) | CloudedIc.TreeMerge(i, 2));
+                rl.Add(((ulong)CloudedIc.TreeMerge(i, 5) << 32) | CloudedIc.TreeMerge(i, 4));
+            }
+            return CloudedCore.TreeMergeLeftOut(lot, a.Ids, b.Ids, rl, rr, rk, twins);
         }
 
         // round trip evidence (CloudedCore.RuleRoundTrip): EA spawner spirits on the lot now (InsectSpawner / RockGemMetalSpawner /
@@ -1866,6 +1892,7 @@ namespace Ts3Fixes
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
                 WbCompleteOrig();
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
+                CiTreeWatchLog("world-start");   // docs/370 s118 diag: after EA's post-world initializers (CleanupObjectsNotOnLot included)
                 try { if (ShortcutOn("cloudedborn")) CbLoadSnapTake(); } catch (Exception) { }   // §82: the reloaded lots before any sim time
                 // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
                 if (!sCbMarkPending) return;

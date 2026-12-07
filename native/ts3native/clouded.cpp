@@ -64,8 +64,8 @@ typedef void* ClP;
 #define CL_T4(f, s, a, b, c, d) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d))
 #define CL_T5(f, s, a, b, c, d, e) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d), (DWORD)(uintptr_t)(e))
 
-// CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 2, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7; 3 = TreeMerge, docs/370 §120); the export struct stays CL_VERSION
+static const int CL_VERSION = 1, CL_IC_VERSION = 3, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -1606,6 +1606,7 @@ static DWORD ClListRowImpl(ClU64 id, int what) {
     return k < 0 ? ~0u : what == 5 ? g_clSkip[k].ext : what == 3 ? g_clSkip[k].flags : what == 2 ? g_clSkip[k].worth : what ? g_clSkip[k].census : g_clSkip[k].count;
 }
 // sec. 69: rabbit-hole record i of the loaded skip list; i < 0 = count; what 0 / 1 = lot lo / hi, 2..13 = v0..v11 (sec. 62.7)
+static DWORD __cdecl TdIcMerge(int i, int what);  // treedrop.cpp (included after this file), docs/370 §120
 static DWORD ClRhRecImpl(int i, int what) {
     if (i < 0) return (DWORD)g_clRhN;
     if (i >= g_clRhN || what < 0 || what > 13) return 0;
@@ -1876,6 +1877,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::MarkKey", (const void*)ClIcMarkKey}, {"Ts3Fixes.CloudedNative::AdvKeyCount", (const void*)ClIcAdvKeyCount},
         {"Ts3Fixes.CloudedNative::AdvKeyId", (const void*)ClIcAdvKeyId}, {"Ts3Fixes.CloudedNative::AdvKeyChar", (const void*)ClIcAdvKeyChar},
         {"Ts3Fixes.CloudedNative::ScriptPairs", (const void*)ClIcScriptPairs}, {"Ts3Fixes.CloudedNative::ScriptPair", (const void*)ClIcScriptPair},
+        {"Ts3Fixes.CloudedNative::TreeMerge", (const void*)TdIcMerge},  // docs/370 §120 (treedrop.cpp)
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;
