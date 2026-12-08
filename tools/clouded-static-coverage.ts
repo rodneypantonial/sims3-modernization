@@ -215,9 +215,10 @@ export function learnLines(text: string, file: string): Know[] {
   text.split(/\r?\n/).forEach((l, i) => {
     const m = OBJDIFF.exec(l);
     if (m) {
-      const cls = m[3] === 'NoScript' ? '<no script>' : m[3], ki = /^0x[0-9A-F]+-0x[0-9A-F]+-0x([0-9A-F]+)$/i.exec(m[4] ?? '')?.[1];
-      const product = ki ? BigInt('0x' + ki).toString(16).toUpperCase() : undefined;
-      out.push({ id: `log:${m[2]}:${cls}:${product ?? '-'}`, match: { class: cls, ...(product ? { product } : {}) }, problem: `objdiff ${m[2]}${m[6] ? ' fields=' + m[6] : ''}${m[5] && m[5] !== '-' ? ' owner=' + m[5].split(':')[0] : ''}`, status: 'open', evidence: [`${file}:${i + 1}`], source: 'log', n: 1 });
+      // re-cloud rows (RecloudCore.DiffRow) write the full class, `<no_script>`, `key=fx:<instance>` and `owner=<id>/<class>`
+      const cls = m[3] === 'NoScript' || m[3] === '<no_script>' ? '<no script>' : last(m[3]), ki = /^0x[0-9A-F]+-0x[0-9A-F]+-0x([0-9A-F]+)$/i.exec(m[4] ?? '')?.[1] ?? /^fx:([0-9A-F]+)$/i.exec(m[4] ?? '')?.[1];
+      const product = ki ? BigInt('0x' + ki).toString(16).toUpperCase() : undefined, ow = m[5]?.includes('/') ? m[5].split('/').pop() : m[5]?.split(':')[0];
+      out.push({ id: `log:${m[2]}:${cls}:${product ?? '-'}`, match: { class: cls, ...(product ? { product } : {}) }, problem: `objdiff ${m[2]}${m[6] ? ' fields=' + m[6] : ''}${ow && ow !== '-' ? ' owner=' + ow : ''}`, status: 'open', evidence: [`${file}:${i + 1}`], source: 'log', n: 1 });
     }
     // the per-lot identity line (docs/370 §145 schema, writer CloudedCore.IdentityDiff, parser tools/harness/clouded-objdiff.ts IDENT):
     // one record per listed entry, kind from its list; fields kept: class, key instance, parent / inv owner class, spawn, side
@@ -267,7 +268,7 @@ export function learn(kbFile: string, paths: string[], ledger: string, isClass: 
   const doc = existsSync(kbFile) ? JSON.parse(readFileSync(kbFile, 'utf8')) : { about: '', records: [] };
   const files: string[] = [], walk = (p: string) => { if (statSync(p).isDirectory()) for (const f of readdirSync(p)) walk(join(p, f)); else if (/\.(log|md|txt|out)$/i.test(p)) files.push(p); };
   paths.forEach(walk);
-  const rel = (p: string) => p.replace(/\\/g, '/').replace(ROOT.replace(/\\/g, '/') + '/', '');
+  const rel = (p: string) => { const q = p.replace(/\\/g, '/'), j = q.indexOf('probe-out/'); return j >= 0 ? q.slice(j) : q.replace(ROOT.replace(/\\/g, '/') + '/', ''); };   // no machine path in the knowledge file
   const add = [...(existsSync(ledger) ? learnLedger(readFileSync(ledger, 'utf8'), isClass) : []), ...files.flatMap(f => learnLines(readFileSync(f, 'utf8'), rel(f)))];
   const before = doc.records.length;
   doc.records = mergeKnow(doc.records.filter((k: Know) => k.source !== 'ledger'), add);   // ledger records are rebuilt each time
@@ -352,6 +353,11 @@ export function selfCheck() {
     ['log:extra:<no script>:B119EAEF', 'objdiff extra (identity) parent=Stereo src=native'], ['log:nativeonly:<no script>:E4C', 'objdiff nativeonly (identity) side=- src=native']]);
   assert.match(li[0].evidence[0], /^g\.log:1 lot=0x0908001F397A8970$/);
   assert.match(lk[0].problem, /fields=pos/); assert.match(lk[1].problem, /owner=lot/);
+  // re-cloud rows of spawngate-repro-sv-1207 r1f (real lines): short class, `<no_script>`, fx instance, owner class; the sum row is not read
+  const rr = learnLines(['ts3fixes: cloudedborn: objdiff lot=0x6C11001C113080A0 kind=extra class=Sims3.Gameplay.Core.SocialJigOnePerson key=- id=F87500F619DCCE50 pos=- owner=-',
+    'ts3fixes: cloudedborn: objdiff lot=0x6C11001C94514660 kind=extra class=<no_script> key=fx:0F5AC523 id=- pos=- owner=F87500F619DCB6E0/JunkPileSmall',
+    'ts3fixes: cloudedborn: objdiff-sum lot=0x6C11001C94514660 via=recloud missing=0 extra=1 changed=0 rows=1'].join('\n'), 'r.log');
+  assert.deepEqual(rr.map(k => [k.id, k.problem]), [['log:extra:SocialJigOnePerson:-', 'objdiff extra'], ['log:extra:<no script>:F5AC523', 'objdiff extra owner=JunkPileSmall']]);
   const led = learnLedger(['{"scope":"clouded","commit":"0286e0c65abc","branch":"b","note":"census: MoonDial phase and AlchemyStation; RecloudCore rule"}', '{"scope":"all","note":"MoonDial"}', 'not json'].join('\n'), w => ['MoonDial', 'AlchemyStation'].includes(w));
   assert.deepEqual(led.map(k => k.id), ['ledger:0286e0c65:MoonDial', 'ledger:0286e0c65:AlchemyStation']);
   const kb = mergeKnow([{ id: 'cur:x', match: { class: 'LoveTesterMachine' }, problem: 'p', status: 'fixed', evidence: ['a'], source: 'curated' }], [...lk, lk[0]]);
