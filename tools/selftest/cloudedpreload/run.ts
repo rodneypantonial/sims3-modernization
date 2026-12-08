@@ -45,7 +45,7 @@ const shape: [string, boolean][] = [
   ['requests go through the seam', /if \(!PsRequest\(ids\[k\], "preload", etas\[k\]\)\) continue;/.test(pr)],
   ['world change resets the ring', /if \(sPlEpoch != sCbEpoch\)/.test(pr)],
   ['re-cloud refuses ring members', /if \(PlHeld\(id\)\) return "recloud: REFUSED/.test(rcl)],
-  ['seam: one page-in per frame within the slack bank', /CloudedCore\.SlackStep\(ref sPsBank, tickMs,/.test(ps) && /CbPageIn\(best\.Id, best\.Reason\);/.test(ps)],
+  ['seam: one page-in per frame within the slack bank or its fill floor', /CloudedCore\.SlackGo\(ref sPsBank, ref sPsLastUs, tickMs,/.test(ps) && /CbPageIn\(best\.Id, best\.Reason\);/.test(ps)],
   ['seam: requests in by another path dropped', /sPsQueue\.RemoveAll\(x => CbIndex\(x\.Id\) < 0\);/.test(ps)],
   ['log lines', ['clouded-preload: start lot=0x', 'clouded-preload: done lot=0x', 'clouded-preload: cancel lot=0x', 'clouded-preload: release lot=0x'].every(t => pr.includes(t))],
   ['native cap op before the mode gate', /static u8 CpOp\(DWORD lo\) \{\r?\n\s*if \(lo >= 0x20100 && lo <= 0x20108\)/.test(cpn)],

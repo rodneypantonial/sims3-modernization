@@ -175,6 +175,22 @@ namespace Ts3Fixes
         static bool sCbHold;   // harness "hold": no background fill until the world ends (save mid-fill test); must-loads still run
         static int sCbEpoch;
         static double sCbBank;
+        static long sCbFillLastUs, sSlFloorLogUs;   // CloudedCore.SlackGo floor clock of the fill; last "slack: floor slice" line
+        static int sSlFloorN;
+
+        // the floor's gate on top of the caller's pause gate: live, clock running, no CAS / build-buy / edit town / save (as PlGated)
+        static bool SlackFloorLive()
+        {
+            return !SimFrozenOrNotLive() && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState && !sCbSaving;
+        }
+
+        static void SlackFloorNote(string who, long now)
+        {
+            sSlFloorN++;
+            if (now - sSlFloorLogUs < 60000000 && sSlFloorLogUs != 0) return;   // at most once a minute
+            sSlFloorLogUs = now;
+            DiagLine("slack: floor slice " + who + " count=" + sSlFloorN);
+        }
         static readonly Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();   // lot -> retry time (us)
         static readonly Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();
         static readonly Dictionary<ulong, int[]> sCbSettle = new Dictionary<ulong, int[]>();   // lot -> {uncounted settle tries, first lag kind} (docs/370 §58)
@@ -347,7 +363,7 @@ namespace Ts3Fixes
             SpiReset();   // docs/384
             if (!CbLive()) return;
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
-            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
             // c1205c13: 20 of 28). Their checks, kept / arch lists and data-object notes stay (CbWorldQuit drops the last world's);
             // EA's world start still runs on those lots, so their check skips our replay of it. sCbPageIn holds this load's checks only.
@@ -1694,10 +1710,13 @@ namespace Ts3Fixes
             if (best == 0) return;
             if (SpiOn() && !CslDeferred(best)) { if (sSpiQueue.Count == 0 && sSpiFlight == 0) SpiWantLot(best, CloudedSlicedCore.kPrioFill, long.MaxValue, bestD, true, "fill"); return; }   // docs/384: the fill is a preload
             double need = CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best), Hi(best), 0));
-            if (!CloudedCore.SlackStep(ref sCbBank, tickMs, need)) return;
+            bool floor;
+            if (!CloudedCore.SlackGo(ref sCbBank, ref sCbFillLastUs, tickMs, need, fillNow, SlackFloorLive(), out floor)) return;
+            CxStart("fill", floor);
+            if (floor) SlackFloorNote("fill", fillNow);
             long t0 = CbNowUs();
             CbPageIn(best, "fill");
-            sCbBank -= (CbNowUs() - t0) / 1000.0;
+            if (!floor) sCbBank -= (CbNowUs() - t0) / 1000.0;
         }
 
         // how many of these lots wait in sCbAfterFlush (harness recloud-in answer)

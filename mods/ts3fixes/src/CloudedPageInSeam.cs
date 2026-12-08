@@ -15,6 +15,7 @@ namespace Ts3Fixes
         sealed class PsReq { public ulong Id; public string Reason; public double EtaS; }
         static readonly List<PsReq> sPsQueue = new List<PsReq>();
         static double sPsBank;
+        static long sPsLastUs;   // CloudedCore.SlackGo floor clock
 
         static bool PsRequest(ulong id, string reason, double etaS)
         {
@@ -27,7 +28,7 @@ namespace Ts3Fixes
 
         static void PsCancel(ulong id) { sPsQueue.RemoveAll(x => x.Id == id); }
 
-        static void PsReset() { sPsQueue.Clear(); sPsBank = 0; }
+        static void PsReset() { sPsQueue.Clear(); sPsBank = 0; sPsLastUs = 0; }
 
         static bool PsStep(double tickMs)
         {
@@ -39,11 +40,14 @@ namespace Ts3Fixes
             PsReq best = null;
             foreach (PsReq q in sPsQueue) if (!CbBackedOff(q.Id) && (best == null || q.EtaS < best.EtaS)) best = q;
             if (best == null) return false;
-            if (!CloudedCore.SlackStep(ref sPsBank, tickMs, CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best.Id), Hi(best.Id), 0)))) return false;
+            bool floor; long now = CbNowUs();
+            if (!CloudedCore.SlackGo(ref sPsBank, ref sPsLastUs, tickMs, CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best.Id), Hi(best.Id), 0)), now, SlackFloorLive(), out floor)) return false;
+            CxStart("preload", floor);
+            if (floor) SlackFloorNote("preload", now);
             sPsQueue.Remove(best);
             long t0 = CbNowUs();
             CbPageIn(best.Id, best.Reason);
-            sPsBank -= (CbNowUs() - t0) / 1000.0;
+            if (!floor) sPsBank -= (CbNowUs() - t0) / 1000.0;
             return true;
         }
     }
