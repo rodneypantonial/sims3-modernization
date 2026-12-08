@@ -179,7 +179,7 @@ switch read-back, `scriptErrorsMax 0`, household untouched). Estimates are wall-
 | P5 | Save while loading, then reload; world-file mismatch re-populate | in P2/P3 switches | 1-2 h | save matrix, 3 jobs |
 | P6 | Pin lifting: replay each world-start fixup at page-in (`ParkingSpace`, `Counter`, `Mailbox`, ...), largest census pins first | per class in `cloudedborn` | 30-60 min per class | 1 repro per class |
 | P7 | Slack-budget scheduler (Atlas #44 pattern) as a generic ts3fixes service; P3 budgets from it; Atlas Rd census calls it | `slacksched` | ~2 h | 1 job |
-| P8 | Per-lot fog cloud while pending | `[Clouded] Fog=0` | ~2 h | 1 visual smoke |
+| P8 | Clouded lot draws its stored EA lot imposter (Rodney 2026-12-06: imposters, no cloud or fog for now; docs/382 §8, built, not run) | `[Clouded] ImposterVeto=0` | built (~1 h) | queue `clouded-imposter-veto-1206` + 1 visual smoke |
 
 P2 stays first (P1 is its measurement). P6 may move ahead of P3 if the census shows pins remove most lots.
 
@@ -5799,6 +5799,75 @@ lines. No GIF. Dry-run 0 fail. Not run.
 - Rerun: `tools/harness/queues/clouded-pagein-cost-rerun1-1207.json` (pagein-cost-sv-1207 only, build recloud-fx-restore-1207).
   Proof wanted: `recloud fx-restore lot=0x7D6F001A00D62480 lost=15 restored=15 failed=0` and `census=equal` each cycle.
 
+### 121.1 The restore ran and skipped all 15 (2026-12-08, triage, diag only, set clouded-1207r2f, NOT RUN)
+r2c and r2d `p2gc-recloud-sv-1207` (sets clouded-1207r2c / r2d, both carry §121): cycle 1 still
+`recloud fx-restore lot=0x7D6F001A00D62480 lost=15 restored=0 failed=0` then `census=differs objects=711/726`, the same 15
+`objdiff kind=missing class=<no_script>` rows (2 x 20E219DC LoveTesterMachine, 1 x 341A7835 AppleBobbingContestTank, 12 on four
+FishingSpawner6/7) [verified, log]. Cycle 2 pages out 711 with `native-only=17`, so the 15 stay lost. Not slicing (pre-slice runs
+had the same 15), not the spawn gate (`spawngate cleared 0`), not outside destroy, not Sim-held: all 15 are owner-slotted effects.
+- What the log proves: `restored=0 failed=0` = no candidate reached `PersistPostLoad`; every one was skipped. Which skip is not
+  logged [unknown]: owner not found, no `VisualEffect` field / field null, handle `mDisposed`, "live and slotted" (an effect
+  slotted to the owner but not in the lot's native vector, so the census misses it), or `TakeLost` name mismatch (`EffectName`
+  null / FNV-1 not the line's instance, e.g. the fishing names from tuning).
+- Diag (kCloudedRecloud, only when a re-cloud page-in lost effect lines): one line per lost owner
+  `recloud fx-why lot= owner=0x.. class=.. fields=[<field>=fx|null|listN ..] fx=[<name>/<FNV-1>:<reason> ..]`, reason
+  `disposed`, `slotted-live h=.. onlot=0|1`, `not-lost h=..|dead`, `restored was=..`, `failed parent=.. was=..`, or
+  `owner=none|destroyed` / `not-scriptcore`; the sum line gains `left=[<owner>.<instance>xN ..]`. No behaviour change.
+- Next run: set clouded-1207r2f (ts3fixes main / -pc / -sliced rebuilt, asi / ini / agent stay r2e), queues
+  `*-clouded-1207r2f.json`. The fx-why lines for the 6 owners name the fix.
+
+### 121.2 The 15 are live and slotted, only off the lot's native list: the census counts them present (2026-12-08, our census, fixed, set clouded-1207r2g, NOT RUN)
+
+r2f `p2gc-recloud-sv-1207` (the only red of that queue): every one of the 15 logged `slotted-live h=<handle> onlot=0` [verified in the
+log]: the owner's own field (FishingSpawner6/7 `mActiveEffects`, LoveTesterMachine `mIdleFX`, AppleBobbingContestTank
+`mWaterVFX`) holds a live effect slotted to it, but the lot's native object list does not hold it, so `RcCensus` (the native list)
+read 711/726 and the restore rightly left them alone.
+
+Which side is wrong: the census. The player-visible state is equal (the effect exists, plays, is slotted to its owner); only the native
+list membership differs. The page load makes these effects through EA's VisualEffect load path, not through the owner's OnStartup
+create, and that path does not add them to the lot list [inferred, docs/51 I-713-1; the 17 effects their owners remake in OnStartup are
+listed]. The membership has no further effect [verified in the same log, cycles 2 and 3: page-out native-only=17 gone=17 left=0, drop-born
+56 as in cycle 1, so the off-list effects die with their owners and leave nothing], and a vanilla save reload goes through the same
+load path [inferred, I-713-3]. Re-adding them to the list would need a native call into EA's lot list for no player-visible change.
+**Refuted 2026-12-08 (static, I-713-3):** on that path `ParentTo` moves the effect into its owner's container (transform attach
+`0x95AB4D` -> `0xC8B140` -> `0xC8AF30`, lot add `0xACDFC0`), and on a vanilla load the owner is already in `lot+0x14` when
+`PersistPostLoad` runs, so vanilla lists them; off-list comes from our page-in order. Exact fix (not built):
+`World.MoveObjectToObjectManager(effect, owner lot)` (IC `0x789420`) once the owner is on the lot.
+
+**Fix (no switch: part of the kCloudedRecloud census, re-cloud lots only, never household).** `RcRestoreFx` now returns, for each
+page-out effect line missing from the list, the line itself when the owner's own field holds that effect (same FNV-1 name = the line's
+instance) live, slotted to the owner and off the list; `RcFinish` joins those lines to the page-in census. Only lines the page-out
+counted (`TakeLost`), so an off-list effect never adds a line the page-out did not have (cycles 2+ keep 711/711). Lines: the
+`recloud in` line gains `fx-offlist=N`; `recloud fx-restore` gains `present=N`; fx-why is light now (only an owner with an
+outcome other than present). The §145.7 identity capture counts the same off-list owner effects as on the lot. Expected r2g:
+`recloud in lot=0x7D6F001A00D62480 census=equal objects=726/726 ... fx-offlist=15` on cycle 1, equal on cycles 2-3,
+`fx-restore ... lost=15 present=15 restored=0 failed=0 left=[]`.
+
+### 121.3 Owner effects go onto the owner's lot list, as vanilla; the off-list = present rule is gone (2026-12-08, our page-in order, fixed, set clouded-1207r2h, NOT RUN)
+
+§121.2's census rule hid our ordering gap (I-713-3 refuted: vanilla `ParentTo` lists these effects). Rule: exact fixes, no hiding.
+- **Fix (no switch: part of the clouded page-in, clouded lots only, never household, no Sim touched).** `RcFxOnList` (CloudedRecloud.cs),
+  called from `CbFinish` right after `CbHomeInventories`, so born, sliced and re-cloud page-ins all pass it: for each lot object that is
+  on the lot's native list (`lot+0x14`, owner `LotCurrent` = this lot), each live `ScriptCore.VisualEffect` the owner holds in its own
+  fields (`RcFxOf`) that is slotted to it and missing from the native list goes to the owner's lot through EA's
+  `World.MoveObjectToObjectManager(effect, owner.LotCurrent.LotId)` (IC `0x789420`; lot manager id = `LotId` [verified, EA's
+  `Stroller` uses the same call]). This is the end state vanilla `ParentTo` reaches when the owner is already in the lot. The
+  owner-before-children order was not chosen: the effects come from EA's load path inside the native page-in (I-713-3), so reordering
+  would mean a native change. One light line per lot with moves: `recloud fx-onlist lot=0x... moved=N` (born: `cloudedborn: fx-onlist`).
+- **Census:** `RcRestoreFx` no longer counts an off-list owner effect as present. One still off the list after the move stays lost
+  (census differs) and is counted: `recloud in ... fx-offlist=N` (only when N > 0) and `recloud fx-restore ... offlist=N`, with its
+  fx-why line. The §145.7 identity capture reads the native list only (the r2g owner-effect join is removed).
+- **Vanilla save records (open point 3, I-713-4) [inferred].** EA's page writer does not page effects (§94/§98: page-in read 481 of 501,
+  the 20 were effects), so a paged lot never brings back a native effect record. A full save is not the page writer: §102 (Stereo) shows
+  saved effect objects of type `0x2DA18F83` coming back from the save stream owner-less, one more per reload, vanilla too. So vanilla
+  most likely writes a record for a listed owner effect and reloads it owner-less next to the one `PersistPostLoad` makes; that
+  duplicate is vanilla behaviour, left out of every count by the §98 owner-less rule. With the move our lot list matches vanilla before
+  a save, so the save writes what vanilla writes. Not read: which list the save writer walks. Test: saveload job on Central Park after
+  a re-cloud cycle, `fxorphan reload/save` equal to a vanilla save of the same lot.
+- **Expected next run (r2h p2gc-recloud):** Central Park `recloud fx-onlist lot=0x7D6F001A00D62480 moved=15` on cycle 1 (and again on
+  each later page-in if the order repeats), `census=equal` on all 3 cycles, no `fx-offlist=` on the `recloud in` lines, `fx-restore`
+  absent or `lost=0`.
+
 ## 130. ProSports household jobs park; the stadium is in on every game day (2026-12-07, lane L1, `kCloudedRhHhProSports`, static, built, NOT RUN)
 Backlog row 5 (docs/handoff/clouded-backlog-1207.md), §74.7 / §79.1 follow-up. Switch `kCloudedRhHhProSports` (default off, needs
 `kCloudedRabbitHoleHousehold`). With it off `RhHhNoPark` still holds every ProSports job (old hold). Code `CloudedRhHhProSports.cs`,
@@ -6006,6 +6075,7 @@ mark counted one less [inferred from CbState].
 - Set clouded-1207r1e (ts3fixes 4 arms, tuning = r1d key by key; asi/ini/agent = r1d bytes). The smoke still FAILs on `differs` (forbid
   kept); the rerun's `extra` lines decide the exact fix.
 
+
 ## 145. Identity objdiff: the census diff names every differing object itself (2026-12-08, built, not run)
 
 Why §144 missed it: the page-in check counts the lot's native object vector, but `objdiff` compared class counts of the script lot query
@@ -6051,9 +6121,9 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
   | slot | `0x` + 8 hex | with parent: `Slots.GetParentSlot` |
   | lot | `this` / `none` / `0x` + 16 hex | LotCurrent |
   | level | integer | floor level |
-  | pos | `x,y,z` in tenths | position |
+  | pos | `x,y,z` in tenths, or `-` | position (`-` = none: a native entry without a script object, e.g. an effect) |
   | flags | comma list of `destroyed`, `no-target`, `simheld` | optional |
-  | side | `+` (only now) / `-` (only at the mark) / `<src>><src>` | nativeonly only |
+  | side | `+` (only now) / `-` (only at the mark; `via=recloud`: the page-out) / `<src>><src>` | nativeonly only |
   | was | `[parent:<class>,slot:0x..,][inv:<class>,]lot:..,level:..,pos:x,y,z` | moved only: the mark's place |
 
   Parser and one regex case set per field: `tools/harness/clouded-objdiff.ts` (`IDENT`, `IDENT_FIELDS`, `FIELD_CASES`, `parseEntry`); writer
@@ -6063,12 +6133,38 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
   `clouded-objdiff.ts` parses the line (`IDENT`, `parseIdentity`, `explain`); `triage-diff.ts` adds an `objdiff (identity)` block to every
   failed row, e.g. `extra: PhoneCell (Phone) in Sim 0x..'s inventory at lot 0x.. [script] id 0x..`. Catalog category (buy flags) is not
   read: its OBJD offset is not verified.
-- Not covered: re-cloud page-outs (their census diff is §114 `RcDiffRows`), houseboat-unit rows marked after the loop (HbDefer), and a save
-  reload (`via=save` keeps `basis=id`).
+- Not covered: a save reload (`via=save` keeps `basis=id`) and the re-cloud save-reload lines (`recloud reload-in`, `recloud reload`: class
+  lists). Re-cloud and houseboat-unit rows: §145.7.
 
 Set clouded-1207r1f = r1e + this (ts3fixes 4 arms; main / -rhqoff / -desimfar with `kCloudedBornIdentity=True`, -pc as r1e; asi/ini/agent = r1e
 bytes, the native vector is read through the existing `CloudedIc` export). The 20 r1e queues are copied to r1f (differs forbid kept);
 chain `probe-out/queue/chain-clouded-1207r1f.sh` (not started) replaces the waiting r1e script.
+
+### 145.7 Re-cloud, sliced re-cloud and houseboat-unit rows (2026-12-08, branch feature/recloud-identity-1208, set clouded-1207r2g, built, NOT RUN)
+
+Ported to the r2 line (cherry-picks of the §144/§145 commits onto bugfix/cpark-recloud-census-1208; §141-§144 of the r1 line are not
+part of this branch's doc) and extended, same switch, same line schema, same bounds:
+- **Re-cloud page-out on demand, then page-in.** `RcOut`, after every refusal and before the native begin: one fingerprint per object
+  as the re-cloud census reads the lot (`FpTake(.., rc: true)`: kept spawns and random fruit stay; a native-only effect slotted to an owner
+  stays as `class=NoScript key=0x2DA18F83-..-<effect name FNV-1> parent=<owner class>:0x<owner> slot=0x..` with `pos=-`; an owner-less one is left
+  out on both sides, §98; the native list only; §121.3 moves off-list owner effects onto it first). Held only once the row is written
+  (the lot really goes out). `RcFinish`, after the fx restore and the census: the page-in side is taken, the set freed, and when the
+  census differs (or the page-in grew) one line
+  `cloudedborn: objdiff lot=0x.. via=recloud basis=identity total= shown= missing=[..] extra=[..] moved=[..] nativeonly=[..]` replaces the §114
+  `kind=` rows (those stay the fallback when identity is off or over the bound). Equal sets but a differing census:
+  `objdiff ... via=recloud none identity-equal basis=identity`. Cap 20 identity lines per session, more as `objdiff more-lots=1 via=recloud`.
+- **Sliced re-cloud** (§114 slices, P1 page-in) passes the same two points (capture before the begin, diff in `RcFinish` from `CbFinish`).
+- **Houseboat units.** Re-cloud unit ops run `RcOut` per member lot, so both rows get the re-cloud capture; born unit rows marked after
+  the mark loop (`HbMarkUnits`) now get `FpMark` too, so their page-in uses `basis=identity` instead of classcount.
+- **Price, per lot.** `cloudedborn: fp lot=0x.. at=recloud-out objects=N us=N [over] held=N` and
+  `cloudedborn: fp lot=0x.. at=recloud-in objects=N us=N out-objects=N out-us=N`. Memory: the same `kFpLotMax` / `kFpTotalMax` (shared held count),
+  freed at the page-in check and at the next mark.
+- **Harness.** `clouded-objdiff.ts joinPieces`: a line over 470 chars goes out in `ts3fixes: + ..` pieces (`CloudedCore.DiagPieces`); the parser
+  joins them back (triage-diff.ts already did), else no real identity line ever parsed. `pos=-` is a valid value; `explain` says "only at the
+  page-out" for `via=recloud`. Catalog category for `tools/product-names.ts`: still not added (OBJD offset not verified from static data).
+- **Queues (r2g).** The 4 r2 queues copied to `*-clouded-1207r2g.json`: ts3fixes pins moved to r2g; jobs on `-sliced` require the
+  `kCloudedBornIdentity` settings read-back, jobs that require a `recloud in` line also require both `fp ... at=recloud-out / at=recloud-in`
+  lines (regexCases added); `cloudedborn: .* threw` was already forbidden. M0 pagein-cost stays on `-pc` (identity off, preflight guard).
 
 ## 152. r1f spawngate-repro-sv-1207 FAIL: the 2 grown lines are live churn (a dancing Sim's jig, a full JunkPile's twinkle) (2026-12-08, built, not run)
 

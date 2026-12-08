@@ -282,10 +282,22 @@ static class RecloudTest
         Chk(RecloudCore.DiffRow(1UL, "extra", RecloudCore.CensusLine(0xABUL, "Sims3.Gameplay.Objects.FoodObjects.Pumpkin"), null) == "cloudedborn: objdiff lot=0x0000000000000001 kind=extra class=Sims3.Gameplay.Objects.FoodObjects.Pumpkin key=- id=00000000000000AB pos=- owner=-", "diff row: script object by id");
         Chk(RecloudCore.DiffRow(1UL, "missing", RecloudCore.CensusLine(0xABUL, null), null).Contains(" class=<no_script> key=- id=00000000000000AB "), "diff row: native-only by id");
         // docs/370 §114 sliced drop: budget check before each object; the summary line the queue requires
-        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs) && RecloudCore.SliceMore(9999, 10000) && !RecloudCore.SliceMore(10000, 10000), "slice: work until the budget is used");
+        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
+        Chk(RecloudCore.SliceMore(16000, 10000, 0) && !RecloudCore.SliceMore(16000, 10000, 1), "slice: one object per step even when the absorb used the budget (c1207r2f stall)");
         Chk(RecloudCore.kSliceBudgetUs >= 8000 && RecloudCore.kSliceBudgetUs <= 16000, "slice: budget 8-16 ms");
-        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 11.36, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=11.4 budget-ms=10", "slice: summary line");
-        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
+        {   // docs/384 §4.1 r2j absorb index: every dead one taken once, the live ones stay, none tested again once taken
+            List<int> live = new List<int>(new int[] { 1, 2, 3, 4, 5, 6 }), taken = new List<int>();
+            Predicate<int> dead = delegate (int v) { return v % 2 == 0 || v == 5; };
+            int took = RecloudCore.TakeDead(live, dead, taken);
+            live.Sort(); taken.Sort();
+            Chk(took == 4 && taken.Count == 4 && string.Join(",", taken.ConvertAll(delegate (int v) { return v.ToString(); }).ToArray()) == "2,4,5,6"
+                && string.Join(",", live.ConvertAll(delegate (int v) { return v.ToString(); }).ToArray()) == "1,3", "absorb index: dead ones leave, live ones stay");
+            List<int> adj = new List<int>(new int[] { 2, 4, 6, 8 }), t2 = new List<int>();
+            Chk(RecloudCore.TakeDead(adj, dead, t2) == 4 && adj.Count == 0 && t2.Count == 4, "absorb index: adjacent dead ones all taken");
+            Chk(RecloudCore.TakeDead(live, dead, taken) == 0 && taken.Count == 4, "absorb index: a second pass takes nothing new");
+        }
+        Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 16.36, 11.36, 0.84, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=10", "slice: summary line");
+        Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
         Chk(!RecloudCore.PageInAfterFlush(true, long.MaxValue) && !RecloudCore.PageInAfterFlush(false, 0) && !RecloudCore.PageInAfterFlush(false, 999999) && RecloudCore.PageInAfterFlush(false, 1000000) && RecloudCore.PageInAfterFlush(false, long.MaxValue), "slice: a lot flushed now or < 1 s ago waits; never flushed or older pages in");
         Chk(RecloudCore.DropBornGoes(false, false, true, false), "drop-born: an owner-less effect made by the drop goes");
         Chk(!RecloudCore.DropBornGoes(true, false, true, false), "drop-born: a vector object is never swept here");

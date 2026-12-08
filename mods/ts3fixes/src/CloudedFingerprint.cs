@@ -25,18 +25,21 @@ namespace Ts3Fixes
         static bool FpOn() { return Instantiator.kCloudedBornIdentity; }
         static string FpStr(string s) { if (s == null) return null; string k; if (sFpStr.TryGetValue(s, out k)) return k; if (sFpStr.Count < 8192) sFpStr[s] = s; return s; }
 
-        static void FpClear() { sFpMark.Clear(); sFpStr.Clear(); sFpHeld = sFpMarkLots = sFpMarkObjs = sFpMarkOver = 0; sFpMarkUs = 0; }
+        static void FpClear() { sFpMark.Clear(); sFpRc.Clear(); sFpStr.Clear(); sFpHeld = sFpMarkLots = sFpMarkObjs = sFpMarkOver = sFpRcLogged = 0; sFpMarkUs = 0; }
 
         // the lot's objects as the check counts them: no Sims, no PlumbBob, no kept spawns, no random fruit, no effect type (§104 R1);
-        // null when over kFpLotMax (the lot keeps the classcount diff)
-        static List<CloudedCore.FpRec> FpTake(Lot lot, ulong id, Dictionary<ulong, bool> spawned)
+        // null when over kFpLotMax (the lot keeps the classcount diff). rc (re-cloud, §145.7): as the re-cloud census (RcCensus) counts
+        // them instead: kept spawns and random fruit stay, a native-only effect slotted to an owner stays (parent = owner + slot), an
+        // owner-less one is left out on both sides (it drops with the lot and is never paged, §98)
+        static List<CloudedCore.FpRec> FpTake(Lot lot, ulong id, Dictionary<ulong, bool> spawned) { return FpTake(lot, id, spawned, false); }
+        static List<CloudedCore.FpRec> FpTake(Lot lot, ulong id, Dictionary<ulong, bool> spawned, bool rc)
         {
-            List<ObjectGuid> keep; sCbKept.TryGetValue(id, out keep);
+            List<ObjectGuid> keep = null; if (!rc) sCbKept.TryGetValue(id, out keep);
             List<CloudedCore.FpRec> l = new List<CloudedCore.FpRec>();
             Dictionary<ulong, CloudedCore.FpRec> byId = new Dictionary<ulong, CloudedCore.FpRec>();
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
-                if (g == null || g is Sim || g is PlumbBob || (keep != null && keep.Contains(g.ObjectId)) || CbRandomObj(g)) continue;
+                if (g == null || g is Sim || g is PlumbBob || (keep != null && keep.Contains(g.ObjectId)) || (!rc && CbRandomObj(g))) continue;
                 CloudedCore.FpRec r = FpOf(g, lot, spawned); r.Src = 2;
                 if (byId.ContainsKey(r.Id)) continue;
                 byId[r.Id] = r; l.Add(r);
@@ -51,10 +54,12 @@ namespace Ts3Fixes
                 IScriptProxy px = Simulator.GetProxy(o);
                 GameObject g = px != null ? px.Target as GameObject : null;
                 if (g is Sim || (px != null && GameObject.GetObject<Sim>(o) != null)) continue;
-                if (g != null && ((keep != null && keep.Contains(g.ObjectId)) || CbRandomObj(g))) continue;
+                if (g != null && ((keep != null && keep.Contains(g.ObjectId)) || (!rc && CbRandomObj(g)))) continue;
                 ResourceKey k; try { k = World.ObjectGetProductKey(o); } catch (Exception) { k = ResourceKey.kInvalidResourceKey; }
-                if (CloudedCore.NativeOnlyOut(k.TypeId)) continue;
-                if (g != null) r = FpOf(g, lot, spawned);
+                bool fx = CloudedCore.NativeOnlyOut(k.TypeId);
+                if (fx && !rc) continue;
+                if (fx && g == null) { r = FpFx(o, id, k); if (r == null) continue; }
+                else if (g != null) r = FpOf(g, lot, spawned);
                 else { r = new CloudedCore.FpRec(); r.Id = o.Value; r.Class = "NoScript"; r.HasKey = true; r.KT = k.TypeId; r.KG = k.GroupId; r.KI = k.InstanceId; r.Fl |= 2; }
                 r.Src = 1; byId[r.Id] = r; l.Add(r);
                 if (l.Count > CloudedCore.kFpLotMax) return null;
@@ -92,6 +97,20 @@ namespace Ts3Fixes
             return r;
         }
 
+        // §145.7 re-cloud: a native-only effect slotted to an owner (the census FX line): key = effect type + name hash, parent = owner
+        // class:id + slot, lot = this; no script object and no position. null = owner-less (left out, §98)
+        static CloudedCore.FpRec FpFx(ObjectGuid o, ulong lot, ResourceKey k)
+        {
+            ObjectGuid par = Slots.GetParentId(o);
+            if (!par.IsValid) return null;
+            CloudedCore.FpRec r = new CloudedCore.FpRec();
+            r.Id = o.Value; r.Class = "NoScript"; r.HasKey = true; r.KT = k.TypeId; r.KG = k.GroupId; r.KI = k.InstanceId; r.Fl |= 2; r.LotCur = lot;
+            IScriptProxy pp = Simulator.GetProxy(par);
+            r.OwnK = 1; r.OwnId = par.Value; r.OwnT = FpStr(pp != null && pp.Target != null ? pp.Target.GetType().Name : "NoScript");
+            try { r.ParKI = World.ObjectGetProductKey(par).InstanceId; bool bone = false; r.Slot = (uint)Slots.GetParentSlot(o, ref bone); } catch (Exception) { }
+            return r;
+        }
+
         // at the mark, after the lot's row is written
         static void FpMark(Lot lot, ulong id, Dictionary<ulong, bool> spawned)
         {
@@ -125,6 +144,51 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: fp lot=0x" + id.ToString("X16") + " at=pagein objects=" + (l == null ? -1 : l.Count) + " us=" + (CbNowUs() - t0) + " mark-objects=" + f.R.Count + " mark-us=" + f.Us);
             if (l != null) mark = f.R;
             return l;
+        }
+        // ---- §145.7 re-cloud (page-out on demand, then page-in; plain, sliced and houseboat-unit rows all pass RcOut / RcFinish) ----
+        static readonly Dictionary<ulong, FpLot> sFpRc = new Dictionary<ulong, FpLot>();
+        static int sFpRcLogged;   // identity lines this session (cap kFpRcLots, more = "objdiff more-lots=1 via=recloud")
+        const int kFpRcLots = 20;
+
+        // RcOut, after the refusals and before the native begin: the page-out side, as the census reads the lot; null when off
+        static FpLot FpRcTake(Lot lot, ulong id)
+        {
+            if (!FpOn() || lot == null) return null;
+            long t0 = CbNowUs();
+            FpLot f = new FpLot();
+            try { f.R = FpTake(lot, id, CbSpawned(), true); } catch (Exception x) { DiagLine("cloudedborn: fp recloud-out lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+            f.Us = CbNowUs() - t0;
+            return f;
+        }
+
+        // RcOut, once the row is written (the lot really goes out): held until its page-in check; the price logged per lot
+        static void FpRcHold(ulong id, FpLot f)
+        {
+            if (f == null) return;
+            FpLot old;
+            if (sFpRc.TryGetValue(id, out old)) { sFpRc.Remove(id); sFpHeld -= old.R.Count; }
+            bool fits = f.R != null && CloudedCore.FpFits(f.R.Count, sFpHeld);
+            if (fits) { sFpRc[id] = f; sFpHeld += f.R.Count; }
+            CbDiag("cloudedborn: fp lot=0x" + id.ToString("X16") + " at=recloud-out objects=" + (f.R == null ? -1 : f.R.Count) + " us=" + f.Us + (fits ? "" : " over") + " held=" + sFpHeld);
+        }
+
+        // RcFinish, after the fx restore and the census: frees the page-out set; when the census differs (want) the identity line,
+        // else nothing. null = no identity basis for this lot (the caller logs the census rows instead)
+        static string FpRcIn(Lot lot, ulong id, bool want)
+        {
+            FpLot f;
+            if (!FpOn() || !sFpRc.TryGetValue(id, out f)) return null;
+            sFpRc.Remove(id); sFpHeld -= f.R.Count;
+            if (lot == null) return null;
+            long t0 = CbNowUs();
+            List<CloudedCore.FpRec> now = null;
+            try { now = FpTake(lot, id, CbSpawned(), true); } catch (Exception x) { DiagLine("cloudedborn: fp recloud-in lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+            CbDiag("cloudedborn: fp lot=0x" + id.ToString("X16") + " at=recloud-in objects=" + (now == null ? -1 : now.Count) + " us=" + (CbNowUs() - t0) + " out-objects=" + f.R.Count + " out-us=" + f.Us);
+            if (now == null || !want) return null;
+            if (sFpRcLogged >= kFpRcLots) { CbDiag("cloudedborn: objdiff more-lots=1 via=recloud"); return ""; }
+            sFpRcLogged++;
+            string l = CloudedCore.IdentityDiff(id, "recloud", f.R, now, 24);
+            return l.Length > 0 ? l : "cloudedborn: objdiff lot=0x" + id.ToString("X16") + " via=recloud none identity-equal basis=identity";
         }
     }
 }

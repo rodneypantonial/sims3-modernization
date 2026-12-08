@@ -233538,7 +233538,7 @@
     "bug": "page-in cost per step unknown: the sliced page-in (docs/384) cannot be sized against the 5 s edge wait",
     "fix": "kCloudedPageInCost + [Clouded] PageInCost: per-step page-in timers (docs/384 §7)",
     "save": "menu",
-    "note": "docs/384 §7 M0 on Sunset Valley: born game (mark game, then born game 2 and its fill: Central Park first-visit born page-in), spawn-gate seed (since 69b170f33 it picks a lot that is not special due, so Central Park 0x7D6F001A00D62480 keeps its festival count, 726 in rerun2), then 3 cycles of re-cloud and its special-due page-in, each waiting for its pagein-cost line; round trip equal at the end. Needs kCloudedPageInCost + kCloudedSpawnGate on and [Clouded] PageInCost=1. Measurement only, no pass or fail on time.",
+    "note": "docs/384 §7 M0 on Sunset Valley: born game (mark game, then born game 2 and its fill: Central Park first-visit born page-in), spawn-gate seed (since 69b170f33 it picks a lot that is not special due, so Central Park 0x7D6F001A00D62480 keeps its festival count, 726 in rerun2), then 3 cycles of re-cloud and its special-due page-in, each waiting for its pagein-cost line; round trip equal at the end. Needs kCloudedPageInCost + kCloudedSpawnGate on and [Clouded] PageInCost=1. Measurement only, no pass or fail on time. The preload ring is stopped for the cycles (harness off / on, 1208).",
     "expect": "pagein-cost lines path=recloud x3 and path=born x1 for 0x7D6F001A00D62480; recloud in census=equal x3; round trip differs 0",
     "steps": [
       {
@@ -233723,6 +233723,27 @@
           "everyS": 20,
           "maxS": 1200
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: the sliced page-in status line (p2= native slicer present); 'sliced-pagein: off' when kCloudedSlicedPageIn is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off members=[0-9]+$",
+        "note": "the preload ring stops for the cycles: Central Park is 278 m from Villa Alto, the ring joins it after a re-cloud and then refuses the next re-cloud (p2gc-recloud-sv-1207 c1207r2c, cycle 3)"
       },
       {
         "soft": true,
@@ -234040,6 +234061,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "on"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness on members=[0-9]+$",
+        "note": "the preload ring runs again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "roundtrip"
@@ -234067,8 +234099,401 @@
         "noMatch": [
           "recloud: in asked none"
         ]
+      },
+      "^clouded-preload: harness off members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness off members=0",
+          "clouded-preload: harness off members=3"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op off",
+          "clouded-preload: harness on members=0"
+        ]
+      },
+      "^clouded-preload: harness on members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness on members=1"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op on",
+          "clouded-preload: harness off members=1"
+        ]
       }
     }
+  },
+  {
+    "id": "clouded-preload-ring-sv",
+    "bug": "docs/384 §4 P4: a clouded lot near the household pages in ahead of need",
+    "fix": "kCloudedPreload (CloudedPreload.cs) + [Clouded] Level",
+    "save": "menu",
+    "note": "docs/384 §4 P4 on Sunset Valley: born game (as clouded-pagein-cost-sv), fill, then re-cloud a community lot 400-800 m from the household and camera, queue Go Here for the selected Sim to a point kCldFarM + 30 m short of it (paused: 60 s pause gate, counters flat), unpause: the ring (kCldFarM + 60 m) must start and finish the page-in before the household reaches the must-load radius; census equal.",
+    "expect": "clouded-preload start + done (arrived=0, hh-m >= 250, sel-routing=1), recloud in census=equal, flat ok while paused, roundtrip differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "^clouded-preload: status on=True cap=30 ",
+        "note": "switch + native cap read back ([Clouded] Level=normal -> 30)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "mustMatch": "^clouded-preload: arm candidates=[1-4]; recloud: begun recloud:0x[0-9A-F]{16}",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "hollow": "no community lot 400-800 m from the household and camera re-clouded",
+        "note": "re-cloud a loaded community lot 400-800 m from every household Sim and the camera (outside the ring and the must-load radius)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "recloud out lot=0x[0-9A-F]{16} objects=[1-9]",
+        "note": "the armed lot is out (a REFUSED/FAIL answer stops here)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "player pause (User speed, no lock): not gated since docs/384 §13.2; the one-call seam fallback starts nothing while paused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "mark"
+          ]
+        },
+        "mustMatch": "^clouded-preload: mark ok$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "walk"
+          ]
+        },
+        "mustMatch": "^clouded-preload: walk lot=0x[0-9A-F]{16} from-m=[0-9]+ to-m=2[6-9][0-9] queued=True$",
+        "note": "Go Here queued while paused: kCldFarM + 30 m short of the armed lot (crosses the ring at +60 m, never the 250 m must-load radius)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 60,
+        "note": "60 s paused (the step waits after the call)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "flat"
+          ]
+        },
+        "mustMatch": "^clouded-preload: flat ok gated=0$",
+        "note": "player pause: not gated (gated=0); the armed lot stays outside the ring while the Sim stands, so no request; the seam starts nothing, so no done or cancel"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "unpause: the Sim walks toward the clouded lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "the ring paged the lot in before the household reached the must-load radius",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " done=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "the ring never paged the armed lot in (10 min after unpause)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": " req=[1-9][0-9]* done=[1-9]",
+        "note": "a step's mustMatch reads its own first answer, before its until (profile-world.ts reproStep): checked here, after the wait (c1207r2d FAILed 5 s after unpause)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in check done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip equal after the preload page-in"
+      }
+    ]
   },
   {
     "id": "clouded-pagein-cost-ol",
@@ -244843,6 +245268,882 @@
         "waitS": 1,
         "mustMatch": "^clouded-desim: state fades=[0-9]+ ",
         "note": "stub coverage (Sims far refused); informational"
+      }
+    ]
+  },
+  {
+    "id": "clouded-sliced-hhvisit-sv",
+    "bug": "docs/384: a big clouded lot pages in during one tick (hitch); no freeze while its checks run",
+    "fix": "kCloudedSlicedPageIn + kCloudedPageInEta (CloudedSliced.cs): queued at the household queue insert with its ETA, frozen until its check, one activation",
+    "save": "menu",
+    "note": "docs/384 §10.2/10.3 on Sunset Valley, NOT RUN. clouded-venue-sv up to Play (fill held), then the selected Sim gets EA VisitCommunityLot to the biggest clouded community lot. The queue insert queues it (no sync page-in), the sliced queue pages it in (single call: P2 not in this native), the lot stays Loading through its checks, the run waits (under 5 s), then one activation.",
+    "expect": "sliced-pagein: hhvisit queued=True; activated path=single hidden>0; no hh-ceiling; census not differs",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: sliced-pagein on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "hhvisit-arm"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "hhvisit-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^sliced-pagein: arm ready lot=0x[0-9A-F]{16}$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "no clouded venue left after Play and none re-clouded in 3 min"
+        },
+        "note": "force a clouded venue: Play can page every venue in (must-load radius, weather stone draw: p2gc-hhvisit-sv c1207r2d 'hhvisit no clouded venue'); then the two nearest community lots outside the must-load radius are re-clouded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "hhvisit"
+          ]
+        },
+        "note": "household visit to the biggest clouded venue (queued with its ETA at the insert)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "note": "wait for the activation",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "last"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "state=4$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "hollow": "the visited lot was never activated in 4 min"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 30,
+        "note": "page-in checks drained: census lines written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "counters at the end"
+      }
+    ]
+  },
+  {
+    "id": "clouded-sliced-edgecap-sv",
+    "bug": "docs/384 §5: a household Sim at a still-loading lot must wait at most 5 s and never be stranded",
+    "fix": "kCloudedPageInEta edge wait: 35 ms budget, 5 s cap, then the lot is made visible and the Sim goes on",
+    "save": "menu",
+    "note": "docs/384 §10.4 (cap case) on Sunset Valley, NOT RUN. clouded-venue-sv up to Play (fill held); page-in checks frozen (harness freeze) so the visited lot stays Loading; the selected Sim visits the second biggest clouded venue and waits at the run; at 5 s hh-ceiling, activation path=ceiling, the Sim goes on; thaw lets the check finish.",
+    "expect": "hh-ceiling x1; activated path=ceiling; hh-wait why=run ms>=5000; no hard-cap",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: sliced-pagein on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "freeze"
+          ]
+        },
+        "note": "page-in checks stop: the visited lot stays Loading"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "hhvisit2"
+          ]
+        },
+        "note": "household visit to the second biggest clouded venue"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "note": "the ceiling activates the lot after 5 s of waiting",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "last"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "state=4$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "hollow": "no ceiling activation in 4 min"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "thaw"
+          ]
+        },
+        "note": "checks run again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 30,
+        "note": "page-in checks drained: census lines written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "counters at the end"
+      }
+    ]
+  },
+  {
+    "id": "clouded-sliced-paused-sv",
+    "bug": "docs/384 §13.2 (Rodney 12-07): page-ins should use a player pause, but show nothing until unpause",
+    "fix": "kCloudedSlicedPageIn (CloudedSliced.cs): in a player pause SpiStep slices at 25 ms a frame; a Loading lot whose check passes is parked hidden; SpiRevealAtUnpause hands it back in the first unpaused frame (path=unpause)",
+    "save": "menu",
+    "note": "docs/384 §13.2 on Sunset Valley, NOT RUN. clouded-sliced-hhvisit-sv up to the switch read-back, then pause, request the biggest clouded venue, wait for loaded + parked + all hidden, 15 s more paused, unpause, activation. Without P2 (ic version 4) the paused page-in is one call.",
+    "expect": "pausewant state=1; hidden reaches state=3 parked=1 still-hidden=objects while paused and stays there 15 s; log clouded-sliced: paused-load; after unpause reveal-at-unpause n>=1, activated path=unpause, state=4; scriptErrorsMax 0, census equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: sliced-pagein on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "player pause (User context, no speed lock): the sliced queue keeps working (docs/384 §13.2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "pausewant"
+          ]
+        },
+        "mustMatch": "^sliced-pagein: pausewant lot=0x[0-9A-F]{16} objects=[1-9][0-9]* state=1$",
+        "note": "the biggest clouded venue requested while paused (camera class, deadline now)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "hidden"
+          ]
+        },
+        "note": "loaded while paused: its check passed and parked, every frozen object still hidden",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "hidden"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "state=3 parked=1 objects=([1-9][0-9]*) still-hidden=\\1 paused=1$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "hollow": "the lot never finished loading in the pause (4 min)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "hidden"
+          ]
+        },
+        "waitS": 15,
+        "mustMatch": "state=3 parked=1 objects=([1-9][0-9]*) still-hidden=\\1 paused=1$",
+        "note": "15 s later, still paused: still hidden and parked (the display waits for unpause)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "pausecount"
+          ]
+        },
+        "mustMatch": "^sliced-pagein: pausecount paused-load=\\+[1-9][0-9]* revealed=\\+0 parked=1$",
+        "note": "counters since pausewant, before unpause: loaded in this pause, nothing revealed yet (the status line counts the whole session: Play's own paused page-ins, c1207r2d paused-load=4 revealed=3)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "unpause: the first unpaused frame reveals it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "note": "activated at unpause",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+            "args": [
+              "last"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "state=4$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "hollow": "not activated within 60 s of unpause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": " revealed=[1-9][0-9]* parked=0$",
+        "note": "counters at the end"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 30,
+        "note": "page-in checks drained: census lines written"
       }
     ]
   },

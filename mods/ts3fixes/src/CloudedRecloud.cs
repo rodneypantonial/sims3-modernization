@@ -1007,6 +1007,9 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " not found";
             if (CbIndex(id) >= 0) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is clouded already";
+            string spi = SpiRecloudRefusal(id);   // docs/384 §4: loading, preload ring or 120 s dwell
+            if (spi != null) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " " + spi;
+            if (PlHeld(id)) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is held by the preload ring (docs/384 sec. 4)";
             RcStage("census lot=0x" + id.ToString("X16"));
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);
@@ -1059,6 +1062,7 @@ namespace Ts3Fixes
             uint lo = Lo(id), hi = Hi(id);
             List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
             Dictionary<string, string> rsState = RsStateOut(vector);   // docs/376 §11.11 GC-7 (off: null)
+            FpLot fpOut = FpRcTake(lot, id);   // docs/370 §145.7 (kCloudedBornIdentity; null when off): the page-out side of the identity diff
             RcStage("begin");
             CloudedIc.Imposter(lo, hi, 0);
             int rc = CloudedIc.OutBegin(lo, hi);
@@ -1086,6 +1090,7 @@ namespace Ts3Fixes
             if (hullWhy != null) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL " + hullWhy); return "recloud: FAIL " + hullWhy; }
             HpCancelWishes(wishes, id);   // the row is written: the lot goes out, its wishes drop through EA's CancelDream
             CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
+            FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
             CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedIc.PagedState(lo, hi);
@@ -1105,6 +1110,7 @@ namespace Ts3Fixes
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
             sl.OutsideDead = RcDeadOutside();
             try { RcFxDiag(id, fieldRefs, "out"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
+            RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
             // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)
@@ -1118,7 +1124,8 @@ namespace Ts3Fixes
         {
             public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose;
             public Dictionary<string, string> Refs, State; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
-            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, T0 = CbNowUs(); public string Cancel;
+            public List<GameObject> Live; public Dictionary<ulong, object> LiveFrom; public int LiveCount; public long AbsorbUs;   // docs/384 §4.1 absorb index
+            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
         }
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
@@ -1126,7 +1133,35 @@ namespace Ts3Fixes
         static ulong sRcFlushedId; static long sRcFlushedAt;   // the last lot whose drop a reader flushed (any path: page-in, venue run / queue)
         static long RcSinceFlushUs(ulong id) { return id == sRcFlushedId ? CbNowUs() - sRcFlushedAt : long.MaxValue; }
 
-        static void RcSliceAbsorb(RcSlice s) { foreach (object o in RcDeadOutside().Keys) s.OutsideDead[o] = true; }
+        // docs/384 §4.1 (r2j): the outside objects alive now (token map order); dead ones are already in s.OutsideDead
+        static void RcSliceIndex(RcSlice s)
+        {
+            s.Live = new List<GameObject>(); s.LiveFrom = sRcTokObject; s.LiveCount = sRcTokObject == null ? 0 : sRcTokObject.Count;
+            if (sRcTokObject == null) return;
+            foreach (object o in sRcTokObject.Values) { GameObject g = o as GameObject; if (g != null && !s.OutsideDead.ContainsKey(o)) s.Live.Add(g); }
+        }
+
+        static readonly Predicate<GameObject> sRcIsDead = delegate (GameObject g) { return g.HasBeenDestroyed; };
+
+        // outside objects dead now join the baseline. The index holds exactly the token map's GameObjects not yet dead while the map
+        // is the same instance with the same count (the map is only added to, by RcTokenFor during a write, and replaced or dropped
+        // whole); otherwise the full pass of before runs and the index is rebuilt. A dead object stays dead, so the index never re-adds
+        static void RcSliceAbsorb(RcSlice s)
+        {
+            long t0 = CbNowUs();
+            if (s.Live == null || !ReferenceEquals(s.LiveFrom, sRcTokObject) || (sRcTokObject != null && sRcTokObject.Count != s.LiveCount))
+            {
+                foreach (object o in RcDeadOutside().Keys) s.OutsideDead[o] = true;
+                RcSliceIndex(s);
+            }
+            else
+            {
+                List<GameObject> taken = new List<GameObject>();
+                RecloudCore.TakeDead(s.Live, sRcIsDead, taken);
+                foreach (GameObject g in taken) s.OutsideDead[g] = true;
+            }
+            s.AbsorbUs = CbNowUs() - t0;
+        }
 
         // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
         static bool RcSliceTick(RcSlice s, long budgetUs)
@@ -1135,8 +1170,8 @@ namespace Ts3Fixes
             // the game ran between two slices: an outside object it destroyed there is not the drop's (spawngate-repro-sv-1207
             // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
             RcSliceAbsorb(s);
-            int n = s.Vector.Count + s.NativeOnly.Count;
-            while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs))
+            int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
+            while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
             {
                 int i = s.Next++;
                 if (i < s.Vector.Count)
@@ -1160,7 +1195,8 @@ namespace Ts3Fixes
             }
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
-            if (budgetUs != long.MaxValue && us > budgetUs + RecloudCore.kSliceBudgetUs / 2) DiagLine("recloud: slice over-budget lot=0x" + s.Id.ToString("X16") + " tick=" + s.Ticks + " ms=" + (us / 1000.0).ToString("F1") + " at=" + s.Next + "/" + n);   // one slow Destroy names itself
+            if (budgetUs != long.MaxValue) { if (us > s.MaxSliceUs) s.MaxSliceUs = us; if (s.AbsorbUs > s.MaxAbsorbUs) s.MaxAbsorbUs = s.AbsorbUs; }   // budgeted slices only (not a flush, not the end checks)
+            if (budgetUs != long.MaxValue && us > budgetUs + RecloudCore.kSliceBudgetUs / 2) DiagLine("recloud: slice over-budget lot=0x" + s.Id.ToString("X16") + " tick=" + s.Ticks + " ms=" + (us / 1000.0).ToString("F1") + " absorb-ms=" + (s.AbsorbUs / 1000.0).ToString("F1") + " live=" + (s.Live == null ? 0 : s.Live.Count) + " at=" + s.Next + "/" + n);   // one slow Destroy names itself
             return s.Next >= n;
         }
 
@@ -1209,7 +1245,7 @@ namespace Ts3Fixes
             if (!same) c[kRcWritten]++;
             long endUs = CbNowUs() - e0;   // the end checks are one more step of their own
             s.Ticks++; s.BusyUs += endUs; if (endUs > s.MaxTickUs) s.MaxTickUs = endUs;
-            DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.Cancel));
+            DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.MaxSliceUs / 1000.0, s.MaxAbsorbUs / 1000.0, s.Cancel));
             string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + s.Before.Count + " census=0x" + s.Census.ToString("X8") + " same=" + (same ? 1 : 0)
                 + " kept=" + kept.Count + " (detached " + s.Detached + ", layout " + s.KeptLayout.Count + ") destroyed=" + s.Destroyed + " native-only=" + s.NativeDropped + " orphan-fx=" + s.OrphanFx.Count + " gone=" + s.Gone + " left=" + left + " tokens " + s.Seeded;
             DiagLine(line);
@@ -1308,7 +1344,8 @@ namespace Ts3Fixes
             // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
             try { RcFxDiag(k.Id, r.Refs, "finish"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
-            try { RcRestoreFx(k.Id, r.Census); } catch (Exception x) { DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
+            int offList = 0;
+            try { offList = RcRestoreFx(k.Id, r.Census); } catch (Exception x) { DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
             List<string> nowRaw = RcCensus(k.Id, null), was, now;
             List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
@@ -1344,10 +1381,16 @@ namespace Ts3Fixes
             if (!complete) l += " walk-incomplete";
             if (restated.Count > 0) l += " restated-fx=" + string.Join(",", restated.ToArray());
             if (liveMade.Count > 0) l += " live-made=" + liveMade.Count;
+            if (offList > 0) l += " fx-offlist=" + offList;   // §121.3: 0 after RcFxOnList; an off-list effect is never counted present
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
-            if (!equal) RcDiffRows(k.Id, was, now);   // docs/370 §114: the differing lines as clouded-objdiff.ts rows
+            // docs/370 §145.7: the identity diff of page-out against page-in names every differing object (both sources); without an
+            // identity basis (switch off, over the bound) the census lines as clouded-objdiff.ts rows (§114)
+            string idl = null;
+            try { idl = FpRcIn(lot, k.Id, !equal || grown.Count > 0); } catch (Exception x) { DiagLine("cloudedborn: objdiff lot=0x" + k.Id.ToString("X16") + " via=recloud identity threw " + x.GetType().Name); }
+            if (!string.IsNullOrEmpty(idl)) CbDiag(idl);
+            else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
@@ -1441,12 +1484,17 @@ namespace Ts3Fixes
         // (FNV-1 = the line's instance) runs EA's own PersistPostLoad: name, slot, position and started state as EA's writer saved
         // them at the page-out (PersistPreSave). A stray native handle it held is dropped first by EA's own effect pair. Anything
         // else (another effect, owner, count, a disposed handle) is left alone and still differs. Re-cloud lots only (never household).
+        // §121.2 (r2f p2gc-recloud): all 15 were live, slotted to their owner and held in its own field, but not in the lot's native
+        // object list. §121.3: vanilla lists them (ParentTo moves them into the owner's container), so RcFxOnList (CbFinish) moves
+        // them there first; one still off the list stays lost (counted, fx-offlist=N on the census line), never counted present.
         static Dictionary<Type, List<FieldInfo>> sRcFxFields = new Dictionary<Type, List<FieldInfo>>();
         static FieldInfo sRcFxDisposed;
-        static void RcRestoreFx(ulong lotId, List<string> census)
+        static int RcRestoreFx(ulong lotId, List<string> census)
         {
-            Dictionary<string, int> lost = RecloudCore.LostFx(census, RcCensus(lotId, null));
-            if (lost.Count == 0) return;
+            List<ulong> onLot = new List<ulong>();
+            int off = 0;
+            Dictionary<string, int> lost = RecloudCore.LostFx(census, RcCensus(lotId, onLot));
+            if (lost.Count == 0) return 0;
             if (sRcFxDisposed == null) sRcFxDisposed = typeof(ScriptCore.VisualEffect).GetField("mDisposed", BindingFlags.Instance | BindingFlags.NonPublic);
             int want = 0, done = 0, failed = 0;
             foreach (int n in lost.Values) want += n;
@@ -1454,21 +1502,71 @@ namespace Ts3Fixes
             foreach (string s in lost.Keys) owners[ulong.Parse(s.Substring(2, 16), System.Globalization.NumberStyles.HexNumber)] = true;
             foreach (ulong o in owners.Keys)
             {
+                // §121 r2c/r2d: lost=15 restored=0 failed=0 = every candidate skipped; one fx-why line per owner names the skip
+                StringBuilder why = new StringBuilder("recloud fx-why lot=0x" + lotId.ToString("X16") + " owner=0x" + o.ToString("X16"));
+                bool odd = false;
                 GameObject g = RcObj(o);
-                if (g == null || g.HasBeenDestroyed) continue;
+                if (g == null || g.HasBeenDestroyed) { DiagLine(why.Append(g == null ? " owner=none" : " owner=destroyed").ToString()); continue; }
+                why.Append(" class=" + g.GetType().Name + " fields=[");
+                List<Sims3.SimIFace.VisualEffect> fx = RcFxOf(g, why);
+                why.Append("] fx=[");
+                foreach (Sims3.SimIFace.VisualEffect v in fx)
+                {
+                    ScriptCore.VisualEffect e = v as ScriptCore.VisualEffect;
+                    if (e == null) { odd = true; why.Append(v.GetType().Name + ":not-scriptcore "); continue; }
+                    string name = e.EffectName;
+                    why.Append((name ?? "<null>") + "/" + (name == null ? "-" : RecloudCore.Fnv1(name).ToString("X8")) + ":");
+                    if (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(e)) { odd = true; why.Append("disposed "); continue; }
+                    ObjectGuid h = e.ObjectId;
+                    bool live = h.IsValid && Sims3.SimIFace.Objects.IsValid(h);
+                    ulong parent = live ? Slots.GetParentId(h).Value : 0;
+                    if (live && parent == o)   // live and slotted: not re-made; off the list = an ordering gap left (§121.3), stays lost
+                    {
+                        bool on = onLot.Contains(h.Value);
+                        if (!on) { off++; odd = true; }
+                        why.Append("slotted-live h=" + h.Value.ToString("X16") + " onlot=" + (on ? 1 : 0) + " ");
+                        continue;
+                    }
+                    odd = true;
+                    if (!RecloudCore.TakeLost(lost, o, name)) { why.Append("not-lost h=" + (live ? h.Value.ToString("X16") : "dead") + " "); continue; }
+                    if (live) RcFxDispose(h.Value);   // a stray unslotted copy goes first
+                    ((IPersistPostLoad)e).PersistPostLoad();
+                    bool ok = e.ObjectId.IsValid && Slots.GetParentId(e.ObjectId).Value == o;
+                    if (ok) done++; else failed++;
+                    why.Append((ok ? "restored " : "failed parent=" + (e.ObjectId.IsValid ? Slots.GetParentId(e.ObjectId).Value.ToString("X16") : "none") + " ") + "was=" + (live ? "stray " + parent.ToString("X16") : "dead") + " ");
+                }
+                if (odd) DiagLine(why.Append("]").ToString());   // light: only an owner with something not present
+            }
+            List<string> left = new List<string>();
+            foreach (KeyValuePair<string, int> kv in lost) if (kv.Value > 0) left.Add(kv.Key.Substring(2, 25) + "x" + kv.Value);
+            DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " offlist=" + off + " restored=" + done + " failed=" + failed + " left=[" + string.Join(",", left.ToArray()) + "]");
+            return off;
+        }
+
+        // docs/370 §121.3: vanilla ParentTo (0x95A360, 0x95AB1A-0x95AB4D) moves an owner-slotted effect into its owner's container
+        // (lot +0x14); our page-in makes or parents these (FishingSpawner mActiveEffects / mInactiveEffects, LoveTesterMachine mIdleFX,
+        // AppleBobbingContestTank mWaterVFX) before the owner is on the lot, so they stay off the list. Once the owner is on the lot,
+        // each live effect slotted to it and missing from the lot's native list goes to the owner's lot through EA's
+        // World.MoveObjectToObjectManager (IC 0x789420; lot manager id = LotId as in Stroller): the vanilla end state.
+        // Born, sliced and re-cloud page-ins (CbFinish). Clouded lots only, never a household lot; no Sim is touched.
+        static void RcFxOnList(Lot lot, ulong id)
+        {
+            Dictionary<ulong, bool> on = new Dictionary<ulong, bool>();
+            int n = CloudedIc.LotCount(Lo(id), Hi(id)), moved = 0;
+            for (int i = 0; i < n; i++) on[CloudedIc.LotObject(Lo(id), Hi(id), i)] = true;
+            foreach (GameObject g in lot.GetObjects<GameObject>())
+            {
+                if (g == null || g is Sim || g.HasBeenDestroyed || g.LotCurrent == null || g.LotCurrent.LotId != id || !on.ContainsKey(g.ObjectId.Value)) continue;
                 foreach (Sims3.SimIFace.VisualEffect v in RcFxOf(g))
                 {
                     ScriptCore.VisualEffect e = v as ScriptCore.VisualEffect;
-                    if (e == null || (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(e))) continue;
-                    ObjectGuid h = e.ObjectId;
-                    if (h.IsValid && Sims3.SimIFace.Objects.IsValid(h) && Slots.GetParentId(h).Value == o) continue;   // live and slotted: not lost
-                    if (!RecloudCore.TakeLost(lost, o, e.EffectName)) continue;
-                    if (h.IsValid && Sims3.SimIFace.Objects.IsValid(h)) RcFxDispose(h.Value);   // a stray unslotted copy goes first
-                    ((IPersistPostLoad)e).PersistPostLoad();
-                    if (e.ObjectId.IsValid && Slots.GetParentId(e.ObjectId).Value == o) done++; else failed++;
+                    ObjectGuid h = e == null ? ObjectGuid.InvalidObjectGuid : e.ObjectId;
+                    if (!h.IsValid || on.ContainsKey(h.Value) || !Sims3.SimIFace.Objects.IsValid(h) || Slots.GetParentId(h) != g.ObjectId) continue;
+                    World.MoveObjectToObjectManager(h, g.LotCurrent.LotId);
+                    on[h.Value] = true; moved++;
                 }
             }
-            DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " restored=" + done + " failed=" + failed);
+            if (moved > 0) DiagLine((RcIsOut(id) ? "recloud" : "cloudedborn:") + " fx-onlist lot=0x" + id.ToString("X16") + " moved=" + moved);
         }
         // docs/370 §142 diag (light, re-cloud lots only): for each owner whose VisualEffect field the page-out saw set, one line per
         // stage (out = at the page-out, pre = right after the native page-in before script init, finish = at RcFinish before the fx
@@ -1536,8 +1634,10 @@ namespace Ts3Fixes
             }
         }
 
-        // the VisualEffect values an object holds in its own instance fields (single, array or List), up the class chain
-        static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g)
+        // the VisualEffect values an object holds in its own instance fields (single, array or List), up the class chain;
+        // why != null gets "field=fx|null|listN|<type>" per field (fx-why diag)
+        static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g) { return RcFxOf(g, null); }
+        static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g, StringBuilder why)
         {
             List<Sims3.SimIFace.VisualEffect> r = new List<Sims3.SimIFace.VisualEffect>();
             List<FieldInfo> fs;
@@ -1556,8 +1656,10 @@ namespace Ts3Fixes
             foreach (FieldInfo f in fs)
             {
                 object v = f.GetValue(g);
+                int before = r.Count;
                 if (v is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)v);
                 else if (v is IEnumerable) foreach (object x in (IEnumerable)v) if (x is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)x);
+                if (why != null) why.Append(f.Name + "=" + (v == null ? "null" : v is Sims3.SimIFace.VisualEffect ? "fx" : v is IEnumerable ? "list" + (r.Count - before) : v.GetType().Name) + " ");
             }
             return r;
         }
@@ -1678,7 +1780,13 @@ namespace Ts3Fixes
                 if (op == "recloud-in") ids.AddRange(sRcLots.Keys);
                 else { ulong one; if (!RcParse(op.Substring(11), out one)) return "recloud: REFUSED bad lot id"; ids.Add(one); }
                 int ok = 0;
-                foreach (ulong id in ids) if (CbIndex(id) >= 0 && CbPageIn(id, "recloud-in")) ok++;
+                foreach (ulong id in ids)
+                {
+                    if (CbIndex(id) < 0) continue;
+                    // docs/384 §14.2: sliced like a must-load (queued, deadline now; the native part slices with P2), else one call
+                    if (SpiOn() && !CslDeferred(id)) { SpiWantLot(id, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "recloud-in"); ok++; continue; }
+                    if (CbPageIn(id, "recloud-in")) ok++;
+                }
                 string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending();
                 DiagLine(r);
                 return r;
