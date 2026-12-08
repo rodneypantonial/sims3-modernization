@@ -270,10 +270,16 @@ namespace Ts3Fixes
         static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksApt = new Dictionary<Type, CloudedCore.HookResult>();
         static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksOff = new Dictionary<Type, CloudedCore.HookResult>();   // off community lots
         static readonly Dictionary<Type, CloudedCore.HookResult> sCldHooksAptOff = new Dictionary<Type, CloudedCore.HookResult>();
+        static readonly Dictionary<Type, CloudedCore.HookResult>[] sCldHooksNl = { new Dictionary<Type, CloudedCore.HookResult>(), new Dictionary<Type, CloudedCore.HookResult>(),
+            new Dictionary<Type, CloudedCore.HookResult>(), new Dictionary<Type, CloudedCore.HookResult>() };   // no lifts (outside a mark)
         internal static CloudedCore.HookResult CldHooksOf(Type type, bool aptUnit, bool community)
         {
             CloudedCore.HookResult r;
-            Dictionary<Type, CloudedCore.HookResult> cache = aptUnit ? (community ? sCldHooksApt : sCldHooksAptOff) : (community ? sCldHooks : sCldHooksOff);
+            // a call outside a mark (sCldLiftWb -1: CbEnsureObjects / CbPonds / CbSpawns run between the mark's lots) classifies
+            // without lifts; sharing the mark's cache made its later lots read those unlifted pins (bp 1208i: 24 cloudedhooks
+            // disagree lines, community lots refused on "world builder data" with the world-builder replay on)
+            Dictionary<Type, CloudedCore.HookResult> cache = sCldLiftWb < 0 ? sCldHooksNl[(aptUnit ? 2 : 0) | (community ? 1 : 0)]
+                : aptUnit ? (community ? sCldHooksApt : sCldHooksAptOff) : (community ? sCldHooks : sCldHooksOff);
             if (cache.TryGetValue(type, out r)) return r;
             List<CloudedCore.HookLevel> chain = new List<CloudedCore.HookLevel>();
             for (Type t = type; t != null && t != typeof(GameObject) && t != typeof(object); t = t.BaseType)
@@ -299,7 +305,7 @@ namespace Ts3Fixes
         static void CldHooksReset(bool wb, bool spawner)
         {
             int ctx = (wb ? 1 : 0) | (spawner ? 2 : 0) | (CloudedCore.OwnablesLift ? 4 : 0) | CloudedCore.SpecialLift << 3 | (CloudedCore.UrnLift ? 1 << 9 : 0) | (CloudedCore.FutureReplaysLift ? 1 << 10 : 0) | (CloudedCore.GenericLift ? 1 << 11 : 0);   // SpecialLift takes bits 3-8
-            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksOff.Clear(); sCldHooksAptOff.Clear(); sCldHooksCtx = ctx; }
+            if (ctx != sCldHooksCtx) { sCldHooks.Clear(); sCldHooksApt.Clear(); sCldHooksOff.Clear(); sCldHooksAptOff.Clear(); foreach (Dictionary<Type, CloudedCore.HookResult> d in sCldHooksNl) d.Clear(); sCldHooksCtx = ctx; }
         }
 
         // the mark's pin: the hook classifier decides; the class-name lists (CldPinOf) are the cross-check (docs/370 §41.2)
