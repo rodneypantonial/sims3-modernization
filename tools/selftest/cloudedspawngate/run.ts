@@ -25,7 +25,7 @@ const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); r
 if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedSpawnGate = false;')) fail('kCloudedSpawnGate must exist, default off');
 if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedSpawnGate value="False" />')) fail('kCloudedSpawnGate missing from TUNING_XML');
 const gate = src('CloudedSpawnGate.cs');
-if (!gate.includes('ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawnGate')) fail('gate must need cloudedborn');
+if (!gate.includes('Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn")')) fail('gate must need cloudedborn');
 // order on the born path: clear, then the mark census
 const mark = between(src('CloudedBorn.cs'), 'static void CbMark()', 'static void CbDiag(');
 const clr = mark.indexOf('SgClear(lot, markSp, "born");'), mk = mark.indexOf('CbStateMk(lot, lot.LotId, markSp, "mark")');
@@ -45,7 +45,7 @@ if (!between(src('CloudedBorn.cs'), 'static bool CbPageIn(', 'static void CbWbdN
 const hook = between(src('SpawnerMapTag79.cs'), 'public void PlaceHook(', 'public void PlaceOrig(');
 if ((hook.match(/SgGate\(ref retObj\);/g) ?? []).length !== 3) fail('PlaceHook: SgGate must run at all 3 exits');
 // never during a page-in or its checks; never an inventory / held / Sim-linked spawn
-if (!gate.includes('static bool SgOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawnGate && CbLive(); }')) fail('SgOn must need clouding live: CloudedNative is unregistered with Born=0 (docs/370 §113)');
+if (!gate.includes('static bool SgOn() { return Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn") && CbLive(); }')) fail('SgOn must need clouding live: CloudedNative is unregistered with Born=0 (docs/370 §113)');
 if (!gate.includes('if (retObj == null || sCdOwn > 0 || !SgOn()) return;')) fail('SgGate must stand aside while a page-in or its checks run');
 if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh)') || !gate.includes('if (HouseholdExempt(s)) hh = true;')) fail('SgClear must keep inventory / held / InUse / household-referenced spawns');
 if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!all || clear == null) { kept += sn;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');
@@ -101,6 +101,14 @@ if (existsSync(q)) {
   const sv = (Array.isArray(rp) ? rp : rp.repros ?? []).find((r: { id?: string }) => r.id === 'clouded-spawngate-sv-b');
   const musts = JSON.stringify(sv ?? {});
   if (!musts.includes(JSON.stringify(reBlock.source).slice(1, -1)) || !musts.includes(JSON.stringify(reHeld.source).slice(1, -1))) fail('repro clouded-spawngate-sv-b must require block world-delta=0 and the held step');
+}
+// docs/389 S1a: venue hooks build the reason only past the checks; spawn gate uses the per-Type verdict
+{
+  const vn = src('CloudedVenues.cs');
+  const rh = between(vn, 'public bool RunHook()', 'public bool RunOrig()') + between(vn, 'public bool InsertHook(', 'public bool InsertOrig(');
+  if (/"(run|queue) " \+/.test(rh) || (rh.match(/VnLotOf\(/g) ?? []).length !== 2) fail('S1a: H1/H2 must read VnLotOf once each and build no reason string');
+  if (!between(vn, 'static void VnDestOf(', 'static int sVnCostN').includes('CbBackedOff(lot.LotId)) return;') || between(vn, 'static void VnDestOf(', 'static int sVnCostN').indexOf('"venue " + pre') < 0 ) fail('S1a: VnDestOf checks before the string');
+  if (/SgChain\(/.test(between(gate, 'static bool SgOneShot(', 'static bool SgOneShotClearable(')) || !gate.includes('static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }')) fail('S1a: class verdict must come from the per-Type cache');
 }
 if (bad) process.exit(1);
 console.log('cloudedspawngate wiring ok');

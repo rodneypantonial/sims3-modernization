@@ -47,6 +47,27 @@ namespace Ts3Fixes
             CbFirst(lot, "venue " + why);
         }
 
+        // same checks as VnDest; the "<pre><class name>" reason is built only past them (docs/389 S1a: 0 allocs on the common path)
+        static void VnDestOf(Lot lot, string pre, object inst)
+        {
+            if (lot == null || !VnOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0 || CbBackedOff(lot.LotId)) return;
+            if (SpiOwnsDest(lot)) return;
+            CbFirst(lot, "venue " + pre + inst.GetType().Name);
+        }
+
+        // docs/389 R2: one summary line per 60 s (hook calls, LotCurrent reads), at most 200 per session
+        static int sVnCostN, sVnCostReads, sVnCostNext, sVnCostLines;
+        static void VnCost(int reads)
+        {
+            sVnCostN++; sVnCostReads += reads;
+            int now = Environment.TickCount;
+            if (sVnCostNext == 0) { sVnCostNext = now + 60000; return; }
+            if (now - sVnCostNext < 0) return;
+            sVnCostNext = now + 60000;
+            if (sVnCostLines++ < 200) CbDiag("clouded: cost venue-hooks lot=0x0 n=" + sVnCostN + " cmp=0 icalls=0 reads=" + sVnCostReads + " us=0");
+            sVnCostN = 0; sVnCostReads = 0;
+        }
+
         static PropertyInfo sVnGigLot;
 
         // harness "cloudedborn venuenpc|venuehh": a non-household NPC (or the selected Sim, the player's own click) gets EA's
@@ -164,7 +185,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; RcSliceFlushLot(VnLotOf(ii.Target), "run"); if (!SpiRunHook(ii, VnLotOf(ii.Target))) return false; VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); RcSliceFlushLot(vl, "run"); if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -174,7 +195,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) { RcSliceFlushLot(VnLotOf(entry.Target), "queue"); if (SpiQueueHook(entry, VnLotOf(entry.Target))) return false; } if (entry != null) VnDest(VnLotOf(entry.Target), "queue " + entry.GetType().Name); } catch (Exception) { }
+                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; VnDestOf(vl, "queue ", entry); } } catch (Exception) { }
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction
@@ -184,7 +205,7 @@ namespace Ts3Fixes
         {
             public ServiceSituation CreateHook(Lot assignedLot, Sim createdSim, int cost, ObjectGuid requestingSim)
             {
-                try { VnDest(assignedLot, "service " + GetType().Name); } catch (Exception) { }
+                try { VnDestOf(assignedLot, "service ", this); } catch (Exception) { }
                 return CreateOrig(assignedLot, createdSim, cost, requestingSim);
             }
             public ServiceSituation CreateOrig(Lot assignedLot, Sim createdSim, int cost, ObjectGuid requestingSim) { return null; } // receives Service.CreateSituation

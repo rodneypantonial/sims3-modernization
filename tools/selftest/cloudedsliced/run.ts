@@ -73,7 +73,7 @@ const w = between(sl, 'static void SpiWaitLoaded(', 'public static string Sliced
 if (w.includes('Cancel(') || w.includes('SetPosition') || w.includes('Teleport') || w.includes('return false')) fail('the edge wait never cancels, moves or refuses the Sim');
 if (!w.includes('SpiActivate(id, "ceiling"); break;') || !w.includes('if (st == 3) { SpiBeforeSync(id); SpiActivate(id, "hard-cap"); break; }')) fail('edge wait: past the cap the Sim goes on (never stranded)');
 const vn = src('CloudedVenues.cs');
-if (!vn.includes('if (SpiQueueHook(entry, VnLotOf(entry.Target))) return false;') || !vn.includes('if (!SpiRunHook(ii, VnLotOf(ii.Target))) return false;') || !vn.includes('if (SpiOwnsDest(lot)) return;')) fail('venue hooks: queue / run / dest wiring');
+if (!vn.includes('if (SpiQueueHook(entry, vl)) return false;') || !vn.includes('if (!SpiRunHook(ii, vl)) return false;') || !vn.includes('if (SpiOwnsDest(lot)) return;')) fail('venue hooks: queue / run / dest wiring');
 if (!between(src('BlockedUse.cs'), 'public bool RouteHook(Route r)', 'public bool RouteOrig(').includes('SpiRouteHook(OwnerSim, r);')) fail('DoRoute hook: SpiRouteHook before the walk');
 if (!between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'RcStage("census').includes('SpiRecloudRefusal(id)')) fail('RcOut: sliced refusal');
 // P4 interface (docs/384 §12.2)
