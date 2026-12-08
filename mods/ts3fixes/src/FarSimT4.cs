@@ -122,7 +122,10 @@ namespace Ts3Fixes
                 if (!sFt4.Has(d.SimDescriptionId)) return;
                 int r = sFt4.Wake(d.SimDescriptionId, kind, sFt4Ops);
                 if (r == 2 || (r == 1 && sFt4Lines++ < kFt4LogCap))
-                    ShortcutLog("farsimt4: " + d.FullName + (r == 1 ? " rebuilt before " : " has no Sim after the rebuild before ") + T4.kKName[kind] + (r == 2 ? " (conflict, must be 0)" : ""));
+                {   // ts3native.log too: bp-tpgate-far 1208k could not tell which rule woke a far take (ring only)
+                    string l = "farsimt4: " + d.FullName + (r == 1 ? " rebuilt before " : " has no Sim after the rebuild before ") + T4.kKName[kind] + (r == 2 ? " (conflict, must be 0)" : "");
+                    ShortcutLog(l); DiagLine(l);
+                }
             }
             catch (Exception) { sFt4.Errors++; }
             Ft4Counters();
@@ -177,7 +180,7 @@ namespace Ts3Fixes
                     sFt4Desc.TryGetValue(id, out d);
                     if (d != null && d.CreatedSim != null)
                     {
-                        if (sFt4.Built(id, sFt4Ops) && sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " was built by another path; our placeholder removed (P4)");
+                        if (sFt4.Built(id, sFt4Ops) && sFt4Lines++ < kFt4LogCap) { string l = "farsimt4: " + d.FullName + " was built by another path; our placeholder removed (P4)"; ShortcutLog(l); DiagLine(l); }
                         continue;
                     }
                     bool live = sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed;

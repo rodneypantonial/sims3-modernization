@@ -188693,6 +188693,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal",
+        "note": "log only (tpgate-proxy-1208): careers before the re-cloud, so a later differ is split into born load vs re-cloud"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud"
           ]
         },
@@ -189171,6 +189183,18 @@
         },
         "waitS": 2,
         "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal",
+        "note": "log only (tpgate-proxy-1208): careers before the re-cloud, so a later differ is split into born load vs re-cloud"
       },
       {
         "soft": true,

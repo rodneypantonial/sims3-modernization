@@ -164,6 +164,12 @@ namespace Ts3Fixes
         static bool TgFarTake(Sim sim, Lot lot, Vector3 dest, string where)
         {
             if (!UhOn() || !TpGateCore.FarScope(true, UdPlayer(sim), false)) return false;
+            if (!TgHoldStays(sim))
+            {   // the T4 frame (FarSimT4.cs Ft4Frame, MustWake KNear) rebuilds a hold within R_far at once: the trip would be lost
+                PatchCounters()[kTgFarDeclined]++;
+                TgLog("clouded-tpgate: far-declined sim=" + sim.FullName + " lot=" + TgHex(lot) + " why=not far where=" + where);
+                return false;
+            }
             int refuse;
             FarTake t;
             try { t = FarSurface.TakeForUnload(sim, lot.LotId, 5, out refuse); }
@@ -184,6 +190,13 @@ namespace Ts3Fixes
             PatchCounters()[kTgFarTake]++;
             TgLog("clouded-tpgate: far-take sim=" + sim.FullName + " lot=" + TgHex(lot) + " travel=" + (int)min + "min where=" + where + " count=" + PatchCounters()[kTgFarTake]);
             return true;
+        }
+
+        // a far hold survives only past R_far of every viewer with T4 live (Ft4Frame: off or near = rebuilt on the next frame)
+        static bool TgHoldStays(Sim s)
+        {
+            try { return Ft4On() && sFs != null && FsDistCm(s.Position) > sFs.C.FarRadiusCm; }
+            catch (Exception) { return false; }
         }
 
         // H1 (CloudedVenues.cs VnInst.RunHook): false = the interaction is not run (far-Sim took the actor). Seen Sims, household
@@ -254,6 +267,7 @@ namespace Ts3Fixes
                 if (sTgSim == null) return TgNoNpc(home);
                 string r = RcHarness("recloud-npc");
                 if (r == null || r.IndexOf("REFUSED") >= 0) return "tpgate: REFUSED recloud " + r;
+                sRcNpcPick = home;   // the op re-clouds the home the teleporting NPC was picked to avoid, on every retry
                 sTgLast = "tpgate: unloading pending";
                 Simulator.AddObject(new LoopTask(TgUnloadingTask));
                 return "tpgate: unloading begun sim=" + sTgSim.FullName;
@@ -272,7 +286,7 @@ namespace Ts3Fixes
             if (op == "trip")
             {
                 bool q = sTgSim.InteractionQueue.Add(VisitCommunityLot.Singleton.CreateInstance(sTgLot, sTgSim, new InteractionPriority(InteractionPriorityLevel.High), true, true));
-                return "tpgate: trip sim=" + sTgSim.FullName + " lot=" + TgHex(sTgLot) + " queued=" + q;
+                return "tpgate: trip sim=" + sTgSim.FullName + " lot=" + TgHex(sTgLot) + " queued=" + q + " farpick=" + TgHoldStays(sTgSim);
             }
             if (op == "loading") SpiWantLot(sTgLot.LotId, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "tpgate harness");
             else if (op != "teleport") return "tpgate: REFUSED unknown op " + op;
@@ -293,7 +307,7 @@ namespace Ts3Fixes
                     SimDescription d = s.SimDescription;
                     if (avoid != 0 && ((s.LotCurrent != null && s.LotCurrent.LotId == avoid) || (d.LotHome != null && d.LotHome.LotId == avoid))) continue;
                     if ((pass & 1) == 0 && (s.LotCurrent == null || s.LotCurrent.IsWorldLot || CbIndex(s.LotCurrent.LotId) >= 0)) continue;
-                    if (pass < 2 && TgFarRule(s) != UnloadDesimCore.kTakeOk) continue;
+                    if (pass < 2 && (TgFarRule(s) != UnloadDesimCore.kTakeOk || !TgHoldStays(s))) continue;   // bp-tpgate-far 1208k: a near pick was rebuilt at once
                     return s;
                 }
             return null;

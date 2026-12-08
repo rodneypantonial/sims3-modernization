@@ -843,7 +843,7 @@ namespace Ts3Fixes
                         if (loc == null)
                         {
                             loc = new CareerLocation(); sRhLocOwnerF.SetValue(loc, rh); loc.Career = c;
-                            if (rh == null && ++sRhHhEarlyReads <= 20) { string l = "cloudedborn: rhhh read before init sim=" + d.FullName + " why=" + why; ShortcutLog(l); DiagLine(l); }
+                            if (rh == null && ++sRhHhEarlyReads <= 20) { string l = "cloudedborn: rhhh read before init sim=" + d.FullName + " why=" + why; ShortcutLog(l); DiagLine(l + " by " + Callers()); }
                         }
                         sRhLoc.SetValue(c, loc);
                         if (lent == null) lent = new List<RhHhLent>();

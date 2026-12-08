@@ -254,6 +254,7 @@ namespace Ts3Fixes
                     if (!sCbCareerBaseRes.TryGetValue(kv.Key, out nm)) { regen++; continue; }
                     missing++;
                     if (first == null) first = " first " + kv.Key + " missing";
+                    if (missing + diff <= 60) DiagLine("cloudedborn: careers row gone key=" + kv.Key + " was " + kv.Value + CkWhere(nm));
                     continue;
                 }
                 if (kv.Value != "-/-") jobs++;
@@ -262,6 +263,7 @@ namespace Ts3Fixes
                 else
                 {
                     diff++;
+                    if (missing + diff <= 60) DiagLine("cloudedborn: careers row changed key=" + kv.Key + " " + kv.Value + " -> " + v);
                     if (first == null)
                     {   // name + household flag: tells a household loss from an NPC one in the log line itself
                         SimDescription fd; nowDesc.TryGetValue(kv.Key, out fd);
@@ -273,6 +275,15 @@ namespace Ts3Fixes
             string l = "cloudedborn: careers equal " + eq + " differs " + diff + " missing " + missing + " jobs " + jobs + held + " regen " + regen + " picks " + picks + (first ?? "");
             DiagLine(l);
             return l;
+        }
+        // a missing resident (sv-clouded-proxy 1208k: Judy Bunch, Household set to none during the born load): where the name is now
+        static string CkWhere(string name)
+        {
+            foreach (Household h in Household.sHouseholdList)
+                if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
+                        if (d != null && d.FullName == name)
+                            return " now in household " + h.Name + " home " + (h.LotHome != null ? h.LotHome.LotId.ToString("X16") : "none") + " job " + (d.CareerManager != null ? RhOcc(d.CareerManager.Occupation) : "-");
+            return " now in no household";
         }
         static string RhOcc(Occupation o)
         {
