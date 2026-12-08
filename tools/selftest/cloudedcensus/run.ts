@@ -138,7 +138,7 @@ for (const [hook, orig] of [['PlanHook', 'PlanOrig'], ['PlanExHook', 'PlanExOrig
   const at = vn.indexOf(' ' + hook + '('), page = vn.indexOf('VnRoute(', at), call = vn.indexOf(orig + '(', at);
   if (at < 0 || !(page > at && page < call)) { console.log('FAIL CloudedVenues H3 ' + hook + ': page-in before ' + orig); process.exit(1); }
 }
-if (!vn.includes('if (Instantiator.kCloudedVenueRouteHook) ApplyVenueRouteHook();') || !vn.includes('if (tVnScan) { PatchCounters()[6033]++; return; }') || !/finally \{ tVnScan = was; \}/.test(vn)) { console.log('FAIL CloudedVenues H3: switch gate / scan guard'); process.exit(1); }
+if (!/static void ApplyCloudedVenueRouteTuned\(\)\s*\{\s*if \(!Instantiator\.kCloudedVenueRouteHook\) return;/.test(vn) || !/\n\s*ApplyCloudedVenueRouteTuned\(\);/.test(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'Fixes.cs'), 'utf8')) || !vn.includes('if (tVnScan) { PatchCounters()[6033]++; return; }') || !/finally \{ tVnScan = was; \}/.test(vn)) { console.log('FAIL CloudedVenues H3: switch gate / scan guard'); process.exit(1); }
 console.log('venue destination hooks page in first ok');
 
 // docs/370 §35: the round trip names each differing lot's classes against the mark (rerun6 ip: 113/105 with no class named),

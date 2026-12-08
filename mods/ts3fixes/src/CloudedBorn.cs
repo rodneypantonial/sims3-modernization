@@ -251,7 +251,7 @@ namespace Ts3Fixes
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
             Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
-            ApplyCloudedIdentity();   // docs/370 §65.7: urn lookups serve held descriptions, only with kCloudedStableIds
+            // docs/370 §65.7 urn lookups (kCloudedStableIds): ApplyCloudedIdentity runs in Fixes.ApplyTuned, here it read the C# default
             ApplyCloudedTimeStatue();   // docs/370 §72 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
             ApplyCloudedWorldTypes();   // lever 3 (CloudedWorldTypes.cs): CauseEffectService arrival-pass read hook, inert while kCloudedWorldTypes is off
             ApplyCloudedVenueType();   // docs/370 §60 B3

@@ -43,7 +43,7 @@ must(/if \(!draw && !\(c\[0\] is RhqRec\)\) return c\[0\];/.test(q), 'one candid
 must(/Array a = Array\.CreateInstance\(t, c\.Count\);/.test(q), 'padded answer keeps the vanilla length');
 must(/if \(go == null \|\| !rank\.TryGetValue\(go\.ObjectId\.Value, out k\)\) return null;/.test(q), 'a loaded candidate without a rank: cannot order, fall back');
 must((q.match(/^\s*"Sims3\.Gameplay\.[\w.+]+",/gm) || []).length === 24, '21 pick-one sites + 3 class 1 Length sites registered');
-must(/if \(Instantiator\.kCloudedRhqLength\)\s*foreach \(string s in new string\[\] \{\s*"Sims3\.Gameplay\.Objects\.RabbitHoles\.Subway\+TravelTo\+Definition\.Test",\s*"Sims3\.Gameplay\.Objects\.RabbitHoles\.Subway\+TravelToWith\+Definition\.Test",\s*"Sims3\.Gameplay\.Careers\.School\.ShowGraduationMessageCallback",\s*\}\) CloudedRhQueryCore\.Site\(s, CloudedRhQueryCore\.kPadDraw\);/.test(q), 'class 1 Length sites: null-padded, only with kCloudedRhqLength (docs/370 §133)');
+must(/static void ApplyCloudedRhqLengthTuned\(\)\s*\{\s*if \(!Instantiator\.kCloudedRhqLength\) return;\s*string\[\] sites = \{\s*"Sims3\.Gameplay\.Objects\.RabbitHoles\.Subway\+TravelTo\+Definition\.Test",\s*"Sims3\.Gameplay\.Objects\.RabbitHoles\.Subway\+TravelToWith\+Definition\.Test",\s*"Sims3\.Gameplay\.Careers\.School\.ShowGraduationMessageCallback",\s*\};\s*foreach \(string s in sites\) CloudedRhQueryCore\.Site\(s, CloudedRhQueryCore\.kPadDraw\);/.test(q) && /\n\s*ApplyCloudedRhqLengthTuned\(\);/.test(readFileSync(join(SRC, 'Fixes.cs'), 'utf8')), 'class 1 Length sites: null-padded, only with kCloudedRhqLength (docs/370 §133), registered in Fixes.ApplyTuned');
 must(/BarBrawlSituation\.CallPoliceAndJoinBrawl", CloudedRhQueryCore\.kPadDraw\)/.test(q), 'bar-brawl police draw: no page-in');
 must(/if \(p\.Type == t && p\.Site == RhqCaller\(\)\) return RhqFill\(p\.Winner, p\.Count\);/.test(q), 'joined pick: second half answered from the same draw');
 must(/site \+= " \(pad fallback\)"; cls = CloudedRhQueryCore\.kUnknown;/.test(q), 'pad fallback narrows as unknown');
@@ -66,7 +66,7 @@ const aw = readFileSync(join(SRC, 'CloudedRhAway.cs'), 'utf8');
 must(/kCloudedRhAway = false;/.test(inst), 'away switch defaults off');
 must(/<kCloudedRhAway value="False" \/>/.test(tuning), 'away tuning XML default off');
 must(/static bool RhAwayOn\(\) \{ return RhqOn\(\) && Instantiator\.kCloudedRhAway; \}/.test(aw), 'away needs the deferred query');
-must(/if \(Instantiator\.kCloudedRhAway\) ApplyCloudedRhAway\(\);/.test(live), 'away hooks only with the switch on');
+must(/static void ApplyCloudedRhAwayTuned\(\)\s*\{\s*if \(!Instantiator\.kCloudedRhAway\) return;/.test(aw) && /\n\s*ApplyCloudedRhAwayTuned\(\);/.test(readFileSync(join(SRC, 'Fixes.cs'), 'utf8')) && !/ApplyCloudedRhAway/.test(live), 'away hooks only with the switch on, installed in Fixes.ApplyTuned');
 must(/if \(RhAwayOn\(\) && CloudedRhQueryCore\.Away\(cls, site\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return OfTypeOrig\(t\); \}[^\n]*\s*List<RhqRec> outs = RhqOut/.test(q), 'H3: away before the narrow page-in');
 must(/if \(RhAwayOn\(\) && CloudedRhQueryCore\.Away\(cls, site\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return GetObjectsOrig\(type\); \}[^\n]*\s*if \(RhqObjects\(/.test(live), 'GetObjects: away before the narrow page-in');
 must(/GameStates\.IsLiveState && !RhLocAway\(\)\)/.test(live), 'job list: away skips the page-in');
