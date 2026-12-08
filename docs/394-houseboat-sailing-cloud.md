@@ -291,3 +291,71 @@ Total about 10-14 agent builds and one RE pass, no Apex PR. Prerequisite: `cloud
   world-file pairing after a vanilla move (I-725-12).
 - **Path to a smaller EASY slice:** after the §44 run and T0, "docked clouded units show hull + deck" (T0 + T3 only, about 3 builds
   and 1 run, no new EA state) is EASY on its own and is the first stage of this feature.
+
+## 14. Built (2026-12-08, branch `feature/houseboat-docked-visual-1208`, NOT RUN)
+
+Low priority (Rodney 2026-12-08: houseboats are out of this RC; `kCloudedHouseboats` stays default off). Two pieces, both behind
+`kCloudedHouseboats` (the managed mark makes the units); the visual also behind its own native switch.
+
+### 14.1 T0 static RE (Steam 1.67, capstone; retail 1.67 rows checked by bytes) [verified unless marked]
+- **§2.2 had the two objects the wrong way round.** `0xA44320` (0x50 bytes, vtable `0x105EAB0`) is a refcounted transform
+  link (`+4` refcount, `+8` the 0x220 object, `+0x10..+0x4F` offset matrix). `0xA44230` (0x220 bytes, base ctor `0x6FD710`) is the
+  real scene object that `0xAE3CD0` attaches to the hull's scene object; its `+0x210` is a raw pointer to group `+0x264`.
+  `0x6FAA90` sets a group's `+0x50` to the link; a member's world matrix = its local `+0x80` times link-get `0xA44430` (offset times
+  the 0x220 object's `+0x80`, `0x6FAF40`); a link with no 0x220 object gives identity. Allocator `0x4E3F90` (cdecl size, name, 0 x4).
+  The 0x220 object's transform setter is vtable `+0x20` = `0xA44260` (base `0x6FCF50`: rows at `+0x80`, then bounds `0x6FCBD0` and
+  spatial update `0x705B70`), so the culling / cell update follows a set (I-725-8 static side).
+- **I-725-11:** the scene object destructor `0x6FD930` detaches the 0x220 object (`0x6FC860(child, null, ...)`); link, `+0x2A0`,
+  `+0x2A4` and flag `+0x3D5` stay. Holder not freed.
+- **I-725-7, partly confirmed:** with the hull absent all session (born-paged unit) `+0x3D5` stays set and `0xAE3CD0` returns at
+  `0xAE3D28` every update; the lot's groups have no link, so nothing places the deck at the dock and nothing draws a hull. Whether
+  the dock lot's own imposter bake holds the hull is still open (the bake list is the dock lot's object vector `+0x14..+0x18`,
+  `0xADAFB2`); a clouded lot draws its stored imposter only with `[Clouded] ImposterVeto=1` (default 0).
+- **The call site:** the renderer update calls `0xAE3CD0` at `0xAEA20F` (retail `0xAE862F`, the 0x24 bytes before it equal), only
+  while `+0x3D5` is set and the boat id `+0x2A8/+0x2AC` is non-zero. The other caller is `SetHouseboat 0xAE54B0` (`0xAE554F`).
+- **Pose and model key of a hull that is never live in the session: not readable** (`0xAB33F0` bails out without the hull; Lot
+  `+0x470/+0x480` are offsets). Hence the capture at the mark below.
+
+### 14.2 `[Clouded] HouseboatVisual` (ts3native.ini, default 0; needs `Born=1`; files `clouded-hbvis.inl`, `clouded.cpp`)
+- **Mark (sim thread, hull live and docked):** ts3fixes calls `Mark` op 10 for the houseboat-lot row of every whole unit with a hull
+  (`cloudedhouseboats: visual capture unit=N lot=... rc=`). Native reads the hull's scene object (SceneObjMgr `0x6FDE10` / find
+  `0x6FE3B0`; class check vtable `0xFF97F8` [inferred: the hull is a 0x2D0 model object]) for its model key (`+0x238..+0x247`,
+  `{instLo, instHi, type, group}`) and pose (`+0x80`), and EA's 0x220 object pose (`+0x80`) for the deck; they ride in the skip
+  list as `h` lines (our own file under `lw/clouded/skip`, never the save; old readers skip `h` lines). Off: op 10 returns -1.
+- **Show (main thread):** our call at `0xAEA20F` runs EA's attach first, then for a listed lot that is still clouded, whose hull EA
+  cannot find, and whose renderer names the listed hull: EA's own link and 0x220 object are made as `0xAE3CD0` makes them (`+0x2A0`
+  / `+0x2A4`), groups `+0x264`, `+0x268`, `+0x26C` linked, the 0x220 object set to the captured deck pose; one 0x2D0 model object
+  (`0x6F5B40`, key `0x6F4860`, scene add `0x6E84B0` in the default group) at the captured hull pose. Lines `clouded: hbvis shown`.
+- **Hide:** when EA finds the hull again or the lot leaves the clouded set, the model leaves the scene (`0x6E4920`) and is released;
+  EA's attach re-binds its `+0x2A4` to the fresh hull (it reuses non-null `+0x2A0` / `+0x2A4`, T0). Lines `clouded: hbvis hidden`.
+- **Household:** units are household-exempt at the mark (`Candidate`); native never shows ours on the household lot (WM `+0xB0`),
+  the active lot (WM `+0x170`) or with no world (unknown scope); the household-sails rule pages every unit in.
+- **Faults:** the step runs under SEH; a fault logs once and stands the switch down. Quit line `clouded: hbvis quit shown= hidden= faults=`.
+- **Shortcuts (in code):** at a world quit our <= 16 model refs are not released (no main-thread quit point read yet); the
+  renderer's `+0x278` group list is not relinked (EA links later groups to `+0x2A0` itself, `0xAE5F1D`).
+- **[inferred, open]:** the hull scene object is the 0x2D0 class and its `+0x80` is world space (top-level); LOD 0 for the hull
+  model; the deck's groups `+0x268` / `+0x26C` may not refresh without `0x6FAAD0`; the resource-manager lookup (`0x4AFD20` vt `+0x44`)
+  returns non-zero for a loadable key. All checked by the one IP run (§14.4).
+- **Steam 1.67 only** (clouding is Steam-only, `#ifndef TS3A_TABLE`). Addresses are `TS3A(...)` with retail 1.67 rows (T0, bytes
+  checked); EA 1.69 rows are 0 (unresolved): handoff `docs/handoff/hbvis-ea169-1208.md`.
+
+### 14.3 I-725-12: pairing from the live hull (ts3fixes, behind `kCloudedHouseboats`)
+- The mark (`HbBuildUnits`) and the unit re-cloud gate (`RcUnitGate`) paired a dock with the hull named by its gangway's
+  back-reference (`Gangway.mHouseboatId`). Both now take the live hull whose own port (`Houseboat.mPortGangwayId`, read with
+  `GetPortGangway`, the save state `MoveToPort` sets) is this gangway (`HbHullAt`, rule `CloudedHouseboatsCore.PairHull`):
+  one claim = that hull; two claims (vanilla double booking, §3.2) = the port stays loaded (`two hulls claim the gangway`; a
+  household claimer is the one the household rule sees, so the household rule still answers first); no claim = the back-reference
+  only when its hull names no other port (the pre-394 rule), else an empty dock. Switch off: the back-reference as before.
+  Line `cloudedhouseboats: pairing gangway=... hull=... from the live hull's port (back-ref ..., claims N)` when the two differ.
+- [verified, decompiled] `Houseboat.LoadWorldBuilderData` sets `mPortGangwayId` from the world file and `SetPortGangway`s it; the
+  page-in replay (`CloudedReplay`, StartupComplete step) runs it for the objects on the paged lot. [inferred, open] a born unit
+  page-in therefore brings a moved hull back at its world-file dock; the layer that owns a moved hull is still the world-file
+  dock's. Not in this queue: a forced vanilla port move + save + reload step (no repro step exists yet; ledger I-725-12 test).
+- Self-check `tools/selftest/cloudedhouseboats`: +10 rule checks, +6 glue shapes, +4 mutations (two claims, live claim ignored,
+  stale back-ref used, conflict clouds), all killed; `householdexempt` sites updated.
+
+### 14.4 Queue (NOT in any chain; runs after the static-lot chains, on Rodney's go)
+`tools/harness/queues/clouded-hbvis-ip-1208.json`, one Isla Paradiso job: builds `ts3native.asi.hbvis-1208` +
+`ts3fixes.package.hbvis-1208` (clouded-cost-1208h tuning, `kCloudedHouseboats` on), ini `Clouded.HouseboatVisual=1`,
+`Clouded.ImposterVeto=1`; the lever-2 IP repro; read-backs for the switch, the capture, the list and `hbvis shown`; forbids
+`hbvis fault`, `threw`, script errors. Dry-run clean.

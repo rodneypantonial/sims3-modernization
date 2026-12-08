@@ -1083,6 +1083,7 @@ static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, 
     }
     return k;
 }
+#include "clouded-hbvis.inl"  // docs/394 §14 [Clouded] HouseboatVisual: docked clouded houseboat units show the boat (render-only)
 static void ClReadList(const wchar_t* world) {
     if (!_wcsicmp(world, g_clSkipFor)) return;
     wcscpy_s(g_clSkipFor, world), g_clSkipN = 0;
@@ -1098,6 +1099,7 @@ static void ClReadList(const wchar_t* world) {
     if (p && !bad) g_clSkipN = ClParseList((const char*)p, n, g_clSkip, CL_MAX), g_clCloudN = ClParseCloud((const char*)p, n, g_clCloud, CL_CLOUD_MAX), g_clRhN = ClParseRh((const char*)p, n, g_clRh, CL_RH_MAX),
                    g_clKeyN = ClParseKeys((const char*)p, n, g_clKeys, CL_KEYS_MAX);
     else g_clCloudN = 0, g_clRhN = 0, g_clKeyN = 0;
+    ClHbvRead(p && !bad ? (const char*)p : NULL, n);  // docs/394 §14
     g_clCloudGen++;  // docs/389 N1 (d): the pair index rebuilds
     free(p);
     if (bad) {
@@ -1983,6 +1985,7 @@ static int ClQuitImpl() {
     ClSlQuitReset();
     RkQuit();
     ClImpQuit();
+    ClHbvLog("quit"), InterlockedExchange(&g_clHbvN, 0);  // docs/394 §14
     ClJnQuit();  // docs/389 N2: before ClDrQuit closes the world gate
     ClDrQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
@@ -2004,7 +2007,7 @@ static ClAdvKey g_clMarkKeys[CL_KEYS_MAX];  // §70.5
 static int g_clMarkKeyN;
 static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, DWORD flags) {
     if (op == 0) {
-        g_clMarkN = 0, g_clMarkFor[0] = 0, g_clMarkCloudN = 0, g_clMarkRhN = 0, g_clMarkKeyN = 0;
+        g_clMarkN = 0, g_clMarkFor[0] = 0, g_clMarkCloudN = 0, g_clMarkRhN = 0, g_clMarkKeyN = 0, g_clMarkHbvN = 0;
         const DWORD lot = ClFindLot(id);
         const int ok = lot && ClSource(lot, g_clMarkFor);
         const bool world = ok && ClWorldFile(g_clMarkFor);
@@ -2033,6 +2036,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         return 0;
     }
     if (!g_clMarkFor[0]) return -1;
+    if (op == 10) return ClHbvMark(id, count | (ClU64)census << 32);  // docs/394 §14: hull = count (lo), census (hi)
     if (op == 6) {  // §56: object (count = lo, census = hi) of lot id clouds on a keep lot
         if (g_clMarkCloudN >= CL_CLOUD_MAX) return -2;
         g_clMarkCloud[g_clMarkCloudN].lot = id, g_clMarkCloud[g_clMarkCloudN].obj = count | (ClU64)census << 32;
@@ -2063,7 +2067,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     ClU64 size = 0, time = 0;
     if (!ClListPath(g_clMarkFor, f)) return -3;
     if (!ClStat(g_clMarkFor, &size, &time)) return -5;
-    static char buf[CL_MAX * 64 + CL_CLOUD_MAX * 40 + CL_RH_MAX * 136 + CL_KEYS_MAX * (CL_KEY_LEN + 40) + 160];
+    static char buf[CL_MAX * 64 + CL_CLOUD_MAX * 40 + CL_RH_MAX * 136 + CL_KEYS_MAX * (CL_KEY_LEN + 40) + CL_HBV_MAX * 420 + 160];
     int k = _snprintf_s(buf, sizeof buf, _TRUNCATE, "# clouded born-skip 2 size=%I64u time=%016I64x\n# lot id, vanilla objects, class census, lot worth, flags (2 = vacant home), ext (docs/370 §55)\n", size, time);
     for (int i = 0; i < g_clMarkN && k > 0; i++) {
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", g_clMark[i].id, g_clMark[i].count, g_clMark[i].census, g_clMark[i].worth, g_clMark[i].flags, g_clMark[i].ext);
@@ -2081,6 +2085,10 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     }
     for (int i = 0; i < g_clMarkKeyN && k > 0; i++) {  // §70.5 adventure keys (old readers skip 't' lines)
         const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "t %016I64x %016I64x %s\n", g_clMarkKeys[i].lot, g_clMarkKeys[i].obj, g_clMarkKeys[i].key);
+        k = m < 0 ? -1 : k + m;
+    }
+    for (int i = 0; i < g_clMarkHbvN && k > 0; i++) {  // docs/394 §14 houseboat visual records (old readers skip 'h' lines)
+        const int m = ClHbvFormat(buf + k, sizeof buf - k, g_clMarkHbv[i]);
         k = m < 0 ? -1 : k + m;
     }
     const bool ok = k > 0 && ClWriteAll(f, buf, (DWORD)k);
@@ -2711,6 +2719,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"DestroyRecord", 0, ini) == 1) ClDrApply();  // docs/384 §4.1 r2k: default 0
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"LotJournal", 0, ini) == 1)  // docs/389 N2: default 0, no detour
         g_clJnOn = true, Log("OK   clouded: lot journal LotJournal=1 (object event 4 node via 0x936BC0, armed by ts3fixes, ring %d creates)", (int)CL_JN_CAP);
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"HouseboatVisual", 0, ini) == 1)  // docs/394 §14: default 0
+        g_clHbvOn = PatchCalls("clouded: houseboat visual HouseboatVisual=1 (attach call 0xAEA20F -> 0xAE3CD0 + docked clouded boat: EA link + hull model)", kClHbvSite, 1);
     if (g_clImpOn) Log("OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped for clouded lots not paged in; household, active, destination, edit modes exempt)");
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     g_clSaveLoad = g_clLive && GetPrivateProfileIntW(L"Clouded", L"SaveLoad", 0, ini) == 1 ? 1 : 0;  // docs/370 §10.1, needs Born live; default 0

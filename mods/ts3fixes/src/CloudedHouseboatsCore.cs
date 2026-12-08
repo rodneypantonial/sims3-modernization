@@ -16,9 +16,23 @@ namespace Ts3Fixes
         // driven by a player Sim never clouds; while the household owns or stands on any houseboat every port stays loaded (its port
         // pickers list loaded gangways only, so a clouded port would change what the player sees).
         public const int kCandidate = 0, kHouseholdBoat = 1, kHouseholdSails = 2, kNoGangway = 3, kHullNotDocked = 4, kHullOffDock = 5,
-            kHullNoLot = 6, kHullBusy = 7, kUnitsFull = 8;
+            kHullNoLot = 6, kHullBusy = 7, kUnitsFull = 8, kTwoHulls = 9;
         static readonly string[] sWhy = { "candidate", "household houseboat", "household sails", "no gangway", "hull not docked",
-            "hull not on the dock lot", "hull has no houseboat lot", "hull in use or driven", "unit numbers full" };
+            "hull not on the dock lot", "hull has no houseboat lot", "hull in use or driven", "unit numbers full", "two hulls claim the gangway" };
+
+        // ---- hull <-> dock pairing (docs/394 I-725-12, behind kCloudedHouseboats) ----
+        // The live hull's own port (mPortGangwayId, the save state; EA's MoveToPort sets it) names its dock, not the gangway's
+        // back-reference, which a world-builder replay can leave at the world-file dock after a vanilla port move.
+        // claims = live hulls whose port gangway is this gangway; backRefLive = the gangway's mHouseboatId resolves to a live hull;
+        // backRefClaimsOther = that hull's own port is another gangway.
+        public const int kPairNone = 0, kPairLive = 1, kPairBackRef = 2, kPairConflict = 3;
+        public static int PairHull(int claims, bool backRefLive, bool backRefClaimsOther)
+        {
+            if (claims > 1) return kPairConflict;          // vanilla double booking (docs/394 §3.2): stays loaded
+            if (claims == 1) return kPairLive;
+            // no live hull claims it: the back-reference only when its hull names no other port (fallback, the pre-394 rule)
+            return backRefLive && !backRefClaimsOther ? kPairBackRef : kPairNone;
+        }
         public static string Why(int w) { return w >= 0 && w < sWhy.Length ? sWhy[w] : "why " + w; }
 
         // the houseboat lot's household is the player's: no active household (unknown scope), the active one, or an IsActive one
@@ -31,8 +45,16 @@ namespace Ts3Fixes
         public static int Candidate(bool householdSails, bool gangway, bool hull, bool hullHousehold, bool docked, bool hullOnDock,
             bool hullLot, bool busy, int unitsSoFar)
         {
+            return Candidate(householdSails, gangway, hull, hullHousehold, docked, hullOnDock, hullLot, busy, unitsSoFar, false);
+        }
+
+        // twoHulls = PairHull said kPairConflict (any claimer may be the household's: household rules still come first)
+        public static int Candidate(bool householdSails, bool gangway, bool hull, bool hullHousehold, bool docked, bool hullOnDock,
+            bool hullLot, bool busy, int unitsSoFar, bool twoHulls)
+        {
             if (householdSails) return kHouseholdSails;
             if (hull && hullHousehold) return kHouseholdBoat;
+            if (twoHulls) return kTwoHulls;
             if (!gangway) return kNoGangway;
             if (hull && !docked) return kHullNotDocked;
             if (hull && !hullOnDock) return kHullOffDock;

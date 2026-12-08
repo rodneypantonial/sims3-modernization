@@ -23,6 +23,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004A8380, 0x004A86A0},
     {0x004A850F, 0x004A882F},
     {0x004AA1B0, 0x004AA490},
+    {0x004AFD20, 0x004AFE80},  // docs/394 §14 T0 RE, bytes checked
     {0x004AFFC0, 0x004B0110},
     {0x004B009E, 0x004B01EE},
     {0x004B1AE0, 0x004B1CB0},
@@ -446,6 +447,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006DD353, 0x006DD083},
     {0x006E4720, 0x006E4390},
     {0x006E4770, 0x006E43E0},
+    {0x006E4920, 0x006E4590},  // docs/394 §14 T0 RE, bytes checked
+    {0x006E84B0, 0x006E82E0},  // docs/394 §14 T0 RE, bytes checked
     {0x006EA260, 0x006EA0F0},
     {0x006EBE30, 0x006EBCC0},
     {0x006EBF50, 0x006EBDE0},
@@ -459,12 +462,18 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006F3C50, 0x006F3AE0},
     {0x006F3DC0, 0x006F3C50},
     {0x006F401B, 0x006F3EAB},
+    {0x006F4840, 0x006F46D0},  // docs/394 §14 T0 RE, bytes checked
+    {0x006F4860, 0x006F46F0},  // docs/394 §14 T0 RE, bytes checked
     {0x006F4926, 0x00000000},
+    {0x006F5B40, 0x006F59A0},  // docs/394 §14 T0 RE, bytes checked
     {0x006F6B5B, 0x006F69BB},
     {0x006F7331, 0x006F7191},
     {0x006F734E, 0x006F71AE},
     {0x006F7B5D, 0x006F79BD},
     {0x006FA2DB, 0x006FA01B},
+    {0x006FAA90, 0x006FA7E0},  // docs/394 §14 T0 RE, bytes checked
+    {0x006FDE10, 0x006FDBE0},  // docs/394 §14 T0 RE, bytes checked
+    {0x006FE3B0, 0x006FE120},  // docs/394 §14 T0 RE, bytes checked
     {0x00703CB0, 0x00703CA0},
     {0x0070AE20, 0x0070AD80},
     {0x0070D990, 0x0070D9A0},
@@ -863,6 +872,10 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0099C299, 0x0099AAD9},
     {0x009B0530, 0x009AED00},
     {0x009C1B00, 0x009F0890},
+    {0x009DC510, 0x008C8D00},  // docs/394 §14 T0 RE, bytes checked
+    {0x00A44230, 0x00A42B70},  // docs/394 §14 T0 RE, bytes checked
+    {0x00A44320, 0x00A42C60},  // docs/394 §14 T0 RE, bytes checked
+    {0x00A443D0, 0x00A42D10},  // docs/394 §14 T0 RE, bytes checked
     {0x00A85DF0, 0x00000000},
     {0x00A89030, 0x00000000},
     {0x00A89696, 0x00000000},
@@ -906,6 +919,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00ADAE50, 0x00AD9F50},
     {0x00ADD2C0, 0x00ADC3E0},
     {0x00ADD860, 0x00ADC980},
+    {0x00AE3CD0, 0x00AE2C60},  // docs/394 §14 T0 RE, bytes checked
+    {0x00AEA20F, 0x00AE862F},  // docs/394 §14 T0 RE, bytes checked
     {0x00B02360, 0x00B009F0},
     {0x00B0E3C6, 0x00000000},
     {0x00B11A95, 0x00B10295},
@@ -995,6 +1010,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C88D80, 0x00C88CD0},
     {0x00C88FD0, 0x00C88F20},
     {0x00C8EC50, 0x00C8EBB0},
+    {0x00CF3C70, 0x00566590},  // docs/394 §14 T0 RE, bytes checked
     {0x00D442B0, 0x00D444F0},
     {0x00D4B150, 0x00D4B3A0},
     {0x00D4B159, 0x00D4B3A9},
@@ -1473,6 +1489,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00FF3CDC, 0x00FF4D5C},
     {0x00FF4250, 0x00FF52D0},
     {0x00FF42F8, 0x00FF5378},
+    {0x00FF97F8, 0x00FFA840},  // docs/394 §14 T0 RE, bytes checked
     {0x00FFC260, 0x00FFD2C8},
     {0x00FFC290, 0x00FFD2F8},
     {0x00FFC850, 0x00FFD8B8},
@@ -1507,6 +1524,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01044320, 0x01045338},
     {0x010445C0, 0x010455D8},
     {0x010652D4, 0x0106630C},
+    {0x01068D58, 0x01069D90},  // docs/394 §14 T0 RE, bytes checked
+    {0x01068D7C, 0x01069DB4},  // docs/394 §14 T0 RE, bytes checked
     {0x0106E8A8, 0x0106F8C8},
     {0x0107396C, 0x0102BBA4},
     {0x0107A538, 0x00F998F8},
@@ -1621,6 +1640,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011CF430, 0x011D0430},
     {0x011CF448, 0x011D0448},
     {0x011CF490, 0x011D0490},
+    {0x011D1860, 0x011D2860},  // docs/394 §14 T0 RE, bytes checked
     {0x011D3E28, 0x011D4E28},
     {0x011D4068, 0x011D5068},
     {0x011D40C4, 0x011D50C4},
@@ -1776,7 +1796,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1738;
+constexpr int ts3addr_count = 1758;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
