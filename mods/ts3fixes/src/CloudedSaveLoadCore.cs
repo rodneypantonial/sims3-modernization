@@ -6,6 +6,8 @@ namespace Ts3Fixes
     // docs/389 S4, the pure half of CloudedSaveLoad's group wait (self-test tools/selftest/cloudedsaveloadgroups): a group waits while
     // any object it attaches is held and not yet post-loaded. Built once at the hold (object -> groups, per-group unresolved count),
     // then each post-loaded object decrements its groups, a group at zero joins the ready queue. No game types.
+    public delegate List<int> CslHeldNow(int group);
+
     public sealed class CslGroupIndex
     {
         readonly Dictionary<int, int> mCount = new Dictionary<int, int>();           // group -> attached objects still held
@@ -44,6 +46,21 @@ namespace Ts3Fixes
         }
 
         public List<int> TakeReady() { List<int> r = new List<int>(mReady); mReady.Clear(); return r; }
+        // groups at zero, each re-read once (heldNow: the attached objects still held now, null = unreadable): one attached after the hold
+        // keeps the group waiting (re-armed); an unreadable list moves it to the old test
+        public List<int> TakeReady(CslHeldNow heldNow)
+        {
+            List<int> r = new List<int>();
+            foreach (int g in mReady)
+            {
+                List<int> now = heldNow(g);
+                if (now == null) mUnsure[g] = true;
+                else if (now.Count > 0) Add(g, now, false);
+                else r.Add(g);
+            }
+            mReady.Clear();
+            return r;
+        }
         public List<int> Unsure() { return new List<int>(mUnsure.Keys); }
         public void Forget(int group) { mUnsure.Remove(group); }
         public void Clear() { mCount.Clear(); mRev.Clear(); mReady.Clear(); mUnsure.Clear(); Links = 0; }

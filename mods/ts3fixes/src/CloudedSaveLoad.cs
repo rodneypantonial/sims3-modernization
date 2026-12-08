@@ -127,17 +127,7 @@ namespace Ts3Fixes
                 {
                     IScriptObjectGroup g = tables[i][j] as IScriptObjectGroup;
                     if (g == null) continue;
-                    List<int> keys = new List<int>(); bool bad = false;
-                    try
-                    {
-                        foreach (DictionaryEntry e in g.AttachedObjects)
-                        {
-                            cmp++;
-                            int k; bool grp;
-                            if (e.Key != null && sCslIndex.TryGetValue(e.Key, out k) && sCslHeld.TryGetValue(k, out grp)) keys.Add(k);
-                        }
-                    }
-                    catch (Exception) { bad = true; }
+                    int cmpG; bool bad; List<int> keys = CslAttachedHeld(g, out bad, out cmpG); cmp += cmpG;
                     if (bad || keys.Count > 0) { int gi = (i << 8) | j; sCslHeld[gi] = true; sCslGi.Add(gi, keys, bad); }
                 }
             CslCost("hold", sCslIndex.Count, cmp, t0);
@@ -151,6 +141,23 @@ namespace Ts3Fixes
             string l = "cloudedsaveload: hold lots " + CslDeferCount() + " objects " + sCslHeld.Count;
             ShortcutLog(l); DiagLine(l);
             return true;
+        }
+
+        // the attached objects of g that are held now (bad: the list threw)
+        static List<int> CslAttachedHeld(IScriptObjectGroup g, out bool bad, out int cmp)
+        {
+            List<int> keys = new List<int>(); bad = false; cmp = 0;
+            try
+            {
+                foreach (DictionaryEntry e in g.AttachedObjects)
+                {
+                    cmp++;
+                    int k; bool grp;
+                    if (e.Key != null && sCslIndex.TryGetValue(e.Key, out k) && sCslHeld.TryGetValue(k, out grp)) keys.Add(k);
+                }
+            }
+            catch (Exception) { bad = true; }
+            return keys;
         }
 
         // a group waits while any object it attaches is held and not yet post-loaded
@@ -198,7 +205,7 @@ namespace Ts3Fixes
             else
             {
                 // docs/389 S4: the groups whose last waiter was post-loaded, plus the few whose attached list was unreadable (old test)
-                foreach (int k in sCslGi.TakeReady()) if (sCslHeld.ContainsKey(k)) ready.Add(k);
+                foreach (int k in sCslGi.TakeReady(delegate(int gk) { bool b; int c; IScriptObjectGroup gg = CslAt(gk) as IScriptObjectGroup; if (gg == null) return new List<int>(); List<int> h = CslAttachedHeld(gg, out b, out c); cmp += c; return b ? null : h; })) if (sCslHeld.ContainsKey(k)) ready.Add(k);
                 foreach (int k in sCslGi.Unsure())
                 {
                     cmp++;

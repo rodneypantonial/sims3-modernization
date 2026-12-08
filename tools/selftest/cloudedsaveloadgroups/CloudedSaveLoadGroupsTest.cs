@@ -16,15 +16,29 @@ static class CloudedSaveLoadGroupsTest
         gi.Add(100, new List<int> { 1, 2 }, false);
         gi.Add(101, new List<int> { 2, 100 }, false);
         gi.Add(102, new List<int>(), true);
-        Check(gi.TakeReady().Count == 0, "nothing ready at build");
-        gi.Resolve(1); Check(gi.TakeReady().Count == 0, "one waiter left");
-        gi.Resolve(1); Check(gi.TakeReady().Count == 0, "resolve is idempotent");
-        gi.Resolve(2); List<int> r = gi.TakeReady();
+        Check(gi.TakeReady(delegate(int g) { return new List<int>(); }).Count == 0, "nothing ready at build");
+        gi.Resolve(1); Check(gi.TakeReady(delegate(int g) { return new List<int>(); }).Count == 0, "one waiter left");
+        gi.Resolve(1); Check(gi.TakeReady(delegate(int g) { return new List<int>(); }).Count == 0, "resolve is idempotent");
+        gi.Resolve(2); List<int> r = gi.TakeReady(delegate(int g) { return new List<int>(); });
         Check(r.Count == 1 && r[0] == 100, "100 ready, 101 still waits on group 100");
-        gi.Resolve(100); r = gi.TakeReady();
+        gi.Resolve(100); r = gi.TakeReady(delegate(int g) { return new List<int>(); });
         Check(r.Count == 1 && r[0] == 101, "101 ready after group 100 is post-loaded");
         Check(gi.Unsure().Count == 1 && gi.Unsure()[0] == 102, "unreadable group stays on the old test");
-        Check(gi.TakeReady().Count == 0, "queue drained");
+        Check(gi.TakeReady(delegate(int g) { return new List<int>(); }).Count == 0, "queue drained");
+        // an object attached after the hold: the zero-count recheck keeps the group waiting, then releases it
+        CslGroupIndex lt = new CslGroupIndex();
+        List<int> late = new List<int>();
+        lt.Add(200, new List<int> { 1 }, false);
+        lt.Resolve(1);
+        late.Add(5);   // 5 attached to 200 after the hold and still held
+        List<int> got1 = lt.TakeReady(delegate(int g) { return new List<int>(late); });
+        Check(got1.Count == 0, "late attach: group 200 keeps waiting");
+        lt.Resolve(5); late.Clear();
+        got1 = lt.TakeReady(delegate(int g) { return new List<int>(late); });
+        Check(got1.Count == 1 && got1[0] == 200, "late attach: released once the late object is post-loaded");
+        CslGroupIndex ur = new CslGroupIndex();
+        ur.Add(300, new List<int> { 1 }, false); ur.Resolve(1);
+        Check(ur.TakeReady(delegate(int g) { return null; }).Count == 0 && ur.Unsure().Contains(300), "unreadable at recheck: old test");
         // random: counter result equals the rescan, step by step
         Random rnd = new Random(7);
         for (int round = 0; round < 300; round++)
@@ -44,6 +58,7 @@ static class CloudedSaveLoadGroupsTest
                 att[gid] = a;
                 if (a.Count > 0) { waiting.Add(gid); ix.Add(gid, a, false); }
             }
+            CslHeldNow now = delegate(int g) { List<int> h = new List<int>(); foreach (int k in att[g]) if (held.Contains(k)) h.Add(k); return h; };
             List<int> order = new List<int>(held);
             for (int i = order.Count - 1; i > 0; i--) { int j = rnd.Next(i + 1); int t = order[i]; order[i] = order[j]; order[j] = t; }
             int at = 0;
@@ -60,7 +75,7 @@ static class CloudedSaveLoadGroupsTest
                 List<int> want = new List<int>();
                 foreach (int g in waiting) { bool w = false; foreach (int k in att[g]) if (held.Contains(k)) w = true; if (!w) want.Add(g); }
                 want.Sort();
-                List<int> got = ix.TakeReady(); got.Sort();
+                List<int> got = ix.TakeReady(delegate(int g) { return now(g); }); got.Sort();
                 Check(want.Count == got.Count && string.Join(",", want.ConvertAll(x => x.ToString()).ToArray()) == string.Join(",", got.ConvertAll(x => x.ToString()).ToArray()), "round " + round + ": ready set equals the rescan");
                 foreach (int g in want) { waiting.Remove(g); held.Remove(g); ix.Resolve(g); }
             }
