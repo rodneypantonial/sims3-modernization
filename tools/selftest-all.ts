@@ -159,6 +159,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/unloaddesim/run.ts': CSC,
   'tools/selftest/tpgate/run.ts': CSC,
   'tools/selftest/cloudinggates/run.ts': CSC,
+  'tools/selftest/farsimshells/run.ts': CSC,
   'tools/selftest/cloudedhousehold/run.ts': CSC,
   'tools/selftest/cloudedpreload/run.ts': CSC,
   'tools/selftest/cloudedlotjournal/run.ts': CSC,
@@ -341,6 +342,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 
 const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
+  'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   'tools/offload3-closure.ts': 180,

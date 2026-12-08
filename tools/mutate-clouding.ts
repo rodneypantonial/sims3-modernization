@@ -88,7 +88,7 @@ else {
   const tree = resolve(v.tree ?? '.'), N = Number(v.n ?? 8);
   const map = testsFor(tree), res: any[] = [], baseOk = new Map<string, boolean>();
   const healthy = (d: string) => baseOk.get(d) ?? (baseOk.set(d, runTest(tree, d).ok), baseOk.get(d)!);
-  const files = Object.keys(map).filter(f => /^(Clouded|FarSim|TripStage|UnloadDesim|Recloud|CarTrip)/.test(f) && (!v.only || new RegExp(v.only).test(f))).sort();
+  const files = Object.keys(map).filter(f => /^(Clouded|FarSim|TripStage|UnloadDesim|Recloud|CarTrip|BoatTrip|FieldTripAdult|UnseenVisitTrip)/.test(f) && (!v.only || new RegExp(v.only).test(f))).sort();
   for (const f of files) {
     const p = join(tree, 'mods', 'ts3fixes', 'src', f), orig = readFileSync(p, 'utf8');
     const eol = orig.includes('\r\n') ? '\r\n' : '\n', lines = orig.split(/\r?\n/);
