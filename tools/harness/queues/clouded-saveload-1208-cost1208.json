@@ -782,12 +782,12 @@
         "ts3fixes: cloudedborn: travel arrival lot=0x1 frames=0 paged"
       ]
     },
-    "^ts3native 0\\.36\\.314-c1207r1 ": {
+    "^ts3native 0.36.317-cc1208 ": {
       "match": [
-        "ts3native 0.36.314-c1207r1 2026-12-07 23:10:00"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.313-treedrop1207e 2026-12-07 12:28:24"
+        "ts3native 0.36.314-c1208s2 (built Dec  8 2026) loaded"
       ]
     },
     "^ts3fixes: bornscript: world load held [1-9]\\d* alarms parked \\d+ urns served \\d+ failed 0$": {
@@ -1010,15 +1010,6 @@
         "clouded: saveload defer-list-written lots=3 clock=1 x"
       ]
     },
-    "^ts3native 0\\.36\\.314-c1208s2 ": {
-      "match": [
-        "ts3native 0.36.314-c1208s2 loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.314-c1208s1 loaded",
-        "ts3native 0.36.314-c1207r1 loaded"
-      ]
-    },
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedBornIdentity, kCloudedZ",
@@ -1059,7 +1050,7 @@
         "repro": "clouded-saveload-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.314-c1208s2 ": 1,
+        "^ts3native 0.36.317-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
@@ -1137,7 +1128,7 @@
         "repro": "clouded-saveload-rv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.314-c1208s2 ": 1,
+        "^ts3native 0.36.317-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,

@@ -946,13 +946,12 @@
         "clouded: saveload defer-list-written lots=3 clock=1 x"
       ]
     },
-    "^ts3native 0\\.36\\.314-c1208s2 ": {
+    "^ts3native 0.36.317-cc1208 ": {
       "match": [
-        "ts3native 0.36.314-c1208s2 loaded"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.314-c1208s1 loaded",
-        "ts3native 0.36.314-c1207r1 loaded"
+        "ts3native 0.36.316-n2j1208 (built Dec  8 2026) loaded"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
@@ -1047,14 +1046,6 @@
       ],
       "noMatch": [
         "ts3fixes: cloudedborn: census lot=0x7D6F001A00D62480 unexplained=0"
-      ]
-    },
-    "^ts3native 0.36.317-cc1208 ": {
-      "match": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.316-n2j1208 (built Dec  8 2026) loaded"
       ]
     }
   },
@@ -1221,7 +1212,6 @@
       },
       "logRequire": {
         "^ts3native 0.36.317-cc1208 ": 1,
-        "^ts3native 0\\.36\\.314-c1208s2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,

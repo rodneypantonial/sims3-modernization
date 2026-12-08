@@ -5,12 +5,12 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
   "regexCases": {
-    "^ts3native 0\\.36\\.314-c1207r1 ": {
+    "^ts3native 0.36.317-cc1208 ": {
       "match": [
-        "ts3native 0.36.314-c1207r1 2026-12-07 12:28:24"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.313-treedrop1207e 2026-12-07 12:28:24"
+        "ts3native 0.36.314-c1207r1 (built Dec  8 2026) loaded"
       ]
     },
     "^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 ": {
@@ -1119,7 +1119,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.314-c1207r1 ": 1,
+        "^ts3native 0.36.317-cc1208 ": 1,
         "^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 ": 1,
         "^OK   treedrop: v3 tree merge \\(0x95EFB6 in 0x95EC10\\) hooked; bind skip \\(0x94EFEE\\) hooked$": 1,
         "^treedrop: merge #\\d+ lot=0xF59000345CBEA780 kept=0x2859003729D21E70 removed=0x2859003729D21E80 key=": 1,
