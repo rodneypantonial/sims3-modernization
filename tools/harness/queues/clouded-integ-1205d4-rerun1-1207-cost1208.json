@@ -507,10 +507,11 @@
     },
     "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": {
       "match": [
-        "ts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=13/13 same=0 kept=0/0 tokens=4200 byref=0 ms=12.0 passes=2"
+        "ts3fixes: recloud in lot=0xF59000345CBEAA20 census=equal objects=619/619 same=0 kept=0/0 tokens=25114 byref=0 ms=351.3 passes=61 pose=differs state=differs fields=6036"
       ],
       "noMatch": [
-        "ts3fixes: recloud in lot=0x0908001F397A8970 census=differs objects=14/13 same=0"
+        "ts3fixes: recloud in-why lot=0xF59000345CBEAA20 why=must-load: pinned object (after flush)",
+        "ts3fixes: recloud in lot=0x08F30052956C2AA0 census=differs objects=497/501 same=0 kept=0/0 tokens=0 byref=0 ms=415.1 passes=61 pose=differs state=equal fields=4859"
       ]
     },
     "^ts3fixes: recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": {
@@ -2260,7 +2261,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -2383,7 +2385,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
