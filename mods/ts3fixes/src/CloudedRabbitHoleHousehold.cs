@@ -317,6 +317,7 @@ namespace Ts3Fixes
                 if (!ok[i] || rs[i].Cls == CloudedRhHouseholdCore.kUnclassified) sRhHhReaderFail = (sRhHhReaderFail == null ? "" : sRhHhReaderFail + ",") + rs[i].Site;
             }
             sRhHhReadersOk = CloudedRhHouseholdCore.ReadersOk(cls, ok);
+            TunedLog("kCloudedRabbitHoleHousehold", sRhHhReadersOk, rs.Count + " job-building readers" + (sRhHhReadersOk ? "" : " (not ok: " + sRhHhReaderFail + ")"));
             if (!sRhHhReadersOk && Instantiator.kCloudedRabbitHoleHousehold) ShortcutLog("cloudedborn: rhhh readers not ok, household job lots stay in: " + sRhHhReaderFail);
         }
 
