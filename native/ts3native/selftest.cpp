@@ -15000,6 +15000,15 @@ int main(int argc, char** argv) {
                e->ExceptionRecord->ExceptionAddress, at, GetCurrentThreadId());
         return EXCEPTION_EXECUTE_HANDLER;
     });
+    // [UserDiag] cap key = prefix + first word (r1f 12-08: chatty cloudedborn kinds dropped "cloudedborn: hold left")
+    assert(UdKeyLen("cloudedborn: hold left 12") == 17);   // "cloudedborn: hold"
+    assert(UdKeyLen("cloudedborn: spawngate cleared 3") == 22);
+    assert(UdKeyLen("recloud: slice over-budget lot=0x1") == 14);   // "recloud: slice"
+    assert(UdKeyLen("recloud stage=census lot=0x1") == 24);   // no ':' in 24 chars: the first 24 as before
+    assert(UdKeyLen("clouded: 0x08F3003DA1F653B0 x") == 7);   // an id is no kind: prefix only
+    assert(UdKeyLen("far: x=1") == 6 && UdKeyLen("nocolon") == 7 && UdKeyLen("a:") == 2);
+    assert(UdKeyLen("0123456789012345678901234567890123456789: tail") == kUdPrefixLen);
+    assert(UdKeyLen("01234567890123456789: longwordpastthekeylength") == kUdKeyLen);   // never past the key buffer
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
     // PatchImm32: all sites match -> written; one differs -> nothing written.

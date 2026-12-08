@@ -209455,6 +209455,63 @@
         "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
       },
       {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x08F3003DA1F653B0,0x08F3003CEC427830,*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x08F3003DA1F653B0,0x08F3003CEC427830,\\*$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "born rows for the save (r1f 12-08: AP play flow + must-loads paged every born lot in and the spawn took the last one, roundtrip listed 0): re-cloud 0x08F3003DA1F653B0 / 0x08F3003CEC427830, small lots the play flow paged in (rc=0 random=0 census=equal in clouded-holdersr2-ap r1f), else any candidate (*); a refusal names why (collect-all)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "no born row at the save: the re-cloud refused or the lot paged back in (the re-cloud poll answer names why); the round trip would list 0"
+        },
+        "note": "gate: born lots exist at the save, else the manifest and round-trip steps are hollow (fails fast before the save-load)"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedInteg-ap"
