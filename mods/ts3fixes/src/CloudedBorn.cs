@@ -401,6 +401,7 @@ namespace Ts3Fixes
             MpReset();   // docs/376 §11.12 GC-11
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
             CxReset();   // docs/389 S2
+            CaReset();   // docs/391 MP-1
             if (!CbLive()) return;
             CslArm();
             CdQuit();
@@ -1606,6 +1607,7 @@ namespace Ts3Fixes
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
+            CaStep();   // docs/391 MP-1 cloudedarrive: far takes and deferred page-ins of arrivals on clouded lots
             CtsTick();  // docs/370 §61 a held time-statue type changed holder: its lot pages in first
             // docs/384 §4 P4: the ring's last member paged in leaves no clouded row, so the PlStep below never ran again and the lot
             // stayed "requested" and held (preload-ring-sv-1207 c1207r2f: recloud in why=preload, done=0 for 10 min); with no row
@@ -1750,6 +1752,8 @@ namespace Ts3Fixes
             }
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
+            if (op == "arrive hh" || op == "arrive npc" || op == "arrive-poll") return CaHarness(op);   // docs/391 MP-1
+            if (op == "hhdest") return CaHhDestCheck();   // docs/391 MP-2
             if (op == "venuetele" || op == "venuetele-poll") return VnTeleCheck(op == "venuetele-poll");   // docs/370 §43.1 H8 teleport arrival
             if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)

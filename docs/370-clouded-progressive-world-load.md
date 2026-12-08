@@ -6462,3 +6462,9 @@ src=native .. side=+]` at the lot centre, all `why=venue arrival passes=5 census
   household went active no clouding of it happened: re-cloud refused its lots (`near a household Sim`, `a household lives here`), and at
   the save census reads `-> household home`. No hard-rule break; the born list of a new game is written before any household is chosen.
   Rerun check: 0 `differs lot=` on the venue-arrival lots, `prestart-held` lines on them, round trip still all equal.
+
+## 137. Mod placement arrival guard (2026-12-08, docs/391 §8, built, not run)
+
+H8 `Sim.InternalOnSetLotCurrent` is the arrival guard for every clouded lot state, independent of `kCloudedVenues` (MP-1
+`cloudedarrive`, `CloudedArrive.cs`); H1/H2 page a household actor's destination in with the lever off (MP-2). Details, counters
+[6078-6084] and the smoke queue `clouded-arrive-1208`: docs/391 §8.

@@ -40,18 +40,39 @@ namespace Ts3Fixes
         }
 
         // page a born lot in before EA reads it; one CbIndex lookup, early out with no born lots
-        static void VnDest(Lot lot, string why)
+        static void VnDest(Lot lot, string why) { VnDest(lot, why, null); }
+
+        // >>> docs/391 MP-2 cloudedhhdest: H1/H2 pass the actor; a household / selected / unknown-scope actor's destination pages in
+        // with the venue lever off too (GoHere's vampire teleport and caregiver drop read the front door). NPCs keep the lever.
+        const int kVnHhDest = 6084;   // household destination page-ins without the lever
+        static void VnDest(Lot lot, string why, Sim actor)
         {
-            if (lot == null || !VnOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0 || CbBackedOff(lot.LotId)) return;
-            if (SpiOwnsDest(lot)) return;   // docs/384 P3: queued with its ETA; the run waits for it (household) or is refused (NPC)
+            if (!VnDestPass(lot, actor, why, null, null)) return;
             CbFirst(lot, "venue " + why);
         }
+        // shared checks of VnDest / VnDestOf; the hhdest reason (why, or pre + class name) is built only on that rare line
+        static bool VnDestPass(Lot lot, Sim actor, string why, string pre, object inst)
+        {
+            if (lot == null || CbCount() <= 0) return false;
+            bool on = VnOn();
+            if (!on && (actor == null || !ShortcutOn("cloudedborn"))) return false;
+            if (CbIndex(lot.LotId) < 0 || CbBackedOff(lot.LotId)) return false;
+            if (SpiOwnsDest(lot)) return false;   // docs/384 P3: queued with its ETA; the run waits for it (household) or is refused (NPC)
+            if (!on)
+            {
+                if (!IsPlayerSim(actor)) return false;   // unknown scope counts as household
+                PatchCounters()[kVnHhDest]++;
+                CaLog("clouded-arrive: hhdest why=" + (why ?? pre + inst.GetType().Name) + " sim=" + CaName(actor) + " lot=0x" + lot.LotId.ToString("X16") + " scope=household action=pagein");
+            }
+            return true;
+        }
+        // <<< docs/391 MP-2
 
         // same checks as VnDest; the "<pre><class name>" reason is built only past them (docs/389 S1a: 0 allocs on the common path)
-        static void VnDestOf(Lot lot, string pre, object inst)
+        static void VnDestOf(Lot lot, string pre, object inst) { VnDestOf(lot, pre, inst, null); }
+        static void VnDestOf(Lot lot, string pre, object inst, Sim actor)
         {
-            if (lot == null || !VnOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0 || CbBackedOff(lot.LotId)) return;
-            if (SpiOwnsDest(lot)) return;
+            if (!VnDestPass(lot, actor, null, pre, inst)) return;
             CbFirst(lot, "venue " + pre + inst.GetType().Name);
         }
 
@@ -185,7 +206,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii, ii.InstanceActor); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -195,7 +216,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
+                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry, entry.InstanceActor); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction
@@ -234,6 +255,7 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception) { }
+                try { CaArrive((Sim)(object)this, lot, sVnTeleArm || sCaArm ? "harness" : "arrival"); } catch (Exception) { }   // docs/391 MP-1 cloudedarrive: every clouded state, lever or not
                 SetLotOrig(lot);
             }
             public void SetLotOrig(Lot lot) { } // receives Sim.InternalOnSetLotCurrent(Lot)
