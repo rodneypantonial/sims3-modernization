@@ -246214,8 +246214,48 @@
         "note": "Error 12 risk readout (705 MB CC on 32-bit): diag: mem mark ev=rvue-load1 priv= big=; the load_world step time is the load time"
       },
       {
-        "cmd": "picker_play",
+        "cmd": "picker_bin",
         "args": {},
+        "waitS": 3,
+        "note": "Rivervue has no premade household (picker_play: \"no playable household with a home lot\"): library flow, first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first empty residential lot the library household can buy; picker_confirm answers the purchase dialog"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
         "until": {
           "cmd": "picker_state",
           "all": [
@@ -246305,8 +246345,48 @@
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
       },
       {
-        "cmd": "picker_play",
+        "cmd": "picker_bin",
         "args": {},
+        "waitS": 3,
+        "note": "Rivervue has no premade household (picker_play: \"no playable household with a home lot\"): library flow, first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first empty residential lot the library household can buy; picker_confirm answers the purchase dialog"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
         "until": {
           "cmd": "picker_state",
           "all": [
@@ -246528,8 +246608,48 @@
         "note": "Error 12 risk readout (705 MB CC on 32-bit): diag: mem mark ev=rvue-load1 priv= big=; the load_world step time is the load time"
       },
       {
-        "cmd": "picker_play",
+        "cmd": "picker_bin",
         "args": {},
+        "waitS": 3,
+        "note": "Rivervue has no premade household (picker_play: \"no playable household with a home lot\"): library flow, first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first empty residential lot the library household can buy; picker_confirm answers the purchase dialog"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
         "until": {
           "cmd": "picker_state",
           "all": [
@@ -246631,8 +246751,48 @@
         "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
       },
       {
-        "cmd": "picker_play",
+        "cmd": "picker_bin",
         "args": {},
+        "waitS": 3,
+        "note": "Rivervue has no premade household (picker_play: \"no playable household with a home lot\"): library flow, first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first empty residential lot the library household can buy; picker_confirm answers the purchase dialog"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
         "until": {
           "cmd": "picker_state",
           "all": [
@@ -256618,5 +256778,160 @@
         ]
       }
     }
+  },
+  {
+    "id": "clouded-worldfile-smoke-rvue",
+    "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Rivervue (Rivervue: Rodney's edited Riverview, 29 CC packages in ModsPackagesRivervue, 705 MB; player baseline, never moved; docs/370 §78)",
+    "save": "menu",
+    "note": "Rivervue world-file smoke (rerun 1208): Rivervue.world alone is nearly empty (docs/387 §1: 4 of 95 lots hold objects, the town lives in the save), so born clouding marks 0 lots and the hold/round-trip/sweep steps of clouded-store-census-rvue / clouded-sweep-rvue can never hold a lot (rivervue-1208: hold left 0, mark blockers: sole blocker no objects 92). This smoke proves what the world file can: CC set load, mark on a UserCreated world, library new game to live mode, memory readout. Born on the populated town needs the save plus save-load born (docs/370 §10 seam 1, not built).",
+    "expect": "status left 0 marks>=1; mark line lots 0 with no objects 90+; live mode on the library household; no script errors or clouded faults",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Rivervue.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game on the bare world file: every lot loads, cloudedborn runs the mark (rvue 1208: 92 of 95 lots hold no objects, 3 hold only world content, so 0 lots are born)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "rvue-load1"
+        },
+        "waitS": 3,
+        "note": "Error 12 risk readout (705 MB CC on 32-bit): diag: mem mark ev=rvue-load1 priv= big=; the load_world step time is the load time"
+      },
+      {
+        "cmd": "picker_bin",
+        "args": {},
+        "waitS": 3,
+        "note": "Rivervue has no premade household (picker_play: \"no playable household with a home lot\"): library flow, first household-only bin entry (start-picker-bin)"
+      },
+      {
+        "cmd": "picker_lot",
+        "waitS": 3,
+        "until": {
+          "cmd": "picker_confirm",
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the first empty residential lot the library household can buy; picker_confirm answers the purchase dialog"
+      },
+      {
+        "cmd": "ui_single_task_probe",
+        "waitS": 5,
+        "until": {
+          "cmd": "ui_single_task_result",
+          "all": [
+            {
+              "path": "ran",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "a UI single task runs here (UIManager.TaskCount 1); a counted endless script task (v0.2.0-v0.2.5 Play arrow hang) FAILs this step"
+      },
+      {
+        "cmd": "picker_nav",
+        "args": {
+          "nav": "Play"
+        },
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "^cloudedborn: status left 0 marks [1-9]",
+        "note": "the mark ran in this game; left 0 is right: the world file has nothing to cloud (mark blockers line: sole blocker no objects)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of live play with the CC set loaded (script errors, faults)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "rvue-end"
+        },
+        "waitS": 3,
+        "note": "peak/private memory at the end of the repro"
+      }
+    ]
   }
 ]
