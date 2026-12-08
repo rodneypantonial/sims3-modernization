@@ -187788,22 +187788,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -187818,7 +187808,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -188248,22 +188238,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -188278,7 +188258,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -197460,7 +197440,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -197483,22 +197463,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -197525,7 +197495,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -198088,7 +198058,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -198111,22 +198081,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -198153,7 +198113,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -198726,7 +198686,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -198748,7 +198708,7 @@
       {
         "cmd": "sim_visit_lot",
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "lot": "lot:7787005453784612192"
         },
         "waitS": 60,
@@ -198759,22 +198719,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -198801,7 +198751,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -199364,7 +199314,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -199386,7 +199336,7 @@
       {
         "cmd": "sim_visit_lot",
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "lot": "lot:7787005453784612192"
         },
         "waitS": 60,
@@ -199397,22 +199347,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -199439,7 +199379,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -200138,7 +200078,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -200161,22 +200101,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -200203,7 +200133,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -201020,7 +200950,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -201043,22 +200973,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -201085,7 +201005,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -201895,7 +201815,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -201917,7 +201837,7 @@
       {
         "cmd": "sim_visit_lot",
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "lot": "lot:7787005453784612192"
         },
         "waitS": 60,
@@ -201928,22 +201848,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -201970,7 +201880,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -202787,7 +202697,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -202809,7 +202719,7 @@
       {
         "cmd": "sim_visit_lot",
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "lot": "lot:7787005453784612192"
         },
         "waitS": 60,
@@ -202820,22 +202730,12 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 30,
         "optional": true,
         "note": "household Sim to work / school: the kept rabbit hole is the target; its lot pages in before the route (SimRefers), the career location is the vanilla one"
-      },
-      {
-        "cmd": "go_to_work",
-        "setup": false,
-        "args": {
-          "sim": "picked:2",
-          "school": true
-        },
-        "waitS": 30,
-        "optional": true
       },
       {
         "cmd": "reflect_call",
@@ -202862,7 +202762,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true,
@@ -203519,7 +203419,7 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 60,
@@ -203530,7 +203430,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:2",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -203551,7 +203451,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true
@@ -203950,7 +203850,7 @@
         "cmd": "go_to_work",
         "setup": false,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "school": true
         },
         "waitS": 60,
@@ -203961,7 +203861,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:2",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },
@@ -203982,7 +203882,7 @@
       {
         "cmd": "sim_go_home",
         "args": {
-          "sim": "picked:1"
+          "sim": "active"
         },
         "waitS": 30,
         "optional": true
@@ -204028,7 +203928,7 @@
         "cmd": "career",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "action": "quit"
         },
         "waitS": 20,
@@ -204050,7 +203950,7 @@
         "optional": true,
         "args": {
           "kind": "car",
-          "sim": "picked:2"
+          "sim": "active"
         },
         "waitS": 5,
         "note": "an owned car for the second Sim (placed next to the Sim, preferred vehicle): the car menu needs it"
@@ -204059,7 +203959,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:2",
+          "sim": "active",
           "target": "@vehicle",
           "interaction": "Work"
         },
@@ -204081,7 +203981,7 @@
         "cmd": "do_interaction",
         "optional": true,
         "args": {
-          "sim": "picked:1",
+          "sim": "active",
           "target": "@type:RabbitHole",
           "interaction": "Tour"
         },

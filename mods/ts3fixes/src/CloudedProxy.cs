@@ -280,7 +280,24 @@ namespace Ts3Fixes
             Career c = o as Career;
             GameObject owner = c != null && c.CareerLoc != null ? c.CareerLoc.Owner as GameObject : null;
             ObjectGuid og = owner != null ? owner.ObjectId : c != null && c.CareerLoc == null ? (ObjectGuid)sRhOwner.GetValue(c) : ObjectGuid.InvalidObjectGuid;   // docs/370 sec. 74: a parked job reads its kept owner id
-            return o.Guid + ":" + o.CareerLevel + "@" + (og == ObjectGuid.InvalidObjectGuid ? "none" : og.Value.ToString("X"));
+            return o.Guid + ":" + o.CareerLevel + "@" + (og == ObjectGuid.InvalidObjectGuid ? "none" : RhStable(og, owner));
+        }
+        // The rabbit hole by lot + whole-unit position, not by object id: a new game may hand world objects new ids like it hands Sims
+        // (Bridgeport does for Sims; no BP log shows a rabbit-hole id, SV ones repeat across games). A live owner reads its own lot and
+        // position, a parked one (lot clouded) the mark's record of that id; no lot or record = the id (never paired when it differs).
+        static string RhStable(ObjectGuid og, GameObject owner)
+        {
+            try
+            {
+                if (owner != null && owner.LotCurrent != null)
+                    return owner.LotCurrent.LotId.ToString("X16") + "/" + (int)Math.Round(owner.Position.x) + "," + (int)Math.Round(owner.Position.z);
+                int n = (int)CloudedIc.RhRec(-1, 0);
+                for (int i = 0; i < n; i++)
+                    if ((CloudedIc.RhRec(i, 2) | (ulong)CloudedIc.RhRec(i, 3) << 32) == og.Value)
+                        return (CloudedIc.RhRec(i, 0) | (ulong)CloudedIc.RhRec(i, 1) << 32).ToString("X16") + "/" + (int)Math.Round(CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 6))) + "," + (int)Math.Round(CloudedRhQueryCore.BitsFloat(CloudedIc.RhRec(i, 8)));
+            }
+            catch (Exception) { }
+            return og.Value.ToString("X");
         }
 
         public class RhHook
