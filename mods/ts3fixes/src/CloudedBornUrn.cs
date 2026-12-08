@@ -123,21 +123,34 @@ namespace Ts3Fixes
             sBuStranded = stranded.Count;
             // descriptions held by urns that stay bound (the duplicate guard's live side)
             Dictionary<ulong, bool> live = new Dictionary<ulong, bool>();
+            Dictionary<Urnstone, bool> parkedSet = new Dictionary<Urnstone, bool>();   // docs/389 S3: one set, not a stranded scan per urn
+            foreach (BuPark p in stranded) parkedSet[p.Logic] = true;
             foreach (Urnstone u in Sims3.Gameplay.Queries.GetObjects<Urnstone>())
             {
                 if (u == null || u.DeadSimsDescription == null) continue;
-                bool parked = false;
-                foreach (BuPark p in stranded) if (p.Logic == u) { parked = true; break; }
-                if (!parked) live[u.DeadSimsDescription.SimDescriptionId] = true;
+                if (!parkedSet.ContainsKey(u)) live[u.DeadSimsDescription.SimDescriptionId] = true;
             }
-            foreach (BuPark p in stranded) BuParkOne(p, live);
+            // docs/389 S3: the claimed graves once (O(S + U), U x S before). Exact: WorldBuilderDeathComponent.mUrnstoneID is set only
+            // in its constructor and parking creates no Sim [verified, decompiled]. A throw while reading = null: each park reads as before.
+            Dictionary<ulong, bool> claimed = null;
+            try
+            {
+                claimed = new Dictionary<ulong, bool>();
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    WorldBuilderDeathComponent wb = s == null ? null : s.WorldBuilderDeath;
+                    if (wb != null) claimed[wb.ClaimedGrave.Value] = true;
+                }
+            }
+            catch (Exception) { claimed = null; }
+            foreach (BuPark p in stranded) BuParkOne(p, live, claimed);
             string l = "bornurn: world load stranded " + sBuStranded + " parked " + sBuPark + " dup " + sBuDup + " failed " + sBuFail + " held " + sCiHeld.Count + " other " + sBuOther;
             foreach (KeyValuePair<string, int> kv in other) l += " " + kv.Key + "=" + kv.Value;   // world-file script halves of other classes on born lots (I-660-60c)
             ShortcutLog(l);
             DiagLine(l);
         }
 
-        static void BuParkOne(BuPark p, Dictionary<ulong, bool> live)
+        static void BuParkOne(BuPark p, Dictionary<ulong, bool> live, Dictionary<ulong, bool> claimed)
         {
             Urnstone u = p.Logic;
             try
@@ -149,11 +162,15 @@ namespace Ts3Fixes
                     p.Served = dup == null;
                     if (dup != null) { sBuDup++; CbDiag("bornurn: " + dup + " desc=0x" + id.ToString("X16") + " urn=0x" + p.Guid.ToString("X16")); }
                 }
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
-                {
-                    WorldBuilderDeathComponent wb = s == null ? null : s.WorldBuilderDeath;
-                    if (wb != null && wb.ClaimedGrave.Value == p.Guid) { sBuFail++; DiagLine("bornurn: keep urn=0x" + p.Guid.ToString("X16") + " (claimed: Dispose would destroy the Sim)"); return; }
-                }
+                bool isClaimed = false;
+                if (claimed != null) isClaimed = claimed.ContainsKey(p.Guid);
+                else
+                    foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                    {
+                        WorldBuilderDeathComponent wb = s == null ? null : s.WorldBuilderDeath;
+                        if (wb != null && wb.ClaimedGrave.Value == p.Guid) { isClaimed = true; break; }
+                    }
+                if (isClaimed) { sBuFail++; DiagLine("bornurn: keep urn=0x" + p.Guid.ToString("X16") + " (claimed: Dispose would destroy the Sim)"); return; }
                 AlarmHandle a = (AlarmHandle)sCiGhostAlarm.GetValue(u);
                 p.HadAlarm = a != AlarmHandle.kInvalidHandle;
                 if (p.HadAlarm) AlarmManager.Global.RemoveAlarm(a);   // the field keeps its value: a save writes what the world file had

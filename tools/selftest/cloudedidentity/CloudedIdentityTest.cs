@@ -3,6 +3,12 @@ using System;
 using System.Collections.Generic;
 using Ts3Fixes;
 
+class WalkSample
+{
+    public Action A; public Type T; public System.Reflection.MethodInfo M; public object O1, O2, Box; public List<Action> L; public Action[] Arr; public ICloneable C; public WalkSample Next;
+    public string S; public int I;
+}
+
 static class CloudedIdentityTest
 {
     static int fails;
@@ -149,6 +155,26 @@ static class CloudedIdentityTest
         List<string> fa = new List<string> { "a=1", "b=2" }, fb = new List<string> { "b=2", "a=1" }, fc = new List<string> { "a=1", "b=3" };
         Check(CloudedIdentityCore.FieldHash(fa) == CloudedIdentityCore.FieldHash(fb), "script: field hash order-free");
         Check(CloudedIdentityCore.FieldHash(fa) != CloudedIdentityCore.FieldHash(fc), "script: field hash sees a value");
+
+        // docs/389 S3: the walk skips fields that can only hold a leaf; the non-leaf children (and their order) stay the same
+        Check(CloudedIdentityCore.LeafOnlyField(typeof(Action)) && CloudedIdentityCore.LeafOnlyField(typeof(EventHandler)) && CloudedIdentityCore.LeafOnlyField(typeof(Delegate)), "walk: delegate fields are leaf-only");
+        Check(CloudedIdentityCore.LeafOnlyField(typeof(Type)) && CloudedIdentityCore.LeafOnlyField(typeof(System.Reflection.MethodInfo)), "walk: Type / MemberInfo fields are leaf-only");
+        Check(!CloudedIdentityCore.LeafOnlyField(typeof(object)) && !CloudedIdentityCore.LeafOnlyField(typeof(List<Action>)) && !CloudedIdentityCore.LeafOnlyField(typeof(Action[]))
+            && !CloudedIdentityCore.LeafOnlyField(typeof(ICloneable)) && !CloudedIdentityCore.LeafOnlyField(typeof(System.Collections.IEnumerable)) && !CloudedIdentityCore.LeafOnlyField(typeof(WalkSample)), "walk: object / list / array / interface / class fields are walked");
+        WalkSample ws = new WalkSample();
+        ws.A = delegate { }; ws.T = typeof(int); ws.M = typeof(WalkSample).GetMethod("ToString"); ws.O1 = new Action(delegate { }); ws.O2 = new List<int>();
+        ws.L = new List<Action>(); ws.Arr = new Action[1]; ws.C = new object[0]; ws.Next = new WalkSample(); ws.Box = 3;
+        List<object> all = new List<object>(), walked = new List<object>();
+        foreach (System.Reflection.FieldInfo f in RecloudCore.Fields(typeof(WalkSample)))
+        {
+            object v = f.GetValue(ws);
+            if (!RecloudCore.Leaf(v)) all.Add(v);
+            if (!CloudedIdentityCore.LeafOnlyField(f.FieldType) && !RecloudCore.Leaf(v)) walked.Add(v);
+            if (CloudedIdentityCore.LeafOnlyField(f.FieldType)) Check(RecloudCore.Leaf(v), "walk: skipped field " + f.Name + " holds a leaf");
+        }
+        bool same = all.Count == walked.Count && all.Count == 5;
+        for (int i = 0; same && i < all.Count; i++) same = ReferenceEquals(all[i], walked[i]);
+        Check(same, "walk: same non-leaf children in the same order (" + all.Count + " / " + walked.Count + ")");
 
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");

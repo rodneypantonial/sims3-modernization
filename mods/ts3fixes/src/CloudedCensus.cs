@@ -333,6 +333,15 @@ namespace Ts3Fixes
             return "generic " + b.Why;
         }
 
+        // docs/389 S3 rows 20/23: the assembly verdict is per type (an AssemblyName per object before); bounded by the loaded types
+        static readonly Dictionary<Type, bool> sCldKnownAsm = new Dictionary<Type, bool>();
+        internal static bool CldKnownAsm(Type t)
+        {
+            bool k;
+            if (!sCldKnownAsm.TryGetValue(t, out k)) sCldKnownAsm[t] = k = Array.IndexOf(kCldGameplay, t.Assembly.GetName().Name) >= 0;
+            return k;
+        }
+
         // the pin an object puts on its lot (null = none); key = short name for counts (class name, or the pin kind)
         static string CldPinOf(GameObject g, out string key)
         {
@@ -344,7 +353,7 @@ namespace Ts3Fixes
             // giver keeps its lot loaded, by interface, so classes not on the pin list are covered too
             // sec. 48 as the hooks (ClassifyHooks H7): EA's FillRoleGiverObjects skips role givers off community lots (OL FutureFoodSynthesizer at home)
             if (g is IRoleGiver && (g.LotCurrent == null || g.LotCurrent.IsCommunityLot)) { key = "role giver"; return key; }
-            if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
+            if (!CldKnownAsm(g.GetType())) { key = "unknown scope " + g.GetType().Name; return "class of unknown scope " + g.GetType().FullName; }
             bool community = g.LotCurrent == null || g.LotCurrent.IsCommunityLot;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
                 if (CloudedCore.PinClass(t.Name) && (community || !CloudedCore.RoleGiverClass(t.Name)))   // sec. 48 as ClassifyHooks H7: role-giver classes pin community lots only
