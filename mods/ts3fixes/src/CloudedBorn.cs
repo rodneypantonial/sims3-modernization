@@ -630,10 +630,14 @@ namespace Ts3Fixes
             List<string> rt = new List<string>();   // §83: the classes without inventory-held objects
             List<ObjectGuid> keep;
             sCbKept.TryGetValue(id, out keep);
+            // docs/389 S3 row 18: the kept ids also as a set (List.Contains per lot object before); the list keeps its order
+            Dictionary<ObjectGuid, bool> keepSet = null;
+            if (keep != null) { keepSet = new Dictionary<ObjectGuid, bool>(); foreach (ObjectGuid o in keep) keepSet[o] = true; }
             if (carried != null && carried.Count > 0)
             {
                 keep = keep == null ? new List<ObjectGuid>() : new List<ObjectGuid>(keep);
-                foreach (ObjectGuid o in carried) if (!keep.Contains(o)) keep.Add(o);
+                if (keepSet == null) keepSet = new Dictionary<ObjectGuid, bool>();
+                foreach (ObjectGuid o in carried) if (!keepSet.ContainsKey(o)) { keep.Add(o); keepSet[o] = true; }
             }
             if (keep != null) s.Kept = new List<ObjectGuid>(keep);
             if (lot != null)
@@ -644,7 +648,7 @@ namespace Ts3Fixes
                     if (g is PlumbBob) continue;   // the selected Sim's global singleton (ICanExistNotOnLot, not in the native count): no lot content (c1205b: marked on a new-game lot, gone at the check)
                     visible++;
                     // script spawns kept beside the layer (docs/370 §17) are not lot content: out of count, census and worth
-                    if (keep != null && keep.Contains(g.ObjectId)) { kept++; keptValue += g.Value; }
+                    if (keepSet != null && keepSet.ContainsKey(g.ObjectId)) { kept++; keptValue += g.Value; }
                     else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; }
                     else
                     {
@@ -674,16 +678,20 @@ namespace Ts3Fixes
             s.Census = CloudedCore.ClassCensus(s.Classes);
             s.HeldCensus = CloudedCore.ClassCensus(rt); s.Rt = rt;
             // §41.5: a kept spawn lot queries no longer return (moved by CbSettleKept) but still on this lot is still out of the count
+            // docs/389 S3 row 18: one lot query for all kept ids (one per kept id before); the loop only reads, so each query
+            // returned the same objects. Reference set: GameObject has no Equals override, as `v == g` compared.
             int keptOff = 0;
             if (keep != null && lot != null)
+            {
+                Dictionary<GameObject, bool> listed = null;
                 foreach (ObjectGuid o in keep)
                 {
                     GameObject g = GameObject.GetObject<GameObject>(o);
                     if (g == null || g.HasBeenDestroyed || g.LotCurrent != lot) continue;
-                    bool seen = false;
-                    foreach (GameObject v in lot.GetObjects<GameObject>()) if (v == g) { seen = true; break; }
-                    if (!seen) { keptOff++; keptValue += g.Value; }
+                    if (listed == null) { listed = new Dictionary<GameObject, bool>(); foreach (GameObject v in lot.GetObjects<GameObject>()) if (v != null) listed[v] = true; }
+                    if (!listed.ContainsKey(g)) { keptOff++; keptValue += g.Value; }
                 }
+            }
             int hidden;
             sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22)
             // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
@@ -796,9 +804,16 @@ namespace Ts3Fixes
         // everything on the lot that is no EnsureLotObjects placeholder, pond or Sim: made by script after the load (WeatherStone)
         static List<GameObject> CbSpawns(Lot lot)
         {
-            List<GameObject> l = new List<GameObject>(), e = CbEnsureObjects(lot), p = CbPonds(lot);
+            // docs/389 S3 row 19: one pass (three lot queries + List.Contains before). Same objects: an ensure object or pond of the
+            // same query is exactly one whose hooks say so (CbEnsureObjects / CbPonds rules); those two only read, so the queries matched.
+            List<GameObject> l = new List<GameObject>();
             foreach (GameObject g in lot.GetObjects<GameObject>())
-                if (g != null && !(g is Sim) && !(g is PlumbBob) && !g.HasBeenDestroyed && !e.Contains(g) && !p.Contains(g)) l.Add(g);   // PlumbBob: c1205b foreign lot (global singleton parked there)
+            {
+                if (g == null || g is Sim || g is PlumbBob || g.HasBeenDestroyed) continue;   // PlumbBob: c1205b foreign lot (global singleton parked there)
+                CloudedCore.HookResult h = CldHooksOf(g.GetType());
+                if (CloudedCore.Has(h, CloudedCore.kRuleEnsure) || CloudedCore.Has(h, CloudedCore.kRuleEng)) continue;
+                l.Add(g);
+            }
             return l;
         }
 

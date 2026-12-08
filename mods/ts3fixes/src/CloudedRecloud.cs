@@ -182,6 +182,18 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/389 S3 row 16: "Type.field" -> the first RcRefFields entry with that name (the scan RcNulled did per ref, with a concat per field)
+        static readonly Dictionary<Type, Dictionary<string, FieldInfo>> sRcRefByName = new Dictionary<Type, Dictionary<string, FieldInfo>>();
+        static Dictionary<string, FieldInfo> RcRefFieldByName(Type t)
+        {
+            Dictionary<string, FieldInfo> m;
+            if (sRcRefByName.TryGetValue(t, out m)) return m;
+            m = new Dictionary<string, FieldInfo>();
+            foreach (FieldInfo x in RcRefFields(t)) { string n = x.DeclaringType.Name + "." + x.Name; if (!m.ContainsKey(n)) m[n] = x; }
+            sRcRefByName[t] = m;
+            return m;
+        }
+
         static Dictionary<string, string> RcRefs(List<ulong> vector)
         {
             Dictionary<string, string> refs = new Dictionary<string, string>();
@@ -227,12 +239,12 @@ namespace Ts3Fixes
                 IScriptProxy p = Simulator.GetProxy(new ObjectGuid(Convert.ToUInt64(e.Key.Substring(0, c), 16)));
                 object t = p == null ? null : p.Target;
                 if (t == null) continue;   // gone objects are the census's business
-                FieldInfo f = null;
-                foreach (FieldInfo x in RcRefFields(t.GetType())) if (x.DeclaringType.Name + "." + x.Name == e.Key.Substring(c + 1)) { f = x; break; }
+                string k = e.Key.Substring(c + 1);
+                FieldInfo f;
+                RcRefFieldByName(t.GetType()).TryGetValue(k, out f);   // docs/389 S3 row 16: first field of that name, as the scan found it
                 object v = null;
                 try { v = f == null ? null : f.GetValue(t); } catch (Exception) { }
                 if (f == null) continue;
-                string k = e.Key.Substring(c + 1);
                 if (v != null)
                 {
                     if (RcIdent(v) == e.Value) continue;
@@ -429,8 +441,10 @@ namespace Ts3Fixes
             foreach (object r in roots) if (r != null && !seen.ContainsKey(r)) { seen[r] = true; q.Enqueue(new KeyValuePair<object, int>(r, 0)); }
             List<object> kids = new List<object>();
             int nodes = 0;
+            sRcReachNodes = 0;
             while (q.Count > 0)
             {
+                sRcReachNodes = nodes + 1;
                 if (++nodes > cap) return false;
                 KeyValuePair<object, int> e = q.Dequeue();
                 if (e.Key is Lot && e.Value > 0) { if (lotObjects) lots[e.Key] = true; continue; }
@@ -471,8 +485,10 @@ namespace Ts3Fixes
             foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
             foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
             // docs/376 §11.8 GC-10: memory tight = a lot reached only through wishes is forgotten when far (HpWishLots)
+            long t0 = CbNowUs();
             bool forget = HpForgetGate();
             complete = RcReach(roots, 6, 60000, false, lots, forget);
+            RcCost("rcwalk-house", 0, sRcReachNodes, 0, CbNowUs() - t0);   // docs/389 R2
             if (forget && complete) complete = HpWishLots(hh, lots);
             return lots;
         }
@@ -554,9 +570,28 @@ namespace Ts3Fixes
             return r.Length > 0 ? " (household: " + r + ")" : "";
         }
 
+        // docs/389 R2: light cost line, at most 200 per session; nodes of the last RcReach walk (0 = none)
+        static int sRcReachNodes, sRcCostLines;
+        static void RcCost(string step, ulong lot, int n, long cmp, long us)
+        {
+            if (sRcCostLines >= 200) return;
+            sRcCostLines++;
+            DiagLine("clouded: cost " + step + " lot=0x" + lot.ToString("X16") + " n=" + n + " cmp=" + cmp + " icalls=0 us=" + us);
+        }
+
+        // docs/389 S3 row 20: the assembly verdict per type (an AssemblyName per object before); bounded by the loaded types
+        static readonly Dictionary<Type, bool> sRcKnownAsm = new Dictionary<Type, bool>();
+        static bool RcKnownAsm(Type t)
+        {
+            bool k;
+            if (!sRcKnownAsm.TryGetValue(t, out k)) sRcKnownAsm[t] = k = Array.IndexOf(kRcGameplay, t.Assembly.GetName().Name) >= 0;
+            return k;
+        }
+
         // Atlas ObjectsRefusal: every object the native lot vector holds, one by one: this is the set the drop destroys
         static string RcObjectsRefusal(Lot lot, List<ulong> ids)
         {
+            Dictionary<ulong, bool> idSet = null;   // docs/389 S3: ids as a set for the effect-owner test, built at the first effect
             foreach (ulong id in ids)
             {
                 string at = "object " + id.ToString("X16") + ": ";
@@ -576,7 +611,8 @@ namespace Ts3Fixes
                             // docs/370 §98: an owner-less effect (no slot parent) drops with the lot (RcOrphanFx, EA's Dispose pair);
                             // one whose owner lives off the lot would lose its effect until that owner restarts: refuse
                             ObjectGuid owner = Slots.GetParentId(fx);
-                            if (RecloudCore.FxFate(owner.IsValid, owner.IsValid && ids.Contains(owner.Value)) == RecloudCore.kFxOwnerOffLot) return at + "effect owned by an object off the lot";
+                            if (owner.IsValid && idSet == null) { idSet = new Dictionary<ulong, bool>(); foreach (ulong v in ids) idSet[v] = true; }
+                            if (RecloudCore.FxFate(owner.IsValid, owner.IsValid && idSet.ContainsKey(owner.Value)) == RecloudCore.kFxOwnerOffLot) return at + "effect owned by an object off the lot";
                         }
                     }
                     catch (Exception x) { return at + "effect check threw " + x.GetType().Name; }
@@ -587,7 +623,7 @@ namespace Ts3Fixes
                 if (g is Sim) return at + "a Sim";
                 if (g is RabbitHole) return "pinned: rabbit hole";
                 if (g is IUrnstone && !CiOn()) return "pinned: urnstone";   // docs/370 §65.7: kCloudedStableIds holds the description (CiUrnsOf)
-                bool generic = Array.IndexOf(kRcGameplay, g.GetType().Assembly.GetName().Name) < 0;
+                bool generic = !RcKnownAsm(g.GetType());
                 if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
                 if (g.LotCurrent != lot) return at + "its current lot is another lot";
@@ -1397,8 +1433,10 @@ namespace Ts3Fixes
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
             try { RcFxDiag(k.Id, r.Refs, "finish"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
             int offList = 0;
-            try { offList = RcRestoreFx(k.Id, r.Census); } catch (Exception x) { DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
-            List<string> nowRaw = RcCensus(k.Id, null), was, now;
+            List<string> fxCensus = null;
+            try { offList = RcRestoreFx(k.Id, r.Census, out fxCensus); } catch (Exception x) { fxCensus = null; DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
+            // docs/389 S3 row 16: nothing lost = RcRestoreFx changed nothing, its census is the census now (one walk, not two)
+            List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null), was, now;
             List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
             List<string> nowLive = now; ulong liveLot = k.Id;
@@ -1541,12 +1579,16 @@ namespace Ts3Fixes
         // them there first; one still off the list stays lost (counted, fx-offlist=N on the census line), never counted present.
         static Dictionary<Type, List<FieldInfo>> sRcFxFields = new Dictionary<Type, List<FieldInfo>>();
         static FieldInfo sRcFxDisposed;
-        static int RcRestoreFx(ulong lotId, List<string> census)
+        static int RcRestoreFx(ulong lotId, List<string> census, out List<string> unchanged)
         {
             List<ulong> onLot = new List<ulong>();
             int off = 0;
-            Dictionary<string, int> lost = RecloudCore.LostFx(census, RcCensus(lotId, onLot));
-            if (lost.Count == 0) return 0;
+            List<string> lines = RcCensus(lotId, onLot);
+            Dictionary<string, int> lost = RecloudCore.LostFx(census, lines);
+            unchanged = null;
+            if (lost.Count == 0) { unchanged = lines; return 0; }
+            Dictionary<ulong, bool> onSet = new Dictionary<ulong, bool>();   // docs/389 S3: set, not a List scan per effect
+            foreach (ulong v in onLot) onSet[v] = true;
             if (sRcFxDisposed == null) sRcFxDisposed = typeof(ScriptCore.VisualEffect).GetField("mDisposed", BindingFlags.Instance | BindingFlags.NonPublic);
             int want = 0, done = 0, failed = 0;
             foreach (int n in lost.Values) want += n;
@@ -1574,7 +1616,7 @@ namespace Ts3Fixes
                     ulong parent = live ? Slots.GetParentId(h).Value : 0;
                     if (live && parent == o)   // live and slotted: not re-made; off the list = an ordering gap left (§121.3), stays lost
                     {
-                        bool on = onLot.Contains(h.Value);
+                        bool on = onSet.ContainsKey(h.Value);
                         if (!on) { off++; odd = true; }
                         why.Append("slotted-live h=" + h.Value.ToString("X16") + " onlot=" + (on ? 1 : 0) + " ");
                         continue;
@@ -1603,6 +1645,11 @@ namespace Ts3Fixes
         // Born, sliced and re-cloud page-ins (CbFinish). Clouded lots only, never a household lot; no Sim is touched.
         static void RcFxOnList(Lot lot, ulong id)
         {
+            // docs/389 S3 row 17: no object type on the lot holds an effect field = nothing can move (RcFxOf empty for each): skip the
+            // native list read (N_lot icalls). Only types are read here; no change to any object.
+            bool any = false;
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !(g is Sim) && RcFxFields(g.GetType()).Count > 0) { any = true; break; }
+            if (!any) return;
             Dictionary<ulong, bool> on = new Dictionary<ulong, bool>();
             int n, moved = 0;
             foreach (ulong o in CbLotIds(id, out n)) on[o] = true;   // docs/389 S2: read whole before the first move below
@@ -1692,8 +1739,22 @@ namespace Ts3Fixes
         static List<Sims3.SimIFace.VisualEffect> RcFxOf(object g, StringBuilder why)
         {
             List<Sims3.SimIFace.VisualEffect> r = new List<Sims3.SimIFace.VisualEffect>();
+            List<FieldInfo> fs = RcFxFields(g.GetType());
+            foreach (FieldInfo f in fs)
+            {
+                object v = f.GetValue(g);
+                int before = r.Count;
+                if (v is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)v);
+                else if (v is IEnumerable) foreach (object x in (IEnumerable)v) if (x is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)x);
+                if (why != null) why.Append(f.Name + "=" + (v == null ? "null" : v is Sims3.SimIFace.VisualEffect ? "fx" : v is IEnumerable ? "list" + (r.Count - before) : v.GetType().Name) + " ");
+            }
+            return r;
+        }
+
+        // the effect fields of a type, up the class chain, once per type
+        static List<FieldInfo> RcFxFields(Type gt)
+        {
             List<FieldInfo> fs;
-            Type gt = g.GetType();
             if (!sRcFxFields.TryGetValue(gt, out fs))
             {
                 fs = new List<FieldInfo>();
@@ -1705,15 +1766,7 @@ namespace Ts3Fixes
                     }
                 sRcFxFields[gt] = fs;
             }
-            foreach (FieldInfo f in fs)
-            {
-                object v = f.GetValue(g);
-                int before = r.Count;
-                if (v is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)v);
-                else if (v is IEnumerable) foreach (object x in (IEnumerable)v) if (x is Sims3.SimIFace.VisualEffect) r.Add((Sims3.SimIFace.VisualEffect)x);
-                if (why != null) why.Append(f.Name + "=" + (v == null ? "null" : v is Sims3.SimIFace.VisualEffect ? "fx" : v is IEnumerable ? "list" + (r.Count - before) : v.GetType().Name) + " ");
-            }
-            return r;
+            return fs;
         }
 
         // Atlas Dangling: instance fields from the lot's objects (depth 6, 100,000 nodes): game objects destroyed or without a
