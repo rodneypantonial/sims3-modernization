@@ -131,9 +131,9 @@
     {
       "id": "sliced-hhvisit-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §10.2/10.3: household visit to the biggest clouded venue; queued at the insert, frozen through its check, one activation, no ceiling.",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -203,7 +203,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
+        "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
         "^ts3fixes: sliced-pagein: status p2=1 ": 1,
@@ -244,14 +244,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
     },
     {
       "id": "sliced-edgecap-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §5 cap: checks frozen, the household Sim waits 5 s at the run, the ceiling activates the lot and the Sim goes on (never stranded).",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -321,7 +321,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
+        "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
         "^ts3fixes: sliced-pagein: status p2=1 ": 1,
@@ -363,14 +363,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
     },
     {
       "id": "sliced-paused-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §13.2: a page-in requested in a player pause loads and stays hidden (parked) until unpause; revealed in the first unpaused frame.",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -440,7 +440,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
+        "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
         "^ts3fixes: sliced-pagein: status p2=1 ": 1,
@@ -486,7 +486,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
     }
   ]
 }

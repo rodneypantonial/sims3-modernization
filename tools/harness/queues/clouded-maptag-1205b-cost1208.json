@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-maptag-1205b-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). docs/370 sec. 62.7 (kCloudedMapTags, design C second step): born tag height equal to vanilla (mark op 9), shell tags on clouded lots, City Hall at Reset from records. NOT ARMED, correctness only, SV + BP. Build ts3fixes.clouded-maptag-1205b + native.clouded-maptag-1205b (IC version 2). Steps of clouded-maptag-1205 plus maptagpos hard, maptagshells, maptagch, maptagch-in.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -693,9 +693,9 @@
     {
       "id": "sv-clouded-maptag-b",
       "note": "[clouded-cost-1208 copy of clouded-maptag-1205b-clouded-1207r1f] docs/370 sec. 62 map tags design C (Sunset Valley): served draw readers, outside Target read pages in, save while clouded; sec. 62.7 born tag height, shells, City Hall",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -794,9 +794,9 @@
     {
       "id": "bp-clouded-maptag-b",
       "note": "[clouded-cost-1208 copy of clouded-maptag-1205b-clouded-1207r1f] docs/370 sec. 62 map tags design C (Bridgeport): served draw readers, outside Target read pages in, save while clouded; sec. 62.7 born tag height, shells, City Hall",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

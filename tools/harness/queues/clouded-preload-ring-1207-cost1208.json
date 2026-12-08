@@ -675,9 +675,9 @@
         "ts3fixes: pagein-cost lot=0x37020057BB38CB80 objects=726 path=recloud open=1.20 script-read=48.10 create=120.55 drain=33.02 init-frames=3 init-ms=95.40 checks=12.30 finish=40.10 census=22.00 catchup=5.50 tail=0.80 frame-max=61.20 over16=4 total=410.20 f0=24.10 init-work=88.00 names-scene=3.10 ea-script=170.20 checks-max=6.10 passes=4 pagein=210.00 act=9.80 act-n=700"
       ]
     },
-    "^ts3native 0.36.319-b3r1f1208 ": {
+    "^ts3native 0.36.320-cc1208b ": {
       "match": [
-        "ts3native 0.36.319-b3r1f1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.320-cc1208b (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -792,9 +792,9 @@
     {
       "id": "preload-ring-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-preload-ring-1207-clouded-1207r2k] docs/384 §4 P4 correctness: the preload ring pages a re-clouded community lot in while the selected Sim walks toward it, before the household reaches the 250 m must-load radius (done line hh-m >= 250 and the Sim still routing: in before the must-load could fire); player pause 60 s: not gated (gated=0), counters flat (docs/384 §13.2); census equal; scriptErrorsMax 0. Apex baseline. NOT RUN.",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -818,7 +818,7 @@
         "repro": "clouded-preload-ring-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
+        "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "clouded-preload: cap 30 \\(ini\\)": 1,
         "clouded-preload: start lot=0x[0-9A-F]{16} why=(hh|dest|cam) eta-s=[0-9.]+ d-m=[0-9]+": 1,
@@ -912,7 +912,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
     }
   ]
 }

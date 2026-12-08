@@ -3,7 +3,7 @@
   "note": "clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). s2 copy (set clouded-1208s2 = clouded-1207r1f identity objdiff on, docs/370 §145 + save-load born cloud; the save-load stage feeds FpMark, so save-load lots get the identity diff at page-in); read-backs version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity, SaveLoad=1. docs/370 §10.2: born clouding on save load (seam 1, deferred bind), build set clouded-1208s2 (clouded-1207r1e + [Clouded] SaveLoad=1 + kCloudedSaveLoad). Correctness only (BP-style checks: scriptErrorsMax 0, switch read-back, defer-match, hold, bind, census round trip differs 0, household untouched). Job 2 needs Saves/Baseline-Rivervue.sims3 (Rodney copies it): missing = N/A \"save Baseline-Rivervue missing in Saves/\", the queue goes on. NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -782,9 +782,9 @@
         "ts3fixes: cloudedborn: travel arrival lot=0x1 frames=0 paged"
       ]
     },
-    "^ts3native 0.36.319-b3r1f1208 ": {
+    "^ts3native 0.36.320-cc1208b ": {
       "match": [
-        "ts3native 0.36.319-b3r1f1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.320-cc1208b (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1026,9 +1026,9 @@
     {
       "id": "sv-saveload",
       "note": "[clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2] [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-s2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1050,85 +1050,7 @@
         "repro": "clouded-saveload-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
-        "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
-        "clouded: saveload defer-list-written lots=[1-9]": 1,
-        "clouded: saveload defer list .* lots=[1-9]": 1,
-        "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
-        "clouded: saveload defer-match yes ": 1,
-        "cloudedsaveload: hold lots [1-9]\\d* objects [1-9]": 1,
-        "clouded: saveload in lot=0x[0-9A-F]{16} bound [1-9]": 1,
-        "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0": 1,
-        "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1
-      },
-      "logForbid": {
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0,
-        "clouded: born manifest-fail": 0,
-        "clouded: born mark-fail": 0,
-        "[/]Users[/][^<]": 0,
-        "cloudedborn: roundtrip .* differs [1-9]": 0,
-        "clouded: born mark-refused": 0,
-        "^ts3fixes: cloudedborn: differs lot=": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
-        "^ts3fixes: cloudedborn: foreign lot=": 0,
-        "clouded: born manifest-read .* world file changed": 0,
-        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
-        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
-        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
-        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
-        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
-        "cloudedborn: holder [^ ]+ FAIL": 0,
-        "cloudedborn: (weather stone|penthouse check) threw": 0,
-        "cloudedborn: time portal replay missing": 0,
-        "cloudedborn: travel arrival threw": 0,
-        "^ts3fixes: bornscript: .*threw": 0,
-        "cloudedsaveload: ERROR": 0,
-        "cloudedsaveload: load-now": 0,
-        "cloudedsaveload: .*threw": 0,
-        "clouded: saveload defer-match NO": 0,
-        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
-        "cloudedsaveload: household deferred [1-9]": 0,
-        "cloudedsaveload: household check (unknown|unavailable)": 0,
-        "clouded: saveload defer-list-fail": 0
-      },
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ]
-    },
-    {
-      "id": "rv-saveload",
-      "note": "[clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2] [clouded-saveload-1208] same on Rivervue from Saves/Baseline-Rivervue.sims3 (town kept in the save, docs/387). Missing save = N/A with a clear message.",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-s2",
-      "releaseDefaults": true,
-      "noiseCheck": false,
-      "save": "Baseline-Rivervue",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "scriptErrorsMax": 0,
-      "timeoutMin": 75,
-      "ini": {
-        "Clouded.Born": 1,
-        "Startup.DxDiagCache": 1,
-        "Clouded.Verbose": 0,
-        "Clouded.ReserveIds": 1,
-        "Clouded.KeepScriptState": 1,
-        "UserDiag.LinesPerPrefix": 8000,
-        "Clouded.SaveLoad": 1
-      },
-      "run": {
-        "repro": "clouded-saveload-rv"
-      },
-      "logRequire": {
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
+        "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,

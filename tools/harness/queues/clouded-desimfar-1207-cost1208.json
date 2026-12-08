@@ -3,9 +3,9 @@
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
-    "^ts3native 0[.]36[.]319-b3r1f1208 ": {
+    "^ts3native 0[.]36[.]320-cc1208b ": {
       "match": [
-        "ts3native 0.36.319-b3r1f1208 2026-12-08 05:34:11"
+        "ts3native 0.36.320-cc1208b 2026-12-08 05:34:11"
       ],
       "noMatch": [
         "ts3native 0.36.314-c1207r1 2026-12-07 12:00:00"
@@ -720,9 +720,9 @@
     {
       "id": "bp-clouded-desimfar",
       "note": "[clouded-cost-1208 copy of clouded-desimfar-1207-clouded-1207r1f] far hand-off on a re-cloud of a Bridgeport NPC home [est 15 min]",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-desimfar",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-desimfar",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -746,9 +746,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
       "logRequire": {
-        "^ts3native 0[.]36[.]319-b3r1f1208 ": 1,
+        "^ts3native 0[.]36[.]320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,

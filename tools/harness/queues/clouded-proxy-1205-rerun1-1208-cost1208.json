@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). rerun1 (bugfix/proxy-r1f-1208): BP careers keyed by home lot + name (EP worlds regen SimDescriptionIds per new game), desimhome reports a natural go-home page-in (via=natural) when no forced candidate is left, go_to_work on the active Sim (picked:1 was never picked). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). docs/370 sec. 52 reader proxy (kCloudedReaderProxy + kCloudedRabbitHoleHold, branch gaps/reader-proxy-1205), NOT ARMED, correctness only. SV + BP. Builds ts3fixes.clouded-proxy-1205 (--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub,kCloudedOwnables,kCloudedReaderProxy,kCloudedRabbitHoleHold; the rabbit-hole hold is ON for this test only, it ships off pending Rodney) + native.clouded-proxy-1205 (CL_PROXY_REC row bits). Game 1 (first visit, every lot loaded) stores every Sim's job/school/level/bound rabbit hole (careers-base = the vanilla control); game 2 (born) compares after the held jobs are rebound (careers equal, differs 0, held 0), sends household Sims to work (their rabbit hole is born on BP), visits a staffed role-giver venue (BP art gallery, born under the proxy), then the round trip. NPC car on a born home: natural (any resident instantiation logs why=proxy home), soft.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -580,9 +580,9 @@
     {
       "id": "sv-clouded-proxy",
       "note": "[clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208] docs/370 sec. 52 reader proxy on SV",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -669,9 +669,9 @@
     {
       "id": "bp-clouded-proxy",
       "note": "[clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208] docs/370 sec. 52 reader proxy on BP",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
