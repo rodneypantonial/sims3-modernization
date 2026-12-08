@@ -40,6 +40,8 @@ namespace Ts3Fixes
         static object sCslReader, sCslTasks, sCslNative;               // stash of ScriptCore.LoadSaveManager's load statics
         static readonly Dictionary<int, bool> sCslHeld = new Dictionary<int, bool>();   // held save index -> group
         static Dictionary<object, int> sCslIndex;                       // held object -> save index
+        static CslGroupIndex sCslGi;                                    // docs/389 S4: held object -> waiting groups, per-group unresolved count
+        static int sCslCostLines;
 
         static bool sCslHooked;
 
@@ -110,6 +112,9 @@ namespace Ts3Fixes
             if (tables == null) return false;
             sCslHeld.Clear();
             sCslIndex = new Dictionary<object, int>(new CslRefEq());
+            sCslGi = new CslGroupIndex();
+            int t0 = System.Environment.TickCount;
+            int cmp = 0;
             for (int i = 0; i < tables.Length; i++)
                 for (int j = 0; j < tables[i].Length; j++)
                 {
@@ -121,8 +126,21 @@ namespace Ts3Fixes
                 for (int j = 0; j < tables[i].Length; j++)
                 {
                     IScriptObjectGroup g = tables[i][j] as IScriptObjectGroup;
-                    if (g != null && CslGroupWaits(g)) sCslHeld[(i << 8) | j] = true;
+                    if (g == null) continue;
+                    List<int> keys = new List<int>(); bool bad = false;
+                    try
+                    {
+                        foreach (DictionaryEntry e in g.AttachedObjects)
+                        {
+                            cmp++;
+                            int k; bool grp;
+                            if (e.Key != null && sCslIndex.TryGetValue(e.Key, out k) && sCslHeld.TryGetValue(k, out grp)) keys.Add(k);
+                        }
+                    }
+                    catch (Exception) { bad = true; }
+                    if (bad || keys.Count > 0) { int gi = (i << 8) | j; sCslHeld[gi] = true; sCslGi.Add(gi, keys, bad); }
                 }
+            CslCost("hold", sCslIndex.Count, cmp, t0);
             bool rename = RenameAttribute.ShouldCallRenamePostLoad;
             for (int i = 0; i < tables.Length; i++)
                 for (int j = 0; j < tables[i].Length; j++)
@@ -163,17 +181,46 @@ namespace Ts3Fixes
             int n = CloudedIc.Bound(-1);
             for (int i = 0; i < n; i++) { int k = CloudedIc.Bound(i); bool grp; if (sCslHeld.TryGetValue(k, out grp) && !grp) bound.Add(k); }
             bound.Sort();
-            foreach (int k in bound) { sCslHeld.Remove(k); CslPostLoad(CslAt(k), rename); PatchCounters()[6075]++; }
+            foreach (int k in bound) { sCslHeld.Remove(k); CslGi(k); CslPostLoad(CslAt(k), rename); PatchCounters()[6075]++; }
             if (bound.Count > 0) CslGroups(false, rename);
         }
 
         static void CslGroups(bool all, bool rename)
         {
             List<int> ready = new List<int>();
-            foreach (KeyValuePair<int, bool> kv in sCslHeld)
-                if (kv.Value) { IScriptObjectGroup g = CslAt(kv.Key) as IScriptObjectGroup; if (all || g == null || !CslGroupWaits(g)) ready.Add(kv.Key); }
+            int t0 = System.Environment.TickCount;
+            int cmp = 0;
+            if (all || sCslGi == null)
+            {
+                foreach (KeyValuePair<int, bool> kv in sCslHeld)
+                    if (kv.Value) { IScriptObjectGroup g = CslAt(kv.Key) as IScriptObjectGroup; if (all || g == null || !CslGroupWaits(g)) ready.Add(kv.Key); }
+            }
+            else
+            {
+                // docs/389 S4: the groups whose last waiter was post-loaded, plus the few whose attached list was unreadable (old test)
+                foreach (int k in sCslGi.TakeReady()) if (sCslHeld.ContainsKey(k)) ready.Add(k);
+                foreach (int k in sCslGi.Unsure())
+                {
+                    cmp++;
+                    if (!sCslHeld.ContainsKey(k)) { sCslGi.Forget(k); continue; }
+                    IScriptObjectGroup g = CslAt(k) as IScriptObjectGroup;
+                    if (g == null || !CslGroupWaits(g)) { sCslGi.Forget(k); ready.Add(k); }
+                }
+            }
             ready.Sort();
-            foreach (int k in ready) { sCslHeld.Remove(k); CslPostLoad(CslAt(k), rename); }
+            foreach (int k in ready) { sCslHeld.Remove(k); CslGi(k); CslPostLoad(CslAt(k), rename); }
+            CslCost(all ? "groups-all" : "groups", ready.Count, cmp, t0);
+        }
+
+        // docs/389 S4: an object left the held set (post-loaded): its groups lose one waiter
+        static void CslGi(int k) { if (sCslGi != null) sCslGi.Resolve(k); }
+
+        // docs/389 R2: light cost line, at most 200 per session
+        static void CslCost(string step, int n, int cmp, int t0)
+        {
+            if (sCslCostLines >= 200) return;
+            sCslCostLines++;
+            try { CloudedIc.Log("clouded: cost saveload-" + step + " n=" + n + " cmp=" + cmp + " icalls=0 groups=" + (sCslGi == null ? 0 : sCslGi.Groups) + " ms=" + (System.Environment.TickCount - t0)); } catch (Exception) { }
         }
 
         // no deferred lot left: post-load what is still held (EA's order), dispose what EndLoadObjects would have disposed
@@ -187,7 +234,7 @@ namespace Ts3Fixes
                 List<int> objs = new List<int>();
                 foreach (KeyValuePair<int, bool> kv in sCslHeld) if (!kv.Value) objs.Add(kv.Key);
                 objs.Sort();
-                foreach (int k in objs) { sCslHeld.Remove(k); CslPostLoad(CslAt(k), rename); }
+                foreach (int k in objs) { sCslHeld.Remove(k); CslGi(k); CslPostLoad(CslAt(k), rename); }
                 CslGroups(true, rename);
                 ShortcutLog("cloudedsaveload: finish leftovers " + objs.Count);
             }
@@ -200,7 +247,7 @@ namespace Ts3Fixes
             CslPark();
             try { IDisposable d = sCslTasks as IDisposable; if (d != null) d.Dispose(); else if (sCslTasks != null) sCslTasks.GetType().GetMethod("Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null).Invoke(sCslTasks, null); } catch (Exception) { }
             try { ((IDisposable)sCslReader).Dispose(); } catch (Exception) { }
-            sCslReader = sCslTasks = sCslNative = null; sCslHeld.Clear(); sCslIndex = null;
+            sCslReader = sCslTasks = sCslNative = null; sCslHeld.Clear(); sCslIndex = null; sCslGi = null;
         }
 
         // CbPageIn around a deferred row
