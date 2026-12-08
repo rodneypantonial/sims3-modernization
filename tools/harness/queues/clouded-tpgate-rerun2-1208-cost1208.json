@@ -769,12 +769,12 @@
         "ts3fixes: clouded-tpgate: held sim=Ann Lee"
       ]
     },
-    "^ts3native 0[.]36[.]315-c1207r2 ": {
+    "^ts3native 0[.]36[.]318-cc1208 ": {
       "match": [
-        "ts3native 0.36.315-c1207r2 loaded"
+        "ts3native 0.36.318-cc1208 loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.314-c1207r1 loaded"
+        "ts3native 0.36.315-c1207r2 loaded"
       ]
     }
   },
@@ -809,7 +809,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]315-c1207r2 ": 1,
+        "^ts3native 0[.]36[.]318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -926,7 +926,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]315-c1207r2 ": 1,
+        "^ts3native 0[.]36[.]318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
