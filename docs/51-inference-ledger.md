@@ -8648,3 +8648,11 @@ I-670-11 is settled by static reading: its premise (NRaas walks a reloaded lot i
 - [verified] `Rivervue.world` holds objects on 4 of 95 lots; the save holds the town. 25 CC rabbit-hole rug products are new instances of EA rabbit-hole classes (none overrides an EA instance).
 - [inferred] The save carries no WorldBuilderDataObject (the world file does): the scan needs `--wb-known`; the live game loads both.
 - [inferred] Rug rabbit holes are held and served by the class-based rabbit-hole code like EA ones; the `velocitygrass.*TowerRug` classes may hit the unknown-assembly pin. Check in the live census.
+
+## 712. Static diff coverage (2026-12-08, docs/370 §150)
+
+- [verified, decompiled + tool] LoveTesterMachine (`mIdleFX`), AppleBobbingContestTank (`mWaterVFX`) and FirewalkPit (`mIdleFX`) make a persisted effect from OnStartup only while the field is null and no startup path nulls it first; Fountain (`RefreshSoundAndEffects` stops then starts) and the stereos do not. Matches §121.
+- [verified, file scan] LoveTesterMachine and AppleBobbingContestTank are in no EA world file (only the Rivervue save): the Central Park loss of §121 comes from run-time festival objects.
+- [inferred] The text rule "persisted VisualEffect field + null guard at its creation" finds every §121-shaped owner; 73 startup and 302 state-effect kinds on paging lots. Confirm: `recloud fx-restore` lost / restored counts on a sweep over the 71-lot live set.
+- [inferred] Products with no OBJK script class (`?product 3cf` and 200 more kinds) are OBJD-only EA build products, store or CC content. Confirm: read their OBJD / catalog resource, or the live `cloudedhooks: type=` lines.
+- [inferred] The §144 Bridgeport N+1 entry is one of the 3926 native-only world-file entries or made at run time; offline it cannot be told apart. Confirm: the r1e `cloudedborn: extra` lines.

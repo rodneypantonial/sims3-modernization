@@ -5953,3 +5953,60 @@ mark counted one less [inferred from CbState].
   8 per lot). `n=0` means the mark side counted one less.
 - Set clouded-1207r1e (ts3fixes 4 arms, tuning = r1d key by key; asi/ini/agent = r1d bytes). The smoke still FAILs on `differs` (forbid
   kept); the rerun's `extra` lines decide the exact fix.
+
+## 150. Static diff coverage: every object kind of every world against our page-out / page-in rules (2026-12-08, offline, no game run)
+
+Question (Rodney 12-08): can the coverage of the clouded census / diff be checked offline instead of loading every world?
+Tool `tools/clouded-static-coverage.ts` (reuses `clouded-world-scan.ts`: world, object list, key table, product OBJK readers,
+`scanWorld` with every lever on, the Atlas script stream parser). It reads our rules from the sources at run time (CloudedCore
+H3 / H7 / kH1Rec / kH9 tables, RecloudCore kStateFxOwners / kStartupFxOwners, CloudedSpawnGateCore lists, the presence of
+`RcRestoreFx` and `BsBind`), so a rule change shows without editing the tool. Inputs: copies of the 15 installed world files and the
+Rivervue save `.nhd` in `game-copy/worlds/ea/` (read-only copies), the install's product OBJKs (read only), the decompiled scripts.
+Outputs: `docs/data/clouded-static-coverage-1208.md` (per world table, gaps, at-risk kinds, runtime-only list, live jobs, legend),
+`docs/data/clouded-static-coverage-1208.csv` (per kind, all worlds; plain world-file kinds counted, not listed),
+`docs/data/clouded-known-lots-1208.csv` (every paging lot that holds a kind with an open record).
+
+### 150.1 Rules (status per kind, first match)
+kept (lot held, per-object keep, inventory contents) / remade (native create path, H1 lot managers, H9 EnsureLotObjects, H4
+OnStartup) / replayed (RP) / WBD replay (H2) / spawner rule (H6, spawn gate) / restored fx / excluded (§117 census rules) /
+NOT COVERED. Effects [inferred, text rule over the decompiled class chain]: a persisted `VisualEffect` field (single, array,
+List) whose creation has a null guard on the field = §121's loss shape. "guarded" when the maker runs from OnStartup / OnLoad /
+OnCreation / OnLoadFixup (two call levels) and no startup path stops (nulls) the field first (Fountain, Stereo come back:
+stop-then-create); "guarded-state" when only state code makes it (broken, burning, active fishing spot): lost only if the state is
+on at the page-out. Both are covered by RcRestoreFx (§121), not run yet.
+
+### 150.2 Result (lever set: every modelled lever on, reader proxy included)
+- 947 paging lots of 1127 on 16 inputs (15 world files + the Rivervue save), 10985 (world, kind) pairs, 304911 objects on paging lots. Covered: 98.9% of objects,
+  96.6% of kinds. Per world 97.5% (Oasis Landing) to 99.7% (France) of objects.
+- Known reds [verified against §121, §144]: LoveTesterMachine, AppleBobbingContestTank, FishingSpawner6/7 and FirewalkPit read
+  "restored fx, guarded, at risk"; Fountain and StereoCheap read "remade". LoveTesterMachine and AppleBobbingContestTank are not in
+  any EA world file (festival objects made at run time; only the Rivervue save holds them), so their Central Park loss is runtime-only.
+  FishingSpawner6 / 7 are in 10 / 11 worlds. Bridgeport: 3926 native-only entries (no product key) on all 78 paging lots; the §144
+  N+1 entry cannot be told apart offline (record `cur:bp-native-extra` flags all 78 lots).
+
+### 150.3 Gaps (NOT COVERED, 374 (world, kind) pairs, 3280 objects)
+- 201 kinds / 3229 objects: products with no OBJK script class in the read packages (OBJD-only EA products such as `?product 3cf`
+  on 104 lots, store and CC content). The live mark classifies them; next step: read their OBJD / catalog resource to name the class.
+- 3 kinds / 51 objects (Rivervue save only): `SnackBagOfChips` and `PhoneTableMidCModsuite` (CC and store) not in the decompiled tree.
+- Soft gaps (covered, at risk): 302 kinds / 24036 objects with state effects; 73 kinds / 2406 objects with startup effects (§121
+  restore not run); 2 kinds with a static world-start fixup outside the H3 table; native-only entries (§22, §144).
+- Per world NOT COVERED kinds: AP 17, BP 26, China 15, Egypt 22, France 16, GPE8 8, IP 23, MF 30, OL 13, SU 23, SS 17, SV 11,
+  SWE7 2, TB 20, Rivervue world 0, Rivervue save 131.
+
+### 150.4 Runtime-only (the only cases that need live runs)
+Spawned objects (147 spawner kinds), startup effects (142 kinds), state effects (302 kinds, need the state forced), objects EA load
+scripts make (11 kinds: EnsureLotObjects, Stairs / Pool, festival markers), Sim inventories (NPC homes), save state (inventory and
+script record binding), slotted children (parent links are native, not decoded). Smallest (world, lot) set that holds every runtime
+item once (greedy set cover): 71 lots on 10 worlds (AP 12, BP 6, China 5, Egypt 5, France 3, IP 6, MF 3, OL 7, TB 2, Rivervue save 21;
+lot ids in the md). One clouded sweep per world restricted to those lots covers them; state effects need a forced-state repro.
+
+### 150.5 Knowledge from runs (`docs/data/clouded-kind-knowledge.json`)
+Records: curated from this doc (§16-§144), the fix-ledger rows with scope clouded (one per game class the note names), and census
+lines learned from logs: `node tools/clouded-static-coverage.ts learn <log files or dirs>` reads the identity objdiff rows of
+`bugfix/census-objdiff-identity-1208` (CloudedCore.ObjRow: kind, class, key 0xT-0xG-0xI = product, owner, fields; read only) and
+`recloud fx-restore ... failed>0`. The scan matches records by class, product and world and flags lots (open first). Today 37
+records, 28 match a paging kind; open: bp-native-extra (BP 78 lots), FirewalkPit (Rivervue 2), JunkPileSmall twinkle (Twinbrook 2),
+RabbitHoleDoorJig (Rivervue 8). The job logs in `probe-out/queue` hold no objdiff rows yet (the identity build has not run), so every
+new diff run adds records through `learn`.
+Self-check: `node tools/clouded-static-coverage.ts --self-check` (regex cases for the fx field / guard rules, the objdiff and
+fx-restore lines, classification order, stream walk, set cover). Ledger docs/51 §712.

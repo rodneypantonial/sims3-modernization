@@ -50,7 +50,7 @@ const T_OBJK = 0x02dc343f, T_OBJD = 0x319e4f1d;
 
 // ---- DBPF --------------------------------------------------------------------------------------------------------
 // index of a package without reading its body (game packages are 0.1-1.8 GB)
-function packageIndex(path: string): { fd: number; e: Entry[] } {
+export function packageIndex(path: string): { fd: number; e: Entry[] } {
   const fd = openSync(path, 'r'), h = Buffer.alloc(96);
   readSync(fd, h, 0, 96, 0);
   const off = h.readUInt32LE(64), size = h.readUInt32LE(44), ib = Buffer.alloc(size);
@@ -198,7 +198,7 @@ export function blockClasses(list: Buffer, refs: Buffer, product: Map<bigint, st
 }
 
 // ---- class hierarchy (decompiled script sources: one file per type, ILSpy lists every interface) -------------------
-export type ClassInfo = { full: string; asm: string; base: string | null; ifaces: string[]; hook: boolean; h3: boolean; h4: boolean; h5: boolean };
+export type ClassInfo = { full: string; asm: string; base: string | null; ifaces: string[]; hook: boolean; path?: string; h3: boolean; h4: boolean; h5: boolean };
 const HOOK = /PostWorldLoadFixup|OnWorldLoadFinished|PostWorldInit|OnPostWorldLoad|WorldLoadFixup|PostLoadFixup|OnStartupApp/;
 export function parseClassFile(src: string, asm: string): ClassInfo | null {
   const ns = /^namespace ([\w.]+);/m.exec(src)?.[1] ?? '';
@@ -216,7 +216,7 @@ export class Hierarchy {
   add(c: ClassInfo) { this.byFull.set(c.full, c); const s = c.full.split('.').pop()!; if (!this.bySimple.has(s) || c.asm !== 'UI') this.bySimple.set(s, c); }
   static load(dir: string): Hierarchy {
     const h = new Hierarchy();
-    const walk = (d: string, asm: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, asm); else if (f.endsWith('.cs')) { const c = parseClassFile(readFileSync(p, 'utf8'), asm); if (c) h.add(c); } } };
+    const walk = (d: string, asm: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, asm); else if (f.endsWith('.cs')) { const c = parseClassFile(readFileSync(p, 'utf8'), asm); if (c) { c.path = p; h.add(c); } } } };
     for (const asm of readdirSync(dir)) if (statSync(join(dir, asm)).isDirectory()) walk(join(dir, asm), asm);
     return h;
   }
