@@ -102,6 +102,7 @@ namespace Ts3Fixes
             long us = CbNowUs() - t0;
             sFpMarkUs += us; sFpMarkLots++;
             if (l == null || !CloudedCore.FpFits(l.Count, sFpHeld)) { sFpMarkOver++; return; }
+            FpLot old; if (sFpMark.TryGetValue(id, out old)) sFpHeld -= old.R.Count;   // a save restages a lot still held from the last stage
             FpLot f = new FpLot(); f.R = l; f.Us = us; sFpMark[id] = f; sFpHeld += l.Count; sFpMarkObjs += l.Count;
         }
 

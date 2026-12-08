@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.314-c1208s1"  // clouded-1208s1: c1207r1d + save-load born cloud ([Clouded] SaveLoad, docs/370 §10.2)
+#define TS3NATIVE_VERSION "0.36.314-c1208s2"  // clouded-1208s2: clouded-1207r1f (identity objdiff) + save-load born cloud, stage feeds FpMark
+// was "0.36.314-c1208s1"  // clouded-1208s1: c1207r1d + save-load born cloud ([Clouded] SaveLoad, docs/370 §10.2)
 // was "0.36.314-c1207r1"  // clouded-1207r1 merge set: c1207m + bornscript-save-drain + recloud-fx-restore + bp-tree-merge-keep (TreeDropDiag v4, TreeCountLog) + bp-tree-dedupe-test + lanes L1/L3/L4 + gc11 + fardesim-swap (on the Dalexlol far stack import, switches off) + orchestrator tools
 // was "0.36.314-dx1207"  // import/dalexlol-1207: Dalexlol PR #977 far stack (FX-1, FS-5..16, FO-4..15, DT-1/2, ME-7; native v925 farsidecar) on merge/clouded-1207 47e887574
 // was "0.36.313-c1207m"  // clouded-1207m merge set: recloud-sliced + bp-tree-drop-who (TreeDropDiag v3) + pagein-cost (PageInCost) + reap/cleanup/d4-sv-s9; CL_IC_VERSION 4 (TreeMerge + PageInCost)

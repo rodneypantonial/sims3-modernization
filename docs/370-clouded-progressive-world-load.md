@@ -338,13 +338,18 @@ as household. Harness op `saveload-hh` gates it: no deferred row is a household 
 CL_SLDEF bit), cloudedcensus `DeferListable` (vacant home; household home / active / near / unknown / owned refused).
 
 **Queue** `clouded-saveload-1208` (correctness, NOT RUN; chain `probe-out/queue/chain-clouded-saveload-1208.sh`, waits for
-r1d, r2f, rivervue-1208b, r1e): `sv-saveload` (new game Sunset Valley -> census + save -> save load deferred -> save pages all in ->
+r1f and its chains, r2f, rivervue-1208b): `sv-saveload` (new game Sunset Valley -> census + save -> save load deferred -> save pages all in ->
 round trip equal to the census, differs forbidden -> reload -> 120 s live -> save) and `rv-saveload` (same from
 `Saves/Baseline-Rivervue.sims3`; missing = N/A "save Baseline-Rivervue missing in Saves/").
 
 **Open (docs/51 §712):** I-712-4 the clock at EndLoadObjects (a NO match line names it, the job then fails on load-now);
 I-712-1 the bind at page-in is exact; I-712-2 the `.nhd` working copy is stable until the next save; data objects of a deferred
 lot post-load at load time (I-712-6).
+
+**Set clouded-1208s2 (2026-12-08):** rebased onto clouded-1207r1f (§145 identity objdiff). The save-load stage (`CslStage`) now
+calls `FpMark` for every listed lot, so a save-load lot's page-in check runs the identity diff against its state at the save
+(kCloudedBornIdentity on in the correctness arms, off in `-pc`; nothing when off). A restaged lot replaces its held fingerprint.
+Queue `clouded-saveload-1208-clouded-1208s2` reads back version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity and SaveLoad=1.
 
 ## 11. Before clouded ships in Modernization (default off, then on)
 

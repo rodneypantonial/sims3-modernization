@@ -265,7 +265,7 @@ namespace Ts3Fixes
                     if (!CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
-                    if (CloudedIc.DeferStage(vac ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; }
+                    if (CloudedIc.DeferStage(vac ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; FpMark(lot, lot.LotId, sp); }   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
                 }
                 catch (Exception x) { ShortcutLog("cloudedsaveload: stage lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (not listed)"); }
             }
@@ -275,6 +275,7 @@ namespace Ts3Fixes
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
             string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none");
             ShortcutLog(ln); DiagLine(ln);
+            FpMarkSum();   // docs/370 §145: the identity capture price, stage included
         }
 
         // harness: the vanilla reference (a load of the save with clouded off): object count + class census of every lot
