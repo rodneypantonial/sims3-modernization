@@ -875,7 +875,8 @@ namespace Ts3Fixes
         // that has not left the lot's native list yet keeps -7: the next try finds the lot empty. `lag` (docs/370 §58): 1 = the first
         // try saw fewer or more objects than the native list (script init pending), 2 = the placeholders were destroyed and are still
         // listed; CbPageIn retries those on a later frame without counting a failure (CloudedCore.SettleWait). 0 = a real refusal.
-        static int CbClearEnsure(ulong id, out int lag)
+        // last: no later try follows (save-complete: the save writes the lot as it is now), so the §22 retry rule applies at once
+        static int CbClearEnsure(ulong id, out int lag, bool last)
         {
             lag = 0;
             Lot lot = LotManager.GetLot(id);
@@ -891,7 +892,7 @@ namespace Ts3Fixes
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);
-            if (!CloudedCore.KeepBeside(n, e.Count, p.Count, sp.Count, tries > 0))
+            if (!CloudedCore.KeepBeside(n, e.Count, p.Count, sp.Count, tries > 0 || last))
             {
                 // the first try may see a native object before its script init: only a refused retry is a real foreign lot (§22)
                 if (tries == 0) lag = CloudedCore.kLagView;
@@ -1118,7 +1119,7 @@ namespace Ts3Fixes
                 {
                     List<GameObject> hint = spi ? null : CbSpawnHint(id);
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
-                    if (rc == -7) rc = CbClearEnsure(id, out lag);   // its second native page-in binds too
+                    if (rc == -7) rc = CbClearEnsure(id, out lag, why == "savecomplete");   // its second native page-in binds too
                     else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, 0);
                 }
                 finally { CslAfter(csl); }   // the bound objects post-load, the load statics parked again

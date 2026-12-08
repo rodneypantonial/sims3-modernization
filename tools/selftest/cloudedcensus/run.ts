@@ -330,8 +330,8 @@ let killed = 0;
 {
   const clear2 = body('static int CbClearEnsure(');
   const settle = pageIn.indexOf('CloudedCore.SettleWait('), counted = pageIn.indexOf('sCbFails[id] = ++f;');
-  if (!(settle >= 0 && settle < counted) || !pageIn.includes('rc = CbClearEnsure(id, out lag);') || !pageIn.includes('"cloudedborn: pagein-forced-retry lot=0x"')
-    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+  if (!(settle >= 0 && settle < counted) || !pageIn.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !pageIn.includes('"cloudedborn: pagein-forced-retry lot=0x"')
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
     console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
   }
   console.log('first-try lag settles uncounted ok');
@@ -400,8 +400,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   if (!failed) { console.log('FAIL settle mutation (no cap) PASSED - the test does not guard it'); process.exit(1); }
   const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
-  if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag);') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
-    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+  if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
     console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
   }
   console.log('settle mutation (no cap): FAIL as expected; first-try lag settles uncounted ok');

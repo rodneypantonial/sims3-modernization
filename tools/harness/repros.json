@@ -178999,7 +178999,7 @@
           "all": [
             {
               "path": "",
-              "matches": " checks 0$"
+              "matches": " checks 0( |$)"
             }
           ],
           "everyS": 5,
@@ -179375,12 +179375,14 @@
           "recloud: idle"
         ]
       },
-      " checks 0$": {
+      " checks 0( |$)": {
         "match": [
-          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0"
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0",
+          "cloudedborn: status left 1 marks 1 ok 45 failed 2 refills 0 forced 44 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10"
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10",
+          "cloudedborn: status left 1 marks 1 ok 45 failed 2 refills 0 forced 44 manifests 0 unknown 0 differs 0 sitpending 0 checks 10 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
         ]
       },
       "cloudedborn: status left [1-9]": {
@@ -180374,7 +180376,7 @@
           "all": [
             {
               "path": "",
-              "matches": " checks 0$"
+              "matches": " checks 0( |$)"
             }
           ],
           "everyS": 5,
@@ -180708,12 +180710,14 @@
           "recloud: idle"
         ]
       },
-      " checks 0$": {
+      " checks 0( |$)": {
         "match": [
-          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0"
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0",
+          "cloudedborn: status left 1 marks 1 ok 45 failed 2 refills 0 forced 44 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10"
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10",
+          "cloudedborn: status left 1 marks 1 ok 45 failed 2 refills 0 forced 44 manifests 0 unknown 0 differs 0 sitpending 0 checks 10 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
         ]
       },
       "cloudedborn: status left [1-9]": {
@@ -181937,7 +181941,7 @@
           "all": [
             {
               "path": "",
-              "matches": " checks 0$"
+              "matches": " checks 0( |$)"
             }
           ],
           "everyS": 5,
@@ -182271,12 +182275,14 @@
           "recloud: idle"
         ]
       },
-      " checks 0$": {
+      " checks 0( |$)": {
         "match": [
-          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0"
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 0",
+          "cloudedborn: status left 1 marks 1 ok 45 failed 2 refills 0 forced 44 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10"
+          "cloudedborn: status left 3 marks 1 ok 19 failed 0 refills 0 forced 4 manifests 0 unknown 0 differs 0 sitpending 0 checks 10",
+          "cloudedborn: status left 1 marks 1 ok 45 failed 2 refills 0 forced 44 manifests 0 unknown 0 differs 0 sitpending 0 checks 10 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
         ]
       },
       "cloudedborn: status left [1-9]": {
@@ -207320,7 +207326,7 @@
           "all": [
             {
               "path": "",
-              "matches": " checks 0$"
+              "matches": " checks 0( |$)"
             }
           ],
           "everyS": 5,
@@ -207879,7 +207885,7 @@
           "all": [
             {
               "path": "",
-              "matches": " checks 0$"
+              "matches": " checks 0( |$)"
             }
           ],
           "everyS": 5,
