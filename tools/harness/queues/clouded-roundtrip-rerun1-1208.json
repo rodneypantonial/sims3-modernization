@@ -1785,7 +1785,7 @@
         "treedrop: compare lot=0xF5900033449658C0 saved=83 loaded=83 missing=0 extra=0 equal missing-ids - extra-ids -"
       ]
     },
-    "^ts3native 0\\.36\\.321-cc1208j ": {
+    "^ts3native 0\\.36\\.322-cc1208k ": {
       "match": [
         "ts3native 0.36.322-cc1208k 2026-12-07 23:50:00"
       ],
@@ -1976,7 +1976,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.321-cc1208j ": 1,
+        "^ts3native 0\\.36\\.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
