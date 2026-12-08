@@ -37,7 +37,7 @@ namespace Ts3Fixes
         static bool sRhHhReadersOk;
         static string sRhHhReaderFail;
 
-        static void RhHhReset() { sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); sRhHhPerfOwed.Clear(); }
+        static void RhHhReset() { sRhHhMasking.Clear(); sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); sRhHhPerfOwed.Clear(); }
 
         static readonly FieldInfo sRhLoc = typeof(Career).GetField("mCareerLoc", kInstAll);
         static readonly FieldInfo sRhStarted = typeof(Career).GetField("mTimeStartedWork", kInstAll);
@@ -77,13 +77,27 @@ namespace Ts3Fixes
                 Career c = o as Career;
                 if (c == null || RhScope(c.OwnerDescription) == CloudedRhLiveCore.kUnseen) continue;
                 ObjectGuid g = (ObjectGuid)sRhOwner.GetValue(c);
-                if (g == ObjectGuid.InvalidObjectGuid || GameObject.GetObject(g) != null || RhHhNoPark(c)) continue;
+                if (g == ObjectGuid.InvalidObjectGuid || GameObject.GetObject(g) != null || RhHhNoPark(c) || RhHhPsMaskThrows(c)) continue;
                 if (RhHhLotOf(c) == 0) { CbDiag("cloudedborn: rhhh no park (not one known out row: multi-building career, old hold) sim=" + c.OwnerDescription.FullName); continue; }
                 sRhOwner.SetValue(c, ObjectGuid.InvalidObjectGuid);
                 if (r == null) r = new List<RhHhMask>();
                 r.Add(new RhHhMask { C = c, G = g });
+                sRhHhMasking[c] = true;
             }
             return r;
+        }
+
+        // careers masked while EA's CareerManager.OnLoadFixup runs: its last step, CreatedSim.CareerOnStartup -> Career.OnStartup ->
+        // ScheduleCarpool, reads CarpoolLotEndLocation = CareerLoc.Owner... before the park is recorded; unguarded, that NRE aborts
+        // SimDescription.Fixup and SimDescription.PostLoadFixUp disposes the Sim (job and household gone: sv-clouded-proxy 1208,
+        // Judy Bunch / Tamara Donner / Gus Hart) [verified in the decompiled code]. RhHhCarpoolHook serves these from the row too.
+        static readonly Dictionary<Career, bool> sRhHhMasking = new Dictionary<Career, bool>();
+        // ProSports.ScheduleGameDayCarpool (selectable owner) reads CareerLoc.Owner directly, no row can stand in: that career is
+        // not masked at load (it takes the old hold) instead of throwing inside the fixup
+        static bool RhHhPsMaskThrows(Career c)
+        {
+            Sim s = c is ProSports && c.OwnerDescription != null ? c.OwnerDescription.CreatedSim : null;
+            return s != null && s.IsSelectable;
         }
 
         // FixHook after EA's fixup: ids back; a job / school EA kept is parked (in the manager, unbound) and waits in the hold
@@ -91,7 +105,7 @@ namespace Ts3Fixes
         {
             if (ms == null) return;
             SimDescription d = null;
-            foreach (RhHhMask m in ms) { sRhOwner.SetValue(m.C, m.G); if (d == null) d = m.C.OwnerDescription; }
+            foreach (RhHhMask m in ms) { sRhOwner.SetValue(m.C, m.G); sRhHhMasking.Remove(m.C); if (d == null) d = m.C.OwnerDescription; }
             if (d == null) return;
             Occupation job = null, school = null;
             foreach (RhHhMask m in ms) { if (cm.Occupation == m.C) job = m.C; if (cm.School == m.C) school = m.C; }
@@ -436,7 +450,7 @@ namespace Ts3Fixes
             public Lot EndHook()
             {
                 Career c = (Career)(object)this;
-                if (RhHhParkedOcc(c))
+                if (RhHhParkedOcc(c) || sRhHhMasking.ContainsKey(c))   // masked: EA's own fixup, the park is recorded right after
                 {
                     ulong id = RhHhLotOf(c);
                     Lot l = id == 0 ? null : LotManager.GetLot(id);
