@@ -95,7 +95,7 @@ else {
     const tests = map[f];
     const base = tests.filter(d => !healthy(d)); // tests failing unmutated are unusable
     const PRIO = ['cloudedcensus', 'cloudedidentity', 'recloud'];  // files shared by many tests: the heavy, assert-rich ones first, then cut to --maxtests (a lower bound on the kill rate)
-    const use = tests.filter(d => !base.includes(d)).sort((a, b) => (PRIO.indexOf(b) + 1) - (PRIO.indexOf(a) + 1)).slice(0, Number(v.maxtests ?? 99));
+    const use = tests.filter(d => !base.includes(d)).sort((a, b) => (PRIO.indexOf(a) < 0 ? 99 : PRIO.indexOf(a)) - (PRIO.indexOf(b) < 0 ? 99 : PRIO.indexOf(b))).slice(0, Number(v.maxtests ?? 99));
     const r: any = { file: f, tests: use, brokenTests: base, killed: 0, survived: 0, invalid: 0, survivors: [] as string[] };
     if (!use.length) { res.push(r); continue; }
     const all = mutants(orig);

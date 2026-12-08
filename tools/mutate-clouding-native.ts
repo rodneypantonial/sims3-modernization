@@ -16,9 +16,9 @@ const vs = execFileSync(vsw, ['-latest', '-products', '*', '-requires', 'Microso
 const cmd = join(tmp, 'b.cmd');
 const P = (f: string) => join(tmp, f);
 writeFileSync(cmd, ['@echo off', `call "${join(vs, 'VC', 'Auxiliary', 'Build', 'vcvars32.bat')}" >nul || exit /b 1`, `cd /d "${dir}"`,
-  `cl /nologo /O1 /MT /W4 /WX /wd4505 /Fo${P('x.obj')} /Fe${P('selftest.exe')} selftest.cpp kernel32.lib /link /BASE:0x20000000 >${P('cl.log')} 2>&1 || exit /b 2`,
+  `cl /nologo /O1 /MT /W3 /wd4505 /wd4127 /wd4702 /Fo${P('x.obj')} /Fe${P('selftest.exe')} selftest.cpp kernel32.lib /link /BASE:0x20000000 >${P('cl.log')} 2>&1 || exit /b 2`,
   `${P('selftest.exe')} --clouded >${P('run.log')} 2>&1 || exit /b 1`].join(String.fromCharCode(13, 10)) + String.fromCharCode(13, 10));
-const build = (): 'pass' | 'killed' | 'invalid' => { try { execFileSync('cmd.exe', ['/c', cmd], { stdio: 'pipe', timeout: 400000, windowsHide: true }); return 'pass'; } catch (e: any) { return e.status === 2 || e.code === 'ETIMEDOUT' ? 'invalid' : 'killed'; } };
+const build = (): 'pass' | 'killed' | 'invalid' => { try { execFileSync('taskkill', ['/F', '/IM', 'selftest.exe'], { stdio: 'ignore' }); } catch {} /* a hung mutant (killed with its cmd parent only) would lock selftest.exe and fail every later link */ try { execFileSync('cmd.exe', ['/c', cmd], { stdio: 'pipe', timeout: 120000, windowsHide: true }); return 'pass'; } catch (e: any) { return e.status === 2 || e.code === 'ETIMEDOUT' ? 'invalid' : 'killed'; } };
 console.log('baseline:', build());
 const files = ['clouded.cpp', 'clouded-recskip.inl', 'clouded-recskip-ops.inl', 'clouded-sliced.inl', 'clouded-sliced-ops.inl', 'clouded-destroyrec.inl', 'clouded-stubs.inl'].filter(f => !v.only || new RegExp(v.only).test(f));
 const res: any[] = [];
