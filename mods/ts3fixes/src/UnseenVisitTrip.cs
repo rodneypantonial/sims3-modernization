@@ -202,7 +202,8 @@ namespace Ts3Fixes
                 Vector3 pos, fwd;
                 if (!SafeSpot(sim, t.Lot, t.Lot.EntryPoint(), out pos, out fwd, "visitwalkfinish", true)) { c[2727]++; return true; }
                 string from = sim.LotCurrent != null ? sim.LotCurrent.Name : "street";
-                PlaceSim(sim, pos, fwd, "visitwalkfinish " + t.Lot.Name);
+                if (TgRefuse(sim, pos, "visitwalkfinish", t.Lot.Name)) { c[2727]++; return true; }   // docs/370 136
+            PlaceSim(sim, pos, fwd, "visitwalkfinish " + t.Lot.Name);
                 t.Finished = true;
                 c[2726]++;
                 ShortcutLog(sim.FullName + " => " + t.Lot.Name + " (visitwalkfinish from " + from + " after "

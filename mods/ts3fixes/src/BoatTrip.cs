@@ -647,7 +647,7 @@ namespace Ts3Fixes
                     // an unseen Sim leaves the dead-water lot for another shore and plans from there (a seen Sim stays: no pop in view)
                     Vector3 shore;
                     if (UfWhy(sim) == 0 && Simulator.CurrentTask == sim.ObjectId && !(sim.RoutingComponent != null && sim.RoutingComponent.IsRouting)
-                        && BtShore(sim, at, goal, out shore))
+                        && BtShore(sim, at, goal, out shore) && !TgRefuse(sim, shore, "boattrip shore"))
                     {
                         c[4071]++;
                         PlaceSim(sim, shore, sim.ForwardVector, "boattrip shore");

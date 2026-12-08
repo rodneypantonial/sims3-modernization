@@ -258,6 +258,7 @@ namespace Ts3Fixes
         static void UdTick()
         {
             UhTick();   // docs/385 far takes in flight
+            TgTick();   // docs/370 §136 far visits arrive
             if (sUdWalks.Count == 0) return;
             long now = CbNowUs();
             for (int i = sUdWalks.Count - 1; i >= 0; i--)

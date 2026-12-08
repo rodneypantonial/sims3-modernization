@@ -6195,3 +6195,111 @@ Selftest `RecloudTest` "live made" x3.
 
 **Rerun read.** Both lots: `recloud live-made ... maker=` and no `grew`; roundtrip `differs 0`. An `unproven` line names the real case (orphan
 twinkle: `field=null` or another handle -> the §142 exact fix, re-bind or dispose).
+
+## 136. Clouded teleport gate: our teleports never land on a lot that is not Loaded (2026-12-07, built, not run; branch `feature/clouded-teleport-gate-1207`, ledger §710)
+
+Rodney 2026-12-07 (decided, three follow-ups the same day). Our unseen-NPC teleports (docs/202 §3.2 `unseenfbteleport`
+PlaceSim at the route goal, the trip shortcuts' PlaceSim, boat / houseboat shortcuts, snaps, unseen traffic legs) could place
+a Sim straight onto a clouded lot. That bypasses the destination page-in hooks H1/H2/H5/H6 (§43.1); only H8
+`Sim.InternalOnSetLotCurrent` caught it, after the Sim already stood on terrain-only ground. No page-in is built for this:
+the gate makes every such placement vanilla or far.
+
+### 136.1 Lot states (one helper, `TgState`, `CloudedTeleportGate.cs`; rules in `CloudedTeleportGateCore.cs` `TpGateCore`)
+
+| state | test [verified in code] | teleport / placement of ours | trip start of an unseen NPC (far arm, `unloaddesimfar`) |
+|---|---|---|---|
+| Clouded | `CbIndex(id) >= 0 \|\| RcIsOut(id)` | far on: far-Sim takes the Sim; far off or far declines: REFUSED, the caller's vanilla path runs (EA's route); the arrival pages the lot in through H2/H1/H3/H8 | taken at H1 with EA's fade (`FarSurface.TakeForUnload`, reason 5), no `Route.Plan`, no PlaceSim; the lot stays clouded |
+| Unloading | `RcSlicing(id)` (drop in progress) or the re-cloud op is clearing routes for it (`sRcClearLot`, set in `RcRouteClear`) | HELD at the Sim's spot (not placed, not routed) until the page-out ends, then the Clouded rule; a cancelled page-out = re-evaluated (Loaded: placed) | held at H1 the same way, then the Clouded rule |
+| Loading | `SpiLoading(id)` (sliced page-in started: `sSpiLoading` or in flight) | HELD until Loaded, then placed (no race with object creation); unseen checked again at placement | unchanged: the sliced page-in rules (`SpiQueueHook` / `SpiRunHook` refuse an NPC on a Loading lot) |
+| Loaded | anything else; also every lot while `cloudedborn` is off | unchanged | unchanged (vanilla) |
+
+Holds: only inside a Sim's script task (`Simulator.CheckYieldingContext(false)`; otherwise the hold cannot wait and the
+placement is refused), time counts unpaused frames only (as `SpiWaitLoaded`), ceiling 60 s (`TpGateCore.kHoldCeilingMs`,
+crash-guard style, logged `clouded-tpgate: ceiling`), then the Sim takes EA's route. A cancelled / destroyed Sim ends the
+hold (refused). A held Sim has no route, so it never blocks the page-out (the re-cloud's router list `sRcRouters` counts only
+Sims whose route reaches the lot) [inferred: RcFacts builds `sRcRouters` from routes; a held Sim's running interaction that
+targets the lot is not read there]. The page-out side (docs/376 §11.9 `recloud route-cancel` / `recloud route-fade`) still
+handles Sims already routing to the lot; the gate handles Sims not yet routing. Both read the same op (`sRcJob`,
+`sRcSlice`). The queue insert (H2) and run (H1) already flush a drop in flight (`RcSliceFlushLot`), so an Unloading hold
+there mostly covers the route-clearing phase before the drop.
+
+### 136.2 Sites (inventory of every Sim placement in ts3fixes, ts3native and the imported Dalexlol code)
+
+Gated with `TgRefuse(sim, landing, what)` right before the move, after the site's own walk-time hold and unseen re-check;
+a refusal takes the site's existing "no shortcut" path:
+
+| file | site (`what`) | refusal path |
+|---|---|---|
+| UnseenFallback.cs | `unseenfb route goal` (docs/202 §3.2), `unseenfbpre route goal`, `unseenfbleave route goal`, `unseenfbarrive hand-off`, `unseenfbghost hand-off`, `unseenfbghost step` / `snap`, `unseenroute repair` | plans normally from where the Sim stands (`return 0` / `false`; [316] counted) |
+| Fixes.cs | trip shortcuts `home`, `homeshell`, `building` (rabbit hole), `ShortcutToLot` (`name lot`) | the game's own trip (`RunOrig` / `return false`) |
+| UnseenFallbackFinish.cs | `unseenfbfinish route end` | EA walks the rest (the original action result) |
+| UnseenVisitTrip.cs, TripStage.cs, PetLongHome.cs | `visitwalkfinish`, `staged`, `petlonghome` | the game's own trip |
+| RabbitHoleDirect.cs | `rabbithole direct`, `rhoutside` | EA's entry route |
+| RouteSources.cs | `legsnap`, `bouncerplace` | no snap / EA route |
+| AlibiWalk.cs | `alibiwalk` (unseen long walk cut) | EA's walk |
+| BoatTrip.cs, UnseenBoat.cs | `boattrip shore`, `unseenboat route goal`, `unseenboat houseboat` (EA `PlaceSimAtEntrance`) | EA plan |
+| HouseboatGangwayRescue.cs | `houseboatgangwayrescue` (EA `PlaceSimAtEntrance`) | not placed (logged refused) |
+| UnseenTraffic.cs (Dalexlol, docs/855) | driverless car leg `UtLeg` (`TgCarRefuse(spot)`, no hold) | EA drives |
+
+Not gated, with reason: snaps that stay on the Sim's own lot (ElevSkip, WooHooSnap, PutDownPlace, seatsnap in DoorSeat.cs,
+HhShared `HhSnap` household snaps, EventRouteRetry jig steps, CrowdPort / RhEntry627 rabbit-hole slots: the target object
+exists, so the lot is loaded); followers placed beside an already gated leader (`unseenroute group`, `unseenboatwide party`);
+`unseenroute snap-back` (lands only on the world lot, [verified] `hl != null && !hl.IsWorldLot` skips); EA's own teleports
+our fixes start (GenieBanish `TeleportMeHere`, Batch589 `TeleportCarToLot`: EA picks, household Sims possible: H8
+backstop); `npccarexit` (asks an exit, places nothing); harness checks (`*Check*.cs`, `RouteFailLog` showoff setup,
+`FarTake.UhPlaceNpc`); ts3native places no Sim [verified: no SetPosition / teleport call in native/ts3native].
+Backstop: `PlaceSim(sim, pos, fwd, what)` counts a placement that still reaches the move onto a lot not Loaded ([6070],
+`clouded-tpgate: backstop`, must be 0).
+
+### 136.3 Far arm (behind `unloaddesimfar`, default off; Rodney: skip the teleport and the route)
+
+- H1 `VnInst.RunHook` (after `RcSliceFlushLot`, before the sliced and venue page-in): `TgTripStart` takes an unseen
+  non-household NPC whose interaction targets a Clouded lot (after an Unloading hold) into far-Sim; the interaction does not
+  run. H2 `VnQueue.InsertHook` skips its page-in for the same candidate (`TgFarCandidate`), since H2 sees the destination
+  first (at the queue insert) [verified in code order]; the take waits for H1 (inside the Sim's own task, where EA's cancel
+  and reset are safe [inferred]).
+- DoRoute catch-all (`BuRouteHook`, after a successful plan, before the walk): a route to a point on a Clouded lot whose
+  interaction did not target the lot (Go Here, a point) is taken the same way; the plan already ran, the walk does not.
+- Teleport sites with far on: `TgRefuse` tries the far take first, then refuses.
+- The take: `FarSurface.TakeForUnload(sim, lot, 5)`; the take record holds no lot (`Lot = 0`) and no walk-off lot (`L =
+  null`: past the 3 sim-min take window the reset Sim simply stays). Far-Sim's own refusals (scope, exclusions, age / career,
+  seen, stub-owns) = `far-declined`, the Sim walks vanilla. The visit: the far record keeps the Sim's spot until a plausible
+  travel time (`TpGateCore.TravelMin`: 60 m per sim-minute, 1-120 min [inferred]), then `sFt4Pos` = the lot's entry / the
+  route goal (`far-arrive`); go-live follows far-Sim's rules (T4 wake near the household; plausible, not exact).
+- A Sim seen at start is never faded: it walks vanilla. Household / selected / unknown-scope: never taken (`UdPlayer`, plus
+  far-Sim's scope rule).
+
+### 136.4 Switches, counters, log
+
+No new switch: the gate acts only on lots the clouded features made (`cloudedborn` off = every lot Loaded = no-op); it only
+makes a placement more vanilla. The far arm is `unloaddesimfar` (off). Counters [6066] refused, [6067] car legs refused,
+[6068] far takes, [6069] far declined, [6070] backstop (must 0), [6071] holds, [6072] hold ceilings, [6073] far arrivals.
+Log (200 lines cap): `clouded-tpgate: refused | held | ceiling | far-take | far-declined | backstop | far-arrive`.
+
+### 136.4b Cost (docs/389 S1b, 2026-12-08, built, not run)
+
+R1 early-out `TgIdle` (`TpGateCore.Idle`: `cloudedborn` off, or no clouded lot, no drop slicing, no re-cloud job, no loading lot,
+no page-in in flight, no re-clouded-out lot) before `GetLotAtPoint` in `TgRefuse` / `TgCarRefuse` / `TgBackstop`. Eight callers
+pass `tag, who` (joined only past the early-out; was an eager `"x " + name`). `TgHold` asks `TgState` every 4th frame.
+Before: 1 native lookup + `ShortcutOn` + 0..1 string per call; after (nothing clouded): 1 `ShortcutOn`, 0 lookups, 0 allocs;
+`CbCount()` icall only when the managed facts are quiet. R2: `clouded: cost tpgate ...` line at most once per 60 s, cap 200.
+Results unchanged (the early-out answers what `TgState` would: Loaded). Selftest tpgate: 45 shape checks, `--mutate` 9/9.
+
+### 136.5 Tests
+
+- Selftest `tools/selftest/tpgate/run.ts` (in selftest-all): rules (states, holds, ceiling, placement, trip take, travel
+  time), 40 source-shape checks (every gated site, backstop, H1/H2/DoRoute order, re-cloud mark, scope), `--mutate` 7/7 killed.
+- Harness `Ts3Fixes.Fixes.TeleportGateCheck(op)`: `status`, `pick`, `teleport`, `trip`, `loading`, `unloading`, `lot`, `result`.
+- rerun1-1208 (chain clouded-1207r1f) triage, both harness-side: bp-tpgate-refuse got `REFUSED no unseen npc` 3 s after Play
+  (no NPC standing unseen; cause per Sim not logged then): the repro now polls `pick` first (max 120 s, hollow text) and the
+  refusal counts Sims by rule (`sims= player= young= busy= seen= avoided=`). bp-tpgate-far: `lot` read `farheld=False` though
+  the log has `clouded-desim: far-held sim=Wayne Bumble` [verified]: `FarSurface.FarIsSimHeld` is farhold's park registry (keyed
+  by ObjectId), never set by an FX-1 take; `lot` now reads the take record (`sFt4Desc`, no live Sim) and the repro polls it
+  (max 30 s, a Pending take is held a few frames later). Rerun `clouded-tpgate-rerun2-1208.json`.
+- Queue `tools/harness/queues/clouded-tpgate-1207.json` (Bridgeport, set clouded-1207r2, ts3fixes
+  `clouded-teleport-gate-1207-q`, correctness, dry-run clean apart from the worktree's missing rewind-spike.exe, NOT RUN):
+  job 1 far off (repro `clouded-tpgate-bp`: teleport refused + EA walk + lot paged in + Sim alive; Loading hold then placed;
+  Unloading hold then refused); job 2 far on (repro `clouded-tpgate-far-bp`: trip-start far take, lot stays clouded, Sim in a
+  far record; Unloading hold then far take; visit arrival). backstop / ceiling / household-touched forbidden.
+- The H8 teleport repro of `bugfix/lever1-h8-teleport-1207` was not on the branch when this was built (no commits past
+  the r1 base); the two repros above cover it.
