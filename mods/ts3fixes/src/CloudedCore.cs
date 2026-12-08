@@ -1455,6 +1455,28 @@ namespace Ts3Fixes
         // the global one (0 reads as global, EA's GameObject.ObjectGroupId)
         public static bool HeldInVector(ulong manager, ulong global) { return manager != 0 && manager != global; }
 
+        // lever1c 1209 (bp/sv MinorPetBirdLarge): save-side world-lot strays (global manager, no parent, not ICanExistNotOnLot) that
+        // are not on the lot after the reload. EA's LotManager.CleanupObjectsNotOnLot (a post-world initializer, before our load snap)
+        // destroys a world-lot object whose floor position maps to another lot; vanilla loses it too. Strays still there stay compared.
+        public static List<ulong> StraysGone(List<ulong> strays, List<ulong> reloadIds)
+        {
+            List<ulong> r = new List<ulong>();
+            if (strays == null) return r;
+            foreach (ulong id in strays) if (reloadIds == null || !reloadIds.Contains(id)) r.Add(id);
+            return r;
+        }
+
+        // lever1c 1209 (ip Los Libros 349/350, census equal): the native-only objects hidden at the page-in (§22) by id; only the ones
+        // still in the lot vector are subtracted now (one made in play and gone before the check was still subtracted: native minus
+        // visible stays >= 1 on any lot with vanilla native-only entries). null ids = not recorded: the count bound alone (as before).
+        public static int HiddenLeft(int atPageIn, Dictionary<ulong, bool> ids, ulong[] vids, int vn)
+        {
+            if (ids == null || atPageIn <= 0) return atPageIn;
+            int n = 0;
+            for (int i = 0; i < vn && vids != null && i < vids.Length; i++) if (ids.ContainsKey(vids[i])) n++;
+            return Math.Min(atPageIn, n);
+        }
+
         // docs/370 §86: EA's world-start initializer LotManager.CleanupObjectsNotOnLot, one object of a paged-in lot (the initializer
         // ran before the lot was in). Branch order as EA's: an inventory item is put out of the world (kOowStow; a held umbrella
         // stays); a parented object keeps (chair / plant fixup, kOowParented); out of the world: an IDeletedIfOutOfWorldOnLoad

@@ -1263,6 +1263,16 @@ static class CloudedCensusTest
             Check(CloudedCore.HeldInVector(0x6C11001FE4606BD0UL, 0x10UL), "held in vector: manager is the lot");
             Check(!CloudedCore.HeldInVector(0x10UL, 0x10UL), "held in vector: global manager (inv-home / EA's load) not counted");
             Check(!CloudedCore.HeldInVector(0UL, 0x10UL), "held in vector: manager 0 reads as global");
+            // lever1c 1209 bp/sv: the wild MinorPetBirdLarge (world lot, over the lot at the save) gone at the reload is left out; one still there is not
+            List<ulong> sg = CloudedCore.StraysGone(new List<ulong> { 0xF87500F61FD1D060UL, 0x2UL }, new List<ulong> { 0x2UL, 0x3UL });
+            Check(sg.Count == 1 && sg[0] == 0xF87500F61FD1D060UL, "strays gone: only the stray missing after the reload");
+            Check(CloudedCore.StraysGone(new List<ulong>(), new List<ulong> { 0x2UL }).Count == 0 && CloudedCore.StraysGone(null, null).Count == 0, "strays gone: none at the save");
+            // lever1c 1209 ip Los Libros: hidden 1 at the page-in, gone by the check: subtract 0 (was 1 through native minus visible)
+            Dictionary<ulong, bool> hid = new Dictionary<ulong, bool> { { 0xAAUL, true } };
+            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0x2UL }, 2) == 0, "hidden left: gone hidden object not subtracted");
+            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0xAAUL }, 2) == 1, "hidden left: present hidden object subtracted");
+            Check(CloudedCore.HiddenLeft(1, null, new ulong[] { 0x1UL }, 1) == 1 && CloudedCore.HiddenLeft(0, hid, new ulong[] { 0xAAUL }, 1) == 0, "hidden left: no ids = count bound as before; none hidden = 0");
+            Check(CloudedCore.CountNow(351, 0, 1, 0, CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL }, 1), 337) == 350, "hidden left: ip Los Libros check reads vanilla 350");
             Check(CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: books in the global manager on both sides, native 278/278 equal (c1205c7)");
             Check(!CloudedCore.RoundTripSame(326, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: inv-home missed 48 books (still in the vector, global test false) differs");
         }

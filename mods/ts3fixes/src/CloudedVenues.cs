@@ -121,6 +121,7 @@ namespace Ts3Fixes
         // change may land a frame later).
         static bool sVnTeleArm; // set only around the harness SetPosition: its H8 log reads venue-missed-tele, so the natural-flow forbid on venue-missed stays
         static Sim sVnTeleSim;
+        static int sVnPollLines;
         static Lot sVnTeleLot;
         static string VnTeleCheck(bool poll)
         {
@@ -128,8 +129,10 @@ namespace Ts3Fixes
             {
                 if (sVnTeleSim == null || sVnTeleLot == null) return "cloudedborn: venuetele-poll none";
                 bool alive = !sVnTeleSim.HasBeenDestroyed;
-                return "cloudedborn: venuetele-poll lot=0x" + sVnTeleLot.LotId.ToString("X16") + " listed-after=" + (CbIndex(sVnTeleLot.LotId) >= 0)
+                string r = "cloudedborn: venuetele-poll lot=0x" + sVnTeleLot.LotId.ToString("X16") + " listed-after=" + (CbIndex(sVnTeleLot.LotId) >= 0)
                     + " sim-on-lot=" + (alive && sVnTeleSim.LotCurrent == sVnTeleLot) + " sim-alive=" + alive + " missed=" + sVnMissed;
+                if (sVnPollLines++ < 20) CbDiag(r);   // the queue's log require reads it (the step answer is not in ts3native.log)
+                return r;
             }
             if (!VnOn() || CbCount() <= 0) return "cloudedborn: venuetele off";
             Lot lot = null;
@@ -254,7 +257,9 @@ namespace Ts3Fixes
                 {
                     if (lot != null && VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0)
                     {
-                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed" + (sVnTeleArm ? "-tele" : "") + " lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
+                        // "-load": a Sim placed while the world loads (before EA's world start, docs/370 §146: residents on their born
+                        // homes, a load path no H1-H6 hook can see); the natural-flow forbid stays on play-time misses only
+                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed" + (sVnTeleArm ? "-tele" : !sCbWorldStarted ? "-load" : "") + " lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
                         VnDest(lot, "arrival");
                     }
                 }

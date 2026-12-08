@@ -384,8 +384,11 @@ namespace Ts3Fixes
                 // a travel load of a world this save already holds (home after the future, new-game False) comes from the travel
                 // save, never a .world file: native refuses that mark by design (mark-refused, c1207 fxjig), so none is asked for
                 bool savedTravel = GameStates.IsTravelling && !GameStates.IsNewGame;
-                sCbMarkPending = n == 0 && !savedTravel && ShortcutOn("cloudedborn");
-                if (n == 0 && savedTravel) DiagLine("cloudedborn: mark skipped world " + GameUtils.GetCurrentWorld() + " (travel load of a saved world, no .world source)");
+                // lever1c 1209: a save load with no manifest (save-complete paged every born lot in, §53) is no .world load either:
+                // native refused that mark (mark-refused, a forbid hit on every reload); none is asked for, as for a saved travel
+                bool savedLoad = !GameStates.IsNewGame;
+                sCbMarkPending = n == 0 && !savedLoad && ShortcutOn("cloudedborn");
+                if (n == 0 && savedLoad) DiagLine("cloudedborn: mark skipped world " + GameUtils.GetCurrentWorld() + (savedTravel ? " (travel load of a saved world, no .world source)" : " (save load, no .world source)"));
                 BsWorldLoaded(n);   // docs/370 §64.5: held world-file script state kept (new game) or dropped; orphan alarms parked
                 BuWorldLoaded(n);   // docs/370 §71.4: world-file urns stranded on born lots parked (kCloudedBornUrns)
             }
@@ -411,7 +414,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit();
-            sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbHiddenIds.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -647,7 +650,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, Outside, Fx, Spawn; public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, Outside, Fx, Spawn; public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; public List<ulong> StrayIds = new List<ulong>(); }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -694,7 +697,11 @@ namespace Ts3Fixes
                         rt.Add(g.GetType().FullName); s.RtIds.Add(g.ObjectId.Value);
                         // §94: listed by the lot query's world-lot pass (global manager, §85) but not in the native count; EA's load puts
                         // it in the lot's vector, so the reload's native count holds it. The round trip counts it at both ends.
-                        if (!CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) { s.Outside++; s.Odd.Add(g.GetType().Name + "@global"); }
+                        if (!CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value))
+                        {
+                            s.Outside++; s.Odd.Add(g.GetType().Name + "@global");
+                            if (g.Parent == null && !(g is Sims3.Gameplay.Interfaces.ICanExistNotOnLot)) s.StrayIds.Add(g.ObjectId.Value);   // EA's CleanupObjectsNotOnLot rule (CloudedCore.StraysGone)
+                        }
                         Inventory inv = g.Inventory;
                         if (inv != null)
                             foreach (InventoryStack st in inv.InventoryItems.Values)
@@ -743,7 +750,9 @@ namespace Ts3Fixes
             int native = CloudedCore.NativeLessSims(vn, vecSims);
             s.Sims = sims; s.Native = native;
             // hidden as the lot holds them now, never more (§33)
-            s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);
+            Dictionary<ulong, bool> hidIds;
+            sCbHiddenIds.TryGetValue(id, out hidIds);
+            s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, CloudedCore.HiddenLeft(hidden, hidIds, vids, vn), visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
             return s;
         }
@@ -822,6 +831,7 @@ namespace Ts3Fixes
         // round trip both leave them out, §22); bounded by the born lots, cleared at world load
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
         static readonly Dictionary<ulong, int> sCbHidden = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbHiddenIds = new Dictionary<ulong, Dictionary<ulong, bool>>();   // same lots, cleared with sCbHidden
         // architecture objects (Stairs, Pool) the lot load's build managers made on a born lot before its page-in (docs/370 §31):
         // lot content, not spawns; the layer's copy at the same spot is dropped after the page-in. Bounded by the born lots.
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbArch = new Dictionary<ulong, List<ObjectGuid>>();
@@ -926,8 +936,18 @@ namespace Ts3Fixes
             List<ObjectGuid> arch = new List<ObjectGuid>();
             List<GameObject> spKept = new List<GameObject>(), spArch = new List<GameObject>();
             foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else spKept.Add(g);
+            Dictionary<ulong, bool> hidIds = null;   // lever1c 1209: the hidden ones by id (CloudedCore.HiddenLeft), read before the layer loads
+            if (hidden > 0)
+            {
+                hidIds = new Dictionary<ulong, bool>();
+                Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+                foreach (GameObject g in p) seen[g.ObjectId.Value] = true;
+                foreach (GameObject g in sp) seen[g.ObjectId.Value] = true;
+                int hn; ulong[] hv = CbLotIds(id, out hn);
+                for (int i = 0; i < hn; i++) if (!seen.ContainsKey(hv[i])) hidIds[hv[i]] = true;
+            }
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
-            if (rc == 0 || rc == -21) CbKeptNote(id, spKept, hidden);
+            if (rc == 0 || rc == -21) { CbKeptNote(id, spKept, hidden); if (hidIds != null) sCbHiddenIds[id] = hidIds; else sCbHiddenIds.Remove(id); }
             if ((rc == 0 || rc == -21) && arch.Count > 0)
             {
                 sCbArch[id] = arch;
@@ -2052,10 +2072,13 @@ namespace Ts3Fixes
                     // §94: an object listed from the global manager at one end counts there too (same object set at both ends)
                     // §120: a tree EA's save-time merge destroyed, its kept twin alive after the reload (ts3native records, TreeDropDiag)
                     List<ulong> twins = new List<ulong>(), merged = CbTreeMerged(lot.LotId, a, b, twins);
-                    if (merged.Count > 0) { List<ulong> gone = new List<ulong>(b.SimIds); gone.AddRange(merged); int mt; ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, gone, out mt); }
-                    if (CloudedCore.RoundTripSame(a.Count - merged.Count + a.Outside, a.Held, ca, a.Inv, b.Count + b.Outside, b.Held, cb, b.Inv))
+                    // lever1c 1209: a world-lot stray at the save, destroyed by EA's CleanupObjectsNotOnLot at the reload (vanilla loses it too)
+                    List<ulong> strays = CloudedCore.StraysGone(a.StrayIds, b.Ids);
+                    if (merged.Count + strays.Count > 0) { List<ulong> gone = new List<ulong>(b.SimIds); gone.AddRange(merged); gone.AddRange(strays); int mt; ca = CloudedCore.CensusWithout(a.Rt, a.RtIds, gone, out mt); }
+                    if (CloudedCore.RoundTripSame(a.Count - merged.Count + a.Outside - strays.Count, a.Held, ca, a.Inv, b.Count + b.Outside, b.Held, cb, b.Inv))
                     {
                         equal++;
+                        if (strays.Count > 0) CbDiag("cloudedborn: left-out lot=0x" + lot.LotId.ToString("X16") + " via=ea-stray ids=" + strays.Count + " first=0x" + strays[0].ToString("X16") + " (world-lot object over this lot at the save, EA's CleanupObjectsNotOnLot at the reload)");
                         for (int t = 0; t < merged.Count; t++) CbDiag(CloudedCore.TreeLeftOutLine(lot.LotId, merged[t], twins[t]));
                         if (ma + mb > 0) CbDiag("cloudedborn: roundtrip simheld lot=0x" + lot.LotId.ToString("X16") + " placed at the save " + ma + " at the reload " + mb);
                         continue;

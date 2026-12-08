@@ -6632,3 +6632,40 @@ Park: 320 of 761 ms; ~140 ms for 300 objects [inferred]). Now its record read ru
 - **Build / queue.** Set `clouded-b3r1f1208-ea169-readslice-nomt` (asi / ini / agent bytes of slice-nomt, ts3fixes tunings = slice-nomt
   key by key, 0 diffs). Smoke `world-census-store-readslice-smoke-1208-ea` (Aurora Skies census only, from the slice smoke): requires
   the hooks patched, a `read-sliced ... end=sliced` line and `floor-read-sliced>=1`. Dry-run only, not started.
+
+## 156. lever1c rest: round trip strays and hidden objects, load-time H8, save-load mark, stale requires (2026-12-09, `bugfix/lever1c-rest-1209`, built, NOT RUN)
+
+Jobs `bp/ip/sv-clouded-lever1c` of `clouded-r1f-batch2-rerun1-1208` (chain clouded-cost-1208, 19:32Z-19:59Z): step 29 round trip
+`differs 1` on each world, forbids `venue-missed` (27 / 20 / 29), `mark-refused`, `differs lot=`, requires `manifest-written`,
+`manifest-read`, `arch-twins .. dropped=[1-9]`, `venuetele-poll` not met.
+- **BP / SV round trip: EA's load cleanup, not ours** [verified, decompiled + log]. `roundtrip-diff .. outside 0/1 .. odd
+  []/[MinorPetBirdLarge@global]`, `scriptgone .. native=no proxy=no`, native 120/120 (SV 46/46): a wild large bird (`owner=-`, made by
+  `MinorPet.Make` out of the world, so in the global manager) stood over the lot at the save. `LotManager.CleanupObjectsNotOnLot`
+  (post-world initializer, runs before `WbCompleteHook`'s load snap) destroys any object of a lot whose floor position maps to another
+  lot, unless `ICanExistNotOnLot` or Sim-parented (`LotManager.cs:2694-2725`); `MinorPet` is neither. Vanilla loses it the same way.
+  Fix: `CbState` records such save-side strays (`StrayIds`: global manager, no parent, not `ICanExistNotOnLot`); the save compare
+  leaves out the ones not on the lot after the reload (`CloudedCore.StraysGone`), logged `left-out lot=.. via=ea-stray ids=N first=..`.
+  A stray still there is compared as before.
+- **IP Los Libros 349/350, census equal: our count** [verified, log arithmetic]. A WeatherStone spawn and one native-only object
+  made in play (`clouded-create .. class=native-only phase=play`) sat on the born lot; the page-in kept the stone and counted the
+  other as hidden (`kept .. spawns=1 hidden=1`). The native-only object was gone before the check (native 353 -> 352), but
+  `HiddenNow` bounds hidden by native minus visible, which the lot's 13 vanilla native-only entries keep >= 1, so the check (and the
+  save snap) subtracted it anyway: 351 - 1 kept - 1 = 349; the reload (hidden list cleared) read 350 = vanilla. Same class as §33
+  rerun19. Fix: the hidden objects are recorded by id at the page-in (`sCbHiddenIds`) and only those still in the lot vector are
+  subtracted (`CloudedCore.HiddenLeft`). The forbidden `differs lot=0x08F30052956C2A90` was this.
+- **`venue-missed` at world load** [verified, log order]: every natural hit (BP 27, IP 20, SV 29) came between `born list` and the
+  world start: residents placed on their born homes (§146), a load path no H1-H6 hook sees. H8 now logs `venue-missed-load` before
+  `WbCompleteHook` (`sCbWorldStarted`); the forbid keeps catching play-time misses (SV still has one: `Iliana Langerak` back on her
+  re-clouded home after a de-sim walk-off, a real instantiation path, open).
+- **`mark-refused`** [verified, code + log]: with save-complete on, the save pages every born lot in, so the manifest lists 0 lots
+  and native writes none (§53); the reload opens no list (`n == 0`) and asked for a mark, which native refuses on a save load by
+  design. A load that is not a new game now asks for no mark (`mark skipped world .. (save load, no .world source)`), as the
+  saved-travel case already did. The same cause makes `manifest-written` / `manifest-read` hollow: the rerun queue requires the
+  `clouded-savecomplete: lots=[1-9].. save=game:0 left=0` line instead.
+- **`arch-twins .. dropped=[1-9] busy=0`**: hollow as in §143 (68 / 61 / 68 `pairing path=defer`, 0 `path=position`): dropped.
+- **`venuetele-poll`**: the step passed (`missed=28`), but the answer is a reflect return, never in ts3native.log; the poll now logs
+  its answer (first 20).
+- **BP `differs lot=0x6C1100342B1C14A0` (Butterfly Esplanade), not fixed** [inferred]: objects 99/99, census equal, `worth
+  74031/73943` (+88); an `Unknown_Rare_Seed` spawn (in the re-cloud page) is left out of count and census by §104 R2, not of worth.
+  Whether lot worth counts that seed (6 other spawn page-ins read worth equal, one -37) is not proven: next run's values decide.
+- Queue `clouded-lever1c-rest-rerun1-1209` (bp/ip/sv on `ts3fixes.package.lever1c-rest-1209`). Dry-run only.
