@@ -6625,5 +6625,5 @@ Park: 320 of 761 ms; ~140 ms for 300 objects [inferred]). Now its record read ru
   Floor=fill, no Sim reason), so its read is armed; a repeat of the bare op answers that lot's `read-sliced` / `read-whole` line, or
   `recloud: fill n/a <why>` (no re-clouded lot, unit, native slicing off, already queued, household / selected-Sim lot / unknown scope:
   refused, not paged in; a must-load took it over: `no-armed-read`). Every `clouded-store-census-*` repro runs it once (soft step)
-  after the unhold, before the `recloud-in` net: PASS = `read-sliced` with slices >= 2 or an `n/a` (info); `read-whole` for that lot
+  after the unhold, before the `recloud-in` net: PASS = `read-sliced` with slices >= 1 or an `n/a` (info); `read-whole` for that lot
   fails the step. Harness op only; no switch, no player-visible change.

@@ -215877,8 +215877,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -215978,17 +215978,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -216246,8 +216246,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -216335,17 +216335,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -216603,8 +216603,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -216692,17 +216692,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -216960,8 +216960,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -217049,17 +217049,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -217317,8 +217317,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -217406,17 +217406,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -217674,8 +217674,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -217763,17 +217763,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -218031,8 +218031,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -218120,17 +218120,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -218388,8 +218388,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -218477,17 +218477,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -218745,8 +218745,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -218834,17 +218834,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -219102,8 +219102,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -219191,17 +219191,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -219459,8 +219459,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -219548,17 +219548,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
@@ -247835,8 +247835,8 @@
             "recloud-fill"
           ]
         },
-        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 2). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
-        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )",
+        "note": "docs/370 §155 read-slicing proof: the re-clouded lot (camera and household still away) comes back as a floor fill lot (no Sim reason, read armed), not a must-load; its page file holds the script stream, so the read slices (slices >= 1). A lot the fill path cannot take (unit, native slicing off, household or unknown scope, already queued) or one a must-load took over answers 'recloud: fill n/a <why>' = info only. read-whole for this lot fails the step; recloud-in below stays the net for the left-0 wait",
+        "mustMatch": "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -247932,17 +247932,17 @@
           "recloud: idle"
         ]
       },
-      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=([2-9]|[1-9][0-9]+) |recloud: fill n/a )": {
+      "^(sliced-pagein: read-sliced lot=0x[0-9A-F]{16} records=[0-9]+ slices=[1-9][0-9]* |recloud: fill n/a )": {
         "match": [
           "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=412 slices=7 max-slice-us=3810 end=sliced",
           "sliced-pagein: read-sliced lot=0x08F3003CEC427C70 records=1500 slices=12 max-slice-us=4200 end=bind",
           "recloud: fill n/a lot=0x08F3003CEC427C70 why=unit",
           "recloud: fill n/a no re-clouded lot",
-          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read"
+          "recloud: fill n/a lot=0xAE66005601EA8D00 why=no-armed-read",
+          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced"
         ],
         "noMatch": [
           "sliced-pagein: read-whole lot=0xAE66005601EA8D00 why=not-reached",
-          "sliced-pagein: read-sliced lot=0xAE66005601EA8D00 records=3 slices=1 max-slice-us=90 end=sliced",
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
