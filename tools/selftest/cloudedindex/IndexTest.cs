@@ -74,6 +74,29 @@ namespace Ts3Fixes
                 Nat.Reset(); CheckAll(v + " quit reset");
                 Nat.Add(7); CheckAll(v + " reload take");
             }
+            // random equivalence (300 rounds): add (twins too) / page-in swap-remove / re-cloud row / quit reset / clouding off-on,
+            // CbIndex = the Count + Id loop and CdClouded = set membership after every step. Version 6 (no Gen) only when every
+            // change moves the count: same-count changes between two looks are the documented v6 limit (step "page-in + re-cloud")
+            ulong[] pool = { 0x0908001D21C2C960ul, 0x0908001D2809F2B0ul, 0x51, 0x99, 0xFFFFFFFF00000001ul, 7, 0x6C11001C0000000Cul, 0x2A00000051ul };
+            for (int seed = 1; seed <= 300; seed++)
+            {
+                Random r = new Random(seed);
+                Nat.Ver = seed % 5 == 0 ? 6 : 8; Nat.Reset(); sCdBornN = -1; sCdBorn.Clear(); Fixes.Live = true;
+                for (int step = 0; step < 40; step++)
+                {
+                    int op = r.Next(Nat.Ver >= 8 ? 6 : 4);
+                    ulong id = pool[r.Next(pool.Length)];
+                    if (op == 0 || op == 1) Nat.Add(id);
+                    else if (op == 2) { if (Nat.Rows.Count > 0) Nat.Remove(Nat.Rows[r.Next(Nat.Rows.Count)]); }
+                    else if (op == 3) { if (r.Next(8) == 0) Nat.Reset(); else Fixes.Live = !Fixes.Live; }
+                    else if (op == 4 && Nat.Rows.Count > 0) { Nat.Remove(Nat.Rows[r.Next(Nat.Rows.Count)]); Nat.Add(id); }   // page-in + re-cloud, same count
+                    else if (op == 5 && Nat.Rows.Count > 1) { int a = r.Next(Nat.Rows.Count); ulong t = Nat.Rows[a]; Nat.Rows.RemoveAt(a); Nat.Rows.Add(t); Nat.G++; }   // reorder
+                    if (r.Next(3) == 0) CdClouded(pool[r.Next(pool.Length)]);   // a look between changes keeps the cache warm
+                    int f0 = fails;
+                    CheckAll("random seed " + seed + " step " + step + " op " + op + " v" + Nat.Ver);
+                    if (fails != f0) break;
+                }
+            }
             Console.WriteLine(fails == 0 ? "cloudedindex: PASS" : "cloudedindex: " + fails + " FAIL");
             return fails == 0 ? 0 : 1;
         }

@@ -8739,3 +8739,14 @@ I-670-11 is settled by static reading: its premise (NRaas walks a reloaded lot i
 - [inferred] 719-1: a native lot query (`lot.GetObjects<GameObject>()`) returns the same objects twice in a row when only reads run between (no create, destroy, move or parent change). `CbState` (one `keptOff` query) and `CbSpawns` (one pass) rely on it. Check: a `CbState` / `CbSpawns` result that differs from a two-query debug build on the same lot.
 - [inferred] 719-2: `CloudedIc.LotObject` / `LotCount` have no effect but their native memo, so skipping them in `RcFxOnList` (no effect field type on the lot) changes nothing but the memo.
 - [inferred] 719-3: `CldHooksOf` does not throw for Sim / PlumbBob / destroyed objects' types (reflection on the type only); the one-pass `CbSpawns` no longer calls it for those.
+
+## 722. Clouded lot memo: inputs outside the walk-equivalence contract (2026-12-08, test audit part C, branch test/clouding-census-cache-1208)
+
+Found by the random-equivalence test `TestClCacheRandom` (native/ts3native/clouded-test.h, 300 strict rounds + 100 per gap
+mode, fake world tree): with unique lot ids and attached layers the memo (`ClFindLotIn`) answered as the walk (`ClFindIn`) in
+every check (0 mismatches). Two inputs break the equality; both are counted and printed, not asserted.
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-722-1 | 389 §4 N1 (c) | Lot ids are unique in the world tree for the whole session, so the memo's "first node in walk order" at fill time stays the walk's answer (a duplicate id added later earlier in walk order, e.g. into a layer vector, leaves the top vector unchanged and the memo keeps the old node) | random test: 17 mismatches in 100 rounds once a duplicate id is allowed [verified, fake tree]; uniqueness in the game [inferred] | live: log a duplicate lot id at `ClLmFill` (two nodes, same id) over a BP / IP session with Edit Town | 0 duplicates logged | a duplicate logged | open |
+| I-722-2 | 389 §4 N1 (c), I-718-1 | A layer node holding lots is never erased from its parent mid-session (a nested layer's erase leaves the lots' own vector, slot and node intact, so `ClLmOk` still passes and the memo answers a lot the walk no longer finds; an erase from the top vector changes [b, e) and refills) | random test: 12 mismatches in 100 rounds with nested-layer erase [verified, fake tree]; whether `parent->vt+0x54` ever erases a layer [inferred, not read] | static: read the `vt+0x54` remove path and its callers for a layer node (CL_LAYER_VT 0x010641B0) | only lots erased | a layer erased | open |
