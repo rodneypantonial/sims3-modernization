@@ -85,6 +85,24 @@ namespace Ts3Fixes
             return simMin >= kTakeWindowMin ? kPendStub : kPendWait;
         }
 
+        // docs/370 §42.4 reinstate at load: a save made while the stub had NPC residents de-instantiated reloads them with no
+        // Sim. Per resident of a household with a home lot: kRsYes = make it at home (EA's path). Order: has a Sim (nothing to
+        // do), household / selected / unknown scope (EA's), home clouded (far / de-simmed by design), away (boarding school,
+        // free vacation, passport, placeholder), dead or invalid, odd (role, genie, imaginary friend).
+        public const int kRsYes = 0, kRsHasSim = 1, kRsScope = 2, kRsClouded = 3, kRsAway = 4, kRsDead = 5, kRsOdd = 6;
+        static readonly string[] sRs = { "yes", "has-sim", "scope", "clouded", "away", "dead", "odd" };
+        public static string RsName(int r) { return r >= 0 && r < sRs.Length ? sRs[r] : "rs " + r; }
+        public static int Reinstate(bool hasSim, bool player, bool homeClouded, bool away, bool dead, bool odd)
+        {
+            if (hasSim) return kRsHasSim;
+            if (player) return kRsScope;
+            if (homeClouded) return kRsClouded;
+            if (away) return kRsAway;
+            if (dead) return kRsDead;
+            if (odd) return kRsOdd;
+            return kRsYes;
+        }
+
         // reason code for FarSurface.TakeForUnload (1 born, 2 recloud, 3 street, 4 tile)
         public static int ReasonCode(string reason)
         {

@@ -1356,14 +1356,26 @@ namespace Ts3Fixes
         // group on a lot; ts3native records each (lot, removed, kept) by id (TreeDropDiag). A saved id missing after the reload is
         // left out only when a record of this lot names it as removed and its kept twin is alive after the reload; anything else
         // (no record, twin gone, id still alive) stays a diff. Returns the left-out ids; twins gets each one's kept twin.
+        // A kept twin that a later merge of the same lot removed in turn (a merge chain R -> K -> K2) is followed to the first
+        // tree alive after the reload; that one is the twin. A chain that ends in no live tree (or loops) stays a diff.
         public static List<ulong> TreeMergeLeftOut(ulong lot, List<ulong> saved, List<ulong> reload, List<ulong> recLot, List<ulong> recRemoved, List<ulong> recKept, List<ulong> twins)
         {
             List<ulong> r = new List<ulong>();
-            for (int i = 0; i < recRemoved.Count && i < recLot.Count && i < recKept.Count; i++)
+            int n = Math.Min(recRemoved.Count, Math.Min(recLot.Count, recKept.Count));
+            for (int i = 0; i < n; i++)
             {
                 ulong x = recRemoved[i];
-                if (recLot[i] != lot || r.Contains(x) || !saved.Contains(x) || reload.Contains(x) || !reload.Contains(recKept[i])) continue;
-                r.Add(x); twins.Add(recKept[i]);
+                if (recLot[i] != lot || r.Contains(x) || !saved.Contains(x) || reload.Contains(x)) continue;
+                ulong k = recKept[i];
+                for (int hop = 0; hop < n && !reload.Contains(k); hop++)
+                {
+                    int j = -1;
+                    for (int q = 0; q < n && j < 0; q++) if (recLot[q] == lot && recRemoved[q] == k) j = q;
+                    if (j < 0) break;
+                    k = recKept[j];
+                }
+                if (!reload.Contains(k)) continue;
+                r.Add(x); twins.Add(k);
             }
             return r;
         }

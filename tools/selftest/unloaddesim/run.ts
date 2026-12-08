@@ -66,6 +66,13 @@ const shape: [string, boolean][] = [
   ['key log lines', ['far-take sim=', 'far-held sim=', 'far-confirm lot=', 'far-cancel sim=', 'far-fallback sim='].every(x => ft.includes(x) || ud.includes(x))],
   ['FS-7 restore on a clouded lot pages in (must 0)', /UhRestoreCheck\(s\);/.test(fp)],
   ['switch defaults off', /public static bool kUnloadDesimFar = false;/.test(inst)],
+  // docs/370 §42.4 reinstate at load
+  ['reinstate armed after the load snapshot, under the stub switch, save loads only', /CbLoadSnapTake\(\); \} catch \(Exception\) \{ \}[^\n]*\n\s*try \{ UdReinstateArm\(\); \}/.test(born) && /sUdRsPending = UdOn\(\) && !GameStates\.IsNewGame && !GameStates\.IsTravelling && !GameUtils\.IsOnVacation\(\)/.test(ud)],
+  ['reinstate waits for world start + active household', /sUdRsPending && sCbWorldStarted && Household\.ActiveHousehold != null/.test(ud)],
+  ['reinstate scope by IsPlayerDesc, clouded home by CbIndex', /Reinstate\(d == null \|\| d\.CreatedSim != null, IsPlayerDesc\(d\), CbIndex\(home\.LotId\) >= 0, UdAway\(d, home\)/.test(ud)],
+  ['reinstate through EA resident-at-home path', /d\.VirtualLotHome != null \? d\.Instantiate\(home\) : d\.Instantiate\(home\.EntryPoint\(\)\)/.test(ud)],
+  ['reinstate log lines', /"desim: reinstate sim=" \+ d\.FullName \+ " lot=0x"/.test(ud) && /" why=load"/.test(ud) && /"desim: reinstate count made="/.test(ud)],
+  ['reinstate reset per world', /sUdRsPending = false; \}/.test(ud)],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -79,6 +86,8 @@ if (process.argv.includes('--mutate')) {
     ['ceiling', 'if (walkFailed || elapsedMs >= kCeilingMs) return kDoneFade;', 'if (walkFailed) return kDoneFade;', 'core'],
     ['page-in holds lot', 'if (a == kKeep || a == kPageIn) return false;', 'if (a == kKeep) return false;', 'core'],
     ['far: scope first', 'if (!scopeOther) return kRefScope;', '', 'core'],
+    ['reinstate: scope first', 'if (player) return kRsScope;', '', 'core'],
+    ['reinstate: clouded home stays', 'if (homeClouded) return kRsClouded;', '', 'core'],
     ['far: never both', 'if (stubOwns) return kRefBoth;', '', 'core'],
     ['far: seen goes to stub', 'if (seen) return kRefSeen;', '', 'core'],
     ['far: take window', 'return simMin >= kTakeWindowMin ? kPendStub : kPendWait;', 'return kPendWait;', 'core'],

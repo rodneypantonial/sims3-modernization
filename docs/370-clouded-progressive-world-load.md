@@ -3609,6 +3609,41 @@ up to 60 s). Build `ts3fixes.recloud-rc1j-1204` (`--on kCloudedBorn,kCloudedVaca
 `recloud-rc1j-1204` (rc1i + read-back, `household-touched` forbidden, soft steps `recloud-npc`, `desimstate`, `desimhome`). NOT ARMED.
 [inferred, docs/51 on the gap F branch] a non-household Sim routing near the lot to a terrain point still refuses (`PendingRoutes`, transient).
 
+### 42.4 Reinstate de-simmed NPC residents at load (2026-12-09, `feature/desim-reinstate-1209`, built, NOT RUN)
+
+Gap: a save made while the stub had NPC residents de-instantiated (EA `GameObject.FadeOut` -> `Sim.Destroy` keeps the
+SimDescription in its household, `CreatedSim` null) reloads them with no Sim until EA needs one. With NRaas Overwatch its
+`RecoverMissingSims` rebuilds them (BP job `bp-clouded-holdersr2`, 20:36Z, script error 27CE019B); without NRaas they stay missing
+from their home. Decided (rules "clean up our damage on load", "do as recommended"): reinstate them at load.
+- **When:** armed at the end of EA's `WorldBuilderData.StartupComplete` (after EA's post-world initializers and the round trip's
+  load snapshot `CbLoadSnapTake`), save loads only (not a new game, travel load or vacation world); runs once at the first CbStep
+  with `sCbWorldStarted`, an active household and live state. Before any sim time, so before Overwatch's alarm.
+- **Who (`UnloadDesimCore.Reinstate`, order):** every SimDescription of every household with a home lot whose `CreatedSim` is null;
+  skipped: household / selected / unknown scope (`IsPlayerDesc`, EA's), home clouded (`CbIndex >= 0`: far / de-simmed by design),
+  away (boarding school, free vacation `ParentsLeavingTownSituation.IsSimOnFreeVacation`, passport away / travelling flags, a
+  `Sim.Placeholder` of it on the home lot), dead (not a playable ghost) or invalid description, odd (role, genie, imaginary
+  friend). An unreadable description counts as scope (skipped).
+- **How [verified, decompiled]:** EA's resident-at-home path `Household.PrepareToBecomeActiveHousehold`:
+  `SimDescription.Instantiate(LotHome.EntryPoint())`; an apartment resident (`VirtualLotHome` set) `Instantiate(Lot)`, EA's
+  NPC-door placement. Our instantiate hooks (D4 PosHook, BeforeEnter) see a loaded home and do nothing extra. Exclusions read in
+  EA's SimDescription / Household and compared with NRaas Overwatch `RecoverMissingSimTask.Allowed` (read and cited only, never copied).
+- **[inferred, docs/51 §731]** vanilla leaves no NPC resident of a loaded home without a Sim outside those exclusions, so every
+  resident made here is one our stub (or another mod) removed.
+- **Log:** `desim: reinstate sim=<name> lot=0x<id> why=load` (`failed` appended when EA returned no Sim; UdLog cap 200) and one
+  `desim: reinstate count made=N failed=N scope=N clouded=N away=N dead=N odd=N` line (ts3fixes log + ts3native.log).
+- **Switch:** the stub's own (`kCloudedDesimStub` = shortcut `unloaddesim`, with `cloudedborn`), default off. Nothing in the save.
+- **Selftest:** `unloaddesim` (Reinstate order cases, scope-first and clouded-home mutations, source shape: arm after the snapshot,
+  world-start + active household wait, IsPlayerDesc / CbIndex, EA path, log lines, per-world reset); `householdexempt` pins both sites.
+- **Proof:** no new job. The BP `bp-clouded-holdersr2` rerun on a set with this build should show the count line with `made` > 0 and no
+  Overwatch Recover Missing for de-simmed Sims.
+- Build `ts3fixes.package.desim-reinstate-1209` (1208n tunings key by key).
+
+Tree merge chain (§120 census rule): `CloudedCore.TreeMergeLeftOut` now follows a kept twin that a later `treedrop: merge` of the
+same lot removed in turn (R -> K -> K2) to the first tree alive after the reload; that tree is the twin, and every saved id of the
+chain that is missing counts as left out, so the count matches. A chain with no live end, a hop on another lot, or a loop stays a
+diff. Selftest cloudedcensus: chain left out with count equal, no live end, other-lot hop, loop.
+
+
 ## 67. Save-complete: every out lot pages in before a save, re-clouds after (2026-12-05, built, not run)
 
 Rodney 2026-12-05 ~09:15 PHT chose §53.2 option A as an opt-in switch. Branch `gaps/savesafe-a-1205` (re-cloud rc1k line +

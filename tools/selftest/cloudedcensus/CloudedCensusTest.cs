@@ -1191,6 +1191,14 @@ static class CloudedCensusTest
                 Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL2 }, new List<ulong> { tR }, new List<ulong> { tK }, new List<ulong>()).Count == 0, "treededupe: a record of another lot does not count");
                 Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL }, new List<ulong> { tX }, new List<ulong> { tK }, new List<ulong>()).Count == 0, "treededupe: a record of an id still alive leaves nothing out");
                 Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL, tL }, new List<ulong> { tR, tR }, new List<ulong> { tK, tK }, new List<ulong>()).Count == 1, "treededupe: a repeated record counts once");
+                // merge chain: tR -> tK at one save, tK -> tK2 at a later one; only tK2 is alive after the reload
+                const ulong tK2 = 0x2859003729D21E60UL;
+                List<ulong> cSaved = new List<ulong> { tR, tK, tK2, tX }, cReload = new List<ulong> { tK2, tX }, cTw = new List<ulong>();
+                List<ulong> cLo = CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, cTw);
+                Check(cLo.Count == 2 && cLo.Contains(tR) && cLo.Contains(tK) && cTw.Count == 2 && cTw[0] == tK2 && cTw[1] == tK2 && cSaved.Count - cLo.Count == cReload.Count, "treededupe: merge chain to a live tree is left out, count matches");
+                Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, new List<ulong> { tX }, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 0, "treededupe: merge chain with no live end stays a diff");
+                Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL2 }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 0, "treededupe: a chain hop on another lot does not count");
+                Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tR }, new List<ulong>()).Count == 0, "treededupe: a looping chain stays a diff");
                 Check(CloudedCore.TreeLeftOutLine(tL, tR, tK) == "cloudedborn: left-out lot=0xF59000345CBEA780 via=treededupe id=0x2859003729D21E80 twin=0x2859003729D21E70", "treededupe left-out line shape");
             }
             // numeric position text: tenths, negative, locale free
