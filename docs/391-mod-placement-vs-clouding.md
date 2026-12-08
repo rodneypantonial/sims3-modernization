@@ -201,4 +201,10 @@ Both: Fix ledger rows, docs/370 §137 pointer, PLAN.md line in the same commit, 
 - Harness: `CloudedBornCheck arrive hh|npc|arrive-poll|hhdest`; repro `clouded-arrive-bp`; queue `clouded-arrive-1208` (principle
   smoke, not chained; r1f tuning with the venue lever and route hook off). Selftest `tools/selftest/cloudedarrive/run.ts [--mutate]`
   (rules state x scope x unseen x far, source shape, 12 mutants).
+- bp-clouded-arrive cost1208 (2026-12-08, bugfix/arrive-ids-1208): H2 paged the re-clouded NPC home in at the insert [verified, log:
+  `clouded-arrive: hhdest why=queue VisitLot`, `recloud in-why ... why=venue queue VisitLot`, `recloud in ... census=equal`], but EA's
+  VisitLot test refused it (`queued=False`, cause not logged) and the lot read clouded at Add return: a re-clouded lot reads Loaded only
+  after RcFinish (next frame), so `state-after=loaded` could not hold. The op now prints EA's result code and tooltip plus the facts
+  CommonVisitTest reads; `hhdest-poll` re-runs the test on the whole lot (vanilla answer) and the step needs `match=True`. Re-clouded
+  lots log `recloud in-why`, never `cloudedborn: pagein`: the queue requires either. Rerun `clouded-arrive-rerun1-1208`.
 - Not covered: the far arm in a game run (needs farsimt4 / farhold / `[Far] Surface=1`); Loading wired in clouded-cost-1208, not run yet.

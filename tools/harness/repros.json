@@ -254457,8 +254457,36 @@
             "hhdest"
           ]
         },
-        "mustMatch": "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=True state-after=loaded door=\\S+ hhdest=[1-9]",
-        "note": "MP-2: lever off, the selected Sim queues EA VisitLot to a clouded lot; H2 pages it in before Add returns (GoHere reads the front door next)"
+        "mustMatch": "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=(True|False) state-after=\\S+ door=\\S+ hhdest=[1-9] test=\\S+ celeb=",
+        "note": "MP-2: lever off, the selected Sim queues EA VisitLot to a clouded lot; H2 pages it in before EA's test (hhdest>=1). A re-clouded lot reads loaded only after RcFinish (next frame): the poll step judges"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hhdest-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "hhdest-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedborn: hhdest-poll lot=0x[0-9A-F]{16} state=loaded "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "mustMatch": "cloudedborn: hhdest-poll lot=0x[0-9A-F]{16} state=loaded test-insert=\\S+ test-now=\\S+ match=True ",
+        "note": "MP-2 household rule: EA's VisitLot test at the insert (after the H2 page-in) equals its test on the whole lot (vanilla answer); queued=False with match=True = EA refuses this visit itself"
       },
       {
         "soft": false,
@@ -254617,13 +254645,34 @@
       }
     ],
     "regexCases": {
-      "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=True state-after=loaded door=\\S+ hhdest=[1-9]": {
+      "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=(True|False) state-after=\\S+ door=\\S+ hhdest=[1-9] test=\\S+ celeb=": {
         "match": [
-          "cloudedborn: hhdest lever=False lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=loaded door=True hhdest=1"
+          "cloudedborn: hhdest lever=False lot=0xF59000345CBEAE40 residential=True state-before=clouded queued=False state-after=clouded door=False hhdest=1 test=Fail/NobodyHome celeb=False callbox=False household=True sims=0 greeted=False",
+          "cloudedborn: hhdest lever=False lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=loaded door=True hhdest=1 test=Pass celeb=False callbox=False household=True sims=1 greeted=False"
         ],
         "noMatch": [
-          "cloudedborn: hhdest lever=True lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=loaded door=True hhdest=1",
-          "cloudedborn: hhdest lever=False lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=clouded door=False hhdest=0"
+          "cloudedborn: hhdest lever=False lot=0xF59000345CBEAE40 residential=True state-before=clouded queued=False state-after=clouded door=False hhdest=1",
+          "cloudedborn: hhdest lever=True lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=loaded door=True hhdest=1 test=Pass celeb=False",
+          "cloudedborn: hhdest lever=False lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=clouded door=False hhdest=0 test=Pass celeb=False"
+        ]
+      },
+      "cloudedborn: hhdest-poll lot=0x[0-9A-F]{16} state=loaded test-insert=\\S+ test-now=\\S+ match=True ": {
+        "match": [
+          "cloudedborn: hhdest-poll lot=0xF59000345CBEAE40 state=loaded test-insert=Fail/NobodyHome test-now=Fail/NobodyHome match=True celeb=False callbox=True household=True sims=0 greeted=False",
+          "cloudedborn: hhdest-poll lot=0xF59000345CBEAE40 state=loaded test-insert=Pass test-now=Pass match=True celeb=False callbox=True household=True sims=0 greeted=False"
+        ],
+        "noMatch": [
+          "cloudedborn: hhdest-poll lot=0xF59000345CBEAE40 state=loaded test-insert=Fail/NobodyHome test-now=Pass match=False celeb=False callbox=True household=True sims=0 greeted=False",
+          "cloudedborn: hhdest-poll lot=0xF59000345CBEAE40 state=clouded test-insert=Fail/NobodyHome test-now=- match=False celeb=False callbox=False household=True sims=0 greeted=False",
+          "cloudedborn: hhdest-poll none"
+        ]
+      },
+      "^cloudedborn: hhdest-poll lot=0x[0-9A-F]{16} state=loaded ": {
+        "match": [
+          "cloudedborn: hhdest-poll lot=0xF59000345CBEAE40 state=loaded test-insert=Pass test-now=Pass match=True celeb=False callbox=True household=True sims=0 greeted=False"
+        ],
+        "noMatch": [
+          "cloudedborn: hhdest-poll lot=0xF59000345CBEAE40 state=clouded test-insert=Pass test-now=- match=False celeb=False callbox=True household=True sims=0 greeted=False"
         ]
       },
       "cloudedborn: arrive who=npc lot=0x[0-9A-F]{16} state-before=(clouded|unloading) state-after=": {

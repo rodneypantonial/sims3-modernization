@@ -12,6 +12,7 @@
  { "file": "CloudedArrive.cs", "text": "if (s != null && !s.HasBeenDestroyed && !UdPlayer(s) && s.SimDescription.TeenOrAbove && s.Parent == null) { who = s; break; }", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedArrive.cs", "text": "if (l.IsResidentialLot && l.Household != null) return l;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedArrive.cs", "text": "Sim who = PlumbBob.SelectedActor;", "cls": "harness", "test": "pin (harness)" },
+ { "file": "CloudedArrive.cs", "text": "return \" celeb=\" + lot.IsCelebrityLot + \" callbox=\" + (lot.FindCallbox() != null) + \" household=\" + (lot.Household != null)", "cls": "harness", "test": "pin (harness): hhdest diag reads EA visit facts, changes nothing" },
  { "file": "CloudedBorn.cs", "text": "Household ah = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
  { "file": "CloudedBorn.cs", "text": "if (lot == null || lot.Household != null) return null;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
  { "file": "CloudedBorn.cs", "text": "if (lot.Household != null && !hhKnown) return -7;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },

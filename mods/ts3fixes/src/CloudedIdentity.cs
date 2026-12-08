@@ -38,7 +38,7 @@ namespace Ts3Fixes
 
         // docs/389 S3 row 22: the same ids as a set, for the per-destroy test (List.Contains walked up to 2943 ids per destroy)
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
-        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCiRef.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
+        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
 
         static void CiMark(ulong lot, List<ulong> ids)
         {
@@ -205,6 +205,7 @@ namespace Ts3Fixes
             {
                 string d = CloudedIdentityCore.IdDiff(want, ids, 4);
                 if (d.Length == 0) sCiEqual++;
+                else if (when == "op" && CiOpChurn(id, want, ids, classes, d)) sCiEqual++;   // live play since the first page-in, no id changed
                 else { sCiDiffer++; CbDiag("clouded-ids: differs lot=0x" + id.ToString("X16") + " when=" + when + " " + d + CiAliveGone(want, ids)); }
                 return true;
             }
@@ -215,6 +216,23 @@ namespace Ts3Fixes
             if (un == 0) sCiEqual++; else sCiDiffer++;
             CbDiag("clouded-ids: first lot=0x" + id.ToString("X16") + " when=" + when + " kept=" + kept + " remade=" + remade + " unpaired=" + un + (rc.Count > 0 ? " remade-classes " + string.Join(",", rc.ToArray()) : ""));
             sCiRef[id] = new List<ulong>(ids);
+            sCiRefCls[id] = classes == null ? null : new List<string>(classes);
+            return true;
+        }
+
+        // harness op only (CloudedIdentityCore.OpRemakes): true = the lot's differences since its first page-in are play (moved,
+        // made, died), no remake; logged with the new objects' classes. A page-in / round trip compare stays exact.
+        static readonly Dictionary<ulong, List<string>> sCiRefCls = new Dictionary<ulong, List<string>>();
+        static bool CiOpChurn(ulong id, List<ulong> want, List<ulong> ids, List<string> classes, string d)
+        {
+            List<string> wc; sCiRefCls.TryGetValue(id, out wc);
+            int moved, made, died;
+            if (CloudedIdentityCore.OpRemakes(want, wc, ids, classes, sCiWhere, out moved, out made, out died) > 0) return false;
+            Dictionary<ulong, bool> ws = new Dictionary<ulong, bool>(); foreach (ulong v in want) ws[v] = true;
+            List<string> nc = new List<string>();
+            for (int j = 0; j < ids.Count && nc.Count < 4; j++) if (!ws.ContainsKey(ids[j]) && classes != null && j < classes.Count) nc.Add(classes[j]);
+            CbDiag("clouded-ids: churn lot=0x" + id.ToString("X16") + " when=op moved=" + moved + " made=" + made + " died=" + died + " " + d + CiAliveGone(want, ids)
+                + (nc.Count > 0 ? " new-classes " + string.Join(",", nc.ToArray()) : ""));
             return true;
         }
 
