@@ -6669,3 +6669,12 @@ Jobs `bp/ip/sv-clouded-lever1c` of `clouded-r1f-batch2-rerun1-1208` (chain cloud
   74031/73943` (+88); an `Unknown_Rare_Seed` spawn (in the re-cloud page) is left out of count and census by §104 R2, not of worth.
   Whether lot worth counts that seed (6 other spawn page-ins read worth equal, one -37) is not proven: next run's values decide.
 - Queue `clouded-lever1c-rest-rerun1-1209` (bp/ip/sv on `ts3fixes.package.lever1c-rest-1209`). Dry-run only.
+- **Proof on a re-clouded lot (2026-12-09, `test/readslice-recloud-repro-1209`, built, NOT RUN).** Born lots page in from the .world
+  file with no script stream, so only a re-clouded lot (its page file holds one) can show `read-sliced`; in game so far only
+  `read-whole ... why=not-reached` on a born floor lot, and the one re-clouded lot came back as a must-load (never armed). New harness
+  op `CloudedBornCheck recloud-fill[:<lot>]`: queues the re-clouded lot (no id: the first one) as a floor fill lot (SpiWant Preload,
+  Floor=fill, no Sim reason), so its read is armed; a repeat of the bare op answers that lot's `read-sliced` / `read-whole` line, or
+  `recloud: fill n/a <why>` (no re-clouded lot, unit, native slicing off, already queued, household / selected-Sim lot / unknown scope:
+  refused, not paged in; a must-load took it over: `no-armed-read`). Every `clouded-store-census-*` repro runs it once (soft step)
+  after the unhold, before the `recloud-in` net: PASS = `read-sliced` with slices >= 1 or an `n/a` (info); `read-whole` for that lot
+  fails the step. Harness op only; no switch, no player-visible change.

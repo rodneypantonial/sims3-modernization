@@ -92,6 +92,7 @@ namespace Ts3Fixes
             sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
             sSpiFloorLastUs = 0; sSpiFloorWholeLogUs = 0; sSpiFloorWholeN = 0;
             RsReset();   // docs/370 §155
+            RcFillReset();
         }
 
         // ---- docs/384 §13.2 paused page-in (Rodney 12-07: load during a pause, show at unpause) ----
