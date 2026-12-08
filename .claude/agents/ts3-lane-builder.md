@@ -37,3 +37,4 @@ Read first: AGENTS.md, PLAN.md ("Where things stand", "Next tasks"), docs/index.
 
 ## Report (under 250 words)
 Per task: built / queued / skipped (why); switches + defaults; builds + hashes; queues (RUN FIRST / correctness / timing); risks; decisions for Rodney.
+- New TS3W.exe addresses in `native/ts3native/*.cpp|h` go through `TS3A(0x...)` (a row in both ts3addr tables, 0 if unresolved); a raw hex address fails `node tools/ts3a-raw-addr-check.ts` (part of selftest-all; non-address constants take `// ts3a-raw-ok <reason>`; the baseline file only shrinks).

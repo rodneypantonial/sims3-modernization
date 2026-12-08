@@ -95,8 +95,8 @@ struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; }; 
 static const DWORD CL_SLDEF = 0x400;
 // save-load bind (docs/51 V-712-1/2, capstone Steam 1.67): host [0x11D4BBC] (0x7692B0), object manager [0x11DC350] (0x938B50), lookup
 // 0x939560 (thiscall lo, hi; ret 8), component 0x935770 (thiscall [0x11E90F8]; ret 4), gates 0x11E90F4 / 0x11E90F5
-static const DWORD CL_HOST_PP = 0x011D4BBC, CL_OBJMGR_PP = 0x011DC350, CL_OBJ_FIND = 0x00939560, CL_COMP = 0x00935770, CL_COMP_KEY = 0x011E90F8;
-static const DWORD CL_BIND_OFF = 0x011E90F4, CL_STACK_ON = 0x011E90F5;
+static const DWORD CL_HOST_PP = TS3A(0x011D4BBC), CL_OBJMGR_PP = TS3A(0x011DC350), CL_OBJ_FIND = TS3A(0x00939560), CL_COMP = TS3A(0x00935770), CL_COMP_KEY = TS3A(0x011E90F8);
+static const DWORD CL_BIND_OFF = TS3A(0x011E90F4), CL_STACK_ON = TS3A(0x011E90F5);
 
 // ts3native_clouded (docs/370 §3): Atlas reads it with GetProcAddress; Abi 1. Counters are this block's own (no
 // ts3native_counters slot). RegisterPageSource / RegisterPolicy keep the caller's pointer for Abi 1 (no call site yet).

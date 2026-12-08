@@ -1645,6 +1645,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011E8FC0, 0x011E9FC0},
     {0x011E8FC4, 0x011E9FC4},
     {0x011E90F0, 0x011EA0F0},
+    {0x011E90F4, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x011E90F5, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x011E90F8, 0x011EA0F8},
     {0x011E90FC, 0x011EA0FC},
     {0x011E9114, 0x011EA114},
@@ -1776,7 +1778,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1738;
+constexpr int ts3addr_count = 1740;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
