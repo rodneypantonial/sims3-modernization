@@ -26,10 +26,10 @@ const sites: [string, string][] = [
   ['UnseenFallback.cs', '"unseenroute repair"'], ['UnseenFallback.cs', '"unseenfbghost step"'], ['UnseenFallback.cs', '"unseenfbghost snap"'],
   ['UnseenFallback.cs', '"unseenfbpre route goal"'], ['UnseenFallback.cs', '"unseenfbarrive hand-off"'], ['UnseenFallback.cs', '"unseenfbleave route goal"'],
   ['UnseenFallback.cs', '"unseenfbghost hand-off"'], ['UnseenFallback.cs', '"unseenfb route goal"'],
-  ['Fixes.cs', '"home " + Target.Name'], ['Fixes.cs', '"homeshell " + Target.Name'], ['Fixes.cs', '"building " + proxy.CatalogName'], ['Fixes.cs', 'name + " " + lot.Name'],
-  ['UnseenFallbackFinish.cs', '"unseenfbfinish route end"'], ['UnseenVisitTrip.cs', '"visitwalkfinish " + t.Lot.Name'], ['TripStage.cs', '"staged " + kind'],
-  ['PetLongHome.cs', '"petlonghome " + lot.Name'], ['RabbitHoleDirect.cs', '"rabbithole direct"'], ['RabbitHoleDirect.cs', '"rhoutside"'],
-  ['RouteSources.cs', '"legsnap"'], ['RouteSources.cs', '"bouncerplace"'], ['AlibiWalk.cs', '"alibiwalk " + name'], ['BoatTrip.cs', '"boattrip shore"'],
+  ['Fixes.cs', '"home", Target.Name'], ['Fixes.cs', '"homeshell", Target.Name'], ['Fixes.cs', '"building", proxy.CatalogName'], ['Fixes.cs', 'name, lot.Name'],
+  ['UnseenFallbackFinish.cs', '"unseenfbfinish route end"'], ['UnseenVisitTrip.cs', '"visitwalkfinish", t.Lot.Name'], ['TripStage.cs', '"staged", kind'],
+  ['PetLongHome.cs', '"petlonghome", lot.Name'], ['RabbitHoleDirect.cs', '"rabbithole direct"'], ['RabbitHoleDirect.cs', '"rhoutside"'],
+  ['RouteSources.cs', '"legsnap"'], ['RouteSources.cs', '"bouncerplace"'], ['AlibiWalk.cs', '"alibiwalk", name'], ['BoatTrip.cs', '"boattrip shore"'],
   ['UnseenBoat.cs', '"unseenboat houseboat"'], ['UnseenBoat.cs', '"unseenboat route goal"'], ['HouseboatGangwayRescue.cs', '"houseboatgangwayrescue"'],
 ];
 const shape: [string, boolean][] = [
@@ -48,6 +48,11 @@ const shape: [string, boolean][] = [
   ['H2 skips the page-in for a far candidate', /!TgFarCandidate\(entry\.InstanceActor as Sim, VnLotOf\(entry\.Target\)\)\) VnDest/.test(vn)],
   ['DoRoute catch-all before the walk', /if \(TgRouteStart\(OwnerSim, r\)\) return false;[^\n]*\n\s*SpiRouteHook/.test(bu)],
   ['visits arrive each frame', /TgTick\(\);/.test(rd('UnloadDesim.cs'))],
+  ['R1 early-out before the lot lookup', /static bool TgRefuse\(Sim sim, Vector3 pos, string what\)\s*\{\s*if \(sim == null \|\| TgIdle\(\)\) return false;/.test(tg) && /static bool TgCarRefuse\(Vector3 spot\)\s*\{\s*if \(TgIdle\(\)\) return false;/.test(tg) && /static void TgBackstop\([^)]*\)\s*\{\s*if \(TgIdle\(\)\) return;/.test(tg)],
+  ['reason joined only after the early-out', /string tag, string who\)\s*\{\s*if \(sim == null \|\| TgIdle\(\)\) return false;\s*return TgRefuseFull\(sim, pos, tag \+ " " \+ who\);/.test(tg)],
+  ['idle uses every fact incl. index count', /TpGateCore\.Idle\(on, on && quiet \? CbCount\(\) : 1, sRcSlice != null, sRcJob != null, sSpiLoading\.Count, sSpiFlight != 0, sRcLots\.Count\)/.test(tg)],
+  ['hold asks the state every 4th frame', /\(\+\+polls & 3\) == 0\) st = TgState\(lot\)/.test(tg)],
+  ['cost line', tg.includes('clouded: cost tpgate lot=0x0')],
   ['log lines', ['clouded-tpgate: refused sim=', 'clouded-tpgate: held sim=', 'clouded-tpgate: ceiling sim=', 'clouded-tpgate: far-take sim=', 'clouded-tpgate: far-declined sim=', 'clouded-tpgate: backstop sim=', 'clouded-tpgate: far-arrive sim='].every(x => tg.includes(x))],
 ];
 let bad = 0;
@@ -61,6 +66,8 @@ if (process.argv.includes('--mutate')) {
     ['ceiling', 'return waitedMs >= kHoldCeilingMs;', 'return false;'],
     ['clouded far first only with far on', 'if (st == kClouded && farOn) return kFarFirst;', 'if (st == kClouded) return kFarFirst;'],
     ['trip: seen never', 'return farOn && npc && unseen && !sameLot && st == kClouded;', 'return farOn && npc && !sameLot && st == kClouded;'],
+    ['idle: nothing clouded', 'return !cloudedBorn || (cbCount <= 0 &&', 'return !cloudedBorn || (false &&'],
+    ['idle: flight counts', '!inFlight && outLots == 0', 'outLots == 0'],
     ['trip: npc only', 'return farOn && npc && unseen && !sameLot && st == kClouded;', 'return farOn && unseen && !sameLot && st == kClouded;'],
   ];
   let survived = 0;

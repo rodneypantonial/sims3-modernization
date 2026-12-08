@@ -5914,6 +5914,15 @@ makes a placement more vanilla. The far arm is `unloaddesimfar` (off). Counters 
 [6068] far takes, [6069] far declined, [6070] backstop (must 0), [6071] holds, [6072] hold ceilings, [6073] far arrivals.
 Log (200 lines cap): `clouded-tpgate: refused | held | ceiling | far-take | far-declined | backstop | far-arrive`.
 
+### 136.4b Cost (docs/389 S1b, 2026-12-08, built, not run)
+
+R1 early-out `TgIdle` (`TpGateCore.Idle`: `cloudedborn` off, or no clouded lot, no drop slicing, no re-cloud job, no loading lot,
+no page-in in flight, no re-clouded-out lot) before `GetLotAtPoint` in `TgRefuse` / `TgCarRefuse` / `TgBackstop`. Eight callers
+pass `tag, who` (joined only past the early-out; was an eager `"x " + name`). `TgHold` asks `TgState` every 4th frame.
+Before: 1 native lookup + `ShortcutOn` + 0..1 string per call; after (nothing clouded): 1 `ShortcutOn`, 0 lookups, 0 allocs;
+`CbCount()` icall only when the managed facts are quiet. R2: `clouded: cost tpgate ...` line at most once per 60 s, cap 200.
+Results unchanged (the early-out answers what `TgState` would: Loaded). Selftest tpgate: 45 shape checks, `--mutate` 9/9.
+
 ### 136.5 Tests
 
 - Selftest `tools/selftest/tpgate/run.ts` (in selftest-all): rules (states, holds, ceiling, placement, trip take, travel

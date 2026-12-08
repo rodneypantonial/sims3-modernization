@@ -40,16 +40,36 @@ namespace Ts3Fixes
             return TpGateCore.State(RcSlicing(id) || (sRcJob != null && sRcClearLot == id), SpiLoading(id), CbIndex(id) >= 0 || RcIsOut(id));
         }
 
+        // R1 (docs/389 S1b): nothing clouded / loading / unloading / out = every lot Loaded, no lot lookup. sTgCost* = R2 counts.
+        static int sTgIdleN, sTgSlowN, sTgCostLines; static long sTgCostAt;
+        static bool TgIdle()
+        {
+            bool on = ShortcutOn("cloudedborn");
+            bool quiet = sRcSlice == null && sRcJob == null && sSpiLoading.Count == 0 && sSpiFlight == 0 && sRcLots.Count == 0;
+            bool idle = TpGateCore.Idle(on, on && quiet ? CbCount() : 1, sRcSlice != null, sRcJob != null, sSpiLoading.Count, sSpiFlight != 0, sRcLots.Count);   // icall only when the rest is quiet
+            if (idle) { if ((++sTgIdleN & 255) == 0) TgCost(); } else sTgSlowN++;
+            return idle;
+        }
+        static void TgCost()
+        {
+            if (sTgCostLines >= 200) return;
+            long now = CbNowUs();
+            if (sTgCostAt != 0 && now - sTgCostAt < 60000000L) return;
+            sTgCostAt = now; sTgCostLines++;
+            CloudedIc.Log("clouded: cost tpgate lot=0x0 n=" + sTgIdleN + " cmp=0 icalls=" + sTgSlowN + " us=0 (n = early-outs, icalls = full gate calls)");
+        }
+
         // Loading: until Loaded; Unloading: until it ends. Only inside a Sim's script task (it sleeps); kGiveUp at the ceiling,
         // on cancel or when the Sim is gone. Time counts unpaused frames only (as SpiWaitLoaded).
         static int TgHold(Sim sim, Lot lot, string what)
         {
             int st = TgState(lot);
             if (!TpGateCore.Holds(st) || !Simulator.CheckYieldingContext(false)) return st;
+            int polls = 0;
             int from = st;
             double waited = 0; long last = CbNowUs();
             PatchCounters()[kTgHeld]++;
-            while (TpGateCore.Holds(st = TgState(lot)))
+            while (TpGateCore.Holds(st))
             {
                 if (sim.HasBeenDestroyed || sim.HasExitReason(ExitReason.Canceled) || sim.HasExitReason(ExitReason.CanceledByScript)) { st = TpGateCore.kGiveUp; break; }
                 if (TpGateCore.Ceiling(waited))
@@ -62,6 +82,7 @@ namespace Ts3Fixes
                 long now = CbNowUs();
                 if (Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause) waited += Math.Min(100.0, (now - last) / 1000.0);
                 last = now;
+                if ((++polls & 3) == 0) st = TgState(lot);   // docs/389 S1b: the state is asked every 4th frame
             }
             TgLog("clouded-tpgate: held sim=" + sim.FullName + " lot=" + TgHex(lot) + " from=" + TpGateCore.Name(from) + " to=" + TpGateCore.Name(st) + " ms=" + (int)waited + " what=" + what);
             return st;
@@ -69,9 +90,19 @@ namespace Ts3Fixes
 
         // The gate for one placement of ours. true = do not place (refused: the caller runs its vanilla path; or far-Sim took
         // the Sim). After a hold the Sim and the spot are judged unseen again (as the callers do right before the move).
+        // tag + who are joined only on the slow path (docs/389 S1b: no string built while nothing is clouded)
+        static bool TgRefuse(Sim sim, Vector3 pos, string tag, string who)
+        {
+            if (sim == null || TgIdle()) return false;
+            return TgRefuseFull(sim, pos, tag + " " + who);
+        }
         static bool TgRefuse(Sim sim, Vector3 pos, string what)
         {
-            if (sim == null) return false;
+            if (sim == null || TgIdle()) return false;
+            return TgRefuseFull(sim, pos, what);
+        }
+        static bool TgRefuseFull(Sim sim, Vector3 pos, string what)
+        {
             try
             {
                 Lot lot = LotManager.GetLotAtPoint(pos);
@@ -94,6 +125,7 @@ namespace Ts3Fixes
         // unseen traffic legs (driverless cars, UnseenTraffic.cs UtLeg): a spot on a lot that is not Loaded = EA's drive
         static bool TgCarRefuse(Vector3 spot)
         {
+            if (TgIdle()) return false;
             Lot lot = LotManager.GetLotAtPoint(spot);
             int st = TgState(lot);
             if (st == TpGateCore.kLoaded) return false;
@@ -105,7 +137,7 @@ namespace Ts3Fixes
         // PlaceSim's backstop: a placement that reached the move onto a lot not Loaded (a site the gate missed). Must be 0.
         static void TgBackstop(Sim sim, Vector3 pos, string what)
         {
-            if (!ShortcutOn("cloudedborn")) return;
+            if (TgIdle()) return;
             try
             {
                 Lot lot = LotManager.GetLotAtPoint(pos);

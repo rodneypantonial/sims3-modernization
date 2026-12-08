@@ -20,6 +20,13 @@ namespace Ts3Fixes
             return clouded ? kClouded : kLoaded;
         }
 
+        // R1 early-out (docs/389 S1b): true = nothing is clouded, loading, unloading or out, so every lot is Loaded and the gate
+        // needs no GetLotAtPoint. Any listed fact makes it false (TgState also answers Loading / Unloading for lots outside the index).
+        public static bool Idle(bool cloudedBorn, int cbCount, bool slicing, bool recloudJob, int loadingLots, bool inFlight, int outLots)
+        {
+            return !cloudedBorn || (cbCount <= 0 && !slicing && !recloudJob && loadingLots == 0 && !inFlight && outLots == 0);
+        }
+
         // Loading waits until Loaded, Unloading until Clouded (then the clouded rule); Clouded and Loaded never wait
         public static bool Holds(int st) { return st == kLoading || st == kUnloading; }
 

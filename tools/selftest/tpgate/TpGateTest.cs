@@ -40,6 +40,16 @@ static class TpGateTest
         Eq(1f, TpGateCore.TravelMin(10f), "travel floor");
         Eq(5f, TpGateCore.TravelMin(300f), "travel 300 m");
         Eq(120f, TpGateCore.TravelMin(100000f), "travel cap");
+        // R1 early-out (docs/389 S1b): idle only when nothing is clouded / loading / unloading / out
+        Eq(true, TpGateCore.Idle(false, 5, true, true, 3, true, 2), "switch off: idle whatever else");
+        Eq(true, TpGateCore.Idle(true, 0, false, false, 0, false, 0), "nothing clouded: idle");
+        Eq(true, TpGateCore.Idle(true, -1, false, false, 0, false, 0), "born not live (count -1): idle");
+        Eq(false, TpGateCore.Idle(true, 1, false, false, 0, false, 0), "a clouded lot");
+        Eq(false, TpGateCore.Idle(true, 0, true, false, 0, false, 0), "drop slicing");
+        Eq(false, TpGateCore.Idle(true, 0, false, true, 0, false, 0), "re-cloud job");
+        Eq(false, TpGateCore.Idle(true, 0, false, false, 1, false, 0), "a lot loading");
+        Eq(false, TpGateCore.Idle(true, 0, false, false, 0, true, 0), "page-in in flight");
+        Eq(false, TpGateCore.Idle(true, 0, false, false, 0, false, 1), "a lot re-clouded out");
         if (fails == 0) Console.WriteLine("tpgate rules ok");
         return fails == 0 ? 0 : 1;
     }

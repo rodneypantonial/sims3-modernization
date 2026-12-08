@@ -143,7 +143,7 @@ namespace Ts3Fixes
                     return;
                 }
                 string from = sim.LotCurrent != null ? sim.LotCurrent.Name : "street";
-                if (TgRefuse(sim, pos, "petlonghome " + lot.Name)) return;   // docs/370 136
+                if (TgRefuse(sim, pos, "petlonghome", lot.Name)) return;   // docs/370 136
             PlaceSim(sim, pos, fwd, "petlonghome " + lot.Name);
                 sPlh.Done(id);
                 c[placedSlot]++;
