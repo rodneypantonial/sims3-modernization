@@ -1088,12 +1088,20 @@
         "ts3fixes: settings on: kCloudedBornIdentityX, kCloudedZ",
         "ts3fixes: settings on: kCloudedBornUrns"
       ]
+    },
+    "cloudedborn: prestart-held lot=0x[0-9A-F]{16} held=[1-9][0-9]* started=True": {
+      "match": [
+        "ts3fixes: cloudedborn: prestart-held lot=0x6C11001C113080A0 held=37 started=True"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: prestart-held lot=0x6C11001C113080A0 held=600 started=False"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-treededupe-b-clouded",
-      "note": "[clouded-cost-1208 copy of clouded-bp-treededupe-rerun1-1208] [clouded-bp-treededupe-1207] B arm: as clouded-bp-treewatch-rerun1-1207 arm B (clouding on, the full Bridgeport round trip) + TreeDropDiag v3. Pass = roundtrip listed N equal N differs 0, and the two trees EA merged at the save are left out by id only (cloudedborn: left-out via=treededupe id= twin=, twin alive after the reload). Correctness only, no timing, no GIF.",
+      "note": "[venue-wbd-extra §146: lots paged in during world load wait for StartupComplete; expect differs 0 (12 false differs gone) and a prestart-held line] [clouded-cost-1208 copy of clouded-bp-treededupe-rerun1-1208] [clouded-bp-treededupe-1207] B arm: as clouded-bp-treewatch-rerun1-1207 arm B (clouding on, the full Bridgeport round trip) + TreeDropDiag v3. Pass = roundtrip listed N equal N differs 0, and the two trees EA merged at the save are left out by id only (cloudedborn: left-out via=treededupe id= twin=, twin alive after the reload). Correctness only, no timing, no GIF.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208",
@@ -1200,7 +1208,8 @@
         "^OK   treedrop: v4 TreeCountLog=1 tree merge hooked, load slot chained$": 1,
         "^treecount: save lot=0xF59000345CBEA780 kept=0x2859003729D21E70 count=[1-9]\\d*$": 1,
         "^treecount: save lot=0xF5900033449658C0 kept=0x285900372A34A9B0 count=[1-9]\\d*$": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "cloudedborn: prestart-held lot=0x[0-9A-F]{16} held=[1-9][0-9]* started=True": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
