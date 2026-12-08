@@ -3,7 +3,7 @@
   "note": "clouded-cost-1208 rerun of clouded-bp-treedrop-ab-rerun2-1207 (its results are hollow: kCloudedStableIds / kCloudedMapTags / kCloudedRhAway / venue route / rhq length were read before the tuning loader and never installed, docs/124 §17.9; vanilla and no-mods arms left out). Rerun 2 of clouded-bp-treedrop-ab-1207 (docs/370 s110). Rerun 1 proved the tree ids are in the native vector at the load slot (treedrop compare equal 83/83 on 0xF59000345CBEA780 in both arms) while the managed round trip of arm B misses the tree (roundtrip-diff objects 82/83, native 82/83). This rerun adds the managed roundtrip-native lines (native vector by id at the save snap vs the reload snap, with product key and script proxy) to decide: scriptgone native=no = destroyed after the load (find who); native=yes proxy=no = our page-in/born path skipped script init for that world-file object (ours, fix exactly). Also names the class of the 0xF875 runtime object arm A misses on 0xF5900033449658C0. Same steps and checks as rerun1 (no check loosened; arm A missing=0 stays) + the BP nocam job of clouded-ol-rerun1-1207, all repinned. Rerun 1 of clouded-bp-treedrop-ab-1207 (both arms hollow: no treedrop save/compare lines). Cause: the W wrapper read the lot from ecx, which is the object service (0x938b50, frame +0x5C), not the lot (frame +0x58); fixed in ts3native.asi.bp-tree-drop-writer-lot-1207 (docs/370 s109). Same steps, checks and switches. docs/370 §108: Bridgeport tree twin A/B. A = clouding off (vanilla load of both tree lots), B = as clouded-bp-rerun4-1206 (clouding on). Both run ts3native.asi.bp-tree-drop-writer-lot-1207 with [Clouded] TreeDropDiag=1: writer fails (0xC6F9B4 -> rollback 0xC6F9C4), placeholder destroys (0xC7122A, branch 0xC71215), and per tree lot the save id set vs the reload id set. Compare rule: ids at save == ids after reload on lots 0xF59000345CBEA780 and 0xF5900033449658C0. A loses a twin = EA (fix behind a switch); A keeps both, B loses one = ours. Correctness only, no timing, no GIF. Base: clouded-integ-1205d3 + bp-differs-cause-1206 (d4 not on dev yet).",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1531,9 +1531,9 @@
         "SKIP clouded: born version 1 Born=0 Verbose=0 KeepObjects=0: off (Born=0)"
       ]
     },
-    "^ts3native 0\\.36\\.321-cc1208j ": {
+    "^ts3native 0\\.36\\.322-cc1208k ": {
       "match": [
-        "ts3native 0.36.321-cc1208j 2026-12-07 23:50:00"
+        "ts3native 0.36.322-cc1208k 2026-12-07 23:50:00"
       ],
       "noMatch": [
         "ts3native 0.36.313-treedrop1207b 2026-12-06 22:41:07",
@@ -1546,9 +1546,9 @@
     {
       "id": "bp-treedrop-b-clouded",
       "note": "[rerun2 expectation, info only, not a check] at the save round trip the lines cloudedborn: roundtrip-native lot=0xF59000345CBEA780 missing|extra|noproxy|scriptgone must appear (the roundtrip-diff fails the job as before; these lines say which case). [clouded-bp-treedrop-ab-1207] B arm: as clouded-bp-rerun4-1206 (clouding on, nocam repro) + [Clouded] TreeDropDiag=1. Compare rule per lot 0xF59000345CBEA780 / 0xF5900033449658C0: the writer's id set at the save equals the id set after the reload (treedrop: compare ... missing=0). Correctness only, no timing.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1570,7 +1570,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.321-cc1208j ": 1,
+        "^ts3native 0\\.36\\.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1682,9 +1682,9 @@
     {
       "id": "bp-publicroom-1207-treeids",
       "note": "[rerun2 of clouded-bp-treedrop-ab-1207] Bridgeport bp-publicroom with the no-camera repro clouded-holders-bp-nocam, as clouded-bp-rerun4-1206. Tree twins 0xF59000345CBEA780 / 0xF5900033449658C0 (pinned in d4) are tested, not pinned. R1: Stereo speaker effects out at every end, slotted or not. Pass = roundtrip differs 0. [spawngate] kCloudedSpawnGate on: gated spawns cleared before the mark (cloudedborn: spawngate cleared lines), placements into clouded lots blocked (spawngate blocked lines at page-in).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1705,7 +1705,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.321-cc1208j ": 1,
+        "^ts3native 0\\.36\\.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1805,7 +1805,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
       "rerunOf": "clouded-spawngate-1207b/bp-publicroom-1207b-spawngate"
     }
   ]
