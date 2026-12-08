@@ -62,7 +62,9 @@ namespace Ts3Fixes
             {
                 if (!IsPlayerSim(actor)) return false;   // unknown scope counts as household
                 PatchCounters()[kVnHhDest]++;
-                CaLog("clouded-arrive: hhdest why=" + (why ?? pre + inst.GetType().Name) + " sim=" + CaName(actor) + " lot=0x" + lot.LotId.ToString("X16") + " scope=household action=pagein");
+                // one plain line per branch: the queue dry-run joins the literal format (a ?? inside it cannot be joined)
+                if (why != null) CaLog("clouded-arrive: hhdest why=" + why + " sim=" + CaName(actor) + " lot=0x" + lot.LotId.ToString("X16") + " scope=household action=pagein");
+                else CaLog("clouded-arrive: hhdest why=" + pre + inst.GetType().Name + " sim=" + CaName(actor) + " lot=0x" + lot.LotId.ToString("X16") + " scope=household action=pagein");
             }
             return true;
         }

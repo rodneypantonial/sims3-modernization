@@ -170,6 +170,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/cloudedarrive/run.ts': CSC,
   'tools/selftest/cloudedmodplaced/run.ts': CSC,
   'tools/selftest/recloud/run.ts': CSC,
+  'tools/selftest/householdexempt/run.ts': CSC,
   'tools/selftest/savecomplete/run.ts': CSC,
   'tools/selftest/boatgetoutdiag/run.ts': CSC,
   'tools/selftest/reftable/run.ts': { why: 'Windows csc + game ScriptCore.dll', needs: 'game-copy/assemblies/ScriptCore.dll' },
@@ -274,6 +275,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
   'tools/local-re/prep.ts': 'one-off pilot data prep (docs/871); needs game copy + packets',
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
+  'tools/selftest/householdexempt/sweep.ts': 'library imported by householdexempt/run.ts (its inventory part runs it)',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
   'tools/selftest/cloudedcache/native-mutate.ts': 'manual mutation runner: builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
@@ -355,6 +357,7 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
   'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)
   'tools/selftest/cloudedcensus/run.ts': 300,   // 193 s alone after the C2 random test (2026-12-08); csc build + mutations
+  'tools/selftest/householdexempt/run.ts': 300, // csc per core mutant: 42 mutants + behaviour + inventory (2026-12-08)
   'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };
 
