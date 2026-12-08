@@ -206,6 +206,7 @@ namespace Ts3Fixes
                 string d = CloudedIdentityCore.IdDiff(want, ids, 4);
                 if (d.Length == 0) sCiEqual++;
                 else if (when == "op" && CiOpChurn(id, want, ids, classes, d)) sCiEqual++;   // live play since the first page-in, no id changed
+                else if (when == "op" && CiEpExempt(id, want, ids)) sCiEqual++;   // EA's new-game venue rebuild (B4 target), not clouding
                 else { sCiDiffer++; CbDiag("clouded-ids: differs lot=0x" + id.ToString("X16") + " when=" + when + " " + d + CiAliveGone(want, ids)); }
                 return true;
             }
@@ -217,6 +218,32 @@ namespace Ts3Fixes
             CbDiag("clouded-ids: first lot=0x" + id.ToString("X16") + " when=" + when + " kept=" + kept + " remade=" + remade + " unpaired=" + un + (rc.Count > 0 ? " remade-classes " + string.Join(",", rc.ToArray()) : ""));
             sCiRef[id] = new List<ulong>(ids);
             sCiRefCls[id] = classes == null ? null : new List<string>(classes);
+            return true;
+        }
+
+        // B4 targets of this load's "ep venue placement" (CbEpVenues) with their type before EA ran: {commercial 0/1, subtype}
+        static Dictionary<ulong, int[]> sCiEpBefore = new Dictionary<ulong, int[]>();
+        static int[] sCiEpSubs = new int[0];
+        static bool sCiEpNew;
+        static void CiEpTargets(List<ulong> targets, int[] venueSubs, bool newGame)
+        {
+            Dictionary<ulong, int[]> b = new Dictionary<ulong, int[]>();
+            foreach (ulong id in targets)
+            {
+                Lot l = LotManager.GetLot(id);
+                if (l != null) b[id] = new int[] { l.LotType == LotType.Commercial ? 1 : 0, (int)l.CommercialLotSubType };
+            }
+            sCiEpBefore = b; sCiEpSubs = venueSubs; sCiEpNew = newGame;
+        }
+        static bool CiEpExempt(ulong id, List<ulong> want, List<ulong> ids)
+        {
+            int[] before;
+            Lot l = LotManager.GetLot(id);
+            bool target = sCiEpBefore.TryGetValue(id, out before) && l != null;
+            if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew && Sims3.Gameplay.GameStates.IsNewGame, before[0] == 1, before[1],
+                l.LotType == LotType.Commercial, (int)l.CommercialLotSubType, sCiEpSubs)) return false;
+            string[] g = CloudedIdentityCore.IdDiff(want, ids, 0).Split(' ');   // "gone N new M"
+            CbDiag("ids: ep-venue exempt lot=0x" + id.ToString("X16") + " gone=" + g[1] + " new=" + g[3]);
             return true;
         }
 

@@ -2973,6 +2973,20 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   (`CloudedIdentityCore.OpRemakes`, unknown classes pair with any); it logs `clouded-ids: churn lot= when=op moved= made= died= ... new-classes`.
   Ref classes kept beside `sCiRef` (`sCiRefCls`). Selftest: 5 checks, 1 glue row. Rerun `clouded-ids-rerun1-1208`.
 
+### 65.13 EA's new-game EP venue rebuild exempt in the op (2026-12-09, bugfix/ids-ep-venue-exempt-1209, built, not run)
+
+- Cause (Steam session static check [verified, decompiled]): `InWorldSubState.PlaceRequiredEPVenues` runs only from
+  `PlayFlowState.Startup` on a new game from a world file, so every sweep load places the venue again on the lot fixed per world by
+  `AutoVenuPlacementData`, bulldozed with `forceBulldozeSpawners`; `Lot.set_LotType -> EnsureLotObjects` rebuilds it. Clouding does
+  not cause it: B4 `CbEpVenueHook` (§60) pages the target in before EA runs. EA run evidence: Aurora Skies lot 0xAE660050F54A71B0
+  `gone 3 new 189` (Mailbox, TrashcanOutside, InsectSpawner8 destroyed), Sunlit Tides 0xAE66004A85972000 and ...060 the same.
+- Fix: the end-of-run op (`ids` / `idsrefs`, `when=op` only) counts a lot equal when all hold (`CloudedIdentityCore.EpVenueExempt`):
+  it is in this load's B4 "ep venue placement" target list (`CiEpTargets`, with its lot type before EA ran), it is a new game (at B4
+  and at the op), and its type changed to commercial with a subtype from the world's EP venue rows. Logs
+  `ids: ep-venue exempt lot=<id> gone=<n> new=<n>`. Page-in and round-trip checks stay exact; household / selected / unknown-scope
+  rules unchanged (the venue lot holds no household). Selftest cloudedidentity: 7 checks (exempt; not exempt without target, new game,
+  type change, commercial, venue subtype), 2 glue rows.
+
 ## 71. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §71.6 built, NOT RUN)
 
 Rodney 2026-12-05 ~11:00 PHT chose option B (urn lots born at world load, the dead Sims' descriptions held and served, links
