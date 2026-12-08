@@ -948,9 +948,9 @@
         "clouded: saveload defer-list-written lots=3 clock=1 x"
       ]
     },
-    "^ts3native 0.36.319-b3r1f1208 ": {
+    "^ts3native 0.36.320-cc1208b ": {
       "match": [
-        "ts3native 0.36.319-b3r1f1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.320-cc1208b (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1055,9 +1055,9 @@
     {
       "id": "cost-principle-sv-1208",
       "note": "PRINCIPLE SMOKE of the joined set clouded-cost-1208 (Rodney 12-08 \"test in principle\"): SV Central Park born page-in + 3 re-cloud page-ins with every cost lane on; each lane line once, census equal, no unexplained>0. N2: the 10x hit line is not required (decision 12-08), misses=0 is. | was: PRINCIPLE SMOKE (docs/389 N2, docs/51 §720; Bin state apex, ~25 min): SV Central Park born page-in + 3 re-cloud page-ins (repro clouded-pagein-cost-sv) with [Clouded] LotJournal=1. Pass: the native journal on, the per-window cost line with misses=0, the world hit line (>= 10x fewer data-object world queries than noting frames), census equal on every page-in and the round trip, 0 script errors, no lot-journal miss. Correctness otherwise as pagein-cost-sv-1207 (r2k). Household untouched: the journal only decides when a read-only world query runs.",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-pc",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-pc",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1081,10 +1081,9 @@
         "repro": "clouded-pagein-cost-fb-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
+        "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1177,19 +1176,20 @@
         "clouded: lot-journal miss id=0x": 0,
         "clouded: cost wbdnote .* misses=[1-9]": 0,
         "recloud: destroy-ring .* unexplained=[1-9]": 0,
-        "unexplained=[1-9]": 0
+        "unexplained=[1-9]": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
     },
     {
       "id": "cost-principle-saveload-sv-1208",
       "note": "PRINCIPLE SMOKE, save-load part (S4 groups + save-load born cloud on the joined set): the s2 sv-saveload job on clouded-cost-1208; requires the saveload cost line | was: [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-s2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1213,7 +1213,7 @@
         "repro": "clouded-saveload-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.319-b3r1f1208 ": 1,
+        "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
@@ -1267,8 +1267,8 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
     }
   ],
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208"
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
 }
