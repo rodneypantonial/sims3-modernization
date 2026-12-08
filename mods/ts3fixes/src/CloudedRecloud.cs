@@ -996,8 +996,14 @@ namespace Ts3Fixes
             if (addM == null || containsM == null || !(addM.DeclaringType.IsAssignableFrom(visited.GetType()) || addM.DeclaringType == typeof(RefTableHook)))
                 throw new InvalidOperationException("writer shape changed: Add/ContainsKey on " + vf.FieldType.FullName);
             RcVisitedAdd add = (RcVisitedAdd)Bind(typeof(RcVisitedAdd), visited, addM);
-            sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokDesc = new Dictionary<ulong, object>();
-            sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>();
+            // the maps live until RcDropTokens (last lot in, world reset): a lot still out keeps the by-ref fallback for an outside
+            // object that died after its page-out (sweep smoke rerun1 1208: out A, out B, in B, in A read unresolved=10 when B's seed
+            // replaced A's maps)
+            if (sRcTokObject == null)
+            {
+                sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokDesc = new Dictionary<ulong, object>();
+                sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>();
+            }
             string statics = RcBuildStatics();
             bool proved = false;
             int objects = 0, sims = 0, lots = 0, descs = 0, hhs = 0;
@@ -1006,7 +1012,13 @@ namespace Ts3Fixes
                 if (o == null || o.HasBeenDestroyed) continue;
                 int kind;
                 if (!kinds.TryGetValue(o.ObjectId.Value, out kind)) kind = RecloudCore.kHousehold; // new since the page set was read
-                if (!RecloudCore.Token(kind)) continue; // the lot vector is the page; everything else is a token
+                if (!RecloudCore.Token(kind))   // the lot vector is the page; everything else is a token
+                {
+                    // an earlier lot's token for this page's object goes: the drop must not count its own objects as outside ones
+                    sRcTokObject.Remove(o.ObjectId.Value);
+                    Sim ps = o as Sim; if (ps != null && ps.SimDescription != null) sRcTokSim.Remove(ps.SimDescription.SimDescriptionId);
+                    continue;
+                }
                 RcToken k = RcTokenFor(o);
                 if (k == null) continue;
                 add(o, RecloudCore.VisitedIndex(writer.AddObject(k)));
@@ -1186,8 +1198,8 @@ namespace Ts3Fixes
         static readonly Predicate<GameObject> sRcIsDead = delegate (GameObject g) { return g.HasBeenDestroyed; };
 
         // outside objects dead now join the baseline. The index holds exactly the token map's GameObjects not yet dead while the map
-        // is the same instance with the same count (the map is only added to, by RcTokenFor during a write, and replaced or dropped
-        // whole); otherwise the full pass of before runs and the index is rebuilt. A dead object stays dead, so the index never re-adds.
+        // is the same instance with the same count (the map changes only in RcSeed, added to and pruned of the paged lot's ids, which
+        // runs before a drop's index and never during a drop: one op at a time; else it is dropped whole); otherwise the full pass of before runs and the index is rebuilt. A dead object stays dead, so the index never re-adds.
         // docs/384 §4.1 r2k: with the destroy ring on, a step reads only the records since the last one (no engine call per object);
         // records gone (ring overrun) = the full walk for the rest of this drop
         static void RcSliceAbsorb(RcSlice s)
