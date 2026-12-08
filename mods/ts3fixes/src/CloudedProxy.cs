@@ -213,36 +213,47 @@ namespace Ts3Fixes
         // every new game ("regen", never paired), and the household Sims' boss and coworkers are random EA picks made at the join
         // (Career.ChooseCoworkerFromSet / ChooseBossFromSet give a random unemployed NPC the job: "picks"). Residents of a lot, clouded
         // homes included, and household Sims stay strict.
-        static Dictionary<ulong, string> sCbCareerBase, sCbCareerBaseRes;
-        static Dictionary<ulong, bool> sCbCareerBasePick;   // no HashSet: System.Core is not referenced
+        // Keyed by home lot + full name for residents: Bridgeport (and other EP worlds) give every Sim a new SimDescriptionId on each
+        // new game (Beau Merrick 0xF1B5.., 0x33F4.., 0xF875.. in three BP runs, clouded or not), so an id key pairs nothing there
+        // (bp-clouded-proxy c1207r1f: equal 0 missing 67 regen 88). Lot ids come from the .world and stay. Others keep the id key.
+        static Dictionary<string, string> sCbCareerBase, sCbCareerBaseRes;
+        static Dictionary<string, bool> sCbCareerBasePick;   // no HashSet: System.Core is not referenced
+        static string CkKey(SimDescription d)
+        {
+            Household h = d.Household;
+            return h != null && h.LotHome != null ? h.LotHome.LotId.ToString("X16") + " " + d.FullName : "id " + d.SimDescriptionId.ToString("X16");
+        }
         static string CbCareersCheck(bool store)
         {
-            Dictionary<ulong, string> now = new Dictionary<ulong, string>(), res = new Dictionary<ulong, string>();
-            Dictionary<ulong, bool> pick = new Dictionary<ulong, bool>();
+            Dictionary<string, string> now = new Dictionary<string, string>(), res = new Dictionary<string, string>();
+            Dictionary<string, bool> pick = new Dictionary<string, bool>();
+            Dictionary<string, SimDescription> nowDesc = new Dictionary<string, SimDescription>();
             foreach (Household h in Household.sHouseholdList)
                 if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
                         if (d != null && d.CareerManager != null)
                         {
-                            now[d.SimDescriptionId] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
-                            if (h.LotHome != null) res[d.SimDescriptionId] = d.FullName;
+                            string k = CkKey(d);
+                            now[k] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
+                            nowDesc[k] = d;
+                            if (h.LotHome != null) res[k] = d.FullName;
                             Occupation o = h == Household.ActiveHousehold ? d.CareerManager.Occupation : null;
                             if (o == null) continue;
-                            if (o.Boss != null) pick[o.Boss.SimDescriptionId] = true;
-                            if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) pick[c.SimDescriptionId] = true;
+                            if (o.Boss != null) pick[CkKey(o.Boss)] = true;
+                            if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) pick[CkKey(c)] = true;
                         }
             string held = " held " + sRhHeld.Count;
             if (store) { sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick; return "cloudedborn: careers stored " + now.Count + held + " residents " + res.Count + " picks " + pick.Count; }
             if (sCbCareerBase == null) return "cloudedborn: careers REFUSED no baseline";
             int eq = 0, diff = 0, missing = 0, jobs = 0, regen = 0, picks = 0;
             string first = null;
-            foreach (KeyValuePair<ulong, string> kv in sCbCareerBase)
+            foreach (KeyValuePair<string, string> kv in sCbCareerBase)
             {
                 string v, nm;
                 if (!now.TryGetValue(kv.Key, out v))
                 {
                     if (!sCbCareerBaseRes.TryGetValue(kv.Key, out nm)) { regen++; continue; }
                     missing++;
-                    if (first == null) first = " first 0x" + kv.Key.ToString("X16") + " " + nm + " missing";
+                    if (first == null) first = " first " + kv.Key + " missing";
                     continue;
                 }
                 if (kv.Value != "-/-") jobs++;
@@ -253,8 +264,8 @@ namespace Ts3Fixes
                     diff++;
                     if (first == null)
                     {   // name + household flag: tells a household loss from an NPC one in the log line itself
-                        SimDescription fd = SimDescription.Find(kv.Key);
-                        first = " first 0x" + kv.Key.ToString("X16") + (fd == null ? "" : " " + fd.FullName + (fd.Household != null && fd.Household == Household.ActiveHousehold ? " (household)" : ""))
+                        SimDescription fd; nowDesc.TryGetValue(kv.Key, out fd);
+                        first = " first " + kv.Key + (fd == null ? "" : " " + fd.FullName + (fd.Household != null && fd.Household == Household.ActiveHousehold ? " (household)" : ""))
                             + " " + kv.Value + " -> " + v;
                     }
                 }

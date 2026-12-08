@@ -249,6 +249,10 @@ namespace Ts3Fixes
                 CbDiag(r);
                 return r;
             }
+            // no de-instantiated resident's home is still out: EA already sent a resident home to an out home and the destination
+            // hook paged it in (sv-clouded-proxy c1207r1f: Leighton Sekemoto "pagein-for ... why=go home" flushed the re-cloud, so
+            // the forced check had nothing left); report that page-in, labelled via=natural
+            if (sUdNatHome != null) { CbDiag(sUdNatHome); return sUdNatHome; }
             string n = "clouded-desim: gohome-check none (gone " + sUdGone.Count + ")";
             CbDiag(n);
             return n;
@@ -284,14 +288,16 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; }
+        static void UdReset() { UhReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; }
+        static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
-        // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it
-        static void BeforeEnter(Lot lot, string why, string who)
+        // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
+        static bool BeforeEnter(Lot lot, string why, string who)
         {
-            if (lot == null || !UdOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;
+            if (lot == null || !UdOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return false;
             UdLog("clouded-desim: pagein-for sim=" + who + " lot=0x" + lot.LotId.ToString("X16") + " why=" + why);
             CbFirst(lot, "desim " + why);
+            return true;
         }
 
         static void ApplyUnloadDesim()
@@ -332,8 +338,11 @@ namespace Ts3Fixes
         {
             public static bool GoHomeHook(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c)
             {
-                try { if (sim != null) BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
-                return GoHomeOrig(sim, driven, pri, ws, a, b, c);
+                bool was = false;
+                try { if (sim != null) was = BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
+                bool sent = GoHomeOrig(sim, driven, pri, ws, a, b, c);
+                if (was) try { Lot h = sim.LotHome; sUdNatHome = "clouded-desim: gohome-check sim=" + sim.FullName + " lot=0x" + h.LotId.ToString("X16") + " paged=" + (CbIndex(h.LotId) < 0) + " instantiated=True gohome=" + sent + " via=natural"; } catch (Exception) { }
+                return sent;
             }
             public static bool GoHomeOrig(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c) { return false; } // receives Sim.MakeSimGoHome (7 args)
         }
