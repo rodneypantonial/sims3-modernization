@@ -631,6 +631,10 @@ Re-cloud page-out (docs/370 §75, `cloudedrecloud`, default off; moved from Atla
 writer `0x007D3EC0` / `0x007D3F70` / `0x007D4420`, table save `0x007D6710`, I/O set mode `0x00936DB0`, script save cycle
 begin `0x0094ED90` / end `0x0094F3D0`, lot object-layer save (vtable +0x28) `0x00C6F520`, package `0x004A8F70`. Same sites
 as the paged lots P1 row above; Atlas calls ours once it drops its copy.
+Destroy record (docs/384 §4.1 r2k, `[Clouded] DestroyRecord`, default 0, needs Born=1): a 5-byte jmp detour at the host destroy
+enqueue `0x00D745A0` (interface slot +0x10C, `0x0108B79C`; prologue `sub esp,8; push ebx; push ebp; push esi`, 6 bytes checked),
+reached only through that slot; the hook calls the game first and records the id afterwards. No other module of ours names it;
+no Apex row and a byte scan of the S3SS and Apex asi copies finds neither address.
 Imposter veto (docs/382 §8, `[Clouded] ImposterVeto`, default 0, needs Born=1): detours `LotRenderer_SetRequest 0x00AE6080`
 (prologue `53 8A 5C 24 0C`, 5 bytes; checked by `DetourCore`): drops bit 1 of a raise for a clouded lot not yet paged in.
 No S3SS, S3PP, Apex (`docs/data/apex-sites.csv`) or other ts3native module names `0x00AE6080` [verified, grep 2026-12-06];

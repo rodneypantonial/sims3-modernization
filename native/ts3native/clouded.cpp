@@ -68,8 +68,9 @@ typedef void* ClP;
 // CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7; 3 = TreeMerge on treedrop1207e,
 // docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207; 5 = PageInSlice + PageInSliced,
 // docs/384 §12.1 / §13; 6 = ImposterGate, docs/382 §8,
-// merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only)); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 6, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only); 7 = DestroyRec + DestroyRecId, docs/384 §4.1 r2k); the export
+// struct stays CL_VERSION
+static const int CL_VERSION = 1, CL_IC_VERSION = 7, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -114,6 +115,8 @@ static int __cdecl ClRegSource(void* fn) { g_clSource = fn; return 1; }
 static int __cdecl ClRegPolicy(void* fn) { g_clPolicy = fn; return 1; }
 
 static bool g_clLive;  // the slot holds ClThunk
+static volatile bool g_clDrWorld;  // docs/384 §4.1 r2k: a clouded world is open (ClOpen .. ClQuit); the destroy ring writes only then
+static void ClDrQuit();  // clouded-destroyrec.inl
 static int g_clVerbose;
 // docs/384 §7 M0 ([Clouded] PageInCost=1, default 0, diagnostics): timers of the last page-in, microseconds (ClIcPageInCost)
 // 0 open (page check + package open + stream context, I/O set, resource table), 1 lot vtable +0x24 call (0xC70320) total,
@@ -1518,6 +1521,7 @@ static int ClPlanFor(const wchar_t* src, ClU64 size, ClU64 time, ClU64* cs, ClU6
 }
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
+    g_clDrWorld = true;
     RkOpen();  // §57: index written once per world file, layer-load time
     // one line per world load: the thunk's refusal reasons (kClWhy: 1 world manager busy, 2 not a lot, 3 active lot, 4 script state,
     // 5 not a DBPF package, 6 not listed, 10 lot type, 11 not a .world file = a save load) and the source class of the last refusal 5
@@ -1590,6 +1594,7 @@ static int ClQuitImpl() {
     ClSlQuitReset();
     RkQuit();
     ClImpQuit();
+    ClDrQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
     const int n = g_clSetN;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0;
@@ -2114,6 +2119,8 @@ static void ClImpQuit() {
     g_clImpVetoes = g_clImpClears = g_clImpExempt = g_clImpLogged = 0, g_clImpLogAt = 0;
 }
 
+#include "clouded-destroyrec.inl"  // docs/384 §4.1 r2k [Clouded] DestroyRecord: the destroy ring and its icalls
+
 static bool g_clIcOk;
 static const struct { const char* name; const void* fn; } kClIcs[] = {  // file scope: the selftest checks the stub table covers it
         {"Ts3Fixes.CloudedNative::Version", (const void*)ClIcVersion}, {"Ts3Fixes.CloudedNative::Count", (const void*)ClIcCount},
@@ -2139,6 +2146,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PageInCost", (const void*)ClIcPageInCost},
         {"Ts3Fixes.CloudedNative::PageInSlice", (const void*)ClIcPageInSlice}, {"Ts3Fixes.CloudedNative::PageInSliced", (const void*)ClIcPageInSliced},  // docs/384 §12.1 / §13
         {"Ts3Fixes.CloudedNative::ImposterGate", (const void*)ClIcImposterGate},  // docs/382 §8 (ic version >= 6)
+        {"Ts3Fixes.CloudedNative::DestroyRec", (const void*)ClIcDestroyRec}, {"Ts3Fixes.CloudedNative::DestroyRecId", (const void*)ClIcDestroyRecId},  // docs/384 §4.1 r2k (ic version >= 7)
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -2177,6 +2185,7 @@ static bool ApplyClouded(const wchar_t* ini) {
         g_clBsOn = PatchCalls("clouded: born script state (KeepScriptState=1, queue call 0x9503F3 -> 0x94FCE0)", kClBsSites, 1) ? 1 : -1;
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"ImposterVeto", 0, ini) == 1)  // docs/382 §8: default 0
         g_clImpOn = (g_clRsetOrig = (ClRsetFn)InstallDetour("LotRenderer_SetRequest (clouded imposter veto)", CL_RSET, kClRset, sizeof(kClRset), (void*)ClRsetHook, &g_clRsetOrig)) != NULL;
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"DestroyRecord", 0, ini) == 1) ClDrApply();  // docs/384 §4.1 r2k: default 0
     if (g_clImpOn) Log("OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped for clouded lots not paged in; household, active, destination, edit modes exempt)");
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     Log("%s clouded: born version %d Born=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose, g_clKeepOn ? 1 : 0,

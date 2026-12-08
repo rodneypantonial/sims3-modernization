@@ -191,6 +191,38 @@ Order is earliest deadline first: household, then camera / active lot, then the 
   destroy path) [inferred, I-715-1]. The over-budget line now carries `absorb-ms=` and `live=`, so the next run splits absorb from
   Destroy cost, and the `recloud: sliced` summary gains `max-slice-ms=` (budgeted slices only: not a flush, not the end checks) and
   `max-absorb-ms=`. The r2j copies of the 4 r2 queues first forbade `max-slice-ms` at 15 ms or more; Rodney 12-08: LOG ONLY, the forbid and its regexCases are gone and the number is read with `node tools/harness/pagein-cost.ts <log folder>` (`sliced:` line, worst `max-slice-ms` / `max-absorb-ms`).
+- **r2k 2026-12-08 (`feature/native-destroy-record-1208`, built, NOT RUN): native destroy record, `[Clouded] DestroyRecord`
+  (default 0 in the shipped ini; the r2k queues set it 1; needs Born=1).** Answers I-715-1.
+  - **Where a script object dies** [verified capstone, Steam 1.67]: `IC_Simulator_DestroyObjectImpl 0x76D120` -> host slot +0xC
+    `0xD70B80` -> (world object: `ObjectService_DestroyById 0x939420`) -> interface vtable `0x108B690` slot +0x10C (`0x108B79C`) =
+    `0xD745A0`. That only queues the id on the pending-destroy list (iface +0xBFC = host +0xC04) when the id has a handle in iface
+    +0x1658 / +0x1678 (or marks a pending-add entry, +0xBDC byte +0x2D) and returns 1 then. `HasBeenDestroyed` = `GetProxy` =
+    `0x76CA60` -> `0xD74240`, which reads exactly those maps (+0x1660/+0x1680/+0xBE4 host-relative); `0xD803B0` (slot +0x12C,
+    called last) only touches the wake map +0xB80. So **an object reads as dead only after the next ScriptTick drain**
+    (V-631-10), never right after `Destroy()`. No E8/E9 call and no absolute reference to `0xD745A0` exists in `.text`; the other
+    +0x1658/+0x1660 users in `0xD70000-0xD90000` are finds (`0xD726F0`) or the object-list exclusion filter `0xD74C00` [verified].
+    Consequence for r2j: a death our step N caused drains between steps and step N+1's absorb booked it as the game's (masked),
+    and a game death drained after the last absorb read as the drop's (false FAIL).
+  - **Native** (`clouded-destroyrec.inl`): a 6-byte detour at `0xD745A0` (prologue `sub esp,8; push ebx; push ebp; push esi`,
+    no relative operand; no Apex / S3SS asi names the address, byte scan). After the game's call returns 1 it writes
+    {seq, id, ours} into a 4096-record ring (64 KB). Gated by clouding: no ring write unless Born is live and a clouded world is
+    open (`ClOpen` .. `ClQuit`). `ours` = the sim thread inside ts3fixes' drop window (icall op 2, a depth counter so a nested
+    flush cannot close it early). Icalls `DestroyRec(op, arg)` (0 head / -1 off, 1 record flags, 2 window, 3 capacity) and
+    `DestroyRecId(seq)`, ic version 7 (stubs -1 / 0). One line per world at quit: `clouded: destroy-ring world end records= ours=`.
+  - **Managed**: `RcRingStart` at the index takes the head (`Seq0`) and starts reading `kRingPreWindow` (256) records back, so a
+    game request made earlier in the same tick (drains after the index) is still explained. Each step `RcRingRead` reads the
+    records since the last one: outside object ids only (token map), first record per id decides, ours only from `Seq0`. No engine
+    call per object. The destroy loop of `RcSliceTick` runs inside the window. `RcSliceEnd` reads once more, then per outside
+    object dead now: `RecloudCore.OutByDrop(ours, baseline, ringLost, game)` = ours, or (not in the baseline and (ring lost/off,
+    or no game record)). A death with no record at all counts against the drop (conservative, logged `unexplained=`).
+    Ring lost (head - seq > capacity, or a record overwritten mid-read) = `overflow` +1 and the r2j full walk for the rest of
+    that drop. Ring off or ts3native ic version < 7 = r2j unchanged (same answers as before, selftest mutation-checked).
+  - **Logs** (light, one line per lot drop): `recloud: destroy-ring lot= overflow= records= max-step= max-absorb-us= ours= game=
+    unexplained=`; the `absorb-ms=` over-budget line and the `recloud: sliced` summary (`max-absorb-ms=`) stay. No timing queue:
+    the r2k copies of the 4 r2 queues measure it in normal play (r2j runs first as the baseline arm).
+  - **Not a gameplay change**; the household rules are untouched (the check refuses re-clouds, it never moves or destroys).
+    Expected difference vs r2j: an outside object our drop really destroyed is now caught even when it drained between steps
+    (new `FAIL outside destroyed`), and a game death after the last absorb no longer fails the drop. [inferred, I-716-1..3]
 
 ## 5. Household arrives early: edge wait
 

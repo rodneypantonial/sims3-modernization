@@ -23,6 +23,7 @@ static const ClStubIc kClStubs[] = {  // value -1 also answers ListRow's ~0u (no
     CL_STUB(MarkKey, -1),    CL_STUB(AdvKeyCount, 0),  CL_STUB(AdvKeyId, 0),    CL_STUB(AdvKeyChar, 0),   CL_STUB(ScriptPairs, -1),
     CL_STUB(ScriptPair, 0),  CL_STUB(PageInCost, 0),   CL_STUB(TreeMerge, 0) ,  CL_STUB(PageInSlice, -40), CL_STUB(PageInSliced, 0),
     CL_STUB(ImposterGate, -1),  // docs/382 §8 (ic version 6): -1 = [Clouded] ImposterVeto off
+    CL_STUB(DestroyRec, -1), CL_STUB(DestroyRecId, 0),  // docs/384 §4.1 r2k (ic version 7): -1 = [Clouded] DestroyRecord off
 };
 #undef CL_STUB
 static const void* ClStubFn(int v) {

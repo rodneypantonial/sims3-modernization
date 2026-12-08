@@ -60,6 +60,10 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInSliced(int what);   // docs/384 §13 (ic version >= 5): 0/1 in-flight lot lo/hi, 2 slices, 3 max slice us
         // docs/382 §8 (ic version >= 6; 3 on clouded-imposter-veto-1206 only): op 0 begin (lo 1 = live mode), 1 add a household destination lot, 2 end; -1 = [Clouded] ImposterVeto off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ImposterGate(int op, uint lo, uint hi);
+        // docs/384 §4.1 r2k (ic version >= 7): the destroy ring ([Clouded] DestroyRecord); op 0 next seq (-1 off), 1 record flags (1 ours,
+        // 0 game, -1 gone), 2 drop window open (1) / close (0), 3 capacity; DestroyRecId(seq) = the record's object id (0 gone)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DestroyRec(int op, int arg);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong DestroyRecId(int seq);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -105,6 +109,8 @@ namespace Ts3Fixes
         public static int PageInSlice(uint lo, uint hi, int budgetUs) { return Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40; }
         public static uint PageInSliced(int what) { return Fixes.CbLive() && CloudedNative.Version() >= 5 ? CloudedNative.PageInSliced(what) : 0; }
         public static int ImposterGate(int op, uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 6 ? CloudedNative.ImposterGate(op, lo, hi) : -1; }   // docs/382 §8: -1 = off or older ts3native
+        public static int DestroyRec(int op, int arg) { return Fixes.CbLive() && CloudedNative.Version() >= 7 ? CloudedNative.DestroyRec(op, arg) : -1; }   // docs/384 §4.1 r2k: -1 = off or older ts3native
+        public static ulong DestroyRecId(int seq) { return Fixes.CbLive() && CloudedNative.Version() >= 7 ? CloudedNative.DestroyRecId(seq) : 0; }
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).

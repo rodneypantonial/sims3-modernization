@@ -1110,6 +1110,7 @@ namespace Ts3Fixes
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
             sl.OutsideDead = RcDeadOutside();
             RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
+            RcRingStart(sl);   // docs/384 §4.1 r2k: the destroy ring from here (off: the full walk)
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
             // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)
@@ -1124,6 +1125,9 @@ namespace Ts3Fixes
             public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose;
             public Dictionary<string, string> Refs, State; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
             public List<GameObject> Live; public Dictionary<ulong, object> LiveFrom; public int LiveCount; public long AbsorbUs;   // docs/384 §4.1 absorb index
+            // docs/384 §4.1 r2k destroy ring: Seq = next record to read (-1 = full walk), Seq0 = the ring head at the index (an ours record
+            // counts only from there), Ours / Game = outside object ids with a record of that kind, RingLost = reads that found records gone
+            public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
             public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
         }
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
@@ -1144,22 +1148,53 @@ namespace Ts3Fixes
 
         // outside objects dead now join the baseline. The index holds exactly the token map's GameObjects not yet dead while the map
         // is the same instance with the same count (the map is only added to, by RcTokenFor during a write, and replaced or dropped
-        // whole); otherwise the full pass of before runs and the index is rebuilt. A dead object stays dead, so the index never re-adds
+        // whole); otherwise the full pass of before runs and the index is rebuilt. A dead object stays dead, so the index never re-adds.
+        // docs/384 §4.1 r2k: with the destroy ring on, a step reads only the records since the last one (no engine call per object);
+        // records gone (ring overrun) = the full walk for the rest of this drop
         static void RcSliceAbsorb(RcSlice s)
         {
             long t0 = CbNowUs();
-            if (s.Live == null || !ReferenceEquals(s.LiveFrom, sRcTokObject) || (sRcTokObject != null && sRcTokObject.Count != s.LiveCount))
+            bool mapSame = s.Live != null && ReferenceEquals(s.LiveFrom, sRcTokObject) && (sRcTokObject == null || sRcTokObject.Count == s.LiveCount);
+            if (s.Seq >= 0 && !RcRingRead(s)) { s.Seq = -1; s.RingLost++; }
+            if (!mapSame)
             {
                 foreach (object o in RcDeadOutside().Keys) s.OutsideDead[o] = true;
                 RcSliceIndex(s);
             }
-            else
+            else if (s.Seq < 0)
             {
                 List<GameObject> taken = new List<GameObject>();
                 RecloudCore.TakeDead(s.Live, sRcIsDead, taken);
                 foreach (GameObject g in taken) s.OutsideDead[g] = true;
             }
             s.AbsorbUs = CbNowUs() - t0;
+        }
+
+        // docs/384 §4.1 r2k: start reading the destroy ring (off or an older ts3native: Seq stays -1 and the drop keeps the full walk)
+        static void RcRingStart(RcSlice s)
+        {
+            s.Ours = new Dictionary<ulong, bool>(); s.Game = new Dictionary<ulong, bool>();
+            int head = CloudedIc.DestroyRec(0, 0);
+            if (head < 0) return;
+            s.RingOn = true; s.Seq0 = head; s.Seq = RecloudCore.RingStart(head);
+        }
+
+        // the records since the last read, for outside objects only: ours (inside the drop's window, from the index on) or the game's;
+        // the first record of an id decides. False = some records are gone
+        static bool RcRingRead(RcSlice s)
+        {
+            int head = CloudedIc.DestroyRec(0, 0);
+            if (!RecloudCore.RingIntact(s.Seq, head, CloudedIc.DestroyRec(3, 0))) return false;
+            int step = head - s.Seq; s.RingN += step; if (step > s.RingMaxStep) s.RingMaxStep = step;   // light cost log: records per step
+            for (; s.Seq < head; s.Seq++)
+            {
+                int f = CloudedIc.DestroyRec(1, s.Seq);
+                ulong id = CloudedIc.DestroyRecId(s.Seq);
+                if (f < 0 || id == 0) return false;
+                if (sRcTokObject == null || !sRcTokObject.ContainsKey(id) || s.Ours.ContainsKey(id) || s.Game.ContainsKey(id)) continue;
+                if (f == 1 && s.Seq >= s.Seq0) s.Ours[id] = true; else s.Game[id] = true;
+            }
+            return true;
         }
 
         // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
@@ -1170,6 +1205,9 @@ namespace Ts3Fixes
             // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
             RcSliceAbsorb(s);
             int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
+            if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
+            try
+            {
             while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
             {
                 int i = s.Next++;
@@ -1192,6 +1230,8 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { DiagLine("recloud: drop native-only " + no.ToString("X16") + " threw " + x.GetType().Name); }
             }
+            }
+            finally { if (s.RingOn) CloudedIc.DestroyRec(2, 0); }
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
             if (budgetUs != long.MaxValue) { if (us > s.MaxSliceUs) s.MaxSliceUs = us; if (s.AbsorbUs > s.MaxAbsorbUs) s.MaxAbsorbUs = s.AbsorbUs; }   // budgeted slices only (not a flush, not the end checks)
@@ -1230,11 +1270,22 @@ namespace Ts3Fixes
             List<RcKept> kept = s.Kept;
             bool same = s.Same;
             long e0 = CbNowUs();
+            if (s.Seq >= 0 && !RcRingRead(s)) { s.Seq = -1; s.RingLost++; }   // docs/384 §4.1 r2k: the last slice's records
             RcDropBorn(id, vector);   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
             int left = CloudedIc.LotCount(lo, hi);
             CiStaticAfterDrop(s.Lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
             List<string> outNames = new List<string>();   // which outside objects the drop took (class), for the FAIL line
-            foreach (object o in RcDeadOutside().Keys) if (!s.OutsideDead.ContainsKey(o)) outNames.Add(o.GetType().Name);
+            int unexplained = 0;   // docs/384 §4.1 r2k: dead, not in the baseline, no record at all (counted against the drop)
+            if (sRcTokObject != null)
+                foreach (KeyValuePair<ulong, object> kv in sRcTokObject)
+                {
+                    GameObject g = kv.Value as GameObject;
+                    if (g == null || !g.HasBeenDestroyed) continue;
+                    bool ours = s.Ours != null && s.Ours.ContainsKey(kv.Key), baseline = s.OutsideDead.ContainsKey(kv.Value);
+                    if (!RecloudCore.OutByDrop(ours, baseline, s.Seq < 0, s.Game != null && s.Game.ContainsKey(kv.Key))) continue;
+                    outNames.Add(g.GetType().Name);
+                    if (!ours && !baseline && s.Seq >= 0) unexplained++;
+                }
             int outByDrop = outNames.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
@@ -1244,6 +1295,7 @@ namespace Ts3Fixes
             if (!same) c[kRcWritten]++;
             long endUs = CbNowUs() - e0;   // the end checks are one more step of their own
             s.Ticks++; s.BusyUs += endUs; if (endUs > s.MaxTickUs) s.MaxTickUs = endUs;
+            if (s.RingOn) DiagLine("recloud: destroy-ring lot=0x" + id.ToString("X16") + " overflow=" + s.RingLost + " records=" + s.RingN + " max-step=" + s.RingMaxStep + " max-absorb-us=" + s.MaxAbsorbUs + " ours=" + s.Ours.Count + " game=" + s.Game.Count + " unexplained=" + unexplained);
             DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.MaxSliceUs / 1000.0, s.MaxAbsorbUs / 1000.0, s.Cancel));
             string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + s.Before.Count + " census=0x" + s.Census.ToString("X8") + " same=" + (same ? 1 : 0)
                 + " kept=" + kept.Count + " (detached " + s.Detached + ", layout " + s.KeptLayout.Count + ") destroyed=" + s.Destroyed + " native-only=" + s.NativeDropped + " orphan-fx=" + s.OrphanFx.Count + " gone=" + s.Gone + " left=" + left + " tokens " + s.Seeded;

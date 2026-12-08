@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.315-c1207r2e"  // clouded-1207r2e: r2d + create-fail lines (live, report), sliced begin/done/create-fail lines uncapped; clouded-1207r2d: r2 + SlicedPageIn with [MonoThread] Mode>=1 (worker GC pushes); clouded-1207r2 merge set: c1207r1 + sliced page-in P1/P3 + pause-load + P2 GC fix (0.36.315-gc1207) + preload ring + [Clouded] ImposterVeto
+#define TS3NATIVE_VERSION "0.36.316-c1207r2k"  // clouded-1207r2k: r2e + [Clouded] DestroyRecord (docs/384 §4.1 r2k, default 0); clouded-1207r2e: r2d + create-fail lines (live, report), sliced begin/done/create-fail lines uncapped; clouded-1207r2d: r2 + SlicedPageIn with [MonoThread] Mode>=1 (worker GC pushes); clouded-1207r2 merge set: c1207r1 + sliced page-in P1/P3 + pause-load + P2 GC fix (0.36.315-gc1207) + preload ring + [Clouded] ImposterVeto
 // was "0.36.314-c1207r1"  // clouded-1207r1 merge set: c1207m + bornscript-save-drain + recloud-fx-restore + bp-tree-merge-keep (TreeDropDiag v4, TreeCountLog) + bp-tree-dedupe-test + lanes L1/L3/L4 + gc11 + fardesim-swap (on the Dalexlol far stack import, switches off) + orchestrator tools
 // was "0.36.315-gc1207"  // docs/384 §14.2 P2 sliced page-in GC root hook + Model hide (on §13 P2 0.36.314-sp1207) + §113 CloudedNative stubs
 // was "0.36.314-dx1207"  // import/dalexlol-1207: Dalexlol PR #977 far stack (FX-1, FS-5..16, FO-4..15, DT-1/2, ME-7; native v925 farsidecar) on merge/clouded-1207 47e887574

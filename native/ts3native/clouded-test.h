@@ -384,6 +384,33 @@ static void TestClouded() {
         assert(ClImpWhy(iW, iR, 1, 1, now) == 2 && g_clImpExN == 0 && g_clImpVetoes == 0 && g_clImpPass == 0 && !(g_clImpSeq & 1));
         g_clImpOn = false, g_clSetN = setN, g_clSet[0] = set0;
     }
+    {  // docs/384 §4.1 r2k destroy ring: off answers -1, the hook records only a real enqueue, tags ours inside the window on
+       // the opening thread, nested windows, overwritten records read as gone
+        assert(ClDrOpImpl(0, 0) == -1 && ClIcDestroyRecId(0) == 0);
+        g_clDrOn = true;
+        const bool live0 = g_clLive;
+        g_clLive = true, g_clDrWorld = false;
+        const LONG h0 = g_clDrHead;
+        unsigned __int64 drId;
+        struct Fake { static u8 __fastcall Enq(void*, void*, DWORD lo, DWORD) { return lo != 0; } };
+        g_clDrOrig = Fake::Enq;
+        assert(ClDrHook(NULL, NULL, 7, 1) == 1 && ClDrOpImpl(0, 0) == (int)h0);  // no clouded world open: the game's call, no record
+        g_clDrWorld = true;
+        assert(ClDrHook(NULL, NULL, 0, 5) == 0 && ClDrOpImpl(0, 0) == (int)h0);  // nothing enqueued: no record
+        assert(ClDrHook(NULL, NULL, 7, 1) == 1 && ClDrOpImpl(1, h0) == 0 && ClDrGet(h0, &drId) == 0 && drId == 0x100000007ull);
+        assert(ClDrOpImpl(2, 1) == 1 && ClDrOpImpl(2, 1) == 2 && ClDrOpImpl(2, 0) == 1);  // nested: still open
+        ClDrHook(NULL, NULL, 8, 0);
+        assert(ClDrOpImpl(1, h0 + 1) == 1 && ClIcDestroyRecId(h0 + 1) == 8);
+        assert(ClDrOpImpl(2, 0) == 0 && ClDrOpImpl(2, 0) == 0);  // closed; an extra close stays at 0
+        ClDrHook(NULL, NULL, 9, 0);
+        assert(ClDrOpImpl(1, h0 + 2) == 0 && ClDrOpImpl(1, h0 + 3) == -1 && ClDrOpImpl(1, -1) == -1);  // not written yet
+        for (int i = 0; i < CL_DR_CAP; i++) ClDrHook(NULL, NULL, 10 + i, 0);
+        assert(ClDrOpImpl(1, h0) == -1 && ClDrGet(h0 + 2, &drId) == -1 && drId == 0);  // overwritten: gone
+        assert(ClDrOpImpl(1, h0 + 3) == 0 && ClIcDestroyRecId(h0 + 3) == 10 && ClDrOpImpl(3, 0) == CL_DR_CAP);
+        ClDrQuit();
+        assert(!g_clDrWorld && g_clDrOurs == 0 && g_clDrOursN == 0);
+        g_clDrOn = false, g_clDrOrig = NULL, g_clLive = live0;
+    }
     printf("clouded: PASS\n");
 #endif
 }

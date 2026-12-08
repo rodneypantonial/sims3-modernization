@@ -466,6 +466,19 @@ namespace Ts3Fixes
             }
             return n;
         }
+        // docs/384 §4.1 r2k (native [Clouded] DestroyRecord): the ring records each script destroy request, tagged ours inside the
+        // drop's window. A request turns HasBeenDestroyed true only at the next ScriptTick drain, so a record precedes the death.
+        // The first read reaches kRingPreWindow records back for game requests made earlier that tick (they drain after the index).
+        public const int kRingPreWindow = 256;
+        // the records [from, head) are still in a ring of capacity cap (else some are gone: full walk for the rest of the drop)
+        public static bool RingIntact(int from, int head, int cap) { return from >= 0 && head >= from && head - from <= cap; }
+        // where the first read starts: kRingPreWindow back from the index's seq, never before 0
+        public static int RingStart(int seq0) { return seq0 > kRingPreWindow ? seq0 - kRingPreWindow : 0; }
+        // the end check per outside object dead now: the drop took it when its destroy was requested inside the drop's window (ours),
+        // or, when it is not in the baseline, when nothing explains it: the ring was lost or off (the full walk's own rule), or no
+        // game record names it (a death without a record is counted against the drop: conservative)
+        public static bool OutByDrop(bool ours, bool baseline, bool ringLost, bool game) { return ours || (!baseline && (ringLost || !game)); }
+
         // docs/370 §114: a lot whose sliced drop was flushed pages in no sooner than kFlushSettleUs later. In the flush's own call native
         // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
         public const long kFlushSettleUs = 1000000;
