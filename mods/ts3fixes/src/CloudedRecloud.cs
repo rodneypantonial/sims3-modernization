@@ -1824,7 +1824,7 @@ namespace Ts3Fixes
                     if (SpiOn()) { SpiWantLot(id, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "recloud-in"); ok++; continue; }
                     if (CbPageIn(id, "recloud-in")) ok++;
                 }
-                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending();
+                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending() + " deferred " + CbAfterFlushCount(ids);
                 DiagLine(r);
                 return r;
             }

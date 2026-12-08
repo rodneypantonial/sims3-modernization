@@ -156,6 +156,9 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();   // lot -> retry time (us)
         static readonly Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();
         static readonly Dictionary<ulong, int[]> sCbSettle = new Dictionary<ulong, int[]>();   // lot -> {uncounted settle tries, first lag kind} (docs/370 §58)
+        // docs/370 §114 + bp-treededupe-b r1f: a one-shot page-in ask (apartment door, recloud-in) refused only by the flush settle window was
+        // dropped (lot out 78 s until npc move-in asked again); it is kept here and retried once the window is over. lot -> first why
+        static readonly Dictionary<ulong, string> sCbAfterFlush = new Dictionary<ulong, string>();
         static readonly List<KeyValuePair<ulong, int>> sCbMust = new List<KeyValuePair<ulong, int>>();   // lot, must-load reason
         static long sCbNow, sCbNextScan;
         static string sCbMarkedWorld;   // the world this session's mark ran for (harness markworld / markforce)
@@ -321,7 +324,7 @@ namespace Ts3Fixes
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             SpiReset();   // docs/384
             if (!CbLive()) return;
-            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
             // c1205c13: 20 of 28). Their checks, kept / arch lists and data-object notes stay (CbWorldQuit drops the last world's);
             // EA's world start still runs on those lots, so their check skips our replay of it. sCbPageIn holds this load's checks only.
@@ -1029,7 +1032,12 @@ namespace Ts3Fixes
             SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
             int spiRc; double spiMs;
             bool spi = SpiTakeDone(id, out spiRc, out spiMs);   // its native part ran in slices: the rc, no second call
-            if (!spi && !RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id))) return false;
+            if (!spi && !RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id)))
+            {
+                if (!sCbAfterFlush.ContainsKey(id)) { sCbAfterFlush[id] = why; DiagLine("cloudedborn: pagein-after-flush lot=0x" + id.ToString("X16") + " why=" + why + " deferred"); }
+                return false;
+            }
+            sCbAfterFlush.Remove(id);
             if (CbCount() <= 0 || CbIndex(id) < 0) return true;
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
@@ -1555,6 +1563,7 @@ namespace Ts3Fixes
             HbSplitCheck();   // docs/370 §44: once per session, a unit split at load pages in
             long now = CbNowUs();
             if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScan(); }
+            if (CbAfterFlushStep()) return;   // one per frame, before the must-loads
             while (sCbMust.Count > 0)
             {
                 ulong id = sCbMust[0].Key; int r = sCbMust[0].Value; sCbMust.RemoveAt(0);
@@ -1593,6 +1602,23 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             CbPageIn(best, "fill");
             sCbBank -= (CbNowUs() - t0) / 1000.0;
+        }
+
+        // how many of these lots wait in sCbAfterFlush (harness recloud-in answer)
+        static int CbAfterFlushCount(List<ulong> ids) { int n = 0; foreach (ulong id in ids) if (sCbAfterFlush.ContainsKey(id)) n++; return n; }
+
+        // a deferred one-shot page-in (sCbAfterFlush) whose flush settle window is over pages in now. True = one was tried this frame.
+        static bool CbAfterFlushStep()
+        {
+            foreach (KeyValuePair<ulong, string> e in new List<KeyValuePair<ulong, string>>(sCbAfterFlush))
+            {
+                if (CbIndex(e.Key) < 0) { sCbAfterFlush.Remove(e.Key); continue; }   // paged in by another path meanwhile
+                if (RcSinceFlushUs(e.Key) < RecloudCore.kFlushSettleUs || CbBackedOff(e.Key)) continue;
+                sCbAfterFlush.Remove(e.Key);
+                CbPageIn(e.Key, e.Value + " (after flush)");
+                return true;
+            }
+            return false;
         }
 
         // real-time loop (Sleep(0): once a frame, also while paused); ends with the world
