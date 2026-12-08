@@ -1156,6 +1156,9 @@ namespace Ts3Fixes
             if (f == 1)
                 CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " objects=-1 vanilla=" + k.N
                     + " worth=0 vanilla-worth=" + k.W + " census=none");
+            // born-save b2 1208: later refusals were silent (a reloaded row is already foreign: no native line either), so a lot
+            // retried after a reload read as never retried. One line per counted retry; the backoff doubles to 5 min, so it stays light.
+            else CbDiag("cloudedborn: pagein-retry-refused lot=0x" + id.ToString("X16") + " why=" + why + " rc=" + rc + " tries=" + f + " next-s=" + ((sCbBackoff[id] - CbNowUs()) / 1000000));
             return false;
         }
 
@@ -1241,6 +1244,11 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept);
         }
 
+        // born-save b2 1208: the manifest is named by native's clock, set only by CbStep frames with born lots left (and CslStage
+        // with cloudedsaveload). A save whose clock moved past the last such frame wrote a manifest the reload reads as "nearest
+        // earlier" (a lot filled at load then not taken: never paged in) or, with a newer one on disk, not at all. Set it at the write.
+        static void CbSaveClock() { try { if (CbLive()) CbClock(); } catch (Exception) { } }
+
         static bool sCbSaveHooked;   // both EA save calls hooked (cloudedsaveload arms only then: its save step rides here)
         public class CbSaveHook
         {
@@ -1251,12 +1259,13 @@ namespace Ts3Fixes
                 List<ulong> sc = ScPageInAll();   // docs/370 §67 save-complete (off: empty, no-op)
                 CbSaveFlush(bIsTravelling);
                 double ms = (CbNowUs() - t0) / 1000.0;
+                CbSaveClock();
                 uint r = SaveGameOrig(info, bIsTravelling);
                 ScAfterSave(sc, bIsTravelling, r, ms);
                 return r;
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            public static uint SaveTravelHook() { CslSaveStep("travel save"); long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+            public static uint SaveTravelHook() { CslSaveStep("travel save"); long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
 

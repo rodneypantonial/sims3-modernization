@@ -1355,6 +1355,10 @@ static bool g_clInLoad;  // EndLoadObjects pre-hook (list mismatch): page in whi
 static ClU64 g_clPreId;
 static DWORD g_clPreN;
 static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (before > 0 && (DWORD)before == allowed); }
+// born-save b2 1208: ts3fixes' Mark 5 hint counts every object it leaves on the lot, kept objects (§56) included (CbSpawnHint,
+// CbClearEnsure: native LotCount minus placeholders), while the check above compares the count beside the kept ones: the hint
+// loses the kept count. Fewer hinted than kept: no hint (fail closed, -7 unless the lot holds only its kept objects).
+static DWORD ClHintBeside(DWORD pre, int kept) { return kept <= 0 ? pre : pre > (DWORD)kept ? pre - (DWORD)kept : 0; }
 // -7 diag: the first refusal per lot per world (a lot flagged foreign by the manifest never logs its ClDoneImpl line). Bounded:
 // CL_B7_MAX distinct lots a world, the rest silent
 static const int CL_B7_MAX = 64;
@@ -1527,7 +1531,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
     const int kept = keeps ? (int)g_clSet[k].count - ClCloudCount(id) : 0;  // §56: the kept objects on the lot since world load
     const int before = ClLotObjects(lot);
-    if (before < kept || !ClBeforeOk(before - kept, pre)) {  // objects of another source on the lot: stays born, flagged foreign
+    if (before < kept || !ClBeforeOk(before - kept, ClHintBeside(pre, kept))) {  // objects of another source on the lot: stays born, flagged foreign
         if (ClB7First(id)) Log("clouded: born before-objects lot=0x%016I64X before=%d kept=%d hint=%lu foreign=%d: -7", id, before, kept, pre, (g_clSet[k].flags & CL_FOREIGN) ? 1 : 0);
         return -7;
     }

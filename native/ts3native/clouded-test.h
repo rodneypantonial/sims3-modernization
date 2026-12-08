@@ -294,6 +294,9 @@ static void TestClouded() {
     }
     // objects already on a born lot: none, or exactly the announced terrain ponds (Mark 5); anything else stays -7
     assert(ClBeforeOk(0, 0) && ClBeforeOk(0, 2) && ClBeforeOk(2, 2) && !ClBeforeOk(1, 0) && !ClBeforeOk(1, 2) && !ClBeforeOk(3, 2) && !ClBeforeOk(-1, 0));
+    // a kept lot (2 kept) with 1 script spawn: the hint is 3 (all left beside the layer), the check compares 1 beside the kept 2
+    assert(ClHintBeside(2, 0) == 2 && ClHintBeside(3, 2) == 1 && ClHintBeside(2, 2) == 0 && ClHintBeside(1, 2) == 0 && ClHintBeside(0, 2) == 0);
+    assert(ClBeforeOk(3 - 2, ClHintBeside(3, 2)) && !ClBeforeOk(4 - 2, ClHintBeside(3, 2)) && ClBeforeOk(2 - 2, ClHintBeside(0, 2)));
     assert(ClMarkImpl(5, 0x77, 2, 0, 0, 0) == 0 && g_clPreId == 0x77 && g_clPreN == 2);
     {  // -7 diag: once per lot, bounded
         const int n0 = g_clB7N;

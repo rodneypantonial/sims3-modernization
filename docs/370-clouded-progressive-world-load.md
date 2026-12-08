@@ -6481,3 +6481,16 @@ src=native .. side=+]` at the lot centre, all `why=venue arrival passes=5 census
 H8 `Sim.InternalOnSetLotCurrent` is the arrival guard for every clouded lot state, independent of `kCloudedVenues` (MP-1
 `cloudedarrive`, `CloudedArrive.cs`); H1/H2 page a household actor's destination in with the lever off (MP-2). Details, counters
 [6078-6084] and the smoke queue `clouded-arrive-1208`: docs/391 §8.
+
+## 153. A born lot still born after a save + reload (2026-12-08, clouded-cost-1208j, static, not run)
+
+Claim checked: "a born lot that is still born after a reload is never retried". Not so in code (docs/51 V-726-1): the manifest
+row is taken foreign, every retry state starts empty at the world load, the fill and must-loads pick it, the first try refuses
+(exact rule), the counted retry uses the §22 rule. Those retries were silent (I-726-2). Changes in clouded-cost-1208j:
+- EA laptop fold 855d18494: the save-complete page-in takes the §22 retry rule at once (`CbClearEnsure(..., last)`), so the
+  rerun3 lot (WeatherStone + 2 native-only objects) pages in before the save; household and unknown-scope lots still -7 first.
+- `cloudedborn: pagein-retry-refused lot= why= rc= tries= next-s=`: one line per counted retry (backoff doubles to 5 min).
+- `ClHintBeside` (native 0.36.321-cc1208j): a Mark 5 hint counts the kept objects (§56) too; native now subtracts them before
+  comparing (V-726-3; only with `kCloudedKeepObjects`, off in this RC).
+- `CbSaveClock`: native's clock is set right before EA writes the save, so the manifest name equals the save clock (I-726-4).
+No new switch; household / selected / unknown-scope rules unchanged; nothing new in the save.
