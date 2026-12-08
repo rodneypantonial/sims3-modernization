@@ -242,6 +242,7 @@ namespace Ts3Fixes
             double ms = (CbNowUs() - t0) / 1000.0;
             f.Ticks++; f.NativeMs += ms; if (ms > f.MaxTickMs) f.MaxTickMs = ms;
             if (rc > 0) return false;
+            if (armed && sRsSeen != id && sRsLot != id) RsWhole(id, "not-reached");   // diagnostics: its ReadObjects never ran while armed
             RsFinish("native-end");   // the drain finished it already; a fault (-99) left it: EA's one-call order read it all before the creates
             SpiFinishFlight(rc, why);
             return true;

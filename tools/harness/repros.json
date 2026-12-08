@@ -215913,6 +215913,18 @@
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "costflush"
+          ]
+        },
+        "note": "forces the 60 s clouded cost summaries (fill / preload floor-* counts) into ts3native.log: the fill ends well inside one window (readslice smoke 12-08: no cost fill line)",
+        "mustMatch": "cloudedborn: costflush left "
       }
     ]
   },

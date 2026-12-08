@@ -22,6 +22,8 @@ namespace Ts3Fixes
         static MethodInfo sRsLoad;
         static object sRsPre, sRsCreate;
         static bool sRsTried, sRsHooked;
+        static string sRsTuned;           // the tuned line again for ts3native.log (AppliedLog never reaches it), emitted at world load
+        static ulong sRsSeen;             // the armed lot whose ReadObjects ran (RsTake reached), for the read-whole line
 
         static ulong sRsArm;              // the lot whose begin may defer (set around a native slice of a preload lot)
         static PersistReader sRsReader;   // pending read
@@ -44,17 +46,20 @@ namespace Ts3Fixes
                 sRsLoad = mode == null ? null : pr.GetMethod("LoadObject", kRsInst, null, new Type[] { typeof(int), mode }, null);
                 if (mode != null) { sRsPre = Enum.Parse(mode, "Precreate"); sRsCreate = Enum.Parse(mode, "Create"); }
                 if (sRsReaderF == null || sRsCountF == null || sRsGroupF == null || sRsTasksF == null || sRsBaseF == null || sRsLoad == null)
-                { TunedLog("cloudedborn", false, "readslice (EA reader members not found)"); return; }
+                { TunedLog("cloudedborn", false, "readslice (EA reader members not found)"); sRsTuned = "tuned: cloudedborn on: readslice (EA reader members not found) MISSING"; return; }
                 bool a = Patch(typeof(PersistReader), "ReadObjects", Type.EmptyTypes, typeof(RsReaderHook), "ReadObjectsHook", "ReadObjectsOrig");
                 bool b = Patch(typeof(ScriptCore.LoadSaveManager), "BindLoadedObject", null, typeof(RsLsmHook), "BindHook", "BindOrig");
                 bool c = Patch(typeof(ScriptCore.LoadSaveManager), "EndLoadObjects", null, typeof(RsLsmHook), "EndHook", "EndOrig");
                 sRsHooked = a && b && c;   // a lone ReadObjects swap never defers (sRsHooked false), its nets pass through
                 TunedLog("cloudedborn", sRsHooked, "readslice PersistReader.ReadObjects + LoadSaveManager.BindLoadedObject/EndLoadObjects");
+                sRsTuned = "tuned: cloudedborn on: readslice PersistReader.ReadObjects + LoadSaveManager.BindLoadedObject/EndLoadObjects" + (sRsHooked ? " patched" : " MISSING (read=" + a + " bind=" + b + " end=" + c + ")");
             }
-            catch (Exception x) { AppliedLog().Add("readslice: " + x.GetType().Name + ", read stays whole"); }
+            catch (Exception x) { AppliedLog().Add("readslice: " + x.GetType().Name + ", read stays whole"); sRsTuned = "readslice: threw " + x.GetType().Name + ", read stays whole"; }
         }
 
         static bool RsPending() { return sRsReader != null; }
+        // diagnostics only: an armed lot whose stream read stayed whole, and why (not-reached = its ReadObjects never ran while armed)
+        static void RsWhole(ulong lot, string why) { DiagLine("sliced-pagein: read-whole lot=0x" + lot.ToString("X16") + " why=" + why); }
 
         // ReadObjects hook: true = deferred (EA's body skipped). Only the armed lot's BeginLoadObjects reader, none pending.
         static bool RsTake(PersistReader r)
@@ -62,19 +67,20 @@ namespace Ts3Fixes
             ulong lot = sRsArm;
             if (lot == 0 || !sRsHooked || sRsReader != null || sRsBusy) return false;
             sRsArm = 0;   // one begin per arm
+            sRsSeen = lot;
             try
             {
-                if (!ReferenceEquals(sRsGroupF.GetValue(null), r)) return false;
+                if (!ReferenceEquals(sRsGroupF.GetValue(null), r)) { RsWhole(lot, "not-group-reader"); return false; }
                 FastStreamReader orig = (FastStreamReader)sRsReaderF.GetValue(r);
                 int pos = orig.Position;
                 byte[] bytes = orig.ToArray();
                 object ob = sRsBaseF.GetValue(orig);
                 PropertyInfo lp = ob == null ? null : ob.GetType().GetProperty("Length");
                 int len = lp == null ? -1 : (int)lp.GetValue(ob, null);
-                if (bytes == null || bytes.Length != len || pos < 0 || pos > len) return false;   // copy not provably the whole stream: whole read
+                if (bytes == null || bytes.Length != len || pos < 0 || pos > len) { RsWhole(lot, "copy bytes=" + (bytes == null ? -1 : bytes.Length) + " len=" + len + " pos=" + pos); return false; }   // copy not provably the whole stream: whole read
                 FastStreamReader copy = new FastStreamReader(bytes);
                 copy.Seek(pos, System.IO.SeekOrigin.Begin);
-                if (copy.Position != pos) { copy.Dispose(); return false; }
+                if (copy.Position != pos) { copy.Dispose(); RsWhole(lot, "seek"); return false; }
                 sRsReaderF.SetValue(r, copy);
                 sRsReader = r; sRsCopy = copy; sRsCur = new CloudedSlicedCore.ReadCursor((int)sRsCountF.GetValue(r));
                 sRsLot = lot; sRsSlices = 0; sRsMaxUs = 0;
