@@ -1355,6 +1355,18 @@ static bool g_clInLoad;  // EndLoadObjects pre-hook (list mismatch): page in whi
 static ClU64 g_clPreId;
 static DWORD g_clPreN;
 static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (before > 0 && (DWORD)before == allowed); }
+// -7 diag: the first refusal per lot per world (a lot flagged foreign by the manifest never logs its ClDoneImpl line). Bounded:
+// CL_B7_MAX distinct lots a world, the rest silent
+static const int CL_B7_MAX = 64;
+static ClU64 g_clB7[CL_B7_MAX];
+static int g_clB7N;
+static bool ClB7First(ClU64 id) {
+    for (int i = 0; i < g_clB7N; i++)
+        if (g_clB7[i] == id) return false;
+    if (g_clB7N >= CL_B7_MAX) return false;
+    g_clB7[g_clB7N++] = id;
+    return true;
+}
 // docs/384 §13: split into pre / the vtable call / post / teardown over one state (sync: a local; sliced: g_clSlL) so the sliced
 // page-in runs the same steps in the same order with the call on a fiber. Pre: stream context, I/O set, resource table, the
 // script context vtable copy (PageInCost timers; always for a sliced load: its begin / drain proxies), lot+0xD0 entered, gates set.
@@ -1515,7 +1527,10 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
     const int kept = keeps ? (int)g_clSet[k].count - ClCloudCount(id) : 0;  // §56: the kept objects on the lot since world load
     const int before = ClLotObjects(lot);
-    if (before < kept || !ClBeforeOk(before - kept, pre)) return -7;  // objects of another source on the lot: stays born, flagged foreign
+    if (before < kept || !ClBeforeOk(before - kept, pre)) {  // objects of another source on the lot: stays born, flagged foreign
+        if (ClB7First(id)) Log("clouded: born before-objects lot=0x%016I64X before=%d kept=%d hint=%lu foreign=%d: -7", id, before, kept, pre, (g_clSet[k].flags & CL_FOREIGN) ? 1 : 0);
+        return -7;
+    }
     const DWORD pkg = ClOpen(paged ? page : from);
     if (pkg && paged) InterlockedIncrement(&g_clPagesR);
     if (!pkg) return -6;
@@ -1990,6 +2005,7 @@ static int ClQuitImpl() {
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
     ClLmDrop();
+    g_clB7N = 0;
     g_clDefN = 0, g_clDefSrc[0] = 0, g_clDefFor[0] = 0, g_clStageN = -1, g_clBoundN = 0, g_clInLoad = false;
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
