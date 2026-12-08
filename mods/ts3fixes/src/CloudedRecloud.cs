@@ -1062,6 +1062,7 @@ namespace Ts3Fixes
             uint lo = Lo(id), hi = Hi(id);
             List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
             Dictionary<string, string> rsState = RsStateOut(vector);   // docs/376 §11.11 GC-7 (off: null)
+            FpLot fpOut = FpRcTake(lot, id);   // docs/370 §145.7 (kCloudedBornIdentity; null when off): the page-out side of the identity diff
             RcStage("begin");
             CloudedIc.Imposter(lo, hi, 0);
             int rc = CloudedIc.OutBegin(lo, hi);
@@ -1089,6 +1090,7 @@ namespace Ts3Fixes
             if (hullWhy != null) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL " + hullWhy); return "recloud: FAIL " + hullWhy; }
             HpCancelWishes(wishes, id);   // the row is written: the lot goes out, its wishes drop through EA's CancelDream
             CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
+            FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
             CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedIc.PagedState(lo, hi);
@@ -1309,8 +1311,10 @@ namespace Ts3Fixes
             if (why == null) try { why = RcReattach(r, out keptOk); } catch (Exception x) { why = "reattach threw " + x.GetType().Name; }
             // first line of the page-in, before any FAIL line (spawngate-repro-sv-1207: it came after the grew FAIL and was missed)
             DiagLine("recloud in-why lot=0x" + k.Id.ToString("X16") + " why=" + k.Why);
-            try { RcRestoreFx(k.Id, r.Census); } catch (Exception x) { DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
+            List<string> offList = new List<string>();
+            try { offList = RcRestoreFx(k.Id, r.Census); } catch (Exception x) { DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
             List<string> nowRaw = RcCensus(k.Id, null), was, now;
+            if (offList.Count > 0) { nowRaw.AddRange(offList); nowRaw.Sort(string.CompareOrdinal); }   // §121.2: live owner effects off the native list
             List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
             bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(was, now);   // a failed replay step fails the census too
@@ -1342,10 +1346,16 @@ namespace Ts3Fixes
             if (grown.Count > 0) l += " grew=" + grown.Count;
             if (!complete) l += " walk-incomplete";
             if (restated.Count > 0) l += " restated-fx=" + string.Join(",", restated.ToArray());
+            if (offList.Count > 0) l += " fx-offlist=" + offList.Count;
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
-            if (!equal) RcDiffRows(k.Id, was, now);   // docs/370 §114: the differing lines as clouded-objdiff.ts rows
+            // docs/370 §145.7: the identity diff of page-out against page-in names every differing object (both sources); without an
+            // identity basis (switch off, over the bound) the census lines as clouded-objdiff.ts rows (§114)
+            string idl = null;
+            try { idl = FpRcIn(lot, k.Id, !equal || grown.Count > 0); } catch (Exception x) { DiagLine("cloudedborn: objdiff lot=0x" + k.Id.ToString("X16") + " via=recloud identity threw " + x.GetType().Name); }
+            if (!string.IsNullOrEmpty(idl)) CbDiag(idl);
+            else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
@@ -1379,13 +1389,19 @@ namespace Ts3Fixes
         // (FNV-1 = the line's instance) runs EA's own PersistPostLoad: name, slot, position and started state as EA's writer saved
         // them at the page-out (PersistPreSave). A stray native handle it held is dropped first by EA's own effect pair. Anything
         // else (another effect, owner, count, a disposed handle) is left alone and still differs. Re-cloud lots only (never household).
+        // §121.2 (r2f p2gc-recloud): all 15 were live, slotted to their owner and held in its own field, but not in the lot's native
+        // object list (the page load makes them through EA's VisualEffect load path, outside the lot's object list). The player sees
+        // the effect; the owner disposes it with itself (later out cycles: native-only=17 gone=17 left=0). So a lost page-out line
+        // whose owner holds that effect live and slotted to it counts as present (returned, joined to the page-in census), never
+        // re-made. Only lines the page-out counted: an off-list effect never adds a line the page-out did not have.
         static Dictionary<Type, List<FieldInfo>> sRcFxFields = new Dictionary<Type, List<FieldInfo>>();
         static FieldInfo sRcFxDisposed;
-        static void RcRestoreFx(ulong lotId, List<string> census)
+        static List<string> RcRestoreFx(ulong lotId, List<string> census)
         {
             List<ulong> onLot = new List<ulong>();
+            List<string> present = new List<string>();
             Dictionary<string, int> lost = RecloudCore.LostFx(census, RcCensus(lotId, onLot));
-            if (lost.Count == 0) return;
+            if (lost.Count == 0) return present;
             if (sRcFxDisposed == null) sRcFxDisposed = typeof(ScriptCore.VisualEffect).GetField("mDisposed", BindingFlags.Instance | BindingFlags.NonPublic);
             int want = 0, done = 0, failed = 0;
             foreach (int n in lost.Values) want += n;
@@ -1395,6 +1411,7 @@ namespace Ts3Fixes
             {
                 // §121 r2c/r2d: lost=15 restored=0 failed=0 = every candidate skipped; one fx-why line per owner names the skip
                 StringBuilder why = new StringBuilder("recloud fx-why lot=0x" + lotId.ToString("X16") + " owner=0x" + o.ToString("X16"));
+                bool odd = false;
                 GameObject g = RcObj(o);
                 if (g == null || g.HasBeenDestroyed) { DiagLine(why.Append(g == null ? " owner=none" : " owner=destroyed").ToString()); continue; }
                 why.Append(" class=" + g.GetType().Name + " fields=[");
@@ -1403,14 +1420,21 @@ namespace Ts3Fixes
                 foreach (Sims3.SimIFace.VisualEffect v in fx)
                 {
                     ScriptCore.VisualEffect e = v as ScriptCore.VisualEffect;
-                    if (e == null) { why.Append(v.GetType().Name + ":not-scriptcore "); continue; }
+                    if (e == null) { odd = true; why.Append(v.GetType().Name + ":not-scriptcore "); continue; }
                     string name = e.EffectName;
                     why.Append((name ?? "<null>") + "/" + (name == null ? "-" : RecloudCore.Fnv1(name).ToString("X8")) + ":");
-                    if (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(e)) { why.Append("disposed "); continue; }
+                    if (sRcFxDisposed != null && (bool)sRcFxDisposed.GetValue(e)) { odd = true; why.Append("disposed "); continue; }
                     ObjectGuid h = e.ObjectId;
                     bool live = h.IsValid && Sims3.SimIFace.Objects.IsValid(h);
                     ulong parent = live ? Slots.GetParentId(h).Value : 0;
-                    if (live && parent == o) { why.Append("slotted-live h=" + h.Value.ToString("X16") + " onlot=" + (onLot.Contains(h.Value) ? 1 : 0) + " "); continue; }   // live and slotted: not lost
+                    if (live && parent == o)   // live and slotted: not lost; off the list = present (§121.2)
+                    {
+                        bool took = !onLot.Contains(h.Value) && RecloudCore.TakeLost(lost, o, name);
+                        if (took) present.Add(RecloudCore.EffectLine(o, RecloudCore.Fnv1(name)));
+                        why.Append("slotted-live h=" + h.Value.ToString("X16") + " onlot=" + (onLot.Contains(h.Value) ? 1 : 0) + (took ? " present " : " "));
+                        continue;
+                    }
+                    odd = true;
                     if (!RecloudCore.TakeLost(lost, o, name)) { why.Append("not-lost h=" + (live ? h.Value.ToString("X16") : "dead") + " "); continue; }
                     if (live) RcFxDispose(h.Value);   // a stray unslotted copy goes first
                     ((IPersistPostLoad)e).PersistPostLoad();
@@ -1418,11 +1442,12 @@ namespace Ts3Fixes
                     if (ok) done++; else failed++;
                     why.Append((ok ? "restored " : "failed parent=" + (e.ObjectId.IsValid ? Slots.GetParentId(e.ObjectId).Value.ToString("X16") : "none") + " ") + "was=" + (live ? "stray " + parent.ToString("X16") : "dead") + " ");
                 }
-                DiagLine(why.Append("]").ToString());
+                if (odd) DiagLine(why.Append("]").ToString());   // light: only an owner with something not present
             }
             List<string> left = new List<string>();
             foreach (KeyValuePair<string, int> kv in lost) if (kv.Value > 0) left.Add(kv.Key.Substring(2, 25) + "x" + kv.Value);
-            DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " restored=" + done + " failed=" + failed + " left=[" + string.Join(",", left.ToArray()) + "]");
+            DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=" + want + " present=" + present.Count + " restored=" + done + " failed=" + failed + " left=[" + string.Join(",", left.ToArray()) + "]");
+            return present;
         }
         // the VisualEffect values an object holds in its own instance fields (single, array or List), up the class chain;
         // why != null gets "field=fx|null|listN|<type>" per field (fx-why diag)

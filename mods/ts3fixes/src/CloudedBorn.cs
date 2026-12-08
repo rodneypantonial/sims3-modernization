@@ -494,7 +494,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { ShortcutLog("cloudedborn: mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
-            added += HbMarkUnits();
+            added += HbMarkUnits(markSp);
             RhRecMarkAll();   // docs/370 sec. 69.4: every rabbit hole in global query order (CloudedRhQuery.cs)
             if (CloudedIc.Mark(2, 0, 0, 0, 0, 0, 0) >= 0) PatchCounters()[6003]++;
             // why the other lots stay loaded (rerun3 marked 0 with no reason logged): Decide reasons, pins by class, no native count

@@ -34,10 +34,26 @@ export const noScript = (cls: string): boolean => cls === 'NoScript' || cls === 
 export const knownCause = (r: { cls: string; kind: string }): string => KNOWN.find((k) => k.cls.test(r.cls) && (!k.kind || k.kind.includes(r.kind as Row['kind'])))?.cause ?? '';
 
 export type Parsed = { rows: Row[]; sums: Sum[]; nones: None[]; moreLots: number; leftOut: LeftOut[] };
+// CloudedCore.DiagPieces: a game line over 470 chars goes out in pieces, each after the first as "ts3fixes: + <rest>" (cut mid-word);
+// joined back onto the last line of the same source prefix (time stamp ignored), so a long identity line parses whole
+export const PIECE = /^(.*?\bts3fixes: )\+ (.*)$/;
+const srcOf = (head: string): string => head.replace(/^\S*\d\d:\d\d:\d\d\S*\s+/, '');
+export function joinPieces(lines: string[]): string[] {
+  const out: string[] = [], last = new Map<string, number>();
+  for (const ln of lines) {
+    const m = PIECE.exec(ln);
+    if (m && last.has(srcOf(m[1]))) { out[last.get(srcOf(m[1]))!] += m[2]; continue; }
+    const t = /^(.*?\bts3fixes: )/.exec(ln);
+    if (t && !m) last.set(srcOf(t[1]), out.length);
+    out.push(ln);
+  }
+  return out;
+}
+
 export function parse(text: string, world: string): Parsed {
   const rows: Row[] = [], sums: Sum[] = [], nones: None[] = [], leftOut: LeftOut[] = [];
   let moreLots = 0;
-  for (const ln of text.split(/\r?\n/)) {
+  for (const ln of joinPieces(text.split(/\r?\n/))) {
     let m = ROW.exec(ln);
     if (m) { rows.push({ world, lot: m[1], kind: m[2] as Row['kind'], cls: m[3], key: m[4], id: m[5], pos: m[6], owner: m[7], fields: m[8] ?? '' }); continue; }
     m = SUM.exec(ln);
@@ -134,9 +150,9 @@ export const IDENT_FIELDS: Record<string, RegExp> = {
   slot: /^0x[0-9A-F]{8}$/,                                       // the parent's slot hash (Slots.GetParentSlot)
   lot: /^(this|none|0x[0-9A-F]{16})$/,                           // LotCurrent (this = the line's lot)
   level: /^-?\d+$/,                                              // floor level
-  pos: /^-?\d+(\.\d)?,-?\d+(\.\d)?,-?\d+(\.\d)?$/,                // position, tenths
+  pos: /^-?\d+(\.\d)?,-?\d+(\.\d)?,-?\d+(\.\d)?$|^-$/,            // position, tenths (- = none: a native entry without a script object)
   flags: /^(destroyed|no-target|simheld)(,(destroyed|no-target|simheld))*$/,
-  side: /^(\+|-|(both|native|script)>(both|native|script))$/,    // nativeonly: + only now, - only at the mark, a>b sources changed
+  side: /^(\+|-|(both|native|script)>(both|native|script))$/,    // nativeonly: + only now, - only at the mark (via=recloud: the page-out), a>b sources changed
   was: /^(parent:[^\s,;\]]+,slot:0x[0-9A-F]{8},)?(inv:[^\s,;\]]+,)?lot:(this|none|0x[0-9A-F]{16}),level:-?\d+,pos:\S+$/,   // moved: the mark's place
 };
 export const IDENT_REQUIRED = ['id', 'class', 'key', 'src', 'lot', 'level', 'pos'];
@@ -148,11 +164,11 @@ export const FIELD_CASES: Record<string, [string[], string[]]> = {
   spawn: [['spawner', 'spawned', 'oneshot'], ['spawn', '']], inv: [['sim:Sim:0x0000000000000077', 'obj:Fridge:0x0000000000000001'], ['sim:Sim:0x77', 'pet:Dog:0x0000000000000077']],
   parent: [['Counter:0x0000000000000002'], ['Counter', 'Counter:0x2']], slot: [['0x0000ABCD'], ['0xABCD', 'ABCD0000']],
   lot: [['this', 'none', '0x0000000000000DEF'], ['0xDEF', 'that']], level: [['0', '-1', '12'], ['L0', '1.5']],
-  pos: [['0.4,0,0', '-12.3,4,-0.1'], ['0.45,0,0', '1,2']], flags: [['destroyed', 'no-target,simheld'], ['destroyed simheld', 'gone']],
+  pos: [['0.4,0,0', '-12.3,4,-0.1', '-'], ['0.45,0,0', '1,2', '--']], flags: [['destroyed', 'no-target,simheld'], ['destroyed simheld', 'gone']],
   side: [['+', '-', 'both>native', 'script>native'], ['+-', 'both>gone']],
   was: [['lot:this,level:0,pos:0.5,0,0', 'parent:Counter,slot:0x0000ABCD,inv:Fridge,lot:none,level:1,pos:1,2,3'], ['lot:this,L0,0.5,0,0', 'level:0']],
 };
-export type IdEntry = { bucket: 'missing' | 'extra' | 'moved' | 'nativeonly'; f: Record<string, string>; side: string; id: string; cls: string; key: string; name: string; src: string; spawn: string;
+export type IdEntry = { via: string; bucket: 'missing' | 'extra' | 'moved' | 'nativeonly'; f: Record<string, string>; side: string; id: string; cls: string; key: string; name: string; src: string; spawn: string;
   inv: string; invT: string; invId: string; parT: string; parId: string; slot: string; lot: string; level: number; pos: string; flags: string[]; was: string };
 export type IdLine = { lot: string; via: string; total: number; shown: number; counts: Record<IdEntry['bucket'], number>; entries: IdEntry[]; bad: string[] };
 // null = not a valid entry (unknown, repeated or malformed field, or a required one missing)
@@ -173,7 +189,7 @@ export function parseIdentity(line: string): IdLine | null {
       const f = parseEntry(e);
       if (!f) { r.bad.push(e); continue; }
       const inv = (f.inv ?? '').split(':'), par = (f.parent ?? '').split(':');
-      r.entries.push({ bucket: b, f, side: f.side ?? '', id: f.id, cls: f.class, key: f.key, name: f.name ?? '', src: f.src, spawn: f.spawn ?? '', inv: f.inv ? inv[0] : '', invT: inv[1] ?? '', invId: inv[2] ?? '',
+      r.entries.push({ via: m[2], bucket: b, f, side: f.side ?? '', id: f.id, cls: f.class, key: f.key, name: f.name ?? '', src: f.src, spawn: f.spawn ?? '', inv: f.inv ? inv[0] : '', invT: inv[1] ?? '', invId: inv[2] ?? '',
         parT: f.parent ? par[0] : '', parId: par[1] ?? '', slot: f.slot ?? '', lot: f.lot === 'this' ? m[1] : f.lot, level: +f.level, pos: f.pos, flags: f.flags ? f.flags.split(',') : [], was: f.was ?? '' });
     }
   return r;
@@ -185,7 +201,8 @@ export function explain(e: IdEntry, names?: Map<string, { name?: string; cls?: s
   const nm = e.name || st?.name || '?', cls = e.cls !== 'NoScript' ? e.cls : st?.cls?.split('.').pop() ?? 'no script object';
   const tags = [e.spawn, /^0x2DA18F83-/i.test(e.key) ? 'effect' : '', /Spawner/i.test(cls) && !e.spawn ? 'spawner class' : '', ...e.flags].filter(Boolean);
   const where = e.inv ? `in ${e.inv === 'sim' ? 'Sim' : e.invT} ${e.invId}'s inventory` : e.parT ? `on ${e.parT} ${e.parId} slot ${e.slot}` : `at pos ${e.pos} L${e.level}`;
-  const side = e.side === '+' ? ' (only now)' : e.side === '-' ? ' (only at the mark)' : e.side ? ` (sources ${e.side})` : '';
+  const then = e.via === 'recloud' ? 'the page-out' : 'the mark';   // §145.7: a re-cloud line compares the page-out with the page-in
+  const side = e.side === '+' ? ' (only now)' : e.side === '-' ? ` (only at ${then})` : e.side ? ` (sources ${e.side})` : '';
   return `${e.bucket}${side}: ${nm} (${cls}${tags.length ? ', ' + tags.join(', ') : ''}) ${where} at lot ${e.lot} [${e.src}${e.was ? ', was ' + e.was : ''}] id ${e.id}`;
 }
 
@@ -213,6 +230,16 @@ function selfCheck(): void {
     assert.ok(parseEntry(base)); assert.equal(parseEntry(base.replace(' level=0', '')), null, 'required field missing');
     assert.equal(parseEntry(base + ' color=red'), null, 'unknown field'); assert.equal(parseEntry(base + ' src=script'), null, 'repeated field');
     assert.equal(parseEntry(base.replace('src=native', 'src=both')), null, 'src both is not a value');
+    // §145.7 re-cloud line: a lost owner-slotted effect (no position, parent = owner + slot), split by DiagPieces and joined back
+    const rl = 'cloudedborn: objdiff lot=0x7D6F001A00D62480 via=recloud basis=identity total=1 shown=1 missing=0[] extra=0[] moved=0[] nativeonly=1[id=0x0000000000000042 class=NoScript key=0x2DA18F83-0x00000000-0x00000000ABCD0002 src=native parent=LoveTesterMachine:0x0000000000000040 slot=0x00000012 lot=this level=0 pos=- flags=no-target side=-]';
+    const cut = ['07:01:02 ts3fixes: ' + rl.slice(0, 120), '07:01:02 ts3native: unrelated', '07:01:02 ts3fixes: + ' + rl.slice(120, 300), '07:01:03 ts3fixes: + ' + rl.slice(300)];
+    const jl = joinPieces(cut);
+    assert.deepEqual([jl.length, jl[0].endsWith(rl), jl[1]], [2, true, '07:01:02 ts3native: unrelated']);
+    const rp = parseIdentity(jl[0])!;
+    assert.ok(rp && rp.bad.length === 0 && rp.via === 'recloud', JSON.stringify(rp?.bad));
+    assert.equal(explain(rp.entries[0], new Map([['00000000abcd0002', { name: 'LoveTesterIdle' }]])), 'nativeonly (only at the page-out): LoveTesterIdle (no script object, effect, no-target) on LoveTesterMachine 0x0000000000000040 slot 0x00000012 at lot 0x7D6F001A00D62480 [native] id 0x0000000000000042');
+    assert.deepEqual(joinPieces(['ts3fixes: + orphan piece', 'plain']), ['ts3fixes: + orphan piece', 'plain'], 'a piece with no head stays');
+    assert.equal(PIECE.test('ts3fixes: cloudedborn: marked lot=0x1 + x'), false);
     // the identity-equal none line still parses as a none line
     assert.ok(NONE.test('cloudedborn: objdiff lot=0x0000000000000ABC via=pagein none identity-equal basis=identity'));
   }

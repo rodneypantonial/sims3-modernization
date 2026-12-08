@@ -5764,6 +5764,29 @@ had the same 15), not the spawn gate (`spawngate cleared 0`), not outside destro
 - Next run: set clouded-1207r2f (ts3fixes main / -pc / -sliced rebuilt, asi / ini / agent stay r2e), queues
   `*-clouded-1207r2f.json`. The fx-why lines for the 6 owners name the fix.
 
+### 121.2 The 15 are live and slotted, only off the lot's native list: the census counts them present (2026-12-08, our census, fixed, set clouded-1207r2g, NOT RUN)
+
+r2f `p2gc-recloud-sv-1207` (the only red of that queue): every one of the 15 logged `slotted-live h=<handle> onlot=0` [verified in the
+log]: the owner's own field (FishingSpawner6/7 `mActiveEffects`, LoveTesterMachine `mIdleFX`, AppleBobbingContestTank
+`mWaterVFX`) holds a live effect slotted to it, but the lot's native object list does not hold it, so `RcCensus` (the native list)
+read 711/726 and the restore rightly left them alone.
+
+Which side is wrong: the census. The player-visible state is equal (the effect exists, plays, is slotted to its owner); only the native
+list membership differs. The page load makes these effects through EA's VisualEffect load path, not through the owner's OnStartup
+create, and that path does not add them to the lot list [inferred, docs/51 I-713-1; the 17 effects their owners remake in OnStartup are
+listed]. The membership has no further effect [verified in the same log, cycles 2 and 3: page-out native-only=17 gone=17 left=0, drop-born
+56 as in cycle 1, so the off-list effects die with their owners and leave nothing], and a vanilla save reload goes through the same
+load path [inferred, I-713-3]. Re-adding them to the list would need a native call into EA's lot list for no player-visible change.
+
+**Fix (no switch: part of the kCloudedRecloud census, re-cloud lots only, never household).** `RcRestoreFx` now returns, for each
+page-out effect line missing from the list, the line itself when the owner's own field holds that effect (same FNV-1 name = the line's
+instance) live, slotted to the owner and off the list; `RcFinish` joins those lines to the page-in census. Only lines the page-out
+counted (`TakeLost`), so an off-list effect never adds a line the page-out did not have (cycles 2+ keep 711/711). Lines: the
+`recloud in` line gains `fx-offlist=N`; `recloud fx-restore` gains `present=N`; fx-why is light now (only an owner with an
+outcome other than present). The §145.7 identity capture counts the same off-list owner effects as on the lot. Expected r2g:
+`recloud in lot=0x7D6F001A00D62480 census=equal objects=726/726 ... fx-offlist=15` on cycle 1, equal on cycles 2-3,
+`fx-restore ... lost=15 present=15 restored=0 failed=0 left=[]`.
+
 ## 130. ProSports household jobs park; the stadium is in on every game day (2026-12-07, lane L1, `kCloudedRhHhProSports`, static, built, NOT RUN)
 Backlog row 5 (docs/handoff/clouded-backlog-1207.md), §74.7 / §79.1 follow-up. Switch `kCloudedRhHhProSports` (default off, needs
 `kCloudedRabbitHoleHousehold`). With it off `RhHhNoPark` still holds every ProSports job (old hold). Code `CloudedRhHhProSports.cs`,
@@ -5922,9 +5945,9 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
   | slot | `0x` + 8 hex | with parent: `Slots.GetParentSlot` |
   | lot | `this` / `none` / `0x` + 16 hex | LotCurrent |
   | level | integer | floor level |
-  | pos | `x,y,z` in tenths | position |
+  | pos | `x,y,z` in tenths, or `-` | position (`-` = none: a native entry without a script object, e.g. an effect) |
   | flags | comma list of `destroyed`, `no-target`, `simheld` | optional |
-  | side | `+` (only now) / `-` (only at the mark) / `<src>><src>` | nativeonly only |
+  | side | `+` (only now) / `-` (only at the mark; `via=recloud`: the page-out) / `<src>><src>` | nativeonly only |
   | was | `[parent:<class>,slot:0x..,][inv:<class>,]lot:..,level:..,pos:x,y,z` | moved only: the mark's place |
 
   Parser and one regex case set per field: `tools/harness/clouded-objdiff.ts` (`IDENT`, `IDENT_FIELDS`, `FIELD_CASES`, `parseEntry`); writer
@@ -5934,9 +5957,35 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
   `clouded-objdiff.ts` parses the line (`IDENT`, `parseIdentity`, `explain`); `triage-diff.ts` adds an `objdiff (identity)` block to every
   failed row, e.g. `extra: PhoneCell (Phone) in Sim 0x..'s inventory at lot 0x.. [script] id 0x..`. Catalog category (buy flags) is not
   read: its OBJD offset is not verified.
-- Not covered: re-cloud page-outs (their census diff is §114 `RcDiffRows`), houseboat-unit rows marked after the loop (HbDefer), and a save
-  reload (`via=save` keeps `basis=id`).
+- Not covered: a save reload (`via=save` keeps `basis=id`) and the re-cloud save-reload lines (`recloud reload-in`, `recloud reload`: class
+  lists). Re-cloud and houseboat-unit rows: §145.7.
 
 Set clouded-1207r1f = r1e + this (ts3fixes 4 arms; main / -rhqoff / -desimfar with `kCloudedBornIdentity=True`, -pc as r1e; asi/ini/agent = r1e
 bytes, the native vector is read through the existing `CloudedIc` export). The 20 r1e queues are copied to r1f (differs forbid kept);
 chain `probe-out/queue/chain-clouded-1207r1f.sh` (not started) replaces the waiting r1e script.
+
+### 145.7 Re-cloud, sliced re-cloud and houseboat-unit rows (2026-12-08, branch feature/recloud-identity-1208, set clouded-1207r2g, built, NOT RUN)
+
+Ported to the r2 line (cherry-picks of the §144/§145 commits onto bugfix/cpark-recloud-census-1208; §141-§144 of the r1 line are not
+part of this branch's doc) and extended, same switch, same line schema, same bounds:
+- **Re-cloud page-out on demand, then page-in.** `RcOut`, after every refusal and before the native begin: one fingerprint per object
+  as the re-cloud census reads the lot (`FpTake(.., rc: true)`: kept spawns and random fruit stay; a native-only effect slotted to an owner
+  stays as `class=NoScript key=0x2DA18F83-..-<effect name FNV-1> parent=<owner class>:0x<owner> slot=0x..` with `pos=-`; an owner-less one is left
+  out on both sides, §98; an owner's own live effect off the native list counts as on it, §121.2). Held only once the row is written
+  (the lot really goes out). `RcFinish`, after the fx restore and the census: the page-in side is taken, the set freed, and when the
+  census differs (or the page-in grew) one line
+  `cloudedborn: objdiff lot=0x.. via=recloud basis=identity total= shown= missing=[..] extra=[..] moved=[..] nativeonly=[..]` replaces the §114
+  `kind=` rows (those stay the fallback when identity is off or over the bound). Equal sets but a differing census:
+  `objdiff ... via=recloud none identity-equal basis=identity`. Cap 20 identity lines per session, more as `objdiff more-lots=1 via=recloud`.
+- **Sliced re-cloud** (§114 slices, P1 page-in) passes the same two points (capture before the begin, diff in `RcFinish` from `CbFinish`).
+- **Houseboat units.** Re-cloud unit ops run `RcOut` per member lot, so both rows get the re-cloud capture; born unit rows marked after
+  the mark loop (`HbMarkUnits`) now get `FpMark` too, so their page-in uses `basis=identity` instead of classcount.
+- **Price, per lot.** `cloudedborn: fp lot=0x.. at=recloud-out objects=N us=N [over] held=N` and
+  `cloudedborn: fp lot=0x.. at=recloud-in objects=N us=N out-objects=N out-us=N`. Memory: the same `kFpLotMax` / `kFpTotalMax` (shared held count),
+  freed at the page-in check and at the next mark.
+- **Harness.** `clouded-objdiff.ts joinPieces`: a line over 470 chars goes out in `ts3fixes: + ..` pieces (`CloudedCore.DiagPieces`); the parser
+  joins them back (triage-diff.ts already did), else no real identity line ever parsed. `pos=-` is a valid value; `explain` says "only at the
+  page-out" for `via=recloud`. Catalog category for `tools/product-names.ts`: still not added (OBJD offset not verified from static data).
+- **Queues (r2g).** The 4 r2 queues copied to `*-clouded-1207r2g.json`: ts3fixes pins moved to r2g; jobs on `-sliced` require the
+  `kCloudedBornIdentity` settings read-back, jobs that require a `recloud in` line also require both `fp ... at=recloud-out / at=recloud-in`
+  lines (regexCases added); `cloudedborn: .* threw` was already forbidden. M0 pagein-cost stays on `-pc` (identity off, preflight guard).

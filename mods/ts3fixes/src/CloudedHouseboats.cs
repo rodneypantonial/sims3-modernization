@@ -113,7 +113,7 @@ namespace Ts3Fixes
         static void HbDefer(int unit, Lot lot, CbLotState st, uint flags, uint ext) { sHbRows.Add(new HbRow { Unit = unit, Lot = lot, St = st, Flags = flags, Ext = ext }); }
 
         // after the mark loop: mark whole units only (every member deferred), with the unit number in the row ext word (docs/370 §55)
-        static int HbMarkUnits()
+        static int HbMarkUnits(Dictionary<ulong, bool> markSp)
         {
             int added = 0, whole = 0, part = 0;
             Dictionary<int, int> got = new Dictionary<int, int>();
@@ -135,6 +135,7 @@ namespace Ts3Fixes
                     CiMark(id, r.St.Ids);   // docs/370 sec. 65
                     added++;
                     sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv; sCbMarkOut[id] = r.St.Outside; sCbMarkNoScript[id] = r.St.NoScript;
+                    FpMark(r.Lot, id, markSp);   // docs/370 §145.7: unit rows get the identity basis too (kCloudedBornIdentity; nothing when off)
                     HbLog("cloudedhouseboats: marked unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " objects=" + r.St.Count + " classes " + CloudedCore.ClassList(r.St.Classes));
                 }
             }

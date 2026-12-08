@@ -800,6 +800,16 @@ static class CloudedCensusTest
                 idd = CloudedCore.IdentityDiff(2, "pagein", big2, new List<CloudedCore.FpRec>(), 24);
                 Check(idd.Contains("total=30 shown=24 missing=30[") && idd.Split(';').Length == 24, "identity: capped at 24 entries with the total");
                 Check(CloudedCore.FpFits(1024, 0) && !CloudedCore.FpFits(1025, 0) && !CloudedCore.FpFits(10, 39995), "identity: memory bound per lot and total");
+                // §145.7 re-cloud: owner-slotted native effects (no position) by effect key + owner key + slot; a lost one is nativeonly side=-
+                Func<ulong, ulong, uint, CloudedCore.FpRec> X = delegate(ulong id, ulong ki, uint slot)
+                {
+                    CloudedCore.FpRec r = new CloudedCore.FpRec(); r.Id = id; r.Class = "NoScript"; r.HasKey = true; r.KT = 0x2DA18F83; r.KI = ki; r.Src = 1; r.Fl = 2;
+                    r.LotCur = 0xABC; r.OwnK = 1; r.OwnT = "LoveTesterMachine"; r.OwnId = 0x40; r.ParKI = 0x99; r.Slot = slot; return r;
+                };
+                List<CloudedCore.FpRec> ra = new List<CloudedCore.FpRec> { F(0x40, 0x99, 3, 1), X(0x41, 0xABCD0001, 0x11), X(0x42, 0xABCD0002, 0x12) };
+                List<CloudedCore.FpRec> rb = new List<CloudedCore.FpRec> { F(0x40, 0x99, 3, 1), X(0x51, 0xABCD0001, 0x11) };
+                idd = CloudedCore.IdentityDiff(0xABC, "recloud", ra, rb, 24);
+                Check(idd == "cloudedborn: objdiff lot=0x0000000000000ABC via=recloud basis=identity total=1 shown=1 missing=0[] extra=0[] moved=0[] nativeonly=1[id=0x0000000000000042 class=NoScript key=0x2DA18F83-0x00000000-0x00000000ABCD0002 src=native parent=LoveTesterMachine:0x0000000000000040 slot=0x00000012 lot=this level=0 pos=- flags=no-target side=-]", "identity recloud: the lost owner effect is named, the remade one pairs: " + idd);
             }
             // docs/370 §104 R1: only the effect type leaves the count, never an OBJD native-only entry
             Check(CloudedCore.NativeOnlyOut(0x2DA18F83) && !CloudedCore.NativeOnlyOut(0x319E4F1D) && !CloudedCore.NativeOnlyOut(0), "R1: effect type out, OBJD and unknown counted");
