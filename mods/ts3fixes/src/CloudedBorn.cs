@@ -64,6 +64,12 @@ namespace Ts3Fixes
         // 0 game, -1 gone), 2 drop window open (1) / close (0), 3 capacity; DestroyRecId(seq) = the record's object id (0 gone)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DestroyRec(int op, int arg);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong DestroyRecId(int seq);
+        // docs/389 N1 (ic version >= 8): row of a lot (-1 none; the Count + Id loop in one call), set generation (changes at every
+        // row add / removal / reorder / reset), every object id of a lot's vector into buf (returns LotCount's value; ids past
+        // buf.Length are not written; an unreadable object is id 0, as LotObject)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int IndexOf(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Gen();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotObjects(uint lo, uint hi, ulong[] buf);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -111,6 +117,12 @@ namespace Ts3Fixes
         public static int ImposterGate(int op, uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 6 ? CloudedNative.ImposterGate(op, lo, hi) : -1; }   // docs/382 §8: -1 = off or older ts3native
         public static int DestroyRec(int op, int arg) { return Fixes.CbLive() && CloudedNative.Version() >= 7 ? CloudedNative.DestroyRec(op, arg) : -1; }   // docs/384 §4.1 r2k: -1 = off or older ts3native
         public static ulong DestroyRecId(int seq) { return Fixes.CbLive() && CloudedNative.Version() >= 7 ? CloudedNative.DestroyRecId(seq) : 0; }
+        // docs/389 N1: callers check IcV8() first (older ts3native: no icall; IndexOf callers keep the Count + Id loop)
+        public static bool IcV8() { if (sIcV8 == 0) sIcV8 = Fixes.CbLive() ? (CloudedNative.Version() >= 8 ? 1 : -1) : 0; return sIcV8 > 0; }
+        static int sIcV8;   // 0 unknown (asked again: CbLive caches only a yes), 1 yes, -1 no (fixed for the process)
+        public static int IndexOf(uint lo, uint hi) { return Fixes.CbLive() && IcV8() ? CloudedNative.IndexOf(lo, hi) : -1; }
+        public static uint Gen() { return Fixes.CbLive() && IcV8() ? CloudedNative.Gen() : 0; }
+        public static int LotObjects(uint lo, uint hi, ulong[] buf) { return Fixes.CbLive() && IcV8() && buf != null ? CloudedNative.LotObjects(lo, hi, buf) : -1; }
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -360,6 +372,7 @@ namespace Ts3Fixes
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
+            CxReset();   // docs/389 S2
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
@@ -645,10 +658,11 @@ namespace Ts3Fixes
             // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
             // §59 only for Sims in the native vector: a Sim the query lists through the global manager (residents at a load-time
             // venue arrival, c1207 fxjig 0x6C11001B1FD9D1B0 61/64, census and worth equal) is not in the count, so it is not subtracted
-            int vn = CloudedIc.LotCount(Lo(id), Hi(id)), vecSims = 0;
+            int vn, vecSims = 0;
+            ulong[] vids = CbLotIds(id, out vn);   // docs/389 S2: the loop below only reads (product key, proxy, lists)
             for (int i = 0; i < vn; i++)
             {
-                ObjectGuid o = new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i));
+                ObjectGuid o = new ObjectGuid(vids[i]);
                 string key; uint kt = 0;
                 try { ResourceKey k = World.ObjectGetProductKey(o); kt = k.TypeId; key = k.ToString(); } catch (Exception x) { key = x.GetType().Name; }
                 bool px = Simulator.GetProxy(o) != null;
@@ -940,10 +954,28 @@ namespace Ts3Fixes
             return n;
         }
 
+        // docs/389 S2: every id of a lot's native vector (LotCount entries, an unreadable one 0, as LotObject) in one icall (ic version
+        // >= 8); an older ts3native, or a count that moved between the two calls, reads per index as before. n = LotCount's answer.
+        // Callers read the snapshot where nothing in their loop adds to or removes from the lot (CbStateMk, FpPageIn's census, RcFxOnList).
+        static ulong[] CbLotIds(ulong id, out int n)
+        {
+            n = CloudedIc.LotCount(Lo(id), Hi(id));
+            ulong[] a = new ulong[n > 0 ? n : 0];
+            if (n <= 0) return a;
+            if (CloudedIc.IcV8() && CloudedIc.LotObjects(Lo(id), Hi(id), a) == n) { CxAdd("lotids", n, 0, 2, 0); return a; }
+            for (int i = 0; i < n; i++) a[i] = CloudedIc.LotObject(Lo(id), Hi(id), i);
+            CxAdd("lotids", n, 0, n + 1, 0);
+            return a;
+        }
+
         static uint CbWorth(ulong id) { try { return (uint)World.GetLotWorth(id); } catch (Exception) { return 0; } }
 
+        // docs/389 N1: one icall (native IndexOf, the same first-row answer) instead of Count + one Id per row; clouding off
+        // (CbLive no) answers -1 with no icall, as the loop did; an older ts3native (ic version < 8) keeps the loop
         static int CbIndex(ulong id)
         {
+            if (!CbLive()) return -1;
+            if (CloudedIc.IcV8()) return CloudedIc.IndexOf(Lo(id), Hi(id));
             int n = CloudedIc.Count();
             for (int i = 0; i < n; i++) if (CloudedIc.Id(i) == id) return i;
             return -1;
@@ -1138,8 +1170,13 @@ namespace Ts3Fixes
             // left is one vanilla never has: destroy them all.
             // Only data objects first seen between a page-in and its replay are swept (that page-in's layer load made them); one already
             // in the world before (a library lot's, which vanilla keeps) or first seen in edit town is never touched (fail closed: left).
-            if (sCbChecks.Exists(c => !c.Replayed)) { if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign); }
-            else CbWbdSweep();
+            // docs/389 S2 (row 7): the world-wide data-object note runs once in a frame where a check replays or leaves unreplayed (right
+            // before it), not every frame: an object a page-in made is still in the world at its replay (only the replay destroys it), so
+            // the note there sees what the per-frame notes saw; one that went earlier is not swept anyway (the sweep skips destroyed ones)
+            bool wbdNote = sCbChecks.Exists(c => !c.Replayed);
+            if (!wbdNote) CbWbdSweep();
+            else if (GameStates.IsEditTownState) wbdNote = false;
+            int wbdNotes = 0; long wbdT0 = CbNowUs();
             CbCheck pk = null; long pt = 0;   // docs/384 §7: per-check time of this pass
             long spiT0 = CbNowUs();
             for (int i = sCbChecks.Count - 1; i >= 0; i--)
@@ -1159,6 +1196,7 @@ namespace Ts3Fixes
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot
                 // §31: the layer's copies of the pre-existing architecture objects go first, so the replay sees the lot as vanilla has it
+                if (lot != null && !k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNote(sCbWbdOurs, sCbWbdForeign); }
                 if (lot != null && !k.Replayed) { k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); if (!k.PreStart) { k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); } continue; }   // §92: EA's own world start ran on a pre-start lot
                 if (lot != null) k.WbdLeft = lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>().Length + CbStillOnLot(lot, k.Dropped);
 
@@ -1167,12 +1205,16 @@ namespace Ts3Fixes
                 if (lot != null && k.WbdLeft > 0 && k.Passes >= CloudedCore.kWbdMaxPasses && CbWbdLateKill(lot, k) > 0) { k.Passes = CloudedCore.kWbdMaxPasses - CloudedCore.kCheckMaxPasses; continue; }
                 if (lot != null && !CloudedCore.CheckAfterReplay(k.Passes, k.WbdLeft)) continue;
                 if (SpiPark(k)) continue;   // docs/384 §13.2: a Loading lot done in a pause stays hidden until unpause
+                if (!k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNote(sCbWbdOurs, sCbWbdForeign); }   // S2: leaves unreplayed (lot gone)
                 sCbChecks.RemoveAt(i);
                 PcChecks(pk, pt); pk = null;
                 CbFinish(k, lot);
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
             }
             PcChecks(pk, pt);
+            CxAdd("checks-wbd", sCbChecks.Count, 0, 0, CbNowUs() - wbdT0);
+            if (wbdNotes == 0 && sCbChecks.Exists(c => !c.Replayed)) CxSkip("checks-wbd-note");
+            else if (wbdNotes > 0) CxAdd("checks-wbd-note", wbdNotes, 0, 0, 0);
         }
 
         // docs/370 §84: a page-in sets a container's lot after its OnStartup filled the inventory (ToyBox, Bookshelf) or after a
@@ -1475,6 +1517,7 @@ namespace Ts3Fixes
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             long mt0 = CbNowUs();
+            CxTick(mt0);   // docs/389 R2 summary lines
             MtSweep();  // docs/370 sec. 62 map tags of lots paged in by any path reattach
             PcMt(mt0);
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
@@ -1511,18 +1554,23 @@ namespace Ts3Fixes
             if (CdPageOne()) return;   // §49: a lot an object was created on, fail-closed, one per frame
             if (PlStep(tickMs)) return;   // docs/384 §4 P4 preload ring (off unless kCloudedPreload): before the pause line, so gated time counts
             if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
+            // docs/389 S2 (row 6): with the sliced queue busy the scan's answer was thrown away (SpiWantLot below only when it is
+            // idle): skipped; the clock is read once for the scan (CbBackedOff read it per row)
+            if (SpiOn() && (sSpiQueue.Count != 0 || sSpiFlight != 0)) { CxSkip("fill"); return; }
             ulong best = 0; float bestD = float.MaxValue;
             Vector3 cam = CameraController.GetTarget();
+            long fillNow = CbNowUs();
             for (int i = 0; i < n; i++)
             {
                 ulong id = CloudedIc.Id(i);
                 // a re-clouded lot comes back on a must-load, never by the fill; nor one whose sliced drop is still running (its row is
                 // written before the last slice: preload-ring-sv-1207 c1207r2c, the fill flushed the drop and paged the lot straight back in)
-                if (CbBackedOff(id) || RcIsOut(id) || RcSlicing(id)) continue;
+                long bo; if ((sCbBackoff.TryGetValue(id, out bo) && fillNow < bo) || RcIsOut(id) || RcSlicing(id)) continue;
                 Lot lot = LotManager.GetLot(id);
                 float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
                 if (d < bestD) { bestD = d; best = id; }
             }
+            CxAdd("fill", n, n, n + 1, CbNowUs() - fillNow);
             if (best == 0) return;
             if (SpiOn()) { if (sSpiQueue.Count == 0 && sSpiFlight == 0) SpiWantLot(best, CloudedSlicedCore.kPrioFill, long.MaxValue, bestD, true, "fill"); return; }   // docs/384: the fill is a preload
             double need = CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best), Hi(best), 0));

@@ -58,7 +58,7 @@ must(/r\.Shell \? Vector3\.Invalid/.test(m) && /return r == null \? CustomOrig\(
 must(/if \(p == null\) return false;/.test(m), 'a type that cannot be served: Reset pages in as before');
 // reattach list
 must(/sMtTargetField\.SetValue\(t, o\);/.test(m) && /AddEventHandler\(o, MtHandler\(t\)\)/.test(m), 'page-in: target back + destroy re-subscribed');
-must(/RemoveEventHandler\(o, MtHandler\(t\)\)/.test(m) && /sMt\[t\] = r;   \/\/ before the field goes/.test(m), 'page-out: unsubscribed before the destroy, key kept');
+must(/RemoveEventHandler\(o, MtHandler\(t\)\)/.test(m) && /sMt\[t\] = r;(?: sMtAdds\+\+;)?   \/\/ before the field goes/.test(m), 'page-out: unsubscribed before the destroy, key kept');
 must(/MtRelease\(lot\);/.test(live) && /\?\? MtRecloudRefusal\(lot\);/.test(live), 're-cloud wired (release + refusal)');
 must(/MtSweep\(\);/.test(born), 'sweep each step (any page-in path)');
 must(/if \(m\.GetTag\(new ObjectGuid\(r\.Obj\)\) == t\) m\.RemoveTag\(t\);/.test(m), 'dangling: EA tag leaves, EA AddTag remakes');

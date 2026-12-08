@@ -221,6 +221,29 @@ static void TestClouded() {
     const DWORD b = (DWORD)(uintptr_t)top, e = b + sizeof top;
     DWORD got[4];
     assert(ClCollect(b, e, got, 4, 0) == 3 && ClFindIn(b, e, 0x6C11001C0000000Cull) == la && ClFindIn(b, e, 0xD) == lb && ClFindIn(b, e, 0xC) == 0);
+    {  // docs/389 N1 (c): the lot memo answers as the walk; a node that stops reading as that lot fails the check (walked again)
+        static __declspec(align(16)) u8 lmwmem[0xB4];
+        const DWORD lmw = (DWORD)(uintptr_t)lmwmem;
+        CL_RD(lmw + 0x9C) = b, CL_RD(lmw + 0xA0) = e;
+        assert(ClLmFill(lmw, b, e) && g_clLmWm == lmw && g_clLmB == b && g_clLmE == e);
+        const ClU64 ids[] = {0x6C11001C0000000Cull, 0xD, 0xE, 0xC, 0x99};
+        for (ClU64 i : ids) assert((ClLmGet(i) ? ClLmGet(i)->node : 0) == ClFindIn(b, e, i) && (!ClLmGet(i) || ClLmOk(ClLmGet(i), i)));
+        assert(ClLmGet(0xE)->holder == lmw + 0x9C && ClLmGet(0xE)->slot == b + 8 && ClLmGet(0x6C11001C0000000Cull)->holder == y1 + 0xA0);
+        assert(!ClLmOk(ClLmGet(0xD), 0xC) && !ClLmOk(NULL, 0xD));
+        CL_RD(lb) = 0, assert(!ClLmOk(ClLmGet(0xD), 0xD)), CL_RD(lb) = CL_LOT_VT;
+        CL_RD(lb + 0x48) = 0xF, assert(!ClLmOk(ClLmGet(0xD), 0xD)), CL_RD(lb + 0x48) = 0xD;
+        // I-718-1 gap a: a lot under a layer erased (its vector shrinks, the top vector stays): the hit fails, the walk answers
+        k1[0] = y2, CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 1);
+        assert(!ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull) && ClFindIn(b, e, 0x6C11001C0000000Cull) == 0 && ClLmOk(ClLmGet(0xD), 0xD));
+        // gap b: erased and another lot added (same end): the slot holds another node: miss
+        k1[1] = lc, CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 2);
+        assert(!ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull));
+        // a top lot erased (the top vector shrinks): miss
+        CL_RD(lmw + 0xA0) = e - 4, top[2] = top[3], assert(!ClLmOk(ClLmGet(0xE), 0xE)) ;
+        top[2] = lc, k1[0] = la, k1[1] = y2, CL_RD(lmw + 0xA0) = e;
+        assert(ClLmOk(ClLmGet(0xE), 0xE) && ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull));
+        ClLmDrop(), assert(!g_clLm && !g_clLmWm);
+    }
     // done: -7 keeps the lot born and foreign; 0 takes it out
     g_clSetN = 2, g_clSet[0] = l[0], g_clSet[1] = l[0], g_clSet[1].id = 0x99;
     ClDoneImpl(0x4F3A21, -7, 0);
@@ -410,6 +433,66 @@ static void TestClouded() {
         ClDrQuit();
         assert(!g_clDrWorld && g_clDrOurs == 0 && g_clDrOursN == 0);
         g_clDrOn = false, g_clDrOrig = NULL, g_clLive = live0;
+    {  // docs/389 N1 (a): IndexOf = ts3fixes' old Count + Id loop after every set change (add, page-in, failed page-in, re-cloud
+       // row, quit); Gen moves on each change that adds, removes or reorders a row, and not otherwise
+        const bool live = g_clLive;
+        g_clLive = true;
+        const ClU64 probe[] = {0, 0x51, 0x99, 0x4F3A21, 0x0908001D2809F2B0ull, 7};
+        auto loop = [](ClU64 id) { const int n = ClIcCount(); for (int i = 0; i < n; i++) if (ClIcId(i) == id) return i; return -1; };
+        auto same = [&]() { for (ClU64 id : probe) assert(ClIcIndexOf((DWORD)id, (DWORD)(id >> 32)) == loop(id)); };
+        g_clSetN = 0, same();
+        DWORD g = ClIcGen();
+        ClLot r = {};
+        r.id = 0x4F3A21, g_clSet[g_clSetN++] = r, g_clGen++;  // ClThunk / reload take: the row, then the bump
+        r.id = 0x51, g_clSet[g_clSetN++] = r, g_clGen++;
+        r.id = 0x99, g_clSet[g_clSetN++] = r, g_clGen++;
+        r.id = 0x51, g_clSet[g_clSetN++] = r, g_clGen++;  // a twin row: the first wins in both
+        assert(ClIcGen() != g), g = ClIcGen(), same();
+        ClDoneImpl(0x4F3A21, 0, 1);  // page-in: the last row moves into its place
+        assert(g_clSetN == 3 && ClIcGen() != g && ClIcIndexOf(0x51, 0) == 0), g = ClIcGen(), same();
+        ClDoneImpl(0x99, -7, 0);  // failed page-in: the row stays, nothing moves
+        assert(g_clSetN == 3 && ClIcGen() == g), same();
+        g_clSet[g_clSetN++].id = 0x0908001D2809F2B0ull, g_clGen++;  // re-cloud row (ClOutWriteImpl)
+        assert(ClIcGen() != g), g = ClIcGen(), same();
+        g_clLive = false;
+        assert(ClIcIndexOf(0x51, 0) == -1 && ClIcGen() == 0);  // clouding off: none
+        static ClU64 lbuf[8 + 2];  // MonoArray: max_length +8, elements +16
+        assert(ClIcLotObjects(7, 0, lbuf) == -1);
+        g = g_clGen, ClQuitImpl();
+        assert(g_clSetN == 0 && g_clGen != g && !g_clLm);
+        g_clLive = true, same();
+        g_clLive = live;
+    }
+    {  // docs/389 N1 (b): LotObjects = LotCount + LotObject(i) per index; ids past the buffer are not written
+        static __declspec(align(16)) u8 lm[0x420], ob[3][0x20];
+        static DWORD vec[4];
+        const DWORD lotp = (DWORD)(uintptr_t)lm;
+        vec[0] = (DWORD)(uintptr_t)ob[0], vec[1] = 0, vec[2] = 0x10, vec[3] = (DWORD)(uintptr_t)ob[2];  // 0x10: never readable
+        *(ClU64*)(ob[0] + 8) = 0x0908001D2809F2B0ull, *(ClU64*)(ob[2] + 8) = 0xA2;
+        ClU64 o[4] = {9, 9, 9, 9};
+        assert(ClLotObjectsInto(0, o, 4) == -1 && ClLotObjectsInto(lotp, o, 4) == 0 && o[0] == 9);  // no lot; empty vector
+        CL_RD(lotp + 0x14) = (DWORD)(uintptr_t)vec, CL_RD(lotp + 0x18) = (DWORD)(uintptr_t)(vec + 4);
+        assert(ClLotObjectsInto(lotp, o, 4) == 4 && o[0] == 0x0908001D2809F2B0ull && o[1] == 0 && o[2] == 0 && o[3] == 0xA2);
+        o[2] = 9, assert(ClLotObjectsInto(lotp, o, 2) == 4 && o[2] == 9);
+        CL_RD(lotp + 0x18) = CL_RD(lotp + 0x14) - 4, assert(ClLotObjectsInto(lotp, o, 4) == -1);  // unreadable vector: LotCount's -1
+        MEMORY_BASIC_INFORMATION m = {};
+        assert(ClReadableIn(&m, (DWORD)(uintptr_t)ob[0], 0x10) && m.RegionSize && ClReadableIn(&m, (DWORD)(uintptr_t)ob[2], 0x10) && !ClReadableIn(&m, 0x10, 0x10));
+    }
+    {  // docs/389 N1 (d): pair index = the linear first-row search, twins included; a generation or count change rebuilds
+        static RkRow pr[600];
+        for (int i = 0; i < 600; i++) pr[i].lot = (ClU64)(i % 7) << 32, pr[i].obj = (ClU64)((i * 2654435761u) % 97);
+        ClPairIx px = {};
+        for (ClU64 pl = 0; pl < 9; pl++)
+            for (ClU64 obj = 0; obj < 100; obj++) {
+                int want = -1;
+                for (int i = 0; i < 600 && want < 0; i++) if (pr[i].lot == pl << 32 && pr[i].obj == obj) want = i;
+                assert(ClPairFind(px, pr, 600, 1, pl << 32, obj) == want);
+            }
+        const ClU64 l5 = pr[5].lot, o5 = pr[5].obj;
+        pr[5].obj = 1000, assert(ClPairFind(px, pr, 600, 2, l5, 1000) == 5 && ClPairFind(px, pr, 600, 2, l5, o5) != 5), pr[5].obj = o5;
+        assert(ClPairFind(px, pr, 3, 2, pr[4].lot, pr[4].obj) == -1 && ClPairFind(px, pr, 0, 3, 0, 0) == -1);
+        ClPairFree(px), assert(!px.slot);
+        g_clCloudN = 0, g_clCloudGen++, assert(!ClClouds(7, 0xA1));
     }
     printf("clouded: PASS\n");
 #endif

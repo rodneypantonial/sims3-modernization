@@ -45,10 +45,11 @@ namespace Ts3Fixes
                 byId[r.Id] = r; l.Add(r);
                 if (l.Count > CloudedCore.kFpLotMax) return null;
             }
-            int vn = CloudedIc.LotCount(Lo(id), Hi(id));
+            int vn;
+            ulong[] vids = CbLotIds(id, out vn);   // docs/389 S2: the loop below only reads (proxy, product key, FpOf / FpFx records)
             for (int i = 0; i < vn; i++)
             {
-                ObjectGuid o = new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i));
+                ObjectGuid o = new ObjectGuid(vids[i]);
                 CloudedCore.FpRec r;
                 if (byId.TryGetValue(o.Value, out r)) { r.Src |= 1; continue; }
                 IScriptProxy px = Simulator.GetProxy(o);

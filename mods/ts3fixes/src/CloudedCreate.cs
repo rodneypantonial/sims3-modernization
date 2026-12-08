@@ -105,12 +105,16 @@ namespace Ts3Fixes
         // mid-drop a "create" (bp-bornscript-save c1207r1: 79 hits, a clouded-create page-in that flushed the sliced drop)
         static void CdForget(ulong id) { sCdVec.Remove(id); sCdVecObjs.Remove(id); }
 
-        // born set as a lookup, rebuilt when the native count changes (page-ins shrink it, a re-cloud adds its lot back)
+        // born set as a lookup, rebuilt when the native count or (ic version >= 8) the set generation changes: a page-in and a
+        // re-cloud in between keep the count but change the rows (docs/389 N1); older ts3native: Gen() is 0, the count alone decides
+        static uint sCdBornGen;
         static bool CdClouded(ulong id)
         {
             int n = CbCount();
-            if (n != sCdBornN)
+            uint gen = CloudedIc.Gen();
+            if (n != sCdBornN || gen != sCdBornGen)
             {
+                sCdBornGen = gen;
                 sCdBorn.Clear();
                 for (int i = 0; i < n; i++) sCdBorn[CloudedIc.Id(i)] = true;
                 sCdBornN = n;
