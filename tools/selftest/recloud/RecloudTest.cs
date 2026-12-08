@@ -274,7 +274,8 @@ static class RecloudTest
         Chk(RecloudCore.DiffRow(1UL, "extra", RecloudCore.CensusLine(0xABUL, "Sims3.Gameplay.Objects.FoodObjects.Pumpkin"), null) == "cloudedborn: objdiff lot=0x0000000000000001 kind=extra class=Sims3.Gameplay.Objects.FoodObjects.Pumpkin key=- id=00000000000000AB pos=- owner=-", "diff row: script object by id");
         Chk(RecloudCore.DiffRow(1UL, "missing", RecloudCore.CensusLine(0xABUL, null), null).Contains(" class=<no_script> key=- id=00000000000000AB "), "diff row: native-only by id");
         // docs/370 §114 sliced drop: budget check before each object; the summary line the queue requires
-        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs) && RecloudCore.SliceMore(9999, 10000) && !RecloudCore.SliceMore(10000, 10000), "slice: work until the budget is used");
+        Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
+        Chk(RecloudCore.SliceMore(16000, 10000, 0) && !RecloudCore.SliceMore(16000, 10000, 1), "slice: one object per step even when the absorb used the budget (c1207r2f stall)");
         Chk(RecloudCore.kSliceBudgetUs >= 8000 && RecloudCore.kSliceBudgetUs <= 16000, "slice: budget 8-16 ms");
         Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 11.36, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=11.4 budget-ms=10", "slice: summary line");
         Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");

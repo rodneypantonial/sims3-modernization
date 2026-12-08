@@ -170,6 +170,13 @@ Order is earliest deadline first: household, then camera / active lot, then the 
   kCloudedPreload). **Queue** `clouded-preload-ring-1207` (correctness, repro `clouded-preload-ring-sv`, dry-run OK, NOT RUN).
 - **Not done:** the active-lot trigger (the active lot is never clouded: `kActive`), the 64 MB estimate (the cap is a lot count),
   `RecloudDecide` as a leave condition (re-cloud makes its own decision once the lot leaves the ring). Ledger §702.
+- **Fix 2026-12-08 (`bugfix/preload-ring-gate-1208`, preload-ring-sv-1207 c1207r2f failed twice), both verified in the logs:**
+  (1) not a gate: the ring did page the armed lot in (`clouded-preload: start ... why=dest`, `recloud in-why ... why=preload`), but it
+  was the last clouded row, and `CbStep` returns on `n <= 0` before `PlStep`, so `PlDone` never ran (`requested=1 done=0`, no
+  `clouded-preload: done` line; `gated=2` was counted at load, before the arm). `CbStep` now runs `PlStep` with no rows too (counts
+  done, releases members; nothing joins). (2) rerun: the sliced re-cloud drop stalled at `at=1/190` for 7978 steps (`slice
+  over-budget ... ms=15-19`): `RcSliceAbsorb` walks every object token (12660 on SV) inside the 10 ms budget, so no Destroy fit.
+  `RecloudCore.SliceMore` now always drops one object per step (selftest case added).
 
 ## 5. Household arrives early: edge wait
 

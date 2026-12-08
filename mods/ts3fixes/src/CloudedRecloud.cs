@@ -1139,8 +1139,8 @@ namespace Ts3Fixes
             // the game ran between two slices: an outside object it destroyed there is not the drop's (spawngate-repro-sv-1207
             // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
             RcSliceAbsorb(s);
-            int n = s.Vector.Count + s.NativeOnly.Count;
-            while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs))
+            int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
+            while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
             {
                 int i = s.Next++;
                 if (i < s.Vector.Count)

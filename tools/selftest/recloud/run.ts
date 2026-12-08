@@ -25,7 +25,8 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const MUTATIONS: [string, string, string][] = [
   ['grown counts kept items', 'keptIds.Contains(v)) continue;', 'false) continue;'],
   ['§114 diff row loses the effect owner', '" id=- pos=- owner=" + line.Substring(2, 16)', '" id=- pos=- owner=" + "-"'],
-  ['§114 slice ignores the budget', 'return usedUs < budgetUs; }', 'return true; }'],
+  ['§114 slice ignores the budget', 'return doneThisTick == 0 || usedUs < budgetUs; }', 'return true; }'],
+  ['§114 slice stalls when the absorb used the budget (c1207r2f)', 'return doneThisTick == 0 || usedUs < budgetUs; }', 'return usedUs < budgetUs; }'],
   ['§114 slice line drops max tick', '" max-tick-ms=" + maxTickMs', '" max-tick=" + maxTickMs'],
   ['paged save census counts listed spawns', 'out id) && listed.Contains(id)) continue;', 'out id) && false) continue;'],
   ['paged save census without the page', 'List<string> r = new List<string>(page);', 'List<string> r = new List<string>();'],

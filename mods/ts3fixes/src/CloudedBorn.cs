@@ -1476,6 +1476,10 @@ namespace Ts3Fixes
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
             CtsTick();  // docs/370 §61 a held time-statue type changed holder: its lot pages in first
+            // docs/384 §4 P4: the ring's last member paged in leaves no clouded row, so the PlStep below never ran again and the lot
+            // stayed "requested" and held (preload-ring-sv-1207 c1207r2f: recloud in why=preload, done=0 for 10 min); with no row
+            // PlStep only counts done and releases members (no join, empty seam queue)
+            if (n <= 0 && !sCbSaving && GameStates.IsLiveState) PlStep(tickMs);
             if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
