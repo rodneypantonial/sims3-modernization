@@ -6521,3 +6521,9 @@ docs/384 sliced page-in.
   ts3fixes tunings = slack-nomt key by key, 0 diffs). Queue `world-census-store-slice-1208-ea` (copy of the slack queue, ids
   `-slice-1208-ea`, every job `[Clouded] SlicedPageIn=1` with its OK line read back and `sliced-pagein: fault lot=` forbidden; the
   Aurora Skies census requires `floor-sliced=[1-9]` on a fill / preload cost line or a `floor-whole` line). Dry-run only, not started.
+- **Follow-up queues (EA, dry-run only).** `world-census-store-slice-smoke-1208-ea` (the Aurora Skies census job alone, first EA run
+  with SlicedPageIn=1: run first), `clouded-saveload-rv-slice-1208-ea` (Rivervue save-load on ts3fixes
+  `clouded-b3r1f1208-ea169-slice-nomt-s2` = slice-nomt + kCloudedSaveLoad, tunings differ by that one key), and
+  `clouded-sweep-sv-smoke-rerun5-slice-1208-ea` (born-save job on slice-nomt). The latter two also read back the sliced OK line.
+  Fix-ledger rows added for 855d18494, 218431c63, 97f26e10f (scope clouded). The queue.ts "fixesPackage older than the last
+  ts3fixes source change" warning on slice-nomt is a timestamp artifact (srcDigest equals git ls-tree of 97f26e10f).
