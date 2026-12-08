@@ -304,15 +304,24 @@
         "SKIP detour host destroy enqueue 0xD745A0 (clouded destroy record) at 0x00D745A0: prologue differs",
         "OK   detour host destroy enqueue 0xD745A0 (clouded destroy record) at 0x00D745A0"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "p2gc-hhvisit-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §14.2: P1 household visit with P2 native slicing + GC hook: native done rc=0 in 2+ slices, Model hidden and restored, activation path=sliced, household lot never clouded.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -395,7 +404,8 @@
         "^ts3fixes: sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[0-9]+ total-ms=[0-9]+ path=sliced$": 1,
         "^OK   clouded: sliced page-in with \\[MonoThread\\] Mode=[1-9][0-9]*: ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -436,14 +446,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     },
     {
       "id": "p2gc-gcstress-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §14.2 GC stress: same visit with [Clouded] SlicedGcStress=1 (full GC after each served create and once per slice on the fiber): the hook pushes the dormant fiber and, from the fiber, the main stack; no fault, script errors 0, census equal.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -528,7 +538,8 @@
         "sliced-pagein: done lot=0x[0-9A-F]{16} rc=(0|-21) slices=([2-9]|\\d{2,}) max-slice-us=[0-9]+ total-us=[0-9]+ objects=[0-9]+ hidden=[1-9][0-9]* restored=[1-9][0-9]* gc-main=[1-9][0-9]* gc-fiber=[1-9][0-9]* gc-stress=[1-9][0-9]*$": 1,
         "^OK   clouded: sliced page-in with \\[MonoThread\\] Mode=[1-9][0-9]*: ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -569,14 +580,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     },
     {
       "id": "p2gc-paused-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §13.2 paused page-in with P2 native slicing + GC hook: loads in a player pause, parked hidden, revealed at unpause.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -662,7 +673,8 @@
         "sliced-pagein: done lot=0x[0-9A-F]{16} rc=(0|-21) slices=([2-9]|\\d{2,}) max-slice-us=[0-9]+ total-us=[0-9]+ objects=[0-9]+ hidden=[1-9][0-9]* restored=[1-9][0-9]* gc-main=[0-9]+ gc-fiber=[0-9]+ gc-stress=[0-9]+$": 1,
         "^OK   clouded: sliced page-in with \\[MonoThread\\] Mode=[1-9][0-9]*: ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -705,14 +717,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     },
     {
       "id": "p2gc-recloud-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §14.2 re-cloud slicing: clouded-pagein-cost-sv (born fill of Central Park + 3 re-cloud / recloud-in cycles); recloud-in now goes through the P1 queue, so each re-cloud page-in is a sliced native load (3 done lines for the lot, rc 0 or -21: Central Park is refused at mark, no born page-in; docs/384 §15), census equal each time, round trip differs 0. r2h (docs/370 §121.3): Central Park owner effects moved onto the lot list (fx-onlist moved=15, cycle 1), census equal on 3 cycles with no off-list rule, fx-offlist absent.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -797,7 +809,8 @@
         "^ts3fixes: cloudedborn: fp lot=0x[0-9A-F]{16} at=recloud-out objects=[0-9]+ us=[0-9]+": 1,
         "^ts3fixes: cloudedborn: fp lot=0x[0-9A-F]{16} at=recloud-in objects=[0-9]+ us=[0-9]+ out-objects=[0-9]+ out-us=[0-9]+": 1,
         "^ts3fixes: recloud fx-onlist lot=0x7D6F001A00D62480 moved=15$": 1,
-        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -840,14 +853,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     },
     {
       "id": "p2gc-bp10-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] BP 10 min regression (Baseline-BP-Spring, natural play, not a born game): the P2 GC build with SlicedPageIn=1 and the P1 consumer on loads and plays; no fault, scriptErrorsMax 0. No clouded lot here, so no sliced page-in is expected (switch read-back only).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-BP-Spring",
@@ -870,7 +883,8 @@
       "logRequire": {
         "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

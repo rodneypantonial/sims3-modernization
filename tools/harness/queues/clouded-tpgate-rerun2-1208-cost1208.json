@@ -776,16 +776,25 @@
       "noMatch": [
         "ts3native 0.36.315-c1207r2 loaded"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-tpgate-refuse",
       "note": "[clouded-cost-1208 copy of clouded-tpgate-rerun2-1208] far off: teleport refused + walk, Loading hold then place, Unloading hold then refuse [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-tpq",
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-tpq",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -857,7 +866,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "clouded-tpgate: refused sim=.+ lot=0x[0-9A-F]{16} state=clouded what=harness teleport count=[0-9]+ \\(EA route\\)$": 1,
         "clouded-tpgate: held sim=.+ lot=0x[0-9A-F]{16} from=loading to=loaded ms=[0-9]+ what=harness loading$": 1,
-        "clouded-tpgate: held sim=.+ lot=0x[0-9A-F]{16} from=unloading to=clouded ms=[0-9]+ what=harness unloading$": 1
+        "clouded-tpgate: held sim=.+ lot=0x[0-9A-F]{16} from=unloading to=clouded ms=[0-9]+ what=harness unloading$": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -898,10 +908,10 @@
     {
       "id": "bp-tpgate-far",
       "note": "[clouded-cost-1208 copy of clouded-tpgate-rerun2-1208] far on: trip-start far take, Unloading hold then far take, visit arrival [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-tpq",
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-tpq",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -975,7 +985,8 @@
         "clouded-tpgate: far-take sim=.+ lot=0x[0-9A-F]{16} travel=[0-9]+min where=trip VisitCommunityLot": 1,
         "clouded-tpgate: far-take sim=.+ lot=0x[0-9A-F]{16} travel=[0-9]+min where=teleport harness unloading": 1,
         "clouded-tpgate: far-arrive sim=.+ lot=0x[0-9A-F]{16} state=": 1,
-        "clouded-desim: far-held sim=": 1
+        "clouded-desim: far-held sim=": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

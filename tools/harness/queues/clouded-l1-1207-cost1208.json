@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). docs/370 §130-§133 lane L1 correctness (feature/clouded-l1-1207). NOT RUN, NOT ARMED. Built behind default-off switches; RUN FIRST gates: §131 H3 (kCloudedVenueRouteHook) and §133 class 1 (kCloudedRhqLength) are worth arming only if the lever1 run counts an H8 venue-missed hit and the rhquery run shows lookups cost (clouded-lever1-1205, clouded-rhquery-1205 run first). Job 1 SV household ProSports (stadium parked between game days, readers ok, no late game end, careers equal control); job 2 SV venue visits (H1/H2/H3, no H8 miss); job 3 SV rabbit-hole queries (class 1 sites padded). scriptErrorsMax 0, BP 10 min n/a (correctness, not timing).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1292,15 +1292,24 @@
         "ts3fixes: settings on: kCloudedBornIdentityX, kCloudedZ",
         "ts3fixes: settings on: kCloudedBornUrns"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "sv-l1-prosports-1207",
       "note": "[clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §130 kCloudedRhHhProSports: household ProSports job may park; readers lent/served; game-day window holds the stadium",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1387,7 +1396,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1421,9 +1431,9 @@
     {
       "id": "sv-l1-venue-1207",
       "note": "[clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §131 H3 kCloudedVenueRouteHook: route plans page born venues in; H8 backstop must stay silent",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1510,7 +1520,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1543,9 +1554,9 @@
     {
       "id": "sv-l1-rhquery-1207",
       "note": "[clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §133 kCloudedRhqLength: class 1 Length-only sites answered padded",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1632,7 +1643,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

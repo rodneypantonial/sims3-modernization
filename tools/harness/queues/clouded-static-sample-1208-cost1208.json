@@ -2,7 +2,7 @@
   "note": "clouded-cost-1208 copy of clouded-static-sample-1208 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). clouded-static-sample-1208 (docs/370 §151): one clouded sweep per world restricted (clouded_sweep onlyLots) to the world-file lots of the static runtime-only set cover in docs/data/clouded-static-coverage-1208.md (57 lots, 10 worlds; the 21 Rivervue save lots need a save-load set). Pinned to set clouded-1207r1f (kCloudedBornIdentity on, docs/370 §145). Forbids and requires as the r1f d4 rerun1 sweep jobs, plus the fp mark line (identity captured). Correctness only. After the run: node tools/clouded-static-coverage.ts learn probe-out/queue (the job logs land in the queue output dir; see docs/370 §151.4).",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1394,15 +1394,24 @@
         "ts3fixes: cloudedborn: fp mark lots=0 objects=0 us=0 over=0 held=0",
         "ts3fixes: cloudedborn: fp mark lot=0x0908001F397A8970 threw NullReferenceException"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "ap-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, AppaloosaPlains.world: 14 lot(s) 0x08F3003CEC427C70 0x08F3003DCC09BAB0 0x08F3003CEC427C40 0x08F3003CEC427B30 0x08F30040C7993EF0 0x08F3003DCC09BAA0 0x08F3003DA94F5900 0x08F3003DA94F5910 0x08F3003CEC427690 0x08F3003CEC427900 0x08F3003CEC427A90 0x08F3003CEC427AA0 0x08F3003F6A400260 0x08F3003D1FC1BA40 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1487,7 +1496,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1518,9 +1528,9 @@
     {
       "id": "china-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, China.world: 6 lot(s) 0xADE500296BBFA260 0xADE500295BB04B30 0xADE5002A1176CB50 0xADE500295BB04C30 0xADE5002A5306D280 0xADE50029A42894B0 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1605,7 +1615,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1636,9 +1647,9 @@
     {
       "id": "egypt-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, Egypt.world: 5 lot(s) 0xF5900029A6EC4130 0xF5900029D8C915A0 0x6C11002A4B3CE340 0x6C11002A4B3CE350 0xF590002A75C8BA40 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1723,7 +1734,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1754,9 +1766,9 @@
     {
       "id": "france-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, France.world: 4 lot(s) 0xB1280029A5356C40 0xB128002A108209E0 0xB1280029A5356BC0 0xB1280029A5356BE0 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1841,7 +1853,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1872,9 +1885,9 @@
     {
       "id": "ip-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, IslaParadiso.world: 6 lot(s) 0x08F30052DFC0CAB0 0x08F300530335B030 0x08F30052DFC0CB10 0xC768005559E62CA0 0x08F30052DC063B30 0x08F30053536284B0 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1959,7 +1972,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1990,9 +2004,9 @@
     {
       "id": "ol-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, Oasis Landing.world: 7 lot(s) 0x37020058F6654360 0x29BC005A3FCA96D0 0x5DE50057B2CDFB00 0x5DE500574031EB30 0x5DE5005760A4D640 0x5DE50055422C04E0 0x5DE50055484B58D0 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2077,7 +2091,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -2108,9 +2123,9 @@
     {
       "id": "tb-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, Twinbrook.world: 3 lot(s) 0x8C41002EBBD0DD10 0x6C11002FED8BD860 0x8C41002E1EB04710 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2195,7 +2210,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -2226,9 +2242,9 @@
     {
       "id": "bp-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, Bridgeport.world: 8 lot(s) 0xF5900033F11ED590 0xF5900033BA9E8C60 0xF59000333BC47BD0 0xF590003344965820 0xF5900033BA9E8C10 0xF59000345CBEA900 0xF59000345CBEAA20 0xF59000345CBEAD70 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2313,7 +2329,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -2344,9 +2361,9 @@
     {
       "id": "mf-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, Moonlight Falls.world: 3 lot(s) 0x5DE500499AE9A790 0x5DE500491C8D3070 0x5DE5004AAB6566C0 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2431,7 +2448,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -2462,9 +2480,9 @@
     {
       "id": "sv-static-sample-1208",
       "note": "[clouded-cost-1208 copy of clouded-static-sample-1208] [docs/370 §151] static coverage sample, Sunset Valley.world: 1 lot(s) 0x6C11001C82372890 swept (page in, re-cloud, page in) with the identity objdiff on; set clouded-1207r1f. Template: d4 rerun1 bp-clouded-sweep (forbids, requires, sweepRewind).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2549,7 +2567,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1
+        "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

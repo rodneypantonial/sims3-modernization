@@ -779,15 +779,24 @@
       "noMatch": [
         "clouded: cost wbdnote frames=212 skipped=203 queries=9 checks=3 creates=2944 maybes=4 misses=0 us=5120"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "n2-journal-smoke-sv-1208",
       "note": "[clouded-cost-1208 copy of clouded-n2-journal-smoke-1208] PRINCIPLE SMOKE (docs/389 N2, docs/51 §720; Bin state apex, ~25 min): SV Central Park born page-in + 3 re-cloud page-ins (repro clouded-pagein-cost-sv) with [Clouded] LotJournal=1. Pass: the native journal on, the per-window cost line with misses=0, the world hit line (>= 10x fewer data-object world queries than noting frames), census equal on every page-in and the round trip, 0 script errors, no lot-journal miss. Correctness otherwise as pagein-cost-sv-1207 (r2k). Household untouched: the journal only decides when a read-only world query runs.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-pc",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-pc",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -870,7 +879,8 @@
         "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
         "^OK   clouded: lot journal LotJournal=1 \\(object event 4 node via 0x936BC0": 1,
         "clouded: cost wbdnote frames=\\d+ skipped=[1-9]\\d* queries=\\d+ checks=\\d+ creates=[1-9]\\d* maybes=\\d+ misses=0 us=\\d+": 1,
-        "clouded: cost wbdnote hit world-frames=\\d+ world-queries=\\d+": 1
+        "clouded: cost wbdnote hit world-frames=\\d+ world-queries=\\d+": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -905,7 +915,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     }
   ]
 }

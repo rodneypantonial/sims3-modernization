@@ -125,15 +125,24 @@
         "SKIP detour host destroy enqueue 0xD745A0 (clouded destroy record) at 0x00D745A0: prologue differs",
         "OK   detour host destroy enqueue 0xD745A0 (clouded destroy record) at 0x00D745A0"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "sliced-hhvisit-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §10.2/10.3: household visit to the biggest clouded venue; queued at the insert, frozen through its check, one activation, no ceiling.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -209,7 +218,8 @@
         "^ts3fixes: sliced-pagein: hhvisit lot=0x[0-9A-F]{16} objects=[1-9][0-9]* dist=[0-9]+ queued=True ": 1,
         "^ts3fixes: sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[0-9]+ total-ms=[0-9]+ path=(single|sliced)$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -244,14 +254,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     },
     {
       "id": "sliced-edgecap-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §5 cap: checks frozen, the household Sim waits 5 s at the run, the ceiling activates the lot and the Sim goes on (never stranded).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -329,7 +339,8 @@
         "^ts3fixes: sliced-pagein: activated lot=0x[0-9A-F]{16} .* path=ceiling$": 1,
         "^ts3fixes: sliced-pagein: hh-wait lot=0x[0-9A-F]{16} ms=(5[0-9]{3}|[6-9][0-9]{3}|[1-9][0-9]{4,}) why=run$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -363,14 +374,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     },
     {
       "id": "sliced-paused-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §13.2: a page-in requested in a player pause loads and stays hidden (parked) until unpause; revealed in the first unpaused frame.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -449,7 +460,8 @@
         "^ts3fixes: clouded-sliced: reveal-at-unpause n=[1-9][0-9]*$": 1,
         "^ts3fixes: sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[1-9][0-9]* total-ms=[0-9]+ path=unpause$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -486,7 +498,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
     }
   ]
 }

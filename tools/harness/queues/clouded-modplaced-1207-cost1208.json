@@ -745,15 +745,24 @@
         "ts3fixes: settings on: kCloudedBornIdentityX, kCloudedZ",
         "ts3fixes: settings on: kCloudedBornUrns"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "modplaced-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-modplaced-1207-clouded-1207r1f] [clouded-modplaced-1207] docs/376 §11.12 GC-11 correctness on Sunset Valley with the NRaas full set: every page-in hands its objects to the mod placed-in-lot subscribers (spread over ticks, household rule at once); NOT RUN",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -829,7 +838,8 @@
         "^ts3fixes: cloudedmodplaced: done lot=0x[0-9A-F]{16} objects=[1-9]\\d* handlers=[1-9]\\d* mode=(spread|at-once:\\S+) ticks=\\d+ ms-max=[\\d.]+ throws=0(?! cut)": 1,
         "^ts3fixes: cloudedmodplaced: check verify ok ": 1,
         "^ts3fixes: cloudedmodplaced: check hh ok ": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -864,7 +874,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
       "modSet": "game-copy/mod-sets/lc7-nraas-full-1123"
     }
   ]

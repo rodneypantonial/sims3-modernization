@@ -215869,6 +215869,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -215926,7 +215937,19 @@
         "note": "forces the 60 s clouded cost summaries (fill / preload floor-* counts) into ts3native.log: the fill ends well inside one window (readslice smoke 12-08: no cost fill line)",
         "mustMatch": "cloudedborn: costflush left "
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-bb",
@@ -216170,6 +216193,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -216215,7 +216249,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-dv",
@@ -216459,6 +216505,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -216504,7 +216561,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-hs",
@@ -216748,6 +216817,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -216793,7 +216873,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-lp",
@@ -217037,6 +217129,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -217082,7 +217185,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-ll",
@@ -217326,6 +217441,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -217371,7 +217497,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-mh",
@@ -217615,6 +217753,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -217660,7 +217809,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-mv",
@@ -217904,6 +218065,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -217949,7 +218121,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-rv",
@@ -218193,6 +218377,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -218238,7 +218433,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-rh",
@@ -218482,6 +218689,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -218527,7 +218745,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-st",
@@ -218771,6 +219001,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -218816,7 +219057,19 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "recloud-hb-unit",
@@ -247079,6 +247332,17 @@
         "note": "fill starts from slack"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "force the re-clouded lot back in: the fill never takes a re-clouded lot (CbStep: must-load only), so without this the left-0 wait hung on a natural arrival (mh 12-08: Curious Home 0xAE66005601EA8D00 left 1 for 1200 s; other worlds passed only when a Sim happened to visit)",
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ pending "
+      },
+      {
         "soft": true,
         "cmd": "reflect_call",
         "args": {
@@ -247132,7 +247396,19 @@
         "waitS": 3,
         "note": "peak/private memory at the end of the repro"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0",
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-sweep-rvue",
