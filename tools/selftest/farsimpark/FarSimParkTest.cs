@@ -193,6 +193,8 @@ static class FarSimParkTest
         p.Park(7, false, o); p.Reset();
         Check(p.Count == 0 && p.FailStep == -1, "reset");
 
+        { PC z = new PC(new FarSimOwnCore()); Ops oz = new Ops(); z.Park(70, false, oz); oz.Log();
+          Check(z.Unpark(70, oz, 0, false) && z.Woken(70) && !z.Unpark(70, oz, 1, false), "a wake at time 0 counts as woken (boundary WakeAt >= 0)"); }
         Console.WriteLine(fails == 0 ? "farsimpark selftest: PASS" : "farsimpark selftest: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

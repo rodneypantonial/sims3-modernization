@@ -52,7 +52,7 @@ static class FarSimOwnTest
         Check(o.Claim(2, false) == FarSimOwnCore.kOk && o.Owned(2) && o.Count == 1, "claim");
         Check(o.Claim(2, false) == FarSimOwnCore.kTwoOwners && o.TwoOwners == 1 && o.Count == 1, "second claim: two owners, first keeps the row");
         Check(!o.Mark(3, FarSimOwnCore.MHide, true) && o.HalfBuilt == 1, "mark on a Sim we do not own is refused and counted");
-        o.Mark(2, FarSimOwnCore.MHide, true); o.Mark(2, FarSimOwnCore.MNoUpdate, true);
+        Check(o.Mark(2, FarSimOwnCore.MHide, true), "a mark on an owned row is set (returns true)"); o.Mark(2, FarSimOwnCore.MNoUpdate, true);
         Check(o.Release(2, FarHoldCore.OwnerFO) == FarSimOwnCore.kForeign && o.ForeignRefused == 1 && o.Owned(2), "another owner's tag never releases an FS row");
         Check(o.Release(2, FarHoldCore.OwnerFS) == FarSimOwnCore.kMarksLeft && o.HalfBuilt == 2 && o.Owned(2), "release with marks left is refused (never half built)");
         o.Mark(2, FarSimOwnCore.MHide, false); o.Mark(2, FarSimOwnCore.MNoUpdate, false);

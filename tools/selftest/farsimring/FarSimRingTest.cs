@@ -76,6 +76,7 @@ static class FarSimRingTest
         FarSimRingCore mv = Moving(0, 1000);  // 10 m/s, lead 20 m
         Check(mv.Near(Live + 2500 + 1900, 0, Live) && !mv.Near(-(Live + 2500 + 1900), 0, Live), "moving viewer: the ring leads ahead, not behind");
         Check(!mv.Near(Live + 2500 + 2100, 0, Live), "lead = speed x RingLeadS (20 m at 10 m/s)");
+        Check(!mv.Near(3500, 17437, Live) && mv.Near(2000, 17499, Live), "past the segment end the distance is to the end point (clamp at t = 1), not to the line");
         FarSimRingCore fast = Moving(0, 100000);  // 1 km/s: capped
         long max = fast.LeadMax(Live, Far);
         Check(max == Far - 5000 - Live - 2500, "LeadMax = R_far - GapM - R_live - RingMin");

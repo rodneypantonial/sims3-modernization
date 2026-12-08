@@ -16,6 +16,8 @@ static class CloudedSlicedTest
         Check(CloudedSlicedCore.BudgetMs(600, 1500, 20, false, 0, 0, 0) == 10, "near deadline: cap 10 ms");
         Check(CloudedSlicedCore.BudgetMs(600, 500, 20, false, 0, 0, 0) == 10, "past the margin: 10 ms");
         Check(CloudedSlicedCore.BudgetMs(600, 3000, 0, false, 0, 0, 0) > 0, "frame 0 does not divide by zero");
+        Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 0, 1) == 1, "forced 1 ms replaces the formula (boundary: any forced value > 0)");
+        Check(CloudedSlicedCore.BudgetMs(2, 1020, 20, false, 0, 0, 0) == 10, "deadline minus margin exactly one frame: cap 10 ms (boundary t <= frame)");
         Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 4, 0, 0) == 4 && CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 30, 0, 0) == 10 && CloudedSlicedCore.BudgetMs(600, 3000, 20, true, -3, 0, 0) == 0, "preload: min(10, slack), never negative");
         Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, true, 4, 1, 0) == 35 && CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 2, 2) == 50, "household wait 35, past the cap 50, over the forced knob");
         Check(CloudedSlicedCore.BudgetMs(600, 3000, 20, false, 0, 0, 2) == 2, "forced knob replaces the formula");
