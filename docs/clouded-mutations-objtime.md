@@ -84,6 +84,11 @@ meaning is lane A's), `MeteorShower` (5 lost sites; the draw is S6).
   regexCases are in the repros. Queues: `clouded-alarmcarry-1209.json` (Steam SV correctness) and
   `clouded-alarmcarry-store-1209-ea.json` (EA, Sunlit Tides; pin the EA package first). NOT ARMED; there is no timing queue
   because the point is correctness.
+  EA queue repinned 12-09 to set `clouded-1208l-ea169-sp-ac` (= `clouded-1208l-ea169-sp`, only ts3fixes rebuilt with the carry and
+  `kCloudedAlarmCarry` on; asi / ini / agent bytes equal) and judged on EXACTNESS only: per re-clouded lot `owner-gone=0`,
+  `target-skip=0`, no `threw`, no `off-or-scope` (so restored + startup = captured), `recloud in ... census=equal` and a hard
+  `idsrefs` step (differs 0, dangling 0). `clouded-alarmcarry-st` no longer requires `Plant.EvaluatePlantGrowth` or
+  `dead=0 weeds=0` (plant state is a soft info step). The Steam SV repro keeps the growth bar.
   `tools/selftest/cloudedalarmcarry` passes 21 cases plus source-order checks.
 - Risks: the restored timer object is built by reflection on EA's private `Timer` (the same fields `CxRun` already reads). Owner ids
   must survive the page-in (`owner-gone` > 0 would show they do not). Callbacks that reach a Sim fire late at page-in, as a late
