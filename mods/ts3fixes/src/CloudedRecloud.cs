@@ -1616,7 +1616,7 @@ namespace Ts3Fixes
                 else { ulong one; if (!RcParse(op.Substring(11), out one)) return "recloud: REFUSED bad lot id"; ids.Add(one); }
                 int ok = 0;
                 foreach (ulong id in ids) if (CbIndex(id) >= 0 && CbPageIn(id, "recloud-in")) ok++;
-                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending();
+                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending() + " deferred " + CbAfterFlushCount(ids);
                 DiagLine(r);
                 return r;
             }
