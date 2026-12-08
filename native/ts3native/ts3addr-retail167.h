@@ -22,6 +22,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004A7910, 0x004A7CE0},
     {0x004A8380, 0x004A86A0},
     {0x004A850F, 0x004A882F},
+    {0x004A8F70, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x004AA1B0, 0x004AA490},
     {0x004AFFC0, 0x004B0110},
     {0x004B009E, 0x004B01EE},
@@ -46,6 +47,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004E3F70, 0x004E44E0},
     {0x004E3F84, 0x004E44F4},
     {0x004E3F90, 0x004E4500},
+    {0x004E4170, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x004E41F0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x004E5920, 0x004E5E70},
     {0x004E5CB0, 0x004E6200},
     {0x004E69D0, 0x004E6F20},
@@ -77,6 +80,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0056FA98, 0x0056D048},
     {0x005718C0, 0x005719C0},
     {0x00571A50, 0x00571B50},
+    {0x00571AB4, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00571B90, 0x00571C90},
     {0x00571BF3, 0x00571CF3},
     {0x00571C3C, 0x00571D3C},
@@ -91,6 +95,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00572400, 0x00572500},
     {0x00577060, 0x005774A0},
     {0x00580420, 0x0056C070},
+    {0x005816F2, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x005833C0, 0x005837D0},
     {0x00583D00, 0x00584160},
     {0x0058D996, 0x00000000},
@@ -512,6 +517,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0073DEF0, 0x0073DFC0},
     {0x0073DFB0, 0x0073E080},
     {0x0073E000, 0x0073E0D0},
+    {0x00741D50, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00742710, 0x00742900},
     {0x00742A95, 0x00742C85},
     {0x007460F0, 0x007462E0},
@@ -618,6 +624,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0078C440, 0x0078C7E0},
     {0x0078D360, 0x0078D700},
     {0x0078D3E0, 0x0078D780},
+    {0x0078D400, 0x00000000},  // clouded-sliced-ops.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0078D520, 0x0078D8C0},
     {0x0078D5B0, 0x0078D950},
     {0x0078F2B0, 0x0078F670},
@@ -635,9 +642,23 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007B0A24, 0x007B0D74},
     {0x007C4450, 0x00000000},
     {0x007CFA30, 0x007CFC30},
+    {0x007CFC00, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D2DB0, 0x007D3170},
+    {0x007D3C30, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D3C60, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D3EC0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D3F70, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D4420, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D6660, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D6710, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D69B0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D71C0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D7580, 0x007D77B0},
+    {0x007D76F0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D7760, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D80E0, 0x007D8310},
+    {0x007D8240, 0x00000000},  // clouded-recskip.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x007D8260, 0x00000000},  // clouded-recskip.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x007D98C0, 0x007D9B10},
     {0x007E2530, 0x007E2950},
     {0x007E7A3D, 0x007E7E2D},
@@ -743,6 +764,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00834B80, 0x008346C0},
     {0x00834DC0, 0x00834900},
     {0x00835110, 0x00834C50},
+    {0x008351AA, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00835240, 0x00834D80},
     {0x008352F1, 0x00834E31},
     {0x00835390, 0x00834ED0},
@@ -769,6 +791,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00847697, 0x00846C17},
     {0x00847C57, 0x00000000},
     {0x00849588, 0x00848AE8},
+    {0x0084CEA4, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0084EABD, 0x0084E06D},
     {0x00853521, 0x00852AD1},
     {0x0085AAA0, 0x00845DC0},
@@ -805,14 +828,25 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00935E1B, 0x0093493B},
     {0x009361D0, 0x00000000},
     {0x00936BC0, 0x009355F0},
+    {0x00936CE0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00936DB0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00936EB0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x009375A0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00937F60, 0x00000000},
     {0x00938B50, 0x00937570},
     {0x00938D00, 0x00937720},
     {0x00939100, 0x00937B20},
     {0x00939170, 0x00937B90},
+    {0x00939220, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00939420, 0x00937E40},
+    {0x00939544, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00939560, 0x00937F80},
     {0x009395A0, 0x00937FC0},
+    {0x0093968B, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x009396D7, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x009399F0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00939B60, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00939B94, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0093A21C, 0x00000000},
     {0x0093A23F, 0x00000000},
     {0x0093E190, 0x0093CBC0},
@@ -838,8 +872,19 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00947FA0, 0x00946A60},
     {0x00948050, 0x00946B10},
     {0x00948F30, 0x009479F0},
+    {0x0094ED90, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x0094EFEE, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x0094F08B, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x0094F092, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x0094F0CB, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x0094F10C, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0094F1C0, 0x00000000},
+    {0x0094F3D0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0094F58B, 0x00000000},
+    {0x0094FB60, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x0094FCE0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00950240, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x009503F3, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00951420, 0x0094FE70},
     {0x009519C0, 0x00950410},
     {0x00951AE0, 0x00950530},
@@ -858,6 +903,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00959060, 0x00957A90},
     {0x00959670, 0x009580A0},
     {0x0095BA60, 0x0095A490},
+    {0x0095EFB6, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0095EFF2, 0x0095D9B2},
     {0x0096B850, 0x0096A080},
     {0x0099C299, 0x0099AAD9},
@@ -888,7 +934,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00AB1363, 0x00AAF9F3},
     {0x00AB1410, 0x00AAFAA0},
     {0x00AB16ED, 0x00AAFD7D},
+    {0x00AB4BC0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00AB4C00, 0x00AB3310},
+    {0x00AB5130, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00AB70B0, 0x00AB59B0},
     {0x00AB8540, 0x00AB6E40},
     {0x00AB88A0, 0x00000000},
@@ -902,15 +950,21 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00AC20E0, 0x00AC1250},
     {0x00AC2190, 0x00AC1300},
     {0x00AC5C90, 0x00AC4E00},
+    {0x00ACE1F5, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00ACF0EA, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00ACF3CF, 0x00ACE53F},
     {0x00ADAE50, 0x00AD9F50},
     {0x00ADD2C0, 0x00ADC3E0},
     {0x00ADD860, 0x00ADC980},
+    {0x00AE00A0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00AE6080, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00B02360, 0x00B009F0},
     {0x00B0E3C6, 0x00000000},
     {0x00B11A95, 0x00B10295},
     {0x00B11A9C, 0x00B1029C},
     {0x00B11ABF, 0x00B102BF},
+    {0x00B22B00, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B397B5, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00B3DCF0, 0x00000000},
     {0x00B3DDC0, 0x00000000},
     {0x00B3DE50, 0x00000000},
@@ -939,10 +993,19 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00B4821B, 0x00000000},
     {0x00B499D0, 0x00000000},
     {0x00B57F20, 0x00B565C0},
+    {0x00B587D0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B587D4, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B587F9, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B58826, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00B5FAB0, 0x00000000},
     {0x00B5FC5B, 0x00000000},
     {0x00B5FC60, 0x00000000},
     {0x00B69840, 0x00B540E0},
+    {0x00B6D8F0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B6E4F0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B6E4F2, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B6E518, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00B6E52E, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00B745A0, 0x00B73130},
     {0x00B74D10, 0x00000000},
     {0x00BFB320, 0x008C6A50},
@@ -955,6 +1018,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C2A840, 0x00C29350},
     {0x00C2A896, 0x00C293A6},
     {0x00C5FA60, 0x00C5F4C0},
+    {0x00C5FB60, 0x00000000},  // clouded-sliced.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00C60D30, 0x00C60740},
     {0x00C60E70, 0x00000000},
     {0x00C6133B, 0x00C60D5B},
@@ -965,6 +1029,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C626F8, 0x00C621C8},
     {0x00C62AC0, 0x00C62590},
     {0x00C62D40, 0x00C62810},
+    {0x00C63EAC, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C63F4D, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00C64630, 0x00C64210},
     {0x00C65E00, 0x00C65D30},
     {0x00C678D0, 0x00C67710},
@@ -991,13 +1057,24 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C6D970, 0x00C6D7B0},
     {0x00C6D9E8, 0x00C6D828},
     {0x00C6F170, 0x00000000},
+    {0x00C6F520, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C6F9B4, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C701FB, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C70320, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C71067, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C7112C, 0x00000000},  // clouded-sliced.inl: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C7122A, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00C71740, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00C7BF70, 0x00C7BE40},
     {0x00C88D80, 0x00C88CD0},
     {0x00C88FD0, 0x00C88F20},
     {0x00C8EC50, 0x00C8EBB0},
+    {0x00CDBDAC, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00D27FA3, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00D442B0, 0x00D444F0},
     {0x00D4B150, 0x00D4B3A0},
     {0x00D4B159, 0x00D4B3A9},
+    {0x00D4C7E1, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00D5A9C8, 0x00D5AB08},
     {0x00D5A9D2, 0x00D5AB12},
     {0x00D5A9DD, 0x00D5AB1D},
@@ -1015,12 +1092,16 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D614E0, 0x00D61620},
     {0x00D61670, 0x00D617B0},
     {0x00D65800, 0x00D65940},
+    {0x00D6810C, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00D683B7, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x00D686A0, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00D6FCB0, 0x00D6FDB0},
     {0x00D70800, 0x00D709D0},
     {0x00D70870, 0x00D70A40},
     {0x00D70900, 0x00D70AD0},
     {0x00D70A10, 0x00D70BE0},
     {0x00D70A40, 0x00000000},
+    {0x00D70BAE, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00D70E00, 0x00D70FB0},
     {0x00D70FB2, 0x00D71162},
     {0x00D70FBB, 0x00D7116B},
@@ -1047,6 +1128,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D79F50, 0x00D7A3E0},
     {0x00D7BADB, 0x00000000},
     {0x00D7BB0A, 0x00000000},
+    {0x00D7BC70, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00D7E560, 0x00D7E9F0},
     {0x00D7E62A, 0x00D7EABA},
     {0x00D7F000, 0x00D7F490},
@@ -1411,6 +1493,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00ECA9E2, 0x00ECB1E2},
     {0x00ECA9ED, 0x00ECB1ED},
     {0x00ECAA65, 0x00ECB265},
+    {0x00ECBE99, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00F1C800, 0x00F1DC10},
     {0x00F20360, 0x00739AA0},
     {0x00F4AC60, 0x00F4B5B0},
@@ -1429,6 +1512,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00F98A58, 0x0103FD88},
     {0x00F9A5AC, 0x00F9B5B4},
     {0x00FB24F8, 0x00FB3508},
+    {0x00FB2600, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00FB2DA0, 0x00FB3DB0},
     {0x00FB901C, 0x00FBA05C},
     {0x00FBA5CC, 0x00FBB624},
@@ -1477,6 +1561,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00FFC290, 0x00FFD2F8},
     {0x00FFC850, 0x00FFD8B8},
     {0x00FFC854, 0x00FFD8BC},
+    {0x00FFD790, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00FFDD94, 0x00FFEE0C},
     {0x00FFE078, 0x00FFF0E8},
     {0x00FFE0C8, 0x00FFF138},
@@ -1504,12 +1589,18 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01042CA8, 0x01043CC0},
     {0x010433EC, 0x01044404},
     {0x010434C4, 0x00FC2B9C},
+    {0x01043F8C, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x01044320, 0x01045338},
     {0x010445C0, 0x010455D8},
+    {0x01048DA0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x010641B0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x01065268, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x0106528C, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x010652D4, 0x0106630C},
     {0x0106E8A8, 0x0106F8C8},
     {0x0107396C, 0x0102BBA4},
     {0x0107A538, 0x00F998F8},
+    {0x0107E790, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x01088F48, 0x01089F88},
     {0x0108B6B0, 0x0108C6F0},
     {0x0108FCD8, 0x01090D18},
@@ -1645,6 +1736,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011E8FC0, 0x011E9FC0},
     {0x011E8FC4, 0x011E9FC4},
     {0x011E90F0, 0x011EA0F0},
+    {0x011E90F4, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x011E90F5, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x011E90F8, 0x011EA0F8},
     {0x011E90FC, 0x011EA0FC},
     {0x011E9114, 0x011EA114},
@@ -1776,7 +1869,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1738;
+constexpr int ts3addr_count = 1831;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
