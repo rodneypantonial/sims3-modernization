@@ -4,7 +4,7 @@
 // CloudedBornScript.cs, so a rule change shows here without editing this tool). No game run.
 //
 //   node tools/clouded-static-coverage.ts [--worlds-dir game-copy/worlds/ea] [--game <TS3 install, product OBJKs only, read-only>]
-//        [--decomp game-copy/decompiled] [--atlas <boundless-atlas dir>] [--rv-save <Rivervue .nhd>] [--rv-cc <Mods\Packages\Rivervue>]
+//        [--decomp game-copy/decompiled] [--decomp-extra game-copy/decompiled-cc] [--atlas <boundless-atlas dir>] [--rv-save <Rivervue .nhd>] [--rv-cc <Mods\Packages\Rivervue>]
 //        [--csv docs/data/clouded-static-coverage-1208.csv] [--md docs/data/clouded-static-coverage-1208.md]
 //   node tools/clouded-static-coverage.ts --self-check        synthetic fixtures, no game data
 //
@@ -19,13 +19,14 @@
 //   restored fx  owner of a persisted VisualEffect field created only while the field is null: RcRestoreFx (§121) on re-cloud
 //   excluded     a census rule leaves its difference out on purpose (RecloudCore kStateFxOwners / kStartupFxOwners, §117)
 //   NOT COVERED  no rule reaches it (class or product unknown offline, foreign-assembly class decided only live)
+// Script-less OBJK products (no scriptClass key) count as native objects, remade like a native-only entry (§151).
 import assert from 'node:assert/strict';
 import { closeSync, existsSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readIndex, refpack, type Entry } from './extract-assemblies.ts';
 import {
-  CC_OVERRIDES, DS, FR, HB, Hierarchy, OWN, RP, SP, SPW, SR, TP, TS, UR, WBFORCE, hookTables, hooksOf, keyTable, objectKeyStarts,
+  CC_OVERRIDES, DS, FR, HB, Hierarchy, NOSCRIPT_OBJK, OWN, RP, SP, SPW, SR, TP, TS, UR, WBFORCE, hookTables, hooksOf, keyTable, objectKeyStarts,
   packageIndex, productClasses, scanWorld, type LotRow, type Script, type Tuning,
 } from './clouded-world-scan.ts';
 
@@ -106,14 +107,16 @@ export const fxKind = (fx: Fx[]) => fx.some(f => f.persisted && f.guarded && f.s
 // ---- classification --------------------------------------------------------------------------------------------------------------
 export type Verdict = { status: string; how: string; fx: string; runtime: string[]; risk: string; cite: string };
 const GAMEPLAY = new Set(['Sims3GameplaySystems', 'Sims3GameplayObjects', 'Sims3StoreObjects']);
+export const NOSCRIPT = '<no script OBJK>';   // product whose OBJK has no scriptClass key (NOSCRIPT_OBJK)
 // cls: script class, null = no product key (native-only), '?product x' = product without a script class in the read packages
 // lot: held = the lot's reason when it does not page (empty = it pages); keep = the class is a per-object keep kind on a paging lot
 export function classify(h: Hierarchy, r: Rules, cls: string | null, lot: { held: string; keep: boolean }): Verdict {
   const v = (status: string, how: string, cite: string, runtime: string[] = [], risk = '', fx = ''): Verdict => ({ status, how, fx, runtime, risk, cite });
   if (cls === null) return v('remade', 'native-only entry (no product key): native create path, census compares native-only keys', 'docs/370 §104', [], 'census reds seen on native-only entries (§22, §144)');
-  if (cls.startsWith('?product')) return v('NOT COVERED', 'product with no OBJK script class in the read packages (OBJD-only EA products, store or CC content): the live mark classifies it', 'docs/375 G2');
+  if (cls === NOSCRIPT) return v('remade', 'script-less OBJK (no scriptClass): a native object with no script proxy; the lot stream reader 0xC70320 (page-in = lot vtable +0x24) creates it like any record, census counts it by key as a native-only entry', 'docs/370 §41.1 Gap D, §104 point 2 + R3, §151', [], 'census reds seen on native-only entries (§22, §144)');
+  if (cls.startsWith('?product')) return v('NOT COVERED', 'product in no read package (store item not owned, or CC not read): absent = the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike; present = class read only live', 'docs/370 §107 (e), §151', ['unresolved product']);
   const ch = h.chain(cls), nm = (s: string) => ch.some(c => last(c.full) === s), ifs = new Set(ch.flatMap(c => c.ifaces));
-  if (!ch.length) return v('NOT COVERED', 'class not in the decompiled tree: unknown hooks', 'tools/clouded-world-scan.ts hooksOf "unknown"');
+  if (!ch.length) return v('NOT COVERED', 'class not in the decompiled tree (nor --decomp-extra): unknown hooks', 'tools/clouded-world-scan.ts hooksOf "unknown"', ['unknown class']);
   const fx = fxOf(h, cls), fk = fxKind(fx), hooks = hooksOf(h, cls);
   const rt: string[] = [], risks: string[] = [];
   if (fk === 'guarded') rt.push('effects'); else if (fk === 'guarded-state') rt.push('state effects');
@@ -179,6 +182,11 @@ export function coverJobs(lots: { world: string; lot: string; items: string[] }[
   }
   return out;
 }
+// world files first (a new-game sweep reaches them), then save lots only for the items no world file holds
+export function coverWorldsFirst(lots: { world: string; lot: string; items: string[] }[]) {
+  const file = (w: string) => w.endsWith('.world'), jw = coverJobs(lots.filter(l => file(l.world))), got = new Set(jw.flatMap(j => j.covers));
+  return jw.concat(coverJobs(lots.filter(l => !file(l.world)).map(l => ({ ...l, items: l.items.filter(i => !got.has(i)) })).filter(l => l.items.length)));
+}
 
 // ---- product key per object (instance of its first OBJK / OBJD) -----------------------------------------------------------------------
 // a native-only entry (no OBJK / OBJD in its block) returns its block's first key type instead
@@ -198,7 +206,8 @@ export function objectProducts(list: Buffer, refs: Buffer): (bigint | number)[] 
 // `recloud fx-restore lot= lost= restored= failed=` with failed > 0.
 export type Know = { id: string; match: { class?: string; product?: string; world?: string }; problem: string; status: 'open' | 'fixed' | 'excluded'; commit?: string; evidence: string[]; source: 'curated' | 'ledger' | 'log'; n?: number };
 export const OBJDIFF = /cloudedborn: objdiff lot=0x([0-9A-Fa-f]+)(?: via=\w+)? kind=(missing|extra|changed|moved|nativeonly) class=(\S+)(?: key=(\S+))?(?: id=\S+)?(?: pos=\S+)?(?: owner=(\S+))?(?: fields=(\S+))?/;
-export const FXRESTORE = /recloud fx-restore lot=0x([0-9A-Fa-f]+) lost=(\d+) restored=(\d+) failed=(\d+)/;
+export const IDENTITY = /cloudedborn: objdiff lot=(0x[0-9A-F]{16}) via=\w+ basis=identity total=\d+ shown=\d+ missing=\d+\[(.*?)\] extra=\d+\[(.*?)\] moved=\d+\[(.*?)\] nativeonly=\d+\[(.*?)\]\s*$/;
+export const FXRESTORE =/recloud fx-restore lot=0x([0-9A-Fa-f]+) lost=(\d+) restored=(\d+) failed=(\d+)/;
 export function learnLines(text: string, file: string): Know[] {
   const out: Know[] = [];
   text.split(/\r?\n/).forEach((l, i) => {
@@ -207,6 +216,17 @@ export function learnLines(text: string, file: string): Know[] {
       const cls = m[3] === 'NoScript' ? '<no script>' : m[3], ki = /^0x[0-9A-F]+-0x[0-9A-F]+-0x([0-9A-F]+)$/i.exec(m[4] ?? '')?.[1];
       const product = ki ? BigInt('0x' + ki).toString(16).toUpperCase() : undefined;
       out.push({ id: `log:${m[2]}:${cls}:${product ?? '-'}`, match: { class: cls, ...(product ? { product } : {}) }, problem: `objdiff ${m[2]}${m[6] ? ' fields=' + m[6] : ''}${m[5] && m[5] !== '-' ? ' owner=' + m[5].split(':')[0] : ''}`, status: 'open', evidence: [`${file}:${i + 1}`], source: 'log', n: 1 });
+    }
+    // the per-lot identity line (docs/370 §145 schema, writer CloudedCore.IdentityDiff, parser tools/harness/clouded-objdiff.ts IDENT):
+    // one record per listed entry, kind from its list; fields kept: class, key instance, parent / inv owner class, spawn, side
+    const g = IDENTITY.exec(l);
+    if (g) for (const [kind, list] of [['missing', g[2]], ['extra', g[3]], ['moved', g[4]], ['nativeonly', g[5]]] as const) for (const e of list ? list.split('; ') : []) {
+      const kv = Object.fromEntries(e.split(' ').map(x => { const j = x.indexOf('='); return [x.slice(0, j), x.slice(j + 1)]; }));
+      if (!kv.class) continue;
+      const cls = kv.class === 'NoScript' ? '<no script>' : kv.class, ki = /^0x[0-9A-F]+-0x[0-9A-F]+-0x([0-9A-F]+)$/i.exec(kv.key ?? '')?.[1];
+      const product = ki ? BigInt('0x' + ki).toString(16).toUpperCase() : undefined;
+      const ctx = [kv.parent && 'parent=' + kv.parent.split(':')[0], kv.inv && 'inv=' + kv.inv.split(':').slice(0, 2).join(':'), kv.spawn && 'spawn=' + kv.spawn, kv.side && 'side=' + kv.side, kv.src && 'src=' + kv.src].filter(Boolean).join(' ');
+      out.push({ id: `log:${kind}:${cls}:${product ?? '-'}`, match: { class: cls, ...(product ? { product } : {}) }, problem: `objdiff ${kind} (identity) ${ctx}`.trim(), status: 'open', evidence: [`${file}:${i + 1} lot=${g[1]}`], source: 'log', n: 1 });
     }
     const f = FXRESTORE.exec(l);
     if (f && Number(f[4]) > 0) out.push({ id: `log:fx-restore-failed:lot${f[1].toUpperCase()}`, match: { class: 'fx record' }, problem: `fx-restore failed ${f[4]} of ${f[2]} lost on lot 0x${f[1].toUpperCase()}`, status: 'open', evidence: [`${file}:${i + 1}`], source: 'log', n: 1 });
@@ -297,7 +317,9 @@ export function selfCheck() {
   assert.equal(st('Sims3.Gameplay.Objects.Mail'), 'remade');
   assert.ok(classify(h, r, 'Sims3.Gameplay.Objects.Mail', free).runtime.includes('EA load-script objects'));
   assert.equal(st('Nowhere.Unknown'), 'NOT COVERED');
-  assert.equal(st('?product abc'), 'NOT COVERED');
+  assert.equal(st('?product abc'), 'NOT COVERED'); assert.deepEqual(classify(h, r, '?product abc', free).runtime, ['unresolved product']);
+  assert.equal(st(NOSCRIPT), 'remade'); assert.match(classify(h, r, NOSCRIPT, free).how, /no script proxy/);
+  assert.deepEqual(classify(h, r, 'Nowhere.Unknown', free).runtime, ['unknown class']);
   assert.equal(st(null), 'remade');
   assert.match(classify(h, r, null, free).risk, /§144/);
   // guarded fx owner via a class file on disk is covered by the live run (--check-reds); here the order: guarded fx beats spawner
@@ -312,6 +334,8 @@ export function selfCheck() {
   // set cover: two lots cover three items; the third lot adds nothing
   const j = coverJobs([{ world: 'A', lot: '1', items: ['x', 'y'] }, { world: 'A', lot: '2', items: ['x'] }, { world: 'B', lot: '3', items: ['z', 'x'] }]);
   assert.deepEqual(j.map(x => x.lot), ['1', '3']);
+  // world files first: the save lot covering x and z loses to the world lots; it is kept only for w
+  assert.deepEqual(coverWorldsFirst([{ world: 'S (save)', lot: 's', items: ['x', 'z', 'w'] }, { world: 'A.world', lot: '1', items: ['x'] }, { world: 'B.world', lot: '2', items: ['z'] }]).map(x => `${x.lot}:${x.covers}`), ['1:x', '2:z', 's:w']);
   // knowledge: regex cases for the identity objdiff row (CloudedCore.ObjRow), the class-only row and fx-restore
   const idRow = 'x cloudedborn: objdiff lot=0x0908001F397A8970 kind=missing class=LoveTesterMachine key=0x319E4F1D-0x00000000-0x00000000000A1B2C id=0x1 pos=1.5,0,-2 owner=- fields=pos';
   const lk = learnLines([idRow, 'cloudedborn: objdiff lot=0xAB kind=extra class=NoScript key=- id=? pos=- owner=lot:0x00000000000000CD',
@@ -319,6 +343,12 @@ export function selfCheck() {
     'recloud fx-restore lot=0x7D6F001A00D62480 lost=15 restored=15 failed=0', 'recloud fx-restore lot=0x7D6F001A00D62480 lost=15 restored=13 failed=2'].join('\n'), 'f.log');
   assert.deepEqual(lk.map(k => [k.id, k.match.class, k.match.product ?? '', k.evidence[0]]), [['log:missing:LoveTesterMachine:A1B2C', 'LoveTesterMachine', 'A1B2C', 'f.log:1'],
     ['log:extra:<no script>:-', '<no script>', '', 'f.log:2'], ['log:fx-restore-failed:lot7D6F001A00D62480', 'fx record', '', 'f.log:6']]);
+  // the per-lot identity line (§145 schema): one record per entry; a line that misses a list is not read
+  const idLine = 'x cloudedborn: objdiff lot=0x0908001F397A8970 via=pagein basis=identity total=3 shown=3 missing=1[id=0x0000000000000003 class=FirewalkPit key=0x319E4F1D-0x00000000-0x000000000098A17F src=native+script lot=this level=0 pos=1,0,2] extra=1[id=0x0000000000000009 class=NoScript key=0x2DA18F83-0x00000000-0x00000000B119EAEF src=native parent=Stereo:0x0000000000000004 slot=0x0000ABCD lot=this level=0 pos=0,0,0] moved=0[] nativeonly=1[id=? class=NoScript key=0x319E4F1D-0x00000000-0x0000000000000E4C src=native lot=this level=0 pos=5,0,5 side=-]';
+  const li = learnLines([idLine, idLine.replace(/ nativeonly=.*$/, '')].join('\n'), 'g.log');
+  assert.deepEqual(li.map(k => [k.id, k.problem]), [['log:missing:FirewalkPit:98A17F', 'objdiff missing (identity) src=native+script'],
+    ['log:extra:<no script>:B119EAEF', 'objdiff extra (identity) parent=Stereo src=native'], ['log:nativeonly:<no script>:E4C', 'objdiff nativeonly (identity) side=- src=native']]);
+  assert.match(li[0].evidence[0], /^g\.log:1 lot=0x0908001F397A8970$/);
   assert.match(lk[0].problem, /fields=pos/); assert.match(lk[1].problem, /owner=lot/);
   const led = learnLedger(['{"scope":"clouded","commit":"0286e0c65abc","branch":"b","note":"census: MoonDial phase and AlchemyStation; RecloudCore rule"}', '{"scope":"all","note":"MoonDial"}', 'not json'].join('\n'), w => ['MoonDial', 'AlchemyStation'].includes(w));
   assert.deepEqual(led.map(k => k.id), ['ledger:0286e0c65:MoonDial', 'ledger:0286e0c65:AlchemyStation']);
@@ -333,7 +363,7 @@ export function selfCheck() {
 // ---- main -------------------------------------------------------------------------------------------------------------------------
 type Agg = { world: string; kind: string; products: Set<string>; lots: Set<string>; paging: Set<string>; objects: number; pagingObjects: number; v: Verdict; where: string };
 async function main() {
-  const { values: a, positionals: pos } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, 'worlds-dir': { type: 'string' }, game: { type: 'string' }, decomp: { type: 'string' }, atlas: { type: 'string' },
+  const { values: a, positionals: pos } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, 'worlds-dir': { type: 'string' }, game: { type: 'string' }, decomp: { type: 'string' }, 'decomp-extra': { type: 'string' }, atlas: { type: 'string' },
     'rv-save': { type: 'string' }, 'rv-cc': { type: 'string' }, csv: { type: 'string' }, md: { type: 'string' }, kb: { type: 'string' }, ledger: { type: 'string' }, 'known-lots': { type: 'string' } } });
   if (a['self-check']) { selfCheck(); return; }
   const kbFile = a.kb ?? join(ROOT, 'docs/data/clouded-kind-knowledge.json');
@@ -350,8 +380,9 @@ async function main() {
   if (!atlas) throw new Error('--atlas: boundless-atlas checkout not found (its lot-census parseStream reads the script stream)');
   const { parseStream, className } = await import(new URL('file:///' + join(atlas, 'tools/lot-census.ts').replaceAll('\\', '/')).href);
   const rvSave = a['rv-save'] ?? join(wdir, 'rivervue-save/Rivervue_0x00000000.nhd'), rvCc = a['rv-cc'] ?? '';
-  const t0 = Date.now(), h = Hierarchy.load(decomp), rules = readRules(join(ROOT, 'mods/ts3fixes/src'));
-  const ccDirs = rvCc && existsSync(rvCc) ? [rvCc] : [], product = productClasses(game, ccDirs), ccInst = new Set<bigint>();
+  // --decomp-extra: decompiled CC / store script assemblies (extract-assemblies.ts + ilspycmd -p, one folder per assembly), comma list
+  const t0 = Date.now(), h = Hierarchy.load(decomp, (a['decomp-extra'] ?? '').split(',').filter(d => d && existsSync(d))), rules = readRules(join(ROOT, 'mods/ts3fixes/src'));
+  const ccDirs = rvCc.split(',').filter(d => d && existsSync(d)), product = productClasses(game, ccDirs), ccInst = new Set<bigint>();
   for (const d of ccDirs) for (const f of readdirSync(d).filter(f => f.endsWith('.package'))) { const { fd, e } = packageIndex(join(d, f)); e.filter(x => x.type === T_OBJK).forEach(x => ccInst.add(x.inst)); closeSync(fd); }
   const tn: Tuning = { commercial: enumNames(decomp, 'CommercialLotSubType'), residential: enumNames(decomp, 'ResidentialLotSubType') };
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
@@ -390,14 +421,15 @@ async function main() {
       // kind per (class, product); a native-only entry (no product key) is named by its block's first key type
       const kindsHere = new Map<string, { cls: string | null; name: string; prod: Set<string>; where: string; n: number }>(), fileCount = new Set<string>();
       for (const p of prods) {
-        const nat = typeof p === 'number', cls = nat ? null : product.get(p) ?? `?product ${p.toString(16)}`;
+        const nat = typeof p === 'number', cls = nat ? null : product.get(p) ?? (NOSCRIPT_OBJK.has(p) ? NOSCRIPT : `?product ${p.toString(16)}`);
         // shortcut: the block's first key type does not name a native-only entry (images, models), so they are one kind
         const name = nat ? '<no script>' : cls!, cc = !nat && ccInst.has(p), k = `${name}|${cc}`;
         const x = kindsHere.get(k) ?? { cls, name: cc ? `CC ${name}` : name, prod: new Set<string>(), where: cc ? 'CC' : 'file', n: 0 };
         x.n++; if (!nat) x.prod.add(p.toString(16).toUpperCase()); kindsHere.set(k, x); if (cls) fileCount.add(cls);
       }
       // script-only objects (not in the lot object list): rabbit holes, vehicles, houseboats ...
-      const extra = new Map<string, number>(); for (const c of row.classes ?? []) if (!fileCount.has(c)) extra.set(c, (extra.get(c) ?? 0) + 1);
+      // a block whose OBJD names a script-less product reads '?product x' in scanWorld's class list: the same native object (§151)
+      const extra = new Map<string, number>(); for (const c0 of row.classes ?? []) { const m = /^\?product ([0-9a-f]+)$/.exec(c0), c = m && NOSCRIPT_OBJK.has(BigInt('0x' + m[1])) ? NOSCRIPT : c0; if (!fileCount.has(c)) extra.set(c, (extra.get(c) ?? 0) + 1); }
       const st = stream.get(inst);
       const items: string[] = [];
       const put = (kind: string, n: number, prod: Iterable<string>, where: string, v: Verdict) => {
@@ -489,11 +521,11 @@ function report(all: Agg[], rtLots: { world: string; lot: string; items: string[
   const bp = rows.filter(g => /^Bridgeport/.test(g.world) && g.kind === '<no script>');
   L.push(`- Bridgeport native-only entries (no product key) in the world file: ${bp.map(g => `${g.pagingObjects} on ${g.paging.size} paging lots, ${g.objects} on ${g.lots.size} lots`).join('') || 'none'}`);
   // runtime-only kinds and the smallest (world, lot) set that holds each once
-  const jobs = coverJobs(rtLots), cats = new Map<string, number>();
+  const jobs = coverWorldsFirst(rtLots), cats = new Map<string, number>();
   for (const i of new Set(rtLots.flatMap(l => l.items))) { const c = i.split(':')[0]; cats.set(c, (cats.get(c) ?? 0) + 1); }
   L.push('', '## Runtime-only kinds (need a live run)', '', 'Spawned objects, effects, Sim inventories, objects EA load scripts make, save state (inventory binding) and slotted children cannot be checked from the file alone.',
     'Distinct runtime items on paging lots: ' + [...cats].map(([k, n]) => `${k} ${n}`).join(', ') + '.', '',
-    `Smallest set of (world, lot) holding every runtime item once (greedy set cover): ${jobs.length} lots on ${new Set(jobs.map(j => j.world)).size} worlds. One clouded sweep or round-trip job per world covers its lots.`, '',
+    `Smallest set of (world, lot) holding every runtime item once (greedy set cover, world files first, then the save for the items only it holds): ${jobs.length} lots on ${new Set(jobs.map(j => j.world)).size} worlds. One clouded sweep or round-trip job per world covers its lots (queue clouded-static-sample-1208: the world-file lots; the save lots need a save-load set).`, '',
     '| world | lot | items covered | sample |', '|---|---|---|---|');
   for (const j of jobs) L.push(`| ${j.world} | ${j.lot} | ${j.covers.length} | ${j.covers.slice(0, 4).join('; ')} |`);
   L.push('', '## Legend: how_id (csv) -> how [source]', '', ...how.map((x, i) => `${i}. ${x}`));

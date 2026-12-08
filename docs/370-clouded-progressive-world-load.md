@@ -6010,3 +6010,61 @@ RabbitHoleDoorJig (Rivervue 8). The job logs in `probe-out/queue` hold no objdif
 new diff run adds records through `learn`.
 Self-check: `node tools/clouded-static-coverage.ts --self-check` (regex cases for the fx field / guard rules, the objdiff and
 fx-restore lines, classification order, stream walk, set cover). Ledger docs/51 §712.
+
+## 151. Static gap pass over §150's NOT COVERED kinds; live sample queue (2026-12-08, offline, no game run)
+
+Input: §150's 374 NOT COVERED (world, kind) pairs (3280 objects). Tool changes on `feature/static-diff-coverage-1208`; ledger docs/51 §712.
+
+### 151.1 Script-less products (193 of the 201 `?product` kinds) are covered
+- **What they are** [verified, OBJK read of the install]: 193 of the 201 products have an OBJK in the install with no `scriptClass` key at
+  all (component list without a script component; 68 / 72-byte OBJKs, e.g. `0x3CF` in FullBuild0, `0x98D93E` in DeltaBuild0). The scan's
+  `productClasses` stored only OBJKs with a class, so these fell to `?product`. Base game, EP and SP packages alike.
+- **What the game does with them** [verified, logs + docs]: a world object of such a product is a native object with no script proxy.
+  §104 point 2 logged OL `0xE4C`, `0xB86..0xB89`, BP `0xB3F`, `0xC1F` (all in this set) as `<no script>` native-only entries at both ends of
+  a page-in; §41.1 Gap D read 27 of 28 such keys as script-less stubs. The page-in creates them through the same lot stream reader as a world
+  load: `LotObjects_LoadFromStream 0xC70320` (lot vtable +0x24, the slot our born thunk wraps, §104 / `OK clouded: born version` line) ->
+  `ObjectService_CreateFromStream 0x939B60` (only call `0xC71067`, docs/50 N1). No script half, so no script rule is involved; the census
+  counts them as native-only entries by key (§104 R3, `CloudedCore.AddNoScript`); only effect objects (type `0x2DA18F83`) leave the count.
+- **Scanner rule**: `clouded-world-scan.ts` `NOSCRIPT_OBJK` (OBJK without a `scriptClass` key; a class outside `Sims3.*` is not script-less),
+  kind `<no script OBJK>`, status remade, same risk note as native-only entries (§22, §144). The `script-only` doubles (an OBJD-named
+  `?product` in scanWorld's class list next to the same object's OBJK) fold into the same kind.
+
+### 151.2 Store and CC content read
+- `--rv-cc` takes a comma list; the player's `Mods\Packages\Sims 3 Store` merged packages (4 packages, store updates 001-051) resolve the
+  Rivervue save's `0xF430A`, `0xF44DE`, `0xF43C2` and the store class names [verified, OBJK read].
+- `--decomp-extra game-copy/decompiled-cc`: the 61 S3SA assemblies of `Mods\Packages\Rivervue` and the store packages, extracted with
+  `node tools/extract-assemblies.ts <dir> <packages>` and decompiled with `ilspycmd -p -o game-copy/decompiled-cc/<asm> <asm>.dll`
+  (local only, game-copy is ignored). `PhoneTableMidCModsuite : PhoneTable` overrides only `ProductVersion` and `HandsetObjectName`
+  [verified, decompile], so it classifies as PhoneTable (restored fx, state effect).
+- Effect of reading the store packages on the scan: their classes now name store objects on the Rivervue save, so 12 save lots no longer page
+  offline (66 -> 54); the save's paging objects drop 86121 -> 60096. World files change only by the folded doubles (AP 14875 -> 14863).
+
+### 151.3 Real gaps left (6 kinds, 58 objects)
+| world | kind | lots / objects | what breaks (if anything) | proposed fix, lane |
+|---|---|---|---|---|
+| Appaloosa Plains | `?product 98ab10` | 2 / 9 | product in no installed or Mods package. Absent: the reader flags the record unresolved and the loader tail `0xC71206` destroys it (§107 (e)), at world load and page-in alike, so nothing differs [inferred: same reader on both paths, §151.1]. Present (owned store item in DCCache): class unknown offline | live sample (`unresolved product` item, AP job); static: read the DCCache `.dbc` index (not DBPF to our reader), this tool |
+| Bridgeport | `?product 98a17f`, `98a11f`, `98a349` | 2 / 9, 1 / 1, 1 / 1 | same as above | same; BP job |
+| Rivervue save | `?product 0` | 2 / 8 | a key block with instance 0 (broken CC key); resolves to nothing, dropped like an absent product [inferred] | saveload lane (save lots need a save-load set) |
+| Rivervue save | `SnackBagOfChips` (`Sims3.Gameplay.Objects.CookingObjects`) | 16 / 30 | script records of a class in no read assembly (not in the install, Rivervue CC, store packages or top-level Mods); its hooks are unknown, the live classifier decides (docs/376 §3) | find the assembly (DCCache?), then `--decomp-extra`; live: Rivervue saveload lane with identity objdiff |
+
+Per world NOT COVERED kinds after the pass: AP 1, BP 3, Rivervue save 2, every other world 0 (was AP 17, BP 26, China 15, Egypt 22,
+France 16, GPE8 8, IP 23, MF 30, OL 13, SU 23, SS 17, SV 11, SWE7 2, TB 20, Rivervue save 131). Objects covered 100.0% (rounded) on
+every world file but AP and BP (99.9%).
+
+### 151.4 Live sample (runtime-only kinds once) and `learn`
+- Set cover now runs on the world files first and adds save lots only for items no world file holds (`coverWorldsFirst`); unresolved
+  products and unknown classes are cover items too. Result: 57 world-file lots on 10 worlds (AP 14, BP 8, China 6, Egypt 5, France 4,
+  IP 6, MF 3, OL 7, SV 1, TB 3) + 21 Rivervue save lots.
+- Queue `tools/harness/queues/clouded-static-sample-1208.json`: one job per world, repro `clouded-static-sample-<w>` (copy of
+  `clouded-sweep-<w>` with `clouded_sweep` arg `onlyLots` = that world's lots; `clouded-sweep.ts` `onlyFilter`, line
+  `sweep onlyLots: N listed, M clouded at start[, not clouded: ..]`), set clouded-1207r1f (identity on), forbids / requires of the r1f d4
+  sweep jobs plus `^ts3fixes: cloudedborn: fp mark lots=[1-9]\d* objects=[1-9]` (identity captured). The 21 save lots are not in it
+  (r1f does not cloud on save load; morning decision).
+- Chain `probe-out/queue/chain-clouded-static-sample-1208.sh` (waits for the r2f, rivervue-1208b, r1f, saveload-1208 and r2g scripts and
+  chains), then reruns red jobs once, then runs `learn`.
+- **Where the lines land and how to learn them**: chain.ts runs the queue in the worktree, so the job logs and `-ts3native.log` copies are
+  in `.claude/worktrees/static-diff-coverage-1208/probe-out/queue/` (that folder holds only this queue). Command (the chain runs it):
+  `cd .claude/worktrees/static-diff-coverage-1208 && node tools/clouded-static-coverage.ts learn probe-out/queue`. `learn` now reads the
+  per-lot identity line of §145 (`IDENTITY`, one record per missing / extra / moved / nativeonly entry: class, product instance, parent /
+  inventory owner class, spawn, side, src) besides the older per-entry rows. Then regenerate the md / csv with the §150 command plus
+  `--rv-cc "<Mods>\Packages\Rivervue,<Mods>\Packages\Sims 3 Store" --decomp-extra game-copy/decompiled-cc --known-lots docs/data/clouded-known-lots-1208.csv`.

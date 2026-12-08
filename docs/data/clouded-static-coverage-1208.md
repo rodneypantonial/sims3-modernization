@@ -5,164 +5,130 @@ Objects counted on paging lots only. Rules read from our sources at generation t
 
 | world | lots | paging | kinds paging | objects paging | covered % (objects) | covered % (kinds) | NOT COVERED kinds | at-risk kinds |
 |---|---|---|---|---|---|---|---|---|
-| AppaloosaPlains.world | 69 | 63 | 784 | 14875 | 99.0 | 97.8 | 17 | 135 |
-| Bridgeport.world | 82 | 78 | 722 | 16745 | 99.4 | 96.4 | 26 | 92 |
-| China.world | 54 | 54 | 564 | 14126 | 98.9 | 97.3 | 15 | 80 |
-| Egypt.world | 51 | 49 | 574 | 16890 | 98.9 | 96.2 | 22 | 97 |
-| France.world | 60 | 60 | 721 | 20059 | 99.7 | 97.8 | 16 | 96 |
-| GPE8_Future.world | 31 | 27 | 235 | 2277 | 99.5 | 96.6 | 8 | 40 |
-| IslaParadiso.world | 119 | 94 | 669 | 14430 | 98.3 | 96.6 | 23 | 92 |
-| Moonlight Falls.world | 83 | 73 | 737 | 19494 | 99.1 | 95.9 | 30 | 91 |
-| Oasis Landing.world | 65 | 65 | 588 | 23694 | 97.5 | 97.8 | 13 | 79 |
+| AppaloosaPlains.world | 69 | 63 | 769 | 14863 | 99.9 | 99.9 | 1 | 136 |
+| Bridgeport.world | 82 | 78 | 701 | 16730 | 99.9 | 99.6 | 3 | 93 |
+| China.world | 54 | 54 | 550 | 14086 | 100.0 | 100.0 | 0 | 81 |
+| Egypt.world | 51 | 49 | 553 | 16864 | 100.0 | 100.0 | 0 | 98 |
+| France.world | 60 | 60 | 706 | 20055 | 100.0 | 100.0 | 0 | 97 |
+| GPE8_Future.world | 31 | 27 | 228 | 2273 | 100.0 | 100.0 | 0 | 41 |
+| IslaParadiso.world | 119 | 94 | 648 | 14393 | 100.0 | 100.0 | 0 | 93 |
+| Moonlight Falls.world | 83 | 73 | 708 | 19478 | 100.0 | 100.0 | 0 | 92 |
+| Oasis Landing.world | 65 | 65 | 577 | 23458 | 100.0 | 100.0 | 0 | 80 |
 | Rivervue.world | 95 | 4 | 3 | 12 | 100.0 | 100.0 | 0 | 1 |
-| Sims University.world | 56 | 56 | 603 | 19625 | 99.1 | 96.2 | 23 | 64 |
-| Starlight Shores.world | 73 | 67 | 717 | 19864 | 99.5 | 97.6 | 17 | 102 |
-| Sunset Valley.world | 92 | 91 | 627 | 16174 | 99.0 | 98.2 | 11 | 100 |
-| SWE7UniversityTest.world | 19 | 17 | 190 | 2398 | 99.5 | 98.9 | 2 | 27 |
-| Twinbrook.world | 83 | 83 | 764 | 18127 | 99.1 | 97.4 | 20 | 114 |
-| Rivervue.sims3 (save) | 95 | 66 | 2487 | 86121 | 98.9 | 94.7 | 131 | 272 |
-| **all** | | | 10985 | 304911 | 98.9 | 96.6 | 374 | |
+| Sims University.world | 56 | 56 | 581 | 19612 | 100.0 | 100.0 | 0 | 65 |
+| Starlight Shores.world | 73 | 67 | 701 | 19861 | 100.0 | 100.0 | 0 | 103 |
+| Sunset Valley.world | 92 | 91 | 617 | 16132 | 100.0 | 100.0 | 0 | 101 |
+| SWE7UniversityTest.world | 19 | 17 | 189 | 2398 | 100.0 | 100.0 | 0 | 28 |
+| Twinbrook.world | 83 | 83 | 745 | 18121 | 100.0 | 100.0 | 0 | 115 |
+| Rivervue.sims3 (save) | 95 | 54 | 2126 | 60096 | 99.9 | 99.9 | 2 | 245 |
+| **all** | | | 10402 | 278432 | 100.0 | 99.9 | 6 | |
 
-Objects on paging lots by status: remade 232442, WBD replay 27233, restored fx 26277, replayed 12331, NOT COVERED 3280, spawner rule 1847, kept 1419, excluded 82
+Objects on paging lots by status: remade 214120, WBD replay 25006, restored fx 24178, replayed 11796, spawner rule 1846, kept 1383, NOT COVERED 58, excluded 45
 
-The csv lists the 1637 kinds with a rule, an effect, a runtime part or a risk; the other 1734 kinds are plain world-file objects (remade by the native create path, OnStartup only).
+The csv lists the 1385 kinds with a rule, an effect, a runtime part or a risk; the other 1687 kinds are plain world-file objects (remade by the native create path, OnStartup only).
 
 ## NOT COVERED (paging lots)
 
-- 201 kinds, 3229 objects: product with no OBJK script class in the read packages (OBJD-only EA products, store or CC content): the live mark classifies it
-- 3 kinds, 51 objects: class not in the decompiled tree: unknown hooks
+- 1 kinds, 30 objects: class not in the decompiled tree (nor --decomp-extra): unknown hooks
+- 5 kinds, 28 objects: product in no read package (store item not owned, or CC not read): absent = the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike; present = class read only live
 
-Top kinds (of 204; all in the csv, status NOT COVERED):
+Top kinds (of 6; all in the csv, status NOT COVERED):
 
 | kind | where | paging lots | objects | worlds |
 |---|---|---|---|---|
-| ?product 3cf | file | 104 | 286 | AppaloosaPlains, Bridgeport, Egypt, France, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook |
-| ?product 98d93e | file | 17 | 262 | GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing |
-| ?product 98d93f | file | 15 | 226 | GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save) |
-| ?product b85 | script-only | 52 | 120 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook |
-| ?product b89 | file | 52 | 117 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley |
-| ?product 98b317 | file | 4 | 80 | IslaParadiso |
-| ?product b87 | file | 34 | 80 | AppaloosaPlains, Bridgeport, China, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Starlight Shores, Sunset Valley, Twinbrook |
-| ?product 989fe0 | file | 3 | 77 | Rivervue.sims3 (save), Twinbrook |
-| ?product 98d779 | file | 30 | 76 | Moonlight Falls, Rivervue.sims3 (save) |
-| ?product e4c | file | 31 | 75 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook |
-| ?product b86 | file | 31 | 69 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley |
-| ?product 3f4 | file | 7 | 68 | Rivervue.sims3 (save) |
-| ?product daf | file | 32 | 68 | Moonlight Falls, Rivervue.sims3 (save), Sims University |
-| ?product 989a27 | file | 8 | 61 | China, Egypt |
-| ?product 98d93d | script-only | 9 | 59 | GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save) |
-| ?product 98b42c | file | 21 | 45 | Rivervue.sims3 (save) |
-| ?product 98b44a | file | 4 | 42 | IslaParadiso |
-| ?product 98d89d | file | 17 | 40 | Moonlight Falls, Rivervue.sims3 (save) |
-| ?product 98dc1a | file | 2 | 40 | Rivervue.sims3 (save), Sims University |
-| ?product b88 | file | 25 | 38 | AppaloosaPlains, Bridgeport, China, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook |
-| ?product 438 | file | 7 | 37 | Rivervue.sims3 (save) |
-| ?product 98dc19 | file | 2 | 37 | Rivervue.sims3 (save), Sims University |
-| Sims3.Gameplay.Objects.CookingObjects.SnackBagOfChips | script-only | 22 | 36 | Rivervue.sims3 (save) |
-| ?product 3cb | file | 17 | 33 | AppaloosaPlains, Bridgeport, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook |
-| ?product b3f | file | 17 | 31 | AppaloosaPlains, Bridgeport, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley |
-| ?product 98a910 | file | 2 | 30 | Rivervue.sims3 (save) |
-| ?product 98d89c | file | 19 | 30 | Moonlight Falls, Rivervue.sims3 (save) |
-| ?product 98b473 | file | 3 | 28 | IslaParadiso |
-| ?product 98af9d | file | 9 | 26 | AppaloosaPlains, IslaParadiso, Moonlight Falls, Starlight Shores |
-| ?product d3d | file | 18 | 26 | Bridgeport, Rivervue.sims3 (save), Twinbrook |
-| ?product 98dbc0 | file | 11 | 25 | Rivervue.sims3 (save) |
-| ?product 989c00 | file | 4 | 24 | Egypt |
-| ?product 989a16 | file | 10 | 23 | China, France, Rivervue.sims3 (save) |
-| ?product 98a941 | file | 1 | 22 | AppaloosaPlains |
-| ?product 98a9c5 | script-only | 4 | 21 | Rivervue.sims3 (save) |
-| ?product 98d7cc | script-only | 5 | 21 | IslaParadiso, Moonlight Falls, Sims University |
-| ?product c1f | file | 8 | 21 | AppaloosaPlains, Bridgeport, Rivervue.sims3 (save) |
-| ?product ceb | file | 12 | 20 | Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores |
-| ?product 65a | script-only | 10 | 18 | Rivervue.sims3 (save) |
-| ?product 3a1 | file | 13 | 17 | Rivervue.sims3 (save) |
+| Sims3.Gameplay.Objects.CookingObjects.SnackBagOfChips | script-only | 16 | 30 | Rivervue.sims3 (save) |
+| ?product 98a17f | file | 2 | 9 | Bridgeport |
+| ?product 98ab10 | file | 2 | 9 | AppaloosaPlains |
+| ?product 0 | file | 2 | 8 | Rivervue.sims3 (save) |
+| ?product 98a11f | file | 1 | 1 | Bridgeport |
+| ?product 98a349 | file | 1 | 1 | Bridgeport |
 
 ## At risk (covered by a rule not proven live, or a hook no rule reads)
 
 | kind | status | objects | worlds | risk |
 |---|---|---|---|---|
-| <no script> | remade | 75106 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Rivervue, Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | census reds seen on native-only entries (§22, §144) |
-| Sims3.Gameplay.Objects.Electronics.PhoneCell | restored fx | 710 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| <no script> | remade | 70545 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Rivervue, Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | census reds seen on native-only entries (§22, §144) |
+| <no script OBJK> | remade | 2483 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | census reds seen on native-only entries (§22, §144) |
+| Sims3.Gameplay.Objects.Electronics.PhoneCell | restored fx | 709 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorSingleGenderMale | restored fx | 667 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorSingleGenderFemale | restored fx | 657 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorDoubleModern2x1 | restored fx | 615 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Fireplaces.Fireplace+Chimney | restored fx | 612 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleMission | restored fx | 545 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleColonialContemporary | restored fx | 535 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleContemporary | restored fx | 517 | AppaloosaPlains, Bridgeport, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Electronics.ComputerExpensive | restored fx | 512 | AppaloosaPlains, Bridgeport, Egypt, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.Mimics.StoveModern | restored fx | 470 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleExteriorCountry | restored fx | 468 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Fireplaces.Fireplace+Chimney | restored fx | 585 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorDoubleModern2x1 | restored fx | 579 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleColonialContemporary | restored fx | 502 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Electronics.ComputerExpensive | restored fx | 499 | AppaloosaPlains, Bridgeport, Egypt, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleContemporary | restored fx | 499 | AppaloosaPlains, Bridgeport, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleMission | restored fx | 493 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Appliances.FridgeCheap | restored fx | 462 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleIntlCapFull | restored fx | 454 | AppaloosaPlains, Bridgeport, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.FridgeModerate | restored fx | 439 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorFrenchArch2x1 | restored fx | 415 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleCountry | restored fx | 412 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleModern | restored fx | 404 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorFrenchTwoTile | restored fx | 402 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Electronics.PhoneWall | restored fx | 379 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleLuxury | restored fx | 376 | AppaloosaPlains, Bridgeport, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Electronics.ComputerLaptop | restored fx | 359 | AppaloosaPlains, Bridgeport, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingletraditionalInside | restored fx | 322 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleTraditional2x1 | restored fx | 315 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorDoubleModernArch2x1 | restored fx | 307 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSlidingPatio | restored fx | 290 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Electronics.PhoneTable | restored fx | 286 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleStenciledGlassMission | restored fx | 281 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.Mimics.FridgeDrawer | restored fx | 280 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleIntlCapFull | restored fx | 453 | AppaloosaPlains, Bridgeport, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.Mimics.StoveModern | restored fx | 430 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.FridgeModerate | restored fx | 430 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleExteriorCountry | restored fx | 422 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleCountry | restored fx | 403 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorFrenchArch2x1 | restored fx | 398 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleModern | restored fx | 381 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorFrenchTwoTile | restored fx | 380 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleLuxury | restored fx | 370 | AppaloosaPlains, Bridgeport, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Electronics.PhoneWall | restored fx | 350 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Electronics.ComputerLaptop | restored fx | 348 | AppaloosaPlains, Bridgeport, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorDoubleModernArch2x1 | restored fx | 305 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingletraditionalInside | restored fx | 286 | AppaloosaPlains, Bridgeport, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleTraditional2x1 | restored fx | 283 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.Mimics.FridgeDrawer | restored fx | 273 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.HobbiesSkills.FoosballTable | restored fx | 272 | AppaloosaPlains, Bridgeport, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Miscellaneous.TrashCompactor | restored fx | 268 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.Mimics.StoveCountry | restored fx | 264 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSlidingPatio | restored fx | 272 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleStenciledGlassMission | restored fx | 271 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.TombObjects.FloorTrap | restored fx | 257 | China, Egypt, France | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Electronics.BurglarAlarm | restored fx | 235 | AppaloosaPlains, Egypt, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.Mimics.StoveCountry | restored fx | 241 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Electronics.PhoneTable | restored fx | 228 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Miscellaneous.TrashCompactor | restored fx | 226 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorDoubleContemporaryArch3x1 | restored fx | 219 | AppaloosaPlains, Bridgeport, China, France, Moonlight Falls, Oasis Landing, Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.TombObjects.KeystonePanel | restored fx | 217 | China, Egypt, France, Rivervue.sims3 (save) | fx made only while its field is null: §121 restore on re-cloud, not run yet |
-| Sims3.Gameplay.Objects.Fireplaces.Mimics.FireplaceContemporary | restored fx | 202 | AppaloosaPlains, France, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.UrnstoneHuman | restored fx | 199 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Electronics.BurglarAlarm | restored fx | 205 | AppaloosaPlains, Egypt, GPE8_Future, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.TombObjects.FloorSwitch | restored fx | 199 | China, Egypt, France | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Miscellaneous.Candle | restored fx | 189 | AppaloosaPlains, China, Egypt, France, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.DishwasherExpensive | restored fx | 186 | AppaloosaPlains, Egypt, France, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.FridgeExpensive | restored fx | 180 | AppaloosaPlains, Bridgeport, Egypt, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.UrnstoneHuman | restored fx | 198 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Fireplaces.Mimics.FireplaceContemporary | restored fx | 197 | AppaloosaPlains, France, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Environment.Mimics.FirePitValue | restored fx | 180 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Decorations.HayBaleSquare | restored fx | 177 | AppaloosaPlains, China, Egypt, France, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Twinbrook | fx made only while its field is null: §121 restore on re-cloud, not run yet |
-| Sims3.Gameplay.Objects.Fireplaces.Mimics.FireplaceMantleMission | restored fx | 174 | AppaloosaPlains, Bridgeport, France, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleMission2x1 | restored fx | 164 | AppaloosaPlains, Bridgeport, China, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.FoodObjects.Ingredient | restored fx | 164 | Egypt, Rivervue.sims3 (save), Sunset Valley | fx made only while its field is null: §121 restore on re-cloud, not run yet |
-| Sims3.Gameplay.Objects.Appliances.WashingMachineCheap | restored fx | 153 | Rivervue.sims3 (save), Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleMission2x1 | restored fx | 162 | AppaloosaPlains, Bridgeport, China, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.FridgeExpensive | restored fx | 161 | AppaloosaPlains, Bridgeport, Egypt, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Fireplaces.Mimics.FireplaceMantleMission | restored fx | 159 | AppaloosaPlains, Bridgeport, France, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Decorations.HayBaleSquare | restored fx | 156 | AppaloosaPlains, China, Egypt, France, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Twinbrook | fx made only while its field is null: §121 restore on re-cloud, not run yet |
+| Sims3.Gameplay.Objects.Miscellaneous.Candle | restored fx | 155 | AppaloosaPlains, China, Egypt, France, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorDoubleTraditional3x1 | restored fx | 152 | China, Egypt, France, Rivervue.sims3 (save), Sims University, Starlight Shores, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Electronics.ComputerCheap | restored fx | 151 | AppaloosaPlains, Bridgeport, France, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Gardening.HarvestPlantFrostable | restored fx | 149 | Rivervue.sims3 (save) | fx made only while its field is null: §121 restore on re-cloud, not run yet |
-| Sims3.Gameplay.Objects.Electronics.PhoneSmart | restored fx | 144 | Rivervue.sims3 (save), Sims University | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Decorations.FishBowl | restored fx | 141 | Bridgeport, Egypt, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley | fx made only while its field is null: §121 restore on re-cloud, not run yet |
-| Sims3.Gameplay.Objects.Appliances.Mimics.WasherDorm | restored fx | 126 | Rivervue.sims3 (save), Sims University | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.WashingMachineCheap | restored fx | 148 | Rivervue.sims3 (save), Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.DishwasherExpensive | restored fx | 143 | AppaloosaPlains, Egypt, France, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Decorations.FishBowl | restored fx | 138 | Bridgeport, Egypt, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley | fx made only while its field is null: §121 restore on re-cloud, not run yet |
 | Sims3.Gameplay.Objects.TreasureSpawnPoint | restored fx | 125 | China, Egypt, France | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorDoubleTraditionalArch3x1 | restored fx | 124 | Egypt, France, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.ChildrenObjects.PottyChair | restored fx | 120 | AppaloosaPlains, China, France, GPE8_Future, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.Mimics.BarbequeValue | restored fx | 118 | AppaloosaPlains, Bridgeport, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.Mimics.WasherDorm | restored fx | 120 | Rivervue.sims3 (save), Sims University | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorDoubleContemporary3x1 | restored fx | 117 | AppaloosaPlains, Bridgeport, China, Egypt, France, GPE8_Future, IslaParadiso, Moonlight Falls, Oasis Landing, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.Mimics.BarbequeCommunity | restored fx | 117 | AppaloosaPlains, Bridgeport, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.Mimics.BarbequeCommunity | restored fx | 116 | AppaloosaPlains, Bridgeport, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.Mimics.BarbequeValue | restored fx | 115 | AppaloosaPlains, Bridgeport, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.FenceDeckMetal_Gate2x1 | restored fx | 114 | AppaloosaPlains, Bridgeport, China, Egypt, France, IslaParadiso, Rivervue.sims3 (save), Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.HeroDoor | restored fx | 114 | Bridgeport, Sims University, Starlight Shores | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Fishing.FishingSpawner6 | restored fx | 113 | AppaloosaPlains, Bridgeport, Egypt, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | fx made only while its field is null: §121 restore on re-cloud, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleModernArch | restored fx | 113 | Bridgeport, China, Egypt, France, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Sims University | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorDoubleEgyptArch2x1 | restored fx | 107 | China, Egypt, France, Rivervue.sims3 (save) | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Vehicles.CarSports | restored fx | 105 | AppaloosaPlains, Bridgeport, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleWarehouse | restored fx | 104 | Rivervue.sims3 (save), Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Electronics.PhoneSmart | restored fx | 108 | Rivervue.sims3 (save), Sims University | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.ChildrenObjects.PottyChair | restored fx | 107 | AppaloosaPlains, China, France, GPE8_Future, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Vehicles.CarSports | restored fx | 104 | AppaloosaPlains, Bridgeport, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorDoubleEgyptArch2x1 | restored fx | 101 | China, Egypt, France | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.FoodObjects.Ingredient | restored fx | 101 | Egypt, Rivervue.sims3 (save), Sunset Valley | fx made only while its field is null: §121 restore on re-cloud, not run yet |
 | Sims3.Gameplay.Objects.Fishing.FishingSpawner8 | restored fx | 100 | China, IslaParadiso, Moonlight Falls, Oasis Landing, Starlight Shores, Sunset Valley, Twinbrook | fx made only while its field is null: §121 restore on re-cloud, not run yet |
-| Sims3.Gameplay.Objects.Door.FenceTallPrivacy_Gate2x1 | restored fx | 99 | AppaloosaPlains, Moonlight Falls, Rivervue.sims3 (save), Sims University, SWE7UniversityTest, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorSingleExteriorCountryArch | restored fx | 98 | AppaloosaPlains, Bridgeport, China, Egypt, France, Rivervue.sims3 (save), Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleContemporaryArch2x1 | restored fx | 97 | China, Egypt, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Appliances.DishwasherCheap | restored fx | 94 | AppaloosaPlains, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.DoorSingleCountryArch | restored fx | 90 | AppaloosaPlains, China, Egypt, France, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleModernArch | restored fx | 92 | Bridgeport, China, Egypt, France, IslaParadiso, Oasis Landing, Rivervue.sims3 (save), Sims University | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleContemporaryArch2x1 | restored fx | 92 | China, Egypt, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Sims University, Starlight Shores, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorDoubleTraditionalArch3x1 | restored fx | 92 | Egypt, France, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorDoubleEgypt | restored fx | 88 | China, Egypt, France | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleCountryArch | restored fx | 86 | AppaloosaPlains, China, Egypt, France, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorSingleAsian | restored fx | 86 | China | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Vehicles.CarNormal1 | restored fx | 85 | AppaloosaPlains, Bridgeport, IslaParadiso, Moonlight Falls, Oasis Landing, Rivervue.sims3 (save), Starlight Shores | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.Door.FenceTallMetalMesh_Gate | restored fx | 85 | AppaloosaPlains, Bridgeport, Egypt, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
-| Sims3.Gameplay.Objects.Door.FenceRedwood_Gate | restored fx | 84 | AppaloosaPlains, IslaParadiso, Rivervue.sims3 (save), Starlight Shores, Sunset Valley | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 | Sims3.Gameplay.Objects.TombObjects.AncientCoinPile | restored fx | 84 | China, Egypt, France, Rivervue.sims3 (save) | fx made only while its field is null: §121 restore on re-cloud, not run yet |
 | Sims3.Gameplay.Objects.Door.DoorSingleTraditional2x1Tomb | restored fx | 84 | China, Egypt, France | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Appliances.DishwasherCheap | restored fx | 83 | AppaloosaPlains, IslaParadiso, Moonlight Falls, Rivervue.sims3 (save), Sims University, Starlight Shores, Sunset Valley | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorSingleWarehouse | restored fx | 83 | Rivervue.sims3 (save), Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Fireplaces.Mimics.FireplaceMantleModern2x1 | restored fx | 79 | AppaloosaPlains, Bridgeport, Egypt, GPE8_Future, Moonlight Falls, Rivervue.sims3 (save), Starlight Shores, Sunset Valley, Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.FenceDeckAgedWood_Gate2x1 | restored fx | 79 | AppaloosaPlains, Bridgeport, China, Egypt, Moonlight Falls, Rivervue.sims3 (save), Twinbrook | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
+| Sims3.Gameplay.Objects.Door.DoorDoubleAsian | restored fx | 76 | China | state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet |
 
-... 316 more at-risk kinds in the csv (column at_risk).
+... 304 more at-risk kinds in the csv (column at_risk).
 
 ## Known from runs (docs/data/clouded-kind-knowledge.json)
 
@@ -171,25 +137,25 @@ Top kinds (of 204; all in the csv, status NOT COVERED):
 | record | status | kinds | worlds (paging lots) | problem | evidence |
 |---|---|---|---|---|---|
 | cur:bp-native-extra | open | <no script> | Bridgeport 78 | venue-arrival page-ins count objects=N+1/N: the native lot vector holds one proxied non-Sim entry the lot query does not list (diag built, cause open) | docs/370 §144; docs/370 §143 |
-| cur:firewalk-fx | open | FirewalkPit | Rivervue.sims3 (save) 2 | same guard as LoveTesterMachine (mIdleFX): exposed to the §121 loss, never seen in a run | docs/370 §121 |
+| cur:firewalk-fx | open | FirewalkPit | Rivervue.sims3 (save) 1 | same guard as LoveTesterMachine (mIdleFX): exposed to the §121 loss, never seen in a run | docs/370 §121 |
 | cur:junkpile-twinkle | open | JunkPileSmall | Twinbrook 2 | junkyard re-cloud page-in: extra fx 0F5AC523 (ep2JunkPileTwinkleSmall), JunkPile.mFullVFX nulled; cause not proven | docs/370 §142 |
-| cur:rh-doorjig | open | RabbitHoleDoorJig | Rivervue.sims3 (save) 8 | RabbitHole.OnLoad remakes a door jig per door slot; a world-file layer jig destroys itself (sGameLoadedFromWorldFile); page-in counts remade jigs (remade=2 / rc=-21 path) | docs/384 (bugfix/cpark-recloud-census-1208): clouded-ids remade=2 remade-classes RabbitHoleDoorJig; docs/370 §36 (RabbitHole row) |
+| cur:rh-doorjig | open | RabbitHoleDoorJig | Rivervue.sims3 (save) 7 | RabbitHole.OnLoad remakes a door jig per door slot; a world-file layer jig destroys itself (sGameLoadedFromWorldFile); page-in counts remade jigs (remade=2 / rc=-21 path) | docs/384 (bugfix/cpark-recloud-census-1208): clouded-ids remade=2 remade-classes RabbitHoleDoorJig; docs/370 §36 (RabbitHole row) |
 | cur:apartment-shell | fixed | PublicRoomMarker | Bridgeport 36, Rivervue.sims3 (save) 6, Sims University 1 | apartment shell objects replayed by CbReplayEpB's apartment step when the whole lot pages in (not run) | docs/370 §48 |
 | cur:applebob-fx | fixed @58a6c5f08 | AppleBobbingContestTank | Rivervue.sims3 (save) 2 | re-cloud page-in lost fx 341A7835 (ep8AppleBobbingRampDown): StartVFX guarded by mWaterVFX (fix RcRestoreFx built, not run) | docs/370 §121 |
-| cur:createdetect | fixed @2db6224dd | <no script> | AppaloosaPlains 63, Bridgeport 78, China 49, Egypt 47, France 60, GPE8_Future 12, IslaParadiso 94, Moonlight Falls 66, Oasis Landing 65, Rivervue.sims3 (save) 66, Rivervue 4, Sims University 56, Starlight Shores 66, Sunset Valley 78, SWE7UniversityTest 12, Twinbrook 82 | re-cloud kept the clouded-create baseline: CdForget after OutWrite makes the next look a baseline (create detector) | docs/370 §114; docs/370 §49 |
+| cur:createdetect | fixed @2db6224dd | <no script> | AppaloosaPlains 63, Bridgeport 78, China 49, Egypt 47, France 60, GPE8_Future 12, IslaParadiso 94, Moonlight Falls 66, Oasis Landing 65, Rivervue.sims3 (save) 54, Rivervue 4, Sims University 56, Starlight Shores 66, Sunset Valley 78, SWE7UniversityTest 12, Twinbrook 82 | re-cloud kept the clouded-create baseline: CdForget after OutWrite makes the next look a baseline (create detector) | docs/370 §114; docs/370 §49 |
 | cur:fishing6-fx | fixed @58a6c5f08 | FishingSpawner6 | AppaloosaPlains 2, Bridgeport 1, Egypt 4, IslaParadiso 1, Moonlight Falls 3, Oasis Landing 1, Rivervue.sims3 (save) 2, Starlight Shores 4, Sunset Valley 3, Twinbrook 2 | re-cloud page-in lost 3 active fx: FishingSpot.StartActiveEffects returns while mActiveEffects (persisted) is set (fix RcRestoreFx built, not run) | docs/370 §121 |
 | cur:fishing7-fx | fixed @58a6c5f08 | FishingSpawner7 | AppaloosaPlains 2, Bridgeport 1, China 2, France 3, IslaParadiso 1, Moonlight Falls 2, Rivervue.sims3 (save) 3, Starlight Shores 1, Sunset Valley 3, Twinbrook 1 | re-cloud page-in lost 3 active fx: FishingSpot.StartActiveEffects returns while mActiveEffects (persisted) is set (fix RcRestoreFx built, not run) | docs/370 §121 |
 | cur:lotpond | fixed | LotPond | IslaParadiso 6, Oasis Landing 16, Rivervue.sims3 (save) 4, Sims University 2, SWE7UniversityTest 3 | terrain ponds outside the object layer came back alone when left out of the manifest | docs/370 §16; docs/370 §19 |
 | cur:lovetester-fx | fixed @58a6c5f08 | LoveTesterMachine | Rivervue.sims3 (save) 1 | re-cloud page-in lost fx 20E219DC (ep8LoveTesterInactive): StartIdleFX creates only while mIdleFX is null, the page holds the handle (fix RcRestoreFx built, not run) | docs/370 §121; docs/data/results/2026-12-07-queue-clouded-spawngate-repro-rerun2-1207.md |
-| cur:native-only-left | fixed | <no script> | AppaloosaPlains 63, Bridgeport 78, China 49, Egypt 47, France 60, GPE8_Future 12, IslaParadiso 94, Moonlight Falls 66, Oasis Landing 65, Rivervue.sims3 (save) 66, Rivervue 4, Sims University 56, Starlight Shores 66, Sunset Valley 78, SWE7UniversityTest 12, Twinbrook 82 | a native-only entry beside the layer counts on one side only (WeatherStone lot §22, hidden objects §33); hidden ones are left out of the page-in check | docs/370 §22; docs/370 §33 |
-| cur:plants-plantdef | fixed | HarvestPlant | Rivervue.sims3 (save) 9 | re-cloud page-in brought plants back with PlantDef null; EA deletes them at the reload (fix built, not run) | docs/370 §73 |
-| cur:pool-twins | fixed | Pool | AppaloosaPlains 5, Bridgeport 21, China 7, Egypt 4, France 3, GPE8_Future 1, IslaParadiso 10, Moonlight Falls 5, Oasis Landing 15, Rivervue.sims3 (save) 6, Sims University 2, Starlight Shores 16, Sunset Valley 11, Twinbrook 9 | lot load build managers make Pool twins on a born lot | docs/370 §31 |
-| cur:stairs-twins | fixed | Stairs | AppaloosaPlains 33, Bridgeport 42, China 43, Egypt 32, France 46, GPE8_Future 8, IslaParadiso 50, Moonlight Falls 40, Oasis Landing 29, Rivervue.sims3 (save) 56, Sims University 32, Starlight Shores 42, Sunset Valley 48, SWE7UniversityTest 4, Twinbrook 57 | lot load build managers make Stairs twins on a born lot | docs/370 §31 |
-| cur:stereo-fx | fixed | StereoCheap | AppaloosaPlains 8, Bridgeport 8, China 1, Egypt 2, IslaParadiso 2, Moonlight Falls 15, Oasis Landing 2, Rivervue.sims3 (save) 21, Sims University 15, Starlight Shores 7, Sunset Valley 9, SWE7UniversityTest 3, Twinbrook 11 | speaker effects remade under a new id at every page-in: census names slotted effects by owner + effect instance | docs/370 §104; RecloudCore.EffectLine |
+| cur:native-only-left | fixed | <no script> | AppaloosaPlains 63, Bridgeport 78, China 49, Egypt 47, France 60, GPE8_Future 12, IslaParadiso 94, Moonlight Falls 66, Oasis Landing 65, Rivervue.sims3 (save) 54, Rivervue 4, Sims University 56, Starlight Shores 66, Sunset Valley 78, SWE7UniversityTest 12, Twinbrook 82 | a native-only entry beside the layer counts on one side only (WeatherStone lot §22, hidden objects §33); hidden ones are left out of the page-in check | docs/370 §22; docs/370 §33 |
+| cur:plants-plantdef | fixed | HarvestPlant | Rivervue.sims3 (save) 6 | re-cloud page-in brought plants back with PlantDef null; EA deletes them at the reload (fix built, not run) | docs/370 §73 |
+| cur:pool-twins | fixed | Pool | AppaloosaPlains 5, Bridgeport 21, China 7, Egypt 4, France 3, GPE8_Future 1, IslaParadiso 10, Moonlight Falls 5, Oasis Landing 15, Rivervue.sims3 (save) 5, Sims University 2, Starlight Shores 16, Sunset Valley 11, Twinbrook 9 | lot load build managers make Pool twins on a born lot | docs/370 §31 |
+| cur:stairs-twins | fixed | Stairs | AppaloosaPlains 33, Bridgeport 42, China 43, Egypt 32, France 46, GPE8_Future 8, IslaParadiso 50, Moonlight Falls 40, Oasis Landing 29, Rivervue.sims3 (save) 44, Sims University 32, Starlight Shores 42, Sunset Valley 48, SWE7UniversityTest 4, Twinbrook 57 | lot load build managers make Stairs twins on a born lot | docs/370 §31 |
+| cur:stereo-fx | fixed | StereoCheap | AppaloosaPlains 8, Bridgeport 8, China 1, Egypt 2, IslaParadiso 2, Moonlight Falls 15, Oasis Landing 2, Rivervue.sims3 (save) 15, Sims University 15, Starlight Shores 7, Sunset Valley 9, SWE7UniversityTest 3, Twinbrook 11 | speaker effects remade under a new id at every page-in: census names slotted effects by owner + effect instance | docs/370 §104; RecloudCore.EffectLine |
 | cur:weatherstone | fixed | WeatherStone | Rivervue.sims3 (save) 1 | live-mode entry after a save load spawns another stone (kept spawn, H6); native counts 2, script 1 | docs/370 §17; docs/370 §22 |
 | ledger:0286e0c65:AlchemyStation | fixed @0286e0c65 | AlchemyStation | Moonlight Falls 5, Rivervue.sims3 (save) 1 | docs/370 s117: re-cloud page-in census treats MoonDial's restated phase fx and AlchemyStation's 7 startup candle fx as equal (RecloudCore.RestatedFx/StartupFxJoined), in-why first; repro clouded-sp... | docs/data/fix-ledger.jsonl bugfix/recloud-sliced-1207 |
-| ledger:0286e0c65:MoonDial | fixed @0286e0c65 | MoonDial | Moonlight Falls 3, Rivervue.sims3 (save) 3 | docs/370 s117: re-cloud page-in census treats MoonDial's restated phase fx and AlchemyStation's 7 startup candle fx as equal (RecloudCore.RestatedFx/StartupFxJoined), in-why first; repro clouded-sp... | docs/data/fix-ledger.jsonl bugfix/recloud-sliced-1207 |
-| ledger:3eefba76a:FountainModern | fixed @3eefba76a | FountainModern | AppaloosaPlains 4, Bridgeport 5, China 4, Egypt 2, France 1, IslaParadiso 9, Moonlight Falls 3, Oasis Landing 12, Rivervue.sims3 (save) 3, Starlight Shores 5, Sunset Valley 7, Twinbrook 2 | re-cloud census names slotted VFX effects (type 0x2DA18F83, Slots.GetParentId) by owner + effect: EA remakes FountainModern/Stereo effects under new ids at each page-in (OL 0x37020057BB38CB80 grew ... | docs/data/fix-ledger.jsonl bugfix/recloud-vfx-1206 |
+| ledger:0286e0c65:MoonDial | fixed @0286e0c65 | MoonDial | Moonlight Falls 3, Rivervue.sims3 (save) 1 | docs/370 s117: re-cloud page-in census treats MoonDial's restated phase fx and AlchemyStation's 7 startup candle fx as equal (RecloudCore.RestatedFx/StartupFxJoined), in-why first; repro clouded-sp... | docs/data/fix-ledger.jsonl bugfix/recloud-sliced-1207 |
+| ledger:3eefba76a:FountainModern | fixed @3eefba76a | FountainModern | AppaloosaPlains 4, Bridgeport 5, China 4, Egypt 2, France 1, IslaParadiso 9, Moonlight Falls 3, Oasis Landing 12, Rivervue.sims3 (save) 2, Starlight Shores 5, Sunset Valley 7, Twinbrook 2 | re-cloud census names slotted VFX effects (type 0x2DA18F83, Slots.GetParentId) by owner + effect: EA remakes FountainModern/Stereo effects under new ids at each page-in (OL 0x37020057BB38CB80 grew ... | docs/data/fix-ledger.jsonl bugfix/recloud-vfx-1206 |
 | ledger:52578762c:InsectJig | fixed @52578762c | InsectJig | Rivervue.sims3 (save) 2 | docs/370 s104.8 R2b: spawner-placed ids recorded at ObjectSpawner.TryPlaceSpawnedObjectInWorld join R2 (OL 0x5DE5005541097CC0 extra InsectJig out of every set: ForceSpawnInsects / ClearSpawnedObjec... | docs/data/fix-ledger.jsonl bugfix/ol-fxjig-1207 |
 | ledger:6e3da37bb:FutureFoodSynthesizer | fixed @6e3da37bb | FutureFoodSynthesizer | Oasis Landing 21 | docs/370 s104.9: SV venue-arrival differs 0x6C11001B1FD9D1B0 61/64 and 0x6C11001BA64BDBA0 51/55 were a Sim over-count (CbState now subtracts only Sims in the native vector); no mark asked on a trav... | docs/data/fix-ledger.jsonl bugfix/ol-leftovers-1207 |
 | ledger:a63da7abe:FutureFoodSynthesizer | fixed @a63da7abe | FutureFoodSynthesizer | Oasis Landing 21 | clouded-fxjig-rerun1-1207 spawner-ol-s5-s6 FAIL triage: (1) FishHere.LoopFunc NRE (Christopher Steel, NPC, Stoney Falls): EA inferred, not clouding or the spawn gate: Stoney Falls refused (pinned I... | docs/data/fix-ledger.jsonl bugfix/ol-rerun1-1207 |
@@ -197,7 +163,7 @@ Top kinds (of 204; all in the csv, status NOT COVERED):
 | cur:alchemy-fx | excluded @0286e0c65 | AlchemyStation | Moonlight Falls 5, Rivervue.sims3 (save) 1 | OnStartup makes 7 candle effects (4888F8F6) an EA-loaded lot does not list | docs/370 §117; RecloudCore.kStartupFxOwners |
 | cur:bp-trees | excluded @c049f6f8e | <no script> | Bridgeport 78 | two trees lost across save and reload: EA's save-time SpeedTree merge keeps member 0; census leaves a merged tree out when its kept twin is alive | docs/370 §120; docs/data/results/2026-12-07-queue-clouded-bp-treewho-1207.md |
 | cur:insectjig | excluded | InsectJig | Rivervue.sims3 (save) 2 | runtime insect spawns on a paged lot (no world-file record); spawn gate clears them before the cloud and blocks them while clouded | docs/370 §104; docs/370 §106 |
-| cur:moondial-fx | excluded @0286e0c65 | MoonDial | Moonlight Falls 3, Rivervue.sims3 (save) 3 | OnStartup picks its effect from the lunar phase: one missing + one extra effect line on the owner | docs/370 §117; RecloudCore.kStateFxOwners |
+| cur:moondial-fx | excluded @0286e0c65 | MoonDial | Moonlight Falls 3, Rivervue.sims3 (save) 1 | OnStartup picks its effect from the lunar phase: one missing + one extra effect line on the owner | docs/370 §117; RecloudCore.kStateFxOwners |
 
 Records with no paging kind in the files (runtime-made kinds or held lots only): cur:junkpile-wbd (fixed), cur:houseboat (excluded), cur:gangway (excluded), cur:vacation-spawner (fixed), ledger:4341c26ae:PlumbBob (fixed), ledger:d95cfc014:ObjectSpawner (fixed), ledger:52578762c:ObjectSpawner (fixed), ledger:e952d16c6:ScenarioMoth (fixed), ledger:e952d16c6:ScenarioRoach (fixed).
 
@@ -207,63 +173,55 @@ Records with no paging kind in the files (runtime-made kinds or held lots only):
 - AppleBobbingContestTank: restored fx, fx guarded, at risk: fx made only while its field is null: §121 restore on re-cloud, not run yet; in world files (paging/all objects): Rivervue.sims3 (save) 13/13
 - FishingSpawner6: restored fx, fx guarded, at risk: fx made only while its field is null: §121 restore on re-cloud, not run yet; in world files (paging/all objects): AppaloosaPlains 3/3; Bridgeport 1/1; Egypt 5/5; IslaParadiso 1/1; Moonlight Falls 65/65; Oasis Landing 1/1; Rivervue.sims3 (save) 3/7; Starlight Shores 26/26; Sunset Valley 6/6; Twinbrook 2/2
 - FishingSpawner7: restored fx, fx guarded, at risk: fx made only while its field is null: §121 restore on re-cloud, not run yet; in world files (paging/all objects): AppaloosaPlains 4/4; Bridgeport 1/1; China 5/5; France 3/3; IslaParadiso 1/1; Moonlight Falls 2/2; Rivervue.sims3 (save) 5/7; Starlight Shores 3/3; Sunset Valley 5/5; Twinbrook 1/1
-- FirewalkPit: restored fx, fx guarded, at risk: fx made only while its field is null: §121 restore on re-cloud, not run yet; in world files (paging/all objects): IslaParadiso 0/3; Rivervue.sims3 (save) 17/18
+- FirewalkPit: restored fx, fx guarded, at risk: fx made only while its field is null: §121 restore on re-cloud, not run yet; in world files (paging/all objects): IslaParadiso 0/3; Rivervue.sims3 (save) 1/18
 - Fountain: remade, fx remade; in world files (paging/all objects): none (runtime-made)
-- StereoCheap: remade, fx remade; in world files (paging/all objects): AppaloosaPlains 12/12; Bridgeport 18/18; China 1/1; Egypt 12/12; IslaParadiso 2/2; Moonlight Falls 35/35; Oasis Landing 6/6; Rivervue.sims3 (save) 115/185; Sims University 89/89; Starlight Shores 37/37; Sunset Valley 13/13; SWE7UniversityTest 8/8; Twinbrook 16/16
+- StereoCheap: remade, fx remade; in world files (paging/all objects): AppaloosaPlains 12/12; Bridgeport 18/18; China 1/1; Egypt 12/12; IslaParadiso 2/2; Moonlight Falls 35/35; Oasis Landing 6/6; Rivervue.sims3 (save) 89/185; Sims University 89/89; Starlight Shores 37/37; Sunset Valley 13/13; SWE7UniversityTest 8/8; Twinbrook 16/16
 - Bridgeport native-only entries (no product key) in the world file: 3926 on 78 paging lots, 3926 on 78 lots
 
 ## Runtime-only kinds (need a live run)
 
 Spawned objects, effects, Sim inventories, objects EA load scripts make, save state (inventory binding) and slotted children cannot be checked from the file alone.
-Distinct runtime items on paging lots: EA load-script objects 11, slotted children 1, effects 142, spawned objects 147, Sim inventories 1.
+Distinct runtime items on paging lots: EA load-script objects 11, slotted children 1, effects 131, spawned objects 147, Sim inventories 1, unresolved product 5, unknown class 1.
 
-Smallest set of (world, lot) holding every runtime item once (greedy set cover): 71 lots on 10 worlds. One clouded sweep or round-trip job per world covers its lots.
+Smallest set of (world, lot) holding every runtime item once (greedy set cover, world files first, then the save for the items only it holds): 78 lots on 11 worlds. One clouded sweep or round-trip job per world covers its lots (queue clouded-static-sample-1208: the world-file lots; the save lots need a save-load set).
 
 | world | lot | items covered | sample |
 |---|---|---|---|
-| Rivervue.sims3 (save) | 0xE4FF00EFA4563640 | 31 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetBirdLargeSpawner4; effects: Sims3.Gameplay.Objects.FoodObjects.Ingredient; effects: Sims3.Gameplay.Objects.Gardening.PlantLargeTree; EA load-script objects: Sims3.Gameplay.Core.Stairs |
-| Rivervue.sims3 (save) | 0xE4FF00E93E943AC0 | 23 | EA load-script objects: Sims3.Gameplay.Core.Mailbox; EA load-script objects: Sims3.Gameplay.Objects.Miscellaneous.TrashcanOutside; effects: Sims3.Gameplay.Objects.FoodObjects.Basil; effects: Sims3.Gameplay.Objects.FoodObjects.Bumbleleaf |
-| AppaloosaPlains.world | 0x08F3003CEC427C70 | 16 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetTurtleSpawner4; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner16; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner14; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner14 |
-| China.world | 0xADE500295BB04B30 | 13 | spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerChina2; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner15; effects: Sims3.Gameplay.Objects.TombObjects.AncientCoinPile; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon2 |
-| Egypt.world | 0xF5900029A6EC4130 | 13 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner1; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner19; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner19; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner10 |
-| Rivervue.sims3 (save) | 0x3CF800DBBF62EB90 | 13 | effects: Sims3.Gameplay.Pools.PoolWaterfallArchNoLights; effects: fx record StereoCheap; effects: fx record PoolWaterfallArchNoLights; effects: fx record StereoCommunity |
-| France.world | 0xB1280029A5356C40 | 11 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner19; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner8; spawned objects: Sims3.Gameplay.Objects.Spawners.DigSiteSpawner8; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner34 |
-| China.world | 0xADE500296BBFA260 | 10 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner12; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner12; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner21; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner21 |
+| AppaloosaPlains.world | 0x08F3003CEC427C70 | 18 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetTurtleSpawner4; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner16; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner14; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner14 |
+| China.world | 0xADE500296BBFA260 | 15 | effects: Sims3.Gameplay.Objects.TombObjects.AncientCoinPile; EA load-script objects: Sims3.Gameplay.Pools.Pool; effects: Sims3.Gameplay.Objects.Decorations.HayBaleSquare; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner12 |
+| Egypt.world | 0xF5900029A6EC4130 | 15 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner1; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner19; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner19; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner10 |
+| France.world | 0xB1280029A5356C40 | 14 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner19; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner8; spawned objects: Sims3.Gameplay.Objects.Spawners.DigSiteSpawner8; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner34 |
+| China.world | 0xADE500295BB04B30 | 11 | spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerChina2; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner15; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon2; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner25 |
 | IslaParadiso.world | 0x08F30052DFC0CAB0 | 10 | spawned objects: Sims3.Gameplay.Objects.Miscellaneous.VisualEffectSpawnerFog; spawned objects: Sims3.Gameplay.Objects.Spawners.MarineLifeSpawner; spawned objects: Sims3.Gameplay.Objects.Spawners.SeashellSpawner2; effects: Sims3.Gameplay.Objects.Miscellaneous.UnderwaterCave |
+| Oasis Landing.world | 0x37020058F6654360 | 10 | spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner7; EA load-script objects: Sims3.Gameplay.Core.Platform; EA load-script objects: Sims3.Gameplay.Core.Mailbox; spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner1 |
 | Twinbrook.world | 0x8C41002EBBD0DD10 | 10 | spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner1; spawned objects: Sims3.Gameplay.Objects.Spawners.JunkyardSpawner2; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner2; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner4 |
-| Rivervue.sims3 (save) | 0x3CF800DD6C592650 | 10 | effects: Sims3.Gameplay.Objects.Pets.PetBowlBottomless; effects: Sims3.Gameplay.Objects.Decorations.Mimics.SculptureRewardGhosthunter; effects: Sims3.Gameplay.Objects.Gardening.DeathFlowerBush; effects: Sims3.Gameplay.Objects.FoodObjects.LifeFruit |
-| Oasis Landing.world | 0x37020058F6654360 | 7 | spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner7; spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner1; spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner3; spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner4 |
-| Rivervue.sims3 (save) | 0x3CF800DAC078C3B0 | 7 | effects: Sims3.Gameplay.Objects.FireFightingObjects.FireStationAlarm; effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner23; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner23; effects: Sims3.Gameplay.Objects.FoodObjects.MermadicKelp |
-| Rivervue.sims3 (save) | 0xE4FF00ED537289C0 | 6 | effects: Sims3.Gameplay.Objects.Fishing.Fish; effects: fx record EffectsMachine; effects: fx record DJTurntableUltra; effects: fx record JukeboxModerate |
-| Rivervue.sims3 (save) | 0xE4FF00DED8E8AF90 | 6 | EA load-script objects: Sims3.Gameplay.Objects.SeasonalLotMarker; effects: Sims3.Gameplay.Objects.EasterEgg; effects: Sims3.Gameplay.Objects.Miscellaneous.LoveTesterMachine; effects: fx record LoveTesterMachine |
-| Rivervue.sims3 (save) | 0xE4FF00DFFACE24C0 | 6 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner33; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner33; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawnerMosquito; effects: fx record VisualEffectSpawnerFog |
-| Rivervue.sims3 (save) | 0x6C1100265B870750 | 6 | effects: Sims3.Gameplay.Objects.FoodObjects.FlameFruit; effects: Sims3.Gameplay.Objects.Gardening.OmniPlant; effects: fx record HauntedHouse; effects: fx record FireplaceMantleColonial3x1 |
-| Rivervue.sims3 (save) | 0x813D00F26237A770 | 6 | effects: Sims3.Gameplay.Objects.HobbiesSkills.Inventing.DrillHole; effects: Sims3.Gameplay.Objects.TombObjects.KeystonePanel; effects: fx record StereoTowerGenConsole; effects: fx record AncientCoinPile |
 | AppaloosaPlains.world | 0x08F3003DCC09BAB0 | 5 | spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon3; spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetRodentSpawner1; spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetSnakeSpawner1; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon2 |
-| Bridgeport.world | 0xF5900033F11ED590 | 4 | EA load-script objects: Sims3.Gameplay.Core.MailboxWall; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner36; effects: Sims3.Gameplay.Objects.Vehicles.FoodTruck; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner14 |
+| Bridgeport.world | 0xF5900033F11ED590 | 5 | EA load-script objects: Sims3.Gameplay.Core.MailboxWall; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner36; effects: Sims3.Gameplay.Objects.Vehicles.FoodTruck; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner14 |
+| IslaParadiso.world | 0x08F300530335B030 | 5 | effects: Sims3.Gameplay.Objects.Island.UnchartedIslandMarker; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner11; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner7; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner9 |
+| AppaloosaPlains.world | 0x08F3003CEC427C40 | 4 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetBirdLargeSpawner4; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon3; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon4; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial2 |
 | Egypt.world | 0xF5900029D8C915A0 | 4 | spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner20; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner14; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner12; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner18 |
-| IslaParadiso.world | 0x08F300530335B030 | 4 | effects: Sims3.Gameplay.Objects.Island.UnchartedIslandMarker; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner7; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner9; spawned objects: Sims3.Gameplay.Objects.Spawners.SeashellSpawner1 |
 | IslaParadiso.world | 0x08F30052DFC0CB10 | 4 | effects: Sims3.Gameplay.Objects.Miscellaneous.ScaryCave; spawned objects: Sims3.Gameplay.Objects.Spawners.SeaLifeSpawner6; spawned objects: Sims3.Gameplay.Objects.Spawners.SeashellSpawner6; spawned objects: Sims3.Gameplay.Objects.Spawners.SeaLifeSpawner4 |
-| Rivervue.sims3 (save) | 0xE4FF00E93E943C70 | 4 | effects: fx record JukeboxCheap; effects: fx record DJTurntable; effects: fx record StereoPatioRock; effects: fx record Plate |
 | AppaloosaPlains.world | 0x08F3003CEC427B30 | 3 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetSnakeSpawner2; spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetTurtleSpawner1; spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetBirdSmallSpawner2 |
-| AppaloosaPlains.world | 0x08F3003CEC427C40 | 3 | spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon3; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerCommon4; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial2 |
+| Bridgeport.world | 0xF5900033BA9E8C60 | 3 | unresolved product: ?product 98a17f; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner2; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner13 |
 | Bridgeport.world | 0xF59000333BC47BD0 | 3 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner35; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner50; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner16 |
 | Egypt.world | 0x6C11002A4B3CE340 | 3 | effects: Sims3.Gameplay.Core.PostBoxJobBoard; EA load-script objects: Sims3.Gameplay.Core.PostBoxJobBoard; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner30 |
-| Moonlight Falls.world | 0x5DE500499AE9A790 | 3 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner2; spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial1; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner11 |
+| Egypt.world | 0x6C11002A4B3CE350 | 3 | spawned objects: Sims3.Gameplay.Objects.Spawners.DigSiteSpawner1; effects: Sims3.Gameplay.Objects.TombObjects.KeystonePanel; spawned objects: Sims3.Gameplay.Objects.Spawners.DigSiteSpawner3 |
 | Oasis Landing.world | 0x29BC005A3FCA96D0 | 3 | spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner10; spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner12; spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner11 |
 | Oasis Landing.world | 0x5DE50057B2CDFB00 | 3 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawnerNaniteCommon2; spawned objects: Sims3.Gameplay.Objects.Spawners.DigSiteSpawner16; spawned objects: Sims3.Gameplay.Objects.Spawners.CrystalPlantSpawner1 |
 | AppaloosaPlains.world | 0x08F30040C7993EF0 | 2 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetBirdSmallSpawner4; spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetLizardSpawner4 |
+| China.world | 0xADE5002A1176CB50 | 2 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner23; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner23 |
 | China.world | 0xADE500295BB04C30 | 2 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner22; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner22 |
-| Egypt.world | 0x6C11002A4B3CE350 | 2 | spawned objects: Sims3.Gameplay.Objects.Spawners.DigSiteSpawner1; spawned objects: Sims3.Gameplay.Objects.Spawners.DigSiteSpawner3 |
 | Egypt.world | 0xF590002A75C8BA40 | 2 | spawned objects: Sims3.Gameplay.Objects.TombObjects.AdventureRewards.LeftEyeOfHorusSpawner; spawned objects: Sims3.Gameplay.Objects.TombObjects.AdventureRewards.RightEyeOfHorusSpawner |
 | France.world | 0xB128002A108209E0 | 2 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner27; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner27 |
+| France.world | 0xB1280029A5356BC0 | 2 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner30; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner30 |
 | IslaParadiso.world | 0xC768005559E62CA0 | 2 | EA load-script objects: Sims3.Gameplay.Objects.Miscellaneous.TrashcanIndoorModernHouseboat; EA load-script objects: Sims3.Gameplay.Objects.Island.Helm |
+| Moonlight Falls.world | 0x5DE500499AE9A790 | 2 | spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial1; spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner11 |
 | Moonlight Falls.world | 0x5DE500491C8D3070 | 2 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner22; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner20 |
+| Oasis Landing.world | 0x5DE500574031EB30 | 2 | effects: Sims3.Gameplay.Objects.Decorations.FishBowl; spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner2 |
 | Oasis Landing.world | 0x5DE5005760A4D640 | 2 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner35; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner35 |
-| Rivervue.sims3 (save) | 0x3CF800D7413A44C0 | 2 | effects: fx record Bowl; effects: fx record LightGlobuleTable |
-| Rivervue.sims3 (save) | 0x3CF800DA34FFA6F0 | 2 | effects: fx record Whiteboard; effects: fx record AgeFreezePotion |
-| Rivervue.sims3 (save) | 0xE4FF00ED4D5E4150 | 2 | effects: Sims3.Gameplay.Objects.Decorations.Mimics.FlagPole; effects: fx record FlagPole |
-| Rivervue.sims3 (save) | 0x813D00F26237A600 | 2 | effects: Sims3.Gameplay.Objects.Beds.HeartShapedBed; effects: fx record StereoTowerDecadesBoomBox2x1 |
+| Sunset Valley.world | 0x6C11001C82372890 | 2 | effects: Sims3.Gameplay.Objects.FoodObjects.Ingredient; effects: fx record StereoCheap |
+| AppaloosaPlains.world | 0x08F3003DCC09BAA0 | 1 | effects: Sims3.Gameplay.Objects.Decorations.Mimics.FlagPole |
+| AppaloosaPlains.world | 0x08F3003DA94F5900 | 1 | unresolved product: ?product 98ab10 |
 | AppaloosaPlains.world | 0x08F3003DA94F5910 | 1 | effects: Sims3.Gameplay.Objects.Decorations.HayStack |
 | AppaloosaPlains.world | 0x08F3003CEC427690 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetBirdLargeSpawner3 |
 | AppaloosaPlains.world | 0x08F3003CEC427900 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetBirdLargeSpawner2 |
@@ -271,8 +229,9 @@ Smallest set of (world, lot) holding every runtime item once (greedy set cover):
 | AppaloosaPlains.world | 0x08F3003CEC427AA0 | 1 | effects: Sims3.Gameplay.Objects.Decorations.HayBaleRound |
 | AppaloosaPlains.world | 0x08F3003F6A400260 | 1 | spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerSpecial3 |
 | AppaloosaPlains.world | 0x08F3003D1FC1BA40 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetRodentSpawner2 |
+| Bridgeport.world | 0xF590003344965820 | 1 | unresolved product: ?product 98a349 |
 | Bridgeport.world | 0xF5900033BA9E8C10 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner52 |
-| Bridgeport.world | 0xF5900033BA9E8C60 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.RockGemMetalSpawner13 |
+| Bridgeport.world | 0xF59000345CBEA900 | 1 | unresolved product: ?product 98a11f |
 | Bridgeport.world | 0xF59000345CBEAA20 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner23 |
 | Bridgeport.world | 0xF59000345CBEAD70 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner18 |
 | China.world | 0xADE5002A5306D280 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner29 |
@@ -281,56 +240,70 @@ Smallest set of (world, lot) holding every runtime item once (greedy set cover):
 | IslaParadiso.world | 0x08F30052DC063B30 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner10 |
 | IslaParadiso.world | 0x08F30053536284B0 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.SeashellSpawner3 |
 | Moonlight Falls.world | 0x5DE5004AAB6566C0 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner21 |
-| Oasis Landing.world | 0x5DE500574031EB30 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner2 |
 | Oasis Landing.world | 0x5DE50055422C04E0 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.CauseEffectSpawner6 |
 | Oasis Landing.world | 0x5DE50055484B58D0 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawnerNaniteCommon3 |
+| Twinbrook.world | 0x6C11002FED8BD860 | 1 | effects: Sims3.Gameplay.Objects.FireFightingObjects.FireStationAlarm |
 | Twinbrook.world | 0x8C41002E1EB04710 | 1 | spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawner12 |
-| Rivervue.sims3 (save) | 0x813D00F263BF3C60 | 1 | effects: fx record LightGlobuleFloor |
-| Rivervue.sims3 (save) | 0x813D00F263BF3C80 | 1 | effects: fx record HayPileSmallFull |
-| Rivervue.sims3 (save) | 0x3CF800D946F061A0 | 1 | effects: fx record PortableMp3Player |
+| Rivervue.sims3 (save) | 0xE4FF00EFA4563640 | 17 | effects: Sims3.Gameplay.Objects.Gardening.PlantLargeTree; effects: Sims3.Gameplay.Objects.Gardening.HarvestPlant; effects: Sims3.Gameplay.Pools.PoolWaterfallRock; spawned objects: Sims3.Gameplay.Objects.Spawners.MinorPetLizardSpawner3 |
+| Rivervue.sims3 (save) | 0x3CF800DBBF62EB90 | 14 | unresolved product: ?product 0; effects: Sims3.Gameplay.Pools.PoolWaterfallArchNoLights; effects: fx record PoolWaterfallArchNoLights; effects: fx record StereoCommunity |
+| Rivervue.sims3 (save) | 0x3CF800D9378BB680 | 12 | effects: Sims3.Gameplay.Objects.FoodObjects.Chamomile; effects: Sims3.Gameplay.Objects.FoodObjects.Basil; effects: Sims3.Gameplay.Objects.FoodObjects.Bumbleleaf; effects: Sims3.Gameplay.Objects.FoodObjects.Licorice |
+| Rivervue.sims3 (save) | 0x3CF800DD6C592650 | 11 | effects: Sims3.Gameplay.Objects.Pets.PetBowlBottomless; effects: Sims3.Gameplay.Objects.Decorations.Mimics.SculptureRewardGhosthunter; effects: Sims3.Gameplay.Objects.Gardening.DeathFlowerBush; effects: Sims3.Gameplay.Objects.FoodObjects.LifeFruit |
+| Rivervue.sims3 (save) | 0xE4FF00ED537289C0 | 6 | effects: Sims3.Gameplay.Objects.Fishing.Fish; effects: fx record EffectsMachine; effects: fx record DJTurntableUltra; effects: fx record JukeboxModerate |
+| Rivervue.sims3 (save) | 0xE4FF00DED8E8AF90 | 6 | EA load-script objects: Sims3.Gameplay.Objects.SeasonalLotMarker; effects: Sims3.Gameplay.Objects.EasterEgg; effects: Sims3.Gameplay.Objects.Miscellaneous.LoveTesterMachine; effects: fx record LoveTesterMachine |
+| Rivervue.sims3 (save) | 0xE4FF00DFFACE24C0 | 6 | effects: Sims3.Gameplay.Objects.Fishing.FishingSpawner33; spawned objects: Sims3.Gameplay.Objects.Fishing.FishingSpawner33; spawned objects: Sims3.Gameplay.Objects.Spawners.InsectSpawnerMosquito; effects: fx record VisualEffectSpawnerFog |
+| Rivervue.sims3 (save) | 0x813D00F263BF3C80 | 4 | effects: fx record StereoMediocre; effects: fx record HayBaleSquare; effects: fx record HayPileSmallFull; effects: fx record StereoPatioRock |
+| Rivervue.sims3 (save) | 0x3CF800DAC078C3B0 | 4 | effects: Sims3.Gameplay.Objects.FoodObjects.MermadicKelp; effects: fx record YoungAgainPotion; effects: fx record Aromainator; effects: fx record MermadicKelp |
+| Rivervue.sims3 (save) | 0x813D00F26237A770 | 3 | effects: Sims3.Gameplay.Objects.HobbiesSkills.Inventing.DrillHole; effects: fx record AncientCoinPile; effects: fx record AlchemyStation |
+| Rivervue.sims3 (save) | 0x3CF800DA34FFA6F0 | 2 | effects: fx record Whiteboard; effects: fx record AgeFreezePotion |
+| Rivervue.sims3 (save) | 0x813D00F263BF3C60 | 2 | effects: fx record DJTurntable; effects: fx record LightGlobuleFloor |
+| Rivervue.sims3 (save) | 0x813D00F26237A600 | 2 | effects: Sims3.Gameplay.Objects.Beds.HeartShapedBed; effects: fx record StereoTowerDecadesBoomBox2x1 |
+| Rivervue.sims3 (save) | 0xE4FF00EFEF81A0C0 | 2 | effects: Sims3.Gameplay.Objects.FoodObjects.Pumpkin; effects: fx record PortableMp3Player |
+| Rivervue.sims3 (save) | 0xE4FF00ED4D5E4150 | 1 | effects: fx record FlagPole |
+| Rivervue.sims3 (save) | 0x3CF800D946F06190 | 1 | effects: fx record LightGlobuleTable |
+| Rivervue.sims3 (save) | 0x3CF800DB868638F0 | 1 | effects: Sims3.Gameplay.Objects.FoodObjects.Greenleaf |
+| Rivervue.sims3 (save) | 0x3CF800D9378BB670 | 1 | effects: fx record Plate |
+| Rivervue.sims3 (save) | 0x813D00F26237A520 | 1 | effects: fx record MoonDial |
 | Rivervue.sims3 (save) | 0x813D00F26237A680 | 1 | spawned objects: Sims3.Gameplay.Objects.Gardening.SeedSpawnerUncommon1 |
-| Rivervue.sims3 (save) | 0x813D00F26237A6F0 | 1 | effects: fx record PlateServing |
 | Rivervue.sims3 (save) | 0xE4FF00EC2435DE20 | 1 | effects: fx record MooringPostLand |
-| Rivervue.sims3 (save) | 0x3CF800DAB0E3FDC0 | 1 | effects: fx record LightStrip |
 
 ## Legend: how_id (csv) -> how [source]
 
 0. native-only entry (no product key): native create path, census compares native-only keys [docs/370 §104]
-1. world-builder data: the page-in replays the world-builder step (H2) [mods/ts3fixes/src/CloudedCore.cs:787]
-2. RP: page-in replays ParkingSpace's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-3. world file is the source (native create path) [mods/ts3fixes/src/CloudedCore.cs:787]
-4. RP: page-in replays Mailbox's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-5. EnsureLotObjects kind (H9): EA makes it when missing, the page-in brings the world-file one [mods/ts3fixes/src/CloudedCore.cs:752]
-6. OnStartup / OnLoad run at page-in (H4, self-replaying) [mods/ts3fixes/src/CloudedCore.cs:787]
-7. RP: page-in replays Counter's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-8. persisted effect handle: RcRestoreFx runs EA PersistPostLoad for each lost census line (re-cloud); born lots bind the world-file record (BornScript) [mods/ts3fixes/src/CloudedRecloud.cs:1311]
-9. lot managers / terrain rebuild it at page-in (H1) [mods/ts3fixes/src/CloudedCore.cs:750]
+1. script-less OBJK (no scriptClass): a native object with no script proxy; the lot stream reader 0xC70320 (page-in = lot vtable +0x24) creates it like any record, census counts it by key as a native-only entry [docs/370 §41.1 Gap D, §104 point 2 + R3, §151]
+2. world-builder data: the page-in replays the world-builder step (H2) [mods/ts3fixes/src/CloudedCore.cs:787]
+3. RP: page-in replays ParkingSpace's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+4. world file is the source (native create path) [mods/ts3fixes/src/CloudedCore.cs:787]
+5. RP: page-in replays Mailbox's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+6. EnsureLotObjects kind (H9): EA makes it when missing, the page-in brings the world-file one [mods/ts3fixes/src/CloudedCore.cs:752]
+7. OnStartup / OnLoad run at page-in (H4, self-replaying) [mods/ts3fixes/src/CloudedCore.cs:787]
+8. RP: page-in replays Counter's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+9. persisted effect handle: RcRestoreFx runs EA PersistPostLoad for each lost census line (re-cloud); born lots bind the world-file record (BornScript) [mods/ts3fixes/src/CloudedRecloud.cs:1311]
 10. RP: page-in replays Bed's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-11. RP: page-in replays TV's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-12. product with no OBJK script class in the read packages (OBJD-only EA products, store or CC content): the live mark classifies it [docs/375 G2]
+11. lot managers / terrain rebuild it at page-in (H1) [mods/ts3fixes/src/CloudedCore.cs:750]
+12. RP: page-in replays TV's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 13. RP: page-in replays BikeRack's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 14. RP: page-in replays Crib's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 15. spawner kind: spawns cleared before the cloud and blocked while clouded (spawn gate), spawner replayed at page-in [mods/ts3fixes/src/CloudedSpawnGateCore.cs:16]
-16. RP: page-in replays Vehicle's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-17. per-object keep: stays loaded on the born lot (§56) [docs/370 §56]
-18. persisted handle in the world file: born = BornScript bind runs PersistPostLoad; re-cloud = RcRestoreFx [mods/ts3fixes/src/CloudedRecloud.cs:1311]
-19. RP: page-in replays TubeElevator's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-20. census leaves its restated / startup effect out (§117) [mods/ts3fixes/src/RecloudCore.cs:173]
-21. RP: page-in replays HoloGraphicPlantObject's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-22. WF: world-start fixup not needed per object (BandInstrument) [mods/ts3fixes/src/CloudedCore.cs:118]
-23. RP: page-in replays BuffetTable's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-24. class not in the decompiled tree: unknown hooks [tools/clouded-world-scan.ts hooksOf "unknown"]
-25. census leaves its restated / startup effect out (§117) [mods/ts3fixes/src/RecloudCore.cs:199]
-26. owner remakes its effect at OnStartup (stop-then-create) [mods/ts3fixes/src/CloudedCore.cs:787]
-27. RP: page-in replays SlidingBookcase's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-28. RP: page-in replays SculptingStation's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-29. WF: world-start fixup not needed per object (ShellWithDoor) [mods/ts3fixes/src/CloudedCore.cs:118]
-30. WF: world-start fixup not needed per object (MagicGnomeDog) [mods/ts3fixes/src/CloudedCore.cs:118]
+16. per-object keep: stays loaded on the born lot (§56) [docs/370 §56]
+17. RP: page-in replays Vehicle's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+18. RP: page-in replays TubeElevator's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+19. RP: page-in replays HoloGraphicPlantObject's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+20. WF: world-start fixup not needed per object (BandInstrument) [mods/ts3fixes/src/CloudedCore.cs:118]
+21. persisted handle in the world file: born = BornScript bind runs PersistPostLoad; re-cloud = RcRestoreFx [mods/ts3fixes/src/CloudedRecloud.cs:1311]
+22. RP: page-in replays BuffetTable's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+23. census leaves its restated / startup effect out (§117) [mods/ts3fixes/src/RecloudCore.cs:199]
+24. owner remakes its effect at OnStartup (stop-then-create) [mods/ts3fixes/src/CloudedCore.cs:787]
+25. class not in the decompiled tree (nor --decomp-extra): unknown hooks [tools/clouded-world-scan.ts hooksOf "unknown"]
+26. RP: page-in replays SlidingBookcase's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+27. RP: page-in replays SculptingStation's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+28. WF: world-start fixup not needed per object (ShellWithDoor) [mods/ts3fixes/src/CloudedCore.cs:118]
+29. census leaves its restated / startup effect out (§117) [mods/ts3fixes/src/RecloudCore.cs:173]
+30. product in no read package (store item not owned, or CC not read): absent = the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike; present = class read only live [docs/370 §107 (e), §151]
 31. RP: page-in replays MooringPost's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 32. RP: page-in replays DigitalFishTank's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 33. WF: world-start fixup not needed per object (SeasonalGnome) [mods/ts3fixes/src/CloudedCore.cs:118]
 34. WF: world-start fixup not needed per object (MagicGnomeElvis) [mods/ts3fixes/src/CloudedCore.cs:118]
-35. WF: world-start fixup not needed per object (MagicGnomeHorse) [mods/ts3fixes/src/CloudedCore.cs:118]
-36. RP: page-in replays TimePortal's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
-37. WF: world-start fixup not needed per object (MagicGnomeCat) [mods/ts3fixes/src/CloudedCore.cs:118]
+35. RP: page-in replays TimePortal's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
+36. WF: world-start fixup not needed per object (MagicGnomeCat) [mods/ts3fixes/src/CloudedCore.cs:118]
+37. WF: world-start fixup not needed per object (MagicGnomeDog) [mods/ts3fixes/src/CloudedCore.cs:118]
 38. RP: page-in replays Potion's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]

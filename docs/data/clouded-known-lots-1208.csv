@@ -77,15 +77,13 @@ cur:bp-native-extra,open,Bridgeport.world,0xF59000347AA52210,<no script>,3926
 cur:bp-native-extra,open,Bridgeport.world,0x6C1100337D1DB570,<no script>,3926
 cur:bp-native-extra,open,Bridgeport.world,0xF59000337EE2C7B0,<no script>,3926
 cur:bp-native-extra,open,Bridgeport.world,0xF5900033BBD27C30,<no script>,3926
-cur:rh-doorjig,open,Rivervue.sims3 (save),0x813D00F263BF3C60,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:rh-doorjig,open,Rivervue.sims3 (save),0xE4FF00ED4D5E4150,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:rh-doorjig,open,Rivervue.sims3 (save),0xE4FF00DED8E8AFD0,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:rh-doorjig,open,Rivervue.sims3 (save),0xE4FF00EC84393E60,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:rh-doorjig,open,Rivervue.sims3 (save),0x3CF800DAC078C3B0,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:rh-doorjig,open,Rivervue.sims3 (save),0x6C1100265B870750,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:rh-doorjig,open,Rivervue.sims3 (save),0x3CF800DD6C592650,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:rh-doorjig,open,Rivervue.sims3 (save),0x813D00F26237A750,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,30
-cur:firewalk-fx,open,Rivervue.sims3 (save),0x6C1100265B870750,Sims3.Gameplay.Objects.Miscellaneous.FirewalkPit,17
-cur:firewalk-fx,open,Rivervue.sims3 (save),0x3CF800DD6C592650,Sims3.Gameplay.Objects.Miscellaneous.FirewalkPit,17
+cur:rh-doorjig,open,Rivervue.sims3 (save),0x813D00F263BF3C60,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,29
+cur:rh-doorjig,open,Rivervue.sims3 (save),0xE4FF00ED4D5E4150,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,29
+cur:rh-doorjig,open,Rivervue.sims3 (save),0xE4FF00DED8E8AFD0,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,29
+cur:rh-doorjig,open,Rivervue.sims3 (save),0xE4FF00EC84393E60,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,29
+cur:rh-doorjig,open,Rivervue.sims3 (save),0x3CF800DAC078C3B0,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,29
+cur:rh-doorjig,open,Rivervue.sims3 (save),0x3CF800DD6C592650,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,29
+cur:rh-doorjig,open,Rivervue.sims3 (save),0x813D00F26237A750,Sims3.Gameplay.Abstracts.RabbitHoleDoorJig,29
+cur:firewalk-fx,open,Rivervue.sims3 (save),0x3CF800DD6C592650,Sims3.Gameplay.Objects.Miscellaneous.FirewalkPit,1
 cur:junkpile-twinkle,open,Twinbrook.world,0x8C41002EBBD0DD10,Sims3.Gameplay.Objects.Environment.JunkPileSmall,5
 cur:junkpile-twinkle,open,Twinbrook.world,0x8C41002E4010A380,Sims3.Gameplay.Objects.Environment.JunkPileSmall,5

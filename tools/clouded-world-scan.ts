@@ -112,6 +112,17 @@ export function isHouseboatLot(b: Buffer): boolean { return b.length > 40 && b.r
 // --wb-known: a save's .nhd holds no WorldBuilderDataObject when the world file does (CAW worlds); the live game loads both
 export const WBFORCE = { on: false };
 export const CC_OVERRIDES: { inst: bigint; from: string; to: string; file: string }[] = [];
+// products whose OBJK has no scriptClass (component list without a script component: rocks, kelp, planters, signs): plain native
+// objects with no script proxy, read by the same lot stream reader as any object (docs/370 §41.1 Gap D, §104 point 2, §151)
+export const NOSCRIPT_OBJK = new Set<bigint>();
+// no "scriptClass" key at all (a class outside Sims3.* that scriptClassOf does not name is not script-less); a class read from any package
+// wins, as before (the map keeps its earlier behaviour for the other tools)
+export const objkScriptless = (objk: Buffer) => !objk.toString('latin1').includes('scriptClass');
+const noteObjk = (map: Map<bigint, string>, inst: bigint, objk: Buffer): string | null => {
+  const c = scriptClassOf(objk);
+  if (c) { map.set(inst, c); NOSCRIPT_OBJK.delete(inst); } else if (objkScriptless(objk) && !map.has(inst)) NOSCRIPT_OBJK.add(inst);
+  return c;
+};
 export function productClasses(game: string, ccDirs: string[] = []): Map<bigint, string> {
   const dirs = [join(game, 'GameData/Shared/Packages')];
   for (const d of readdirSync(game)) if (/^(EP|SP)\d+$/.test(d)) dirs.push(join(game, d, 'GameData/Shared/Packages'));
@@ -123,8 +134,7 @@ export function productClasses(game: string, ccDirs: string[] = []): Map<bigint,
       const { fd, e } = packageIndex(join(dir, f));
       for (const x of e) if (x.type === T_OBJK) {
         const raw = Buffer.alloc(x.fileSize); readSync(fd, raw, 0, x.fileSize, x.offset);
-        const c = scriptClassOf(unpack(raw, x));
-        if (c) map.set(x.inst, c);
+        noteObjk(map, x.inst, unpack(raw, x));
       }
       closeSync(fd);
     }
@@ -133,8 +143,8 @@ export function productClasses(game: string, ccDirs: string[] = []): Map<bigint,
     const { fd, e } = packageIndex(join(dir, f));
     for (const x of e) if (x.type === T_OBJK) {
       const raw = Buffer.alloc(x.fileSize); readSync(fd, raw, 0, x.fileSize, x.offset);
-      const c = scriptClassOf(unpack(raw, x));
-      if (c) { if (map.get(x.inst) !== c) CC_OVERRIDES.push({ inst: x.inst, from: map.get(x.inst) ?? '(new)', to: c, file: f }); map.set(x.inst, c); }
+      const before = map.get(x.inst), c = noteObjk(map, x.inst, unpack(raw, x));
+      if (c && before !== c) CC_OVERRIDES.push({ inst: x.inst, from: before ?? '(new)', to: c, file: f });
     }
     closeSync(fd);
   }
@@ -214,10 +224,11 @@ export function parseClassFile(src: string, asm: string): ClassInfo | null {
 export class Hierarchy {
   byFull = new Map<string, ClassInfo>(); bySimple = new Map<string, ClassInfo>();
   add(c: ClassInfo) { this.byFull.set(c.full, c); const s = c.full.split('.').pop()!; if (!this.bySimple.has(s) || c.asm !== 'UI') this.bySimple.set(s, c); }
-  static load(dir: string): Hierarchy {
+  // extra: more roots of the same shape (one folder per assembly), e.g. decompiled CC / store script assemblies
+  static load(dir: string, extra: string[] = []): Hierarchy {
     const h = new Hierarchy();
     const walk = (d: string, asm: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, asm); else if (f.endsWith('.cs')) { const c = parseClassFile(readFileSync(p, 'utf8'), asm); if (c) { c.path = p; h.add(c); } } } };
-    for (const asm of readdirSync(dir)) if (statSync(join(dir, asm)).isDirectory()) walk(join(dir, asm), asm);
+    for (const root of [dir, ...extra]) for (const asm of readdirSync(root)) if (statSync(join(root, asm)).isDirectory()) walk(join(root, asm), asm);
     return h;
   }
   // nested classes (A+B) resolve to their outer file only for the assembly; their chain is unknown
@@ -554,6 +565,9 @@ export function selfCheck() {
   // a count that does not match the heads is refused
   const bad = Buffer.from(list); bad.writeUInt32LE(4, 52); assert.throws(() => objectKeyStarts(bad));
   assert.equal(scriptClassOf(Buffer.from('\x00modelKey\x00scriptClass\x05\x00\x00Sims3.Gameplay.Objects.Beds.BedDouble\x00')), 'Sims3.Gameplay.Objects.Beds.BedDouble');
+  // script-less OBJK: no scriptClass key at all; a class outside Sims3.* is not script-less (scriptClassOf does not name it)
+  assert.ok(objkScriptless(Buffer.from('\x00modelKey\x00\x02\x00')) && !objkScriptless(Buffer.from('\x00scriptClass\x05NRaas.Thing\x00')));
+  assert.equal(scriptClassOf(Buffer.from('\x00scriptClass\x05NRaas.Thing\x00')), null);
   // lot type after the last string; sub type only from record version 43 on
   const lotRec = (ver: number, tail: number[]) => { const str = Buffer.from('World/X/HouseName:abc', 'utf16le'), n = Buffer.alloc(4), v = Buffer.alloc(40); v.writeUInt16LE(ver); n.writeUInt32LE(str.length / 2);
     return Buffer.concat([v, n, str, Buffer.from(Uint32Array.from(tail).buffer)]); };
