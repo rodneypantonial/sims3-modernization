@@ -31,7 +31,9 @@ must(/static bool MtOn\(\) \{ return RhqOn\(\) && Instantiator\.kCloudedMapTags;
 must(/new RabbitHoleMapTag\(null, m\.Actor\)/.test(m) && /if \(m\.AddTag\(t\) != t\) sMt\.Remove\(t\);/.test(m), 'EA class, EA AddTag dedupe (no duplicate tag)');
 must(!/class \w+ : (Rabbit\w*)?MapTag\b/.test(m), 'no new MapTag subclass');
 // unknown access: Target pages in first, then EA's field
-must(/if \(r != null\) MtNeed\(t, r, "target"\);\s*return TargetOrig\(t\);/.test(m), 'Target: page-in before the read');
+must(/if \(r != null\) MtNeed\(t, r, "target"\);\s*return TargetOrig\(\);/.test(m), 'Target: page-in before the read');
+// docs/04 F8: every target is an instance method, so hooks and stubs are instance methods (a static stub ran AddTag with a null this, 0xE51F25)
+must(!/public static class Mt(Shell)?Hooks\b/.test(m) && !/public static \w+(<\w+>)?(\[\])? \w+Orig\((MapTagManager|MapTag|RabbitHoleMapTag|ShellMapTag|MapTagsModel|MapTagWin) /.test(m), 'instance hooks + instance stubs (no static stub on an instance target)');
 must(/while \(!ok && CloudedMapTagCore\.RetryPageIn\(tries\)\) \{ tries\+\+; ok = CbPageIn\(r\.Lot, "maptag " \+ what\); \}/.test(m) && /MtReattachLot\(r\.Lot, ok\);/.test(m), 'bounded page-in retries, then reattach');
 must(/if \(CloudedMapTagCore\.PinAfter\(tries, ok\) && !sMtPinned\.ContainsKey\(r\.Lot\)\)/.test(m) && /if \(sMtPinned\.ContainsKey\(lot\.LotId\)\) return "map tag page-in failed/.test(m), 'failed page-in pins the lot (re-cloud refused)');
 must(/if \(!same && !lotIn\) return false;/.test(m), 'no dangling verdict on a lot that did not come in');
@@ -54,7 +56,7 @@ must(/new ShellMapTag\(null, m\.Actor\)/.test(m) && (m.match(/Patch\(typeof\(She
 must(/sMtShellRecs = shellsMarked \? shells : null;/.test(rhq) && /if \(RhqRecs\(\) == null \|\| sMtShellRecs == null\) return null;/.test(m), 'shells without the marker: fail closed (no tag)');
 must(/if \(sMtReset != null && type == typeof\(Shell\)\) sMtAfterShell = true;/.test(live) && /SuppressLotTag\(true, sMtAfterShell, true, sMtShellLots\.ContainsKey\(lot\.LotId\)\)/.test(m), 'shell lot tag suppressed only after the shell query');
 must(/if \(t == RabbitHoleType\.CityHall && MtCityHallServed\(\)\)/.test(rhq) && /if \(sMtRecloud\.ContainsKey\(e\.Lot\)\) return false;/.test(m), 'City Hall served, re-clouded halls page in');
-must(/r\.Shell \? Vector3\.Invalid/.test(m) && /return r == null \? CustomOrig\(t\) : !r\.Shell;/.test(m), 'shell position / custom = EA (lot box draw)');
+must(/r\.Shell \? Vector3\.Invalid/.test(m) && /return r == null \? CustomOrig\(\) : !r\.Shell;/.test(m), 'shell position / custom = EA (lot box draw)');
 must(/if \(p == null\) return false;/.test(m), 'a type that cannot be served: Reset pages in as before');
 // reattach list
 must(/sMtTargetField\.SetValue\(t, o\);/.test(m) && /AddEventHandler\(o, MtHandler\(t\)\)/.test(m), 'page-in: target back + destroy re-subscribed');

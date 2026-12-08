@@ -3282,6 +3282,10 @@ namespace Ts3Fixes
                 moved = SwapMovesLayout(r);
                 if (moved != 0) { PatchCounters()[1263]++; throw new InvalidOperationException("REFUSED: the hook body " + r.Name + " would be inlined at the call sites (shape " + moved + "), that would move saved task frames (docs/293)"); }
                 if (stub != null) PatchSigCheck(t, hook.GetMethod(stub, all), "stub");
+                // docs/04 F8: a static stub for an instance method runs the original body with a null `this` (MtHooks.AddSupOrig,
+                // 0xE51F25, clouded-cost-1208 2026-12-08); refuse it, the stub must be an instance method
+                MethodInfo st = stub != null ? hook.GetMethod(stub, all) : null;
+                if (st != null && t != null && !t.IsStatic && st.IsStatic) throw new InvalidOperationException("REFUSED: static stub " + st.Name + " for instance method " + t.Name + " (null this, docs/04 F8): not patched");
                 // a body-less method (abstract, pinvoke, icall) on either side of a swap: EA's transform reads its NULL IL header
                 // and the game dies at 0x00E6463F (docs/51 I-530-3); refuse the pair
                 string nb = NoBody(t) ?? NoBody(r) ?? (stub != null ? NoBody(hook.GetMethod(stub, all)) : null);

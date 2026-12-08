@@ -596,36 +596,39 @@ namespace Ts3Fixes
 
         // sec. 62.7: ShellMapTag getters of a clouded shell tag, from the Lot (stays in the world) with EA's own lot rules; nobody is
         // inside a shell on an out lot (no plumbob, household list or inside list), as for rabbit holes (sec. 62.2)
-        public static class MtShellHooks
+        // Instance hooks and instance stubs (docs/04 F8): every target here is an instance method, and a static stub breaks the
+        // swap: the original body run through MtHooks.AddSupOrig(m, o) saw a null `this` and the game died at 0xE51F25 on the first
+        // map tag reset after Play (clouded-cost-1208 cost-principle-sv-1208, 2026-12-08). `this` is the game's object: cast it.
+        public class MtShellHooks
         {
             static Lot LotOf(ShellMapTag t) { MtRec r = MtOf(t); return r == null ? null : LotManager.GetLot(r.Lot); }
-            public static ulong LotIdHook(ShellMapTag t) { MtRec r = MtOf(t); if (r == null) return LotIdOrig(t); sMtServed++; return r.Lot; }
-            public static ulong LotIdOrig(ShellMapTag t) { return 0; }
-            public static MapTagFilterType FilterHook(ShellMapTag t)
+            public ulong LotIdHook() { MtRec r = MtOf((ShellMapTag)(object)this); if (r == null) return LotIdOrig(); sMtServed++; return r.Lot; }
+            public ulong LotIdOrig() { return 0; }
+            public MapTagFilterType FilterHook()
             {
-                Lot lot = LotOf(t);
-                if (lot == null) return FilterOrig(t);
+                Lot lot = LotOf((ShellMapTag)(object)this);
+                if (lot == null) return FilterOrig();
                 sMtServed++;
                 MapTagFilterType f = MapTagFilterType.PublicSpacesAndActivities;
                 if (Bartending.IsVenueNightlifeVenue(lot.GetMetaAutonomyType)) f |= MapTagFilterType.Nightlife;
                 if (lot.IsPurchaseableVenue) f |= MapTagFilterType.RealEstate;
                 return f;
             }
-            public static MapTagFilterType FilterOrig(ShellMapTag t) { return MapTagFilterType.Work; }
-            public static string NameHook(ShellMapTag t) { Lot lot = LotOf(t); return lot == null ? NameOrig(t) : lot.Name; }
-            public static string NameOrig(ShellMapTag t) { return null; }
-            public static string AddrHook(ShellMapTag t) { Lot lot = LotOf(t); return lot == null ? AddrOrig(t) : lot.Address; }
-            public static string AddrOrig(ShellMapTag t) { return null; }
-            public static string HoursHook(ShellMapTag t)
+            public MapTagFilterType FilterOrig() { return MapTagFilterType.Work; }
+            public string NameHook() { Lot lot = LotOf((ShellMapTag)(object)this); return lot == null ? NameOrig() : lot.Name; }
+            public string NameOrig() { return null; }
+            public string AddrHook() { Lot lot = LotOf((ShellMapTag)(object)this); return lot == null ? AddrOrig() : lot.Address; }
+            public string AddrOrig() { return null; }
+            public string HoursHook()
             {
-                Lot lot = LotOf(t);
-                if (lot == null) return HoursOrig(t);
+                Lot lot = LotOf((ShellMapTag)(object)this);
+                if (lot == null) return HoursOrig();
                 if (!Bartending.IsBarVenue(lot)) return lot.GetHoursOfOperation();
                 return Glow(lot) ? Localization.LocalizeString("Gameplay/Skills/Bartending:HotspotTooltip", Bartending.GetHoursOfOperation(lot)) : Bartending.GetHoursOfOperation(lot);
             }
-            public static string HoursOrig(ShellMapTag t) { return null; }
-            public static bool GlowHook(ShellMapTag t) { Lot lot = LotOf(t); return lot == null ? GlowOrig(t) : Glow(lot); }
-            public static bool GlowOrig(ShellMapTag t) { return false; }
+            public string HoursOrig() { return null; }
+            public bool GlowHook() { Lot lot = LotOf((ShellMapTag)(object)this); return lot == null ? GlowOrig() : Glow(lot); }
+            public bool GlowOrig() { return false; }
             static bool Glow(Lot lot)   // a bar venue that is a hot spot now, inside its opening hours, with a hot-spot notice
             {
                 if (!Bartending.IsBarVenue(lot) || lot.GetHotSpotStatus() != HotSpotStatus.HotSpot) return false;
@@ -634,127 +637,132 @@ namespace Ts3Fixes
                 HotSpotNotification v;
                 return MetaAutonomyManager.sHotSpots != null && MetaAutonomyManager.sHotSpots.TryGetValue(lot, out v) && v != HotSpotNotification.None;
             }
-            public static bool PlumbHook(ShellMapTag t) { return MtOf(t) == null && PlumbOrig(t); }
-            public static bool PlumbOrig(ShellMapTag t) { return false; }
-            public static bool OthersHook(ShellMapTag t) { return MtOf(t) == null && OthersOrig(t); }
-            public static bool OthersOrig(ShellMapTag t) { return false; }
-            public static List<ObjectGuid> InsideHook(ShellMapTag t) { return MtOf(t) != null ? new List<ObjectGuid>() : InsideOrig(t); }
-            public static List<ObjectGuid> InsideOrig(ShellMapTag t) { return null; }
+            public bool PlumbHook() { return MtOf((ShellMapTag)(object)this) == null && PlumbOrig(); }
+            public bool PlumbOrig() { return false; }
+            public bool OthersHook() { return MtOf((ShellMapTag)(object)this) == null && OthersOrig(); }
+            public bool OthersOrig() { return false; }
+            public List<ObjectGuid> InsideHook() { return MtOf((ShellMapTag)(object)this) != null ? new List<ObjectGuid>() : InsideOrig(); }
+            public List<ObjectGuid> InsideOrig() { return null; }
         }
 
-        public static class MtHooks
+        public class MtHooks
         {
-            public static void ResetHook(MapTagManager m)
+            public void ResetHook()
             {
-                if (!MtLive() || m == null) { ResetOrig(m); return; }
+                MapTagManager m = (MapTagManager)(object)this;
+                if (!MtLive()) { ResetOrig(); return; }
                 MtDropOwner(m.Actor);
                 sMtReset = m; sMtAfterRh = false; sMtPend = null; sMtReplace = null; sMtAfterShell = false;
                 sMtShellPend = MtShellsOut();
                 sMtShellLots = new Dictionary<ulong, bool>();
                 if (sMtShellPend != null) foreach (RhqRec e in sMtShellPend) sMtShellLots[e.Lot] = true;
-                try { ResetOrig(m); }
+                try { ResetOrig(); }
                 finally { sMtReset = null; sMtAfterRh = false; sMtReplace = null; sMtAfterShell = false; sMtShellLots = null; }
                 MtAddPending(m);
             }
-            public static void ResetOrig(MapTagManager m) { }
+            public void ResetOrig() { }
 
-            public static MapTag AddSupHook(MapTagManager m, ISupportMapTags o)
+            public MapTag AddSupHook(ISupportMapTags o)
             {
+                MapTagManager m = (MapTagManager)(object)this;
                 Lot lot = o as Lot;
                 if (lot != null && sMtReset == m && sMtReplace != null && CloudedMapTagCore.SuppressLotTag(true, sMtAfterRh, true, sMtReplace.ContainsKey(lot.LotId))) return null;
                 if (lot != null && sMtReset == m && sMtShellLots != null && CloudedMapTagCore.SuppressLotTag(true, sMtAfterShell, true, sMtShellLots.ContainsKey(lot.LotId))) return null;   // sec. 62.7
-                return AddSupOrig(m, o);
+                return AddSupOrig(o);
             }
-            public static MapTag AddSupOrig(MapTagManager m, ISupportMapTags o) { return null; }
+            public MapTag AddSupOrig(ISupportMapTags o) { return null; }
 
-            public static GameObject TargetHook(MapTag t)
+            public GameObject TargetHook()
             {
+                MapTag t = (MapTag)(object)this;
                 MtRec r = MtOf(t);
                 if (r != null) MtNeed(t, r, "target");
-                return TargetOrig(t);
+                return TargetOrig();
             }
-            public static GameObject TargetOrig(MapTag t) { return null; }
+            public GameObject TargetOrig() { return null; }
 
-            public static ObjectGuid GuidHook(MapTag t)
+            public ObjectGuid GuidHook()
             {
-                MtRec r = MtOf(t);
-                if (r == null) return GuidOrig(t);
+                MtRec r = MtOf((MapTag)(object)this);
+                if (r == null) return GuidOrig();
                 sMtServed++;
                 return CloudedMapTagCore.GuidHidden(true, sMtWin > 0) ? ObjectGuid.InvalidObjectGuid : new ObjectGuid(r.Obj);
             }
-            public static ObjectGuid GuidOrig(MapTag t) { return ObjectGuid.InvalidObjectGuid; }
+            public ObjectGuid GuidOrig() { return ObjectGuid.InvalidObjectGuid; }
 
-            public static ulong LotIdHook(MapTag t) { return MtOf(t) != null ? 0uL : LotIdOrig(t); }   // EA: 0 unless the target is a Lot
-            public static ulong LotIdOrig(MapTag t) { return 0; }
-            public static bool CustomHook(MapTag t) { MtRec r = MtOf(t); return r == null ? CustomOrig(t) : !r.Shell; }   // a shell: EA's false (not an observatory)
-            public static bool CustomOrig(MapTag t) { return false; }
-            public static Vector3 PosHook(MapTag t) { MtRec r = MtOf(t); return r == null ? PosOrig(t) : r.Shell ? Vector3.Invalid : r.Tag != Vector3.Invalid ? r.Tag : r.Pos; }
-            public static Vector3 PosOrig(MapTag t) { return Vector3.Invalid; }
+            public ulong LotIdHook() { return MtOf((MapTag)(object)this) != null ? 0uL : LotIdOrig(); }   // EA: 0 unless the target is a Lot
+            public ulong LotIdOrig() { return 0; }
+            public bool CustomHook() { MtRec r = MtOf((MapTag)(object)this); return r == null ? CustomOrig() : !r.Shell; }   // a shell: EA's false (not an observatory)
+            public bool CustomOrig() { return false; }
+            public Vector3 PosHook() { MtRec r = MtOf((MapTag)(object)this); return r == null ? PosOrig() : r.Shell ? Vector3.Invalid : r.Tag != Vector3.Invalid ? r.Tag : r.Pos; }
+            public Vector3 PosOrig() { return Vector3.Invalid; }
 
-            public static MapTagFilterType FilterHook(RabbitHoleMapTag t)
+            public MapTagFilterType FilterHook()
             {
+                RabbitHoleMapTag t = (RabbitHoleMapTag)(object)this;
                 MtRec r = MtOf(t);
                 RabbitHole p = r == null ? null : MtProto(r.Type);
-                if (p == null) return FilterOrig(t);
+                if (p == null) return FilterOrig();
                 sMtServed++;
                 MapTagFilterType f = p.RabbitHoleTuning.MapTagFilterType;   // nobody inside an out lot: no household / plumbob bits
                 if (t.Owner != null && GameUtils.GetCurrentWorld() == t.Owner.SimDescription.HomeWorld && p.RabbitHoleTuning.kCanInvestHere) f |= MapTagFilterType.RealEstate;
                 return f;
             }
-            public static MapTagFilterType FilterOrig(RabbitHoleMapTag t) { return MapTagFilterType.Work; }
+            public MapTagFilterType FilterOrig() { return MapTagFilterType.Work; }
 
-            public static bool AlwaysHook(RabbitHoleMapTag t)
+            public bool AlwaysHook()
             {
+                RabbitHoleMapTag t = (RabbitHoleMapTag)(object)this;
                 MtRec r = MtOf(t);
-                if (r == null) return AlwaysOrig(t);
+                if (r == null) return AlwaysOrig();
                 sMtServed++;
                 Sim o = t.Owner;
                 if (o != null && typeof(IHospital).IsAssignableFrom(r.Type) && o.BuffManager != null && o.BuffManager.HasElement(BuffNames.BabyIsComing)) return true;
                 if (o != null && typeof(IScienceLab).IsAssignableFrom(r.Type) && o.Inventory != null && (o.Inventory.Find<IVoucherCloneMe>() != null || o.Inventory.Find<IPetVoucherCloneMe>() != null) && o.OccultManager != null && !o.OccultManager.HasAnyOccultType()) return true;
                 return t.AlwaysShowTime > 0f;   // MapTag.AlwaysShow
             }
-            public static bool AlwaysOrig(RabbitHoleMapTag t) { return false; }
+            public bool AlwaysOrig() { return false; }
 
-            public static bool PlumbHook(RabbitHoleMapTag t) { return MtOf(t) == null && PlumbOrig(t); }
-            public static bool PlumbOrig(RabbitHoleMapTag t) { return false; }
-            public static bool OthersHook(RabbitHoleMapTag t) { return MtOf(t) == null && OthersOrig(t); }
-            public static bool OthersOrig(RabbitHoleMapTag t) { return false; }
-            public static List<ObjectGuid> InsideHook(RabbitHoleMapTag t) { return MtOf(t) != null ? new List<ObjectGuid>() : InsideOrig(t); }
-            public static List<ObjectGuid> InsideOrig(RabbitHoleMapTag t) { return null; }
-            public static string AddrHook(RabbitHoleMapTag t)
+            public bool PlumbHook() { return MtOf((RabbitHoleMapTag)(object)this) == null && PlumbOrig(); }
+            public bool PlumbOrig() { return false; }
+            public bool OthersHook() { return MtOf((RabbitHoleMapTag)(object)this) == null && OthersOrig(); }
+            public bool OthersOrig() { return false; }
+            public List<ObjectGuid> InsideHook() { return MtOf((RabbitHoleMapTag)(object)this) != null ? new List<ObjectGuid>() : InsideOrig(); }
+            public List<ObjectGuid> InsideOrig() { return null; }
+            public string AddrHook()
             {
-                MtRec r = MtOf(t);
-                if (r == null) return AddrOrig(t);
+                MtRec r = MtOf((RabbitHoleMapTag)(object)this);
+                if (r == null) return AddrOrig();
                 Lot lot = LotManager.GetLot(r.Lot);
                 return lot != null ? lot.Address : string.Empty;
             }
-            public static string AddrOrig(RabbitHoleMapTag t) { return null; }
+            public string AddrOrig() { return null; }
 
-            public static ResourceKey IconHook(MapTagsModel m, IMapTag tag)
+            public ResourceKey IconHook(IMapTag tag)
             {
                 MtRec r = MtOf(tag as MapTag);
                 RabbitHole p = r == null ? null : MtProto(r.Type);
-                if (p == null || tag.TagType != MapTagType.RabbitHole) return IconOrig(m, tag);
+                if (p == null || tag.TagType != MapTagType.RabbitHole) return IconOrig(tag);
                 sMtServed++;
                 return p.RabbitHoleMapTagIconKey;
             }
-            public static ResourceKey IconOrig(MapTagsModel m, IMapTag tag) { return ResourceKey.kInvalidResourceKey; }
-            public static ResourceKey[] IconsHook(MapTagsModel m, IMapTag tag)
+            public ResourceKey IconOrig(IMapTag tag) { return ResourceKey.kInvalidResourceKey; }
+            public ResourceKey[] IconsHook(IMapTag tag)
             {
                 MtRec r = MtOf(tag as MapTag);
                 RabbitHole p = r == null ? null : MtProto(r.Type);
-                if (p == null || tag.TagType != MapTagType.RabbitHole) return IconsOrig(m, tag);
+                if (p == null || tag.TagType != MapTagType.RabbitHole) return IconsOrig(tag);
                 return p.AdditionalRabbitHoleMapTagIconKeys;
             }
-            public static ResourceKey[] IconsOrig(MapTagsModel m, IMapTag tag) { return null; }
+            public ResourceKey[] IconsOrig(IMapTag tag) { return null; }
 
-            public static void WinHook(MapTagWin w)
+            public void WinHook()
             {
-                if (sMt.Count == 0) { WinOrig(w); return; }
+                if (sMt.Count == 0) { WinOrig(); return; }
                 sMtWin++;
-                try { WinOrig(w); } finally { sMtWin--; }
+                try { WinOrig(); } finally { sMtWin--; }
             }
-            public static void WinOrig(MapTagWin w) { }
+            public void WinOrig() { }
         }
     }
 }

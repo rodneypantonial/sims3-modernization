@@ -3852,6 +3852,11 @@ and gets the real object; it logs once: `maptag: unknown caller asm=<assembly> s
 UI sites log as `maptag: needs object`).
 
 ### 62.4 Built
+- **Crash fix 2026-12-08 (docs/51 I-04-F8-1):** the first real install (apply-before-tuning, clouded-cost-1208) killed the game at
+  `0xE51F25` (read `0x14`) on the first map tag reset after Play: `MtHooks` / `MtShellHooks` were static hooks with static stubs on
+  instance methods; the original `AddTag(ISupportMapTags)` body run through the static stub `AddSupOrig(m, o)` saw a null `this` and
+  its inner `AddTag(MapTag)` callvirt faulted (docs/04 F8: a static stub breaks). Both classes now use instance hooks and instance
+  stubs (`(T)(object)this`); `Fixes.Patch` refuses any static stub for an instance target from now on.
 - Reset: a per-caller flag (`MapTagManager.Reset` hook) answers its `GetObjects<RabbitHole>()` with the loaded ones only (no page-in,
   no stack read) when every out record's type is servable (`CreateMapTag` not overridden, tuning readable from the prototype); else
   the §69 narrowed page-in as before. After Reset, each out record with `kHasMaptag` gets `new RabbitHoleMapTag(null, actor)`
