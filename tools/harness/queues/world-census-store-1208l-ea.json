@@ -1448,9 +1448,10 @@
     "ts3fixes: clouded-ids: differs lot=0x6C11001C51CC9160 when=op gone 1 new 1 -C49C001F04E07A40 +FFD200F61AD96680 alive C49C001F04E07A40@FFFFFFFFFFFFFFFF"
    ]
   },
-  "clouded: cost fill lot=0x0 .* started=[1-9][0-9]* floor-started=\\d+ floor-lots-per-min=3$": {
+  "clouded: cost fill lot=0x0 .* started=[1-9][0-9]* floor-started=\\d+ floor-lots-per-min=3( |$)": {
    "match": [
-    "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0 started=4 floor-started=3 floor-lots-per-min=3"
+    "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0 started=4 floor-started=3 floor-lots-per-min=3",
+    "clouded: cost fill lot=0x0 n=386 cmp=386 icalls=660 us=7568 calls=274 skipped=0 started=4 floor-started=1 floor-lots-per-min=3 floor-sliced=0 floor-whole=1 floor-read-sliced=0"
    ],
    "noMatch": [
     "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0",
@@ -1518,7 +1519,7 @@
     "^ts3fixes: cloudedhooks: type=[^ ]+ hook=(H[1-9]t?|-) rule=(WF|REC|RP|ENSURE|PIN|ENG|WHOLE)( pin=.+)?$": 1,
     "^ts3fixes: (cloudedborn: mark blockers world \\S+ \\(every failing rule, lots\\) |\\+ ).*\\| sole blocker: ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-    "clouded: cost fill lot=0x0 .* started=[1-9][0-9]* floor-started=\\d+ floor-lots-per-min=3$": 1,
+    "clouded: cost fill lot=0x0 .* started=[1-9][0-9]* floor-started=\\d+ floor-lots-per-min=3( |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1
    },
    "logForbid": {
