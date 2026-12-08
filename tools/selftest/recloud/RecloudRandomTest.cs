@@ -275,7 +275,9 @@ static class RecloudRandom
     // ---- §114 r1f deferred page-in ----
     static void AfterFlushFixed()
     {
-        Chk(RecloudCore.SinceFlushUs(5, 5, 100, 350) == 250 && RecloudCore.SinceFlushUs(6, 5, 100, 350) == long.MaxValue, "after-flush: since = this lot's flush only");
+        Dictionary<ulong, long> fl = new Dictionary<ulong, long>();
+        RecloudCore.NoteFlush(fl, 5, 100); RecloudCore.NoteFlush(fl, 7, 300);
+        Chk(RecloudCore.SinceFlushUs(5, fl, 350) == 250 && RecloudCore.SinceFlushUs(7, fl, 350) == 50 && RecloudCore.SinceFlushUs(6, fl, 350) == long.MaxValue, "after-flush: since = this lot's own flush; another lot's flush leaves it");
         RecloudCore.AfterFlush q = new RecloudCore.AfterFlush();
         Chk(q.Defer(1, "a") && !q.Defer(1, "b") && q.Count == 1 && q.Has(1), "after-flush: a second ask keeps the first entry");
         q.Defer(2, "c"); q.Defer(3, "d");
@@ -301,13 +303,14 @@ static class RecloudRandom
             const int lots = 5;
             bool[] clouded = new bool[lots + 1]; long[] flushedAt = new long[lots + 1]; long[] backoff = new long[lots + 1];
             for (int i = 1; i <= lots; i++) { clouded[i] = true; flushedAt[i] = long.MinValue; }
-            ulong lastId = 0; long lastAt = 0, now = 0; int slicing = 0;
+            ulong lastId = 0; long now = 0; int slicing = 0;
+            Dictionary<ulong, long> fl = new Dictionary<ulong, long>();
             int[] askedSettleOnly = new int[lots + 1];   // deferred asks not answered yet
-            Converter<ulong, long> since = delegate (ulong k) { return RecloudCore.SinceFlushUs(k, lastId, lastAt, now); };
+            Converter<ulong, long> since = delegate (ulong k) { return RecloudCore.SinceFlushUs(k, fl, now); };
             Func<int, string, bool> pageIn = delegate (int id, string why)
             {
                 bool flushedNow = false;
-                if (slicing == id) { slicing = 0; lastId = (ulong)id; lastAt = now; flushedAt[id] = now; flushedNow = true; }
+                if (slicing == id) { slicing = 0; lastId = (ulong)id; RecloudCore.NoteFlush(fl, lastId, now); flushedAt[id] = now; flushedNow = true; }
                 if (!RecloudCore.PageInAfterFlush(flushedNow, since((ulong)id))) { if (q.Defer((ulong)id, why)) askedSettleOnly[id]++; return false; }
                 q.Done((ulong)id);
                 if (flushedAt[id] != long.MinValue && now - flushedAt[id] < RecloudCore.kFlushSettleUs && early++ == 0)
@@ -321,7 +324,7 @@ static class RecloudRandom
                 int e = r.Next(10);
                 int lot = r.Next(1, lots + 1);
                 if (e == 0 && slicing == 0 && clouded[lot] == false) { clouded[lot] = true; slicing = lot; }   // a re-cloud drop starts
-                else if (e == 1 && slicing != 0) { int s = slicing; slicing = 0; lastId = (ulong)s; lastAt = now; flushedAt[s] = now; }   // flushed by a save / interaction
+                else if (e == 1 && slicing != 0) { int s = slicing; slicing = 0; lastId = (ulong)s; RecloudCore.NoteFlush(fl, lastId, now); flushedAt[s] = now; }   // flushed by a save / interaction
                 else if (e == 2 && clouded[lot]) pageIn(lot, "ask");
                 else if (e == 3 && r.Next(4) == 0 && clouded[lot] && slicing != lot) { clouded[lot] = false; askedSettleOnly[lot] = 0; }   // paged in another way
                 else if (e == 4 && r.Next(4) == 0) backoff[lot] = now + r.Next(1, 3) * 1000000L;
@@ -339,8 +342,7 @@ static class RecloudRandom
             for (int i = 1; i <= lots; i++) if (askedSettleOnly[i] > 0 && clouded[i] && slicing != i) { bad++; if (firstBad == null) firstBad = "round " + round + " lot " + i + " never retried"; }
         }
         Chk(bad == 0, "after-flush random: 300 runs, a settle-only refusal is retried, never dropped (" + bad + (firstBad == null ? "" : "; " + firstBad) + ")");
-        // KNOWN GAP (reported to lane bp-recloud-start): RcSinceFlushUs keeps only the last flushed lot, so a deferred lot whose
-        // window is not over pages in at once when another lot is flushed after it (since = never flushed)
-        Console.WriteLine("recloud random: KNOWN GAP after-flush early page-ins " + early + (firstEarly == null ? "" : " (first: " + firstEarly + ")"));
+        // docs/51 I-723-1: the settle window is per lot, so no lot pages in inside its own window, whichever lot was flushed last
+        Chk(early == 0, "after-flush random: 300 runs, no page-in inside its own lot's settle window (" + early + (firstEarly == null ? "" : "; first: " + firstEarly) + ")");
     }
 }

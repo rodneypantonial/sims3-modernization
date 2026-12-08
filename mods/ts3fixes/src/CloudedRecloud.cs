@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null;
+            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -1169,8 +1169,9 @@ namespace Ts3Fixes
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
         static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
-        static ulong sRcFlushedId; static long sRcFlushedAt;   // the last lot whose drop a reader flushed (any path: page-in, venue run / queue)
-        static long RcSinceFlushUs(ulong id) { return RecloudCore.SinceFlushUs(id, sRcFlushedId, sRcFlushedAt, CbNowUs()); }
+        // per lot: when a reader last flushed its drop (any path: page-in, venue run / queue); one entry per lot, cleared at world reset
+        static readonly Dictionary<ulong, long> sRcFlushedAt = new Dictionary<ulong, long>();
+        static long RcSinceFlushUs(ulong id) { return RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
 
         // docs/384 §4.1 (r2j): the outside objects alive now (token map order); dead ones are already in s.OutsideDead
         static void RcSliceIndex(RcSlice s)
@@ -1279,7 +1280,7 @@ namespace Ts3Fixes
             RcSlice s = sRcSlice;
             sRcSlice = null;
             s.Cancel = why;
-            sRcFlushedId = id; sRcFlushedAt = CbNowUs();
+            RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());
             string r;
             try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
             catch (Exception x) { sRcDamaged = true; r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
