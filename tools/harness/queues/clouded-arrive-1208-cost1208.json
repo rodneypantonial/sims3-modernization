@@ -175,7 +175,7 @@
         "ts3fixes: settings on: kCloudedVenues"
       ]
     },
-    "^ts3fixes: clouded-arrive: hhdest why=queue VisitLot sim=.+ lot=0x[0-9A-F]{16} scope=household action=pagein": {
+    "^ts3fixes: clouded-arrive: hhdest why=queue\\s+VisitLot\\s+sim=.+ lot=0x[0-9A-F]{16} scope=household action=pagein": {
       "match": [
         "ts3fixes: clouded-arrive: hhdest why=queue VisitLot sim=Ann Lee lot=0x0908001F824947A0 scope=household action=pagein"
       ],
@@ -183,7 +183,7 @@
         "ts3fixes: clouded-arrive: hhdest why=queue VisitLot sim=Ann Lee lot=0x0908001F824947A0 scope=npc action=pagein"
       ]
     },
-    "^ts3fixes: clouded-arrive: (clouded|unloading) why=harness sim=.+ lot=0x[0-9A-F]{16} scope=npc action=pagein ms=[\\d.]+": {
+    "clouded-arrive: (clouded|unloading) why=harness sim=.+ lot=0x[0-9A-F]{16} scope=npc action=pagein ms=[\\d.]+": {
       "match": [
         "ts3fixes: clouded-arrive: clouded why=harness sim=Bo Npc lot=0x0908001F824947A0 scope=npc action=pagein ms=31.2"
       ],
@@ -207,7 +207,7 @@
         "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=arrive harness rc=0 objects=55 ms=31 census=differs"
       ]
     },
-    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=venue queue VisitLot rc=0 .* census=equal": {
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=venue\\s+queue\\s+VisitLot\\s+rc=0 .* census=equal": {
       "match": [
         "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=venue queue VisitLot rc=0 objects=5 census=equal"
       ],
@@ -459,11 +459,11 @@
         "^ts3fixes: cloudedhooks: type=[^ ]+ hook=(H[1-9]t?|-) rule=(WF|REC|RP|ENSURE|PIN|ENG|WHOLE)( pin=.+)?$": 1,
         "^ts3fixes: (cloudedborn: mark blockers world \\S+ \\(every failing rule, lots\\) |\\+ ).*\\| sole blocker: ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: clouded-arrive: hhdest why=queue VisitLot sim=.+ lot=0x[0-9A-F]{16} scope=household action=pagein": 1,
-        "^ts3fixes: clouded-arrive: (clouded|unloading) why=harness sim=.+ lot=0x[0-9A-F]{16} scope=npc action=pagein ms=[\\d.]+": 1,
+        "^ts3fixes: clouded-arrive: hhdest why=queue\\s+VisitLot\\s+sim=.+ lot=0x[0-9A-F]{16} scope=household action=pagein": 1,
+        "clouded-arrive: (clouded|unloading) why=harness sim=.+ lot=0x[0-9A-F]{16} scope=npc action=pagein ms=[\\d.]+": 1,
         "^ts3fixes: clouded-arrive: (clouded|unloading) why=harness sim=.+ lot=0x[0-9A-F]{16} scope=household action=pagein ms=[\\d.]+": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=arrive harness rc=0 .* census=equal": 1,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=venue queue VisitLot rc=0 .* census=equal": 1
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=venue\\s+queue\\s+VisitLot\\s+rc=0 .* census=equal": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
