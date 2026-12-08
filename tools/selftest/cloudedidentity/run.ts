@@ -10,7 +10,8 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'CloudedIdentityTest.cs'), coreFile = join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedIdentityCore.cs');
 const exe = join(out, 'cloudedidentity-test.exe');
-execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, coreFile], { stdio: 'inherit' });
+const recloudCore = join(ROOT, 'mods', 'ts3fixes', 'src', 'RecloudCore.cs');   // docs/389 S3: the walk's Leaf / Fields rules
+execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, coreFile, recloudCore], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
 // glue shape (game DLLs not loadable here)
@@ -85,7 +86,27 @@ need.push([src('CloudedIdentityUrn.cs'), 'UdOn(), CiRelPlayer(d));', '§135 re-c
   [bu, 'UdOn(), CiRelPlayer(d));', '§135 born urn passes the player relation'],
   [src('CloudedIdentityUrn.cs'), '"DoesUrnstoneExistForSimDescriptionId", new Type[] { typeof(ulong) }, typeof(CiFindHook), "UrnExistsHook", "UrnExistsOrig"', '§135 urn-exists served from the held set'],
   [src('CloudedIdentityUrn.cs'), 'if (active ? CiPlayer(o) : o.Household != null || o.CreatedSim != null) return true;', '§135 unknown active household counts any housed Sim']);
+// docs/389 S3 (r1f): per-type caches and sets, same answers
+const cen = src('CloudedCensus.cs');
+need.push(
+  [glue, 'sCiMarkSet[lot] = set;', 'S3 mark ids also kept as a set'],
+  [glue, '!sCiMarkSet.TryGetValue(lot.LotId, out ids) || !ids.ContainsKey(id)) return;', 'S3 destroy test by set'],
+  [glue, 'static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear();', 'S3 mark set cleared with the mark'],
+  [glue, 'foreach (FieldInfo f in RecloudCore.Fields(t)) if (!CloudedIdentityCore.LeafOnlyField(f.FieldType)) fs.Add(f);', 'S3 walk fields: Fields order, leaf-only fields out'],
+  [glue, 'CiStep(lot, v, depth, wt.Bcl ? via : wt.Keys[k], player, hits, seen, q, ref refuse);', 'S3 walk keys from the type cache'],
+  [glue, 'w.Bcl = t.IsArray || t.Namespace != null && t.Namespace.StartsWith("System");', 'S3 BCL verdict as before, per type'],
+  [glue, 'finally { CiCost("ciwalk", lot, nodes, reads, CbNowUs() - t0); }', 'S3 R2 walk cost line'],
+  [glue, 'if (sCiCostLines >= 200) return;', 'S3 R2 cost lines capped at 200'],
+  [cen, 'if (!CldKnownAsm(g.GetType())) { key =', 'S3 CldPinOf assembly verdict per type'],
+  [cen, 'sCldKnownAsm[t] = k = Array.IndexOf(kCldGameplay, t.Assembly.GetName().Name) >= 0;', 'S3 same assembly rule'],
+  [cen, 'if (CloudedCore.ServiceCounts(chain, CldExplicitRequest(s, lot), s.IsServiceRequested(lot))) return CloudedCore.kYes;', 'S3 service chain per type'],
+  [bu, 'if (claimed != null) isClaimed = claimed.ContainsKey(p.Guid);', 'S3 claimed graves read once'],
+  [bu, 'catch (Exception) { claimed = null; }', 'S3 claimed set throw = per-urn read as before'],
+  [bu, 'if (!parkedSet.ContainsKey(u)) live[u.DeadSimsDescription.SimDescriptionId] = true;', 'S3 parked urns by set'],
+  [src('CloudedReplay.cs'), 'CiCost("replay", lot, 0, 0, CbNowUs() - t0);', 'S3 R2 replay cost line']);
 for (const [s, n, w] of need) if (!s.includes(n)) { console.log('FAIL glue missing: ' + w); bad++; }
+// S3 R1: the walk still runs only behind the page-out (CiOn) gates; claimed set only inside BuWorldLoaded after BuOn
+if (bu.indexOf('Dictionary<ulong, bool> claimed = null;') < bu.indexOf('if (!BuOn() || bornLots <= 0 || BsOn()) return;')) { console.log('FAIL S3 claimed set before the born-urn gate'); bad++; }
 const rel = glue.indexOf('string why = CloudedIdentityCore.Refuse('), set = glue.indexOf('sCiCareerLoc.SetValue(c, null)');
 if (rel < 0 || set < rel) { console.log('FAIL release before the refusal check'); bad++; }
 if (bad) process.exit(1);
@@ -142,13 +163,16 @@ const mutants: [string, string, string][] = [
   ['script refs hashed', 'return isString || isValueType;', 'return true;'],
   ['script hash order-bound', 'h += f;', 'h = h * 31 + f;'],
   ['§135 player relation ignored', 'if (relPlayer) return', 'if (false) return'],
+  ['S3 object fields skipped', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return ft == typeof(object) || typeof(Delegate).IsAssignableFrom(ft) ||'],
+  ['S3 collections skipped', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return typeof(System.Collections.IEnumerable).IsAssignableFrom(ft) || typeof(Delegate).IsAssignableFrom(ft) ||'],
+  ['S3 delegate fields walked', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return false &&'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedIdentityCore.mutant.cs'), me = join(out, 'cloudedidentity-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf, recloudCore], { stdio: 'ignore' });
   try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
 }
 if (killed !== mutants.length) process.exit(1);

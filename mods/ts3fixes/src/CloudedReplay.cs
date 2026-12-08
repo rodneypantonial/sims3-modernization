@@ -92,6 +92,7 @@ namespace Ts3Fixes
         static int CbWorldStartReplay(Lot lot, uint flags)
         {
             ulong id = lot.LotId;
+            long t0 = CbNowUs();   // docs/389 R2: one cost line per replay (row 15 stays world queries, docs/390 §2)
             int fail = 0;
             CbReplayStep(id, "CleanupObjectsNotOnLot", ref fail, delegate
             {
@@ -253,6 +254,7 @@ namespace Ts3Fixes
             });
             CbOwnablesReplay(lot, ref fail);
             CbSpecialReplay(lot, ref fail);   // docs/370 sec. 70
+            CiCost("replay", lot, 0, 0, CbNowUs() - t0);
             return fail;
         }
 

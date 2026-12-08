@@ -93,6 +93,13 @@ namespace Ts3Fixes
         }
 
         // Ids of a lot now against the mark: "" when equal as sets, else "-<id> ... +<id> ..." (at most max of each).
+        // docs/389 S3: a field whose declared type can only hold a leaf of the reference walk (RecloudCore.Leaf: null, a delegate,
+        // a Type or other MemberInfo); its value never enters the walk, so the walk may skip reading it (same nodes, same order)
+        public static bool LeafOnlyField(Type ft)
+        {
+            return typeof(Delegate).IsAssignableFrom(ft) || typeof(System.Reflection.MemberInfo).IsAssignableFrom(ft);
+        }
+
         public static string IdDiff(List<ulong> mark, List<ulong> now, int max)
         {
             Dictionary<ulong, int> m = new Dictionary<ulong, int>();

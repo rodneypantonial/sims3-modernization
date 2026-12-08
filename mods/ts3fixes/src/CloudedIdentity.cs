@@ -36,12 +36,15 @@ namespace Ts3Fixes
         static int sCiChecks, sCiEqual, sCiDiffer, sCiAttached, sCiDangling, sCiRefused;
         static int sCiVehBase = -1;   // preferred-vehicle ids naming no object at the first "idsrefs" (vanilla: the mark game, all lots in)
 
-        static void CiMarkClear() { sCiMark.Clear(); sCiRef.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
+        // docs/389 S3 row 22: the same ids as a set, for the per-destroy test (List.Contains walked up to 2943 ids per destroy)
+        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
+        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCiRef.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
 
         static void CiMark(ulong lot, List<ulong> ids)
         {
             if (!CiOn() || ids == null) return;
             sCiMark[lot] = new List<ulong>(ids);
+            Dictionary<ulong, bool> set = new Dictionary<ulong, bool>(); foreach (ulong v in ids) set[v] = true; sCiMarkSet[lot] = set;
             CbDiag("clouded-ids: mark lot=0x" + lot.ToString("X16") + " ids=" + ids.Count + " hash=0x" + CloudedIdentityCore.IdHash(ids).ToString("X8"));
         }
 
@@ -91,8 +94,8 @@ namespace Ts3Fixes
             if (id == 0 || sCiMark.Count == 0 || !CiOn()) return;
             try
             {
-                Lot lot = o.LotCurrent; List<ulong> ids;
-                if (lot == null || !sCiMark.TryGetValue(lot.LotId, out ids) || !ids.Contains(id)) return;
+                Lot lot = o.LotCurrent; Dictionary<ulong, bool> ids;
+                if (lot == null || !sCiMarkSet.TryGetValue(lot.LotId, out ids) || !ids.ContainsKey(id)) return;
                 sCiMarkGone++;
                 string by = Callers();
                 bool watch = CiTreeWatchId(id);
@@ -334,7 +337,8 @@ namespace Ts3Fixes
             List<string> hits = new List<string>();
             Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
             List<object> kids = new List<object>();
-            int nodes = 0;
+            int nodes = 0; long reads = 0, t0 = CbNowUs();
+            try {
             foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
             {
                 if (d == null) continue;
@@ -347,19 +351,52 @@ namespace Ts3Fixes
                     object[] e = q.Dequeue();
                     object o = e[0]; int depth = (int)e[1]; string via = (string)e[2];
                     if (depth >= 4 || RecloudCore.Leaf(o)) continue;
-                    bool bcl = o is Array || o.GetType().Namespace != null && o.GetType().Namespace.StartsWith("System");
                     if (o is Array) { if (!RecloudCore.Children(o, kids, 100000)) { refuse = "reference walk incomplete (array)"; return hits; } foreach (object v in kids) CiStep(lot, v, depth, via, player, hits, seen, q, ref refuse); }
                     else
-                        foreach (FieldInfo f in RecloudCore.Fields(o.GetType()))
+                    {
+                        CiWalkType wt = CiWalkTypeOf(o.GetType());
+                        for (int k = 0; k < wt.Fields.Length; k++)
                         {
                             object v = null;
-                            try { v = f.GetValue(o); } catch (Exception) { }
-                            CiStep(lot, v, depth, bcl ? via : f.DeclaringType.Name + "." + f.Name, player, hits, seen, q, ref refuse);
+                            try { v = wt.Fields[k].GetValue(o); } catch (Exception) { }
+                            reads++;
+                            CiStep(lot, v, depth, wt.Bcl ? via : wt.Keys[k], player, hits, seen, q, ref refuse);
                         }
+                    }
                     if (refuse != null) return hits;
                 }
             }
             return hits;
+            }
+            finally { CiCost("ciwalk", lot, nodes, reads, CbNowUs() - t0); }
+        }
+
+        // docs/389 S3 row 14: per type once: the walked fields (RecloudCore.Fields minus those whose declared type only holds
+        // leaves: delegates, Type / MemberInfo; CiStep returned on those at once), their "Type.field" keys (one concat per field
+        // per node before) and the BCL verdict (a Namespace StartsWith per node before). Same order, same keys: same walk.
+        sealed class CiWalkType { public FieldInfo[] Fields; public string[] Keys; public bool Bcl; }
+        static readonly Dictionary<Type, CiWalkType> sCiWalkTypes = new Dictionary<Type, CiWalkType>();
+        static CiWalkType CiWalkTypeOf(Type t)
+        {
+            CiWalkType w;
+            if (sCiWalkTypes.TryGetValue(t, out w)) return w;
+            List<FieldInfo> fs = new List<FieldInfo>();
+            foreach (FieldInfo f in RecloudCore.Fields(t)) if (!CloudedIdentityCore.LeafOnlyField(f.FieldType)) fs.Add(f);
+            w = new CiWalkType();
+            w.Fields = fs.ToArray(); w.Keys = new string[w.Fields.Length];
+            for (int k = 0; k < w.Fields.Length; k++) w.Keys[k] = w.Fields[k].DeclaringType.Name + "." + w.Fields[k].Name;
+            w.Bcl = t.IsArray || t.Namespace != null && t.Namespace.StartsWith("System");
+            sCiWalkTypes[t] = w;
+            return w;
+        }
+
+        // docs/389 R2: light cost line, one per call, at most 200 per session (noisy numbers are fine)
+        static int sCiCostLines;
+        static void CiCost(string step, Lot lot, int n, long cmp, long us)
+        {
+            if (sCiCostLines >= 200) return;
+            sCiCostLines++;
+            DiagLine("clouded: cost " + step + " lot=0x" + (lot == null ? 0UL : lot.LotId).ToString("X16") + " n=" + n + " cmp=" + cmp + " icalls=0 us=" + us);
         }
 
         static void CiStep(Lot lot, object v, int depth, string key, bool player, List<string> hits, Dictionary<object, bool> seen, Queue<object[]> q, ref string refuse)
