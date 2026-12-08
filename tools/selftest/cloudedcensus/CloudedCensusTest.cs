@@ -1288,6 +1288,8 @@ static class CloudedCensusTest
         Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
         // docs/370 §43.6 G6: daily 3:00 cleanup runs missed while born (tph 100 ticks per hour, tick 0 = day start)
         Check(CloudedCore.DailyRunsBetween(800, 2600, 100, 3.0) == 0, "day 0 8:00 to day 1 2:00: no 3:00 passed");
+        Check(CloudedCore.InOpenHours(20, 18, 2) && CloudedCore.InOpenHours(1, 18, 2) && !CloudedCore.InOpenHours(2, 18, 2) && !CloudedCore.InOpenHours(12, 18, 2), "festival lights: hours wrap midnight, close hour is off");
+        Check(CloudedCore.InOpenHours(10, 9, 17) && !CloudedCore.InOpenHours(17, 9, 17) && !CloudedCore.InOpenHours(8.9, 9, 17) && !CloudedCore.InOpenHours(5, 4, 4), "festival lights: same-day hours; open == close never on");
         Check(CloudedCore.DailyRunsBetween(800, 2700, 100, 3.0) == 1, "3:00 exactly at t1 counts (alarm fired)");
         Check(CloudedCore.DailyRunsBetween(300, 2600, 100, 3.0) == 0, "3:00 exactly at t0 does not count");
         Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");

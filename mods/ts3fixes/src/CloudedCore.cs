@@ -648,6 +648,13 @@ namespace Ts3Fixes
 
         // docs/370 §43.6 G6: how often a daily alarm at hourOfDay fired in (t0, t1] (clock ticks, tph = ticks per hour; tick 0 is
         // a day start). EA's venue cleanup (LotManager.CleanUpLotsAndInventories) runs daily at 3:00; a born lot missed each one.
+        // docs/clouded-mutations-seasons M3: the state of the last of two daily alarms (open fires "on", close fires "off"); wraps midnight
+        public static bool InOpenHours(double hour, double open, double close)
+        {
+            if (open == close) return false;
+            return open < close ? hour >= open && hour < close : hour >= open || hour < close;
+        }
+
         public static int DailyRunsBetween(long t0, long t1, long tph, double hourOfDay)
         {
             if (tph <= 0 || t1 <= t0) return 0;

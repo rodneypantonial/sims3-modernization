@@ -1501,6 +1501,7 @@ namespace Ts3Fixes
                 if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }
                 DiagLine("recloud: FAIL catch-up lot=0x" + k.Id.ToString("X16") + " (clouded-catchup FAIL line above)");
             }
+            if (why == null && lot != null) CbSeasonRecloud(lot, k.Id, r.OutT);   // docs/clouded-mutations-seasons M16: the day replay from the page-out clock
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
