@@ -400,6 +400,14 @@ namespace Ts3Fixes
             made -= r; died -= r;
             return r;
         }
+        // harness op "ids" (docs/370 §60 B4): EA's PlaceRequiredEPVenues runs only on a new game from a world file and bulldozes its
+        // fixed target lot (AutoVenuPlacementData, forceBulldozeSpawners), then Lot.set_LotType -> EnsureLotObjects rebuilds it: every
+        // object gets a new id on every such load, clouded or not. Exempt only a B4 target, on a new game, that became commercial with
+        // an EP venue subtype; page-in and round trip stay exact.
+        public static bool EpVenueExempt(bool target, bool newGame, bool commercialBefore, int subBefore, bool commercialNow, int subNow, int[] venueSubs)
+        {
+            return target && newGame && commercialNow && venueSubs != null && Array.IndexOf(venueSubs, subNow) >= 0 && !(commercialBefore && subBefore == subNow);
+        }
         // reference walk: a game object is on the lot (a holder hit) unless a Sim, gone, elsewhere, or a Lot read by an NPC
         // (a household / unknown-scope description pointing at the lot still holds it: household untouched)
         public delegate bool Lazy();

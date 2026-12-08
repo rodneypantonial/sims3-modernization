@@ -260,5 +260,7 @@
  { "file": "UnseenVisitTrip.cs", "text": "if (s.Household != null && s.Household.Pets.Count > 0) return false;", "cls": "exempt", "test": "pin" },
  { "file": "UnseenVisitTrip.cs", "text": "bool other = lot.IsWorldLot || s.LotCurrent == lot || !HouseboatOk(lot) || lot.BuildableShells.Length > 0 || lot == Household.ActiveHouseholdLot;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
  { "file": "UnseenVisitTrip.cs", "text": "bool pets = s.Household != null && s.Household.Pets.Count > 0;", "cls": "exempt", "test": "pin" },
- {"file": "UnseenVisitTrip.cs", "text": "if (!UnseenVisitTripCore.Track(walk, walk && IsPlayerSim(actor))) return null; // household rule (PlayerSims.cs)", "cls": "exempt", "test": "farsimshells core + shape"}
+ {"file": "UnseenVisitTrip.cs", "text": "if (!UnseenVisitTripCore.Track(walk, walk && IsPlayerSim(actor))) return null; // household rule (PlayerSims.cs)", "cls": "exempt", "test": "farsimshells core + shape"},
+ {"file": "CloudedIdentity.cs", "text": "else if (when == \"op\" && CiEpExempt(id, want, ids)) sCiEqual++; // EA's new-game venue rebuild (B4 target), not clouding", "cls": "harness", "test": "cloudedidentity EpVenueExempt (harness op only): EA's new-game venue lot, no Sim touched"},
+ {"file": "CloudedIdentity.cs", "text": "if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew && Sims3.Gameplay.GameStates.IsNewGame, before[0] == 1, before[1],", "cls": "harness", "test": "cloudedidentity EpVenueExempt 7 checks (harness op only)"}
 ]

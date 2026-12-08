@@ -34,6 +34,15 @@ static class CloudedIdentityTest
             Check(CloudedIdentityCore.OpRemakes(w, wc, new List<ulong> { 0x20, 0x30, 0x99 }, new List<string> { "Chair", "Stereo", "Ingredient" }, alive, out mv, out md, out dd) == 1 && md == 0 && dd == 0, "op: a dead id with a new id of its class is a remake");
             Check(CloudedIdentityCore.OpRemakes(w, wc, new List<ulong> { 0x20, 0x30, 0x99 }, new List<string> { "Chair", "Stereo", "Sculpture" }, alive, out mv, out md, out dd) == 0 && md == 1 && dd == 1, "op: a dead id and a new id of another class: died + made");
             Check(CloudedIdentityCore.OpRemakes(w, null, new List<ulong> { 0x20, 0x30, 0x99 }, null, alive, out mv, out md, out dd) == 1, "op: unknown classes pair a dead id with any new id (conservative)");
+            // ids op ep-venue exempt: B4 target + new game + became commercial with an EP venue subtype (EA's PlaceRequiredEPVenues rebuild)
+            int[] subs = { 22, 40 };
+            Check(CloudedIdentityCore.EpVenueExempt(true, true, false, 0, true, 22, subs), "ep venue: target, new game, residential -> venue: exempt");
+            Check(CloudedIdentityCore.EpVenueExempt(true, true, true, 5, true, 40, subs), "ep venue: commercial subtype changed to a venue: exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(false, true, false, 0, true, 22, subs), "ep venue: not a B4 target: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, false, false, 0, true, 22, subs), "ep venue: not a new game: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, true, true, 22, true, 22, subs), "ep venue: lot type unchanged: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, true, false, 0, false, 22, subs), "ep venue: not commercial now: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, true, false, 0, true, 7, subs), "ep venue: commercial but no EP venue subtype: not exempt");
         }
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) == CloudedIdentityCore.IdHash(new List<ulong> { 3, 1, 2 }), "hash order free");
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) != CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 4 }), "hash sees a changed id");

@@ -1529,6 +1529,7 @@ namespace Ts3Fixes
                     foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.LotType == LotType.Commercial) world.Add((int)l.CommercialLotSubType); }
                     rows = types.Count;
                     targets = CloudedCore.EpVenueTargets(types.ToArray(), lots.ToArray(), world.ToArray(), sEpAlwaysMissing);
+                    if (why == "ep venue placement") CiEpTargets(targets, types.ToArray(), GameStates.IsNewGame);   // ids op: EA rebuilds these lots
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); targets = null; }
