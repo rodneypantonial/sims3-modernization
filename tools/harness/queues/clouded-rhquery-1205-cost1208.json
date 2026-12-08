@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). docs/370 sec. 56 (kCloudedRabbitHoleDeferredQuery): rabbit-hole query page-ins with vs without the deferred query, SV + BP, ~2 sim-days each; correctness gates of clouded-rhlive-1205 kept (careers equal, household untouched, scriptErrorsMax 0). NOT ARMED. docs/370 sec. 55 rabbit-hole lots clouded in live mode (kCloudedRabbitHoleLive on top of the reader proxy + hold, branch gaps/rh-live-1205), NOT ARMED, correctness only. SV + BP. Build ts3fixes.clouded-rhlive-1205 (born + vacant + desim + ownables + proxy + hold + rhlive ON); native native.clouded-proxy-1205. Game 1 = vanilla control (every lot loaded, careers-base). Game 2: background fill held, rabbit-hole rows stay out after live start (rhlive), jobs equal the control, household go-to-work / school, job list (rhjoblist) and rabbit-hole query (rhquery) page in first, re-cloud answer (rhrecloud: household job lot refused; re-cloud itself needs gaps/f2-recloud-desim-1205), ~2 sim-days at speed, jobs still equal. , correctness only. SV + BP. Builds ts3fixes.clouded-proxy-1205 (--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub,kCloudedOwnables,kCloudedReaderProxy,kCloudedRabbitHoleHold; the rabbit-hole hold is ON for this test only, it ships off pending Rodney) + native.clouded-proxy-1205 (CL_PROXY_REC row bits). Game 1 (first visit, every lot loaded) stores every Sim's job/school/level/bound rabbit hole (careers-base = the vanilla control); game 2 (born) compares after the held jobs are rebound (careers equal, differs 0, held 0), sends household Sims to work (their rabbit hole is born on BP), visits a staffed role-giver venue (BP art gallery, born under the proxy), then the round trip. NPC car on a born home: natural (any resident instantiation logs why=proxy home), soft.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -674,9 +674,9 @@
     {
       "id": "sv-clouded-rhquery-on",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, ON arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -773,9 +773,9 @@
     {
       "id": "sv-clouded-rhquery-off",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, OFF arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -870,9 +870,9 @@
     {
       "id": "bp-clouded-rhquery-on",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, ON arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -973,9 +973,9 @@
     {
       "id": "bp-clouded-rhquery-off",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, OFF arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

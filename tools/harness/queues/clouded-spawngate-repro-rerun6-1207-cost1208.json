@@ -3,9 +3,9 @@
   "rewind": "auto",
   "stopQueueOnFail": true,
   "regexCases": {
-    "^ts3native 0.36.320-cc1208b ": {
+    "^ts3native 0.36.321-cc1208j ": {
       "match": [
-        "ts3native 0.36.320-cc1208b (built Dec  8 2026) loaded"
+        "ts3native 0.36.321-cc1208j (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -830,9 +830,9 @@
     {
       "id": "spawngate-repro-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-spawngate-repro-rerun6-1207-clouded-1207r1f] Forced repro of the clouded spawn gate (docs/370 s111) on Sunset Valley: one community lot gets a spawner spawn (class A) and an AshPile (class B) by EA's own calls, is re-clouded (cleared >= 1, native-drop = sum), a spawner moved onto it for one attempt is blocked, then it pages in (catch-up TriggerSpawn, round trip equal); a spawn forced onto the household lot is never cleared or blocked. Pass = every check line ok, spawngate cleared [1-9] with native-drop = sum, blocked [1-9], catch-up ObjectSpawner.TriggerSpawn:[1-9], scriptErrorsMax 0. Correctness only.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -853,7 +853,7 @@
         "repro": "clouded-spawngate-sv-b"
       },
       "logRequire": {
-        "^ts3native 0.36.320-cc1208b ": 1,
+        "^ts3native 0.36.321-cc1208j ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -949,7 +949,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j"
     }
   ]
 }

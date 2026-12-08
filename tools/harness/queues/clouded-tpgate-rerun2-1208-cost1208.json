@@ -769,9 +769,9 @@
         "ts3fixes: clouded-tpgate: held sim=Ann Lee"
       ]
     },
-    "^ts3native 0[.]36[.]320-cc1208b ": {
+    "^ts3native 0[.]36[.]321-cc1208j ": {
       "match": [
-        "ts3native 0.36.320-cc1208b loaded"
+        "ts3native 0.36.321-cc1208j loaded"
       ],
       "noMatch": [
         "ts3native 0.36.315-c1207r2 loaded"
@@ -782,10 +782,10 @@
     {
       "id": "bp-tpgate-refuse",
       "note": "[clouded-cost-1208 copy of clouded-tpgate-rerun2-1208] far off: teleport refused + walk, Loading hold then place, Unloading hold then refuse [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-tpq",
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j-tpq",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -809,7 +809,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]320-cc1208b ": 1,
+        "^ts3native 0[.]36[.]321-cc1208j ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -898,10 +898,10 @@
     {
       "id": "bp-tpgate-far",
       "note": "[clouded-cost-1208 copy of clouded-tpgate-rerun2-1208] far on: trip-start far take, Unloading hold then far take, visit arrival [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i-tpq",
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j-tpq",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -926,7 +926,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]320-cc1208b ": 1,
+        "^ts3native 0[.]36[.]321-cc1208j ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

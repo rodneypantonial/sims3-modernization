@@ -643,9 +643,9 @@
         "ts3fixes: recloud drop-born lot=0x7D6F001A00D62480 seen=56 owner-less-fx=56 dropped=56"
       ]
     },
-    "^ts3native 0[.]36[.]320-cc1208b ": {
+    "^ts3native 0[.]36[.]321-cc1208j ": {
       "match": [
-        "ts3native 0.36.320-cc1208b 2026-12-08 05:34:11"
+        "ts3native 0.36.321-cc1208j 2026-12-08 05:34:11"
       ],
       "noMatch": [
         "ts3native 0.36.314-c1207r1 2026-12-07 06:41:31",
@@ -751,9 +751,9 @@
     {
       "id": "modplaced-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-modplaced-1207-clouded-1207r1f] [clouded-modplaced-1207] docs/376 §11.12 GC-11 correctness on Sunset Valley with the NRaas full set: every page-in hands its objects to the mod placed-in-lot subscribers (spread over ticks, household rule at once); NOT RUN",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208i",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208i",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208i",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -822,7 +822,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
-        "^ts3native 0[.]36[.]320-cc1208b ": 1,
+        "^ts3native 0[.]36[.]321-cc1208j ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
         "^ts3fixes: cloudedmodplaced: handlers n=[1-9]\\d* \\[NRaas": 1,
         "^ts3fixes: cloudedmodplaced: queued lot=0x[0-9A-F]{16} objects=[1-9]\\d* handlers=[1-9]\\d* mode=pending": 1,
@@ -864,7 +864,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208i",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
       "modSet": "game-copy/mod-sets/lc7-nraas-full-1123"
     }
   ]
