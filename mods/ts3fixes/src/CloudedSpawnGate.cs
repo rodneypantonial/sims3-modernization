@@ -58,7 +58,7 @@ namespace Ts3Fixes
         // docs/389 S1a: class verdict once per Type (was a chain list + ~150 string compares per object per call)
         static readonly Dictionary<Type, CloudedSpawnGateCore.Verdict> sSgVerdict = new Dictionary<Type, CloudedSpawnGateCore.Verdict>();
         static int sSgCostObjs, sSgCostLook, sSgCostNext, sSgCostLines;
-        static long sSgCostTicks;
+        static long sSgCostUs;
         static CloudedSpawnGateCore.Verdict SgVerdict(GameObject g)
         {
             Type t = g.GetType();
@@ -292,15 +292,15 @@ namespace Ts3Fixes
         }
 
         // docs/389 R2: one summary line per 60 s of polling (objects stepped, verdict lookups, us), at most 200 per session
-        static void SgCost(int objs, long ticks)
+        static void SgCost(int objs, long us)
         {
-            sSgCostObjs += objs; sSgCostLook += objs; sSgCostTicks += ticks;
+            sSgCostObjs += objs; sSgCostLook += objs; sSgCostUs += us;
             int now = System.Environment.TickCount;
             if (sSgCostNext == 0) { sSgCostNext = now + 60000; return; }
             if (now - sSgCostNext < 0) return;
             sSgCostNext = now + 60000;
-            if (sSgCostLines++ < 200) CbDiag("clouded: cost spawngate-step lot=0x0 n=" + sSgCostObjs + " cmp=" + sSgCostLook + " icalls=0 us=" + sSgCostTicks);
-            sSgCostObjs = 0; sSgCostLook = 0; sSgCostTicks = 0;
+            if (sSgCostLines++ < 200) CbDiag("clouded: cost spawngate-step lot=0x0 n=" + sSgCostObjs + " cmp=" + sSgCostLook + " icalls=0 us=" + sSgCostUs);
+            sSgCostObjs = 0; sSgCostLook = 0; sSgCostUs = 0;
         }
 
         // world quit (CdQuit): a clean slate
