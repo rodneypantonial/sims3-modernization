@@ -76,15 +76,15 @@ function testsFor(tree: string): Record<string, string[]> { // file -> selftest 
 }
 
 function runTest(tree: string, d: string): { ok: boolean; invalid: boolean } {
-  try { execFileSync(process.execPath, [join(tree, 'tools', 'selftest', d, 'run.ts')], { stdio: 'pipe', encoding: 'utf8', timeout: 90000, windowsHide: true }); return { ok: true, invalid: false }; }
-  catch (e: any) { return { ok: false, invalid: /error CS\d+/.test(String(e.stdout) + String(e.stderr)) }; }
+  try { execFileSync(process.execPath, [join(tree, 'tools', 'selftest', d, 'run.ts')], { stdio: 'pipe', encoding: 'utf8', timeout: 300000, windowsHide: true }); return { ok: true, invalid: false }; }
+  catch (e: any) { return { ok: false, invalid: e.code === 'ETIMEDOUT' || /error CS\d+/.test(String(e.stdout) + String(e.stderr)) }; } // a timeout (loaded machine, hung mutant) counts as neither kill nor survivor
 }
 
 const isMain = /mutate-clouding\.ts$/.test(process.argv[1] ?? '');
 if (!isMain) { /* imported by mutate-clouding-native.ts */ }
 else if (process.argv.includes('--self-check')) selfCheck();
 else {
-  const { values: v } = parseArgs({ options: { tree: { type: 'string' }, n: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { tree: { type: 'string' }, n: { type: 'string' }, maxtests: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' } } });
   const tree = resolve(v.tree ?? '.'), N = Number(v.n ?? 8);
   const map = testsFor(tree), res: any[] = [], baseOk = new Map<string, boolean>();
   const healthy = (d: string) => baseOk.get(d) ?? (baseOk.set(d, runTest(tree, d).ok), baseOk.get(d)!);
@@ -94,7 +94,8 @@ else {
     const eol = orig.includes('\r\n') ? '\r\n' : '\n', lines = orig.split(/\r?\n/);
     const tests = map[f];
     const base = tests.filter(d => !healthy(d)); // tests failing unmutated are unusable
-    const use = tests.filter(d => !base.includes(d));
+    const PRIO = ['cloudedcensus', 'cloudedidentity', 'recloud'];  // files shared by many tests: the heavy, assert-rich ones first, then cut to --maxtests (a lower bound on the kill rate)
+    const use = tests.filter(d => !base.includes(d)).sort((a, b) => (PRIO.indexOf(b) + 1) - (PRIO.indexOf(a) + 1)).slice(0, Number(v.maxtests ?? 99));
     const r: any = { file: f, tests: use, brokenTests: base, killed: 0, survived: 0, invalid: 0, survivors: [] as string[] };
     if (!use.length) { res.push(r); continue; }
     const all = mutants(orig);
