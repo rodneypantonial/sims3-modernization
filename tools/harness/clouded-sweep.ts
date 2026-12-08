@@ -62,6 +62,8 @@ export function onlyFilter<T extends { id: string }>(clouded: T[], only?: string
 // failure words on a log line that names the lot ("differs 0" / "unresolved 0" are fine)
 export const BAD_RE = /census=differs|cloudedborn: differs lot=|\bFAIL\b|Dangling=|\bnulled=[1-9]|problem: |unresolved=[1-9]|walk-incomplete|\bthrew\b|pose=differs/;
 export const pageInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `));
+// [UserDiag] LinesPerPrefix (400) drops every later cloudedborn line: the page-in may have passed, the line is just not in the log
+export const capNote = (log: string) => /ts3fixes: cloudedborn lines capped at \d+/.test(log) ? ' (log cut: cloudedborn lines capped, set UserDiag.LinesPerPrefix 8000)' : '';
 export const recloudInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`recloud in lot=0x${hex} `));
 export const badLines = (log: string, hex: string) => log.split(/\r?\n/).filter(l => l.includes(`0x${hex}`) && BAD_RE.test(l));
 // "recloud in" PASS: census and pose equal, nothing nulled / dangling / unresolved / incomplete / no problem
@@ -220,9 +222,10 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
         if (still.ok && Number(still.result) < 0) return mk('SKIP', 'paged in before its turn (fill, move-in or a reader)');
         return mk('FAIL', `page-in refused: ${one(text(pi))}`);
       }
-      const l1 = await waitLine(from, log => pageInLine(log, hex), pageInMs);
-      if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s`);
-      if (!pageInOk(l1)) return mk('FAIL', `page-in ${one(l1.slice(l1.indexOf('pagein')), 300)}`);
+      // a lot re-clouded before the sweep (the repro's own recloud step) answers with the "recloud in" line, never "pagein" (CbFinish -> RcFinish)
+      const l1 = await waitLine(from, log => pageInLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
+      if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}`);
+      if (!pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
       await lane('in');
       // 2 re-cloud
       const b = await call(`recloud:${hex}`);
@@ -350,6 +353,22 @@ async function selfTest() {
   assert.equal(r.rows.find(x => x.id === '1')!.na, 1);              // gate off = N/A, never FAIL
   assert.match(r.result, /lots 6 PASS 1 FAIL 2 SKIP 3 N\/A \d+ not-reached 0 budget ok/);
   assert.ok(out.indexOf(`sweep lot 1/6 0x${hx(1)} start`) < out.findIndex(l => l.startsWith(`sweep 0x${hx(1)}: PASS`)));   // start line before the result
+  // a lot re-clouded before the sweep: its first page-in logs "recloud in" (real line, EA smoke 2026-12-08); census=differs there still FAILs
+  const rcIn = `recloud in lot=0x${hx(1)} census=equal objects=58/58 same=0 kept=0/0 tokens=28498 byref=0 ms=218.6 passes=3 pose=equal state=equal fields=545`;
+  for (const [line, want] of [[rcIn, 'PASS'], [rcIn.replace('census=equal', 'census=differs'), 'FAIL']]) {
+    const keep = [...clouded];
+    clouded.clear(); clouded.add('1');
+    const agRc = async (cmd: string, args?: any): Promise<AgRes> => {
+      if (args?.args?.[0] !== `recloud-in:${hx(1)}` || !clouded.delete('1')) return ag(cmd, args);
+      log += `ts3fixes: ${line}\n`;
+      return { ok: true, result: 'recloud: in asked 1 started 1 pending 1' };
+    };
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agRc, out: () => {} });
+    assert.deepEqual(rr.rows.map(x => x.kind), [want], JSON.stringify(rr.rows));
+    clouded.clear(); for (const x of keep) clouded.add(x);
+  }
+  assert.match(capNote('ts3fixes: cloudedborn lines capped at 400'), /LinesPerPrefix/);
+  assert.equal(capNote('ts3fixes: cloudedhooks lines capped at 400'), '');
   // budget: zero budget reaches no lot and says so
   const r2 = await cloudedSweep({ world: 'Fake', budgetS: -1 }, { ...deps, out: () => {} });
   assert.match(r2.result, /not-reached [1-9]\d* budget hit/);
