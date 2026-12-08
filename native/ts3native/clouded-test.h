@@ -295,6 +295,14 @@ static void TestClouded() {
     // objects already on a born lot: none, or exactly the announced terrain ponds (Mark 5); anything else stays -7
     assert(ClBeforeOk(0, 0) && ClBeforeOk(0, 2) && ClBeforeOk(2, 2) && !ClBeforeOk(1, 0) && !ClBeforeOk(1, 2) && !ClBeforeOk(3, 2) && !ClBeforeOk(-1, 0));
     assert(ClMarkImpl(5, 0x77, 2, 0, 0, 0) == 0 && g_clPreId == 0x77 && g_clPreN == 2);
+    {  // -7 diag: once per lot, bounded
+        const int n0 = g_clB7N;
+        g_clB7N = 0;
+        assert(ClB7First(0x71) && !ClB7First(0x71) && ClB7First(0x72) && !ClB7First(0x71));
+        for (int i = g_clB7N; i < CL_B7_MAX; i++) ClB7First(0x1000 + i);
+        assert(g_clB7N == CL_B7_MAX && !ClB7First(0x99));
+        g_clB7N = n0;
+    }
     {  // docs/370 §27: the mark keeps the vacant and world-builder bits, never refill or foreign
         const int n0 = g_clMarkN; wchar_t f0[MAX_PATH]; wcscpy_s(f0, g_clMarkFor), wcscpy_s(g_clMarkFor, L"C:\\G\\x.world");
         assert(ClMarkImpl(1, 0x78, 3, 0, 0, CL_FOREIGN | CL_VACANT | CL_REFILL | CL_WBDATA) == n0 + 1 && g_clMark[n0].flags == (CL_VACANT | CL_WBDATA));

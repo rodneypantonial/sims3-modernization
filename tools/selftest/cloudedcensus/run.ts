@@ -85,7 +85,7 @@ console.log('check waits for data objects after the replay ok');
 const clear = body('static int CbClearEnsure(');
 const drop = checks.indexOf('CbDropArchTwins('), replay2 = checks.indexOf('CbWorldStartReplay(');
 if (!(drop >= 0 && drop < replay2) || !checks.includes('CbStillOnLot(lot, k.Dropped)')) { console.log('FAIL CbRunChecks: drop architecture twins before the replay, wait until they left'); process.exit(1); }
-if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !clear.includes('sCbKept[id] = keep;')) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
+if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidden)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
 console.log('architecture twins dropped before the replay ok');
 
 // docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),

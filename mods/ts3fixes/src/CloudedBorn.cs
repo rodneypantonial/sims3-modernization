@@ -828,6 +828,31 @@ namespace Ts3Fixes
             return l;
         }
 
+        static void CbKeptNote(ulong id, List<GameObject> spKept, int hidden)
+        {
+            if (spKept.Count + hidden <= 0) return;
+            List<ObjectGuid> keep = new List<ObjectGuid>();
+            foreach (GameObject g in spKept) keep.Add(g.ObjectId);
+            sCbKept[id] = keep;
+            sCbHidden[id] = hidden;
+            sCbSumKept += keep.Count; sCbSumHidden += hidden;
+            CbDiag("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(spKept)));
+        }
+
+        // born-save rerun1 1208: a script spawn (WeatherStone) on a lot with no household, alone on it (native count = the non-arch
+        // spawns): the Mark 5 hint lets the first page-in load beside it. The flagged-foreign row of a reload never reached
+        // CbClearEnsure's hint. null = no hint (household or unknown, other objects, nothing on the lot)
+        static List<GameObject> CbSpawnHint(ulong id)
+        {
+            Lot lot = LotManager.GetLot(id);
+            if (lot == null || lot.Household != null) return null;
+            List<GameObject> sp = new List<GameObject>();
+            foreach (GameObject g in CbSpawns(lot)) if (!CbArchObj(g)) sp.Add(g);
+            if (sp.Count == 0 || sp.Count != CloudedIc.LotCount(Lo(id), Hi(id))) return null;
+            CloudedIc.Mark(5, Lo(id), Hi(id), (uint)sp.Count, 0, 0, 0);
+            return sp;
+        }
+
         static List<GameObject> CbPonds(Lot lot)
         {
             List<GameObject> l = new List<GameObject>();
@@ -881,17 +906,11 @@ namespace Ts3Fixes
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
             // the check leaves them out, CbFinish re-places one the layer now overlaps and reads a twin of a layer class as differs.
             if (n - e.Count > 0) CloudedIc.Mark(5, Lo(id), Hi(id), (uint)(n - e.Count), 0, 0, 0);
-            List<ObjectGuid> keep = new List<ObjectGuid>(), arch = new List<ObjectGuid>();
+            List<ObjectGuid> arch = new List<ObjectGuid>();
             List<GameObject> spKept = new List<GameObject>(), spArch = new List<GameObject>();
-            foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else { keep.Add(g.ObjectId); spKept.Add(g); }
+            foreach (GameObject g in sp) if (CbArchObj(g)) { arch.Add(g.ObjectId); spArch.Add(g); } else spKept.Add(g);
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
-            if ((rc == 0 || rc == -21) && keep.Count + hidden > 0)
-            {
-                sCbKept[id] = keep;
-                sCbHidden[id] = hidden;
-                sCbSumKept += keep.Count; sCbSumHidden += hidden;
-                CbDiag("cloudedborn: kept lot=0x" + id.ToString("X16") + " spawns=" + keep.Count + " hidden=" + hidden + " classes " + CloudedCore.ClassList(CbClassesOf(spKept)));
-            }
+            if (rc == 0 || rc == -21) CbKeptNote(id, spKept, hidden);
             if ((rc == 0 || rc == -21) && arch.Count > 0)
             {
                 sCbArch[id] = arch;
@@ -1097,8 +1116,10 @@ namespace Ts3Fixes
                 CslBefore(csl);
                 try
                 {
+                    List<GameObject> hint = spi ? null : CbSpawnHint(id);
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (rc == -7) rc = CbClearEnsure(id, out lag);   // its second native page-in binds too
+                    else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, 0);
                 }
                 finally { CslAfter(csl); }   // the bound objects post-load, the load statics parked again
                 // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState). -21 is a lot that is
