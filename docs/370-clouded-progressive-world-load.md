@@ -6480,3 +6480,44 @@ src=native .. side=+]` at the lot centre, all `why=venue arrival passes=5 census
 H8 `Sim.InternalOnSetLotCurrent` is the arrival guard for every clouded lot state, independent of `kCloudedVenues` (MP-1
 `cloudedarrive`, `CloudedArrive.cs`); H1/H2 page a household actor's destination in with the lever off (MP-2). Details, counters
 [6078-6084] and the smoke queue `clouded-arrive-1208`: docs/391 §8.
+
+## 153. Floor-sliced fill: a floor start never pages a whole lot in one frame (2026-12-08, `bugfix/ea-floor-sliced-1208`, built, NOT RUN)
+
+Steam session 12-08: the fill floor of §P2 (`CloudedCore.SlackGo`, 3 lots/min, 2026-12-08 slack fix) pages a whole lot in one frame
+(~255 ms for 300 objects at `kMsPerObject` 0.85 [inferred]), over the hitch bar (p99 / max). Now a floor start goes through the
+docs/384 sliced page-in.
+- **Path.** Fill (`CbStep`) and the P4 seam (`PsStep`): `SlackGo` floor=true -> `SpiFloorStart` -> `SpiStart` with a `SpiWant`
+  marked `Floor` ("fill" / "preload"). Its first slice runs in that frame, then `SpiStep` gives it one slice a frame:
+  `CloudedCore.FloorSliceMs` = the slack's preload budget (min(10, 33 - tick), 0 on a heavy tick) but at least
+  `kSlackFloorSliceMs` 4 ms, at any tick time. While a floor lot is in flight the fill and the seam start nothing (one lot at a time);
+  a lot of 726 objects is ~155 slices, ~9 s at 60 ms ticks, inside the 20 s floor gap.
+- **Switches.** Needs native slicing: ts3native `[Clouded] SlicedPageIn=1` (default 0, docs/384 §13/§14; off in tonight's EA set).
+  It does **not** need ts3fixes `kCloudedSlicedPageIn` (stays off): with it off only floor lots enter the sliced pipeline (`SpiAny`),
+  and they are **not frozen** (no hide, no footprint change, no NPC refusal: the lot is visible once in, as a whole page-in; the
+  native part keeps P2's own Model hide until the scene add). New native query `PageInSliced(4)` = slicing live (`g_clSlOn` and no
+  fault this session); an older asi answers 0. With `kCloudedSlicedPageIn` on, a queued or in-flight fill / ring preload the slack
+  cannot pay for becomes a floor lot when the floor is due (own clock `sSpiFloorLastUs`), so the sliced fill no longer starves at
+  33 ms+ ticks either. No new tuning.
+- **Kept whole** (old path, `CbPageIn` in one frame): native slicing off / older asi (`why=native-off`), a houseboat / port unit
+  (`unit`, §44 whole, port lot first), a save-load deferred row (`save-load-deferred`, §10.2 one-call bind), a lot already in flight
+  (`busy`, the P1-on seam only). Logged `cloudedborn: floor-whole lot= objects= why= count=`, at most once a minute.
+- **Logs.** `clouded: cost fill|preload ... floor-lots-per-min=3 floor-sliced=N floor-whole=N`; a floor lot ends with
+  `sliced-pagein: activated lot= ticks= max-tick-ms= ... path=floor` (measured worst slice of that lot, managed side) and native
+  `sliced-pagein: done ... max-slice-us=`.
+- **Worst frame of a floor slice [inferred, docs/51 §726].** Not one slice of 4 ms: P2 slices only the create loop. The begin (script
+  stream read + managed read) and the drain (binds, `EndLoadObjects`) stay whole (docs/384 §14 "Still whole after P2"). M0 Central
+  Park 694 objects [verified log, docs/384 §14]: begin 320 ms of 761 ms. Scaled to a 300-object floor lot: begin ~140 ms in one frame,
+  creates ~4-5 ms a frame (budget + one create ~0.6 ms), the drain slice unmeasured. So the floor's worst frame falls from ~255 ms to
+  ~140 ms for 300 objects, still over the hitch bar until P5 (cursor reader) cuts the begin. The managed tail (`CbPageIn` post steps in
+  the last slice, then the check / `CbFinish` in `CbRunChecks`, which keeps its 10 ms cap only with `kCloudedSlicedPageIn`) is unchanged.
+- **Household.** The fill and the seam page in only clouded lots without a household (household lots are must-loads); no Sim is
+  touched, refused, moved or delayed. A household / selected / unknown-scope reader that needs a floor lot mid-flight (venue
+  destination, must-load, move-in) runs today's sync page-in, which finishes the flight first (`SpiBeforeSync`).
+- **Selftest** (cloudedcensus, Core): `FloorSliceMs` floor and slack, the floor-whole line, and the `CbStep` frame shape at 20 / 30 /
+  40 / 60 ms ticks for 300- and 726-object lots: >= 3 lots a simulated minute, at most one slice a frame, heavy ticks slice at 4 ms
+  only (22 checks). cloudedsliced wiring: `SpiAny`, `PageInSliced(4)`, no freeze with P1 off, whole + line when a lot cannot slice,
+  both floor callers, the any-tick slice.
+- **Build / queue.** Set `clouded-b3r1f1208-ea169-slice-nomt` (EA asi `0.36.319-b3r1f1208sl`, ini / agent bytes of slack-nomt,
+  ts3fixes tunings = slack-nomt key by key, 0 diffs). Queue `world-census-store-slice-1208-ea` (copy of the slack queue, ids
+  `-slice-1208-ea`, every job `[Clouded] SlicedPageIn=1` with its OK line read back and `sliced-pagein: fault lot=` forbidden; the
+  Aurora Skies census requires `floor-sliced=[1-9]` on a fill / preload cost line or a `floor-whole` line). Dry-run only, not started.

@@ -282,6 +282,7 @@ static DWORD __cdecl ClIcPageInSliced(int what) {
     case 1: return L.on ? (DWORD)(L.id >> 32) : 0;
     case 2: return g_clSlc.slices;
     case 3: return g_clSlc.maxUs;
+    case 4: return g_clSlOn && !g_clSlBad ? 1 : 0;  // docs/370 §153: a begin would slice (older asi: 0, the floor keeps its lot whole)
     }
     return 0;
 }

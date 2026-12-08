@@ -36,6 +36,7 @@ namespace Ts3Fixes
             if (sPsQueue.Count == 0) return false;
             // docs/384 §13.2: this one-call fallback cannot hide a lot, so in a pause it starts nothing (requests wait); P1's sliced queue
             // (SpiRequest) loads in a player pause and keeps the lot hidden until unpause
+            if (!SpiOn() && (sSpiFlight != 0 || sSpiQueue.Count != 0)) return false;   // docs/370 §153: a floor lot slicing, one lot at a time
             if (Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return false;
             PsReq best = null;
             foreach (PsReq q in sPsQueue) if (!CbBackedOff(q.Id) && (best == null || q.EtaS < best.EtaS)) best = q;
@@ -43,11 +44,11 @@ namespace Ts3Fixes
             bool floor; long now = CbNowUs();
             if (!CloudedCore.SlackGo(ref sPsBank, ref sPsLastUs, tickMs, CloudedCore.EstimateMs((int)CloudedIc.Expect(Lo(best.Id), Hi(best.Id), 0)), now, SlackFloorLive(), out floor)) return false;
             CxStart("preload", floor);
-            if (floor) SlackFloorNote("preload", now);
             sPsQueue.Remove(best);
+            if (floor) { SlackFloorNote("preload", now); SpiFloorStart(best.Id, best.Reason, "preload", tickMs, 0); return true; }   // docs/370 §153: sliced
             long t0 = CbNowUs();
             CbPageIn(best.Id, best.Reason);
-            if (!floor) sPsBank -= (CbNowUs() - t0) / 1000.0;
+            sPsBank -= (CbNowUs() - t0) / 1000.0;
             return true;
         }
     }

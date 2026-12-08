@@ -30,7 +30,7 @@ namespace Ts3Fixes
         static bool SpiOn() { return Instantiator.kCloudedSlicedPageIn && ShortcutOn("cloudedborn") && CbLive(); }
         static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta && SpiOn(); }
 
-        class SpiWant { public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why; }
+        class SpiWant { public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why, Floor; }   // Floor: "fill" / "preload" = a floor start (docs/370 §153), null = not
         class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs; public bool Preload, PausedLoad; public string Path; }
 
         static readonly List<SpiWant> sSpiQueue = new List<SpiWant>();
@@ -42,6 +42,45 @@ namespace Ts3Fixes
         static bool sSpiFallbackLogged;
         static long sSpiPausedNextUs;   // paused single-call page-ins: next start (duty cycle, §13.2)
         static ulong sSpiLast;   // harness hhvisit
+        static long sSpiFloorLastUs, sSpiFloorWholeLogUs;   // docs/370 §153: floor clock of the sliced queue's preloads (kCloudedSlicedPageIn on); last floor-whole line
+        static int sSpiFloorWholeN;
+
+        // docs/370 §153 floor-sliced fill. Native slicing live ([Clouded] SlicedPageIn=1, no fault this session): PageInSliced(4),
+        // 0 on an older asi. Independent of kCloudedSlicedPageIn: with it off only floor starts enter the sliced pipeline.
+        static bool SpiFloorLive() { return ShortcutOn("cloudedborn") && CbLive() && CloudedIc.PageInSliced(4) == 1; }
+        static bool SpiAny() { return SpiOn() || sSpiFlight != 0 || sSpiQueue.Count != 0; }   // the pipeline runs: P1 on, or a floor lot in it
+
+        // a floor start (CloudedCore.SlackGo floor=true, fill or the P4 seam): sliced, one slice a frame at any tick time; a lot that
+        // cannot slice pages in whole as before (floor-whole line). step: the cost line ("fill" / "preload")
+        static void SpiFloorStart(ulong id, string why, string step, double tickMs, float dist)
+        {
+            string no = sSpiFlight != 0 ? "busy" : SpiFloorNo(id);
+            if (no != null) { SpiFloorWhole(id, step, no); CbPageIn(id, why); return; }
+            SpiWant w = new SpiWant(); w.Id = id; w.Prio = step == "fill" ? CloudedSlicedCore.kPrioFill : CloudedSlicedCore.kPrioRing; w.DeadlineUs = long.MaxValue; w.Dist = dist; w.Preload = true; w.Why = why; w.Floor = step;
+            SpiStart(w, tickMs, false);   // false = waits for a re-cloud flush to settle: queued, SpiStep starts it
+        }
+
+        // why a floor lot cannot slice (null = it can): native slicing off / older asi, a unit (docs/370 §44 whole, port lot first),
+        // a save-load deferred row (docs/370 §10.2 one-call bind)
+        static string SpiFloorNo(ulong id)
+        {
+            if (!SpiFloorLive()) return "native-off";
+            if (HbUnitBorn(id) > 0) return "unit";
+            if (CslDeferred(id)) return "save-load-deferred";
+            return null;
+        }
+
+        static void SpiFloorWhole(ulong id, string step, string why)
+        {
+            Cx(step).FloorWhole++; sSpiFloorWholeN++;
+            long now = CbNowUs();
+            if (sSpiFloorWholeLogUs != 0 && now - sSpiFloorWholeLogUs < 60000000) return;   // at most once a minute
+            sSpiFloorWholeLogUs = now;
+            DiagLine(CloudedCore.FloorWholeLine(id, (int)CloudedIc.Expect(Lo(id), Hi(id), 0), why, sSpiFloorWholeN));
+        }
+
+        // kCloudedSlicedPageIn on: a queued / in-flight preload the slack cannot pay for becomes a floor lot when the floor is due
+        static bool SpiFloorDue(long now) { return SlackFloorLive() && CloudedCore.SlackFloor(sSpiFloorLastUs, now); }
 
         static bool SpiP2() { int v = CloudedIc.Version(); if (v >= 5) return true; if (!sSpiFallbackLogged) { sSpiFallbackLogged = true; PatchCounters()[6028]++; DiagLine(CloudedSlicedCore.FallbackLine(v)); } return false; }
         static bool SpiPipeline(ulong id) { return sSpiLoading.ContainsKey(id) || sSpiFlight == id || sSpiQueue.Exists(w => w.Id == id); }
@@ -51,6 +90,7 @@ namespace Ts3Fixes
         {
             sSpiQueue.Clear(); sSpiLoading.Clear(); sSpiLoadedAt.Clear(); sSpiDone.Clear(); sSpiWaiters.Clear();
             sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
+            sSpiFloorLastUs = 0; sSpiFloorWholeLogUs = 0; sSpiFloorWholeN = 0;
         }
 
         // ---- docs/384 §13.2 paused page-in (Rodney 12-07: load during a pause, show at unpause) ----
@@ -204,7 +244,8 @@ namespace Ts3Fixes
             sSpiFlight = 0; sSpiFlightRec = null; sSpiFlightWant = null; sSpiPre = null;
             sSpiDone[id] = new KeyValuePair<int, double>(rc, f.NativeMs);
             if (!CbPageIn(id, w.Why) || !sCbChecks.Exists(c => c.Id == id)) return;
-            if (why == null) SpiFreeze(id, pre, f); else SpiLogUnfrozen(id, f, why);
+            // docs/370 §153: with P1 off a floor lot is never frozen (as a whole page-in, visible once in); its line names path=floor
+            if (why == null && SpiOn()) SpiFreeze(id, pre, f); else SpiLogUnfrozen(id, f, why ?? "floor");
         }
         // the rest of the native part at once (sync reader, save, mode, hard cap)
         static void SpiSliceRest(string why)
@@ -245,13 +286,17 @@ namespace Ts3Fixes
         // starts. True = worked. paused: the idle-frame budget (25 ms a frame), no slack rule; a unit (never frozen) waits for unpause.
         static bool SpiStep(double tickMs, bool paused)
         {
-            if (!SpiOn()) return false;
+            if (!SpiAny()) return false;
+            if (paused && !SpiOn()) return false;   // docs/370 §153: with P1 off a floor lot waits out a pause (the floor never starts in one)
             if (sSpiFlight != 0)
             {
                 SpiWant w = sSpiFlightWant;
                 double left = Math.Max(0, SpiWorkMs(w.Id) - sSpiFlightRec.NativeMs);
                 double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)
                     : CloudedSlicedCore.BudgetMs(left, (w.DeadlineUs - CbNowUs()) / 1000.0, tickMs, w.Preload, 33 - tickMs, SpiWaitState(w.Id), Instantiator.kCloudedSliceBudgetMs);
+                long fnow = CbNowUs();
+                if (!paused && b <= 0 && w.Preload && w.Floor == null && SpiFloorDue(fnow)) { w.Floor = w.Prio == CloudedSlicedCore.kPrioRing ? "preload" : "fill"; sSpiFloorLastUs = fnow; Cx(w.Floor).Floors++; SlackFloorNote(w.Floor, fnow); }
+                if (!paused && w.Floor != null && w.Preload) b = CloudedCore.FloorSliceMs(b);   // docs/370 §153: a floor lot slices at any tick time
                 if (b <= 0) return false;
                 SpiSlice((int)(b * 1000), null);
                 return true;
@@ -264,7 +309,14 @@ namespace Ts3Fixes
             int k = CloudedSlicedCore.Pick(pr, dl, ds);
             if (k < 0 || pr[k] == int.MaxValue) return false;
             SpiWant n = sSpiQueue[k];
-            if (!paused && n.Preload && 33 - tickMs <= 0 && Instantiator.kCloudedSliceBudgetMs <= 0) return false;   // preload only from a light tick's slack
+            long snow = CbNowUs();
+            if (!paused && n.Preload && n.Floor == null && 33 - tickMs <= 0 && Instantiator.kCloudedSliceBudgetMs <= 0)   // preload only from a light tick's slack
+            {
+                if (!SpiFloorDue(snow)) return false;
+                n.Floor = n.Prio == CloudedSlicedCore.kPrioRing ? "preload" : "fill";   // docs/370 §153: or when the floor is due
+                CxStart(n.Floor, true); SlackFloorNote(n.Floor, snow);
+            }
+            if (n.Preload) sSpiFloorLastUs = snow;   // any preload start restarts the floor clock (as CloudedCore.SlackGo)
             sSpiQueue.RemoveAt(k);
             return SpiStart(n, tickMs, paused);
         }
@@ -272,6 +324,9 @@ namespace Ts3Fixes
         static bool SpiStart(SpiWant w, double tickMs, bool paused)
         {
             ulong id = w.Id;
+            string floorNo = w.Floor == null ? null : SpiFloorNo(id);
+            if (floorNo != null) SpiFloorWhole(id, w.Floor, floorNo);   // docs/370 §153: kept whole (P1 on: below, unit or no native slicing)
+            if (floorNo != null && !SpiOn()) { CbPageIn(id, w.Why); return true; }   // P1 off: today's whole page-in
             if (HbUnitBorn(id) > 0) { CbPageIn(id, w.Why); return true; }   // docs/370 §44 units page in whole (port lot first): not sliced
             if (!RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + w.Why), RcSinceFlushUs(id))) { sSpiQueue.Add(w); return false; }
             SpiFrozen f = new SpiFrozen(); f.Id = id; f.StartUs = CbNowUs(); f.Preload = w.Preload; f.Prio = w.Prio;
@@ -280,6 +335,7 @@ namespace Ts3Fixes
             if (SpiP2())
             {
                 f.Path = "sliced";
+                if (w.Floor != null && floorNo == null) Cx(w.Floor).FloorSliced++;   // docs/370 §153: the cost line's floor-sliced=
                 if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
                 RcBeforePageIn(id);
                 sSpiFlight = id; sSpiFlightWant = w; sSpiFlightRec = f; sSpiPre = pre;
@@ -295,7 +351,7 @@ namespace Ts3Fixes
             f.Ticks = 1; f.MaxTickMs = ms; f.NativeMs = ms;
             // shortcut: without P2 a paused page-in is one uncapped call; the next waits 3x its time (UI keeps >= 75 % of the frames). P2 caps it.
             if (paused) sSpiPausedNextUs = CbNowUs() + (long)(ms * 3000);
-            if (inNow && sCbChecks.Exists(c => c.Id == id)) SpiFreeze(id, pre, f);
+            if (inNow && SpiOn() && sCbChecks.Exists(c => c.Id == id)) SpiFreeze(id, pre, f);   // §153: a floor lot with P1 off is not frozen
             return true;
         }
 
@@ -303,11 +359,11 @@ namespace Ts3Fixes
         static void SpiModeGate()
         {
             if (sSpiFlight == 0 && sSpiLoading.Count == 0) return;
-            if (!SpiOn() || !GameStates.IsLiveState || GameStates.IsTravelling) SpiFlushAll("mode");
+            if (!(SpiOn() || SpiFloorLive()) || !GameStates.IsLiveState || GameStates.IsTravelling) SpiFlushAll("mode");   // §153: floor lots slice with P1 off
         }
 
         // re-cloud (RcOut): never a lot in the sliced pipeline (P4 adds its ring and dwell refusals here)
-        static string SpiRecloudRefusal(ulong id) { return SpiOn() && SpiPipeline(id) ? "sliced-loading" : null; }
+        static string SpiRecloudRefusal(ulong id) { return SpiPipeline(id) ? "sliced-loading" : null; }   // §153: a floor lot with P1 off too
 
         // ---- docs/384 §12.2: the page-in request interface (P3 hooks and the P4 ring call these; sim thread only) ----
         // request: queue a clouded lot (no-op if not clouded or already Loading); prio CloudedSlicedCore.kPrio*, etaMs < 0 = no deadline

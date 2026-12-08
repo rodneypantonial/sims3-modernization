@@ -899,6 +899,32 @@ static class CloudedCensusTest
           Check(CloudedCore.SlackGo(ref b, ref last, 60, 20, now, true, out fl) && fl && last == now, "floor: the first live call of a world starts one");
           Check(!CloudedCore.SlackGo(ref b, ref last, 60, 20, now + CloudedCore.kSlackFloorGapUs - 1, true, out fl), "floor: none before the gap");
           Check(CloudedCore.SlackGo(ref b, ref last, 60, 20, now + CloudedCore.kSlackFloorGapUs, true, out fl) && fl, "floor: due after 60/kSlackFloorLotsPerMin s"); }
+        // docs/370 §153 floor-sliced fill, the CbStep frame shape: a lot in flight gets one slice of FloorSliceMs(slack preload budget)
+        // and nothing else starts; else SlackGo may start one (its first slice in the same frame). Heavy ticks (40/60 ms) have no
+        // slack, so only the floor starts there. Lots of 300 and 726 objects (EstimateMs); one slice per frame at most.
+        Check(CloudedCore.FloorSliceMs(0) == CloudedCore.kSlackFloorSliceMs && CloudedCore.FloorSliceMs(-3) == CloudedCore.kSlackFloorSliceMs && CloudedCore.FloorSliceMs(9) == 9, "floor slice: at least kSlackFloorSliceMs, more from the slack");
+        Check(CloudedCore.FloorWholeLine(0xAE66005049690C10UL, 300, "native-off", 2) == "cloudedborn: floor-whole lot=0xAE66005049690C10 objects=300 why=native-off count=2", "floor-whole line");
+        foreach (int objs in new int[] { 300, 726 })
+            foreach (double tk in new double[] { 20, 30, 40, 60 })
+            {
+                double b = 0, left = 0, work = CloudedCore.EstimateMs(objs), maxSlice = 0; long last = 0, now = 1000000; bool fl; int done = 0, maxPerFrame = 0, floors = 0;
+                for (double t = 0; t < 60000; t += tk)
+                {
+                    now += (long)(tk * 1000);
+                    int slices = 0;
+                    double normal = Math.Max(0, Math.Min(10, 33 - tk));   // CloudedSlicedCore.BudgetMs preload: min(kMaxMs, slack)
+                    if (left > 0) { double s = Math.Min(left, CloudedCore.FloorSliceMs(normal)); left -= s; slices++; maxSlice = Math.Max(maxSlice, s); if (left <= 0) done++; }
+                    else if (CloudedCore.SlackGo(ref b, ref last, tk, work, now, true, out fl))
+                    {
+                        if (fl) { floors++; double s = Math.Min(work, CloudedCore.FloorSliceMs(normal)); left = work - s; slices++; maxSlice = Math.Max(maxSlice, s); if (left <= 0) done++; }
+                        else { b -= work; done++; }   // a slack start: the bank paid for it (today's path)
+                    }
+                    maxPerFrame = Math.Max(maxPerFrame, slices);
+                }
+                Check(done >= CloudedCore.kSlackFloorLotsPerMin, "floor-sliced: " + objs + " objects at " + tk + " ms ticks: " + done + " lots in a minute (floor starts " + floors + ")");
+                Check(maxPerFrame <= 1 && maxSlice <= Math.Max(CloudedCore.kSlackFloorSliceMs, 10) + 1e-9, "floor-sliced: " + objs + " objects at " + tk + " ms ticks: at most one slice a frame (max " + maxPerFrame + ", " + maxSlice.ToString("F1") + " ms)");
+                if (tk >= CloudedCore.kSlackHeavyMs) Check(floors >= CloudedCore.kSlackFloorLotsPerMin && maxSlice == CloudedCore.kSlackFloorSliceMs, "floor-sliced: heavy " + tk + " ms ticks slice at kSlackFloorSliceMs only");
+            }
 
         // mark facts: household, camera and active facts decided live; lot facts kept
         g = Clear(); g.HouseholdKnown = 0; g.CameraNear = 1; g.ActiveLot = 1;

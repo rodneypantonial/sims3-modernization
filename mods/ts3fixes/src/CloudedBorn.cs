@@ -65,7 +65,7 @@ namespace Ts3Fixes
         // docs/384 §12 (P2, ic version >= 5 only: 3 = M0 PageInCost, 4 = TreeMerge): native page-in of one lot in slices. budgetUs > 0 = one slice,
         // budgetUs < 0 = the rest now. Returns 1 while work is left, else the final PageIn rc (0, -7, -21, ...): the done signal.
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageInSlice(uint lo, uint hi, int budgetUs);
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInSliced(int what);   // docs/384 §13 (ic version >= 5): 0/1 in-flight lot lo/hi, 2 slices, 3 max slice us
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInSliced(int what);   // docs/384 §13 (ic version >= 5): 0/1 in-flight lot lo/hi, 2 slices, 3 max slice us, 4 slicing live (docs/370 §153; 0 before 0.36.319-b3r1f1208sl)
         // docs/382 §8 (ic version >= 6; 3 on clouded-imposter-veto-1206 only): op 0 begin (lo 1 = live mode), 1 add a household destination lot, 2 end; -1 = [Clouded] ImposterVeto off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ImposterGate(int op, uint lo, uint hi);
         // docs/384 §4.1 r2k (ic version >= 7): the destroy ring ([Clouded] DestroyRecord); op 0 next seq (-1 off), 1 record flags (1 ours,
@@ -1677,13 +1677,13 @@ namespace Ts3Fixes
                 return;   // one per frame
             }
             bool spiPaused = Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause;
-            if (SpiOn() && (!spiPaused || SpiPlayerPaused()) && SpiStep(tickMs, spiPaused)) return;   // docs/384: one lot per frame; a player pause loads hidden (§13.2)
+            if (SpiAny() && (!spiPaused || SpiPlayerPaused()) && SpiStep(tickMs, spiPaused)) return;   // docs/384: one lot per frame; a player pause loads hidden (§13.2); §153: a floor lot with P1 off too
             if (CdPageOne()) return;   // §49: a lot an object was created on, fail-closed, one per frame
             if (PlStep(tickMs)) return;   // docs/384 §4 P4 preload ring (off unless kCloudedPreload): before the pause line, so gated time counts
             if (sCbHold || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;   // background fill: never while paused (or held)
             // docs/389 S2 (row 6): with the sliced queue busy the scan's answer was thrown away (SpiWantLot below only when it is
             // idle): skipped; the clock is read once for the scan (CbBackedOff read it per row)
-            if (SpiOn() && (sSpiQueue.Count != 0 || sSpiFlight != 0)) { CxSkip("fill"); return; }
+            if (sSpiQueue.Count != 0 || sSpiFlight != 0) { CxSkip("fill"); return; }   // §153: with P1 off only a floor lot is in the pipeline: one at a time
             ulong best = 0; float bestD = float.MaxValue;
             Vector3 cam = CameraController.GetTarget();
             long fillNow = CbNowUs();
@@ -1704,10 +1704,10 @@ namespace Ts3Fixes
             bool floor;
             if (!CloudedCore.SlackGo(ref sCbBank, ref sCbFillLastUs, tickMs, need, fillNow, SlackFloorLive(), out floor)) return;
             CxStart("fill", floor);
-            if (floor) SlackFloorNote("fill", fillNow);
+            if (floor) { SlackFloorNote("fill", fillNow); SpiFloorStart(best, "fill", "fill", tickMs, bestD); return; }   // docs/370 §153: sliced, never a whole lot in one frame
             long t0 = CbNowUs();
             CbPageIn(best, "fill");
-            if (!floor) sCbBank -= (CbNowUs() - t0) / 1000.0;
+            sCbBank -= (CbNowUs() - t0) / 1000.0;
         }
 
         // how many of these lots wait in sCbAfterFlush (harness recloud-in answer)
