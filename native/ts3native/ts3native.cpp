@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.319-b3r1f1208e"  // ea/clouded-port-1208: b3r1f1208 + clouding in the EA 1.69 asi (docs/51 §725)
+#define TS3NATIVE_VERSION "0.36.319-b3r1f1208fe"  // ea/clouded-port-1208: b3r1f1208e + shared fixes A/B (bugfix/ea-rerun1-shared-1208)
+// was "0.36.319-b3r1f1208e"  // ea/clouded-port-1208: b3r1f1208 + clouding in the EA 1.69 asi (docs/51 §725)
 // was "0.36.319-b3r1f1208"  // r1f batch 3: [UserDiag] cap per line kind (prefix + first word), "cloudedborn: hold left" no longer dropped
 // was "0.36.318-cc1208"  // clouded-cost-1208 (2nd native build): + s2d lot memo exact (walk replay, docs/51 I-722-1/2) + census-cache-2 ClFindLotIn
 // was "0.36.317-cc1208"  // clouded-cost-1208: joined set = clouded-1207r1f (identity objdiff) + spawngate live-made + S3 r1/r2 dedupe + S4 save-load groups on save-load born cloud + r2j preload-ring + N0 DestroyRecord + N1 cost index + S2 scans + N2 LotJournal + S1a venues/spawn gate + tpgate (S1b)

@@ -1,7 +1,7 @@
 {
- "note": "E1 census / sweep: every clouded lot of Sunset Valley on EA app 1.69.47. EA laptop, TS3_MACHINE=ea-laptop TS3_LAUNCH=ea, correctness only. Plain DXVK, no Apex / bridge / S3SS: the queue needs none of them, rewind is left out because it needs the Apex bridge, so a failed lot can taint the lots after it. EALauncher passes no game arguments, so -disablestoryprogression of the Steam job is gone and story progression runs. Run only after clouded-sweep-sv-smoke-rerun1-1208-ea passes.",
+ "note": "Build set clouded-b3r1f1208-ea169-fx-nomt (ea/clouded-port-1208 + bugfix/ea-rerun1-shared-1208; EA asi 0.36.319-b3r1f1208fe; kCloudedMapTags and kCloudedHouseboats off (houseboat and port lots: excluded: houseboat (next RC)) as a workaround for the Steam-side fault 0xE51F25, read back as a forbidden settings line). Run after clouded-sweep-sv-smoke-rerun3-1208-ea. E1 census / sweep: every clouded lot of Sunset Valley on EA app 1.69.47. EA laptop, TS3_MACHINE=ea-laptop TS3_LAUNCH=ea, correctness only. Plain DXVK, no Apex / bridge / S3SS: the queue needs none of them, rewind is left out because it needs the Apex bridge, so a failed lot can taint the lots after it. EALauncher passes no game arguments, so -disablestoryprogression of the Steam job is gone and story progression runs. Run only after clouded-sweep-sv-smoke-rerun1-1208-ea passes.",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.clouded-n2j1208-ea169",
+ "agentPackage": "game-copy/ts3agent.package.clouded-b3r1f1208-ea169-fx-nomt",
  "regexCases": {
   "^OK   clouded: born helper creators deferred ": {
    "match": [
@@ -1156,15 +1156,16 @@
     "ts3fixes: clouded-desim: household-touched sim=X (refused)"
    ]
   },
-  "^ts3native 0.36.316-n2j1208e ": {
+  "^ts3native 0.36.319-b3r1f1208fe ": {
    "match": [
-    "ts3native 0.36.316-n2j1208e 2026-12-06 03:30:00"
+    "ts3native 0.36.319-b3r1f1208fe 2026-12-06 03:30:00"
    ],
    "noMatch": [
     "ts3native 0.36.312-c1205b 2026-12-05 18:00:00",
     "ts3native 0.36.312-c1205cx 2026-12-05",
     "ts3native 0.36.312-c1205c 2026-12-05 18:00:00",
-    "ts3native 0.36.312-c1205c1 2026-12-05 18:00:00"
+    "ts3native 0.36.312-c1205c1 2026-12-05 18:00:00",
+    "ts3native 0.36.319-b3r1f1208e 2026-12-08 11:07:08"
    ]
   },
   "^\\[Rewind\\] Park on: ": {
@@ -1375,9 +1376,9 @@
   {
    "id": "sv-clouded-sweep-1208-ea",
    "note": "Every clouded lot of Sunset Valley in one session, checks as in the smoke.",
-   "asi": "game-copy/ts3native.asi.clouded-n2j1208-ea169",
-   "iniBase": "game-copy/ts3native.ini.clouded-n2j1208-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-n2j1208-ea169",
+   "asi": "game-copy/ts3native.asi.clouded-b3r1f1208-ea169-fx-nomt",
+   "iniBase": "game-copy/ts3native.ini.clouded-b3r1f1208-ea169-fx-nomt",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-b3r1f1208-ea169-fx-nomt",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1394,10 +1395,9 @@
     "repro": "clouded-sweep-sv"
    },
    "logRequire": {
-    "^ts3native 0.36.316-n2j1208e ": 1,
+    "^ts3native 0.36.319-b3r1f1208fe ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1419,7 +1419,6 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
@@ -1476,7 +1475,9 @@
     "^(SKIP|FAIL) (clouded|treedrop):": 0,
     "^ts3fixes: (cloudedborn|clouded-ids|recloud) lines capped at ": 0,
     "^ts3fixes: clouded-ids: first lot=0x[0-9A-F]{16} .* unpaired=[1-9]": 0,
-    "^ts3fixes: clouded-ids: differs lot=0x[0-9A-F]{16} when=op gone (?:1 (?!.* alive )|2 (?!(?:.* alive ){2})|3 (?!(?:.* alive ){3})|(?:[4-9]|[1-9][0-9]+) (?!(?:.* alive ){4}))": 0
+    "^ts3fixes: clouded-ids: differs lot=0x[0-9A-F]{16} when=op gone (?:1 (?!.* alive )|2 (?!(?:.* alive ){2})|3 (?!(?:.* alive ){3})|(?:[4-9]|[1-9][0-9]+) (?!(?:.* alive ){4}))": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
