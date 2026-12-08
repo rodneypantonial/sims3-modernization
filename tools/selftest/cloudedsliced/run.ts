@@ -44,7 +44,15 @@ if (!between(born, 'static void CbSaveFlush(bool travel)', 'CtsTick();').include
 if (!between(born, 'static void CbStep(double tickMs)', 'ScStep();').includes('SpiModeGate();')) fail('CbStep: mode gate first');
 const step = between(born, 'static void CbStep(double tickMs)', 'class CbTask');
 // §13.2 paused page-in: a player pause slices (idle budget); the lot stays hidden until the first unpaused frame
-if (!step.includes('if (SpiOn() && (!spiPaused || SpiPlayerPaused()) && SpiStep(tickMs, spiPaused)) return;')) fail('CbStep: slicing unpaused or in a player pause only');
+if (!step.includes('if (SpiAny() && (!spiPaused || SpiPlayerPaused()) && SpiStep(tickMs, spiPaused)) return;')) fail('CbStep: slicing unpaused or in a player pause only');
+// docs/370 §154 floor-sliced fill: P1 off, only floor lots enter the pipeline; never frozen; a lot that cannot slice stays whole
+if (!sl.includes('static bool SpiAny() { return SpiOn() || sSpiFlight != 0 || sSpiQueue.Count != 0; }')) fail('SpiAny: P1 on or a floor lot in the pipeline');
+if (!sl.includes('CloudedIc.PageInSliced(4) == 1')) fail('floor slicing needs native slicing live (PageInSliced(4))');
+if (!sl.includes('if (why == null && SpiOn()) SpiFreeze(id, pre, f); else SpiLogUnfrozen(id, f, why ?? "floor");')) fail('a floor lot with P1 off is never frozen');
+const fs = between(sl, 'static void SpiFloorStart(', 'static string SpiFloorNo(');
+if (!fs.includes('if (no != null) { SpiFloorWhole(id, step, no); CbPageIn(id, why); return; }')) fail('floor start: whole + floor-whole line when it cannot slice');
+if (!step.includes('SpiFloorStart(best, "fill", "fill", tickMs, bestD); return; }') || !src('CloudedPageInSeam.cs').includes('SpiFloorStart(best.Id, best.Reason, "preload", tickMs, 0); return true; }')) fail('fill and P4 seam floor starts go through SpiFloorStart');
+if (!between(sl, 'static bool SpiStep(double tickMs, bool paused)', 'static bool SpiStart(').includes('if (!paused && w.Floor != null && w.Preload) b = CloudedCore.FloorSliceMs(b);')) fail('a floor lot slices at any tick time');
 const pp = between(sl, 'static bool SpiPlayerPaused()', 'static bool SpiPark(');
 for (const t of ['SpiPaused()', '!Sims3.Gameplay.Gameflow.GameSpeedLocked', 'GameStates.IsLiveState', '!GameStates.IsTravelling', '!sCbSaving'])
   if (!pp.includes(t)) fail('player pause must test ' + t + ' (Build/Buy, CAS, menus, save lock the speed)');

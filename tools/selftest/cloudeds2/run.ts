@@ -38,7 +38,7 @@ const shape: [string, boolean][] = [
     && !/sMt\.Add\(/.test(maptag)],
   ['maptag: reset forces the next sweep', /sMtSwAdds = -1; \}/.test(maptag)],
   ['fill: skipped only when the sliced queue would drop the answer, before the scan',
-    /if \(SpiOn\(\) && \(sSpiQueue\.Count != 0 \|\| sSpiFlight != 0\)\) \{ CxSkip\("fill"\); return; \}\n\s*ulong best = 0;/.test(born)
+    /if \(sSpiQueue\.Count != 0 \|\| sSpiFlight != 0\) \{ CxSkip\("fill"\); return; \}[^\n]*\n\s*ulong best = 0;/.test(born)
     && /if \(SpiOn\(\) && !CslDeferred\(best\)\) \{ if \(sSpiQueue\.Count == 0 && sSpiFlight == 0\) SpiWantLot\(best/.test(born)],
   ['fill: backoff test equals CbBackedOff', /static bool CbBackedOff\(ulong id\) \{ long t; return sCbBackoff\.TryGetValue\(id, out t\) && CbNowUs\(\) < t; \}/.test(born)
     && /long bo; if \(\(sCbBackoff\.TryGetValue\(id, out bo\) && fillNow < bo\) \|\| RcIsOut\(id\) \|\| RcSlicing\(id\)\) continue;/.test(born)],

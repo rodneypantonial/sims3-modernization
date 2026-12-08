@@ -520,6 +520,17 @@ namespace Ts3Fixes
             return go;
         }
 
+        // docs/370 §154 floor-sliced fill: a floor start pages in through the sliced page-in (docs/384 P2, native [Clouded]
+        // SlicedPageIn=1), one slice a frame at any tick time: the slack's preload budget (normalMs, 0 on a heavy tick) but at least
+        // kSlackFloorSliceMs, so a floor lot never stalls. A 726-object lot at 0.85 ms/object is ~155 slices (~9 s at 60 ms ticks),
+        // well inside the 20 s floor gap.
+        public const double kSlackFloorSliceMs = 4;
+        public static double FloorSliceMs(double normalMs) { return Math.Max(normalMs, kSlackFloorSliceMs); }
+        public static string FloorWholeLine(ulong id, int objects, string why, int count)
+        {
+            return "cloudedborn: floor-whole lot=0x" + id.ToString("X16") + " objects=" + objects + " why=" + why + " count=" + count;
+        }
+
         // Facts for the mark (the skip list written after a first-visit load): the household, camera and active-lot facts
         // are re-decided live at every load (cloudedborn pages a lot in at once when one holds), so the mark leaves them out.
         public static void MarkFacts(LotFacts f)
