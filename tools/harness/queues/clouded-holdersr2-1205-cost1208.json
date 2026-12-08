@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-holdersr2-1205-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). clouded-holdersr2-1205: collect-all correctness queue for holder round 2 (docs/370 §63, docs/handoff/holders-r2-1205.md), Bin state apex, one job per world with these holders (BP Piano, OL TubeElevator/HoloGraphicPlantObject, AP HorseJump), integ switches + kCloudedFutureReplays, kCloudedHorseJump, kCloudedSpawners, kCloudedSpawnerCatchUp. Per-holder steps (CloudedHolderCheck: play piano, ride tube elevator, horse jump link after save-load, spawner state, weather stone via EA TrySpawnWeatherStone) and an Egypt vacation job (spawners without the keep). NOT ARMED. Read with: node tools/harness/clouded-digest.ts probe-out/queue --prefix clouded-holdersr2-1205",
+  "note": "holdersr2-1209 (docs/370 §157): manifest-written/read dropped on every world (save-complete pages every born lot in before the save, so native writes no manifest, §156); bp/ap require the save-complete line left=0 instead; bp drops the stale piano/use-check requires (repro steps dropped in c1205c13) and requires a census=equal recloud-in; ol drops the spawn require (no spawn step in its repro). clouded-cost-1208 copy of clouded-holdersr2-1205-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). clouded-holdersr2-1205: collect-all correctness queue for holder round 2 (docs/370 §63, docs/handoff/holders-r2-1205.md), Bin state apex, one job per world with these holders (BP Piano, OL TubeElevator/HoloGraphicPlantObject, AP HorseJump), integ switches + kCloudedFutureReplays, kCloudedHorseJump, kCloudedSpawners, kCloudedSpawnerCatchUp. Per-holder steps (CloudedHolderCheck: play piano, ride tube elevator, horse jump link after save-load, spawner state, weather stone via EA TrySpawnWeatherStone) and an Egypt vacation job (spawners without the keep). NOT ARMED. Read with: node tools/harness/clouded-digest.ts probe-out/queue --prefix clouded-holdersr2-1205",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
   "regexCases": {
@@ -567,6 +567,24 @@
         "ts3fixes: settings on: kCloudedBornIdentityX, kCloudedZ",
         "ts3fixes: settings on: kCloudedBornUrns"
       ]
+    },
+    "clouded-savecomplete: lots=[1-9][0-9]* pagein-ms=\\S+ recloud-ms=\\S+ save=game:0 left=0": {
+      "match": [
+        "ts3fixes: clouded-savecomplete: lots=5 pagein-ms=1488.0 recloud-ms=14120.6 save=game:0 left=0 reclouded=2 refused=4"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-savecomplete: lots=0 pagein-ms=0.0 recloud-ms=off save=game:0 left=0 reclouded=0 refused=0",
+        "ts3fixes: clouded-savecomplete: lots=4 pagein-ms=1046.3 recloud-ms=2107.5 save=game:0 left=2 reclouded=1 refused=3"
+      ]
+    },
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": {
+      "match": [
+        "ts3fixes: recloud in lot=0xF59000345CBEAA20 census=equal objects=619/619 same=0 kept=0/0 tokens=25114 byref=0 ms=351.3 passes=61 pose=differs state=differs fields=6036"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in-why lot=0xF59000345CBEAA20 why=must-load: pinned object (after flush)",
+        "ts3fixes: recloud in lot=0x08F30052956C2AA0 census=differs objects=497/501 same=0 kept=0/0 tokens=0 byref=0 ms=415.1 passes=61 pose=differs state=equal fields=4859"
+      ]
     }
   },
   "jobs": [
@@ -607,8 +625,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -631,10 +647,10 @@
         "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
-        "cloudedborn: holder piano ok": 1,
-        "cloudedborn: holder use-check ok": 1,
         "cloudedborn: holder stone ok": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "clouded-savecomplete: lots=[1-9][0-9]* pagein-ms=\\S+ recloud-ms=\\S+ save=game:0 left=0": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -700,8 +716,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -712,7 +726,6 @@
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
         "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
         "cloudedborn: hold left [1-9]": 1,
-        "^ts3fixes: cloudedborn: spawn lot=0x[0-9A-F]{16} class ": 1,
         "^ts3fixes: clouded summary: world=\\S+ lots=[1-9][0-9]* equal=\\d+ differs=\\d+ pending=\\d+ kept=\\d+ hidden=\\d+ twins=\\d+ unpaired=\\d+ classes=": 1,
         "^ts3fixes: cloudedhooks: type=[^ ]+ hook=(H[1-9]t?|-) rule=(WF|REC|RP|ENSURE|PIN|ENG|WHOLE)( pin=.+)?$": 1,
         "^ts3fixes: (cloudedborn: mark blockers world \\S+ \\(every failing rule, lots\\) |\\+ ).*\\| sole blocker: ": 1,
@@ -793,8 +806,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -819,7 +830,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
         "cloudedborn: holder horsejump ok": 1,
         "cloudedborn: holder spawner ok": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "clouded-savecomplete: lots=[1-9][0-9]* pagein-ms=\\S+ recloud-ms=\\S+ save=game:0 left=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -885,7 +897,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,

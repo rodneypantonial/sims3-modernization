@@ -6669,3 +6669,38 @@ Jobs `bp/ip/sv-clouded-lever1c` of `clouded-r1f-batch2-rerun1-1208` (chain cloud
   74031/73943` (+88); an `Unknown_Rare_Seed` spawn (in the re-cloud page) is left out of count and census by §104 R2, not of worth.
   Whether lot worth counts that seed (6 other spawn page-ins read worth equal, one -37) is not proven: next run's values decide.
 - Queue `clouded-lever1c-rest-rerun1-1209` (bp/ip/sv on `ts3fixes.package.lever1c-rest-1209`). Dry-run only.
+
+## 157. holdersr2: hollow holder steps, camera world on Bridgeport, recloud-in race, stale requires (2026-12-09, `bugfix/holdersr2-1209`, repro + queue only, NOT RUN)
+
+Jobs `bp/ol-clouded-holdersr2` of `clouded-r1f-batch2-rerun1-1208` (chain clouded-cost-1208, 20:29Z / 20:37Z, set 1208m).
+- **BP step 10 / 20 `camera {"world":true}`** [verified, log]: `no pose kept the target and eye 250 m from every lot (last target -45 m)`
+  in both tries, as in the r1f run: on Bridgeport the game re-derives a target inside a lot for all 16 poses; the handler puts the old
+  pose back. Camera only, no check reads it, and no cascade: the re-cloud refusals that followed name Sim positions, not the camera
+  (`recloud refused lot=0x6C1100337D1DB570: near a household Sim`, then the `*` fallback re-clouded `0xF59000345CBEAA20`). Both world
+  steps are dropped from `clouded-holders-bp`.
+- **BP step 16 `recloud: in asked 1 started 0 pending 1 deferred 0`** [verified log, settle wait inferred]: the fallback lot (Bridgeport
+  Acres, festival due: `cloudedborn: special due .. kind=festival`) had its sliced re-cloud flushed by its own must-load
+  (`flushed-by=pagein-must-load:-pinned-object`); that page-in was already under way (after-flush entry taken, settle wait, no line) when
+  the step asked, so `CbPageIn` returned false without a deferral. It finished on its own: `recloud in-why .. why=must-load: pinned object
+  (after flush)`, `recloud in lot=0xF59000345CBEAA20 census=equal objects=619/619`, `RecloudPending` 0 five seconds later. Not a fault:
+  the step now accepts `started 0 pending [1-9].. deferred [0-9]+` (holders-bp and -nocam), and the queue requires the
+  `recloud in lot=.. census=equal` line as the proof (8 of 41 recloud-in answers in the logs on disk have this shape).
+- **OL holder steps** [verified, log + repro]: `tube` / `use-check` / `spawner` ran after `travel_home` (Sunset Valley, no tube elevator)
+  and after the fill (every Oasis Landing row paged in): `holder tube FAIL no born tube elevator`, `use-check FAIL ..Computer+WorkFromHome`,
+  `spawner FAIL no born spawner`, the same in r1f. They now run on trip 2 in Oasis Landing with the fill held (`hold` after the arrival,
+  re-cloud of `0x37020057BB38CB80` (TubeElevator x4 at the mark) or any candidate, spawner first, then tube, use-check, `unhold`).
+  `CbHolderFind` pages rows in until one holds the type, so the spawner check (CauseEffectSpawner on most rows) goes first.
+- **Requires**: `manifest-written` / `manifest-read` dropped on all four holdersr2 jobs (§156: save-complete pages every born lot in,
+  native writes no manifest); bp/ap require `clouded-savecomplete: .. save=game:0 left=0` instead (ol and egypt have no game save:
+  nothing replaces it). bp drops `holder piano ok` / `holder use-check ok` (steps dropped in c1205c13); ol drops `spawn lot=` (its repro
+  has no spawn step).
+- **Not fixed, open**:
+  - BP round trip `differs 2` [inferred]: Civic Plaza `0xF5900032D8AD2250` objects 15/14, census equal, objdiff none, unpaired 1
+    (the harness WeatherStone spawn lot); Butterfly Esplanade `0x6C1100342B1C14A0` missing `MinorPetBirdLarge` (EA stray, §156 covers it
+    in 1208n), `TreePalmDate`, `WorldBuilderData` (`scriptgone native=no proxy=no`).
+  - BP script error `27CE019B` (NRaas ErrorTrap "Recover Missing Logs": Diana Jones, Matilda Smart, Matty Crewe, Harry Marks, Jett
+    Atkins, Lady Cook) at the reload: all six were faded by `clouded-desim` before the save. Ours until proven (de-sim stub vs
+    Overwatch's Recover Missing Sims at load); needs a triage of its own.
+  - AP: the only HorseJump lot `0x08F3003F5F1156E0` is refused at the mark (`pins: world builder data,HorseJump`), so `holder
+    horsejump` cannot pass on AP as the repro stands; AP's holder steps run after the fill too (left 0).
+- Queue `clouded-holdersr2-rerun1-1209` (bp + ol, pinned to 1208n, which holds §156). Dry-run only.
