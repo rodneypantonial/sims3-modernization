@@ -97,6 +97,7 @@ namespace Ts3Fixes
             Dictionary<string, bool> d = AppDomain.CurrentDomain.GetData("ts3fixes.switches") as Dictionary<string, bool>;
             if (d != null) foreach (KeyValuePair<string, bool> kv in d) sw.Add(kv.Key + "=" + (kv.Value ? "on" : "off"));
             if (sw.Count > 0) DiagList("test switches (override the settings): ", sw);
+            if (sRsTuned != null) DiagLine(sRsTuned);   // docs/370 §154: the readslice tuned line (AppliedLog never reaches ts3native.log)
 
             // world size
             int lots = 0, residential = 0, occupied = 0;
