@@ -75,6 +75,7 @@ namespace Ts3Fixes
                 if (s == null || s.HasBeenDestroyed) continue;
                 WorldBuilderDeathComponent wb = s.WorldBuilderDeath;
                 if (wb != null && wb.ClaimedGrave == u.ObjectId) claimed = true;
+                if (sBuWbClaimed.ContainsKey(u.ObjectId.Value)) claimed = true;   // EA removed the component before the mark (BuWbClaims)
                 BuffHaunted.BuffInstanceHaunted h = s.BuffManager == null ? null : s.BuffManager.GetElement(BuffNames.Haunted) as BuffHaunted.BuffInstanceHaunted;
                 if (h != null && h.mUrnStone == u) haunts = true;   // a haunt has a live Sim on the other end: kept loaded
             }
@@ -84,6 +85,41 @@ namespace Ts3Fixes
             string why = CloudedIdentityCore.UrnDecide(u.InInventory, d != null, u.MyGhost != null, claimed, player, Sims3.Gameplay.GameStates.IsTravelling, haunts, d != null && d.IsPlayableGhost, UdOn(), CiRelPlayer(d));
             if (why == CloudedIdentityCore.kUrnSkip) return "urnstone: in an inventory (its holder is born with it)";
             return why;
+        }
+
+        // ---- world-builder deaths (cost1208 mf-clouded-bornurn: game 2 "descs 9" against game 1's 11) ----
+        // EA's world-start Urnstone.HandleWorldBuilderDeaths gives each world-builder corpse its claimed grave and removes the
+        // WorldBuilderDeath component; a grave that is not loaded (ObjectFromId null: a born lot) makes EA remove the Sim from its
+        // household and destroy it, its description lost [verified, decompiled WorldBuilderDeathProcessSim]. The mark runs after
+        // that step, so its claimed check never saw a claim: the claims are read here, before EA's body, and pin their lots at
+        // the mark (UrnDecide "claimed"), so the next new game loads those graves as vanilla does.
+        static readonly Dictionary<ulong, bool> sBuWbClaimed = new Dictionary<ulong, bool>();
+
+        static void BuWbClaims()
+        {
+            sBuWbClaimed.Clear();
+            if (!BuOn()) return;
+            int missing = 0;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                WorldBuilderDeathComponent wb = s == null ? null : s.WorldBuilderDeath;
+                if (wb == null) continue;
+                sBuWbClaimed[wb.ClaimedGrave.Value] = true;
+                if (GameObject.GetObject<Urnstone>(wb.ClaimedGrave) != null) continue;
+                missing++;   // a mark list from before this fix (or a stale one) left the grave's lot born: EA destroys this Sim now
+                DiagLine("bornurn: world-builder grave missing urn=0x" + wb.ClaimedGrave.Value.ToString("X16") + " sim=0x" + s.ObjectId.Value.ToString("X16"));
+            }
+            DiagLine("bornurn: world-builder graves " + sBuWbClaimed.Count + " missing " + missing);
+        }
+
+        public class BuWbHook
+        {
+            public static void Hook()
+            {
+                try { BuWbClaims(); } catch (Exception x) { DiagLine("bornurn: world-builder claims threw " + x.GetType().Name); }
+                Orig();
+            }
+            public static void Orig() { } // receives the original body
         }
 
         // ---- born world load ----

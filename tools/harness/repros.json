@@ -179504,6 +179504,16 @@
     "bug": "docs/370 §60.4: born cemeteries (Moonlight Falls.world)",
     "fix": "ts3fixes CloudedBornUrn.cs kCloudedBornUrns",
     "save": "menu",
+    "regexCases": {
+      "bornurn: urns ref equal .* dupdesc 0 ": {
+        "match": [
+          "bornurn: urns ref equal live 11 descs 11 dupdesc 0 alarms 11 ghosts 4 held 0 parked 0 in 0 failed 0 hash 0x7D88C024 ids 0xDAC1F50F mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4 0x5DE5004860A63210:1 0x29BC004ADC73C760:6"
+        ],
+        "noMatch": [
+          "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
+        ]
+      }
+    },
     "note": "NOT RUN (2026-12-05). Game 1 = mark game (vanilla urns, reference); game 2 born; save mid-fill; reload; fill; ghost.",
     "expect": "urns ref equal at load, after save, after reload, after page-in; dupdesc 0; parked 0 after fill",
     "steps": [
@@ -179680,8 +179690,8 @@
             "urns"
           ]
         },
-        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked [1-9]"
+        "note": "game 2 at world load: born urns held by the bornscript hold (kCloudedBornScriptState: BuWorldLoaded parks nothing, parked stays 0), descriptions served, hash equal to game 1; a world-builder-claimed grave pins its lot at the mark (BuWbClaims)",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
       },
       {
         "cmd": "save_game",
@@ -179700,7 +179710,7 @@
           ]
         },
         "note": "after the save: detached again, still equal",
-        "mustMatch": "bornurn: urns ref equal .* parked [1-9]"
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
       },
       {
         "cmd": "main_menu",
@@ -179851,6 +179861,24 @@
     "bug": "docs/370 §60.4: born cemeteries (Sunset Valley.world)",
     "fix": "ts3fixes CloudedBornUrn.cs kCloudedBornUrns",
     "save": "menu",
+    "regexCases": {
+      "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]": {
+        "match": [
+          "bornurn: urns ref equal live 29 descs 29 dupdesc 0 alarms 29 ghosts 0 held 0 parked 0 in 0 failed 0 hash 0xCE50F41A ids 0x36EF6902 mark lift 0 pin 29 lots 0xC49C001BCF2DEA20:1 0x6C11001BCDB063E0:5 0x0908001C9C3DC200:23"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0"
+        ]
+      },
+      "bornurn: urns ref equal .* dupdesc 0 ": {
+        "match": [
+          "bornurn: urns ref equal live 29 descs 29 dupdesc 0 alarms 29 ghosts 0 held 0 parked 0 in 0 failed 0 hash 0xCE50F41A ids 0x36EF6902 mark lift 0 pin 29 lots 0xC49C001BCF2DEA20:1 0x6C11001BCDB063E0:5 0x0908001C9C3DC200:23"
+        ],
+        "noMatch": [
+          "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
+        ]
+      }
+    },
     "note": "NOT RUN (2026-12-05). Game 1 = mark game (vanilla urns, reference); game 2 born; save mid-fill; reload; fill; ghost. 0-urn control.",
     "expect": "urns ref equal at load, after save, after reload, after page-in; dupdesc 0; parked 0 after fill",
     "steps": [
@@ -179944,8 +179972,8 @@
             "urnsref"
           ]
         },
-        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
-        "mustMatch": "bornurn: urns ref \\S+ live 0\\d* descs 0"
+        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map; SV holds urns (cost1208 1208l: live 29, all pinned at the mark as household or unknown-scope descriptions)",
+        "mustMatch": "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -210014,6 +210042,24 @@
     "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Sunset Valley",
     "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
     "save": "menu",
+    "regexCases": {
+      "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]": {
+        "match": [
+          "bornurn: urns ref equal live 29 descs 29 dupdesc 0 alarms 29 ghosts 0 held 0 parked 0 in 0 failed 0 hash 0xCE50F41A ids 0x36EF6902 mark lift 0 pin 29 lots 0xC49C001BCF2DEA20:1 0x6C11001BCDB063E0:5 0x0908001C9C3DC200:23"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0"
+        ]
+      },
+      "bornurn: urns ref equal .* dupdesc 0 ": {
+        "match": [
+          "bornurn: urns ref equal live 29 descs 29 dupdesc 0 alarms 29 ghosts 0 held 0 parked 0 in 0 failed 0 hash 0xCE50F41A ids 0x36EF6902 mark lift 0 pin 29 lots 0xC49C001BCF2DEA20:1 0x6C11001BCDB063E0:5 0x0908001C9C3DC200:23"
+        ],
+        "noMatch": [
+          "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
+        ]
+      }
+    },
     "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-sv: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
     "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
     "steps": [
@@ -210107,8 +210153,8 @@
             "urnsref"
           ]
         },
-        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map",
-        "mustMatch": "bornurn: urns ref \\S+ live 0\\d* descs 0"
+        "note": "game 1 (every lot in, vanilla urns): reference hash of every dead Sim's relationships + family tree, alarm count, per-lot urn map; SV holds urns (cost1208 1208l: live 29, all pinned at the mark as household or unknown-scope descriptions)",
+        "mustMatch": "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -210784,6 +210830,16 @@
     "bug": "docs/370 §64.5: born script state (KeepScriptState=1, kCloudedBornScriptState) on Moonlight Falls",
     "fix": "native clouded.cpp ClBsQueue + ts3fixes CloudedBornScript.cs",
     "save": "menu",
+    "regexCases": {
+      "bornurn: urns ref equal .* dupdesc 0 ": {
+        "match": [
+          "bornurn: urns ref equal live 11 descs 11 dupdesc 0 alarms 11 ghosts 4 held 0 parked 0 in 0 failed 0 hash 0x7D88C024 ids 0xDAC1F50F mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4 0x5DE5004860A63210:1 0x29BC004ADC73C760:6"
+        ],
+        "noMatch": [
+          "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
+        ]
+      }
+    },
     "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-mf: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
     "expect": "script ref equal after fill and after reload; differs 0, gone 0, failed 0; urns ref equal",
     "steps": [
@@ -210971,8 +211027,8 @@
             "urns"
           ]
         },
-        "note": "game 2 at world load: born urns parked, descriptions held, hash equal to game 1",
-        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 .* parked [1-9]"
+        "note": "game 2 at world load: born urns held by the bornscript hold (kCloudedBornScriptState: BuWorldLoaded parks nothing, parked stays 0), descriptions served, hash equal to game 1; a world-builder-claimed grave pins its lot at the mark (BuWbClaims)",
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
       },
       {
         "cmd": "reflect_call",
@@ -211002,7 +211058,7 @@
           ]
         },
         "note": "after the save: detached again, still equal",
-        "mustMatch": "bornurn: urns ref equal .* parked [1-9]"
+        "mustMatch": "bornurn: urns ref equal .* dupdesc 0 "
       },
       {
         "cmd": "reflect_call",

@@ -396,6 +396,8 @@ namespace Ts3Fixes
             ok &= Patch(typeof(SimDescription), "DoesUrnstoneExistForSimDescriptionId", new Type[] { typeof(ulong) }, typeof(CiFindHook), "UrnExistsHook", "UrnExistsOrig");   // §135
             ok &= Patch(typeof(Genealogy), "PurgeDistantGenealogyRelations", new Type[] { typeof(List<Pair<Genealogy, int>>) }, typeof(CiFindHook), "PurgeHook", "PurgeOrig");
             TunedLog("kCloudedStableIds", ok, "SimDescription.Find / urnstone lookups / Genealogy.PurgeDistantGenealogyRelations");
+            if (Instantiator.kCloudedBornUrns)   // world-builder grave claims for the mark (CloudedBornUrn.cs BuWbClaims)
+                TunedLog("kCloudedBornUrns", Patch(typeof(Urnstone), "HandleWorldBuilderDeaths", Type.EmptyTypes, typeof(BuWbHook), "Hook", "Orig"), "Urnstone.HandleWorldBuilderDeaths");
         }
 
         static readonly FieldInfo sCiDeadLinks = typeof(SimDescription).GetField("kPreservedGenealogyLinksForDeadSims", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);

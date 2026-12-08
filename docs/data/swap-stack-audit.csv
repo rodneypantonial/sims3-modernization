@@ -379,6 +379,7 @@ CdHooks.CloneHook,Sims3.SimIFace.Objects,Clone,CloudedCreate.cs,CloneOrig,no,no 
 CiFindHook.FindHook,SimDescription,Find,CloudedIdentityUrn.cs,FindOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.HomelessHook,SimDescription,GetHomelessSimDescriptionsFromUrnstones,CloudedIdentityUrn.cs,HomelessOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.PurgeHook,Genealogy,PurgeDistantGenealogyRelations,CloudedIdentityUrn.cs,PurgeOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
+BuWbHook.Hook,Urnstone,HandleWorldBuilderDeaths,CloudedIdentityUrn.cs,Orig,yes,Urnstone::HandleWorldBuilderDeaths > Urnstone::WorldBuilderDeathProcessSim > .. 3 .. > StateMachineClient::RequestState,CloudedIdentityUrn,"keep, stub remap (SavedStacks.cs)"
 MtSaveHook.SaveHook,OptionsModel,SaveGameSynchronous,CloudedMapTag.cs,SaveOrig,yes,OptionsModel::SaveGameSynchronous > Simulator::Sleep,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
 MtHooks.ResetHook,MapTagManager,Reset,CloudedMapTag.cs,ResetOrig,yes,MapTagManager::Reset > SeasonsManager::get_Enabled > .. 8 .. > SACS::SACS_AcquireDriverImpl,CloudedMapTag,"keep, stub remap (SavedStacks.cs)"
 MtHooks.AddSupHook,MapTagManager,AddTag,CloudedMapTag.cs,AddSupOrig,no,no path to a yield in 2 overload(s),CloudedMapTag,keep
