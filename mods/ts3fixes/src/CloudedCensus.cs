@@ -87,12 +87,22 @@ namespace Ts3Fixes
         }
 
         // explicit per-lot request of a service (not its DefaultIsRequested answer); a missing or unexpected field = none
+        // docs/389 S2 (row 8): the field is looked up once; EA's Dictionary<ulong, ServiceRequest> answers by key (its keys are lot
+        // ids and its values never bool, so the entry walk below matched exactly the key); any other shape keeps the walk
+        static System.Reflection.FieldInfo sCldLotsReq; static bool sCldLotsReqRead, sCldLotsReqByKey;
         static bool CldExplicitRequest(Service s, Lot lot)
         {
-            System.Reflection.FieldInfo fi = typeof(Service).GetField("mLotsRequested",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
-            System.Collections.IDictionary d = fi == null ? null : fi.GetValue(s) as System.Collections.IDictionary;
+            if (!sCldLotsReqRead)
+            {
+                sCldLotsReqRead = true;
+                sCldLotsReq = typeof(Service).GetField("mLotsRequested", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                Type ft = sCldLotsReq == null ? null : sCldLotsReq.FieldType;
+                Type[] ga = ft != null && ft.IsGenericType && ft.GetGenericTypeDefinition() == typeof(Dictionary<,>) ? ft.GetGenericArguments() : null;
+                sCldLotsReqByKey = ga != null && ga[0] == typeof(ulong) && ga[1].IsValueType && ga[1] != typeof(bool);   // EA: protected struct ServiceRequest
+            }
+            System.Collections.IDictionary d = sCldLotsReq == null ? null : sCldLotsReq.GetValue(s) as System.Collections.IDictionary;
             if (d == null) return false;
+            if (sCldLotsReqByKey) return d.Contains(lot.LotId);
             foreach (System.Collections.DictionaryEntry e in d)
             {
                 bool match = e.Key is ulong ? (ulong)e.Key == lot.LotId : ReferenceEquals(e.Key, lot);
@@ -103,6 +113,8 @@ namespace Ts3Fixes
 
         // docs/370 12.1: MailCarrier and NewspaperDelivery answer yes by default for every lot, but serve only household lots
         // (already kept loaded); their default is skipped, every other answer (default of other services, explicit requests) counts
+        // docs/389 S2: ServiceCounts reads only the type names, so its verdict is kept per Service type
+        static readonly Dictionary<Type, bool> sCldSvcIgnored = new Dictionary<Type, bool>();
         static int CldServiceRefers(Lot lot)
         {
             try
@@ -110,9 +122,16 @@ namespace Ts3Fixes
                 foreach (Service s in Services.AllServices)
                 {
                     if (s == null) continue;
-                    List<string> chain = new List<string>();
-                    for (Type t = s.GetType(); t != null && t != typeof(object); t = t.BaseType) chain.Add(t.Name);
-                    if (CloudedCore.ServiceCounts(chain.ToArray(), CldExplicitRequest(s, lot), s.IsServiceRequested(lot))) return CloudedCore.kYes;
+                    Type st = s.GetType();
+                    bool ignored;
+                    if (!sCldSvcIgnored.TryGetValue(st, out ignored))
+                    {
+                        List<string> chain = new List<string>();
+                        for (Type t = st; t != null && t != typeof(object); t = t.BaseType) chain.Add(t.Name);
+                        sCldSvcIgnored[st] = ignored = CloudedCore.ServiceCounts(chain.ToArray(), true, false);   // true only when the default is skipped
+                    }
+                    bool expl = CldExplicitRequest(s, lot), answer = s.IsServiceRequested(lot);   // both read, in this order, as before
+                    if (ignored ? expl : answer) return CloudedCore.kYes;
                 }
                 return CloudedCore.kNo;
             }

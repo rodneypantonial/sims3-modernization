@@ -1487,8 +1487,8 @@ namespace Ts3Fixes
         static void RcFxOnList(Lot lot, ulong id)
         {
             Dictionary<ulong, bool> on = new Dictionary<ulong, bool>();
-            int n = CloudedIc.LotCount(Lo(id), Hi(id)), moved = 0;
-            for (int i = 0; i < n; i++) on[CloudedIc.LotObject(Lo(id), Hi(id), i)] = true;
+            int n, moved = 0;
+            foreach (ulong o in CbLotIds(id, out n)) on[o] = true;   // docs/389 S2: read whole before the first move below
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
                 if (g == null || g is Sim || g.HasBeenDestroyed || g.LotCurrent == null || g.LotCurrent.LotId != id || !on.ContainsKey(g.ObjectId.Value)) continue;

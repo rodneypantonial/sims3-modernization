@@ -222,12 +222,26 @@ static void TestClouded() {
     DWORD got[4];
     assert(ClCollect(b, e, got, 4, 0) == 3 && ClFindIn(b, e, 0x6C11001C0000000Cull) == la && ClFindIn(b, e, 0xD) == lb && ClFindIn(b, e, 0xC) == 0);
     {  // docs/389 N1 (c): the lot memo answers as the walk; a node that stops reading as that lot fails the check (walked again)
-        assert(ClLmFill(0x1234, b, e) && g_clLmWm == 0x1234 && g_clLmB == b && g_clLmE == e);
+        static __declspec(align(16)) u8 lmwmem[0xB4];
+        const DWORD lmw = (DWORD)(uintptr_t)lmwmem;
+        CL_RD(lmw + 0x9C) = b, CL_RD(lmw + 0xA0) = e;
+        assert(ClLmFill(lmw, b, e) && g_clLmWm == lmw && g_clLmB == b && g_clLmE == e);
         const ClU64 ids[] = {0x6C11001C0000000Cull, 0xD, 0xE, 0xC, 0x99};
-        for (ClU64 i : ids) assert(ClLmGet(i) == ClFindIn(b, e, i) && (!ClLmGet(i) || ClLmOk(ClLmGet(i), i)));
-        assert(!ClLmOk(la, 0xD) && !ClLmOk(0, 0xD));
-        CL_RD(lb) = 0, assert(!ClLmOk(lb, 0xD)), CL_RD(lb) = CL_LOT_VT;
+        for (ClU64 i : ids) assert((ClLmGet(i) ? ClLmGet(i)->node : 0) == ClFindIn(b, e, i) && (!ClLmGet(i) || ClLmOk(ClLmGet(i), i)));
+        assert(ClLmGet(0xE)->holder == lmw + 0x9C && ClLmGet(0xE)->slot == b + 8 && ClLmGet(0x6C11001C0000000Cull)->holder == y1 + 0xA0);
+        assert(!ClLmOk(ClLmGet(0xD), 0xC) && !ClLmOk(NULL, 0xD));
+        CL_RD(lb) = 0, assert(!ClLmOk(ClLmGet(0xD), 0xD)), CL_RD(lb) = CL_LOT_VT;
         CL_RD(lb + 0x48) = 0xF, assert(!ClLmOk(ClLmGet(0xD), 0xD)), CL_RD(lb + 0x48) = 0xD;
+        // I-718-1 gap a: a lot under a layer erased (its vector shrinks, the top vector stays): the hit fails, the walk answers
+        k1[0] = y2, CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 1);
+        assert(!ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull) && ClFindIn(b, e, 0x6C11001C0000000Cull) == 0 && ClLmOk(ClLmGet(0xD), 0xD));
+        // gap b: erased and another lot added (same end): the slot holds another node: miss
+        k1[1] = lc, CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 2);
+        assert(!ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull));
+        // a top lot erased (the top vector shrinks): miss
+        CL_RD(lmw + 0xA0) = e - 4, top[2] = top[3], assert(!ClLmOk(ClLmGet(0xE), 0xE)) ;
+        top[2] = lc, k1[0] = la, k1[1] = y2, CL_RD(lmw + 0xA0) = e;
+        assert(ClLmOk(ClLmGet(0xE), 0xE) && ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull));
         ClLmDrop(), assert(!g_clLm && !g_clLmWm);
     }
     // done: -7 keeps the lot born and foreign; 0 takes it out

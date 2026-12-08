@@ -60,7 +60,7 @@ namespace Ts3Fixes
         static MethodInfo sMtOnOwner;   // EA's private MapTag.OnOwnerDestroy (the owner's ObjectDisposed subscription)
         static EventInfo sMtDisposed;
 
-        static void MtReset() { sMt.Clear(); sMtSites.Clear(); sMtReset = null; sMtPend = null; sMtReplace = null; sMtWin = 0; sMtServed = sMtPageIns = sMtAdded = sMtReattached = sMtDangling = sMtReleased = sMtRetries = sMtFailed = sMtWorker = sMtSaveOut = 0; sMtPinned.Clear(); sMtShellRecs = null; sMtShellPend = null; sMtShellLots = null; sMtAfterShell = false; sMtRecloud.Clear(); sMtChBase = null; }
+        static void MtReset() { sMt.Clear(); sMtSites.Clear(); sMtReset = null; sMtPend = null; sMtReplace = null; sMtWin = 0; sMtServed = sMtPageIns = sMtAdded = sMtReattached = sMtDangling = sMtReleased = sMtRetries = sMtFailed = sMtWorker = sMtSaveOut = 0; sMtPinned.Clear(); sMtShellRecs = null; sMtShellPend = null; sMtShellLots = null; sMtAfterShell = false; sMtRecloud.Clear(); sMtChBase = null; sMtSwAdds = -1; }
 
         static void ApplyCloudedMapTags()
         {
@@ -158,7 +158,7 @@ namespace Ts3Fixes
                 RabbitHoleMapTag t = new RabbitHoleMapTag(null, m.Actor);   // EA's own class and constructor; target null
                 MtRec r = new MtRec();
                 r.Lot = e.Lot; r.Obj = e.Obj; r.Type = e.Type; r.Pos = e.Pos; r.Tag = e.Tag;
-                sMt[t] = r;
+                sMt[t] = r; sMtAdds++;
                 if (m.AddTag(t) != t) sMt.Remove(t);   // a tag with that id already there (EA's dedupe by ObjectGuid)
                 else sMtAdded++;
             }
@@ -170,7 +170,7 @@ namespace Ts3Fixes
                 ShellMapTag t = new ShellMapTag(null, m.Actor);   // EA's own class and constructor (TagType Venue); target null
                 MtRec r = new MtRec();
                 r.Lot = e.Lot; r.Obj = e.Obj; r.Type = e.Type; r.Pos = e.Pos; r.Shell = true;
-                sMt[t] = r;
+                sMt[t] = r; sMtAdds++;
                 if (m.AddTag(t) != t) sMt.Remove(t);
                 else sMtAdded++;
             }
@@ -283,12 +283,24 @@ namespace Ts3Fixes
         }
 
         // each step: tags whose lot came in by any path (camera, save page-all, another reader) reattach
+        // docs/389 S2 (row 2): a sweep leaves only tags whose lot is clouded (a reattach with lotIn always takes the tag off the list),
+        // so the next one can change something only after the clouded set changed (native Gen, ic version >= 8) or a tag joined the
+        // list (sMtAdds, bumped at every sMt[t] = r); otherwise it is skipped. Older ts3native (Gen unknown): every frame, as before.
+        static int sMtAdds, sMtSwAdds = -1;
+        static uint sMtSwGen;
         static void MtSweep()
         {
             if (sMt.Count == 0 || sRhPaging || OnWorker()) return;
+            bool v8 = CloudedIc.IcV8();
+            uint gen = v8 ? CloudedIc.Gen() : 0;
+            int adds = sMtAdds;
+            if (v8 && gen == sMtSwGen && adds == sMtSwAdds) { CxSkip("maptag-sweep"); return; }
+            long t0 = CbNowUs();
             Dictionary<ulong, bool> lots = new Dictionary<ulong, bool>();
             foreach (MtRec r in sMt.Values) lots[r.Lot] = true;
             foreach (ulong lot in lots.Keys) if (CbIndex(lot) < 0) MtReattachLot(lot, true);
+            sMtSwGen = gen; sMtSwAdds = adds;   // taken before the sweep: a tag added during it sweeps again next frame
+            CxAdd("maptag-sweep", lots.Count, lots.Count, lots.Count + (v8 ? 1 : 0), CbNowUs() - t0);
         }
 
         // a getter that needs the object: page the lot in first (bounded retries), then the caller reads EA's field.
@@ -394,7 +406,7 @@ namespace Ts3Fixes
                     r.Lot = lot.LotId; r.Obj = o.ObjectId.Value; r.Type = o.GetType(); r.Pos = o.Position; r.Tag = MtVanillaPos(o); r.Shell = t is ShellMapTag;
                     try { sMtDisposed.RemoveEventHandler(o, MtHandler(t)); }
                     catch (Exception) { continue; }   // cannot unsubscribe: leave EA's tag as is (EA drops it at the destroy)
-                    sMt[t] = r;   // before the field goes: the manager key (ObjectGuid) stays the same
+                    sMt[t] = r; sMtAdds++;   // before the field goes: the manager key (ObjectGuid) stays the same
                     sMtTargetField.SetValue(t, null);
                     if (!r.Shell) MtProto(r.Type);
                     n++;
