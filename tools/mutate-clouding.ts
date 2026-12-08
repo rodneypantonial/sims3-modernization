@@ -1,6 +1,6 @@
 // Small mutation tester for the clouding modules (docs/392). Mutates one source file at a time, runs the selftests that
 // compile that file (tools/selftest/<dir>/run.ts), and counts a mutant killed when any of them fails.
-//   node tools/mutate-clouding.ts [--tree <repo root>] [--n 8] [--only <regex on file>] [--out <json>]   run (mutates files in --tree in place, restores them)
+//   node tools/mutate-clouding.ts [--tree <repo root>] [--n 8] [--op drop-hh-branch] [--maxtests k] [--only <regex on file>] [--out <json>]   run (mutates files in --tree in place, restores them)
 //   node tools/mutate-clouding.ts --self-check
 // Mutants: comparison flip, && / || swap, return true/false flip, off-by-one on an int literal in a condition, household /
 // selected-Sim / exempt branch dropped (condition replaced by false). A mutant that does not compile is not counted.
@@ -84,7 +84,7 @@ const isMain = /mutate-clouding\.ts$/.test(process.argv[1] ?? '');
 if (!isMain) { /* imported by mutate-clouding-native.ts */ }
 else if (process.argv.includes('--self-check')) selfCheck();
 else {
-  const { values: v } = parseArgs({ options: { tree: { type: 'string' }, n: { type: 'string' }, maxtests: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { tree: { type: 'string' }, n: { type: 'string' }, maxtests: { type: 'string' }, op: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' } } });
   const tree = resolve(v.tree ?? '.'), N = Number(v.n ?? 8);
   const map = testsFor(tree), res: any[] = [], baseOk = new Map<string, boolean>();
   const healthy = (d: string) => baseOk.get(d) ?? (baseOk.set(d, runTest(tree, d).ok), baseOk.get(d)!);
@@ -98,7 +98,7 @@ else {
     const use = tests.filter(d => !base.includes(d)).sort((a, b) => (PRIO.indexOf(a) < 0 ? 99 : PRIO.indexOf(a)) - (PRIO.indexOf(b) < 0 ? 99 : PRIO.indexOf(b))).slice(0, Number(v.maxtests ?? 99));
     const r: any = { file: f, tests: use, brokenTests: base, killed: 0, survived: 0, invalid: 0, survivors: [] as string[] };
     if (!use.length) { res.push(r); continue; }
-    const all = mutants(orig);
+    const all = mutants(orig).filter(m => !v.op || m.op === v.op);
     try {
       let done = 0;
       for (const m of sample(all, N * 3, 12345)) {
