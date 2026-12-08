@@ -1,7 +1,7 @@
 {
   "note": "rerun1 of clouded-ids-1205-cost1208 (bugfix/arrive-ids-1208): the ids op tolerates live play since the first page-in (moved objects keep their id, new objects with no id gone); a remake still differs. clouded-cost-1208 rerun of clouded-ids-1205 (its results are hollow: kCloudedStableIds / kCloudedMapTags / kCloudedRhAway / venue route / rhq length were read before the tuning loader and never installed, docs/124 §17.9; vanilla and no-mods arms left out). clouded-ids-1205: docs/370 §58 stable ids + central reattach list + urnstones (branch gaps/clouded-identity-1205). CORRECTNESS, Bin state apex, NOT ARMED. 1205b: ghost rule (§58.11, SV), Clouded.ReserveIds=1 (native reserve + managed wiring), static-holder check, houseboat unit refusal. Pass: steps, switch read-back x7, scriptErrorsMax 0, ids equal at every step, career/vehicle refs resolve, dead-Sim relationships + family tree hash equal, descriptions not disposed, ghost alarms not fewer, no dangling. Household untouched: RecloudDecide refuses household/active/unknown lots (logForbid), CiOutGate refuses lots held by household / selected / unknown-scope descriptions.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -272,9 +272,9 @@
     {
       "id": "sv-clouded-ids",
       "note": "[rerun1 bugfix/arrive-ids-1208] CORRECTNESS (~60 min) Sunset Valley: repro clouded-ids-sv. Household untouched: only non-household lots re-cloud.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -335,9 +335,9 @@
     {
       "id": "bp-clouded-ids",
       "note": "[rerun1 bugfix/arrive-ids-1208] CORRECTNESS (~60 min) Bridgeport: repro clouded-ids-bp. Household untouched: only non-household lots re-cloud.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

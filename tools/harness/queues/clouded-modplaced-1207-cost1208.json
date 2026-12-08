@@ -754,15 +754,24 @@
         "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
         "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
       ]
+    },
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": {
+      "match": [
+        "OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy 0xC7122A patched and read back; script context +8/+0xC and lot vtable +0x30 by copy; fiber 64 KB commit / 1 MB reserve, one per session; GC root push chained at the first sliced page-in; icalls PageInBegin/Step/Flush/Sliced, version 9)"
+      ],
+      "noMatch": [
+        "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)",
+        "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "modplaced-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-modplaced-1207-clouded-1207r1f] [clouded-modplaced-1207] docs/376 §11.12 GC-11 correctness on Sunset Valley with the NRaas full set: every page-in hands its objects to the mod placed-in-lot subscribers (spread over ticks, household rule at once); NOT RUN",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -839,7 +848,8 @@
         "^ts3fixes: cloudedmodplaced: check verify ok ": 1,
         "^ts3fixes: cloudedmodplaced: check hh ok ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -874,7 +884,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
       "modSet": "game-copy/mod-sets/lc7-nraas-full-1123"
     }
   ]

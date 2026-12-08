@@ -1,7 +1,7 @@
 {
   "note": "r1f batch2 rerun 2026-12-08: the jobs that FAILed in chain clouded-1207r1f since 05:47Z, from their -cost1208 copies (merge/clouded-cost-1208 + bugfix/apply-before-tuning-1208 + bugfix/r1f-batch2-1208: repro.ts mustMatch on the until answer, load re-sent when still pending). Run only after the merger registers the joined build and repins the -cost1208 queues; then rerun with those pins.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1364,15 +1364,24 @@
         "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
         "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
       ]
+    },
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": {
+      "match": [
+        "OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy 0xC7122A patched and read back; script context +8/+0xC and lot vtable +0x30 by copy; fiber 64 KB commit / 1 MB reserve, one per session; GC root push chained at the first sliced page-in; icalls PageInBegin/Step/Flush/Sliced, version 9)"
+      ],
+      "noMatch": [
+        "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)",
+        "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-clouded-rhhh-steps",
       "note": "[clouded-cost-1208 copy of clouded-rhhh-steps-1207-clouded-1207r1f] docs/370 sec. 56: household job lots parked + leave job, car menu, parked-Sim rabbit-hole visit, ProSports Sim (Bridgeport)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1471,9 +1480,9 @@
     {
       "id": "bp-clouded-rhhh-save",
       "note": "[clouded-cost-1208 copy of clouded-rhhh-steps-1207-clouded-1207r1f] docs/370 sec. 56: household job lots parked, scratch save + in-session reload (Bridgeport; save-path test)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1571,9 +1580,9 @@
     {
       "id": "mf-clouded-bornurn",
       "note": "[clouded-cost-1208 copy of clouded-bornurn-1205-clouded-1207r1f] MF: the 5 world-file urns stop pinning their lots at the mark, parked at the born load, back at page-in; hashes equal",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1638,9 +1647,9 @@
     {
       "id": "sv-clouded-bornurn",
       "note": "[clouded-cost-1208 copy of clouded-bornurn-1205-clouded-1207r1f] SV 0-urn control: nothing stranded, hashes equal (empty), no regression",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1703,9 +1712,9 @@
     {
       "id": "bp-clouded-lever1c",
       "note": "[clouded-cost-1208 copy of clouded-lever1c-1205-clouded-1207r1f] docs/370 §43 lever 1 on BP: clouded-day-bp (clouded-born-bp + venue visit by an NPC and by the household, soft). §43.6: season change + 3:00 passed while born. H8 (docs/370 §43.1): after the venue visits an unseen NPC is teleported (SetPosition, bypassing H1/H2/H5/H6) onto another still-born venue; venue-missed-tele + pagein why=venue arrival + lot not listed + Sim on the lot; natural venue-missed stays forbidden. Needs a ts3fixes package built from this branch (CloudedBornCheck venuetele); repin after merge.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1790,9 +1799,9 @@
     {
       "id": "ip-clouded-lever1c",
       "note": "[clouded-cost-1208 copy of clouded-lever1c-1205-clouded-1207r1f] docs/370 §43 lever 1 on IP: clouded-day-ip (clouded-born-ip + venue visit by an NPC and by the household, soft). §43.6: season change + 3:00 passed while born. H8 (docs/370 §43.1): after the venue visits an unseen NPC is teleported (SetPosition, bypassing H1/H2/H5/H6) onto another still-born venue; venue-missed-tele + pagein why=venue arrival + lot not listed + Sim on the lot; natural venue-missed stays forbidden. Needs a ts3fixes package built from this branch (CloudedBornCheck venuetele); repin after merge.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1877,9 +1886,9 @@
     {
       "id": "sv-clouded-lever1c",
       "note": "[clouded-cost-1208 copy of clouded-lever1c-1205-clouded-1207r1f] docs/370 §43 lever 1 on SV: clouded-day-sv (clouded-born-sv + venue visit by an NPC and by the household, soft). §43.6: season change + 3:00 passed while born. H8 (docs/370 §43.1): after the venue visits an unseen NPC is teleported (SetPosition, bypassing H1/H2/H5/H6) onto another still-born venue; venue-missed-tele + pagein why=venue arrival + lot not listed + Sim on the lot; natural venue-missed stays forbidden. Needs a ts3fixes package built from this branch (CloudedBornCheck venuetele); repin after merge.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1960,9 +1969,9 @@
     {
       "id": "sv-clouded-maptag-b",
       "note": "[clouded-cost-1208 copy of clouded-maptag-1205b-clouded-1207r1f] docs/370 sec. 62 map tags design C (Sunset Valley): served draw readers, outside Target read pages in, save while clouded; sec. 62.7 born tag height, shells, City Hall",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2061,9 +2070,9 @@
     {
       "id": "bp-clouded-maptag-b",
       "note": "[clouded-cost-1208 copy of clouded-maptag-1205b-clouded-1207r1f] docs/370 sec. 62 map tags design C (Bridgeport): served draw readers, outside Target read pages in, save while clouded; sec. 62.7 born tag height, shells, City Hall",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2166,9 +2175,9 @@
     {
       "id": "sv-clouded-rhquery-on",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, ON arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2265,9 +2274,9 @@
     {
       "id": "sv-clouded-rhquery-off",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, OFF arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2362,9 +2371,9 @@
     {
       "id": "bp-clouded-rhquery-on",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, ON arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2465,9 +2474,9 @@
     {
       "id": "bp-clouded-rhquery-off",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, OFF arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2566,9 +2575,9 @@
     {
       "id": "bp-clouded-holdersr2",
       "note": "[clouded-cost-1208 copy of clouded-holdersr2-1205-clouded-1207r1f] holder round 2 (Piano (BP 14 lots, scan rule; game: residential pianos born, community pianos via the reader proxy)); integrated clouded build (docs/handoff/clouded-integ-1205.md), every clouded switch on except RecordSkip; collect-all, repro clouded-born-bp.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2659,9 +2668,9 @@
     {
       "id": "ol-clouded-holdersr2",
       "note": "[clouded-cost-1208 copy of clouded-holdersr2-1205-clouded-1207r1f] holder round 2 (TubeElevator / HoloGraphicPlantObject replays (OL 19 lots)); integrated clouded build (docs/handoff/clouded-integ-1205.md), every clouded switch on except RecordSkip; collect-all, repro clouded-lever3c-ol.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2752,9 +2761,9 @@
     {
       "id": "ap-clouded-holdersr2",
       "note": "[clouded-cost-1208 copy of clouded-holdersr2-1205-clouded-1207r1f] holder round 2 (HorseJump link (AP 4 lots)); integrated clouded build (docs/handoff/clouded-integ-1205.md), every clouded switch on except RecordSkip; collect-all, repro clouded-integ-ap.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2844,9 +2853,9 @@
     {
       "id": "egypt-clouded-holdersr2",
       "note": "[clouded-cost-1208 copy of clouded-holdersr2-1205-clouded-1207r1f] holder round 2: vacation spawners born without the keep (kCloudedSpawners: EA pre-spawn at page-in, random-equal, Rodney 2026-12-05); two new games from BP, Egypt trip 1 marks, trip 2 is born; repro clouded-holders-egypt. BP-only lines (round trip, hold, manifest-read, kept spawns, twins, pairing) dropped: no save-load in this repro.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2929,9 +2938,9 @@
     {
       "id": "sv-clouded-hhplan",
       "note": "[clouded-cost-1208 copy of clouded-hhplan-1205-clouded-1207r1f] CORRECTNESS (~45 min) Sunset Valley: repro clouded-hhplan-sv. Household untouched except the approved far + unplanned forget under tight memory.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2992,7 +3001,8 @@
         "^ts3fixes: clouded-household: pagein lot=0x[0-9A-F]{16} why=camera eye$": 1,
         "^compaction: memory gate (TIGHT|loose) \\(largest free [0-9]+ MB, threshold [0-9]+ MB\\)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -3026,9 +3036,9 @@
     {
       "id": "sv-clouded-createdetect",
       "note": "[clouded-cost-1208 copy of clouded-createdetect-1205-clouded-1207r1f] docs/370 §49 root creation detector, DIAGNOSTIC (collect-all): game 1 marks, game 2 loads born with the fill held, then 20 min at speed 3. Every clouded-create line is data (class, creator, path); the soft gate is the summary line (world-load end, 10 min, quit), not 0 creates. Census differs lines after a detector page-in are expected (the created object sits beside the layer) and are listed, not forbidden. Household: born lots are never household (mark refuses them; household-born forbidden).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3079,9 +3089,9 @@
     {
       "id": "bp-clouded-createdetect",
       "note": "[clouded-cost-1208 copy of clouded-createdetect-1205-clouded-1207r1f] docs/370 §49 root creation detector, DIAGNOSTIC (collect-all): game 1 marks, game 2 loads born with the fill held, then 20 min at speed 3. Every clouded-create line is data (class, creator, path); the soft gate is the summary line (world-load end, 10 min, quit), not 0 creates. Census differs lines after a detector page-in are expected (the created object sits beside the layer) and are listed, not forbidden. Household: born lots are never household (mark refuses them; household-born forbidden).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3135,9 +3145,9 @@
     {
       "id": "ip-clouded-createdetect",
       "note": "[clouded-cost-1208 copy of clouded-createdetect-1205-clouded-1207r1f] docs/370 §49 root creation detector, DIAGNOSTIC (collect-all): game 1 marks, game 2 loads born with the fill held, then 20 min at speed 3. Every clouded-create line is data (class, creator, path); the soft gate is the summary line (world-load end, 10 min, quit), not 0 creates. Census differs lines after a detector page-in are expected (the created object sits beside the layer) and are listed, not forbidden. Household: born lots are never household (mark refuses them; household-born forbidden).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

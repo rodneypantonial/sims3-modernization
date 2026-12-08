@@ -1,7 +1,7 @@
 {
   "note": "bornurn rerun1 2026-12-09 (bugfix/bornurn-lever1c-1209): mf-clouded-bornurn game 2 \"urns ref differs live 4 descs 9\" (game 1: 11): EA HandleWorldBuilderDeaths destroys a world-builder corpse whose claimed grave is on a born lot; the claims are now read before EA and pin their lot at the mark. sv-clouded-bornurn: stale 0-urn regex (SV holds 29 urns, all pinned). Repro regexes no longer expect parked >= 1 (kCloudedBornScriptState holds urns instead).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1387,9 +1387,9 @@
     {
       "id": "mf-clouded-bornurn",
       "note": "[bornurn-rerun1-1209] MF: world-builder graves read before EA (graves >= 1 missing 0, game 1 and 2), their lots pinned at the mark; game 2 urns ref equal to game 1 (descs 11, was 9), dupdesc 0; the other world-file urns held by the bornscript hold",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.bornurn-1209",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1454,9 +1454,9 @@
     {
       "id": "sv-clouded-bornurn",
       "note": "[bornurn-rerun1-1209] SV control: 29 urns, all pinned at the mark (household or unknown-scope descriptions); hashes equal, no regression",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.bornurn-1209",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

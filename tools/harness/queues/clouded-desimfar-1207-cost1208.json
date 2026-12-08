@@ -723,15 +723,24 @@
         "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
         "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
       ]
+    },
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": {
+      "match": [
+        "OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy 0xC7122A patched and read back; script context +8/+0xC and lot vtable +0x30 by copy; fiber 64 KB commit / 1 MB reserve, one per session; GC root push chained at the first sliced page-in; icalls PageInBegin/Step/Flush/Sliced, version 9)"
+      ],
+      "noMatch": [
+        "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)",
+        "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-clouded-desimfar",
       "note": "[clouded-cost-1208 copy of clouded-desimfar-1207-clouded-1207r1f] far hand-off on a re-cloud of a Bridgeport NPC home [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-desimfar",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n-desimfar",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -755,7 +764,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
       "logRequire": {
         "^ts3native 0[.]36[.]322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -808,7 +817,8 @@
         "^ts3fixes: recloud out lot=0x[0-9A-F]{16} ": 1,
         "far surface v2 on": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

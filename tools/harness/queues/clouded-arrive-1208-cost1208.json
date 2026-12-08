@@ -2,7 +2,7 @@
   "name": "clouded-arrive-1208",
   "note": "clouded-cost-1208 copy of clouded-arrive-1208 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). docs/391 §6 MP-1/MP-2 principle smoke (Rodney 12-08: ship on static analysis; this queue is a check, not a gate; not chained). Correctness only: no timing queue (the guard only restores vanilla objects; cost = one CbIndex lookup per lot change). Needs ts3fixes.package.clouded-arrive-1208 (feature/clouded-arrive-1208). Written 2026-12-08, NOT RUN.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -432,9 +432,9 @@
     {
       "id": "bp-clouded-arrive",
       "note": "[clouded-cost-1208 copy of clouded-arrive-1208] docs/391 MP-1 cloudedarrive + MP-2 household destination, principle smoke (not chained): clouded-1207r1f tuning with kCloudedVenues and kCloudedVenueRouteHook off. Household VisitLot to a clouded lot pages in at the queue insert (H2, lever off); a scripted NPC SetPosition and a GoHere-like forced household teleport onto re-clouded lots page in at H8 (Sim.InternalOnSetLotCurrent), one clouded-arrive line each; page-ins census=equal; no de-sim of the placed Sims.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

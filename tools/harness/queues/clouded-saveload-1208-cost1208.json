@@ -3,7 +3,7 @@
   "note": "clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). s2 copy (set clouded-1208s2 = clouded-1207r1f identity objdiff on, docs/370 §145 + save-load born cloud; the save-load stage feeds FpMark, so save-load lots get the identity diff at page-in); read-backs version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity, SaveLoad=1. docs/370 §10.2: born clouding on save load (seam 1, deferred bind), build set clouded-1208s2 (clouded-1207r1e + [Clouded] SaveLoad=1 + kCloudedSaveLoad). Correctness only (BP-style checks: scriptErrorsMax 0, switch read-back, defer-match, hold, bind, census round trip differs 0, household untouched). Job 2 needs Saves/Baseline-Rivervue.sims3 (Rodney copies it): missing = N/A \"save Baseline-Rivervue missing in Saves/\", the queue goes on. NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -1029,15 +1029,24 @@
         "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
         "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
       ]
+    },
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": {
+      "match": [
+        "OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy 0xC7122A patched and read back; script context +8/+0xC and lot vtable +0x30 by copy; fiber 64 KB commit / 1 MB reserve, one per session; GC root push chained at the first sliced page-in; icalls PageInBegin/Step/Flush/Sliced, version 9)"
+      ],
+      "noMatch": [
+        "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)",
+        "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "sv-saveload",
       "note": "[clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2] [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n-s2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1072,7 +1081,8 @@
         "clouded: saveload in lot=0x[0-9A-F]{16} bound [1-9]": 1,
         "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0": 1,
         "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

@@ -3,7 +3,7 @@
   "note": "rerun3 of clouded-bp-treedrop-ab-rerun2-1207-cost1208 (chain clouded-cost-1208, 2026-12-08 14:23Z/14:37Z, both FAIL). Fix bugfix/bp-treedrop-missing-1208: CldHooksOf kept one cache for calls with and without the mark lifts, so CbEnsureObjects/CbPonds/CbSpawns (run between the mark lots, no lifts) left unlifted pins that later community lots read: 24 cloudedhooks disagree lines (world builder data, Counter, ObjectSpawner) and community lots refused on world builder data with the replay on. disagree stays forbidden. Stale checks updated as docs/370 §143/§118: arch-twins wbd require dropped (every lot pairs path=defer), apartment-replay or apartment-flag (pre-start page-in), treedrop diag version 4, lot 58C0 compare accepts exactly one 0xF87500F6 runtime id with extra=0 (vanilla arm A shows the same, EA). Step-13 status regex already fixed in repros.json at bd4563cfe. Pins = clouded-cost-1208l except ts3fixes.package.clouded-cost-1208l (tuning key by key = 1208j). Correctness only.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1554,15 +1554,24 @@
         "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
         "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
       ]
+    },
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": {
+      "match": [
+        "OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy 0xC7122A patched and read back; script context +8/+0xC and lot vtable +0x30 by copy; fiber 64 KB commit / 1 MB reserve, one per session; GC root push chained at the first sliced page-in; icalls PageInBegin/Step/Flush/Sliced, version 9)"
+      ],
+      "noMatch": [
+        "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)",
+        "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-treedrop-b-clouded",
       "note": "[rerun2 expectation, info only, not a check] at the save round trip the lines cloudedborn: roundtrip-native lot=0xF59000345CBEA780 missing|extra|noproxy|scriptgone must appear (the roundtrip-diff fails the job as before; these lines say which case). [clouded-bp-treedrop-ab-1207] B arm: as clouded-bp-rerun4-1206 (clouding on, nocam repro) + [Clouded] TreeDropDiag=1. Compare rule per lot 0xF59000345CBEA780 / 0xF5900033449658C0: the writer's id set at the save equals the id set after the reload (treedrop: compare ... missing=0). Correctness only, no timing.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1659,7 +1668,8 @@
         "cloudedborn: (apartment-replay|apartment-flag) lot=0xF5900033BA9E8B40 ": 1,
         "^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 ": 1,
         "^treedrop: compare lot=0xF5900033449658C0 saved=\\d+ loaded=\\d+ (missing=0 extra=\\d+ equal |missing=1 extra=0 differs missing-ids 0xF87500F6[0-9A-F]{8} extra-ids -$)": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1698,9 +1708,9 @@
     {
       "id": "bp-publicroom-1207-treeids",
       "note": "[rerun2 of clouded-bp-treedrop-ab-1207] Bridgeport bp-publicroom with the no-camera repro clouded-holders-bp-nocam, as clouded-bp-rerun4-1206. Tree twins 0xF59000345CBEA780 / 0xF5900033449658C0 (pinned in d4) are tested, not pinned. R1: Stereo speaker effects out at every end, slotted or not. Pass = roundtrip differs 0. [spawngate] kCloudedSpawnGate on: gated spawns cleared before the mark (cloudedborn: spawngate cleared lines), placements into clouded lots blocked (spawngate blocked lines at page-in).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1789,7 +1799,8 @@
         "^ts3fixes: cloudedborn: wbd-late lot=0x[0-9A-F]{16} destroyed=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
         "cloudedborn: (apartment-replay|apartment-flag) lot=0xF5900033BA9E8B40 ": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1821,7 +1832,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
       "rerunOf": "clouded-bp-treedrop-ab-rerun2-1207-cost1208/bp-publicroom-1207-treeids"
     }
   ]

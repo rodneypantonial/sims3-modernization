@@ -1444,15 +1444,24 @@
         "OK   pkglock: [PkgLock] Mode=0 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close hooked",
         "OK   pkglock: [PkgLock] Mode=1 Detect=1 ReproWiden=0 (docs/539 §13.9)"
       ]
+    },
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": {
+      "match": [
+        "OK   clouded: sliced page-in SlicedPageIn=1 (create 0xC71067, progress 0xC7112C, destroy 0xC7122A patched and read back; script context +8/+0xC and lot vtable +0x30 by copy; fiber 64 KB commit / 1 MB reserve, one per session; GC root push chained at the first sliced page-in; icalls PageInBegin/Step/Flush/Sliced, version 9)"
+      ],
+      "noMatch": [
+        "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)",
+        "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "spawner-ol-s5-s6-1207-olrerun1",
       "note": "Oasis Landing spawner-ol-s5-s6, same steps as clouded-integ-1205d3-ol-rerun2-1206. Lots 0x5DE500574031EB30 / 0x5DE50057603B9C90 (pinned in d4) are tested: R1 effects and R2 InsectJig spawn sets out by rule (cloudedborn: left-out lines), R3 no-script rows per key. Pass = roundtrip differs 0, no differs lot. [spawngate] kCloudedSpawnGate on: gated spawns cleared before the mark (cloudedborn: spawngate cleared lines), placements into clouded lots blocked (spawngate blocked lines at page-in).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1527,7 +1536,8 @@
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
         "cloudedborn: spawngate cleared [0-9]+ oneshot [0-9]+ native-drop=([0-9]+) lot=0x[0-9A-F]{16} via=(born|recloud) kept=[0-9]+ hh=[0-9]+ sum=\\1$": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1558,15 +1568,15 @@
         "ts3native/lw/clouded/skip"
       ],
       "stopQueueOnFail": true,
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
       "rerunOf": "clouded-spawngate-1207b/spawner-ol-s5-s6-1207b-spawngate"
     },
     {
       "id": "bp-publicroom-1207-olrerun1",
       "note": "Bridgeport bp-publicroom with the no-camera repro clouded-holders-bp-nocam, as clouded-bp-rerun4-1206. Tree twins 0xF59000345CBEA780 / 0xF5900033449658C0 (pinned in d4) are tested, not pinned. R1: Stereo speaker effects out at every end, slotted or not. Pass = roundtrip differs 0. [spawngate] kCloudedSpawnGate on: gated spawns cleared before the mark (cloudedborn: spawngate cleared lines), placements into clouded lots blocked (spawngate blocked lines at page-in).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1656,7 +1666,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: cloudedborn: wbd-late lot=0x[0-9A-F]{16} destroyed=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1688,7 +1699,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
       "rerunOf": "clouded-spawngate-1207b/bp-publicroom-1207b-spawngate"
     }
   ]
