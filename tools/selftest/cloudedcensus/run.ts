@@ -97,7 +97,7 @@ console.log('hidden objects counted as they are now ok');
 // docs/370 §43.4: an untagged non-residential lot gets its venue type from an object count at Lot.PostWorldLoad, so the mark
 // pins it (UntaggedVenue), and a page-in from an older list recounts it once the objects are in.
 const census = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
-if (!census.includes('f.UntaggedVenue = CldB(lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);')) { console.log('FAIL CloudedCensus: UntaggedVenue must use the EA condition'); process.exit(1); }
+if (!census.includes('f.UntaggedVenue = CloudedCensusCore.Untagged(lot.LotType == LotType.Residential, lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);')) { console.log('FAIL CloudedCensus: UntaggedVenue must use the EA condition'); process.exit(1); }
 const fin = body('static void CbFinish(');
 if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('lot.EnsureLotObjects();') && fin.indexOf('lot.EnsureLotObjects();') > 0)) { console.log('FAIL CbFinish: replay the venue step (G5) inside the post-load try'); process.exit(1); }
 const day = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedDayReplay.cs'), 'utf8');
@@ -206,8 +206,8 @@ if (!/internal static bool ApOn\(\) \{ return Instantiator\.kCloudedAlarmPark &&
 const gn = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedGeneric.cs'), 'utf8');
 { const iC = gn.indexOf('int ci = GnClassInit(f.DeclaringType);'), iV = gn.indexOf('try { v = f.GetValue(null); }');
   if (iC < 0 || iV < 0 || iC > iV || !gn.includes('if (ci == 0) continue;') || !gn.includes('if (sGnStaticFail != null) return sGnStaticFail;')) { console.log('FAIL CloudedGeneric: static read must check class init first (never run a mod static constructor)'); process.exit(1); } }
-if (!gn.includes('if (ApTargetLocal(cb.Target, g, lot) && (!f.ParkOn || ApReach(cb) == null)) f.AlarmsLocal++;')) { console.log('FAIL CloudedGeneric: alarm facts not on the GC-9 verdict'); process.exit(1); }
-if (!ap.includes('if (g == null || g is Sim) return false;')) { console.log('FAIL CloudedAlarmPark: a Sim target must never park'); process.exit(1); }
+if (!gn.includes('CloudedGenericCore.CountAlarm(f, CloudedGenericCore.Alarm(CxAllowed(cb) != null, ApTargetLocal(cb.Target, g, lot), f.ParkOn, delegate { return ApReach(cb) == null; }));')) { console.log('FAIL CloudedGeneric: alarm facts not on the GC-9 verdict'); process.exit(1); }
+if (!ap.includes('return CloudedAlarmParkCore.TargetLocal(g != null, g is Sim,')) { console.log('FAIL CloudedAlarmPark: a Sim target must never park'); process.exit(1); }
 for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestablesEnd"', '"PreparedFood.ForceSpoil"']) if (!cu.includes(k)) { console.log('FAIL CloudedCatchUp allow list lacks ' + k); process.exit(1); }
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 

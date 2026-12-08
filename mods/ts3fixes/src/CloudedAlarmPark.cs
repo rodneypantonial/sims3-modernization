@@ -41,14 +41,14 @@ namespace Ts3Fixes
         // null = lot-local by its code; else why it reaches outside. Target checks are the caller's (ApTargetLocal).
         internal static string ApReach(Delegate cb)
         {
-            if (cb == null || cb.Method == null) return "no callback";
-            if (cb.Target == null) return "static callback";
+            string pre = CloudedAlarmParkCore.Pre(cb != null && cb.Method != null, cb != null && cb.Target != null);
+            if (pre != null) return pre;
             MethodBase m = cb.Method;
             string v;
             if (sApVerdict.TryGetValue(m, out v)) return v.Length == 0 ? null : v;
             string key = ApKey(cb);
             int read = CloudedCore.AlarmRead(key);
-            try { v = read > 0 ? null : read < 0 ? "read reaches outside" : CloudedCore.ReachWalk(m, ApRefs, 4, 64); }
+            try { v = CloudedAlarmParkCore.ReadVerdict(read); if (v == CloudedAlarmParkCore.kWalk) v = CloudedCore.ReachWalk(m, ApRefs, 4, 64); }
             catch (Exception x) { v = "walk threw " + x.GetType().Name; }
             sApVerdict[m] = v ?? "";
             CbDiag("cloudedalarm: cb=" + key + " asm=" + (m.DeclaringType != null ? m.DeclaringType.Assembly.GetName().Name : "?")
@@ -61,8 +61,7 @@ namespace Ts3Fixes
         {
             ObjectComponent c = target as ObjectComponent;
             GameObject g = c != null ? c.Owner : target as GameObject;
-            if (g == null || g is Sim) return false;
-            return g == owner || (lot != null && g.LotCurrent == lot);
+            return CloudedAlarmParkCore.TargetLocal(g != null, g is Sim, g != null && g == owner, lot != null, delegate { return g.LotCurrent == lot; });
         }
 
         // IL member references of one method (call / callvirt / newobj / ldftn / ldvirtftn / stsfld / ldsflda); null = unreadable
@@ -84,7 +83,7 @@ namespace Ts3Fixes
                 if (n == -2) { p += 4 + 4 * BitConverter.ToInt32(il, p); continue; }
                 if (n != -1) { p += n; continue; }
                 int tok = BitConverter.ToInt32(il, p); p += 4;
-                string kind = op == 0x28 || op == 0x6F || op == 0x73 ? "call" : op == 0xFE06 || op == 0xFE07 ? "ftn" : op == 0x80 || op == 0x7F ? "stsfld" : null;
+                string kind = CloudedAlarmParkCore.OpKind(op);
                 if (kind == null) continue;
                 MemberInfo mi = res(tok);
                 CloudedCore.ReachRef r = new CloudedCore.ReachRef();
@@ -104,7 +103,7 @@ namespace Ts3Fixes
         // catch-up (CxRun): a lot-local alarm of an object on the paged-in lot fires once (CloudedCore.CatchUpAlarm.Once)
         internal static bool ApOnce(Delegate cb, GameObject owner, Lot lot)
         {
-            return ApOn() && cb != null && ApTargetLocal(cb.Target, owner, lot) && ApReach(cb) == null;
+            return CloudedAlarmParkCore.Once(ApOn(), cb != null, cb != null && ApTargetLocal(cb.Target, owner, lot), delegate { return ApReach(cb) == null; });
         }
     }
 }

@@ -150,8 +150,8 @@ namespace Ts3Fixes
             bool future = GameUtils.IsFutureWorld();
             bool scriptKnown;
             Dictionary<ulong, bool> scriptRefs = CldScriptRefs(out scriptKnown);
-            int lots = 0, cloudable = 0, objs = 0, cloudObjs = 0, vacant = 0, vacantObjs = 0;
-            int[] byReason = new int[CloudedCore.kReasonCount];
+            int lots = 0;
+            CloudedCensusCore.Tally t = new CloudedCensusCore.Tally();
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
@@ -167,20 +167,14 @@ namespace Ts3Fixes
                 finally { sCldAllPins = false; }
                 int r = CloudedCore.Decide(f);
                 // vacant homes later (Rodney 2026-12-04): what P2 with vacant-later would add, logged beside the P1 answer
-                if (r == CloudedCore.kResidential && CloudedCore.Decide(f, true) == CloudedCore.kCloudable) { vacant++; vacantObjs += f.Objects; }
-                byReason[r]++;
-                if (r == CloudedCore.kUnknownFact) c[1978]++;
-                if (f.Objects > 0) { objs += f.Objects; c[1976] += f.Objects; }
-                if (r == CloudedCore.kCloudable) { cloudable++; cloudObjs += f.Objects; c[1975]++; c[1977] += f.Objects; }
+                t.Add(r, r == CloudedCore.kResidential && CloudedCore.Decide(f, true) == CloudedCore.kCloudable, f.Objects, c);
                 CldLog("cloudedcensus lot=0x" + lot.LotId.ToString("X16") + " \"" + lot.Name + "\" community=" + lot.IsCommunityLot
                     + " objects=" + f.Objects + " -> " + CloudedCore.Name(r) + (r == CloudedCore.kPinned ? " (" + f.PinnedObject + ")" : ""));
             }
-            string mix = "";
-            for (int i = 0; i < byReason.Length; i++) if (byReason[i] > 0) mix += (mix.Length > 0 ? ", " : "") + CloudedCore.Name(i) + " " + byReason[i];
-            string sum = ("cloudedcensus summary: world " + GameUtils.GetCurrentWorld() + ", lots " + lots + ", cloudable " + cloudable
-                + ", objects " + objs + ", cloudable objects " + cloudObjs + ", est skipped " + (int)CloudedCore.EstimateMs(cloudObjs)
-                + " ms of " + (int)CloudedCore.EstimateMs(objs) + " ms object instantiation (inferred 0.85 ms/object); vacant homes later +"
-                + vacant + " lots +" + vacantObjs + " objects; api " + CloudedCore.kApiVersion + "; " + mix);
+            string sum = ("cloudedcensus summary: world " + GameUtils.GetCurrentWorld() + ", lots " + lots + ", cloudable " + t.Cloudable
+                + ", objects " + t.Objects + ", cloudable objects " + t.CloudObjects + ", est skipped " + (int)CloudedCore.EstimateMs(t.CloudObjects)
+                + " ms of " + (int)CloudedCore.EstimateMs(t.Objects) + " ms object instantiation (inferred 0.85 ms/object); vacant homes later +"
+                + t.Vacant + " lots +" + t.VacantObjects + " objects; api " + CloudedCore.kApiVersion + "; " + t.Mix());
             ShortcutLog(sum);
             DiagLine(sum);  // ts3native.log: the ring keeps 40 lines, queue log rules read the file (clouded-census-1204: 0 lines)
         }
@@ -372,7 +366,7 @@ namespace Ts3Fixes
             f.HouseholdKnown = CldB(hh != null);
             // no household (a new game before Play): the household facts stay unknown (Decide stops at rule 2 first); the
             // lot facts below are still filled for cloudedborn's mark, which re-decides the household facts live
-            f.ActiveLot = CldB(lot == active || lot == LotManager.ActiveLotPending);
+            f.ActiveLot = CloudedCensusCore.ActiveLot(lot == active, lot == LotManager.ActiveLotPending);
             if (hh != null)
             {
                 f.HouseholdHome = CldB(lot.Household == hh || hh.LotHome == lot);
@@ -386,15 +380,15 @@ namespace Ts3Fixes
             f.Houseboat = CldB(lot.IsHouseboatLot());
             f.SimsOn = CldB(lot.GetSimsCount() != 0);
             f.CameraNear = CldB(CldNear(cam, lot));
-            f.SimRefers = refsKnown ? CldB(refs.ContainsKey(lot.LotId)) : CloudedCore.kUnknown;
+            f.SimRefers = CloudedCensusCore.SimRefers(refsKnown, refs.ContainsKey(lot.LotId));
             f.FutureWorld = CldB(future);
             f.Residential = CldB(lot.IsResidentialLot);
             f.Occupied = CldB(lot.Household != null);
-            f.PurchasableVenue = CldB(lot.IsCommunityLot && RealEstateData.IsPurchasableType(lot.CommercialLotSubType));
+            f.PurchasableVenue = CloudedCensusCore.Purchasable(lot.IsCommunityLot, RealEstateData.IsPurchasableType(lot.CommercialLotSubType));
             // docs/370 §43.4: Lot.PostWorldLoad gives an untagged non-residential lot its venue type from an object count; born it
             // counts 0 objects (wrong type, never recounted), so it stays must-load
             f.Resort = CldB(lot.CommercialLotSubType == CommercialLotSubType.kEP10_Resort);
-            f.UntaggedVenue = CldB(lot.LotType != LotType.Residential && lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);
+            f.UntaggedVenue = CloudedCensusCore.Untagged(lot.LotType == LotType.Residential, lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);
             // tomb rooms = TombRoomMarker objects (EA's own test, TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary).
             // Not TombRoomManager != null: a save load gives every lot with saved data an empty manager (Lot ObjectGroupsPostLoad)
             // and only the world-builder first visit prunes them, so after a save every born lot read "tomb room" (rerun8 game 2).
@@ -406,7 +400,7 @@ namespace Ts3Fixes
                 foreach (Sims3.Gameplay.Abstracts.Door d in lot.GetObjects<Sims3.Gameplay.Abstracts.Door>()) if (d != null && d.IsNPCDoor) { npcDoor = true; break; }
                 aptSlots = CloudedCore.AptSlots(true, true, npcDoor, lot.GetObjects<Sims3.Gameplay.Interfaces.IElevatorObject>().Length != 0);
             }
-            f.TombOrShell = CldB(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0 || aptSlots);
+            f.TombOrShell = CloudedCensusCore.TombOrShell(lot.GetObjects<Sims3.Gameplay.Objects.TombRoomMarker>().Length != 0, aptSlots);
             f.ApartmentUnit = CldB(aptSlots);
             // §48 B2: the mark with the de-sim stub on lifts the shared shell pins of an apartment lot (the lot then clouds whole)
             bool aptUnit = sCldLiftWb >= 0 && f.ApartmentUnit == CloudedCore.kYes && UdOn();
@@ -416,7 +410,7 @@ namespace Ts3Fixes
                 if (g == null || g is Sim) continue;
                 n++;
                 if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;   // docs/370 §44: a unit's hull / gangway (mark only)
-                if (f.PinnedObject != null && !sCldAllPins) continue;
+                if (!CloudedCensusCore.ScanOn(f, sCldAllPins)) continue;
                 string key;
                 // the mark (cloudedborn) decides by hooks (docs/370 §41); live scan, census and Atlas keep the class lists
                 string pin = sCldLiftWb >= 0 ? CldHookPin(g, aptUnit, out key) : CldPinOf(g, out key);
@@ -430,13 +424,7 @@ namespace Ts3Fixes
                 if (pin == null && sCldLiftWb >= 0) { pin = CbSpecialHold(g, f); if (pin != null) key = pin; }   // docs/370 sec. 70
                 // docs/370 §71.4: a lifted urn still pins unless its dead Sim can be parked and served while born
                 if (pin == null && sCldLiftWb >= 0 && CloudedCore.UrnLift && g is IUrnstone) pin = key = BuMarkHold(g);
-                if (pin == null) continue;
-                if (f.PinnedObject == null) f.PinnedObject = pin;
-                if (sCldAllPins)
-                {
-                    if (f.Pins == null) f.Pins = new List<string>();
-                    if (f.Pins.IndexOf(key) < 0) f.Pins.Add(key);
-                }
+                CloudedCensusCore.NotePin(f, pin, key, sCldAllPins);
             }
             f.Objects = n;
             f.ObjectsScanned = CloudedCore.kYes;
