@@ -6018,3 +6018,32 @@ part of this branch's doc) and extended, same switch, same line schema, same bou
 - **Queues (r2g).** The 4 r2 queues copied to `*-clouded-1207r2g.json`: ts3fixes pins moved to r2g; jobs on `-sliced` require the
   `kCloudedBornIdentity` settings read-back, jobs that require a `recloud in` line also require both `fp ... at=recloud-out / at=recloud-in`
   lines (regexCases added); `cloudedborn: .* threw` was already forbidden. M0 pagein-cost stays on `-pc` (identity off, preflight guard).
+## 152. r1f spawngate-repro-sv-1207 FAIL: the 2 grown lines are live churn (a dancing Sim's jig, a full JunkPile's twinkle) (2026-12-08, built, not run)
+
+Job `spawngate-repro-sv-1207` (queue `clouded-spawngate-repro-rerun6-1207-clouded-1207r1f`, set r1f) FAILed on `roundtrip listed 46 equal 46
+differs 2`. Both are the §83 duplicate guard (`grew +1`, new id since the page-out) on the two re-clouded lots, not the born page-ins: all 46
+born lots logged `fp lot= at=pagein` and no `basis=identity` line (identity sets equal) [verified, log]. The two rows (re-cloud diff rows,
+`via=recloud`):
+- `0x6C11001C113080A0` (spawn-block venue, paged in by `venue queue VisitCommunityLot`, 2 `StereoExpensive` playing): `kind=extra
+  class=Sims3.Gameplay.Core.SocialJigOnePerson id=F87500F619DCCE50`, pose `@1490.26,85.86,1191.38`, made between the page-in and `RcFinish`
+  (61 passes of sim time). EA makes a `SocialJigOnePerson` per running interaction (Stereo dance `BaseRun`: `mReservedJig` + `mDancingJig`;
+  Phone, SkeeBall, GnubbField, MusicalInstrument, ...) and destroys it when the interaction ends [verified, decompiled 1.67]. Which Sim and
+  interaction held it is not in the log [inferred: a visitor dancing to the playing stereo].
+- `0x6C11001C94514660` (junkyard, spawn-seed lot): `kind=extra class=<no_script> key=fx:0F5AC523 owner=F87500F619DCB6E0/JunkPileSmall`
+  (FNV-1 of `ep2JunkPileTwinkleSmall`, §141). §142's fx-diag answered for the large pile only (the only owner whose field was set at the
+  page-out): `out` h:DCB810 (live, parent 0, `empty=1`), `pre` h:DCE390 (`PersistPostLoad` made a new effect before `OnStartup`), `finish`
+  null `empty=1` = `UpdateVisualState`'s `DestroyVisualFX` on an empty pile, EA's own result; that is the `nulled=1 [JunkPile.mFullVFX x1]`
+  [verified, log + code]. The small pile had no field set at the page-out, so the diag has no line for it; `state=differs` lists only
+  `GameObject.mFlags x4` (no `mScrapAmount` change). So the twinkle on the small pile is either its own `UpdateVisualState` effect on a full
+  pile (EA-loaded startup effect not in the page-out vector, §117) or an orphan [not settled by this log].
+
+**Fix (exact, check only; no game behaviour changes).** `RecloudCore.LiveMadeJoined` + `CloudedRecloud.RcLiveMaker`: a census line new since
+the page-out leaves the compared list only when its live maker is proven now: (1) a `SocialJig` whose `SimA`/`SimB` is a live Sim, or that a
+field of a live Sim's `CurrentInteraction` holds; (2) a JunkPile effect line whose owner's `mFullVFX` is that effect, live, slotted to the
+owner with that instance, the pile not empty, and the line once on the lot. Anything else still grows and FAILs. One line per checked line:
+`recloud live-made lot=0x.. line=.. maker=interaction sim=.. interaction=.. field=..|participant ..|JunkPile.mFullVFX|unproven ...` (the
+unproven JunkPile line carries `empty= field= live= slotted= copies=`, the missing diag for the small pile). `recloud in` adds `live-made=N`.
+Selftest `RecloudTest` "live made" x3.
+
+**Rerun read.** Both lots: `recloud live-made ... maker=` and no `grew`; roundtrip `differs 0`. An `unproven` line names the real case (orphan
+twinkle: `field=null` or another handle -> the §142 exact fix, re-bind or dispose).

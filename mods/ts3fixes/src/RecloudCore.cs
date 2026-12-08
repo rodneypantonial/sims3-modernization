@@ -219,6 +219,22 @@ namespace Ts3Fixes
             }
             return r;
         }
+        // docs/370 §152: a line new since the page-out leaves the compared "now" list only when the live check names its live
+        // maker (a Sim's running interaction holds a social jig; a full JunkPile's mFullVFX is that slotted twinkle). The check
+        // returns null for "not proven" and the line still differs. Returns "line=reason" per accepted line
+        public static List<string> LiveMadeJoined(List<string> was, List<string> now, Converter<string, string> liveMaker, out List<string> nowN)
+        {
+            nowN = new List<string>(now);
+            List<string> r = new List<string>();
+            foreach (string s in Missing(now, was))
+            {
+                string why = liveMaker(s);
+                if (why == null) continue;
+                nowN.Remove(s);
+                r.Add(s + "=" + why);
+            }
+            return r;
+        }
         // docs/370 §121: FNV-1 (32-bit, case as given) of an effect name = the effect object's product instance (EffectLine key)
         public static uint Fnv1(string s)
         {

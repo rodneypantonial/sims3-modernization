@@ -1437,6 +1437,8 @@ namespace Ts3Fixes
             List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null), was, now;
             List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
+            List<string> nowLive = now; ulong liveLot = k.Id;
+            List<string> liveMade = RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RcLiveMaker(liveLot, s, nowLive); }, out now);   // §152
             bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(was, now);   // a failed replay step fails the census too
             // §83 duplicate guard: an id on the lot now that was neither on it at the page-out nor a kept item = created by the page-in
             List<ulong> keptIds = new List<ulong>();
@@ -1467,6 +1469,7 @@ namespace Ts3Fixes
             if (!complete) l += " walk-incomplete";
             if (restated.Count > 0) l += " restated-fx=" + string.Join(",", restated.ToArray());
             if (offList > 0) l += " fx-offlist=" + offList;   // §121.3: 0 after RcFxOnList; an off-list effect is never counted present
+            if (liveMade.Count > 0) l += " live-made=" + liveMade.Count;
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
@@ -1494,6 +1497,66 @@ namespace Ts3Fixes
         }
 
         // the class of an effect line's owner now (an FX census line), else null
+        // docs/370 §152: the live maker of a census line new since the page-out, or null (not proven: the line still differs).
+        // (1) a SocialJig a live Sim uses: registered participant (SimA/SimB) or a field of its running interaction (Stereo dance:
+        // mReservedJig / mDancingJig); (2) a JunkPile twinkle the pile's own mFullVFX holds, slotted to it, pile not empty, once on
+        // the lot (EA's UpdateVisualState state). One diag line per checked line; reads only, changes nothing
+        static FieldInfo sRcJigA, sRcJigB, sRcJunkFx;
+        static string RcLiveMaker(ulong lotId, string line, List<string> now)
+        {
+            string head = "recloud live-made lot=0x" + lotId.ToString("X16") + " line=" + line + " ";
+            try
+            {
+                if (line.StartsWith("FX") && line.Length >= 27 && line[18] == '.')
+                {
+                    ulong owner = Convert.ToUInt64(line.Substring(2, 16), 16);
+                    uint inst = Convert.ToUInt32(line.Substring(19, 8), 16);
+                    IScriptProxy p = Simulator.GetProxy(new ObjectGuid(owner));
+                    Sims3.Gameplay.Objects.Environment.JunkPile jp = p == null ? null : p.Target as Sims3.Gameplay.Objects.Environment.JunkPile;
+                    if (jp == null) return null;
+                    if (sRcJunkFx == null) sRcJunkFx = typeof(Sims3.Gameplay.Objects.Environment.JunkPile).GetField("mFullVFX", BindingFlags.Instance | BindingFlags.NonPublic);
+                    ScriptCore.VisualEffect ve = sRcJunkFx == null ? null : sRcJunkFx.GetValue(jp) as ScriptCore.VisualEffect;
+                    ObjectGuid h = ve == null ? ObjectGuid.InvalidObjectGuid : ve.ObjectId;
+                    bool live = h.IsValid && Sims3.SimIFace.Objects.IsValid(h);
+                    bool slotted = live && Slots.GetParentId(h).Value == owner && World.ObjectGetProductKey(h).InstanceId == inst;
+                    int copies = now.FindAll(delegate (string s) { return s == line; }).Count;
+                    bool ok = !jp.IsEmpty && slotted && copies == 1;
+                    DiagLine(head + (ok ? "maker=JunkPile.mFullVFX" : "unproven") + " owner=" + jp.GetType().Name + " empty=" + (jp.IsEmpty ? 1 : 0)
+                        + " field=" + (ve == null ? "null" : "h:" + h.Value.ToString("X16")) + " live=" + (live ? 1 : 0) + " slotted=" + (slotted ? 1 : 0) + " copies=" + copies);
+                    return ok ? "JunkPile.mFullVFX" : null;
+                }
+                int c = line.IndexOf(':');
+                ulong id;
+                if (c != 16 || !ulong.TryParse(line.Substring(0, 16), System.Globalization.NumberStyles.HexNumber, null, out id)) return null;
+                IScriptProxy jpx = Simulator.GetProxy(new ObjectGuid(id));
+                SocialJig jig = jpx == null ? null : jpx.Target as SocialJig;
+                if (jig == null || jig.HasBeenDestroyed) return null;
+                if (sRcJigA == null) { sRcJigA = typeof(SocialJig).GetField("SimA", BindingFlags.Instance | BindingFlags.NonPublic); sRcJigB = typeof(SocialJig).GetField("SimB", BindingFlags.Instance | BindingFlags.NonPublic); }
+                foreach (FieldInfo f in new FieldInfo[] { sRcJigA, sRcJigB })
+                {
+                    Sim ps = f == null ? null : f.GetValue(jig) as Sim;
+                    if (ps != null && !ps.HasBeenDestroyed) { DiagLine(head + "maker=participant sim=" + ps.FullName + " field=" + f.Name); return "participant " + f.Name; }
+                }
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    InteractionInstance ii = s == null || s.HasBeenDestroyed ? null : s.CurrentInteraction;
+                    if (ii == null) continue;
+                    for (Type t = ii.GetType(); t != null && t != typeof(object); t = t.BaseType)
+                        foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                        {
+                            if (f.FieldType.IsValueType) continue;
+                            object v; try { v = f.GetValue(ii); } catch (Exception) { continue; }
+                            if (!ReferenceEquals(v, jig)) continue;
+                            DiagLine(head + "maker=interaction sim=" + s.FullName + " interaction=" + ii.GetType().Name + " field=" + f.Name);
+                            return "interaction " + ii.GetType().Name + "." + f.Name;
+                        }
+                }
+                DiagLine(head + "unproven jig=" + jig.GetType().Name + " no live Sim holds it");
+                return null;
+            }
+            catch (Exception x) { DiagLine(head + "threw " + x.GetType().Name); return null; }
+        }
+
         static string RcOwnerClass(string line)
         {
             ulong o;
