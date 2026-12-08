@@ -1467,7 +1467,6 @@
         "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1542,7 +1541,8 @@
         "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
         "cloudedborn: spawner \\S+ (threw|FAIL)": 0,
         "cloudedborn: (ce-catchup|wildflower|meteor draw) .*threw": 0,
-        "cloudedborn: spawngate cleared [0-9]+ oneshot [0-9]+ native-drop=(-?[0-9]+) lot=0x[0-9A-F]{16} .* sum=(?!\\1$)": 0
+        "cloudedborn: spawngate cleared [0-9]+ oneshot [0-9]+ native-drop=(-?[0-9]+) lot=0x[0-9A-F]{16} .* sum=(?!\\1$)": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -1580,7 +1580,6 @@
         "^ts3native 0.36.320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1672,7 +1671,8 @@
         "cloudedborn: (weather stone|penthouse check) threw": 0,
         "cloudedborn: time portal replay missing": 0,
         "cloudedborn: travel arrival threw": 0,
-        "cloudedborn: spawngate cleared [0-9]+ oneshot [0-9]+ native-drop=(-?[0-9]+) lot=0x[0-9A-F]{16} .* sum=(?!\\1$)": 0
+        "cloudedborn: spawngate cleared [0-9]+ oneshot [0-9]+ native-drop=(-?[0-9]+) lot=0x[0-9A-F]{16} .* sum=(?!\\1$)": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

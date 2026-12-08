@@ -812,7 +812,6 @@
         "^ts3native 0[.]36[.]320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -891,7 +890,8 @@
         "far surface: error": 0,
         "farsimt4: .*must be 0": 0,
         "clouded-tpgate: backstop sim=": 0,
-        "clouded-tpgate: ceiling sim=": 0
+        "clouded-tpgate: ceiling sim=": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "rerunOf": "bp-tpgate-refuse"
     },
@@ -929,7 +929,6 @@
         "^ts3native 0[.]36[.]320-cc1208b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1009,7 +1008,8 @@
         "far surface: error": 0,
         "farsimt4: .*must be 0": 0,
         "clouded-tpgate: backstop sim=": 0,
-        "clouded-tpgate: ceiling sim=": 0
+        "clouded-tpgate: ceiling sim=": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "rerunOf": "bp-tpgate-far"
     }

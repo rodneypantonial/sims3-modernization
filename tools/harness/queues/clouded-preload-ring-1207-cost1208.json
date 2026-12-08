@@ -826,7 +826,6 @@
         "recloud in lot=0x[0-9A-F]{16} census=equal": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -907,7 +906,8 @@
         "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0,
         "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0,
         "clouded-preload: scan threw": 0,
-        "clouded-preload: cancel lot=": 0
+        "clouded-preload: cancel lot=": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

@@ -776,7 +776,6 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -859,7 +858,8 @@
         "cloudedmodplaced: .*threw": 0,
         "cloudedmodplaced: done .* throws=[1-9]": 0,
         "cloudedmodplaced: .* cut=[1-9]": 0,
-        "cloudedmodplaced: check \\w+ FAIL": 0
+        "cloudedmodplaced: check \\w+ FAIL": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

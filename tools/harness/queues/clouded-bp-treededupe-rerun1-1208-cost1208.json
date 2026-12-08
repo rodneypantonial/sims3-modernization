@@ -1134,7 +1134,6 @@
         "^treedrop: merge #\\d+ lot=0xF5900033449658C0 kept=0x285900372A34A9B0 removed=0x285900372A34AA10 key=": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1237,7 +1236,8 @@
         "^SKIP treedrop: ": 0,
         "^ts3fixes: cloudedborn: treewatch .* state threw": 0,
         "^treedrop: merge #\\d+ lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} removed=0x(2859003729D21E70|285900372A34A9B0) ": 0,
-        "^treecount: reload lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} count=-?\\d+ save=\\d+ differs$": 0
+        "^treecount: reload lot=0x[0-9A-F]{16} kept=0x[0-9A-F]{16} count=-?\\d+ save=\\d+ differs$": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

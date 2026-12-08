@@ -157,7 +157,6 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -239,7 +238,8 @@
         "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0,
         "sliced-pagein: activated .* path=hard-cap": 0,
         "cloudedborn: step threw": 0,
-        "sliced-pagein: hh-ceiling": 0
+        "sliced-pagein: hh-ceiling": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -275,7 +275,6 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -358,7 +357,8 @@
         "^ts3fixes: recloud: FAIL slice": 0,
         "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0,
         "sliced-pagein: activated .* path=hard-cap": 0,
-        "cloudedborn: step threw": 0
+        "cloudedborn: step threw": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -394,7 +394,6 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -481,7 +480,8 @@
         "cloudedborn: step threw": 0,
         "sliced-pagein: hh-ceiling": 0,
         "^ts3fixes: sliced-pagein: pausewant REFUSED": 0,
-        "^ts3fixes: sliced-pagein: hidden lot=0x[0-9A-F]{16} state=3 parked=1 objects=[0-9]+ still-hidden=[0-9]+ paused=0$": 0
+        "^ts3fixes: sliced-pagein: hidden lot=0x[0-9A-F]{16} state=3 parked=1 objects=[0-9]+ still-hidden=[0-9]+ paused=0$": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
