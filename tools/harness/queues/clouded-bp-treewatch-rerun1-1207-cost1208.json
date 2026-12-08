@@ -3,7 +3,7 @@
   "note": "clouded-cost-1208 rerun of clouded-bp-treewatch-rerun1-1207 (its results are hollow: kCloudedStableIds / kCloudedMapTags / kCloudedRhAway / venue route / rhq length were read before the tuning loader and never installed, docs/124 §17.9; vanilla and no-mods arms left out). Rerun 1 of clouded-bp-treewatch-1207 (docs/370 s118): B repinned to ts3fixes.package.bp-tree-watch-1207c (47 kClouded* on; 1207b had 0: settings-on FAIL, 0 marks); A keeps 1207b (clouding off on both sides) with the 58C0 check narrowed to one runtime 0xF87500F6 id (s104 R1 effect, inferred); new arm C ourMods false (no ts3native, no ts3fixes) proves whether the trees survive the save/reload without our mods. Rerun 3 of clouded-bp-treedrop-ab-1207 (docs/370 s118): the two Bridgeport tree ids 0x2859003729D21E80 (TreePlumbPurple, lot 0xF59000345CBEA780) and 0x285900372A34AA10 (TreeBamboo, lot 0xF5900033449658C0) are present natively right after a save reload and gone later. ts3fixes.package.bp-tree-watch-1207 logs EVERY GameObject.Destroy of the two ids (not only on the marked lot, no mark needed so arm A logs too) as 'cloudedborn: treewatch destroy id= class= pos= inworld= destroyed= parent= floorlot= lotcurrent= by <callers>', and the same state once at the save ('treewatch save') and at the end of EA's world-start initializers ('treewatch world-start', CleanupObjectsNotOnLot included; a missing object reads object=none). Read: a destroy line whose callers name LotManager.CleanupObjectsNotOnLot with floorlot != lotcurrent = EA's cleanup (floor on another lot); callers naming ErrorTrap = NRaas out-of-world delete; no destroy line and object=none at the next phase = native drop (0xD70B80 -> 0x939420 path or the load itself). Same steps, checks and switches as clouded-bp-treedrop-ab-rerun2-1207 arms A (Born=0) and B (clouding on), repinned to the new fixes package, native unchanged (ts3native.asi.bp-tree-native-ids-1207). Correctness only, no timing, no GIF. Needs no quiet machine.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1627,9 +1627,9 @@
     {
       "id": "bp-treedrop-b-clouded",
       "note": "[clouded-bp-treewatch-1207] [rerun2 expectation, info only, not a check] at the save round trip the lines cloudedborn: roundtrip-native lot=0xF59000345CBEA780 missing|extra|noproxy|scriptgone must appear (the roundtrip-diff fails the job as before; these lines say which case). [clouded-bp-treedrop-ab-1207] B arm: as clouded-bp-rerun4-1206 (clouding on, nocam repro) + [Clouded] TreeDropDiag=1. Compare rule per lot 0xF59000345CBEA780 / 0xF5900033449658C0: the writer's id set at the save equals the id set after the reload (treedrop: compare ... missing=0). Correctness only, no timing.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

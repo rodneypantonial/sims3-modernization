@@ -1064,9 +1064,9 @@
     {
       "id": "cost-principle-sv-1208",
       "note": "PRINCIPLE SMOKE of the joined set clouded-cost-1208 (Rodney 12-08 \"test in principle\"): SV Central Park born page-in + 3 re-cloud page-ins with every cost lane on; each lane line once, census equal, no unexplained>0. N2: the 10x hit line is not required (decision 12-08), misses=0 is. | was: PRINCIPLE SMOKE (docs/389 N2, docs/51 §720; Bin state apex, ~25 min): SV Central Park born page-in + 3 re-cloud page-ins (repro clouded-pagein-cost-sv) with [Clouded] LotJournal=1. Pass: the native journal on, the per-window cost line with misses=0, the world hit line (>= 10x fewer data-object world queries than noting frames), census equal on every page-in and the round trip, 0 script errors, no lot-journal miss. Correctness otherwise as pagein-cost-sv-1207 (r2k). Household untouched: the journal only decides when a read-only world query runs.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-pc",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-pc",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1192,14 +1192,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     },
     {
       "id": "cost-principle-saveload-sv-1208",
       "note": "PRINCIPLE SMOKE, save-load part (S4 groups + save-load born cloud on the joined set): the s2 sv-saveload job on clouded-cost-1208; requires the saveload cost line | was: [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-s2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1278,8 +1278,8 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     }
   ],
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
 }

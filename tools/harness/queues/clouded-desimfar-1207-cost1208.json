@@ -729,9 +729,9 @@
     {
       "id": "bp-clouded-desimfar",
       "note": "[clouded-cost-1208 copy of clouded-desimfar-1207-clouded-1207r1f] far hand-off on a re-cloud of a Bridgeport NPC home [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-desimfar",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-desimfar",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -755,7 +755,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
       "logRequire": {
         "^ts3native 0[.]36[.]322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,

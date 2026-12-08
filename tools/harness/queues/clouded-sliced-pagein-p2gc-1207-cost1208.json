@@ -319,9 +319,9 @@
     {
       "id": "p2gc-hhvisit-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §14.2: P1 household visit with P2 native slicing + GC hook: native done rc=0 in 2+ slices, Model hidden and restored, activation path=sliced, household lot never clouded.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -446,14 +446,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     },
     {
       "id": "p2gc-gcstress-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §14.2 GC stress: same visit with [Clouded] SlicedGcStress=1 (full GC after each served create and once per slice on the fiber): the hook pushes the dormant fiber and, from the fiber, the main stack; no fault, script errors 0, census equal.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -580,14 +580,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     },
     {
       "id": "p2gc-paused-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §13.2 paused page-in with P2 native slicing + GC hook: loads in a player pause, parked hidden, revealed at unpause.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -717,14 +717,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     },
     {
       "id": "p2gc-recloud-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] docs/384 §14.2 re-cloud slicing: clouded-pagein-cost-sv (born fill of Central Park + 3 re-cloud / recloud-in cycles); recloud-in now goes through the P1 queue, so each re-cloud page-in is a sliced native load (3 done lines for the lot, rc 0 or -21: Central Park is refused at mark, no born page-in; docs/384 §15), census equal each time, round trip differs 0. r2h (docs/370 §121.3): Central Park owner effects moved onto the lot list (fx-onlist moved=15, cycle 1), census equal on 3 cycles with no off-list rule, fx-offlist absent.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -853,14 +853,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     },
     {
       "id": "p2gc-bp10-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k] BP 10 min regression (Baseline-BP-Spring, natural play, not a born game): the P2 GC build with SlicedPageIn=1 and the P1 consumer on loads and plays; no fault, scriptErrorsMax 0. No clouded lot here, so no sliced page-in is expected (switch read-back only).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-BP-Spring",

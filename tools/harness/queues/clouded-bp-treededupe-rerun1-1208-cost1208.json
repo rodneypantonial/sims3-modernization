@@ -3,7 +3,7 @@
   "note": "clouded-cost-1208 copy of clouded-bp-treededupe-rerun1-1208 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). rerun1 of bp-treededupe-b-clouded (r1f: step 15 recloud-in answered started 0: the apartment-door page-in flushed the sliced drop and both it and recloud-in fell in the 1 s flush settle window and were dropped). Fix bugfix/bp-recloud-start-1208: such page-in asks are deferred and retried after the window (cloudedborn: pagein-after-flush ... deferred), recloud-in answers deferred N, repro accepts started>=1 or deferred>=1. Only the B arm. r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped, 0xF5900033BA9E8B40 apartment-flag accepted). docs/370 §120: EA's save-time SpeedTree merge (0x95EC10 from the lot imposter build) removes a same-model tree twin per lot at every save; arm A proves the merge records by id (clouding off), arm B proves the census leaves exactly those trees out (roundtrip equal, 2 left-out via=treededupe). Correctness only, no timing, no GIF. Builds ts3native.asi.bp-tree-dedupe-1207 + ts3fixes.package.bp-tree-dedupe-1207 (47 kClouded* on). Repinned to ts3native.asi.bp-tree-merge-keep-1207: TreeCountLog (docs/370 §120 verdict, I-703-1) requires the kept trees' instance count after the reload to equal the count at the save (arm A), forbids any differs line.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
   "regexCases": {
     "^ts3native 0.36.322-cc1208k ": {
       "match": [
@@ -1111,9 +1111,9 @@
     {
       "id": "bp-treededupe-b-clouded",
       "note": "[venue-wbd-extra §146: lots paged in during world load wait for StartupComplete; expect differs 0 (12 false differs gone) and a prestart-held line] [clouded-cost-1208 copy of clouded-bp-treededupe-rerun1-1208] [clouded-bp-treededupe-1207] B arm: as clouded-bp-treewatch-rerun1-1207 arm B (clouding on, the full Bridgeport round trip) + TreeDropDiag v3. Pass = roundtrip listed N equal N differs 0, and the two trees EA merged at the save are left out by id only (cloudedborn: left-out via=treededupe id= twin=, twin alive after the reload). Correctness only, no timing, no GIF.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

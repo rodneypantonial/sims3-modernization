@@ -140,9 +140,9 @@
     {
       "id": "sliced-hhvisit-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §10.2/10.3: household visit to the biggest clouded venue; queued at the insert, frozen through its check, one activation, no ceiling.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -254,14 +254,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     },
     {
       "id": "sliced-edgecap-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §5 cap: checks frozen, the household Sim waits 5 s at the run, the ceiling activates the lot and the Sim goes on (never stranded).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -374,14 +374,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     },
     {
       "id": "sliced-paused-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-sliced-pagein-1207-clouded-1207r2k] docs/384 §13.2: a page-in requested in a player pause loads and stays hidden (parked) until unpause; revealed in the first unpaused frame.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -498,7 +498,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m"
     }
   ]
 }

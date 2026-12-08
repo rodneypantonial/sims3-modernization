@@ -760,9 +760,9 @@
     {
       "id": "modplaced-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-modplaced-1207-clouded-1207r1f] [clouded-modplaced-1207] docs/376 §11.12 GC-11 correctness on Sunset Valley with the NRaas full set: every page-in hands its objects to the mod placed-in-lot subscribers (spread over ticks, household rule at once); NOT RUN",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208m",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208m",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208m",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -874,7 +874,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208m",
       "modSet": "game-copy/mod-sets/lc7-nraas-full-1123"
     }
   ]
