@@ -8910,3 +8910,11 @@ Same columns as §3. dumpbin disassembly of `game-copy/bin/TS3W.exe` (Steam 1.67
 | I-733-1 | 370 §157 | The two NPC-home objects on Subalpine Square are those homes' vehicles, parked by visiting residents | homes marked `pins=resident vehicle`; worth surplus 4500 = the 2 extra objects; ids moved lot-to-lot (`churn moved=1`) | HS rerun2 on fix2 | `cloudedborn: pagein ... objects=161 vanilla=161 census=equal` on Subalpine | still 163/161 (owner lot not another lot) | **inferred** |
 | V-733-2 | 370 §157 | `GameObject.mOwnerLot` is set once at the object's first non-world lot and persisted | decompiled `GameObject.UpdateOwnerLot` / `SetOwnerLot`, class `[Persistable]`, field not `Persistable(false)` | - | - | - | **verified** (decompiled) |
 | I-733-3 | 370 §157 | A data object on a replayed lot that was not in the world at its page-in start was made by our page-ins (vanilla has none after StartupComplete) | §93 / §41.9 sweeps; EA's StartupComplete destroys every one | HS / BP rerun on fix2 | no data object in the reload's StartupComplete (round trip diff none) | a vanilla-made data object killed (a world-builder diff on a lot we never paged) | **inferred** |
+
+## Object time mutations, re-cloud alarm carry (2026-12-09, clouded-mutations-objtime)
+
+| ID | Doc | Claim | Evidence | Test | Confirms | Refutes | Status |
+|---|---|---|---|---|---|---|---|
+| I-OBJT-1 | clouded-mutations-objtime §2 | The enclosing method of an `AddAlarm*` call tells passive alarms (OnCreation / OnStartup) from Sim-driven ones (census split 537 / 66) | tools/clouded-mutation-census.ts reads the direct method only | a callee such as `PreparedFood.AddSpoilageAlarm` counts as interaction; read the callers per class | open |
+| I-OBJT-2 | clouded-mutations-objtime F3 | The 60 persisted Global-manager alarms of lot objects are cosmetic (fades, VFX) | callbacks named in the census | read each callback | open |
+| I-OBJT-3 | clouded-mutations-objtime §4 | A re-cloud page-in keeps object ids, so the carry finds the owners by id | the identity diff (docs/370 §145.7) compares ids | `clouded-alarmcarry: in ... owner-gone=0` in clouded-alarmcarry-sv | open |

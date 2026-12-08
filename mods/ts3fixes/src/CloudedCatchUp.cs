@@ -218,6 +218,7 @@ namespace Ts3Fixes
                 DiagLine(r);
                 return r;
             }
+            if (op == "catchupcarry") { DiagLine(sAcLast); return sAcLast; }   // docs/clouded-mutations-objtime.md §4
             return "clouded-catchup: unknown op " + op;
         }
 
