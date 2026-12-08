@@ -5,8 +5,8 @@ Objects counted on paging lots only. Rules read from our sources at generation t
 
 | world | lots | paging | kinds paging | objects paging | covered % (objects) | covered % (kinds) | NOT COVERED kinds | at-risk kinds |
 |---|---|---|---|---|---|---|---|---|
-| AppaloosaPlains.world | 69 | 63 | 769 | 14863 | 99.9 | 99.9 | 1 | 136 |
-| Bridgeport.world | 82 | 78 | 701 | 16730 | 99.9 | 99.6 | 3 | 93 |
+| AppaloosaPlains.world | 69 | 63 | 769 | 14863 | 100.0 | 100.0 | 0 | 136 |
+| Bridgeport.world | 82 | 78 | 701 | 16730 | 100.0 | 100.0 | 0 | 93 |
 | China.world | 54 | 54 | 550 | 14086 | 100.0 | 100.0 | 0 | 81 |
 | Egypt.world | 51 | 49 | 553 | 16864 | 100.0 | 100.0 | 0 | 98 |
 | France.world | 60 | 60 | 706 | 20055 | 100.0 | 100.0 | 0 | 97 |
@@ -20,28 +20,31 @@ Objects counted on paging lots only. Rules read from our sources at generation t
 | Sunset Valley.world | 92 | 91 | 617 | 16132 | 100.0 | 100.0 | 0 | 101 |
 | SWE7UniversityTest.world | 19 | 17 | 189 | 2398 | 100.0 | 100.0 | 0 | 28 |
 | Twinbrook.world | 83 | 83 | 745 | 18121 | 100.0 | 100.0 | 0 | 115 |
-| Rivervue.sims3 (save) | 95 | 54 | 2126 | 60096 | 99.9 | 99.9 | 2 | 245 |
-| **all** | | | 10402 | 278432 | 100.0 | 99.9 | 6 | |
+| Rivervue.sims3 (save) | 95 | 54 | 2126 | 60096 | 100.0 | 100.0 | 0 | 245 |
+| **all** | | | 10402 | 278432 | 100.0 | 100.0 | 0 | |
 
-Objects on paging lots by status: remade 214120, WBD replay 25006, restored fx 24178, replayed 11796, spawner rule 1846, kept 1383, NOT COVERED 58, excluded 45
+Objects on paging lots by status: remade 214120, WBD replay 25006, restored fx 24178, replayed 11796, spawner rule 1846, kept 1383, missing-content 58, excluded 45
 
 The csv lists the 1385 kinds with a rule, an effect, a runtime part or a risk; the other 1687 kinds are plain world-file objects (remade by the native create path, OnStartup only).
 
 ## NOT COVERED (paging lots)
 
-- 1 kinds, 30 objects: class not in the decompiled tree (nor --decomp-extra): unknown hooks
-- 5 kinds, 28 objects: product in no read package (store item not owned, or CC not read): absent = the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike; present = class read only live
 
-Top kinds (of 6; all in the csv, status NOT COVERED):
+Top kinds (of 0; all in the csv, status NOT COVERED):
 
 | kind | where | paging lots | objects | worlds |
 |---|---|---|---|---|
-| Sims3.Gameplay.Objects.CookingObjects.SnackBagOfChips | script-only | 16 | 30 | Rivervue.sims3 (save) |
-| ?product 98a17f | file | 2 | 9 | Bridgeport |
-| ?product 98ab10 | file | 2 | 9 | AppaloosaPlains |
-| ?product 0 | file | 2 | 8 | Rivervue.sims3 (save) |
-| ?product 98a11f | file | 1 | 1 | Bridgeport |
-| ?product 98a349 | file | 1 | 1 | Bridgeport |
+
+## Missing content (paging lots; not NOT COVERED: the game reads nothing for them; live sample items)
+
+| kind | where | paging lots | objects | worlds | how |
+|---|---|---|---|---|---|
+| Sims3.Gameplay.Objects.CookingObjects.SnackBagOfChips | script-only | 16 | 30 | Rivervue.sims3 (save) 30 | script class in no read assembly (install decompile, --decomp-extra): an OBJK / script record names a class the game cannot load; the object has no script half at world load and page-in alike |
+| ?product 98a17f | file | 2 | 9 | Bridgeport 9 | product in no package the game reads (install, Mods/Packages incl. store merges, world CC dir): the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike |
+| ?product 98ab10 | file | 2 | 9 | AppaloosaPlains 9 | product in no package the game reads (install, Mods/Packages incl. store merges, world CC dir): the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike |
+| ?product 0 | file | 2 | 8 | Rivervue.sims3 (save) 8 | product in no package the game reads (install, Mods/Packages incl. store merges, world CC dir): the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike |
+| ?product 98a11f | file | 1 | 1 | Bridgeport 1 | product in no package the game reads (install, Mods/Packages incl. store merges, world CC dir): the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike |
+| ?product 98a349 | file | 1 | 1 | Bridgeport 1 | product in no package the game reads (install, Mods/Packages incl. store merges, world CC dir): the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike |
 
 ## At risk (covered by a rule not proven live, or a hook no rule reads)
 
@@ -293,12 +296,12 @@ Smallest set of (world, lot) holding every runtime item once (greedy set cover, 
 22. RP: page-in replays BuffetTable's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 23. census leaves its restated / startup effect out (§117) [mods/ts3fixes/src/RecloudCore.cs:199]
 24. owner remakes its effect at OnStartup (stop-then-create) [mods/ts3fixes/src/CloudedCore.cs:787]
-25. class not in the decompiled tree (nor --decomp-extra): unknown hooks [tools/clouded-world-scan.ts hooksOf "unknown"]
+25. script class in no read assembly (install decompile, --decomp-extra): an OBJK / script record names a class the game cannot load; the object has no script half at world load and page-in alike [tools/clouded-world-scan.ts hooksOf "unknown"]
 26. RP: page-in replays SlidingBookcase's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 27. RP: page-in replays SculptingStation's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 28. WF: world-start fixup not needed per object (ShellWithDoor) [mods/ts3fixes/src/CloudedCore.cs:118]
 29. census leaves its restated / startup effect out (§117) [mods/ts3fixes/src/RecloudCore.cs:173]
-30. product in no read package (store item not owned, or CC not read): absent = the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike; present = class read only live [docs/370 §107 (e), §151]
+30. product in no package the game reads (install, Mods/Packages incl. store merges, world CC dir): the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike [docs/370 §107 (e), §151]
 31. RP: page-in replays MooringPost's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 32. RP: page-in replays DigitalFishTank's world-start fixup [mods/ts3fixes/src/CloudedCore.cs:118]
 33. WF: world-start fixup not needed per object (SeasonalGnome) [mods/ts3fixes/src/CloudedCore.cs:118]

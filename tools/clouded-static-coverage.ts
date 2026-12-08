@@ -18,6 +18,8 @@
 //   spawner rule spawner kinds (H6): spawner replayed / kept, spawns cleared and blocked while clouded (spawn gate §106)
 //   restored fx  owner of a persisted VisualEffect field created only while the field is null: RcRestoreFx (§121) on re-cloud
 //   excluded     a census rule leaves its difference out on purpose (RecloudCore kStateFxOwners / kStartupFxOwners, §117)
+//   missing-content  the product or script class is in nothing the game reads (absent store item, empty key, class gone from the assembly):
+//                the game drops / cannot script it at world load and page-in alike; listed apart and kept as live cover items
 //   NOT COVERED  no rule reaches it (class or product unknown offline, foreign-assembly class decided only live)
 // Script-less OBJK products (no scriptClass key) count as native objects, remade like a native-only entry (§151).
 import assert from 'node:assert/strict';
@@ -114,9 +116,9 @@ export function classify(h: Hierarchy, r: Rules, cls: string | null, lot: { held
   const v = (status: string, how: string, cite: string, runtime: string[] = [], risk = '', fx = ''): Verdict => ({ status, how, fx, runtime, risk, cite });
   if (cls === null) return v('remade', 'native-only entry (no product key): native create path, census compares native-only keys', 'docs/370 §104', [], 'census reds seen on native-only entries (§22, §144)');
   if (cls === NOSCRIPT) return v('remade', 'script-less OBJK (no scriptClass): a native object with no script proxy; the lot stream reader 0xC70320 (page-in = lot vtable +0x24) creates it like any record, census counts it by key as a native-only entry', 'docs/370 §41.1 Gap D, §104 point 2 + R3, §151', [], 'census reds seen on native-only entries (§22, §144)');
-  if (cls.startsWith('?product')) return v('NOT COVERED', 'product in no read package (store item not owned, or CC not read): absent = the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike; present = class read only live', 'docs/370 §107 (e), §151', ['unresolved product']);
+  if (cls.startsWith('?product')) return v('missing-content', 'product in no package the game reads (install, Mods/Packages incl. store merges, world CC dir): the reader 0xC70320 flags it unresolved and its tail 0xC71206 destroys it at world load and page-in alike', 'docs/370 §107 (e), §151', ['unresolved product']);
   const ch = h.chain(cls), nm = (s: string) => ch.some(c => last(c.full) === s), ifs = new Set(ch.flatMap(c => c.ifaces));
-  if (!ch.length) return v('NOT COVERED', 'class not in the decompiled tree (nor --decomp-extra): unknown hooks', 'tools/clouded-world-scan.ts hooksOf "unknown"', ['unknown class']);
+  if (!ch.length) return v('missing-content', 'script class in no read assembly (install decompile, --decomp-extra): an OBJK / script record names a class the game cannot load; the object has no script half at world load and page-in alike', 'tools/clouded-world-scan.ts hooksOf "unknown"', ['unknown class']);
   const fx = fxOf(h, cls), fk = fxKind(fx), hooks = hooksOf(h, cls);
   const rt: string[] = [], risks: string[] = [];
   if (fk === 'guarded') rt.push('effects'); else if (fk === 'guarded-state') rt.push('state effects');
@@ -316,8 +318,8 @@ export function selfCheck() {
   assert.equal(st('Sims3.Gameplay.Objects.MoonDial'), 'excluded');
   assert.equal(st('Sims3.Gameplay.Objects.Mail'), 'remade');
   assert.ok(classify(h, r, 'Sims3.Gameplay.Objects.Mail', free).runtime.includes('EA load-script objects'));
-  assert.equal(st('Nowhere.Unknown'), 'NOT COVERED');
-  assert.equal(st('?product abc'), 'NOT COVERED'); assert.deepEqual(classify(h, r, '?product abc', free).runtime, ['unresolved product']);
+  assert.equal(st('Nowhere.Unknown'), 'missing-content');
+  assert.equal(st('?product abc'), 'missing-content'); assert.deepEqual(classify(h, r, '?product abc', free).runtime, ['unresolved product']);
   assert.equal(st(NOSCRIPT), 'remade'); assert.match(classify(h, r, NOSCRIPT, free).how, /no script proxy/);
   assert.deepEqual(classify(h, r, 'Nowhere.Unknown', free).runtime, ['unknown class']);
   assert.equal(st(null), 'remade');
@@ -491,6 +493,9 @@ function report(all: Agg[], rtLots: { world: string; lot: string; items: string[
   nc.forEach(x => { const r = ncBy.get(x.v.how) ?? { kinds: 0, objs: 0 }; r.kinds++; r.objs += x.objs; ncBy.set(x.v.how, r); });
   L.push('## NOT COVERED (paging lots)', '', ...[...ncBy].map(([k, r]) => `- ${r.kinds} kinds, ${r.objs} objects: ${k}`), '', `Top kinds (of ${nc.length}; all in the csv, status NOT COVERED):`, '', '| kind | where | paging lots | objects | worlds |', '|---|---|---|---|---|');
   for (const x of nc.slice(0, 40)) L.push(`| ${x.k} | ${x.where} | ${x.lots} | ${x.objs} | ${[...x.worlds.keys()].join(', ')} |`);
+  const mc = krows.filter(x => x.v.status === 'missing-content');
+  L.push('', '## Missing content (paging lots; not NOT COVERED: the game reads nothing for them; live sample items)', '', '| kind | where | paging lots | objects | worlds | how |', '|---|---|---|---|---|---|');
+  for (const x of mc) L.push(`| ${x.k} | ${x.where} | ${x.lots} | ${x.objs} | ${[...x.worlds].map(([w, n]) => `${w} ${n}`).join(', ')} | ${x.v.how} |`);
   const risky = new Map<string, { worlds: Set<string>; objs: number; risk: string; status: string }>();
   for (const g of rows.filter(g => g.paging.size && g.v.risk)) { const r = risky.get(g.kind) ?? { worlds: new Set(), objs: 0, risk: g.v.risk, status: g.v.status }; r.worlds.add(g.world.replace(/\.world$/, '')); r.objs += g.pagingObjects; risky.set(g.kind, r); }
   L.push('', '## At risk (covered by a rule not proven live, or a hook no rule reads)', '', '| kind | status | objects | worlds | risk |', '|---|---|---|---|---|');

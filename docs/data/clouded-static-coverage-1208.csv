@@ -501,7 +501,7 @@ Sims3.Gameplay.Objects.TombObjects.SoulpeaceStatue,script-only,WBD replay,,,,2,3
 Sims3.Gameplay.Objects.Vehicles.CarHatchback,file,restored fx,guarded-state,state effects,"state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet",9,31,17,575,AppaloosaPlains 2;IslaParadiso 1;Moonlight Falls 2;Oasis Landing 4;Rivervue.sims3 (save) 1;Sims University 3;Starlight Shores 1;Sunset Valley 2;Twinbrook 15
 Sims3.Gameplay.Objects.Window.WindowBungalow3x1,script-only,remade,remade,,,7,31,11,98D2B9,Rivervue.sims3 (save) 17;Starlight Shores 14
 Sims3.Gameplay.Objects.Window.WindowIntlDiag3x1,file,remade,remade,,,7,31,4,F4B,Egypt 2;France 10;Oasis Landing 19
-Sims3.Gameplay.Objects.CookingObjects.SnackBagOfChips,script-only,NOT COVERED,,unknown class,,25,30,16,385,Rivervue.sims3 (save) 30
+Sims3.Gameplay.Objects.CookingObjects.SnackBagOfChips,script-only,missing-content,,unknown class,,25,30,16,385,Rivervue.sims3 (save) 30
 Sims3.Gameplay.Objects.Door.FenceDeckMetal_Gate,file,restored fx,guarded-state,state effects,"state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet",9,30,4,989B11;F7B,IslaParadiso 2;Rivervue.sims3 (save) 14;Sims University 8;Sunset Valley 6
 Sims3.Gameplay.Objects.Door.FenceRanchX_Gate2x1,script-only,restored fx,guarded-state,state effects,"state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet",9,30,14,989B27;F8C;F8E,AppaloosaPlains 7;Egypt 1;Rivervue.sims3 (save) 22
 Sims3.Gameplay.Objects.Fishing.FishingSpawner7,script-only,restored fx,guarded,effects;spawned objects,"fx made only while its field is null: §121 restore on re-cloud, not run yet",9,30,19,A18,AppaloosaPlains 4;Bridgeport 1;China 5;France 3;IslaParadiso 1;Moonlight Falls 2;Rivervue.sims3 (save) 5;Starlight Shores 3;Sunset Valley 5;Twinbrook 1
@@ -825,8 +825,8 @@ Sims3.Gameplay.Objects.Spawners.SeaLifeSpawner1,script-only,spawner rule,,spawne
 Sims3.Gameplay.Objects.Spawners.SeaLifeSpawner2,script-only,spawner rule,,spawned objects,,15,10,2,,IslaParadiso 10
 Sims3.Gameplay.Objects.Window.WindowFranceShutteredClosed2x1,script-only,remade,remade,,,7,10,5,,France 10
 Sims3.Gameplay.Objects.Window.WindowRanchBoards2x1,script-only,remade,remade,,,7,10,2,,AppaloosaPlains 1;Rivervue.sims3 (save) 9
-?product 98a17f,file,NOT COVERED,,unresolved product,,30,9,2,98A17F,Bridgeport 9
-?product 98ab10,file,NOT COVERED,,unresolved product,,30,9,2,98AB10,AppaloosaPlains 9
+?product 98a17f,file,missing-content,,unresolved product,,30,9,2,98A17F,Bridgeport 9
+?product 98ab10,file,missing-content,,unresolved product,,30,9,2,98AB10,AppaloosaPlains 9
 Sims3.Gameplay.Objects.Decorations.BubbleColumn,file,remade,remade,,,7,9,2,98D11A,Starlight Shores 9
 Sims3.Gameplay.Objects.Door.DoorBarnArch2x1,script-only,restored fx,guarded-state,state effects,"state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet",9,9,1,,AppaloosaPlains 9
 Sims3.Gameplay.Objects.Door.doorDoubleSlidingRanch,file,restored fx,guarded-state,state effects,"state effect (made only while its field is null): lost if active at the page-out; §121 restore, not run yet",9,9,4,98AD93,AppaloosaPlains 7;Rivervue.sims3 (save) 2
@@ -854,7 +854,7 @@ Sims3.Gameplay.Objects.Spawners.Spirit,file,spawner rule,remade,,,15,9,7,989EF3,
 Sims3.Gameplay.Objects.Window.WindowBayTI2x1,script-only,remade,remade,,,7,9,3,,IslaParadiso 9
 Sims3.Gameplay.Objects.Window.WindowGen,file,remade,remade,,,7,9,1,98A661,Rivervue.sims3 (save) 9
 Sims3.Gameplay.Objects.Window.WindowRibbonModernDiag3x1,file,remade,remade,,,7,9,4,F4D,Bridgeport 1;IslaParadiso 2;Starlight Shores 6
-?product 0,file,NOT COVERED,,unresolved product,,30,8,2,0,Rivervue.sims3 (save) 8
+?product 0,file,missing-content,,unresolved product,,30,8,2,0,Rivervue.sims3 (save) 8
 fx record DJTurntableUltra,effect record,remade,remade,effects,,24,8,1,,Rivervue.sims3 (save) 8
 fx record GoboCeilingCorner6x6,effect record,remade,remade,effects,,24,8,2,,Rivervue.sims3 (save) 8
 fx record Ingredient,effect record,restored fx,guarded,effects,fx made only while its field is null (§121),21,8,2,,Rivervue.sims3 (save) 8
@@ -1255,8 +1255,8 @@ Sims3.Gameplay.Objects.Window.WindowFederal2x1,file,remade,remade,,,7,2,2,989ED3
 Sims3.Gameplay.Objects.Window.WindowRomantic2x1,file,remade,remade,,,7,2,2,14070E4,Rivervue.sims3 (save) 2
 Sims3.Gameplay.Pools.PoolWaterfallArchNoLights,file,restored fx,guarded,effects,"fx made only while its field is null: §121 restore on re-cloud, not run yet",9,2,1,98B3CA,Rivervue.sims3 (save) 2
 Sims3.Gameplay.Pools.PoolWaterfallRock,file,restored fx,guarded,effects,"fx made only while its field is null: §121 restore on re-cloud, not run yet",9,2,1,98B271,Rivervue.sims3 (save) 2
-?product 98a11f,file,NOT COVERED,,unresolved product,,30,1,1,98A11F,Bridgeport 1
-?product 98a349,file,NOT COVERED,,unresolved product,,30,1,1,98A349,Bridgeport 1
+?product 98a11f,file,missing-content,,unresolved product,,30,1,1,98A11F,Bridgeport 1
+?product 98a349,file,missing-content,,unresolved product,,30,1,1,98A349,Bridgeport 1
 CC Sims3.Gameplay.Objects.Electronics.TVModerateFlatscreen,CC,replayed,remade,,,12,1,1,F4E0B;F4E9E,Rivervue.sims3 (save) 1
 CC Sims3.Gameplay.Objects.Lighting.Mimics.LightingTableCandleHurricaneModern,CC,WBD replay,,,,2,1,1,F5229,Rivervue.sims3 (save) 1
 CC Sims3.Gameplay.Objects.Lighting.Mimics.LightingTableModern,CC,WBD replay,,,,2,1,1,F5C49;F5ECA;F4671;+1,Rivervue.sims3 (save) 1

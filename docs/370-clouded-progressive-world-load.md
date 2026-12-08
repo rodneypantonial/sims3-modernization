@@ -6039,17 +6039,25 @@ Input: §150's 374 NOT COVERED (world, kind) pairs (3280 objects). Tool changes 
 - Effect of reading the store packages on the scan: their classes now name store objects on the Rivervue save, so 12 save lots no longer page
   offline (66 -> 54); the save's paging objects drop 86121 -> 60096. World files change only by the folded doubles (AP 14875 -> 14863).
 
-### 151.3 Real gaps left (6 kinds, 58 objects)
-| world | kind | lots / objects | what breaks (if anything) | proposed fix, lane |
-|---|---|---|---|---|
-| Appaloosa Plains | `?product 98ab10` | 2 / 9 | product in no installed or Mods package. Absent: the reader flags the record unresolved and the loader tail `0xC71206` destroys it (§107 (e)), at world load and page-in alike, so nothing differs [inferred: same reader on both paths, §151.1]. Present (owned store item in DCCache): class unknown offline | live sample (`unresolved product` item, AP job); static: read the DCCache `.dbc` index (not DBPF to our reader), this tool |
-| Bridgeport | `?product 98a17f`, `98a11f`, `98a349` | 2 / 9, 1 / 1, 1 / 1 | same as above | same; BP job |
-| Rivervue save | `?product 0` | 2 / 8 | a key block with instance 0 (broken CC key); resolves to nothing, dropped like an absent product [inferred] | saveload lane (save lots need a save-load set) |
-| Rivervue save | `SnackBagOfChips` (`Sims3.Gameplay.Objects.CookingObjects`) | 16 / 30 | script records of a class in no read assembly (not in the install, Rivervue CC, store packages or top-level Mods); its hooks are unknown, the live classifier decides (docs/376 §3) | find the assembly (DCCache?), then `--decomp-extra`; live: Rivervue saveload lane with identity objdiff |
+### 151.3 What is left: no NOT COVERED kind; 6 missing-content kinds (58 objects)
+Products are resolved through the install packages, every `Mods\Packages` folder the game reads (top level, `Sims 3 Store` merges, the
+world's CC folder `Rivervue`; `--rv-cc` list). What the game reads nothing for is its own status `missing-content` (not NOT COVERED):
+listed apart in the md, kept as live cover items (`unresolved product`, `unknown class`), counted as covered in the percentages.
 
-Per world NOT COVERED kinds after the pass: AP 1, BP 3, Rivervue save 2, every other world 0 (was AP 17, BP 26, China 15, Egypt 22,
-France 16, GPE8 8, IP 23, MF 30, OL 13, SU 23, SS 17, SV 11, SWE7 2, TB 20, Rivervue save 131). Objects covered 100.0% (rounded) on
-every world file but AP and BP (99.9%).
+| world | kind | lots / objects | what the game does | next step, lane |
+|---|---|---|---|---|
+| Appaloosa Plains | `?product 98ab10` | 2 / 9 | in no package read (store item not installed). The reader `0xC70320` flags the record unresolved and the loader tail `0xC71206` destroys it (§107 (e)) at world load and page-in alike, so nothing differs [inferred: same reader on both paths, §151.1] | live sample AP job: no identity objdiff entry with that key; static: the DCCache `.dbc` index if the player owns the item (this tool) |
+| Bridgeport | `?product 98a17f`, `98a11f`, `98a349` | 2 / 9, 1 / 1, 1 / 1 | same | live sample BP job |
+| Rivervue save | `?product 0` | 2 / 8 | an empty key reference (instance 0); resolves to nothing, dropped like an absent product [inferred] | saveload lane (save lots need a save-load set) |
+| Rivervue save | `SnackBagOfChips` (`Sims3.Gameplay.Objects.CookingObjects`) | 16 / 30 | EA's own OBJK names it (FullBuild0, instance `0x385`, coordinator lookup 12-08) but no read assembly defines the class (not in the 1.67 decompiled `Sims3GameplayObjects`, the CC or store assemblies) [verified, grep]; its script records cannot bind, so the object has no script half at world load and page-in alike [inferred] | saveload lane: identity objdiff on a Rivervue save lot (src=native, class NoScript expected) |
+
+`PhoneTableMidCModsuite` is a store class (Store Updates 021-040, instance `0xF5075`), resolved by the store packages and classified as
+PhoneTable (§151.2). The Rivervue lookup of 12-08 (183 unresolved ids): 172 EA script-less products, 3 store, 4 in the Rivervue
+distant-terrain CC package, missing only id 0 and the store range `0xF5E5A` / `0xF5E5B` / `0xF5E7C` (those three are on lots that do not
+page offline).
+
+Per world NOT COVERED kinds after the pass: 0 on every world and the save (was AP 17, BP 26, China 15, Egypt 22,
+France 16, GPE8 8, IP 23, MF 30, OL 13, SU 23, SS 17, SV 11, SWE7 2, TB 20, Rivervue save 131). Every input reads 100.0% covered (missing-content counts as covered).
 
 ### 151.4 Live sample (runtime-only kinds once) and `learn`
 - Set cover now runs on the world files first and adds save lots only for items no world file holds (`coverWorldsFirst`); unresolved
@@ -6067,4 +6075,4 @@ every world file but AP and BP (99.9%).
   `cd .claude/worktrees/static-diff-coverage-1208 && node tools/clouded-static-coverage.ts learn probe-out/queue`. `learn` now reads the
   per-lot identity line of §145 (`IDENTITY`, one record per missing / extra / moved / nativeonly entry: class, product instance, parent /
   inventory owner class, spawn, side, src) besides the older per-entry rows. Then regenerate the md / csv with the §150 command plus
-  `--rv-cc "<Mods>\Packages\Rivervue,<Mods>\Packages\Sims 3 Store" --decomp-extra game-copy/decompiled-cc --known-lots docs/data/clouded-known-lots-1208.csv`.
+  `--rv-cc "<Mods>\Packages,<Mods>\Packages\Rivervue,<Mods>\Packages\Sims 3 Store" --decomp-extra game-copy/decompiled-cc --known-lots docs/data/clouded-known-lots-1208.csv`.
