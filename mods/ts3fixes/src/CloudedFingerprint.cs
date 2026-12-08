@@ -37,14 +37,12 @@ namespace Ts3Fixes
             List<ObjectGuid> keep = null; if (!rc) sCbKept.TryGetValue(id, out keep);
             List<CloudedCore.FpRec> l = new List<CloudedCore.FpRec>();
             Dictionary<ulong, CloudedCore.FpRec> byId = new Dictionary<ulong, CloudedCore.FpRec>();
-            List<GameObject> owners = rc ? new List<GameObject>() : null;
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
                 if (g == null || g is Sim || g is PlumbBob || (keep != null && keep.Contains(g.ObjectId)) || (!rc && CbRandomObj(g))) continue;
                 CloudedCore.FpRec r = FpOf(g, lot, spawned); r.Src = 2;
                 if (byId.ContainsKey(r.Id)) continue;
                 byId[r.Id] = r; l.Add(r);
-                if (owners != null) owners.Add(g);
                 if (l.Count > CloudedCore.kFpLotMax) return null;
             }
             int vn = CloudedIc.LotCount(Lo(id), Hi(id));
@@ -66,19 +64,6 @@ namespace Ts3Fixes
                 r.Src = 1; byId[r.Id] = r; l.Add(r);
                 if (l.Count > CloudedCore.kFpLotMax) return null;
             }
-            // §121.2: an owner's own live effect slotted to it counts as on the lot even when the native list misses it (as RcRestoreFx)
-            if (owners != null)
-                foreach (GameObject g in owners)
-                    foreach (Sims3.SimIFace.VisualEffect v in RcFxOf(g))
-                    {
-                        ScriptCore.VisualEffect e = v as ScriptCore.VisualEffect;
-                        ObjectGuid h = e == null ? ObjectGuid.InvalidObjectGuid : e.ObjectId;
-                        if (!h.IsValid || byId.ContainsKey(h.Value) || !Sims3.SimIFace.Objects.IsValid(h) || Slots.GetParentId(h) != g.ObjectId) continue;
-                        CloudedCore.FpRec r = FpFx(h, id, World.ObjectGetProductKey(h));
-                        if (r == null) continue;
-                        r.Src = 1; byId[r.Id] = r; l.Add(r);
-                        if (l.Count > CloudedCore.kFpLotMax) return null;
-                    }
             return l;
         }
 

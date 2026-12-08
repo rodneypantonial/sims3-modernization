@@ -5791,6 +5791,31 @@ outcome other than present). The §145.7 identity capture counts the same off-li
 `recloud in lot=0x7D6F001A00D62480 census=equal objects=726/726 ... fx-offlist=15` on cycle 1, equal on cycles 2-3,
 `fx-restore ... lost=15 present=15 restored=0 failed=0 left=[]`.
 
+### 121.3 Owner effects go onto the owner's lot list, as vanilla; the off-list = present rule is gone (2026-12-08, our page-in order, fixed, set clouded-1207r2h, NOT RUN)
+
+§121.2's census rule hid our ordering gap (I-713-3 refuted: vanilla `ParentTo` lists these effects). Rule: exact fixes, no hiding.
+- **Fix (no switch: part of the clouded page-in, clouded lots only, never household, no Sim touched).** `RcFxOnList` (CloudedRecloud.cs),
+  called from `CbFinish` right after `CbHomeInventories`, so born, sliced and re-cloud page-ins all pass it: for each lot object that is
+  on the lot's native list (`lot+0x14`, owner `LotCurrent` = this lot), each live `ScriptCore.VisualEffect` the owner holds in its own
+  fields (`RcFxOf`) that is slotted to it and missing from the native list goes to the owner's lot through EA's
+  `World.MoveObjectToObjectManager(effect, owner.LotCurrent.LotId)` (IC `0x789420`; lot manager id = `LotId` [verified, EA's
+  `Stroller` uses the same call]). This is the end state vanilla `ParentTo` reaches when the owner is already in the lot. The
+  owner-before-children order was not chosen: the effects come from EA's load path inside the native page-in (I-713-3), so reordering
+  would mean a native change. One light line per lot with moves: `recloud fx-onlist lot=0x... moved=N` (born: `cloudedborn: fx-onlist`).
+- **Census:** `RcRestoreFx` no longer counts an off-list owner effect as present. One still off the list after the move stays lost
+  (census differs) and is counted: `recloud in ... fx-offlist=N` (only when N > 0) and `recloud fx-restore ... offlist=N`, with its
+  fx-why line. The §145.7 identity capture reads the native list only (the r2g owner-effect join is removed).
+- **Vanilla save records (open point 3, I-713-4) [inferred].** EA's page writer does not page effects (§94/§98: page-in read 481 of 501,
+  the 20 were effects), so a paged lot never brings back a native effect record. A full save is not the page writer: §102 (Stereo) shows
+  saved effect objects of type `0x2DA18F83` coming back from the save stream owner-less, one more per reload, vanilla too. So vanilla
+  most likely writes a record for a listed owner effect and reloads it owner-less next to the one `PersistPostLoad` makes; that
+  duplicate is vanilla behaviour, left out of every count by the §98 owner-less rule. With the move our lot list matches vanilla before
+  a save, so the save writes what vanilla writes. Not read: which list the save writer walks. Test: saveload job on Central Park after
+  a re-cloud cycle, `fxorphan reload/save` equal to a vanilla save of the same lot.
+- **Expected next run (r2h p2gc-recloud):** Central Park `recloud fx-onlist lot=0x7D6F001A00D62480 moved=15` on cycle 1 (and again on
+  each later page-in if the order repeats), `census=equal` on all 3 cycles, no `fx-offlist=` on the `recloud in` lines, `fx-restore`
+  absent or `lost=0`.
+
 ## 130. ProSports household jobs park; the stadium is in on every game day (2026-12-07, lane L1, `kCloudedRhHhProSports`, static, built, NOT RUN)
 Backlog row 5 (docs/handoff/clouded-backlog-1207.md), §74.7 / §79.1 follow-up. Switch `kCloudedRhHhProSports` (default off, needs
 `kCloudedRabbitHoleHousehold`). With it off `RhHhNoPark` still holds every ProSports job (old hold). Code `CloudedRhHhProSports.cs`,
@@ -5975,7 +6000,7 @@ part of this branch's doc) and extended, same switch, same line schema, same bou
 - **Re-cloud page-out on demand, then page-in.** `RcOut`, after every refusal and before the native begin: one fingerprint per object
   as the re-cloud census reads the lot (`FpTake(.., rc: true)`: kept spawns and random fruit stay; a native-only effect slotted to an owner
   stays as `class=NoScript key=0x2DA18F83-..-<effect name FNV-1> parent=<owner class>:0x<owner> slot=0x..` with `pos=-`; an owner-less one is left
-  out on both sides, §98; an owner's own live effect off the native list counts as on it, §121.2). Held only once the row is written
+  out on both sides, §98; the native list only; §121.3 moves off-list owner effects onto it first). Held only once the row is written
   (the lot really goes out). `RcFinish`, after the fx restore and the census: the page-in side is taken, the set freed, and when the
   census differs (or the page-in grew) one line
   `cloudedborn: objdiff lot=0x.. via=recloud basis=identity total= shown= missing=[..] extra=[..] moved=[..] nativeonly=[..]` replaces the §114
