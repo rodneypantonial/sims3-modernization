@@ -190,8 +190,7 @@ Order is earliest deadline first: household, then camera / active lot, then the 
   gap-vs-slice attribution needs an engine-side destroy record (native wrap of `Simulator_DestroyObjectImpl` plus any native-only
   destroy path) [inferred, I-715-1]. The over-budget line now carries `absorb-ms=` and `live=`, so the next run splits absorb from
   Destroy cost, and the `recloud: sliced` summary gains `max-slice-ms=` (budgeted slices only: not a flush, not the end checks) and
-  `max-absorb-ms=`. The r2j copies of the 4 r2 queues forbid `max-slice-ms` at 15 ms or more (budget + half, the over-budget line's
-  own bar; one slow Destroy past the check stays allowed).
+  `max-absorb-ms=`. The r2j copies of the 4 r2 queues first forbade `max-slice-ms` at 15 ms or more; Rodney 12-08: LOG ONLY, the forbid and its regexCases are gone and the number is read with `node tools/harness/pagein-cost.ts <log folder>` (`sliced:` line, worst `max-slice-ms` / `max-absorb-ms`).
 
 ## 5. Household arrives early: edge wait
 

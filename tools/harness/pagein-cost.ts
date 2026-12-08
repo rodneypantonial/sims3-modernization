@@ -66,6 +66,16 @@ export function report(lines: CostLine[], opt: { f0?: number; cap?: number; budg
   return out.join('\n');
 }
 
+// recloud sliced summary (docs/384 §4.1 r2j, LOG ONLY): worst max-slice-ms / max-absorb-ms per log, no pass/fail
+export function sliceMax(text: string): { n: number; slice: number; absorb: number } {
+  let n = 0, slice = 0, absorb = 0;
+  for (const l of text.split(/\r?\n/)) {
+    if (!/ts3fixes: recloud: sliced lot=0x[0-9A-F]{16} /.test(l)) continue;
+    n++; slice = Math.max(slice, Number(/ max-slice-ms=([0-9.]+)/.exec(l)?.[1] ?? 0)); absorb = Math.max(absorb, Number(/ max-absorb-ms=([0-9.]+)/.exec(l)?.[1] ?? 0));
+  }
+  return { n, slice, absorb };
+}
+
 function logs(p: string): string[] {
   const st = statSync(p);
   if (!st.isDirectory()) return [p];
@@ -94,6 +104,8 @@ function selfCheck(): void {
   console.assert(/0x7D6F001A00D62480 \| recloud \| 9100\.0 \| 181\.0 \| .* \| P1 no, L1 no /.test(r), 'too much work: no');
   console.assert(/0x37020057BB38CB80 \| born \| 500\.0 \| 320\.0 \| [0-9.]+ \| [0-9.]+ \| P1 yes, L1 yes/.test(r), 'small lot fits at b=10');
   console.assert(/f0 16\.0 ms \(--f0\)/.test(report([a], { f0: 16 })), 'f0 override');
+  const sm = sliceMax('ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=9 max-slice-ms=16.4 max-absorb-ms=15.1 budget-ms=10\nts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=2 max-slice-ms=9.6 budget-ms=10\nother');
+  console.assert(sm.n === 2 && sm.slice === 16.4 && sm.absorb === 15.1, 'sliceMax');
   console.log('pagein-cost self-check ok');
 }
 
@@ -109,6 +121,7 @@ if (import.meta.main ?? process.argv[1]?.endsWith('pagein-cost.ts')) {
     else files.push(...logs(args[i]));
   }
   if (!files.length) { console.error('usage: node tools/harness/pagein-cost.ts <log or folder> [...] [--f0 ms] [--cap ms] [--budgets 10,35] | --self-check'); process.exit(2); }
+  for (const f of files) { const s = sliceMax(readFileSync(f, 'utf8')); if (s.n) console.log(`sliced: ${f}: ${s.n} summaries, max-slice-ms ${s.slice.toFixed(1)}, max-absorb-ms ${s.absorb.toFixed(1)} (log only)`); }
   const lines = files.flatMap(f => readFileSync(f, 'utf8').split(/\r?\n/).map(parseLine).filter((l): l is CostLine => l !== null));
   if (!lines.length) { console.error(`pagein-cost: no pagein-cost lines in ${files.length} log(s)`); process.exit(1); }
   console.log(report(lines, opt));

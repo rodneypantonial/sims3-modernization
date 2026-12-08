@@ -1,5 +1,5 @@
 {
-  "note": "clouded-1207r2j copy (ts3fixes only, bugfix/preload-ring-gate-1208: sliced re-cloud drop absorb walks a per-lot index of live outside objects; sliced summary max-slice-ms must stay under 15 ms, docs/384 §4.1 r2j) of the clouded-1207r2i copy (ts3fixes only, bugfix/preload-ring-gate-1208: preload ring counts done with no clouded row left; sliced re-cloud drop drops one object per step, docs/384 §4.1) of the clouded-1207r2h copy (ts3fixes only, bugfix/recloud-fx-onlist-1208: docs/370 §121.3 owner effects moved onto the owner lot list at page-in, off-list = present census rule removed) of the clouded-1207r2g copy (ts3fixes only, feature/recloud-identity-1208: docs/370 §145 identity objdiff ported to the r2 line and extended to the re-cloud page-out/page-in, sliced re-cloud and houseboat-unit rows (§145.7); kCloudedBornIdentity on in the correctness arms (-sliced, main), off in -pc; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2f copy (ts3fixes only, bugfix/cpark-recloud-census-1208: recloud fx-why diag per lost-effect owner, docs/370 §121.1; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2e copy (bugfix/r2-p2-fiber-1208: docs/384 §15 create-fail lines, uncapped sliced lines, hhvisit-arm / pausecount / preload-ring repro fixes; before that bugfix/r2-sliced-reds-1208: SlicedPageIn with [MonoThread] Mode=1, fill skips a lot mid re-cloud slice, hhvisit2 fallback, pagein-cost-sv ring off for its cycles, CdForget merged) of clouded-pagein-cost-1207-clouded-1207r1 (set clouded-1207r2e, ts3fixes clouded-1207r2f-pc). docs/384 §7 M0 (Rodney 12-07 \"measure first\"): exact page-in cost per step for SV Central Park (726 objects with the festival up) and OL The Campus (725), to fill docs/384 §1 / §5.4 (is the 5 s edge wait enough at 10 and 35 ms per frame, game running). Correctness gates only; numbers read by tools/harness/pagein-cost.ts. Build ts3native.asi.pagein-cost-1207 + ts3fixes.package.pagein-cost-1207 (bugfix/pagein-cost-1207). Apex baseline, no recordGif. NOT RUN.",
+  "note": "clouded-1207r2j copy (ts3fixes only, bugfix/preload-ring-gate-1208: sliced re-cloud drop absorb walks a per-lot index of live outside objects; sliced summary max-slice-ms is LOG ONLY (Rodney 12-08, no forbid; read it with node tools/harness/pagein-cost.ts <log folder>), docs/384 §4.1 r2j) of the clouded-1207r2i copy (ts3fixes only, bugfix/preload-ring-gate-1208: preload ring counts done with no clouded row left; sliced re-cloud drop drops one object per step, docs/384 §4.1) of the clouded-1207r2h copy (ts3fixes only, bugfix/recloud-fx-onlist-1208: docs/370 §121.3 owner effects moved onto the owner lot list at page-in, off-list = present census rule removed) of the clouded-1207r2g copy (ts3fixes only, feature/recloud-identity-1208: docs/370 §145 identity objdiff ported to the r2 line and extended to the re-cloud page-out/page-in, sliced re-cloud and houseboat-unit rows (§145.7); kCloudedBornIdentity on in the correctness arms (-sliced, main), off in -pc; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2f copy (ts3fixes only, bugfix/cpark-recloud-census-1208: recloud fx-why diag per lost-effect owner, docs/370 §121.1; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2e copy (bugfix/r2-p2-fiber-1208: docs/384 §15 create-fail lines, uncapped sliced lines, hhvisit-arm / pausecount / preload-ring repro fixes; before that bugfix/r2-sliced-reds-1208: SlicedPageIn with [MonoThread] Mode=1, fill skips a lot mid re-cloud slice, hhvisit2 fallback, pagein-cost-sv ring off for its cycles, CdForget merged) of clouded-pagein-cost-1207-clouded-1207r1 (set clouded-1207r2e, ts3fixes clouded-1207r2f-pc). docs/384 §7 M0 (Rodney 12-07 \"measure first\"): exact page-in cost per step for SV Central Park (726 objects with the festival up) and OL The Campus (725), to fill docs/384 §1 / §5.4 (is the 5 s edge wait enough at 10 and 35 ms per frame, game running). Correctness gates only; numbers read by tools/harness/pagein-cost.ts. Build ts3native.asi.pagein-cost-1207 + ts3fixes.package.pagein-cost-1207 (bugfix/pagein-cost-1207). Apex baseline, no recordGif. NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -778,17 +778,6 @@
       "noMatch": [
         "ts3fixes: recloud out lot=0x37020057BB38CB80 objects=726 kept=0 left=3 ms=12.0"
       ]
-    },
-    "^ts3fixes: recloud: sliced lot=0x[0-9A-F]{16} .* max-slice-ms=(1[5-9]|[2-9][0-9]|[0-9]{3,}).": {
-      "match": [
-        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=190 total-ms=6630.3 busy-ms=3010.0 max-tick-ms=31.2 max-slice-ms=16.4 max-absorb-ms=15.1 budget-ms=10",
-        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=3 total-ms=99.0 busy-ms=80.0 max-tick-ms=120.0 max-slice-ms=120.0 max-absorb-ms=1.0 budget-ms=10"
-      ],
-      "noMatch": [
-        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=40 total-ms=1840.0 busy-ms=400.0 max-tick-ms=31.2 max-slice-ms=14.9 max-absorb-ms=3.1 budget-ms=10",
-        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=2 total-ms=40.0 busy-ms=900.0 max-tick-ms=850.0 max-slice-ms=9.6 max-absorb-ms=2.0 budget-ms=10 flushed-by=pagein",
-        "ts3fixes: recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=11.4 budget-ms=10"
-      ]
     }
   },
   "jobs": [
@@ -902,8 +891,7 @@
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
         "^ts3fixes: recloud: FAIL slice": 0,
         "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0,
-        "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0,
-        "^ts3fixes: recloud: sliced lot=0x[0-9A-F]{16} .* max-slice-ms=(1[5-9]|[2-9][0-9]|[0-9]{3,}).": 0
+        "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -1019,8 +1007,7 @@
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
         "^ts3fixes: recloud: FAIL slice": 0,
         "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0,
-        "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0,
-        "^ts3fixes: recloud: sliced lot=0x[0-9A-F]{16} .* max-slice-ms=(1[5-9]|[2-9][0-9]|[0-9]{3,}).": 0
+        "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
