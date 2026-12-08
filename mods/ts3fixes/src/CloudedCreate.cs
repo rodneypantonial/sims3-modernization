@@ -77,9 +77,11 @@ namespace Ts3Fixes
         {
             try
             {
-                if (!Instantiator.kCloudedCreateDetect || g == ObjectGuid.InvalidObjectGuid || CbCount() <= 0) return;
-                if (sCdOwn > 0) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; return; }
-                if (sCdPending.Count >= kCdPendingMax) { sCdDropped++; return; }
+                bool on = Instantiator.kCloudedCreateDetect, valid = g != ObjectGuid.InvalidObjectGuid;
+                int act = CloudedCreateCore.Saw(on, valid, on && valid ? CbCount() : 0, sCdOwn > 0, sCdPending.Count, kCdPendingMax);   // CbCount only past the bool (off = no icall)
+                if (act == CloudedCreateCore.kIgnore) return;
+                if (act == CloudedCreateCore.kOwn) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; return; }
+                if (act == CloudedCreateCore.kDrop) { sCdDropped++; return; }
                 CdPending p = new CdPending();
                 p.Id = g; p.Creator = CdCreator();
                 sCdPending.Add(p);
@@ -197,7 +199,7 @@ namespace Ts3Fixes
                 if (lot == null) continue;
                 Dictionary<ObjectGuid, bool> was;
                 bool baseline = !sCdVecObjs.TryGetValue(id, out was);
-                if (!baseline && (c <= prev || prev < 0)) continue;   // the script objects are listed only on a rise (and once as the baseline)
+                if (!CloudedCreateCore.VectorLook(baseline, prev, c)) continue;   // the script objects are listed only on a rise (and once as the baseline)
                 Dictionary<ObjectGuid, bool> objs = new Dictionary<ObjectGuid, bool>();
                 List<GameObject> fresh = new List<GameObject>();
                 int sims = 0;
@@ -206,7 +208,7 @@ namespace Ts3Fixes
                     if (g == null) continue;
                     if (g is Sim) { sims++; continue; }
                     objs[g.ObjectId] = true;
-                    if (!baseline && !was.ContainsKey(g.ObjectId) && !sCdSeen.ContainsKey(g.ObjectId)) fresh.Add(g);
+                    if (CloudedCreateCore.Fresh(baseline, !baseline && was.ContainsKey(g.ObjectId), sCdSeen.ContainsKey(g.ObjectId))) fresh.Add(g);
                 }
                 sCdVecObjs[id] = objs;
                 int v = CloudedCore.VectorVerdict(baseline ? -1 : prev, c, fresh.Count, sims);
@@ -221,7 +223,7 @@ namespace Ts3Fixes
             while (sCdPage.Count > 0)
             {
                 ulong id = sCdPage[0]; sCdPage.RemoveAt(0);
-                if (!CdClouded(id) || CbBackedOff(id)) continue;
+                if (!CloudedCreateCore.PageOne(CdClouded(id), CbBackedOff(id))) continue;
                 if (CbPageIn(id, "clouded-create")) sCdPageIns++;
                 return true;
             }

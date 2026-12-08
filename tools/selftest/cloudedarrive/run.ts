@@ -47,8 +47,8 @@ function shape(ca: string, vn: string, cb: string): string[] {
   const dest = body(vn, 'static bool VnDestPass(');   // the shared checks of VnDest / VnDestOf (merge clouded-cost-1208)
   if (!body(vn, 'static void VnDest(Lot lot, string why, Sim actor)').includes('VnDestPass(') || !body(vn, 'static void VnDestOf(Lot lot, string pre, object inst, Sim actor)').includes('VnDestPass(')) f.push('VnDest and VnDestOf must share VnDestPass');
   if (!body(ca, 'static int CaState(').includes('SpiLoading(id)')) f.push('CaState: a sliced Loading lot must count (SpiLoading)');
-  if (!dest.includes('if (!IsPlayerSim(actor)) return false;')) f.push('VnDest: lever off must page in for household scope only');
-  if (!dest.includes('actor == null')) f.push('VnDest: no actor = lever rule');
+  if (!dest.includes('!on && born && hasActor && IsPlayerSim(actor))')) f.push('VnDest: lever off must page in for household scope only');
+  if (!dest.includes('hasActor = actor != null')) f.push('VnDest: no actor = lever rule');
   if (!vn.includes('ii.InstanceActor)')) f.push('H1 must pass the actor');
   if (!vn.includes('entry.InstanceActor)')) f.push('H2 must pass the actor');
   if (!cb.includes('CaStep();')) f.push('CbStep must call CaStep');
@@ -96,7 +96,7 @@ if (process.argv.includes('--mutate')) {
     ['seen NPC to far', 'ca', '!hh && TownieUnseen(sim, null)', '!hh'],
     ['venue lever gates the guard', 'ca', 'if (sCaIn || sim == null', 'if (!VnOn() || sCaIn || sim == null'],
     ['de-sim in the dispatch', 'ca', 'if (act == CloudedArriveCore.kFarNext) CaQueue(sim, lot, true);', 'if (act == CloudedArriveCore.kFarNext) UdHandOff(sim, lot, "born");'],
-    ['MP-2 NPC actor pages in', 'vn', 'if (!IsPlayerSim(actor)) return false;', ''],
+    ['MP-2 NPC actor pages in', 'vn', '!on && born && hasActor && IsPlayerSim(actor))', '!on && born && hasActor)'],
     ['Loading lot not guarded', 'ca', 'SpiLoading(id), CbIndex', 'false, CbIndex'],
     ['H8 guard dropped', 'vn', 'try { CaArrive((Sim)(object)this, lot,', 'try { CbDiag((Sim)(object)this, lot,'],
   ];

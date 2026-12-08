@@ -48,14 +48,14 @@ if ((hook.match(/SgGate\(ref retObj\);/g) ?? []).length !== 3) fail('PlaceHook: 
 if (!gate.includes('static bool SgOn() { return Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn") && CbLive(); }')) fail('SgOn must need clouding live: CloudedNative is unregistered with Born=0 (docs/370 §113)');
 if (!gate.includes('if (retObj == null || sCdOwn > 0 || !SgOn()) return;')) fail('SgGate must stand aside while a page-in or its checks run');
 if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh)') || !gate.includes('if (IsPlayerSim(s)) hh = true;') || gate.includes('HouseholdExempt(')) fail('SgClear must keep inventory / held / InUse / household-referenced spawns (IsPlayerSim: unknown = household, HouseholdToo never lifts a clear)');
-if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!all || clear == null) { kept += sn;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');
+if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!CloudedSpawnGateCore.ClearWhole(all, clear != null)) { kept += sn;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');
 if (!gate.includes('((Soil)g).GetPlant()')) fail('crystal-plant soil must go with its plant');
 if (!gate.includes('SgExcluded(g)) return;')) fail('the gate must leave class C alone');
 // class B (§105, Rodney 2026-12-07): same skips, cleared before the mark, creates into a clouded lot blocked through the create swap
-if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null && !(g is Weeds), g.InUse, hh)')) fail('class B must keep inventory / held / InUse / household-referenced objects');
-if (!gate.includes('if (madeOnly && !sSgMade.ContainsKey(g.ObjectId)) continue;')) fail('TrashPile / HayPile cleared only when made this session');
+if (!gate.includes('CloudedSpawnGateCore.OneShotClearable(g.InInventory, g.Parent != null, g is Weeds, g.InUse, hh)')) fail('class B must keep inventory / held / InUse / household-referenced objects');
+if (!gate.includes('!CloudedSpawnGateCore.OneShotPick(SgOneShot(g, out madeOnly), madeOnly, sSgMade.ContainsKey(g.ObjectId))) continue;')) fail('TrashPile / HayPile cleared only when made this session');
 if (!gate.includes('lot.FireManager.EmergencyFireSituation != FireManager.FireSituationTypes.None) return false;')) fail('rubble of a live fire emergency stays (class C)');
-if (!gate.includes('if (lot != 0 && sCdOwn == 0 && HpClouded(lot) && SgOneShotClearable(')) fail('class B block: clouded lot, not during a page-in, same skips');
+if (!gate.includes('if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot)) && SgOneShotClearable(')) fail('class B block: clouded lot, not during a page-in, same skips');
 const cc = src('CloudedCreate.cs');
 if ((cc.match(/SgSaw\(g\);\s*CdSaw\(g\);/g) ?? []).length !== 2) fail('CdHooks: SgSaw before CdSaw on both swaps');
 if (!cc.includes('if (!Instantiator.kCloudedCreateDetect && !Instantiator.kCloudedSpawnGate) return;')) fail('the create swap must install for the spawn gate too');
@@ -107,7 +107,7 @@ if (existsSync(q)) {
   const vn = src('CloudedVenues.cs');
   const rh = between(vn, 'public bool RunHook()', 'public bool RunOrig()') + between(vn, 'public bool InsertHook(', 'public bool InsertOrig(');
   if (/"(run|queue) " \+/.test(rh) || (rh.match(/VnLotOf\(/g) ?? []).length !== 2) fail('S1a: H1/H2 must read VnLotOf once each and build no reason string');
-  if (!between(vn, 'static void VnDestOf(', 'static int sVnCostN').includes('CbBackedOff(lot.LotId)) return;') || between(vn, 'static void VnDestOf(', 'static int sVnCostN').indexOf('"venue " + pre') < 0 ) fail('S1a: VnDestOf checks before the string');
+  { const d = between(vn, 'static void VnDestOf(Lot lot, string pre, object inst, Sim actor)', 'static int sVnCostN'), k = d.indexOf('if (!VnDestPass(lot, actor, null, pre, inst)) return;'); if (k < 0 || d.indexOf('"venue " + pre') < k) fail('S1a: VnDestOf checks (VnDestPass) before the string'); }
   if (/SgChain\(/.test(between(gate, 'static bool SgOneShot(', 'static bool SgOneShotClearable(')) || !gate.includes('static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }')) fail('S1a: class verdict must come from the per-Type cache');
 }
 if (bad) process.exit(1);
