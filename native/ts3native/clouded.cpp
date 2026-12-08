@@ -3,8 +3,8 @@
 // pagedlots.cpp In() (Atlas origin/main 06f02f0). Atlas keeps its copy until after its 12-10 release and then stands down on
 // the ts3native_clouded export (docs/handoff/clouded-atlas-switch-1204.md).
 //
-// Switch: [Clouded] Born=0 (default off), Verbose=0. Steam 1.67 only (the EA 1.69 / retail tables have no rows for these
-// addresses: stand-down line). Needs [SaveWrite] Enabled=1 (its SaveGameHook writes the save manifest): without it, off.
+// Switch: [Clouded] Born=0 (default off), Verbose=0. Steam 1.67 and EA 1.69 (docs/51 §725; the code says Steam addresses,
+// TS3A maps them). Retail 1.67 has no rows for them: stand-down line. Needs [SaveWrite] Enabled=1 (its SaveGameHook writes the save manifest): without it, off.
 //
 // Skip (first visit from a .world file). Lot vtable slot +0x24 (0x0106528C, EA 0x00C70320, called by Lot_LoadObjectLayer
 // 0xACE0D0 at 0xACE19F) -> ClThunk. A lot is skipped (returns 1, transform flag cleared; EA names and scene-adds the empty
@@ -37,23 +37,23 @@
 // at once by ts3fixes (CloudedCore.Decide on live facts). [Experimental] HouseholdToo has no effect.
 
 #include "clouded-stubs.inl"  // docs/370 §113: CloudedNative stubs while clouding is off (both builds)
-#ifndef TS3A_TABLE
+#ifndef TS3A_RETAIL
 typedef unsigned __int64 ClU64;
-static const DWORD CL_SLOT = 0x0106528C, CL_EA_LOAD = 0x00C70320, CL_FIXUP = 0x00AB5130;
-static const DWORD CL_WM_PP = 0x011ECBC4, CL_LOT_VT = 0x01065268, CL_LAYER_VT = 0x010641B0, CL_CTX_VT = 0x01043F8C, CL_PKG_VT = 0x00FB2600;
+static const DWORD CL_SLOT = TS3A(0x0106528C), CL_EA_LOAD = TS3A(0x00C70320), CL_FIXUP = TS3A(0x00AB5130);
+static const DWORD CL_WM_PP = TS3A(0x011ECBC4), CL_LOT_VT = TS3A(0x01065268), CL_LAYER_VT = TS3A(0x010641B0), CL_CTX_VT = TS3A(0x01043F8C), CL_PKG_VT = TS3A(0x00FB2600);
 // the world database classes 0xC63500 opens (docs/51 V-660-4): DBPF subclass (World/userKey) and PackedStream; slot +0x0C kind id,
 // slot +0x28 returns the path pointer (DBPF +0x24, PackedStream +0x1C) [verified, capstone 1.67]
-static const DWORD CL_PKG_VT2 = 0x01048DA0, CL_PSTREAM_VT = 0x00FFD790;  // kind ids 0x2A43BD44 (both DBPF), 0x03C4B9A4
-static const DWORD CL_NEW = 0x004E4170, CL_PKG_CTOR = 0x004A8F70, CL_CTX_CTOR = 0x007D76F0, CL_CTX_DTOR = 0x007D7760;
-static const DWORD CL_SET_INIT = 0x00936EB0, CL_SET_FILL = 0x009375A0, CL_SET_DTOR = 0x00936CE0, CL_RD_CTOR = 0x007D3C30, CL_RD_DTOR = 0x007D3C60;
-static const DWORD CL_TAB_CTOR = 0x007D69B0, CL_TAB_DTOR = 0x007D6660, CL_TAB_LOAD = 0x007D71C0, CL_NAMES = 0x00C71740, CL_SCENE = 0x00AC1130;
+static const DWORD CL_PKG_VT2 = TS3A(0x01048DA0), CL_PSTREAM_VT = TS3A(0x00FFD790);  // kind ids 0x2A43BD44 (both DBPF), 0x03C4B9A4
+static const DWORD CL_NEW = TS3A(0x004E4170), CL_PKG_CTOR = TS3A(0x004A8F70), CL_CTX_CTOR = TS3A(0x007D76F0), CL_CTX_DTOR = TS3A(0x007D7760);
+static const DWORD CL_SET_INIT = TS3A(0x00936EB0), CL_SET_FILL = TS3A(0x009375A0), CL_SET_DTOR = TS3A(0x00936CE0), CL_RD_CTOR = TS3A(0x007D3C30), CL_RD_DTOR = TS3A(0x007D3C60);
+static const DWORD CL_TAB_CTOR = TS3A(0x007D69B0), CL_TAB_DTOR = TS3A(0x007D6660), CL_TAB_LOAD = TS3A(0x007D71C0), CL_NAMES = TS3A(0x00C71740), CL_SCENE = TS3A(0x00AC1130);
 static const DWORD CL_TABLE_GROUP = 0x00F0B54D;
 // re-cloud page-out (Atlas P1 OutBegin / OutWrite, docs/370 §75), Steam 1.67, re-read with capstone 2026-12-04: tagged new (cdecl,
 // size/name/flags used), writer ctor / init / dtor (vtable 0x0101A218, ret 0), set mode (writes set+0x19, ret 4), script save begin
 // (sets ctx+0x41, ret 0), lot vtable +0x28 = 0xC6F520 (ret 0xC), table save (ret 0x14), script save end 0x94F3D0 (ctx vtable +0x1C
 // 0x94F640 calls it for a per-lot save: clears ctx+0x41 and writes the script stream into the stream context, ret 4)
-static const DWORD CL_NEW_TAGGED = 0x004E41F0, CL_WR_CTOR = 0x007D3F70, CL_WR_INIT = 0x007D4420, CL_WR_DTOR = 0x007D3EC0, CL_SET_MODE = 0x00936DB0;
-static const DWORD CL_SCRIPT_SAVE = 0x0094ED90, CL_SCRIPT_END = 0x0094F3D0, CL_LOT_SAVE = 0x00C6F520, CL_TAB_SAVE = 0x007D6710;
+static const DWORD CL_NEW_TAGGED = TS3A(0x004E41F0), CL_WR_CTOR = TS3A(0x007D3F70), CL_WR_INIT = TS3A(0x007D4420), CL_WR_DTOR = TS3A(0x007D3EC0), CL_SET_MODE = TS3A(0x00936DB0);
+static const DWORD CL_SCRIPT_SAVE = TS3A(0x0094ED90), CL_SCRIPT_END = TS3A(0x0094F3D0), CL_LOT_SAVE = TS3A(0x00C6F520), CL_TAB_SAVE = TS3A(0x007D6710);
 #define CL_RD(a) (*(volatile DWORD*)(uintptr_t)(a))
 #define CL_RB(a) (*(volatile u8*)(uintptr_t)(a))
 #define CL_VT(o, off) CL_RD(CL_RD(o) + (off))
@@ -852,7 +852,7 @@ static bool g_clKeepOn;           // [Clouded] KeepObjects=1 and the call site p
 static int g_clGate;              // 0 off, 1 born keep load, 2 page-in of a keep lot
 static ClU64 g_clGateLot;
 static volatile LONG g_clKeepFlagged, g_clKeepTwins, g_clKeepLoaded;
-static const DWORD CL_CREATE_FN = 0x00939B60, CL_CREATE_SITE = 0x00C71067, CL_SCRIPT_COMP = 0x00741D50;
+static const DWORD CL_CREATE_FN = TS3A(0x00939B60), CL_CREATE_SITE = TS3A(0x00C71067), CL_SCRIPT_COMP = TS3A(0x00741D50);
 static int ClParseCloud(const char* p, size_t n, ClCloud* out, int cap) {
     int k = 0;
     char line[96];
@@ -1215,8 +1215,8 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
 // its layer copy by id (vanilla ids, vanilla delete list). Sites [verified, docs/370 §41.7]: E8 rel32 to the creator, thiscall,
 // ecx = the lot's manager; lot = [mgr + lotOff]; the callers ignore eax.
 static const DWORD CL_DEF_STAIRS = 1, CL_DEF_POOL = 2, CL_DEF_PLAT = 4, CL_DEF_LATE = 0x100;
-static const DWORD CL_STAIRS_FN = 0x00B22B00, CL_POOL_FN = 0x00B6D8F0, CL_PLAT_FN = 0x00B57F20;
-static const DWORD CL_POOLS_ALL = 0x00B6E4F0, CL_PLATS_ALL = 0x00B587D0;  // the finish-load passes (pool, platform managers)
+static const DWORD CL_STAIRS_FN = TS3A(0x00B22B00), CL_POOL_FN = TS3A(0x00B6D8F0), CL_PLAT_FN = TS3A(0x00B57F20);
+static const DWORD CL_POOLS_ALL = TS3A(0x00B6E4F0), CL_PLATS_ALL = TS3A(0x00B587D0);  // the finish-load passes (pool, platform managers)
 static const DWORD CL_MGR_STAIRS = 0x2B4, CL_MGR_POOL = 0x2BC, CL_MGR_PLAT = 0x2C0;  // lot fields holding the managers
 static const char* volatile g_clStep = "";  // the page-in step running (fault log)
 static bool g_clDefer;  // call sites rewritten
@@ -1279,10 +1279,10 @@ static __declspec(naked) void ClGatePlat() {  // ecx = platform manager, lot = [
     }
 }
 static const CallSite kClDeferSites[] = {
-    {0x00ACE1F5, CL_STAIRS_FN, (void*)ClGateStairs}, {0x008351AA, CL_STAIRS_FN, (void*)ClGateStairs},
-    {0x00B6E4F2, CL_POOL_FN, (void*)ClGatePool},     {0x00B6E518, CL_POOL_FN, (void*)ClGatePool},     {0x00B6E52E, CL_POOL_FN, (void*)ClGatePool},
-    {0x00B587D4, CL_PLAT_FN, (void*)ClGatePlat},     {0x00B587F9, CL_PLAT_FN, (void*)ClGatePlat},     {0x00B58826, CL_PLAT_FN, (void*)ClGatePlat},
-    {0x00ACF0EA, CL_PLAT_FN, (void*)ClGatePlat}};  // active-lot change (build mode, 0xACF0C0): a born lot is never active; gated anyway
+    {TS3A(0x00ACE1F5), CL_STAIRS_FN, (void*)ClGateStairs}, {TS3A(0x008351AA), CL_STAIRS_FN, (void*)ClGateStairs},
+    {TS3A(0x00B6E4F2), CL_POOL_FN, (void*)ClGatePool},     {TS3A(0x00B6E518), CL_POOL_FN, (void*)ClGatePool},     {TS3A(0x00B6E52E), CL_POOL_FN, (void*)ClGatePool},
+    {TS3A(0x00B587D4), CL_PLAT_FN, (void*)ClGatePlat},     {TS3A(0x00B587F9), CL_PLAT_FN, (void*)ClGatePlat},     {TS3A(0x00B58826), CL_PLAT_FN, (void*)ClGatePlat},
+    {TS3A(0x00ACF0EA), CL_PLAT_FN, (void*)ClGatePlat}};  // active-lot change (build mode, 0xACF0C0): a born lot is never active; gated anyway
 // after the page-in's layer load (inside the lot CS, after scene add): the creators the born load skipped, in EA's order
 static DWORD ClDeferLate(DWORD lot, DWORD bits) {
     if (!g_clDefer || !bits) return 0;
@@ -1387,7 +1387,7 @@ static bool ClLayerPre(ClLayerState& s, bool sliced) {
     CL_T5(CL_TAB_LOAD, g_clIo.table, g_clIo.ctx, CL_TABLE_GROUP, (DWORD)s.id, (DWORD)(s.id >> 32), 0);
     if ((g_clCostOn || sliced) && script && Readable((const void*)(uintptr_t)script, 0x5C)) {
         memcpy(g_clCtxVt, (const void*)(uintptr_t)CL_CTX_VT, sizeof g_clCtxVt);
-        if (CL_RD(script) == CL_CTX_VT && g_clCtxVt[2] == 0x00950240 && g_clCtxVt[3] == 0x0094FB60) {  // EA's own slots only
+        if (CL_RD(script) == CL_CTX_VT && g_clCtxVt[2] == TS3A(0x00950240) && g_clCtxVt[3] == TS3A(0x0094FB60)) {  // EA's own slots only
             g_clEaBegin = g_clCtxVt[2], g_clEaEnd = g_clCtxVt[3];
             g_clCtxVt[2] = (DWORD)(uintptr_t)ClCtxBegin, g_clCtxVt[3] = (DWORD)(uintptr_t)ClCtxEnd;
             *(DWORD*)(uintptr_t)script = (DWORD)(uintptr_t)g_clCtxVt, s.swapped = script;
@@ -2328,7 +2328,7 @@ static int __cdecl ClIcImposter(DWORD lo, DWORD hi, int op) { CL_GUARDED(ClImpos
 // 0x94EF80 binds the queue against the world-file reader, then EndLoadObjects (V-660-71). A page-in queues the same records but
 // never drains (no OBJS stream, I-660-73), so a record with saved script state comes back with no logic. With the switch, the
 // queue call records (id, index) of the plain born row being paged in; ts3fixes then binds the logic it held from the reader.
-static const DWORD CL_BS_SITE = 0x009503F3, CL_BS_FN = 0x0094FCE0;
+static const DWORD CL_BS_SITE = TS3A(0x009503F3), CL_BS_FN = TS3A(0x0094FCE0);
 static const int CL_BS_MAX = 512;
 
 static DWORD g_clBsPair[CL_BS_MAX][3];
@@ -2346,15 +2346,15 @@ static int __cdecl ClIcPagedState(DWORD lo, DWORD hi) {  // -1 no row, else the 
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     return k < 0 ? -1 : (int)g_clSet[k].flags;
 }
-// ---- docs/370 §65.8 id reserve + page-in remap ([Clouded] ReserveIds=0, Steam 1.67 only, sim thread only) ----
+// ---- docs/370 §65.8 id reserve + page-in remap ([Clouded] ReserveIds=0, sim thread only) ----
 // Reserve: the two calls into the id generator 0x7CFC00 (cdecl, one int arg, u64 in edx:eax) inside the script-create draw
 // 0x939680 (0x93968B first draw, 0x9396D7 live-clash redraw) go to ClDrawHook, which redraws while the id is in g_clRes (ids of
 // born / paged-out objects, filled by ts3fixes through Reserve op 1). Remap: the stream create's ReserveId call 0x939B94
 // (thiscall, ret 8, u64; 0 = a live object holds the saved id) goes to ClReserveHook: only inside a clouded page-in, a failed
 // non-zero id is retried with a fresh draw and the old -> new pair kept for ts3fixes (CloudedIdentityCore.Remap). Other creates
 // (world load, save load) are untouched: the hook returns EA's answer.
-static const DWORD CL_IDGEN = 0x007CFC00, CL_IDGEN_SITE1 = 0x0093968B, CL_IDGEN_SITE2 = 0x009396D7;
-static const DWORD CL_RESERVE = 0x009399F0, CL_RESERVE_SITE = 0x00939B94;
+static const DWORD CL_IDGEN = TS3A(0x007CFC00), CL_IDGEN_SITE1 = TS3A(0x0093968B), CL_IDGEN_SITE2 = TS3A(0x009396D7);
+static const DWORD CL_RESERVE = TS3A(0x009399F0), CL_RESERVE_SITE = TS3A(0x00939B94);
 enum { CL_RES_CAP = 16384, CL_REMAP_MAX = 256, CL_REDRAW_MAX = 64 };
 static ClU64 g_clRes[CL_RES_CAP];  // open addressing; 0 = empty, 1 = deleted (EA ids are never 0 or 1)
 static int g_clResN, g_clResUsed;
@@ -2450,7 +2450,7 @@ static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPa
 // drops bit 1 only (bits 2 and 4 pass). Runs on the thread that handles lot messages; g_clSet is the sim thread's: a torn
 // row read can only miss (no veto, vanilla), never name another lot. Page-in lifts the veto first (ClImpPageIn) and re-posts
 // EA's own activation message when the lot is scored active, so the detailed view loads with the objects.
-static const DWORD CL_RSET = 0x00AE6080, CL_MSG_ALLOC = 0x00AE00A0, CL_MSG_VT = 0x0107E790, CL_MSG_SEND = 0x00AB4BC0, CL_MSG_ACTIVE = 0x0421FEFD;
+static const DWORD CL_RSET = TS3A(0x00AE6080), CL_MSG_ALLOC = TS3A(0x00AE00A0), CL_MSG_VT = TS3A(0x0107E790), CL_MSG_SEND = TS3A(0x00AB4BC0), CL_MSG_ACTIVE = 0x0421FEFD;
 static const u8 kClRset[] = {0x53, 0x8A, 0x5C, 0x24, 0x0C};  // push ebx; mov bl,[esp+0xC]
 enum { CL_IMP_EX = 64, CL_IMP_STALE_MS = 3000 };
 typedef void(__fastcall* ClRsetFn)(DWORD r, DWORD edx, DWORD mask, DWORD on);
@@ -2734,7 +2734,7 @@ static bool ApplyClouded(const wchar_t* ini) {
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;
 }
-#else   // EA 1.69 / retail: no table rows for these addresses
+#else   // retail: no table rows for these addresses
 struct Ts3nClouded { LONG version, abi, enabled; void *a, *b, *c; LONG n[8]; };
 extern "C" __declspec(dllexport) Ts3nClouded ts3native_clouded = {1, 1, 0, NULL, NULL, NULL, {}};
 static void ClSavePre() {}
@@ -2744,7 +2744,7 @@ static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here;
     return 0;
 }
 static bool ApplyClouded(const wchar_t* ini) {
-    if (GetPrivateProfileIntW(L"Clouded", L"Born", 0, ini)) Log("SKIP clouded: born is Steam 1.67 only (no rows for this build)");
+    if (GetPrivateProfileIntW(L"Clouded", L"Born", 0, ini)) Log("SKIP clouded: born is compiled out on retail 1.67 (no rows for this build)");
     return false;
 }
 #endif

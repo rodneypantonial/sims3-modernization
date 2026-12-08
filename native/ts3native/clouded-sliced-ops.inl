@@ -37,7 +37,7 @@ static void ClSlRefused(ClU64 id, const char* why) {
 // them meanwhile keeps its value). Footprint is not touched (NPCs route around the lot through HpClouded). Pure native
 // [verified capstone 1.67]: World_ObjectGetHiddenFlags 0x78D400 (cdecl lo, hi), World_ObjectSetHiddenFlags 0x78D360 (cdecl lo,
 // hi, flags), both find the object by id and null-check its components.
-static const DWORD CL_HID_GET = 0x0078D400, CL_HID_SET = 0x0078D360, CL_HID_MODEL = 1;
+static const DWORD CL_HID_GET = TS3A(0x0078D400), CL_HID_SET = TS3A(0x0078D360), CL_HID_MODEL = 1;
 struct ClSlHid { DWORD lo, hi, old; };
 static ClSlHid* g_clSlHid;
 static DWORD g_clSlHidN, g_clSlHidCap;

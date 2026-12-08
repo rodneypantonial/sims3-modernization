@@ -158,7 +158,7 @@ static int RkPageInImpl(ClU64 id, const ClU64* ids, int n) {
 // the caller destroyed the objects first (ts3fixes: managed teardown after its exemptions); they page back in from the record
 static int RkPageOutImpl(ClU64 id, const ClU64* ids, int n) {
     if (!g_rkOn || !g_rkFor[0]) return -1;
-    const DWORD svc = ((DWORD(__cdecl*)())(uintptr_t)0x00938B50)();  // ObjectService_Get
+    const DWORD svc = ((DWORD(__cdecl*)())(uintptr_t)TS3A(0x00938B50))();  // ObjectService_Get
     int k = 0;
     for (int i = 0; i < n; i++) {
         if (!RkFind(id, ids[i])) return -2;     // not a world-file record of this lot
