@@ -48,11 +48,17 @@ export type Deps = {
 export type RwOp = { code: number; why: string[] };
 export type Rw = { snapshot: () => Promise<RwOp>; rewind: () => Promise<RwOp>; quit: () => Promise<unknown> };
 export type LaneStep = { name: string; at?: 'clouded' | 'in' | 'out' | 'back'; gate?: { cmd: string; args?: any; mustMatch?: string }; cmd: string; args?: any; mustMatch?: string };
-export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
+export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[] };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
 export const hexOf = (id: string) => BigInt(id).toString(16).toUpperCase().padStart(16, '0');
+// args.onlyLots (decimal or 0x hex ids): sweep only these of the lots clouded at start; listed lots not clouded then are named, not run
+export function onlyFilter<T extends { id: string }>(clouded: T[], only?: string[]): { lots: T[]; missing: string[] } {
+  if (!only) return { lots: clouded, missing: [] };
+  const want = new Set(only.map(x => hexOf(x))), lots = clouded.filter(l => want.has(hexOf(l.id))), got = new Set(lots.map(l => hexOf(l.id)));
+  return { lots, missing: [...want].filter(x => !got.has(x)).map(x => '0x' + x) };
+}
 // failure words on a log line that names the lot ("differs 0" / "unresolved 0" are fine)
 export const BAD_RE = /census=differs|cloudedborn: differs lot=|\bFAIL\b|Dangling=|\bnulled=[1-9]|problem: |unresolved=[1-9]|walk-incomplete|\bthrew\b|pose=differs/;
 export const pageInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `));
@@ -130,9 +136,11 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   clouded.sort((x, y) => (BigInt(x.id) < BigInt(y.id) ? -1 : 1));
   // resume (the job after a crash or a failed rewind, on a fresh load): lots the earlier job finished and the one it crashed in are not run again
   const seen = (id: string) => !!prev && (prev.done.has(hexOf(id)) || prev.open === hexOf(id));
-  const todo = clouded.filter(l => !seen(l.id)).slice(0, a.maxLots ?? clouded.length);
+  const only = onlyFilter(clouded, a.onlyLots);
+  if (a.onlyLots) d.out(`sweep onlyLots: ${a.onlyLots.length} listed, ${only.lots.length} clouded at start${only.missing.length ? `, not clouded: ${only.missing.join(',')}` : ''}`);
+  const todo = only.lots.filter(l => !seen(l.id)).slice(0, a.maxLots ?? only.lots.length);
   const resumed = !prev ? '' : prev.open ? 'resumed after crash' : `resumed after ${prev.resume ? 'a failed rewind' : 'a stop'}`;
-  d.out(`sweep ${world}: ${lots.result.length} lots, ${clouded.length} clouded at start${prev ? `, ${clouded.length - todo.length} done before (${resumed})` : ''}${todo.length < clouded.length && !prev ? `, first ${todo.length} swept (maxLots)` : ''}, active household ${activeHh ?? 'unknown'}`);
+  d.out(`sweep ${world}: ${lots.result.length} lots, ${clouded.length} clouded at start${prev ? `, ${clouded.length - todo.length} done before (${resumed})` : ''}${todo.length < clouded.length && !prev ? `, first ${todo.length} swept (maxLots or onlyLots)` : ''}, active household ${activeHh ?? 'unknown'}`);
   const gates = new Map<string, boolean>();
   const gateOn = async (s: LaneStep) => {
     if (!s.gate) return true;
@@ -273,6 +281,11 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
 async function selfTest() {
   assert.equal(hexOf('255'), '00000000000000FF');
   assert.equal(hexOf('12566732157936628144'), 'AE660050F54A71B0');   // 64-bit exact (a Number would round it)
+  assert.equal(hexOf('0xAE660050F54A71B0'), 'AE660050F54A71B0');
+  const of = onlyFilter([{ id: '255' }, { id: '12566732157936628144' }, { id: '7' }], ['0x00000000000000FF', '0xAE660050F54A71B0', '0x0000000000000100']);
+  assert.deepEqual([of.lots.map(l => l.id), of.missing], [['255', '12566732157936628144'], ['0x0000000000000100']]);
+  assert.equal(onlyFilter([{ id: '1' }]).lots.length, 1);
+  assert.match('sweep onlyLots: 3 listed, 2 clouded at start, not clouded: 0x0000000000000100', /^sweep onlyLots: \d+ listed, [1-9]\d* clouded at start/);
   // regexes on real line shapes (CloudedBorn.cs CbFinish, CloudedRecloud.cs RcFinish)
   const pin = '12:00:01 cloudedborn: pagein lot=0x00000000000000FF why=recloud-in rc=0 ms=12.5 passes=2 objects=40 vanilla=40 random=0 worth=100 vanilla-worth=100 census=equal';
   assert.ok(pageInOk(pin) && pageInLine(pin, '00000000000000FF') === pin);
