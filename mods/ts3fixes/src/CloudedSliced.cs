@@ -342,8 +342,10 @@ namespace Ts3Fixes
             if (lot == null || !SpiOn()) return false;
             ulong id = lot.LotId;
             Sim a = entry.InstanceActor as Sim;
-            if (!IsPlayerSim(a)) { if (SpiLoading(id)) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(id, "queue")); return true; } return false; }
-            if (SpiEtaOn() && CbIndex(id) >= 0)
+            bool p = IsPlayerSim(a);
+            int act = CloudedSlicedCore.QueueAct(p, SpiLoading(id), SpiEtaOn(), p && CbIndex(id) >= 0);   // CbIndex only for a player Sim
+            if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(id, "queue")); return true; }
+            if (act == CloudedSlicedCore.kActWait)
             {
                 float d = a == null ? 0 : CldDist(a.Position, lot);
                 SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs() + (long)(SpiEtaMs(d) * 1000), d, false, "queue " + entry.GetType().Name);
@@ -358,8 +360,9 @@ namespace Ts3Fixes
         {
             if (lot == null || !SpiOn() || !SpiPipeline(lot.LotId)) return true;
             Sim a = ii.InstanceActor as Sim;
-            if (!IsPlayerSim(a)) { if (SpiLoading(lot.LotId)) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(lot.LotId, "run")); return false; } return true; }
-            if (SpiEtaOn()) SpiWaitLoaded(a, lot.LotId, "run", -1);
+            int act = CloudedSlicedCore.RunAct(IsPlayerSim(a), SpiLoading(lot.LotId), SpiEtaOn());
+            if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(lot.LotId, "run")); return false; }
+            if (act == CloudedSlicedCore.kActWait) SpiWaitLoaded(a, lot.LotId, "run", -1);
             return true;
         }
 

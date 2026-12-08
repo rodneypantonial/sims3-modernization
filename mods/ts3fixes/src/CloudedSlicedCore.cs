@@ -89,6 +89,24 @@ namespace Ts3Fixes
             return waitedMs >= kEdgeCapMs ? 2 : 1;
         }
 
+        // H1 (SpiRunHook) on a lot in the sliced pipeline: an NPC onto a Loading lot is refused (its vanilla re-plan), else runs; a
+        // household / selected / unknown-scope Sim (player = IsPlayerSim; HouseholdToo never lifts it: a refusal is a skip) is
+        // never refused: it waits for Loaded with the ETA on (the edge wait, capped), else runs
+        public const int kActRun = 0, kActRefuse = 1, kActWait = 2;
+        public static int RunAct(bool player, bool loading, bool etaOn)
+        {
+            if (!player) return loading ? kActRefuse : kActRun;
+            return etaOn ? kActWait : kActRun;
+        }
+
+        // H2 (SpiQueueHook): an NPC queueing onto a Loading lot is refused; a player Sim's destination that is still clouded is
+        // queued with its ETA (kActWait = want the lot, the insert goes on); nothing else changes
+        public static int QueueAct(bool player, bool loading, bool etaOn, bool clouded)
+        {
+            if (!player) return loading ? kActRefuse : kActRun;
+            return etaOn && clouded ? kActWait : kActRun;
+        }
+
         // the route wait (P3): wait only while the work left is longer than the trip, at most the cap
         public static bool RouteWaitMore(double leftMs, double etaMs, double waitedMs) { return leftMs > etaMs && waitedMs < kEdgeCapMs; }
 

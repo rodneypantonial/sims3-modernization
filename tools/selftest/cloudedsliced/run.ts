@@ -65,9 +65,9 @@ if (!sl.includes('if (!Sims3.SimIFace.Objects.IsValid(g) || GameObject.GetObject
 if (!sl.includes('if (v == 0 || (pre != null && pre.ContainsKey(v))) continue;')) fail('freeze: only the page-in\'s new objects');
 // household: never refused (IsPlayerSim: selected + unknown scope = player, not lifted by HouseholdToo)
 const q = between(sl, 'static bool SpiQueueHook(', 'static bool SpiOwnsDest(');
-if (!q.includes('if (!IsPlayerSim(a)) { if (SpiLoading(id)) { PatchCounters()[6024]++;')) fail('queue refusal: NPCs only, Loading lots only');
+if (!q.includes('bool p = IsPlayerSim(a);') || !q.includes('CloudedSlicedCore.QueueAct(p, SpiLoading(id), SpiEtaOn(), p && CbIndex(id) >= 0);') || !q.includes('if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++;')) fail('queue refusal: NPCs only, Loading lots only (QueueAct, tools/selftest/cloudinggates)');
 const r = between(sl, 'static bool SpiRunHook(', 'static void SpiRouteHook(');
-if (!r.includes('if (!IsPlayerSim(a)) { if (SpiLoading(lot.LotId)) { PatchCounters()[6024]++;') || !r.includes('SpiWaitLoaded(a, lot.LotId, "run", -1);')) fail('run: NPC refused on a Loading lot, household waits');
+if (!r.includes('CloudedSlicedCore.RunAct(IsPlayerSim(a), SpiLoading(lot.LotId), SpiEtaOn());') || !r.includes('if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++;') || !r.includes('if (act == CloudedSlicedCore.kActWait) SpiWaitLoaded(a, lot.LotId, "run", -1);')) fail('run: NPC refused on a Loading lot, household waits');
 if (!between(sl, 'static void SpiRouteHook(', 'static void SpiWaitLoaded(').includes('!IsPlayerSim(s)) return;')) fail('route hook: household only');
 const w = between(sl, 'static void SpiWaitLoaded(', 'public static string SlicedPageInCheck(');
 if (w.includes('Cancel(') || w.includes('SetPosition') || w.includes('Teleport') || w.includes('return false')) fail('the edge wait never cancels, moves or refuses the Sim');

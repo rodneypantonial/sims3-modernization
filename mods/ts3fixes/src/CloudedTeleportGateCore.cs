@@ -50,6 +50,19 @@ namespace Ts3Fixes
             return farOn && npc && unseen && !sameLot && st == kClouded;
         }
 
+        // far-Sim scope (TgFarTake, TgTripStart, TgRouteStart): player = UdPlayer (household, selected or unknown scope; HouseholdToo
+        // never lifts it: a far take is a fake); never the lot the Sim already stands on
+        public static bool FarScope(bool farOn, bool player, bool sameLot) { return farOn && !player && !sameLot; }
+
+        // landing states the far arm looks at before any hold (H1 TgTripStart, H2 TgFarCandidate): Clouded, or Unloading (held first)
+        public static bool FarState(int st) { return st == kClouded || st == kUnloading; }
+
+        // after a hold that ended Loaded: a Sim or spot that turned seen while held gives up (the caller's vanilla path)
+        public static int AfterHold(int was, int st, bool stillUnseen)
+        {
+            return st == kLoaded && was != st && !stillUnseen ? kGiveUp : st;
+        }
+
         // [inferred] a plausible on-foot / by-car trip time for the far record's arrival: 60 m per sim-minute, 1..120 sim-minutes
         public static float TravelMin(float distM)
         {

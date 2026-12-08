@@ -32,7 +32,7 @@ namespace Ts3Fixes
     //   create placed inside a clouded lot is destroyed (CdHooks -> SgSaw -> SgStep, before the create detector pages it in).
     //   They are not re-made at page-in: one-shot means a new event makes the next one.
     // Household: household lots never cloud (no clear, no gate there). A spawn in an inventory, with a parent (held, carried,
-    // slotted), InUse, or with a Fixes.HouseholdExempt Sim on its reference list is never touched (kept=, hh=). Counters [6020]
+    // slotted), InUse, or with a household / selected / unknown-scope Sim (IsPlayerSim; HouseholdToo never lifts it) on its reference list is never touched (kept=, hh=). Counters [6020]
     // spawns cleared, [6021] spawns blocked, [6022] errors (EA's result kept).
     public static partial class Fixes
     {
@@ -192,7 +192,7 @@ namespace Ts3Fixes
         {
             hh = false;
             List<Sim> refs = g.ReferenceList;
-            if (refs != null) foreach (Sim s in refs) if (HouseholdExempt(s)) hh = true;
+            if (refs != null) foreach (Sim s in refs) if (IsPlayerSim(s)) hh = true;   // IsPlayerSim, not HouseholdExempt: a clear is a cut, HouseholdToo never lifts it (docs/271)
             return hh;
         }
 

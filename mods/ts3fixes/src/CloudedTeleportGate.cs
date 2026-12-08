@@ -115,7 +115,7 @@ namespace Ts3Fixes
                 if (st == TpGateCore.kLoaded) return false;
                 int was = st;
                 st = TgHold(sim, lot, what);
-                if (st == TpGateCore.kLoaded && was != st && (!TownieUnseen(sim, null) || !UfGoalUnseen(pos))) st = TpGateCore.kGiveUp;   // turned seen while held
+                if (st == TpGateCore.kLoaded && was != st) st = TpGateCore.AfterHold(was, st, TownieUnseen(sim, null) && UfGoalUnseen(pos));   // turned seen while held
                 int act = TpGateCore.Placement(st, UhOn());
                 if (act == TpGateCore.kPlace) return false;
                 if (act == TpGateCore.kFarFirst && TgFarTake(sim, lot, pos, "teleport " + what)) return true;
@@ -162,7 +162,7 @@ namespace Ts3Fixes
         // holds no lot (t.Lot 0) and has no walk-off lot (t.L null: past the take window the Sim simply stays, reset).
         static bool TgFarTake(Sim sim, Lot lot, Vector3 dest, string where)
         {
-            if (!UhOn() || UdPlayer(sim)) return false;
+            if (!UhOn() || !TpGateCore.FarScope(true, UdPlayer(sim), false)) return false;
             int refuse;
             FarTake t;
             try { t = FarSurface.TakeForUnload(sim, lot.LotId, 5, out refuse); }
@@ -191,28 +191,27 @@ namespace Ts3Fixes
         {
             if (lot == null || !UhOn()) return true;
             Sim a = ii.InstanceActor as Sim;
-            if (a == null || UdPlayer(a) || a.LotCurrent == lot) return true;
+            if (a == null || !TpGateCore.FarScope(true, UdPlayer(a), a.LotCurrent == lot)) return true;
             int st = TgState(lot);
-            if (st != TpGateCore.kClouded && st != TpGateCore.kUnloading) return true;
+            if (!TpGateCore.FarState(st)) return true;
             if (!TownieUnseen(a, null)) return true;   // seen at start: never faded, walks vanilla
             st = TgHold(a, lot, "trip " + ii.GetType().Name);
-            if (!TpGateCore.TripTake(true, true, TownieUnseen(a, null), a.LotCurrent == lot, st)) return true;
+            if (!TpGateCore.TripTake(true, !UdPlayer(a), TownieUnseen(a, null), a.LotCurrent == lot, st)) return true;
             return !TgFarTake(a, lot, lot.EntryPoint(), "trip " + ii.GetType().Name);
         }
 
         // H2 (VnQueue.InsertHook): the far arm will take this actor at H1, so the queue insert does not page the lot in
         static bool TgFarCandidate(Sim a, Lot lot)
         {
-            if (lot == null || a == null || !UhOn() || UdPlayer(a) || a.LotCurrent == lot) return false;
-            int st = TgState(lot);
-            return (st == TpGateCore.kClouded || st == TpGateCore.kUnloading) && TownieUnseen(a, null);
+            if (lot == null || a == null || !UhOn() || !TpGateCore.FarScope(true, UdPlayer(a), a.LotCurrent == lot)) return false;
+            return TpGateCore.FarState(TgState(lot)) && TownieUnseen(a, null);
         }
 
         // DoRoute catch-all (BlockedUse.cs BuRouteHook, after a successful plan, before the walk): a route to a point on a Clouded
         // lot whose interaction did not target the lot. true = taken, the walk does not run.
         static bool TgRouteStart(Sim s, Route r)
         {
-            if (s == null || r == null || !UhOn() || UdPlayer(s)) return false;
+            if (s == null || r == null || !UhOn() || !TpGateCore.FarScope(true, UdPlayer(s), false)) return false;
             try
             {
                 Lot lot = LotManager.GetLotAtPoint(r.GetDestPoint());
