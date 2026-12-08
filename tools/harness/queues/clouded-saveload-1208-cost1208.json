@@ -1,6 +1,6 @@
 {
   "name": "clouded-saveload-1208",
-  "note": "clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2 (set clouded-cost-1208, ts3native 0.36.317-cc1208; pins mapped variant by variant). s2 copy (set clouded-1208s2 = clouded-1207r1f identity objdiff on, docs/370 §145 + save-load born cloud; the save-load stage feeds FpMark, so save-load lots get the identity diff at page-in); read-backs version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity, SaveLoad=1. docs/370 §10.2: born clouding on save load (seam 1, deferred bind), build set clouded-1208s2 (clouded-1207r1e + [Clouded] SaveLoad=1 + kCloudedSaveLoad). Correctness only (BP-style checks: scriptErrorsMax 0, switch read-back, defer-match, hold, bind, census round trip differs 0, household untouched). Job 2 needs Saves/Baseline-Rivervue.sims3 (Rodney copies it): missing = N/A \"save Baseline-Rivervue missing in Saves/\", the queue goes on. NOT RUN.",
+  "note": "clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2 (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). s2 copy (set clouded-1208s2 = clouded-1207r1f identity objdiff on, docs/370 §145 + save-load born cloud; the save-load stage feeds FpMark, so save-load lots get the identity diff at page-in); read-backs version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity, SaveLoad=1. docs/370 §10.2: born clouding on save load (seam 1, deferred bind), build set clouded-1208s2 (clouded-1207r1e + [Clouded] SaveLoad=1 + kCloudedSaveLoad). Correctness only (BP-style checks: scriptErrorsMax 0, switch read-back, defer-match, hold, bind, census round trip differs 0, household untouched). Job 2 needs Saves/Baseline-Rivervue.sims3 (Rodney copies it): missing = N/A \"save Baseline-Rivervue missing in Saves/\", the queue goes on. NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
@@ -782,12 +782,12 @@
         "ts3fixes: cloudedborn: travel arrival lot=0x1 frames=0 paged"
       ]
     },
-    "^ts3native 0.36.317-cc1208 ": {
+    "^ts3native 0.36.318-cc1208 ": {
       "match": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.314-c1208s2 (built Dec  8 2026) loaded"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ]
     },
     "^ts3fixes: bornscript: world load held [1-9]\\d* alarms parked \\d+ urns served \\d+ failed 0$": {
@@ -1050,7 +1050,7 @@
         "repro": "clouded-saveload-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
@@ -1128,7 +1128,7 @@
         "repro": "clouded-saveload-rv"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,

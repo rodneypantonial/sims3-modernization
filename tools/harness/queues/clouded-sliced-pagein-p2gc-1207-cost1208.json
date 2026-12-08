@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k (set clouded-cost-1208, ts3native 0.36.317-cc1208; pins mapped variant by variant). clouded-1207r2k copy (native + ts3fixes, feature/native-destroy-record-1208: [Clouded] DestroyRecord=1 in every Born job, the sliced re-cloud absorb reads the native destroy ring; docs/384 §4.1 r2k, docs/51 §716; r2j runs first as the baseline arm, compare max-absorb-ms with node tools/harness/pagein-cost.ts) of the r2j queue. Was: clouded-1207r2j copy (ts3fixes only, bugfix/preload-ring-gate-1208: sliced re-cloud drop absorb walks a per-lot index of live outside objects; sliced summary max-slice-ms is LOG ONLY (Rodney 12-08, no forbid; read it with node tools/harness/pagein-cost.ts <log folder>), docs/384 §4.1 r2j) of the clouded-1207r2i copy (ts3fixes only, bugfix/preload-ring-gate-1208: preload ring counts done with no clouded row left; sliced re-cloud drop drops one object per step, docs/384 §4.1) of the clouded-1207r2h copy (ts3fixes only, bugfix/recloud-fx-onlist-1208: docs/370 §121.3 owner effects moved onto the owner lot list at page-in, off-list = present census rule removed) of the clouded-1207r2g copy (ts3fixes only, feature/recloud-identity-1208: docs/370 §145 identity objdiff ported to the r2 line and extended to the re-cloud page-out/page-in, sliced re-cloud and houseboat-unit rows (§145.7); kCloudedBornIdentity on in the correctness arms (-sliced, main), off in -pc; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2f copy (ts3fixes only, bugfix/cpark-recloud-census-1208: recloud fx-why diag per lost-effect owner, docs/370 §121.1; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2e copy (bugfix/r2-p2-fiber-1208: docs/384 §15 create-fail lines, uncapped sliced lines, hhvisit-arm / pausecount / preload-ring repro fixes; before that bugfix/r2-sliced-reds-1208: SlicedPageIn with [MonoThread] Mode=1, fill skips a lot mid re-cloud slice, hhvisit2 fallback, pagein-cost-sv ring off for its cycles, CdForget merged) of clouded-sliced-pagein-p2gc-1207 (set clouded-1207r2e, ts3fixes clouded-1207r2f-sliced). docs/384 §14.2 P2 GC fix (feature/sliced-pagein-p2gc-1207, built, NOT RUN): correctness only, Apex + bridge, Sunset Valley. Build ts3native.asi.sliced-pagein-p2gc-1207 (0.36.315-gc1207, [Clouded] SlicedPageIn=1 per job) + ts3fixes.package.sliced-pagein-p2gc-1207 (P1 consumer, kCloudedSlicedPageIn + kCloudedPageInEta + kCloudedPageInCost on). Jobs: household visit (sliced path), GC stress, paused page-in, re-cloud slicing (recloud-in through P1). Household untouched: the household lot is never clouded; round trip differs 0, no household-born line; scriptErrorsMax 0. Switch read-back: native OK lines + settings on lines + version. NOT RUN.",
+  "note": "clouded-cost-1208 copy of clouded-sliced-pagein-p2gc-1207-clouded-1207r2k (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). clouded-1207r2k copy (native + ts3fixes, feature/native-destroy-record-1208: [Clouded] DestroyRecord=1 in every Born job, the sliced re-cloud absorb reads the native destroy ring; docs/384 §4.1 r2k, docs/51 §716; r2j runs first as the baseline arm, compare max-absorb-ms with node tools/harness/pagein-cost.ts) of the r2j queue. Was: clouded-1207r2j copy (ts3fixes only, bugfix/preload-ring-gate-1208: sliced re-cloud drop absorb walks a per-lot index of live outside objects; sliced summary max-slice-ms is LOG ONLY (Rodney 12-08, no forbid; read it with node tools/harness/pagein-cost.ts <log folder>), docs/384 §4.1 r2j) of the clouded-1207r2i copy (ts3fixes only, bugfix/preload-ring-gate-1208: preload ring counts done with no clouded row left; sliced re-cloud drop drops one object per step, docs/384 §4.1) of the clouded-1207r2h copy (ts3fixes only, bugfix/recloud-fx-onlist-1208: docs/370 §121.3 owner effects moved onto the owner lot list at page-in, off-list = present census rule removed) of the clouded-1207r2g copy (ts3fixes only, feature/recloud-identity-1208: docs/370 §145 identity objdiff ported to the r2 line and extended to the re-cloud page-out/page-in, sliced re-cloud and houseboat-unit rows (§145.7); kCloudedBornIdentity on in the correctness arms (-sliced, main), off in -pc; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2f copy (ts3fixes only, bugfix/cpark-recloud-census-1208: recloud fx-why diag per lost-effect owner, docs/370 §121.1; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2e copy (bugfix/r2-p2-fiber-1208: docs/384 §15 create-fail lines, uncapped sliced lines, hhvisit-arm / pausecount / preload-ring repro fixes; before that bugfix/r2-sliced-reds-1208: SlicedPageIn with [MonoThread] Mode=1, fill skips a lot mid re-cloud slice, hhvisit2 fallback, pagein-cost-sv ring off for its cycles, CdForget merged) of clouded-sliced-pagein-p2gc-1207 (set clouded-1207r2e, ts3fixes clouded-1207r2f-sliced). docs/384 §14.2 P2 GC fix (feature/sliced-pagein-p2gc-1207, built, NOT RUN): correctness only, Apex + bridge, Sunset Valley. Build ts3native.asi.sliced-pagein-p2gc-1207 (0.36.315-gc1207, [Clouded] SlicedPageIn=1 per job) + ts3fixes.package.sliced-pagein-p2gc-1207 (P1 consumer, kCloudedSlicedPageIn + kCloudedPageInEta + kCloudedPageInCost on). Jobs: household visit (sliced path), GC stress, paused page-in, re-cloud slicing (recloud-in through P1). Household untouched: the household lot is never clouded; round trip differs 0, no household-born line; scriptErrorsMax 0. Switch read-back: native OK lines + settings on lines + version. NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -70,12 +70,12 @@
         "ts3fixes: sliced-pagein: status p2=0 queue=0 flight=0 loading=0"
       ]
     },
-    "^ts3native 0.36.317-cc1208 ": {
+    "^ts3native 0.36.318-cc1208 ": {
       "match": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.316-c1207r2k (built Dec  8 2026) loaded"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ]
     },
     "^ts3fixes: sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[0-9]+ total-ms=[0-9]+ path=sliced$": {
@@ -384,7 +384,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
         "^ts3fixes: sliced-pagein: hhvisit lot=0x[0-9A-F]{16} objects=[1-9][0-9]* dist=[0-9]+ queued=True ": 1,
@@ -516,7 +516,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
         "^ts3fixes: sliced-pagein: hhvisit lot=0x[0-9A-F]{16} objects=[1-9][0-9]* dist=[0-9]+ queued=True ": 1,
@@ -648,7 +648,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
         "^ts3fixes: sliced-pagein: pausewant lot=0x[0-9A-F]{16} objects=[1-9][0-9]* state=1$": 1,
@@ -784,7 +784,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPageInCost(, |$)": 1,
@@ -868,7 +868,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
       },

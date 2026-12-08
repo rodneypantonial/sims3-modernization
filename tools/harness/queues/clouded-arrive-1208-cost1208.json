@@ -1,6 +1,6 @@
 {
   "name": "clouded-arrive-1208",
-  "note": "clouded-cost-1208 copy of clouded-arrive-1208 (set clouded-cost-1208, ts3native 0.36.317-cc1208; pins mapped variant by variant). docs/391 §6 MP-1/MP-2 principle smoke (Rodney 12-08: ship on static analysis; this queue is a check, not a gate; not chained). Correctness only: no timing queue (the guard only restores vanilla objects; cost = one CbIndex lookup per lot change). Needs ts3fixes.package.clouded-arrive-1208 (feature/clouded-arrive-1208). Written 2026-12-08, NOT RUN.",
+  "note": "clouded-cost-1208 copy of clouded-arrive-1208 (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). docs/391 §6 MP-1/MP-2 principle smoke (Rodney 12-08: ship on static analysis; this queue is a check, not a gate; not chained). Correctness only: no timing queue (the guard only restores vanilla objects; cost = one CbIndex lookup per lot change). Needs ts3fixes.package.clouded-arrive-1208 (feature/clouded-arrive-1208). Written 2026-12-08, NOT RUN.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
   "regexCases": {

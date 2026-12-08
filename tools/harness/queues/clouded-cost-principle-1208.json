@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-principle-1208: principle smoke of the joined set clouded-cost-1208 (merge/clouded-cost-1208; ts3native 0.36.317-cc1208). Job 1 SV born + page-in + 3 re-clouds with DestroyRecord=1 + LotJournal=1, every cost lane line required; job 2 the S4 save-load round trip. Bin state apex. First in chain clouded-cost-1208, stop on FAIL.",
+  "note": "clouded-cost-principle-1208: principle smoke of the joined set clouded-cost-1208 (merge/clouded-cost-1208; ts3native 0.36.318-cc1208). Job 1 SV born + page-in + 3 re-clouds with DestroyRecord=1 + LotJournal=1, every cost lane line required; job 2 the S4 save-load round trip. Bin state apex. First in chain clouded-cost-1208, stop on FAIL.",
   "rewind": "auto",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -946,12 +946,12 @@
         "clouded: saveload defer-list-written lots=3 clock=1 x"
       ]
     },
-    "^ts3native 0.36.317-cc1208 ": {
+    "^ts3native 0.36.318-cc1208 ": {
       "match": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.316-n2j1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
@@ -1079,7 +1079,7 @@
         "repro": "clouded-pagein-cost-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1211,7 +1211,7 @@
         "repro": "clouded-saveload-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,

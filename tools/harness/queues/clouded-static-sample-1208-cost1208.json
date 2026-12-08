@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-static-sample-1208 (set clouded-cost-1208, ts3native 0.36.317-cc1208; pins mapped variant by variant). clouded-static-sample-1208 (docs/370 §151): one clouded sweep per world restricted (clouded_sweep onlyLots) to the world-file lots of the static runtime-only set cover in docs/data/clouded-static-coverage-1208.md (57 lots, 10 worlds; the 21 Rivervue save lots need a save-load set). Pinned to set clouded-1207r1f (kCloudedBornIdentity on, docs/370 §145). Forbids and requires as the r1f d4 rerun1 sweep jobs, plus the fp mark line (identity captured). Correctness only. After the run: node tools/clouded-static-coverage.ts learn probe-out/queue (the job logs land in the queue output dir; see docs/370 §151.4).",
+  "note": "clouded-cost-1208 copy of clouded-static-sample-1208 (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). clouded-static-sample-1208 (docs/370 §151): one clouded sweep per world restricted (clouded_sweep onlyLots) to the world-file lots of the static runtime-only set cover in docs/data/clouded-static-coverage-1208.md (57 lots, 10 worlds; the 21 Rivervue save lots need a save-load set). Pinned to set clouded-1207r1f (kCloudedBornIdentity on, docs/370 §145). Forbids and requires as the r1f d4 rerun1 sweep jobs, plus the fp mark line (identity captured). Correctness only. After the run: node tools/clouded-static-coverage.ts learn probe-out/queue (the job logs land in the queue output dir; see docs/370 §151.4).",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
@@ -1205,12 +1205,12 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.317-cc1208 ": {
+    "^ts3native 0.36.318-cc1208 ": {
       "match": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.314-c1207r1 (built Dec  8 2026) loaded"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ]
     },
     "^\\[Rewind\\] Park on: ": {
@@ -1422,7 +1422,7 @@
         "repro": "clouded-static-sample-ap"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1540,7 +1540,7 @@
         "repro": "clouded-static-sample-china"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1658,7 +1658,7 @@
         "repro": "clouded-static-sample-egypt"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1776,7 +1776,7 @@
         "repro": "clouded-static-sample-france"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -1894,7 +1894,7 @@
         "repro": "clouded-static-sample-ip"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2012,7 +2012,7 @@
         "repro": "clouded-static-sample-ol"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2130,7 +2130,7 @@
         "repro": "clouded-static-sample-tb"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2248,7 +2248,7 @@
         "repro": "clouded-static-sample-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2366,7 +2366,7 @@
         "repro": "clouded-static-sample-mf"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
@@ -2484,7 +2484,7 @@
         "repro": "clouded-static-sample-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,

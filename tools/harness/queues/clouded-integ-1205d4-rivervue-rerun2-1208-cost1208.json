@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-integ-1205d4-rivervue-rerun2-1208 (set clouded-cost-1208, ts3native 0.36.317-cc1208; pins mapped variant by variant). clouded-integ-1205d4 Rivervue rerun2 (1208): one world-file smoke job (the census and sweep jobs of rerun1 cannot hold a lot on the bare world file), pinned to set clouded-1207r1d (r1c native/ini/agent bytes + bornscript ts3fixes). needs quiet machine: NO. Branch bugfix/rivervue-play-1208; run after chains clouded-1207r1d and clouded-1207r2f end (probe-out/queue/chain-clouded-rivervue-1208b.sh).",
+  "note": "clouded-cost-1208 copy of clouded-integ-1205d4-rivervue-rerun2-1208 (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). clouded-integ-1205d4 Rivervue rerun2 (1208): one world-file smoke job (the census and sweep jobs of rerun1 cannot hold a lot on the bare world file), pinned to set clouded-1207r1d (r1c native/ini/agent bytes + bornscript ts3fixes). needs quiet machine: NO. Branch bugfix/rivervue-play-1208; run after chains clouded-1207r1d and clouded-1207r2f end (probe-out/queue/chain-clouded-rivervue-1208b.sh).",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
@@ -1131,12 +1131,12 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.317-cc1208 ": {
+    "^ts3native 0.36.318-cc1208 ": {
       "match": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.314-c1207r1 (built Dec  8 2026) loaded"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ]
     },
     "^\\[Rewind\\] Park on: ": {
@@ -1340,7 +1340,7 @@
         "repro": "clouded-worldfile-smoke-rvue"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,

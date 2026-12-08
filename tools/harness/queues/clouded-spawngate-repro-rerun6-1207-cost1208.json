@@ -1,14 +1,14 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-spawngate-repro-rerun6-1207-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.317-cc1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden). rerun6 junkpile fx diag (docs/370 §142, branch bugfix/junkpile-fx-1207): spawngate-repro-sv-1207 only, set clouded-1207r1b with ts3fixes.package.junkpile-fxdiag-1207 (= c2ab466d9 junkyard wbd replay fix + recloud fx-diag lines, 52 kClouded* of clouded-1207r1b on). Read the three recloud fx-diag lines of lot 0x6C11001C94514660 (stage=out/pre/finish) per §142 read rules. Census on the junkyard may still differ (open item), other checks as rerun5.",
+  "note": "clouded-cost-1208 copy of clouded-spawngate-repro-rerun6-1207-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden). rerun6 junkpile fx diag (docs/370 §142, branch bugfix/junkpile-fx-1207): spawngate-repro-sv-1207 only, set clouded-1207r1b with ts3fixes.package.junkpile-fxdiag-1207 (= c2ab466d9 junkyard wbd replay fix + recloud fx-diag lines, 52 kClouded* of clouded-1207r1b on). Read the three recloud fx-diag lines of lot 0x6C11001C94514660 (stage=out/pre/finish) per §142 read rules. Census on the junkyard may still differ (open item), other checks as rerun5.",
   "rewind": "auto",
   "stopQueueOnFail": true,
   "regexCases": {
-    "^ts3native 0.36.317-cc1208 ": {
+    "^ts3native 0.36.318-cc1208 ": {
       "match": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.314-c1207r1 (built Dec  8 2026) loaded"
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
@@ -853,7 +853,7 @@
         "repro": "clouded-spawngate-sv-b"
       },
       "logRequire": {
-        "^ts3native 0.36.317-cc1208 ": 1,
+        "^ts3native 0.36.318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
