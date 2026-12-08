@@ -1040,6 +1040,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00D71C00, 0x00D71C40},
     {0x00D71E40, 0x00D71E80},
     {0x00D72170, 0x00000000},
+    {0x00D745A0, 0x00000000},  // clouded-destroyrec.inl (docs/384 §4.1 r2k): unresolved, clouded is Steam 1.67 only
     {0x00D748C2, 0x00000000},
     {0x00D75FA0, 0x00D76200},
     {0x00D75FD8, 0x00D76238},
@@ -1848,4 +1849,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1723;
+constexpr int ts3addr_count = 1724;

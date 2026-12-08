@@ -25,6 +25,8 @@ static const ClStubIc kClStubs[] = {  // value -1 also answers ListRow's ~0u (no
     CL_STUB(ImposterGate, -1),  // docs/382 §8 (ic version 6): -1 = [Clouded] ImposterVeto off
     CL_STUB(DeferStage, -1), CL_STUB(DeferMatch, 0),   CL_STUB(DeferCount, 0),  CL_STUB(Bound, -1),        CL_STUB(DeferRow, -1),  // docs/370 §10.1
     CL_STUB(DeferLoadNow, -1), CL_STUB(Census, 0),
+    CL_STUB(DestroyRec, -1), CL_STUB(DestroyRecId, 0),  // docs/384 §4.1 r2k (ic version 7): -1 = [Clouded] DestroyRecord off
+    CL_STUB(LotJournal, -1), CL_STUB(LotJournalId, 0),  // docs/389 N2 (ic version 9): -1 = [Clouded] LotJournal off
 };
 #undef CL_STUB
 static const void* ClStubFn(int v) {
