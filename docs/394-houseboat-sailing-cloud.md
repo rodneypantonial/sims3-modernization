@@ -1,0 +1,293 @@
+# 394. Clouded NPC houseboats while they sail: moving imposter, port reservation, saves (2026-12-08, design only)
+
+Design only (Rodney 2026-12-08: "We design it now but don't implement it"). Nothing was built or run for this doc. The evidence is static:
+the decompiled Steam 1.67 script DLLs (`game-copy/decompiled`, local only) and capstone reads of `game-copy/Bin/TS3W.exe`. EA 1.69
+was not checked. It builds on docs/370 §44 (houseboat units), §30 (hull pins), §42 (UnloadDesim), docs/248 §10 (unseen boat
+shortcut, houseboat starts), docs/853 (gangway rescue), docs/382 (clouded lot imposters, veto `0xAE6080`), docs/44 §6 (EA imposter
+builder), Boundless Atlas `docs/021` (imposter show path), docs/100 §1 item 7 and §8 (houseboat lots in routing space), docs/345 /
+docs/355 / docs/900 (far-Sim). Ledger: docs/51 §725.
+
+**Revision r2 (2026-12-08, Rodney's decisions):** the real hull pages out too (no live hull while sailing). The visual is one
+imposter of the whole houseboat (hull plus its lot) that moves along a recorded water route, built from EA's own models and
+resources only (no CC from others). Residents stay far-Simmed "at home" for the whole trip, the unit never pages in mid-trip,
+port-to-port paths are recorded once per world into our own data file, and arrival is a clouded docked unit at the destination
+through a memory-only pairing override. r1's recommendation B0 ("the real hull sails, only the lot pages out") is now a rejected
+alternative (§2.5).
+
+## 0. Answer
+
+- **Verdict: HARD. Park it for the next release candidate** (§13). The visual needs a small piece of new native scene-graph code
+  (ours, not Apex's: §2.4), and arrival adds new EA state (a hull whose dock is not the one its world-file layer names, §3.4). It
+  also stands on docs/370 §44 / §42 / §55, which are built but have never run.
+- **How EA makes lot imposters [verified]:** per lot, not per world tile. EA renders each lot's own objects into a texture and a
+  low-poly lot model at runtime (`LotImposter_Build 0xADAF60`, `LotLODCreator_* 0xADA460`-`0xADFE70`) and stores the result in
+  the world package or the save, keyed by lot id. Houseboat lots get theirs at creation (`World_CreateHouseboatLot` calls
+  `Lot_RebuildWorldImposter 0xAB2A90`) and again at each save when dirty. Every lot with a renderer keeps its imposter resident
+  (docs/382 §3).
+- **Recommended imposter path: (a) EA's own houseboat-lot imposter plus EA's own hull model, drawn as one unit under one scene
+  node that we move per frame along the recorded waypoints** (§2.3). Both parts are already EA resources: the lot imposter is
+  resident (about 0 MB extra) and the hull model is the hull's own EA model. We create no game object and write nothing to a save.
+  Runtime bake (b) would bake hull geometry into a resource EA then saves (mod data in saves) and needs changes inside EA's imposter
+  builder. Offline bake (c) needs an out-of-game renderer for EA models and ships EA-derived art. Both are rejected (§2.3).
+- **Can an imposter move? Yes [verified chain, effect inferred]:** the imposter's scene objects hang under the lot renderer's node
+  `+0x264` (`0xAD9B60` adds them through `0x6E84B0`). For a houseboat lot EA re-parents that node, plus `+0x268`, `+0x26C` and the
+  node list `+0x278..`, under a holder node `+0x2A0` that a constraint `+0x2A4` binds to the hull's scene object
+  (`LotRenderer_HouseboatAttachment 0xAE3CD0`, re-called each update from `0xAEA20F`). With no hull, `0xAE3CD0` returns early at
+  `0xAE3D28` because the scene-object lookup fails. So we cannot feed a position "where EA reads the hull position": EA reads a scene
+  object, not a position. We have to drive the holder node's transform ourselves on the main thread (§2.4, I-725-8).
+- **Reservation:** loaded destination = EA's exact order (`SetPortGangway` on the live gangway). Clouded destination = our memory
+  table, written at departure (§3).
+- **Saves:** unseen trip = finish it (unit docked at the destination, EA's normal state saved). Seen trip = open question (§6, §12).
+
+## 1. EA's houseboat model (Steam 1.67) [verified, decompiled unless marked]
+
+| Fact | Where |
+|---|---|
+| The hull is `Houseboat` (`ICanExistNotOnLot`, `IHasWorldBuilderData`, `IBoat`). Its fields: `mHouseboatLotId`, `mPortGangwayId`, `mDriver`, `mStatus` (`Docked` / `Routing` / `StationaryAtSea`), `mAutopilotRoutes`, `mSafeToMoveTime` | `Houseboat.cs:28`, `:1197-1230` |
+| NPC port move: an alarm on the hull, `NeverPersisted`, added in `OnStartup`, is `NpcMovePortCallback`. It returns for an active household. With probability `kNpcMovePortDailyChance` (0.15) it picks a random young-adult-or-older household Sim **on the boat lot** and pushes `MoveToPort(GetRandomValidPortForHousehold)`. If the dice fail and the boat is `StationaryAtSea`, it pushes `ReturnToPort`. Next check at 8-20 h on another day | `:1329`, `:2153-2226` |
+| `PushSimToMoveHouseboatToPort` queues `Helm.MoveToPort` on the preferred helm of the Sim's `LotHome` (priority `NonCriticalNPCBehavior`, `AddNextIfPossible`) | `:1860-1870` |
+| `MoveToPort.Run`: `LeavePort(Actor)` if docked, then `SetPortGangway(destination gangway)`, then `ReturnToPort` as a continuation | `Helm.cs:516-553` |
+| `ReturnToPort(driver)`: route to the gangway's lead slot, `EnableDockingFootprint` (pushes Sims off), back into the docking slot, `SetDocked` | `Houseboat.cs:1663-1708` |
+| `SetPortGangway` unsets the old gangway's back-reference and sets the new one without any check. `Gangway.SetHouseboat` just writes `mHouseboatId` | `Houseboat.cs:1978-1993`, `Gangway.cs:78`, `:203-206` |
+| **Disposing the hull deletes its houseboat lot** (`DetachAndDestroyHouseboatLot` -> `World.DeleteHouseboatLot`) | `Houseboat.cs:1388-1396`, `:1902-1910` |
+| EA's own houseboat teleport precedent: `DEBUG_Teleport` moves the active houseboat and turns `Docked` into `StationaryAtSea` | `:889-930` |
+| The lot is parented by object id: `Lot.ParentToHouseboat` -> `World.ParentLotToHouseboat(lotId, hullId)`, re-applied in `Lot.PostWorldLoad` from the saved `mHouseboatParent` | `Lot.cs:9544-9556`, `:3979-3983` |
+| The hull is not an object of its houseboat lot (`ICanExistNotOnLot`; Sims test `LotCurrent.LotId != GetHouseboatLotId()` to route onto it) | `Houseboat.cs:98`, `:2088` |
+| Route sampling exists: `Route.GetRouteLength()` and `GetPointAtDistanceOnRoute(dist, ref tangent, ref node)`. No script tunable sets houseboat speed: it comes from the walk style `HouseboatObjectWalk` / `HouseboatObjectRun` (`GetBoatWalkStyle`) | `ScriptCore/Route.cs:1288`, `:1305`; `Houseboat.cs:1489-1496` |
+
+Native [verified, capstone]: `IC_World_ParentLotToHouseboatImpl 0x7888B0` -> `Lot_SetHouseboatParent 0xAB9C40` (boat id `Lot+0x460/+0x464`,
+flag `+0x444`, display offsets `+0x470..+0x4AC`), `Lot_GetHouseboatDisplayTransform 0xAB33F0` (17 direct callers) (docs/100 §8).
+
+## 2. The moving visual
+
+### 2.1 EA's lot imposters: source and scope [verified unless marked]
+
+- **Per lot, built at runtime, stored as resources.** `LotImposter_Build 0xADAF60` runs a main-thread job (`LotImposterJob_Step
+  0xADAE50`) that renders the lot's objects into a render target (`LotLODCreator_Render 0xADA460`, `_CreateRTT 0xADDEA0`) and
+  builds the lot model and textures (`_BuildImposterModel 0xADFE70`: `imposterTexture`, `...AOandSI`, `...Water`) (docs/44 §6).
+  For an inactive lot it copies the lot's own object id list first.
+- **Stored by lot id:** the show path `0xAD9F80` builds its keys from the lot id at `imposter+0x30/+0x34` with lot model type
+  `0x01661233` (plus pond and holiday-light models) and asks the resource manager (`0x4AFD20`, vtable `+0x44`) (`0xAD9FE3`-`0xADA04F`).
+  World lots ship it in the world file; a save holds rebuilt ones (`Lot_Save 0xACB8A0` -> `Lot_BuildImposter 0xAE0540`, gate
+  `0xAD9730` copies an unchanged lot, Atlas 021 §3).
+- **Houseboat lots:** `World_CreateHouseboatLot` calls `Lot_RebuildWorldImposter 0xAB2A90` (docs/44 §6), so EA bakes a houseboat
+  lot's imposter when it creates the lot and again at a save when it is dirty. The bake covers the lot's objects only; the hull is
+  not one of them (§1 row) [inferred: the builder's list is the lot's own object list, I-725-9].
+- **Resident:** every lot with a renderer holds its imposter for the session, 0.33-0.41 MB mean (docs/382 §3, Atlas 021 §4).
+- **Our clouded visual:** the veto on `LotRenderer_SetRequest 0xAE6080` keeps a clouded lot on its stored imposter (docs/382 §8,
+  `[Clouded] ImposterVeto`, built, not run).
+
+### 2.2 How a houseboat lot's imposter reaches the hull [verified, capstone]
+
+1. `0xAD9F80` creates up to three scene objects of `0x2D0` bytes (`0x4E3FB0`, constructor `0x6F5B40`) at `imposter+0x8/+0xC/+0x10`,
+   sets each one's transform from renderer `+0x1F0` (`0xAD9CE0`, vtable `+0x20`), then `0xAD9B60` adds every object that has no
+   parent yet (`obj+0x30 == 0`) under renderer node `+0x264` through `0x6E84B0` (`0xAD9B74`, `0xAD9B8F`). The renderer is
+   `imposter+0x28` [inferred: consistent with the node it reads]. This closes r1's I-725-1 on the static side.
+2. `LotRenderer_HouseboatAttachment 0xAE3CD0` returns unless flag `+0x3D5` and boat id `+0x2A8/+0x2AC` are set (`0xAE3CE1`-`0xAE3CFA`)
+   and the boat's scene object is found (`SceneObjMgr_GetGlobal 0x6FDE10`, `SceneObjMgr_FindObjectPtr 0x6FE3B0`, `0xAE3D28`).
+3. It then makes a holder node `+0x2A0` (`0x50` bytes, constructor `0xA44320`) and a constraint `+0x2A4` (`0x220` bytes, constructor
+   `0xA44230`, its `+0x210` = node `+0x264`), binds the constraint to the boat's scene object through `0x6FC860` (mode 2 with index
+   `+0x2F0` when it is >= 0, else mode 4), links holder, constraint and the offset transform `+0x2B0` (`0xA443D0`), and re-parents
+   nodes `+0x264`, `+0x268`, `+0x26C` and every node in the list `+0x278..+0x288` under the holder (`0x6FAA90`, `0xAE3F25`-`0xAE3FAD`).
+4. The per-update call at `0xAEA20F` repeats this, so the lot follows the hull every frame. With the hull gone, the lookup fails and
+   nothing moves. Apex's source notes that a scene node's destructor (`0x6FD930`) detaches its children through `0x6FC860`
+   [Apex source comment, `docs/data/apex-address-map.json`]; what the holder shows after its hull's scene object dies is not read
+   (I-725-11).
+
+### 2.3 Options for "one baked imposter of the whole houseboat"
+
+| | (a) EA lot imposter + EA hull model, one moved node (recommended) | (b) runtime bake from the live unit before page-out | (c) offline bake per houseboat lot |
+|---|---|---|---|
+| Deck | EA's stored houseboat-lot imposter, already resident (§2.1) | EA's builder, with the hull id added to its object list | rendered outside the game from the world file |
+| Hull | the hull's own EA model, shown by one EA scene model object (`0x2D0` object as `0xAD9F80` makes, model by resource key) with no game object behind it [inferred, I-725-10] | baked into the imposter textures | baked |
+| Fidelity | real hull mesh, deck from the last bake (no deck animation, no Sims on deck) | one projected box: hull sides below deck level likely poor [inferred: the lot model is built over the lot footprint] | as (b), offline |
+| Save | nothing ours is a game object or a resource; nothing reaches the save | the hull-baked imposter is a lot resource that `Lot_Save` writes: **mod data in saves**, and a look EA never produces | our shipped package; not in the save |
+| Work | native, ours: holder node + one model object + a per-frame transform (§2.4) | native, inside EA's builder job (`0xADAB00` object list, projection bounds) plus a save-time strip | a new offline renderer for EA models and shipping EA-derived art |
+| Memory | about 0 MB for the deck; one hull model per sailing boat (its EA model, loaded while the hull was live anyway) | ~0.4 MB per boat | ~0.4 MB per boat, on disk |
+| Verdict | **take** | rejected (save data, builder surgery) | rejected (tool cost, licensing) |
+
+### 2.4 Driving the transform with no hull (option a)
+
+- EA cannot be fed a position at `0xAE3CD0`: it reads a scene object by id (§2.2 step 2). Feeding the lot's display transform
+  (`Lot_GetHouseboatDisplayTransform 0xAB33F0`) is not enough either, because the renderer's nodes take their placement from the
+  holder, not from the lot record [inferred from §2.2 step 3].
+- **Design (`HbSailVisual`, native, main thread):** at page-out of a sailing (or docked, §2.6) unit: clear the renderer's houseboat
+  flag `+0x3D5` so `0xAE3CD0` stops touching the nodes, create our own holder of EA's class (`0xA44320`, as `0xAE3CD0` does),
+  re-parent `+0x264` / `+0x268` / `+0x26C` / the `+0x278` list under it (`0x6FAA90`), and add one `0x2D0` model object with the
+  hull's model under it. Each frame, set the holder's transform from the trip record (waypoint index, fraction, heading) through the
+  node's transform call (vtable `+0x20`, as `0xAD9CE0` uses it) [inferred role, I-725-8]. At page-in: remove our model object,
+  restore the flag and let EA's attachment re-parent the nodes to the real hull.
+- **Ownership:** EA's in-process scene graph, the same layer as our imposter veto (`0xAE6080`, `clouded.cpp`). It is not the D3D9
+  device or the bridge, so it is ours; **no Apex PR**. Apex hooks none of `0xAD9F80`, `0xAD9B60`, `0xAE3CD0`, `0xAE54B0`, `0xAEA20F`,
+  `0x6FAA90`, `0x6FC860` (`docs/68`, `docs/data/apex-sites.csv`; `apex-address-map.json` names `0x6FC860` only as a reference)
+  [verified, grep]. We call EA functions; we patch none of them, so there are no bytes to overwrite.
+- **Thread:** all of it on the main thread (renderer update), fed by a sim-thread trip record through a seqlock (as the veto's push).
+
+### 2.5 Rejected alternatives
+
+- **r1 B0, "the real hull sails, the lot pages out":** dropped by Rodney's decision. Reason: EA deletes the houseboat lot when it
+  disposes the hull (`Houseboat.cs:1392`), so a live hull over a paged-out lot is a new EA state that any hull destroy path turns
+  into a lost lot; and the live hull keeps its object, footprint and routing for the whole trip.
+- **r1 A2 (move the imposter, no hull mesh):** a deck floating with no hull. Option (a) is A2 plus the hull model.
+- **r1 B1 (a fake proxy game object that EA routes):** an extra script object that must leave every save, and in practice a second
+  `Houseboat`.
+
+### 2.6 Docked clouded units have no boat visual today [inferred, I-725-7]
+
+A clouded §44 unit pages out the hull with the dock (the hull is a product of the dock's layer, docs/370 §44.1). With no hull,
+`0xAE3CD0` cannot place the houseboat lot, so its imposter stays at the off-map slot; the dock lot's imposter is very likely
+without the hull (vanilla would otherwise show a ghost hull at an inactive dock after a boat leaves). So a clouded docked houseboat
+most likely shows no boat at all. `HbSailVisual` fixes that with the same node: a docked clouded unit is a trip with one waypoint.
+
+## 3. (a) Port occupancy and reservation
+
+### 3.1 How EA marks a port taken [verified]
+- Taken = the dock lot's first `Gangway` (`Lot.GetGangway`, `Lot.cs:9577`) has `mHouseboatId` set. There are no docking-slot
+  reservations: `EnableDockingFootprint` only pushes Sims while a hull moves in or out (`Gangway.cs:213-231`).
+- A port with no live `Gangway` object (a clouded dock) reads as **not unoccupied**, so nobody lists it (docs/370 §44.1).
+
+### 3.2 Vanilla: two boats, one port [verified code path, frequency inferred, I-725-2]
+`MoveToPort.Definition.Test` checks `IsUnoccupiedPortLot` (`Helm.cs:493`), but `Run` writes the reservation only after
+`LeavePort` (`Helm.cs:545-547`), which yields. A second NPC boat tested in that window passes the same test, and the last
+`SetPortGangway` wins. This is an EA bug window, not a design input.
+
+### 3.3 Our reservation (Rodney 12-08)
+- **Destination loaded:** EA's exact order at departure: the old gangway is released and `SetPortGangway(dest)` writes the live
+  destination gangway, as `MoveToPort.Run` does, before the hull pages out. Every lister then sees vanilla results.
+- **Destination clouded:** a memory-only table `port lot -> unit`, written at departure. EA's listers already skip a clouded port
+  (no live gangway); ours (far-Sim picks, the move dialog after `CbPageAll`) treat a reserved port as taken. Cleared at world load
+  and quit; never saved.
+- The household sees no difference: while it lives on or stands on a houseboat every port stays loaded (docs/370 §44.2), and the
+  move dialog pages ports in first (`CbPageAll`), which must apply pending arrivals before it lists them (T8).
+
+### 3.4 Arrival: memory-only pairing override [design; EA-state risk]
+- §44 pairs hull and dock from the world file: the hull is a product of the origin dock's layer [docs/370 §44.1]. After a trip,
+  the origin dock's layer would bring the hull back at the origin on page-in, and the destination dock's layer has no hull.
+- Override (memory only): `hull id -> destination gangway`. Applied at page-in of either the destination unit or the origin dock:
+  page in the origin dock's hull product together with the destination unit, then put the hull at the destination docking slot
+  (EA's `DEBUG_Teleport` precedent), `SetPortGangway(dest)`, `SetDocked`, and re-parent the lot (`ParentToHouseboat`). The unit is
+  then destination dock + hull + houseboat lot; the origin dock becomes a unit of 1.
+- Before every save the override must be applied (unseen) so EA saves its own state (§6). [inferred, I-725-12] §44's world-file
+  pairing is already wrong for any save where a boat moved port in vanilla play; that needs the same fix (pair from the live
+  hull's `mPortGangwayId` at load) and is a prerequisite.
+
+## 4. (b) Path and ETA
+
+- **Recorded once per world** (Rodney 12-08): a harness step in one live IP session plans a route for each hull size class
+  between every pair of ports (10 docks: 90 ordered pairs x 3 sizes) without sailing, samples it every few metres with
+  `GetPointAtDistanceOnRoute` (`ScriptCore/Route.cs:1305`) and writes waypoints, length (`:1288`) and docking slot pose to our data
+  file (`data/hbsail-routes-<world>.json`, shipped with ts3fixes, never in a save). The same session times one real trip per
+  speed (I-725-6) to set metres per sim-minute.
+- **ETA** = path length / recorded speed + a fixed leave and dock time. The imposter's position at sim time t is the sampled
+  point at distance `speed x (t - start)`, heading from the tangent. Accuracy is enough for unseen boats (far-Sim is plausible).
+- A pair with no recorded path (other world, new port) refuses the trip; EA's vanilla path runs.
+
+## 5. (c) No page-in mid-trip
+
+- **Rule (Rodney 12-08):** the unit stays clouded until it docks; the camera only ever sees the moving imposter.
+- The houseboat lot never moves in routing space (off-map 72 m slot, `WorldManager_FindHouseboatLotSlot 0xC6ACB0`, docs/100 §8)
+  and camera scoring sees its slot, not its display position [inferred, I-725-5], so the camera does not activate it mid-trip.
+- **A household Sim targets the boat mid-trip** (visit, call): the gate refuses trips while any household target exists, but one
+  can start mid-trip. Then the trip completes at once (unit docked at the destination, §3.4), and the normal page-in follows at the
+  destination. If the moving imposter is on screen, that is a visible snap: same open question as the seen save (§12 Q1).
+
+## 6. (d) Saves (no mod data in saves)
+
+| State at the save | Action before EA writes | Result |
+|---|---|---|
+| Trip, imposter unseen | finish the trip: apply the arrival override (§3.4) with the unit paged in hidden, save, re-cloud after the save | EA state equals a finished vanilla trip |
+| Trip, imposter seen | **open question (§12 Q1):** visible snap / delay the save until it docks / revert to the origin | - |
+| Docked clouded unit with an applied-in-memory arrival | as the unseen trip row (the hull is placed at the slot where our imposter already shows it, so it is not a visible change) | EA state |
+| Reservation table, trip records | memory only | nothing saved |
+
+The household is never part of a trip (§7), so its save results are vanilla.
+
+## 7. (e) Gates
+
+A trip starts in our mode only if **all** of these hold. Otherwise EA runs its vanilla `MoveToPort` and the unit stays or pages loaded.
+- The houseboat lot's household is not active, not of unknown scope (`HhExempt`, `Fixes.HouseholdExempt`), and none of its members
+  is selectable or selected.
+- No household, selected or unknown-scope Sim is on the houseboat lot, on the source or destination dock lot, or heading to any of
+  them (unreadable = refuse, as docs/382 §8 `ClImpWhy`). No odd Sim on board (docs/370 §42.1 D7 `UdOdd`), no de-sim in flight.
+- Hull, source dock and destination dock are unseen at the start (15 m hull test of docs/248 §10, `TownieUnseen` for the lots).
+- A recorded path exists for (source, destination, size class).
+- The game is live: not paused, not in CAS, Build/Buy, Edit Town, travel or a menu.
+- **HouseholdToo never applies** (the unit page-out, the far-home residents and the arrival placement are fakes/teleports).
+- Switch needs `kCloudedBorn`, `kCloudedHouseboats`, `kCloudedDesimStub` and `[Clouded] ImposterVeto`. Off: everything stays vanilla.
+
+## 8. (f) Far-Sim interface (Dalexlol's track; docs/900 FX-1 surface not built)
+
+| Direction | What |
+|---|---|
+| We give | trip start and arrival events: household id, hull id, houseboat lot id, from/to port lot ids, start sim time, ETA. Residents stay `FarHome` on the boat for the whole trip (Rodney 12-08: no travelling state) |
+| We take | for clouded docked units (no hull, so no EA alarm: it is on the hull and `NeverPersisted`, `Houseboat.cs:1329`): `stay` / `move to port P at time t` with EA's odds (`kNpcMovePortDailyChance`, the 8-20 h window); P is never reserved, taken or loaded-and-occupied |
+| We take | at page-in: go-live of the residents (docs/355), placed on the houseboat lot after its objects are bound (D4 hook) |
+| Today | **a clouded NPC houseboat never moves port** (no live hull, no alarm) [verified]. Without far-Sim, only boats that start loaded (EA's alarm on the live hull) can sail in our mode |
+
+## 9. (g) Gain (offline, `tools/clouded-world-scan.ts --houseboats --desim`, 2026-12-08)
+
+- Only **Isla Paradiso** has houseboats among the 14 installed worlds [measured, offline].
+- IP: **10 houseboat lots, 1,406 objects** (mean 141, min 50, max 358), 10 hulls (3 small, 4 medium, 3 large), 10 dock lots with
+  295 objects. At a new game 6 houseboat lots hold a household (docs/370 §44.4).
+- **What sailing adds** over docs/370 §44: a sailing NPC unit (lot ~141 objects, hull, residents) stays out for the trip instead of
+  forcing the unit loaded, and clouded units can move at all. A trip happens at most once a day per NPC boat (p = 0.15/day), so the
+  time-averaged object gain is small; the value is behaviour, plus the docked-unit visual fix (§2.6).
+
+## 10. (h) Failure modes, logs, counters
+
+| Failure | Guard | Log line (light) |
+|---|---|---|
+| A hull destroyed by a path that runs `Dispose` while paged (EA deletes the lot, `Houseboat.cs:1392`) | the native page-out must not run script `Dispose` on a hull (I-725-4, §44 prerequisite) | `hbsail: hull-destroy-blocked hull=.. lot=..` (must never print) |
+| Our holder or model object outlives the renderer (lot teardown, world quit) | drop both on renderer teardown and at `ClImpQuit`; never keep raw pointers across frames without the renderer's id check | `hbsail: visual drop lot=.. why=..` |
+| Hull model key not resolvable | draw the deck imposter only; count it | `hbsail: hull-model-miss hull=..` |
+| No recorded path | refuse the trip (vanilla runs) | `hbsail: refuse why=no-path from=.. to=..` |
+| Destination taken at arrival (EA's double-book, §3.2) | never write over a non-null `mHouseboatId`; return to origin (override dropped) | `hbsail: port-taken port=.. by=..` |
+| Household target mid-trip | complete the trip, then page in (§5) | `hbsail: complete why=household-target seen=0/1` |
+| A save during a trip | §6 rows | `hbsail: save finish|<seen policy> hull=..` |
+| A stale reservation after a world quit | the table is cleared at world load and quit | - |
+| The household touched | the gate | `hbsail: household-touched` (must never print) |
+
+Counters to reserve at build time (not allocated): trips started, trips refused (household, seen, odd Sim, desim in flight, no
+path, not live), arrivals, arrival overrides applied at page-in, applied at save, port-taken refusals, household-target completions,
+visual drops, hull-model misses, household-touched (guard). About 14 ts3fixes slots plus 4 native (`node tools/registry.ts reserve`).
+
+## 11. Task table (wall-clock with agents; game runs listed apart)
+
+| # | Task | Effort |
+|---|---|---|
+| T0 | Static RE: holder transform call (`0xA44320` class, vtable `+0x20`), culling/cell update on move, what `0x6FD930` leaves on the holder, hull model key from its object definition, imposter builder object list (I-725-7/8/9/10/11) | ~1-2 h (one RE agent) |
+| T1 | Path recorder harness step + data file format + loader + selftest | ~1 h (1-2 builds) |
+| T2 | `HbSailCore` rules: trip record, ETA, reservation table, override table + selftest | ~45 min (1 build) |
+| T3 | `HbSailVisual` native: holder, hull model object, per-frame transform, teardown; docked units too (§2.6) | ~2-3 h (2-3 builds) |
+| T4 | Trip start on `NpcMovePortCallback` for loaded units (gate, EA reservation order, unit page-out) | ~1 h (1-2 builds) |
+| T5 | Arrival override at page-in + §44 pairing from the live hull (I-725-12) | ~2-3 h (2-3 builds, new EA-state risk) |
+| T6 | Save hook: finish unseen trips and apply overrides; seen policy once decided | ~1 h (1-2 builds) |
+| T7 | Far-Sim decision for clouded docked units | blocked on Dalexlol's FX-1 surface (docs/900, not built) |
+| T8 | Move dialog / `CbPageAll`: apply pending arrivals before listing ports | ~30 min (1 build) |
+| Runs | path record (IP, 1), forced unseen sail + arrival (1), save mid-trip unseen + reload (1), docked-unit visual + sailing visual check (1), arrival page-in round trip + reload (1), seen-save policy (1, after the decision), §44 vanilla-moved-boat reload (1) | 7 game runs, ~10-15 min each |
+
+Total about 10-14 agent builds and one RE pass, no Apex PR. Prerequisite: `clouded-lever2-1205` (docs/370 §44) green, then §42
+(`clouded-desim-gapf2-1205`) and §55; the imposter veto queue `clouded-imposter-veto-1206` green.
+
+## 12. Open questions for Rodney
+
+1. **Seen save (and a household target while the imposter is on screen):** (i) a visible snap to the destination, (ii) delay the
+   save until the boat docks (the save waits up to the trip's ETA, 1-120 sim-min), or (iii) revert to the origin (the boat
+   jumps back to where it started). Recommendation: (ii) with a short cap, then (i).
+2. The hull model draws at full detail while the deck is an imposter. OK, or should the hull use its lowest EA LOD?
+3. The vanilla double-booking fix (§3.2): a separate EA-bug switch (household-visible)?
+4. Docked clouded units get the same visual (§2.6) in the first build, before sailing works?
+5. Clouded units never sail until far-Sim T7 lands. Add our own stand-in alarm with EA's odds meanwhile (memory only)?
+
+## 13. Verdict: HARD (park for the next release candidate)
+
+- **Effort:** about 10-14 agent builds (T1-T6, T8), one RE pass and 7 game runs, with T7 on another lane. More than "a few".
+- **Renderer:** new native scene-graph code (holder node, hull model object, per-frame transform). It is ours, not Apex's: it
+  lives in EA's in-process scene graph next to our imposter veto and needs no bridge or D3D change.
+- **New EA-state risk:** yes. A hull docked at a port whose world-file layer does not hold it (§3.4), and the page-in/save
+  application of a memory-only override.
+- **Still inferred:** the holder transform moves the imposter and culls correctly (I-725-8), the hull draws as a plain EA model
+  object (I-725-10), docked clouded units show no boat today (I-725-7), camera scoring (I-725-5), the speed (I-725-6), §44's
+  world-file pairing after a vanilla move (I-725-12).
+- **Path to a smaller EASY slice:** after the §44 run and T0, "docked clouded units show hull + deck" (T0 + T3 only, about 3 builds
+  and 1 run, no new EA state) is EASY on its own and is the first stage of this feature.
