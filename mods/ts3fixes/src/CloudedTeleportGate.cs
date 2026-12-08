@@ -96,6 +96,11 @@ namespace Ts3Fixes
             if (sim == null || TgIdle()) return false;
             return TgRefuseFull(sim, pos, tag + " " + who);
         }
+        static bool TgRefuse(Sim sim, Vector3 pos, string tag, int who)   // TripStage's int kind (S1b passed it to the string overload: CS1503)
+        {
+            if (sim == null || TgIdle()) return false;
+            return TgRefuseFull(sim, pos, tag + " " + who);
+        }
         static bool TgRefuse(Sim sim, Vector3 pos, string what)
         {
             if (sim == null || TgIdle()) return false;
@@ -235,7 +240,7 @@ namespace Ts3Fixes
             if (op == "lot")
             {
                 bool held = false;
-                try { held = sTgSim != null && sTgSim.SimDescription != null && FarSurface.FarIsSimHeld(sTgSim.SimDescription.SimDescriptionId); } catch (Exception) { }
+                try { held = TgFarHeld(sTgSim); } catch (Exception) { }
                 return "tpgate: lot=" + TgHex(sTgLot) + " state=" + TpGateCore.Name(TgState(sTgLot)) + " sim=" + (sTgSim != null ? sTgSim.FullName : "none")
                     + " alive=" + (sTgSim != null && !sTgSim.HasBeenDestroyed) + " farheld=" + held;
             }
@@ -246,16 +251,22 @@ namespace Ts3Fixes
                 if (!CbLive()) return "tpgate: REFUSED clouded not live";
                 ulong home = RcPickNpc();
                 sTgSim = TgPickNpc(home);
-                if (sTgSim == null) return "tpgate: REFUSED no unseen npc";
+                if (sTgSim == null) return TgNoNpc(home);
                 string r = RcHarness("recloud-npc");
                 if (r == null || r.IndexOf("REFUSED") >= 0) return "tpgate: REFUSED recloud " + r;
                 sTgLast = "tpgate: unloading pending";
                 Simulator.AddObject(new LoopTask(TgUnloadingTask));
                 return "tpgate: unloading begun sim=" + sTgSim.FullName;
             }
+            if (op == "pick")
+            {
+                // precondition poll (bp-tpgate-refuse 1208: no NPC was standing unseen 3 s after Play): an eligible NPC now, nothing changed
+                Sim p = TgPickNpc(0);
+                return p != null ? "tpgate: pick sim=" + p.FullName : TgNoNpc(0);
+            }
             if (CbCount() <= 0) return "tpgate: REFUSED no clouded lots";
             sTgSim = TgPickNpc(0);
-            if (sTgSim == null) return "tpgate: REFUSED no unseen npc";
+            if (sTgSim == null) return TgNoNpc(0);
             sTgLot = TgPickClouded();
             if (sTgLot == null) return "tpgate: REFUSED no clouded venue";
             if (op == "trip")
@@ -286,6 +297,31 @@ namespace Ts3Fixes
                     return s;
                 }
             return null;
+        }
+
+        // why TgPickNpc found nobody: every live Sim counted under its first failing rule (busy = not standing on foot: seated,
+        // asleep, in a rabbit hole or a car; seen = standing but near the camera / a viewer)
+        static string TgNoNpc(ulong avoid)
+        {
+            int all = 0, player = 0, young = 0, busy = 0, seen = 0, avoided = 0;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (s == null || s.HasBeenDestroyed) continue;
+                all++;
+                if (UdPlayer(s)) player++;
+                else if (!s.SimDescription.TeenOrAbove) young++;
+                else if (!TownieUnseen(s, null)) { if (s.Posture != s.Standing) busy++; else seen++; }
+                else avoided++;
+            }
+            return "tpgate: REFUSED no unseen npc sims=" + all + " player=" + player + " young=" + young + " busy=" + busy + " seen=" + seen + " avoided=" + avoided + (avoid != 0 ? " avoid=0x" + avoid.ToString("X16") : "");
+        }
+
+        // FX-1 take held (FarTake.cs UhTick far-held): the description kept in sFt4Desc, no live Sim. FarSurface.FarIsSimHeld is
+        // farhold's park registry (keyed by ObjectId), never set by a take: bp-tpgate-far 1208 read farheld=False after far-held.
+        static bool TgFarHeld(Sim s)
+        {
+            SimDescription d;
+            return s != null && s.SimDescription != null && sFt4Desc.TryGetValue(s.SimDescription.SimDescriptionId, out d) && d != null && d.CreatedSim == null;
         }
 
         // FxTakeForUnload's rule without its side effects (scope, far exclusions, age / career, seen)
@@ -330,7 +366,7 @@ namespace Ts3Fixes
             bool refused = TgRefuse(s, p, arm == "loading" ? "harness loading" : "harness teleport");
             if (!refused) PlaceSim(s, p, s.ForwardVector, "tpgate harness " + arm);
             bool walk = false;
-            if (refused && !s.HasBeenDestroyed && !FarSurface.FarIsSimHeld(s.SimDescription.SimDescriptionId) && PatchCounters()[kTgFarTake] == 0)
+            if (refused && !s.HasBeenDestroyed && !TgFarHeld(s) && PatchCounters()[kTgFarTake] == 0)
                 walk = s.InteractionQueue.Add(VisitCommunityLot.Singleton.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.High), true, true));
             sTgLast = "tpgate: " + arm + " sim=" + s.FullName + " lot=" + TgHex(lot) + " before=" + TpGateCore.Name(before) + " result=" + (refused ? "refused" : "placed")
                 + " after=" + TpGateCore.Name(TgState(lot)) + " walk=" + walk;

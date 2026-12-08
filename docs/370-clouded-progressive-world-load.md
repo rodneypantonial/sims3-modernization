@@ -5927,7 +5927,13 @@ Results unchanged (the early-out answers what `TgState` would: Loaded). Selftest
 
 - Selftest `tools/selftest/tpgate/run.ts` (in selftest-all): rules (states, holds, ceiling, placement, trip take, travel
   time), 40 source-shape checks (every gated site, backstop, H1/H2/DoRoute order, re-cloud mark, scope), `--mutate` 7/7 killed.
-- Harness `Ts3Fixes.Fixes.TeleportGateCheck(op)`: `status`, `teleport`, `trip`, `loading`, `unloading`, `lot`, `result`.
+- Harness `Ts3Fixes.Fixes.TeleportGateCheck(op)`: `status`, `pick`, `teleport`, `trip`, `loading`, `unloading`, `lot`, `result`.
+- rerun1-1208 (chain clouded-1207r1f) triage, both harness-side: bp-tpgate-refuse got `REFUSED no unseen npc` 3 s after Play
+  (no NPC standing unseen; cause per Sim not logged then): the repro now polls `pick` first (max 120 s, hollow text) and the
+  refusal counts Sims by rule (`sims= player= young= busy= seen= avoided=`). bp-tpgate-far: `lot` read `farheld=False` though
+  the log has `clouded-desim: far-held sim=Wayne Bumble` [verified]: `FarSurface.FarIsSimHeld` is farhold's park registry (keyed
+  by ObjectId), never set by an FX-1 take; `lot` now reads the take record (`sFt4Desc`, no live Sim) and the repro polls it
+  (max 30 s, a Pending take is held a few frames later). Rerun `clouded-tpgate-rerun2-1208.json`.
 - Queue `tools/harness/queues/clouded-tpgate-1207.json` (Bridgeport, set clouded-1207r2, ts3fixes
   `clouded-teleport-gate-1207-q`, correctness, dry-run clean apart from the worktree's missing rewind-spike.exe, NOT RUN):
   job 1 far off (repro `clouded-tpgate-bp`: teleport refused + EA walk + lot paged in + Sim alive; Loading hold then placed;
