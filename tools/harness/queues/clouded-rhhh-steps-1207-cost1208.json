@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-rhhh-steps-1207-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). L4 2026-12-07 (docs/handoff/clouded-backlog-1207.md rows 4-5, docs/handoff/rh-household-1205.md item 2): clouded-rhhh-1205 steps for leave job (quit on a parked Sim), car menu (own car + pie pick), rabbit-hole visit by a parked Sim, ProSports Sim; job 2 saves under a scratch name and reloads it in the session (save-path test: node tools/harness/backup-docs.ts --full first). Pins are those of clouded-rhhh-1205: the merger repins to the combined build. NOT RUN, correctness only. Read: rhhh parked / readers ok, rhhhreaders throws 0, \"rhhh rabbit-hole read served\", scriptErrorsMax 0, no rhhh wait ceiling/unbound. docs/370 sec. 56 household job / school lots clouded between commutes (kCloudedRabbitHoleHousehold on rh-live, branch gaps/rh-household-1205). NOT ARMED: game 2 needs readers ok (73 of 73 guards built 12-05c; ProSports still old hold; census tools/selftest/rhhousehold/readers.tsv); until then rhhh fails at its mustMatch (fail closed = lots stay in). SV + BP, 2 + 2 sim-days.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -648,9 +648,9 @@
     {
       "id": "bp-clouded-rhhh-steps",
       "note": "[clouded-cost-1208 copy of clouded-rhhh-steps-1207-clouded-1207r1f] docs/370 sec. 56: household job lots parked + leave job, car menu, parked-Sim rabbit-hole visit, ProSports Sim (Bridgeport)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -749,9 +749,9 @@
     {
       "id": "bp-clouded-rhhh-save",
       "note": "[clouded-cost-1208 copy of clouded-rhhh-steps-1207-clouded-1207r1f] docs/370 sec. 56: household job lots parked, scratch save + in-session reload (Bridgeport; save-path test)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

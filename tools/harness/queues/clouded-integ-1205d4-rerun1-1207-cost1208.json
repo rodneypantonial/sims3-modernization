@@ -2,7 +2,7 @@
   "note": "clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). clouded-integ-1205d4 rerun1 (12-07): the d4 jobs, s9 first, on ts3fixes.package.clouded-fx-jig-rules-1207 (R1 every native-only 0x2DA18F83 effect out of the lot count at every end: covers the s9 residential page-in objects 61/64 and 51/55). Harness fixes (bugfix/d4-sv-s9-1207): repro clouded-spawner-sv re-clouds one plain venue before the wildflower op (every born community lot of Sunset Valley was must-loaded by 10:00 in the d4 run: no born community lot); rewindRequire dropped on spawner-sv-s9 and spawner-ip-s21 (planned fresh, the requirement could never pass). kCloudedPinUnderRe is off in this build: the Bridgeport jobs see the four d4-pinned lots unpinned, as the fx-jig OL+BP rerun does; run this after that rerun is green. Was: c1205d4 = d3 + bugfix/ol-pagein-differs-1206 (page-in compare leaves out EA arrival-pass and CE spawn-set objects) + bugfix/bp-differs-cause-1206 (re-cloud holder fix for mVirtualLotHome, effect-orphan census exclusion, world-view camera fix, wide mark-destroy diagnostic) + bugfix/rewind-smoke-flake-1206 (section-scan mutex). ts3fixes.package.clouded-integ-1205d4, agent bp-differs-named-1206; native unchanged (read-back 0.36.312-c1205c10). Jobs: the d3 jobs less spawner-ol-s5-s6 and bp-publicroom-lastlots (Oasis Landing and the Bridgeport round trip stay with RE). Four lots pinned under RE by exact id (kCloudedPinUnderRe, docs/370 s103): 0xF59000345CBEA780, 0xF5900033449658C0 (Bridgeport trees) and 0x5DE500574031EB30, 0x5DE50057603B9C90 (Oasis Landing); reason: under RE: native tree drop (docs/370 s93/s102) / insect jig children (OL 3 cycles). No GIF, no camera world steps. Was: c1205d3 = d2 + bugfix/pagein-extra-fx-1206 (page-in census with out-of-vector objects, wbd household fix) + feature/gif-worldview-1206 (camera {world:true}) + bugfix/rewind-freed-region-1206. ts3fixes.package.clouded-integ-1205d3, agent gif-worldview-1206; native unchanged (read-back 0.36.312-c1205c10). Jobs: d2 jobs 2..17 (spawner-ol-s5-s6 is the rerun of the page-in failure) then the 5 Bridgeport jobs of pagein-extra-fx-rerun1-1206 (GIF job bp-publicroom-lastlots with world-view steps); Bridgeport stays last.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1205,9 +1205,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.321-cc1208j ": {
+    "^ts3native 0.36.322-cc1208k ": {
       "match": [
-        "ts3native 0.36.321-cc1208j (built Dec  8 2026) loaded"
+        "ts3native 0.36.322-cc1208k (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1391,9 +1391,9 @@
     {
       "id": "spawner-sv-s9-1206-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [S9, Sunset Valley spring] cloudedborn + kCloudedWildflowerSkip. Forced: test_env spring, wildflower op, pagein-due op. Not forced: EA's own grow alarm.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1413,7 +1413,7 @@
         "repro": "clouded-spawner-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1497,9 +1497,9 @@
     {
       "id": "spawner-ip-s21-1206-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [S21, Isla Paradiso shops] cloudedborn + kCloudedShopStock. NO forced repro: no agent op stocks a pedestal and counter 6017 is not logged, so this is a no-regression check (round trip differs 0, no census=differs), not proof the path ran. Needs a log line or op for 6017 to count as covered.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1519,7 +1519,7 @@
         "repro": "clouded-spawner-shop"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1599,9 +1599,9 @@
     {
       "id": "sv-rhaway-prosports-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [clouded-rhaway-1205 -> clouded-integ-1205c] household ProSports job, stadium out at the join (docs/370 sec. 77.1)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1621,7 +1621,7 @@
         "repro": "clouded-rhaway-sv-prosports"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1715,9 +1715,9 @@
     {
       "id": "sv-rhaway-sp-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [rhaway-sp-1206 rerun1 -> clouded-integ-1205d2] [clouded-rhaway-1205 -> clouded-integ-1205c] NRaas StoryProgression job finder + mod walks (docs/370 sec. 77.3); no save in this repro (two new games), so the manifest and roundtrip lines are not required",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1735,7 +1735,7 @@
         "repro": "clouded-rhaway-sv-sp"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1827,9 +1827,9 @@
     {
       "id": "sv-cc-generic-cloud-1205-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [from d1 job sv-cc-generic-cloud-1205-c1205c, moved to d2 build] [generic-cloud-1205 -> clouded-integ-1205c] Heavy-CC player baseline (Baseline-SV, the player Mods set) 10 min soak with kCloudedGenericClass on: CC/script-mod classes go through the behaviour classifier; no script errors, household untouched. cloudedgeneric lines counted, not required (a save load marks only lots not yet marked).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV",
@@ -1851,7 +1851,7 @@
         }
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1921,9 +1921,9 @@
     {
       "id": "sv-sweep-smoke-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [from d1 job sv-sweep-smoke-c1205c, moved to d2 build] [clouded-sweep-1205 -> clouded-integ-1205c] SMOKE (first; a FAIL stops the queue): [clouded-sweep-1205, on clouded-integ-1205b] clouded sweep on 3 Sunset Valley lots; proves result lines + summary.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1943,7 +1943,7 @@
         "repro": "clouded-sweep-sv-smoke"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2039,9 +2039,9 @@
     {
       "id": "sv-clouded-sweep-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [from d1 job sv-clouded-sweep-c1205c, moved to d2 build] [clouded-sweep-1205 -> clouded-integ-1205c] every clouded lot of Sunset Valley in one session.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2061,7 +2061,7 @@
         "repro": "clouded-sweep-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2156,9 +2156,9 @@
     {
       "id": "bp-lane-d-alarms-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [lane-d-alarms-1205 -> clouded-integ-1205c] GC-9 on Bridgeport: born lots page in with alarm park on (fish tanks, shop pedestals, registers on community lots: once catch-up); household untouched; repro clouded-born-bp. Rerun: one mark-refused is allowed (the single save reload: save-complete writes no manifest, so the reload marks, and native refuses a save load by design, CbMark comment). [d4 lot pin, exact ids, kCloudedPinUnderRe: 0xF59000345CBEA780, 0xF5900033449658C0 (Bridgeport trees) and 0x5DE500574031EB30, 0x5DE50057603B9C90 (Oasis Landing) load vanilla and are never marked or re-clouded; under RE: native tree drop (docs/370 s93/s102) / insect jig children (OL 3 cycles)]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2178,7 +2178,7 @@
         "repro": "clouded-born-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -2277,9 +2277,9 @@
     {
       "id": "bp-clouded-npchome-1205-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [clouded-npchome-1205 -> clouded-integ-1205c] NPC-home born rows (docs/370 §80): born count includes NPC homes, de-sim lines present, household home never born; bp-clouded-integ-c1205b with the fixed ts3fixes. Rerun: one mark-refused allowed (the single save reload, native refuses a save load by design). [d4 lot pin, exact ids, kCloudedPinUnderRe: 0xF59000345CBEA780, 0xF5900033449658C0 (Bridgeport trees) and 0x5DE500574031EB30, 0x5DE50057603B9C90 (Oasis Landing) load vanilla and are never marked or re-clouded; under RE: native tree drop (docs/370 s93/s102) / insect jig children (OL 3 cycles)]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2299,7 +2299,7 @@
         "repro": "clouded-born-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2397,9 +2397,9 @@
     {
       "id": "spawner-bp-s24-1206-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [S24, Bridgeport NPC home] cloudedborn + kCloudedNpcParty. Forced: party op. Not forced: host home born at that moment (npc party home paged=1 required, else FAIL). University has no repro; Bridgeport used. [d4 lot pin, exact ids, kCloudedPinUnderRe: 0xF59000345CBEA780, 0xF5900033449658C0 (Bridgeport trees) and 0x5DE500574031EB30, 0x5DE50057603B9C90 (Oasis Landing) load vanilla and are never marked or re-clouded; under RE: native tree drop (docs/370 s93/s102) / insect jig children (OL 3 cycles)]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2419,7 +2419,7 @@
         "repro": "clouded-spawner-npc"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2502,9 +2502,9 @@
     {
       "id": "bp-clouded-sweep-c1205d4r1",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [from d1 job bp-clouded-sweep-c1205c, moved to d2 build] [clouded-sweep-1205 -> clouded-integ-1205c] every clouded lot of Bridgeport in one session. [d4 lot pin, exact ids, kCloudedPinUnderRe: 0xF59000345CBEA780, 0xF5900033449658C0 (Bridgeport trees) and 0x5DE500574031EB30, 0x5DE50057603B9C90 (Oasis Landing) load vanilla and are never marked or re-clouded; under RE: native tree drop (docs/370 s93/s102) / insect jig children (OL 3 cycles)]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2524,7 +2524,7 @@
         "repro": "clouded-sweep-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.321-cc1208j ": 1,
+        "^ts3native 0.36.322-cc1208k ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

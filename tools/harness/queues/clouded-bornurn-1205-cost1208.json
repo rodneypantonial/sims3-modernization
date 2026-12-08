@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-bornurn-1205-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden). docs/370 §60.4 born cemeteries (branch gaps/born-urn-1205): kCloudedBornUrns. ts3fixes.clouded-bornurn-1205 (--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub,kCloudedStableIds,kCloudedBornUrns), native game-copy/ts3native.asi.clouded-gape2-1205 unchanged. MF (the only installed world with world-file urns: 5) + SV 0-urn control. Game 1 = mark game, reference hash of every dead Sim (relationships, family tree, alarms) and the per-lot urn map; game 2 born: equal at load, after a mid-fill save, after the reload, after cemetery page-in; no duplicate description; ghost the next night (soft). NOT ARMED, correctness only (no timing arm).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208k",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -304,9 +304,9 @@
     {
       "id": "mf-clouded-bornurn",
       "note": "[clouded-cost-1208 copy of clouded-bornurn-1205-clouded-1207r1f] MF: the 5 world-file urns stop pinning their lots at the mark, parked at the born load, back at page-in; hashes equal",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -371,9 +371,9 @@
     {
       "id": "sv-clouded-bornurn",
       "note": "[clouded-cost-1208 copy of clouded-bornurn-1205-clouded-1207r1f] SV 0-urn control: nothing stranded, hashes equal (empty), no regression",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208j",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208j",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208j",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208k",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208k",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208k",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
