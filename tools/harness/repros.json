@@ -178791,7 +178791,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
-    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip listed 0 differs 0 pending 0",
+    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
     "steps": [
       {
         "cmd": "game_state",
@@ -179350,7 +179350,7 @@
           ]
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
-        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+        "mustMatch": "^cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0 ruled 0 via save \\1 "
       }
     ],
     "regexCases": {
@@ -179465,11 +179465,14 @@
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
         ]
       },
-      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0": {
+      "^cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0 ruled 0 via save \\1 ": {
         "match": [
-          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+          "cloudedborn: roundtrip listed 50 equal 50 differs 0 pending 0 ruled 0 via save 50 pagein 0 row 0"
         ],
         "noMatch": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0",
+          "cloudedborn: roundtrip listed 50 equal 49 differs 1 pending 0 ruled 0 via save 50 pagein 0 row 0",
+          "cloudedborn: roundtrip listed 50 equal 50 differs 0 pending 0 ruled 0 via save 49 pagein 1 row 0",
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 2"
@@ -180168,7 +180171,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
-    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip listed 0 differs 0 pending 0",
+    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
     "steps": [
       {
         "cmd": "game_state",
@@ -180685,7 +180688,7 @@
           ]
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
-        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+        "mustMatch": "^cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0 ruled 0 via save \\1 "
       }
     ],
     "regexCases": {
@@ -180800,11 +180803,14 @@
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
         ]
       },
-      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0": {
+      "^cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0 ruled 0 via save \\1 ": {
         "match": [
-          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+          "cloudedborn: roundtrip listed 50 equal 50 differs 0 pending 0 ruled 0 via save 50 pagein 0 row 0"
         ],
         "noMatch": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0",
+          "cloudedborn: roundtrip listed 50 equal 49 differs 1 pending 0 ruled 0 via save 50 pagein 0 row 0",
+          "cloudedborn: roundtrip listed 50 equal 50 differs 0 pending 0 ruled 0 via save 49 pagein 1 row 0",
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 2"
@@ -181733,7 +181739,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
-    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip listed 0 differs 0 pending 0",
+    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
     "steps": [
       {
         "cmd": "game_state",
@@ -182250,7 +182256,7 @@
           ]
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
-        "mustMatch": "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+        "mustMatch": "^cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0 ruled 0 via save \\1 "
       }
     ],
     "regexCases": {
@@ -182365,11 +182371,14 @@
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
         ]
       },
-      "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0": {
+      "^cloudedborn: roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0 ruled 0 via save \\1 ": {
         "match": [
-          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+          "cloudedborn: roundtrip listed 50 equal 50 differs 0 pending 0 ruled 0 via save 50 pagein 0 row 0"
         ],
         "noMatch": [
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0",
+          "cloudedborn: roundtrip listed 50 equal 49 differs 1 pending 0 ruled 0 via save 50 pagein 0 row 0",
+          "cloudedborn: roundtrip listed 50 equal 50 differs 0 pending 0 ruled 0 via save 49 pagein 1 row 0",
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 2"
@@ -232305,7 +232314,7 @@
     "bug": "docs/380 §6 S5 + S6: cause-effect spawner catch-up and meteor lot pick on Oasis Landing",
     "fix": "ts3fixes CloudedSpawnerSweep.cs (kCloudedCeCatchUp, kCloudedMeteorSkip) on kCloudedWorldTypes",
     "save": "menu",
-    "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass; meteor op calls EA's SpawnMeteorShowerOnRandomLot. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 required, no hollow pass).",
+    "note": "Forced: ce-dirty (Ts3Fixes.Fixes.CloudedSpawnerCheck) marks the timeline changed before trip 2, so the arrival runs EA's dirty pass; meteor op calls EA's SpawnMeteorShowerOnRandomLot after hold + one re-cloud, so a born row is listed whatever the fill left. Not forced: which spawners the base camp holds (ce-catchup spawners>=1 required, no hollow pass).",
     "expect": "trip 2: ce-catchup line spawners>=1 changed=1; meteor op ok with a draw line; roundtrip differs 0; scriptErrors 0",
     "steps": [
       {
@@ -232647,11 +232656,51 @@
         "note": "arrived, live mode"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
+        "note": "stop the background fill (must-loads still run): cost1208 1208j olfxjig/olrerun1 had the fill page the last of 28 born lots in during the 50 s arrival wait, so the meteor op ran with born 0 and drew nothing (hollow)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "a born row for the meteor draw whatever the fill left: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why and the meteor step then fails with born 0"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
         },
-        "note": "hold the page-ins so born lots are still listed for the meteor draw (after the fill none are left and the hook draws nothing)"
+        "note": "no page-in between the re-cloud and the meteor draw"
       },
       {
         "cmd": "reflect_call",
@@ -232661,8 +232710,8 @@
             "meteor"
           ]
         },
-        "mustMatch": "cloudedborn: spawner meteor ok",
-        "note": "EA's random-lot meteor shower with born lots listed: the loaded-only draw must run (pagein-due dropped: it needs the wildflower op's lot, never set here, so it always read FAIL no lot)"
+        "mustMatch": "^cloudedborn: spawner meteor ok born [1-9][0-9]* ",
+        "note": "EA's random-lot meteor shower with born lots listed: the loaded-only draw must run; born 0 answers ok too but is a hollow draw, so born>=1 is required (pagein-due dropped: it needs the wildflower op's lot, never set here, so it always read FAIL no lot)"
       },
       {
         "cmd": "set_speed",
@@ -232671,6 +232720,17 @@
         },
         "waitS": 10,
         "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left [0-9]+ was held$",
+        "note": "end the hold so the fill pages the re-clouded lot back in"
       },
       {
         "cmd": "reflect_call",
@@ -232715,12 +232775,49 @@
           "cloudedborn: spawner ce-dirty FAIL no cause-effect data"
         ]
       },
-      "cloudedborn: spawner meteor ok": {
+      "^cloudedborn: spawner meteor ok born [1-9][0-9]* ": {
         "match": [
-          "cloudedborn: spawner meteor ok born 12 draws 3"
+          "cloudedborn: spawner meteor ok born 12 draws 3",
+          "cloudedborn: spawner meteor ok born 1 draws 1"
         ],
         "noMatch": [
-          "cloudedborn: spawner meteor FAIL born 12 draws 0"
+          "cloudedborn: spawner meteor FAIL born 12 draws 0",
+          "cloudedborn: spawner meteor ok born 0 draws 0"
+        ]
+      },
+      "^cloudedborn: hold left [0-9]+$": {
+        "match": [
+          "cloudedborn: hold left 8",
+          "cloudedborn: hold left 0"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 0 was held"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x6C1100337D1DB570,*",
+          "recloud: REFUSED bad lot id"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0xF5900033F6B258B0 objects=48 census=0xD30611CC same=0 kept=0 (detached 0, layout 0) destroyed=48 native-only=0 orphan-fx=0 gone=0",
+          "recloud: REFUSED bad lot id"
+        ],
+        "noMatch": [
+          "recloud: begun recloud"
+        ]
+      },
+      "^cloudedborn: unhold left [0-9]+ was held$": {
+        "match": [
+          "cloudedborn: unhold left 1 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 1 was free"
         ]
       }
     }

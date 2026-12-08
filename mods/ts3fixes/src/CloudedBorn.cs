@@ -2031,7 +2031,10 @@ namespace Ts3Fixes
             {
                 if (lot == null || lot.IsWorldLot) continue;
                 uint lo = Lo(lot.LotId), hi = Hi(lot.LotId), count = CloudedIc.ListRow(lo, hi, 0);
-                if (count == uint.MaxValue) continue;
+                // cost1208 1208j bp-treededupe: save-complete paged every born lot in, so no manifest was written and the reload
+                // never named the world file (native ListRow: no row for any lot): "listed 0", nothing compared. A lot live at the
+                // save has both snapshots and is compared via the save (RoundTripBase), list row or not.
+                if (count == uint.MaxValue && !(sCbReloaded && sCbLoadSnap.ContainsKey(lot.LotId))) continue;
                 listed++;
                 if (CbNotDone(lot.LotId)) { pending++; continue; }
                 CbLotState st = CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip");   // without the random fruit and §104 R2 spawns, as marked
