@@ -8648,3 +8648,9 @@ I-670-11 is settled by static reading: its premise (NRaas walks a reloaded lot i
 - [verified] `Rivervue.world` holds objects on 4 of 95 lots; the save holds the town. 25 CC rabbit-hole rug products are new instances of EA rabbit-hole classes (none overrides an EA instance).
 - [inferred] The save carries no WorldBuilderDataObject (the world file does): the scan needs `--wb-known`; the live game loads both.
 - [inferred] Rug rabbit holes are held and served by the class-based rabbit-hole code like EA ones; the `velocitygrass.*TowerRug` classes may hit the unknown-assembly pin. Check in the live census.
+
+## 719. Clouding S3 page-in dedupe (2026-12-08, docs/390)
+
+- [inferred] 719-1: a native lot query (`lot.GetObjects<GameObject>()`) returns the same objects twice in a row when only reads run between (no create, destroy, move or parent change). `CbState` (one `keptOff` query) and `CbSpawns` (one pass) rely on it. Check: a `CbState` / `CbSpawns` result that differs from a two-query debug build on the same lot.
+- [inferred] 719-2: `CloudedIc.LotObject` / `LotCount` have no effect but their native memo, so skipping them in `RcFxOnList` (no effect field type on the lot) changes nothing but the memo.
+- [inferred] 719-3: `CldHooksOf` does not throw for Sim / PlumbBob / destroyed objects' types (reflection on the type only); the one-pass `CbSpawns` no longer calls it for those.
