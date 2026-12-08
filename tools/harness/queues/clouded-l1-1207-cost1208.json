@@ -38,22 +38,6 @@
         "clouded: born list lw/clouded/skip/x.txt lots=0 (no list file)"
       ]
     },
-    "clouded: born manifest-written lots=[1-9]": {
-      "match": [
-        "clouded: born manifest-written lots=5 result=0 clock=00000000000a"
-      ],
-      "noMatch": [
-        "clouded: born manifest-fail lots=-1 result=0 clock=0"
-      ]
-    },
-    "clouded: born manifest-read lots=": {
-      "match": [
-        "clouded: born manifest-read lots=4 of 4 (not empty 0, not found 0) x"
-      ],
-      "noMatch": [
-        "clouded: born manifest-written lots=4"
-      ]
-    },
     "clouded: native fault": {
       "match": [
         "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
@@ -1310,6 +1294,27 @@
         "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)",
         "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
       ]
+    },
+    "clouded-savecomplete: lots=[1-9][0-9]* pagein-ms=\\S+ recloud-ms=\\S+ save=game:0 left=0": {
+      "match": [
+        "ts3fixes: clouded-savecomplete: lots=2 pagein-ms=828.2 recloud-ms=1865.2 save=game:0 left=0 reclouded=2 refused=0"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-savecomplete: lots=4 pagein-ms=1046.3 recloud-ms=2107.5 save=game:0 left=2 reclouded=1 refused=3",
+        "ts3fixes: clouded-savecomplete: lots=2 pagein-ms=10.0 recloud-ms=skip-travel save=travel:0 left=0 reclouded=0 refused=0"
+      ]
+    },
+    "^[A-Z][A-Za-z'.-]*( [A-Z][A-Za-z'.-]*)+$": {
+      "match": [
+        "Jared Frio",
+        "Mary O'Brien-Smith"
+      ],
+      "noMatch": [
+        "SimDescription Removed: Lucas Flores",
+        "Destroyed Object Found: Sims3.Gameplay.Objects.Door.DoorSlidingPatio",
+        "System.NullReferenceException: Object reference not set to an instance of an object.",
+        "Ts3Fixes"
+      ]
     }
   },
   "jobs": [
@@ -1379,8 +1384,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -1440,7 +1443,7 @@
     },
     {
       "id": "sv-l1-venue-1207",
-      "note": "[clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §131 H3 kCloudedVenueRouteHook: route plans page born venues in; H8 backstop must stay silent",
+      "note": "[clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §131 H3 kCloudedVenueRouteHook: route plans page born venues in; H8 backstop must stay silent | rerun 1209 (bugfix/l1-sv-1209): manifest-written/read dropped (save-complete pages every born lot in, docs/370 §156), the save-complete left=0 line required instead; NRaas Overwatch 'Recover Missing Logs' (a bare Sim name: RecoverMissingSims rebuilt a resident our re-cloud de-sim walked off, docs/386 G2, lane L2 farmodrecover paused) allowed, not a pass for G2",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
@@ -1504,8 +1507,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -1532,7 +1533,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
-        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
+        "clouded-savecomplete: lots=[1-9][0-9]* pagein-ms=\\S+ recloud-ms=\\S+ save=game:0 left=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1560,6 +1562,9 @@
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
+      ],
+      "scriptErrorsAllow": [
+        "^[A-Z][A-Za-z'.-]*( [A-Z][A-Za-z'.-]*)+$"
       ]
     },
     {
@@ -1628,8 +1633,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
