@@ -254,6 +254,14 @@ static class RecloudTest
         Chk(RecloudCore.StartupFxJoined(aOut, aNow, delegate (string s) { return "Fountain"; }, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: 7 effects on an unlisted owner still differ");
         aNow[1] = RecloudCore.EffectLine(5, 0x11111111);
         Chk(RecloudCore.StartupFxJoined(aOut, aNow, alch, out an).Count == 0 && !RecloudCore.SameLines(aOut, an), "startup fx: another effect among the 7 still differs");
+        // §152 lines new since the page-out with a proven live maker (spawngate-repro-sv-1207 r1f: SocialJigOnePerson on the venue,
+        // JunkPileSmall twinkle 0F5AC523)
+        List<string> lmOut = new List<string> { RecloudCore.CensusLine(1, "S.Stereo") };
+        List<string> lmNow = new List<string> { lmOut[0], RecloudCore.CensusLine(9, "Sims3.Gameplay.Core.SocialJigOnePerson"), RecloudCore.EffectLine(6, 0x0F5AC523) };
+        List<string> lmn;
+        Chk(RecloudCore.LiveMadeJoined(lmOut, lmNow, delegate (string s) { return "held"; }, out lmn).Count == 2 && RecloudCore.SameLines(lmOut, lmn) && RecloudCore.Grown(lmOut, lmn, null).Count == 0, "live made: a jig a Sim holds and a pile's own twinkle are not growth");
+        Chk(RecloudCore.LiveMadeJoined(lmOut, lmNow, delegate (string s) { return s.StartsWith("FX") ? null : "held"; }, out lmn).Count == 1 && RecloudCore.Grown(lmOut, lmn, null).Count == 1, "live made: an unproven line still grows");
+        Chk(RecloudCore.LiveMadeJoined(lmOut, new List<string> { RecloudCore.CensusLine(2, "S.X") }, delegate (string s) { return "held"; }, out lmn).Count == 1 && !RecloudCore.SameLines(lmOut, lmn), "live made: a missing page-out line is never joined");
         // §121 lost slotted effects restored at page-in (pagein-cost-sv-1207 Central Park: LoveTesterMachine 20E219DC x2 on two owners,
         // AppleBobbingContestTank 341A7835, fountain 91ABA34A remade by its owner)
         Chk(RecloudCore.Fnv1("ep8LoveTesterInactive") == 0x20E219DC && RecloudCore.Fnv1("ep8AppleBobbingRampDown") == 0x341A7835, "fx restore: FNV-1 of the effect name is the logged instance");
