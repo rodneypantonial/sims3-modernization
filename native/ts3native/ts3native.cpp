@@ -18,7 +18,8 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.319-b3r1f1208sl"  // bugfix/ea-floor-sliced-1208: b3r1f1208fe + PageInSliced(4) sliced-live query (docs/370 §153)
+#define TS3NATIVE_VERSION "0.36.319-pkglock1209ea"  // bugfix/ea-pkglock-map-1209: b3r1f1208sl + EA PkgLock proof set (no code change)
+// was "0.36.319-b3r1f1208sl"  // bugfix/ea-floor-sliced-1208: PageInSliced(4) sliced-live query (docs/370 §153)
 // was "0.36.319-b3r1f1208fe"  // ea/clouded-port-1208: b3r1f1208e + shared fixes A/B (bugfix/ea-rerun1-shared-1208)
 // was "0.36.319-b3r1f1208e"  // ea/clouded-port-1208: b3r1f1208 + clouding in the EA 1.69 asi (docs/51 §725)
 // was "0.36.319-b3r1f1208"  // r1f batch 3: [UserDiag] cap per line kind (prefix + first word), "cloudedborn: hold left" no longer dropped
