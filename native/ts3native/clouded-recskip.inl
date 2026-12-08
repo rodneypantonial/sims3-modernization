@@ -59,10 +59,11 @@ static int RkDrop(RkKey* a, int n, ClU64 lot, ClU64 obj) {  // returns the new c
         if (a[i].obj == obj && a[i].lot == lot) return a[i] = a[n - 1], n - 1;
     return n;
 }
+static ClPairIx g_rkIx;  // docs/389 N1 (d): (lot, obj) -> row
+static DWORD g_rkGen;    // bumped at every g_rkRow rewrite that can keep the count (index load, lot rows dropped, quit)
 static const RkRow* RkFind(ClU64 lot, ClU64 obj) {
-    for (int i = 0; i < g_rkRowN; i++)
-        if (g_rkRow[i].obj == obj && g_rkRow[i].lot == lot) return &g_rkRow[i];
-    return NULL;
+    const int i = ClPairFind(g_rkIx, g_rkRow, g_rkRowN, g_rkGen, lot, obj);
+    return i < 0 ? NULL : &g_rkRow[i];
 }
 static int RkLotRows(ClU64 lot) {
     int n = 0;

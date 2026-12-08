@@ -68,8 +68,9 @@ typedef void* ClP;
 // CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7; 3 = TreeMerge on treedrop1207e,
 // docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207; 5 = PageInSlice + PageInSliced,
 // docs/384 §12.1 / §13; 6 = ImposterGate, docs/382 §8,
-// merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only)); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 6, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only); 7 = N0 destroy record, feature/native-destroy-record-1208;
+// 8 = IndexOf + Gen + LotObjects, docs/389 §4 N1); the export struct stays CL_VERSION
+static const int CL_VERSION = 1, CL_IC_VERSION = 8, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -162,6 +163,7 @@ static int g_clSkipN;
 static wchar_t g_clSkipFor[MAX_PATH];
 static ClLot g_clSet[CL_MAX];  // lots empty by born paging in this world
 static int g_clSetN;
+static DWORD g_clGen;  // docs/389 N1: bumped at every g_clSet row add / removal / reorder / reset (Gen icall); sim thread only
 static wchar_t g_clSrc[MAX_PATH];
 static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
@@ -571,9 +573,61 @@ static DWORD ClFindIn(DWORD b, DWORD e, ClU64 id) {
         if (CL_RD(lots[i] + 0x48) == (DWORD)id && CL_RD(lots[i] + 0x4C) == (DWORD)(id >> 32)) return lots[i];
     return 0;
 }
-static DWORD ClFindLot(ClU64 id) {
+static DWORD ClFindLotWalk(ClU64 id) {  // every lot node, a VirtualQuery each (the memo below answers most calls)
     const DWORD wm = ClWorld();
     return wm && Readable((const void*)(uintptr_t)wm, 0xB4) ? ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id) : 0;
+}
+// docs/389 N1 (c): lot id -> node memo for ClFindLot. One ClCollect walk fills it for every lot under the world's top node
+// vector [b, e); a hit is checked again on the node itself (one VirtualQuery: readable, a lot vtable, the same id), and a miss
+// or a failed check walks again, so the answer is the walk's answer. Dropped at quit and whenever the world manager or its top
+// node vector moves. A lot stays under its layer for the whole world session [inferred, docs/51 §718]; the one caller that asks
+// "did the lot leave the tree" (ClOutWriteImpl) walks every time. Id 0 and clouding off ([Clouded] Born not live) walk as
+// before. Sim thread only.
+static const DWORD CL_LM_CAP = 8192;  // power of two, 2 x ClFindIn's 4096 lots
+struct ClLm { ClU64 id; DWORD node; };
+static ClLm* g_clLm;  // malloc'd at first use, freed at quit
+static DWORD g_clLmWm, g_clLmB, g_clLmE;
+static DWORD g_clLmHits, g_clLmWalks;
+static DWORD ClLmSlot(ClU64 id) { return (DWORD)((id * 0x9E3779B97F4A7C15ull) >> 40) & (CL_LM_CAP - 1); }
+static void ClLmDrop() { free(g_clLm), g_clLm = NULL, g_clLmWm = g_clLmB = g_clLmE = 0; }
+static DWORD ClLmGet(ClU64 id) {
+    for (DWORD s = ClLmSlot(id), k = 0; k < CL_LM_CAP; s = (s + 1) & (CL_LM_CAP - 1), k++) {
+        if (!g_clLm[s].id) return 0;
+        if (g_clLm[s].id == id) return g_clLm[s].node;
+    }
+    return 0;
+}
+static bool ClLmFill(DWORD wm, DWORD b, DWORD e) {
+    static DWORD lots[4096];  // sim thread only
+    if (!g_clLm && !(g_clLm = (ClLm*)malloc(CL_LM_CAP * sizeof(ClLm)))) return false;
+    memset(g_clLm, 0, CL_LM_CAP * sizeof(ClLm));
+    const int n = ClCollect(b, e, lots, 4096, 0);
+    for (int i = 0; i < n && i < 4096; i++) {
+        const ClU64 id = CL_RD(lots[i] + 0x48) | (ClU64)CL_RD(lots[i] + 0x4C) << 32;
+        if (!id) continue;  // id 0 marks a free slot (ClFindLot walks for it)
+        for (DWORD s = ClLmSlot(id);; s = (s + 1) & (CL_LM_CAP - 1)) {
+            if (!g_clLm[s].id) { g_clLm[s].id = id, g_clLm[s].node = lots[i]; break; }
+            if (g_clLm[s].id == id) break;  // the first node in walk order wins, as ClFindIn
+        }
+    }
+    g_clLmWm = wm, g_clLmB = b, g_clLmE = e, g_clLmWalks++;
+    return true;
+}
+static bool ClLmOk(DWORD node, ClU64 id) {
+    return node && Readable((const void*)(uintptr_t)node, 0x410) && ClIsLotVt(CL_RD(node)) && CL_RD(node + 0x48) == (DWORD)id && CL_RD(node + 0x4C) == (DWORD)(id >> 32);
+}
+static DWORD ClFindLot(ClU64 id) {
+    const DWORD wm = ClWorld();
+    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4)) return 0;
+    const DWORD b = CL_RD(wm + 0x9C), e = CL_RD(wm + 0xA0);
+    if (!g_clLive || !id) return ClFindIn(b, e, id);
+    if (g_clLm && wm == g_clLmWm && b == g_clLmB && e == g_clLmE) {
+        const DWORD node = ClLmGet(id);
+        if (ClLmOk(node, id)) return g_clLmHits++, node;
+    }
+    if (!ClLmFill(wm, b, e)) return ClFindIn(b, e, id);
+    const DWORD node = ClLmGet(id);
+    return ClLmOk(node, id) ? node : 0;
 }
 static DWORD g_clMemoLot;  // LotCount -> LotObject memo (ClIcLotCount)
 static ClU64 g_clMemoId;
@@ -582,6 +636,48 @@ static int ClLotObjects(DWORD lot) {  // lot object vector +0x14 / +0x18; -1 unr
     if (!b) return 0;
     if (e < b || (e - b) > 0x400000 || !Readable((const void*)(uintptr_t)b, e - b)) return -1;
     return (int)((e - b) / 4);
+}
+// Readable() with the last region kept in *m: objects of one lot share a few heap regions, so a lot costs a VirtualQuery per
+// region instead of one per object. Same answer as Readable (a span past the region asks Readable itself).
+static bool ClReadableIn(MEMORY_BASIC_INFORMATION* m, DWORD p, DWORD n) {
+    uintptr_t b = (uintptr_t)m->BaseAddress, e = b + m->RegionSize;
+    if (!m->RegionSize || p < b || p >= e) {
+        if (!VirtualQuery((const void*)(uintptr_t)p, m, sizeof *m)) return m->RegionSize = 0, false;
+        b = (uintptr_t)m->BaseAddress, e = b + m->RegionSize;
+    }
+    if (m->State != MEM_COMMIT || (m->Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (uintptr_t)p + n <= e || Readable((const void*)(uintptr_t)p, n);
+}
+// docs/389 N1 (b): every object id of a lot's vector in one call: what LotCount + LotObject(i) for each i answer, without
+// a lot find and two VirtualQuery per object. Returns LotCount's value (-1 no lot / unreadable vector, else the count, which
+// may exceed cap: ids past cap are not written); an unreadable object gives id 0, as LotObject. Sim thread only.
+static int ClLotObjectsInto(DWORD lot, ClU64* out, int cap) {
+    if (!lot) return -1;
+    const int n = ClLotObjects(lot);
+    const DWORD v = n > 0 ? CL_RD(lot + 0x14) : 0;
+    MEMORY_BASIC_INFORMATION m = {};
+    for (int i = 0; i < n && i < cap; i++) {
+        const DWORD obj = CL_RD(v + (DWORD)i * 4);
+        out[i] = obj && ClReadableIn(&m, obj, 0x10) ? CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32 : 0;
+    }
+    return n;
+}
+// docs/389 N1 R2 light cost lines: IndexOf, LotObjects and the lot memo add up calls, compares and microseconds; one summary
+// line per 60 s while they run and one at quit, at most 200 a session:
+// "clouded: cost index lot=0x0 n=<rows> cmp=<compares> icalls=<IndexOf calls> us=<us> lotobjects=<calls>/<objects> lotmemo=<hits>/<walks>"
+static DWORD g_clCxCalls, g_clCxCmp, g_clCxLoCalls, g_clCxLoObjs, g_clCxLines;
+static LONGLONG g_clCxTicks;
+static ULONGLONG g_clCxAt;
+static void ClCostLog(bool final) {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_clCxAt) g_clCxAt = now;
+    if (!final && now - g_clCxAt < 60000) return;
+    g_clCxAt = now;
+    if (!(g_clCxCalls | g_clCxLoCalls | g_clLmHits | g_clLmWalks)) return;
+    if (g_clCxLines < 200)
+        g_clCxLines++, Log("clouded: cost index lot=0x0 n=%d cmp=%lu icalls=%lu us=%lu lotobjects=%lu/%lu lotmemo=%lu/%lu%s", g_clSetN, g_clCxCmp, g_clCxCalls,
+                           ClUs(g_clCxTicks), g_clCxLoCalls, g_clCxLoObjs, g_clLmHits, g_clLmWalks, final ? " (quit)" : "");
+    g_clCxCalls = g_clCxCmp = g_clCxLoCalls = g_clCxLoObjs = g_clLmHits = g_clLmWalks = 0, g_clCxTicks = 0;
 }
 static DWORD ClScriptCtx(const u8* set) {
     const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
@@ -684,11 +780,43 @@ static int ClParseCloud(const char* p, size_t n, ClCloud* out, int cap) {
     }
     return k;
 }
-static bool ClClouds(ClU64 lot, ClU64 obj) {
-    for (int i = 0; i < g_clCloudN; i++)
-        if (g_clCloud[i].obj == obj && g_clCloud[i].lot == lot) return true;
-    return false;
+// docs/389 N1 (d): open-addressed (lot, obj) -> first row index for the row searches the create gate runs per object (ClClouds
+// over the KeepObjects list, RkFind over the RecordSkip rows): N_world probes per load instead of rows x objects compares.
+// Rebuilt when the table's generation or row count moves; a failed allocation searches linearly. Same answer as the linear
+// search (the first matching row). Sim thread only.
+struct ClPairIx { int* slot; DWORD mask, gen; int n; };
+static DWORD ClPairSlot(ClU64 lot, ClU64 obj) {
+    const ClU64 h = (obj ^ (lot * 0x9E3779B97F4A7C15ull)) * 0xBF58476D1CE4E5B9ull;
+    return (DWORD)(h >> 32) ^ (DWORD)h;
 }
+static void ClPairFree(ClPairIx& x) { free(x.slot), x.slot = NULL, x.n = -1; }
+template <class T> static int ClPairFind(ClPairIx& x, const T* a, int n, DWORD gen, ClU64 lot, ClU64 obj) {
+    if (!x.slot || x.gen != gen || x.n != n) {
+        DWORD cap = 16;
+        while (cap < (DWORD)n * 2) cap <<= 1;
+        ClPairFree(x);
+        if (!(x.slot = (int*)malloc(cap * sizeof(int)))) {
+            for (int i = 0; i < n; i++)
+                if (a[i].obj == obj && a[i].lot == lot) return i;
+            return -1;
+        }
+        memset(x.slot, 0xFF, cap * sizeof(int)), x.mask = cap - 1;
+        for (int i = 0; i < n; i++)
+            for (DWORD s = ClPairSlot(a[i].lot, a[i].obj) & x.mask;; s = (s + 1) & x.mask) {
+                if (x.slot[s] < 0) { x.slot[s] = i; break; }
+                if (a[x.slot[s]].lot == a[i].lot && a[x.slot[s]].obj == a[i].obj) break;  // the first row wins, as the linear search
+            }
+        x.gen = gen, x.n = n;
+    }
+    for (DWORD s = ClPairSlot(lot, obj) & x.mask;; s = (s + 1) & x.mask) {  // load <= 1/2: an empty slot ends every probe
+        const int i = x.slot[s];
+        if (i < 0) return -1;
+        if (a[i].obj == obj && a[i].lot == lot) return i;
+    }
+}
+static ClPairIx g_clCloudIx;
+static DWORD g_clCloudGen;  // bumped whenever g_clCloud is parsed anew
+static bool ClClouds(ClU64 lot, ClU64 obj) { return ClPairFind(g_clCloudIx, g_clCloud, g_clCloudN, g_clCloudGen, lot, obj) >= 0; }
 static int ClCloudCount(ClU64 lot) {
     int n = 0;
     for (int i = 0; i < g_clCloudN; i++) n += g_clCloud[i].lot == lot;
@@ -795,6 +923,7 @@ static void ClReadList(const wchar_t* world) {
     if (p && !bad) g_clSkipN = ClParseList((const char*)p, n, g_clSkip, CL_MAX), g_clCloudN = ClParseCloud((const char*)p, n, g_clCloud, CL_CLOUD_MAX), g_clRhN = ClParseRh((const char*)p, n, g_clRh, CL_RH_MAX),
                    g_clKeyN = ClParseKeys((const char*)p, n, g_clKeys, CL_KEYS_MAX);
     else g_clCloudN = 0, g_clRhN = 0, g_clKeyN = 0;
+    g_clCloudGen++;  // docs/389 N1 (d): the pair index rebuilds
     free(p);
     if (bad) {
         DeleteFileW(f);  // the next mark on this file writes a new one; these lots load as EA loads them
@@ -859,7 +988,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
         wcscpy_s(g_clSrc, src);
         if (!ClStat(src, &g_clSrcSize, &g_clSrcTime)) g_clSrcSize = g_clSrcTime = 0;
     }
-    g_clSet[g_clSetN++] = g_clSkip[ClFind(g_clSkip, g_clSkipN, id)];
+    g_clSet[g_clSetN++] = g_clSkip[ClFind(g_clSkip, g_clSkipN, id)], g_clGen++;
     InterlockedIncrement(&ts3native_clouded.skipped);
     if ((g_clSet[g_clSetN - 1].flags & CL_KEEPS) && g_clKeepOn && ClCloudCount(id) > 0) {  // §56: kept objects load, the rest clouds
         g_clGate = 1, g_clGateLot = id;
@@ -1222,7 +1351,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         return now;
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
-    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN];
+    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++;
     ClImpDone(id, !(rc == 0 || now != 0));
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
@@ -1341,7 +1470,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (g_clOut.stage != 1) return -1;
     const ClU64 id = g_clOut.id;
     const DWORD lot = g_clOut.lot;
-    if (ClFindLot(id) != lot) return ClOutAbortImpl(), -25;  // the lot left the world tree since OutBegin
+    if (ClFindLotWalk(id) != lot) return ClOutAbortImpl(), -25;  // the lot left the world tree since OutBegin (a walk, never the memo)
     const u8 had75 = CL_RB(lot + 0x75);
     DWORD r = 0;
     u8 ctxOk = 0;
@@ -1402,6 +1531,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     const bool sameOk = false;
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
     ClLot& row = g_clSet[g_clSetN++];
+    g_clGen++;
     row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED, row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
@@ -1576,7 +1706,7 @@ static int ClOpenImpl() {
         const DWORD lot = ClFindLot(lots[i].id);
         const int c = lot ? ClLotObjects(lot) : -1;
         lots[i].flags = ClPlanFlags(lots[i].flags, plan);
-        if (ClReloadTakes(c, &lots[i].flags, exact)) g_clSet[g_clSetN++] = lots[i];
+        if (ClReloadTakes(c, &lots[i].flags, exact)) g_clSet[g_clSetN++] = lots[i], g_clGen++;
         else if (c > 0) notEmpty++;
         else gone++;
     }
@@ -1592,7 +1722,9 @@ static int ClQuitImpl() {
     ClImpQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
     const int n = g_clSetN;
-    g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0;
+    ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
+    g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
+    ClLmDrop();
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
@@ -1737,6 +1869,31 @@ static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
 static DWORD __cdecl ClIcPageInCost(int what) { return g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
+// docs/389 N1 (a), ic version 8: the row of a lot in one call (what ts3fixes' Count + Id(i) loop answered: the first row
+// with that id, -1 none) and the set generation (changes at every row add / removal / reorder / reset). Sim thread only.
+static int __cdecl ClIcIndexOf(DWORD lo, DWORD hi) {
+    if (!g_clLive) return -1;
+    const LONGLONG t = ClQpc();
+    const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
+    g_clCxCalls++, g_clCxCmp += k < 0 ? (DWORD)g_clSetN : (DWORD)k + 1, g_clCxTicks += ClQpc() - t;
+    ClCostLog(false);
+    return k;
+}
+static DWORD __cdecl ClIcGen() { return g_clLive ? g_clGen : 0; }
+// docs/389 N1 (b): LotObjects(lo, hi, ulong[] buf) (MonoArray: max_length +8, elements +16, as UtbIcFetch)
+static int __cdecl ClIcLotObjects(DWORD lo, DWORD hi, void* buf) {
+    if (!g_clLive || !buf) return -1;
+    int r = -1;
+    const LONGLONG t = ClQpc();
+    __try {
+        r = ClLotObjectsInto(ClFindLot(ClU(lo, hi)), (ClU64*)((u8*)buf + 16), *(const LONG*)((const u8*)buf + 8));
+    } __except (ClFault(GetExceptionInformation())) {
+        r = -1;
+    }
+    g_clCxLoCalls++, g_clCxLoObjs += r > 0 ? (DWORD)r : 0, g_clCxTicks += ClQpc() - t;
+    ClCostLog(false);
+    return r;
+}
 static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     if (what == 4) return (k < 0 ? 0 : g_clSet[k].defer) | (g_clDefer ? 0x80000000u : 0);  // §41.7: deferred creators; top bit = gates on
@@ -2139,6 +2296,8 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PageInCost", (const void*)ClIcPageInCost},
         {"Ts3Fixes.CloudedNative::PageInSlice", (const void*)ClIcPageInSlice}, {"Ts3Fixes.CloudedNative::PageInSliced", (const void*)ClIcPageInSliced},  // docs/384 §12.1 / §13
         {"Ts3Fixes.CloudedNative::ImposterGate", (const void*)ClIcImposterGate},  // docs/382 §8 (ic version >= 6)
+        {"Ts3Fixes.CloudedNative::IndexOf", (const void*)ClIcIndexOf}, {"Ts3Fixes.CloudedNative::Gen", (const void*)ClIcGen},  // docs/389 N1 (ic version 8)
+        {"Ts3Fixes.CloudedNative::LotObjects", (const void*)ClIcLotObjects},
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;

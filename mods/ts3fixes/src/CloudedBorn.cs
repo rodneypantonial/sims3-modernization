@@ -60,6 +60,12 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint PageInSliced(int what);   // docs/384 §13 (ic version >= 5): 0/1 in-flight lot lo/hi, 2 slices, 3 max slice us
         // docs/382 §8 (ic version >= 6; 3 on clouded-imposter-veto-1206 only): op 0 begin (lo 1 = live mode), 1 add a household destination lot, 2 end; -1 = [Clouded] ImposterVeto off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int ImposterGate(int op, uint lo, uint hi);
+        // docs/389 N1 (ic version >= 8): row of a lot (-1 none; the Count + Id loop in one call), set generation (changes at every
+        // row add / removal / reorder / reset), every object id of a lot's vector into buf (returns LotCount's value; ids past
+        // buf.Length are not written; an unreadable object is id 0, as LotObject)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int IndexOf(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Gen();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotObjects(uint lo, uint hi, ulong[] buf);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -105,6 +111,12 @@ namespace Ts3Fixes
         public static int PageInSlice(uint lo, uint hi, int budgetUs) { return Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40; }
         public static uint PageInSliced(int what) { return Fixes.CbLive() && CloudedNative.Version() >= 5 ? CloudedNative.PageInSliced(what) : 0; }
         public static int ImposterGate(int op, uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 6 ? CloudedNative.ImposterGate(op, lo, hi) : -1; }   // docs/382 §8: -1 = off or older ts3native
+        // docs/389 N1: callers check IcV8() first (older ts3native: no icall; IndexOf callers keep the Count + Id loop)
+        public static bool IcV8() { if (sIcV8 == 0) sIcV8 = Fixes.CbLive() ? (CloudedNative.Version() >= 8 ? 1 : -1) : 0; return sIcV8 > 0; }
+        static int sIcV8;   // 0 unknown (asked again: CbLive caches only a yes), 1 yes, -1 no (fixed for the process)
+        public static int IndexOf(uint lo, uint hi) { return Fixes.CbLive() && IcV8() ? CloudedNative.IndexOf(lo, hi) : -1; }
+        public static uint Gen() { return Fixes.CbLive() && IcV8() ? CloudedNative.Gen() : 0; }
+        public static int LotObjects(uint lo, uint hi, ulong[] buf) { return Fixes.CbLive() && IcV8() && buf != null ? CloudedNative.LotObjects(lo, hi, buf) : -1; }
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -936,8 +948,12 @@ namespace Ts3Fixes
 
         static uint CbWorth(ulong id) { try { return (uint)World.GetLotWorth(id); } catch (Exception) { return 0; } }
 
+        // docs/389 N1: one icall (native IndexOf, the same first-row answer) instead of Count + one Id per row; clouding off
+        // (CbLive no) answers -1 with no icall, as the loop did; an older ts3native (ic version < 8) keeps the loop
         static int CbIndex(ulong id)
         {
+            if (!CbLive()) return -1;
+            if (CloudedIc.IcV8()) return CloudedIc.IndexOf(Lo(id), Hi(id));
             int n = CloudedIc.Count();
             for (int i = 0; i < n; i++) if (CloudedIc.Id(i) == id) return i;
             return -1;
