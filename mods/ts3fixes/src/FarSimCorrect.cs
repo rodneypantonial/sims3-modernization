@@ -105,8 +105,8 @@ namespace Ts3Fixes
         static string FscReload()
         {
             bool far = false;
-            if (sFs != null) for (int i = 0; i < sFs.Count; i++) if (sFs.At(i).State >= FM.GoFarPending && sFs.At(i).State <= FM.PendingLive) far = true;
-            return (Fp.Count == 0 && sFso.Count == 0 && !far && sFso.HalfBuilt == 0 ? "as expected: " : "WRONG: ") + "after the load: parked " + Fp.Count + ", owned " + sFso.Count + ", far records " + far + ", half built " + sFso.HalfBuilt;
+            if (sFs != null) for (int i = 0; i < sFs.Count; i++) if (FarSimCorrectCore.FarRecord(sFs.At(i).State)) far = true;
+            return (FarSimCorrectCore.ReloadOk(Fp.Count, sFso.Count, far, sFso.HalfBuilt) ? "as expected: " : "WRONG: ") + "after the load: parked " + Fp.Count + ", owned " + sFso.Count + ", far records " + far + ", half built " + sFso.HalfBuilt;
         }
         // null (driver off, or an error here: never in the way of the driver start): the check reads its own moment
         static void FscAtLoad() { sFscLoad = null; try { if (FsOn()) sFscLoad = FscReload() + " (at the end of the world load)"; } catch (Exception) { } }
@@ -118,7 +118,7 @@ namespace Ts3Fixes
             int[] k = PatchCounters();
             long hh = sFs == null ? 0 : sFs.N[FM.CHouseholdInFar] + sFs.N[FM.CHhCaughtInFar] + sFs.N[FM.CDriftHousehold] + sFs.N[FM.COwnerConflict];
             why = "half built " + sFso.HalfBuilt + ", [5177] " + k[kFpC + 7] + FpMust0Why() + ", [5207] " + k[kFhs + 7] + ", [5218] " + k[kFsl + 7] + ", [5219] " + k[kFsl + 8] + ", household counters " + hh + ", parked " + Fp.Count;
-            return sFso.HalfBuilt == 0 && k[kFpC + 7] == 0 && k[kFhs + 7] == 0 && k[kFsl + 7] == 0 && k[kFsl + 8] == 0 && hh == 0;
+            return FarSimCorrectCore.Whole(sFso.HalfBuilt, k[kFpC + 7], k[kFhs + 7], k[kFsl + 7], k[kFsl + 8], hh);
         }
 
         static string FscCheck(string what)
@@ -142,8 +142,8 @@ namespace Ts3Fixes
                 int n = w.Length > 1 ? int.Parse(w[1]) : 4, done = 0;
                 List<Sim> l = new List<Sim>();
                 foreach (Sim s in LotManager.Actors)
-                    if (s != null && !s.HasBeenDestroyed && s.SimDescription != null && s.SimDescription.IsHuman && s.InWorld && !IsPlayerSim(s)
-                        && !s.SimInRabbitHolePosture && !Fp.Parked(s.SimDescription.SimDescriptionId)) l.Add(s);
+                    if (s != null && !s.HasBeenDestroyed && s.SimDescription != null && FarSimCorrectCore.Candidate(true, s.SimDescription.IsHuman, s.InWorld,
+                        IsPlayerSim(s), s.SimInRabbitHolePosture, Fp.Parked(s.SimDescription.SimDescriptionId))) l.Add(s);
                 l.Sort(FsCmpSim);
                 string log = "";
                 Dictionary<string, int> refused = new Dictionary<string, int>();   // why each candidate was refused (farstack4-1204f: 0 of 4, reasons unknown)
@@ -154,8 +154,7 @@ namespace Ts3Fixes
                     if (no != null)
                     {
                         k[kFsc + 1]++;
-                        int cut = no.IndexOf(" (");
-                        string key = cut > 0 && !no.StartsWith("T1") && !no.StartsWith("no live") ? no.Substring(0, cut) : no;   // keep the state of T1 and no-record refusals
+                        string key = FarSimCorrectCore.RefusedKey(no);   // keep the state of T1 and no-record refusals
                         int c; refused.TryGetValue(key, out c); refused[key] = c + 1;
                         continue;
                     }
@@ -171,7 +170,7 @@ namespace Ts3Fixes
                                                      : "WRONG: nothing parked (parks " + Fp.Parks + ", would park " + Fp.WouldPark + ", park-point waits " + sFpWait + ", aborted " + Fp.Aborted + ")";
             if (mode == "drift") return (FscWhole(out why) && sFsDrift ? "as expected: " : "WRONG: ") + "farsimdrift " + sFsDrift + ", pairs written " + k[kFsl + 4] + ", skipped (EP7) " + k[kFsl + 5] + ", cut to keep the state " + k[kFsl + 6] + ", pair-days " + k[kFsPairDays] + "; " + why;
             if (mode == "whole") return (FscWhole(out why) ? "as expected: " : "WRONG: ") + why;
-            if (mode == "save") return (sFpFlushes > 0 && sFpAfterFlush == 0 && FscWhole(out why) ? "as expected: " : "WRONG: ") + "flushes " + sFpFlushes + ", parked when EA saved " + sFpAfterFlush;
+            if (mode == "save") return (FarSimCorrectCore.SaveOk(sFpFlushes, sFpAfterFlush, FscWhole(out why)) ? "as expected: " : "WRONG: ") + "flushes " + sFpFlushes + ", parked when EA saved " + sFpAfterFlush;
             if (mode == "household")
             {
                 Household hh = Household.ActiveHousehold;
@@ -181,9 +180,9 @@ namespace Ts3Fixes
                 {
                     if (s == null || s.SimDescription == null) continue;
                     all++;
-                    if (FscForce(s, now) != null && !Fp.Parked(s.SimDescription.SimDescriptionId) && !sFso.Owned(s.SimDescription.SimDescriptionId)) refused++;
+                    if (FarSimCorrectCore.HouseholdRefused(FscForce(s, now) != null, Fp.Parked(s.SimDescription.SimDescriptionId), sFso.Owned(s.SimDescription.SimDescriptionId))) refused++;
                 }
-                return (all > 0 && refused == all && FscWhole(out why) ? "as expected: " : "WRONG: ") + "household Sims refused " + refused + " of " + all + " (HouseholdToo " + HouseholdTooOn() + ")";
+                return (FarSimCorrectCore.HouseholdOk(all, refused, FscWhole(out why)) ? "as expected: " : "WRONG: ") + "household Sims refused " + refused + " of " + all + " (HouseholdToo " + HouseholdTooOn() + ")";
             }
             // contract lines on one parked Sim
             if (arm)
@@ -233,7 +232,7 @@ namespace Ts3Fixes
             // over (30 sim minutes, under 3 s at speed 3), before this check runs (farstack4-1204c, farsim-fs10-level).
             bool left = Fp.Ended(sFscId, sFscSeq), ok;
             string res;
-            if (mode == "timer") { ok = sFscFire >= 0 && !sFscFireParked && sFscFire - sFscDue <= kFhsLateTicks && k[kFhs + 3] > sFscBase; res = "fired " + (sFscFire >= 0) + " late " + (sFscFire - sFscDue) + " ticks, parked at the fire " + sFscFireParked + ", wakes " + (k[kFhs + 3] - sFscBase); }
+            if (mode == "timer") { ok = FarSimCorrectCore.TimerOk(sFscFire, sFscFireParked, sFscDue, kFhsLateTicks, k[kFhs + 3], sFscBase); res = "fired " + (sFscFire >= 0) + " late " + (sFscFire - sFscDue) + " ticks, parked at the fire " + sFscFireParked + ", wakes " + (k[kFhs + 3] - sFscBase); }
             else if (mode == "level") { ok = k[kFhs + 5] > sFscBase; res = "level wakes " + (k[kFhs + 5] - sFscBase); }
             else if (mode == "push")
             {
@@ -247,11 +246,11 @@ namespace Ts3Fixes
                 if (sFscChat != null) { try { Sim.ActiveActor.InteractionQueue.CancelInteraction(sFscChat, false); } catch (Exception) { } sFscChat = null; }
                 if (mode == "follow") Camera.UnlockFromSim();
             }
-            else if (mode == "story") { ok = k[kFsn + 2] + k[kFsn + 3] > sFscBase && k[kFsn + 8] == 0 && k[kFsn + 9] == 0; res = "story wakes " + (k[kFsn + 2] + k[kFsn + 3] - sFscBase) + ", ownerConflict [4917] " + k[kFsn + 8] + ", errors [4918] " + k[kFsn + 9] + ", household kept " + (t.SimDescription.Household != null); }
-            else if (mode == "travel") { ok = k[kFsl + 2] > sFscBase && sFscAfter == 0; res = "travel flushes " + (k[kFsl + 2] - sFscBase) + ", parked after the flush " + sFscAfter + ", parked now " + Fp.Count; }
+            else if (mode == "story") { ok = FarSimCorrectCore.StoryOk(k[kFsn + 2] + k[kFsn + 3], sFscBase, k[kFsn + 8], k[kFsn + 9]); res = "story wakes " + (k[kFsn + 2] + k[kFsn + 3] - sFscBase) + ", ownerConflict [4917] " + k[kFsn + 8] + ", errors [4918] " + k[kFsn + 9] + ", household kept " + (t.SimDescription.Household != null); }
+            else if (mode == "travel") { ok = FarSimCorrectCore.TravelOk(k[kFsl + 2], sFscBase, sFscAfter); res = "travel flushes " + (k[kFsl + 2] - sFscBase) + ", parked after the flush " + sFscAfter + ", parked now " + Fp.Count; }
             else return "WRONG: unknown line " + mode;
             bool whole = FscWhole(out why);
-            return (ok && left && whole ? "as expected: " : "WRONG: ") + mode + ": " + t.FullName + " left the park " + left + (left && Fp.Parked(sFscId) ? " (parked again)" : "") + ", " + res + "; " + why;
+            return (FarSimCorrectCore.Verdict(ok, left, whole) ? "as expected: " : "WRONG: ") + mode + ": " + t.FullName + " left the park " + left + (left && Fp.Parked(sFscId) ? " (parked again)" : "") + ", " + res + "; " + why;
         }
     }
 }

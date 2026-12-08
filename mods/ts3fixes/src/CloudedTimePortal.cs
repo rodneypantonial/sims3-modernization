@@ -27,7 +27,6 @@ namespace Ts3Fixes
     // skipped. Re-cloud rows (kFlagPaged) are not replayed here: the re-cloud classifier does not lift the portal.
     public static partial class Fixes
     {
-        const int kTpArriveFrames = 600;   // crash guard: ~10-20 s of frames, then EA's not-there spawn (logged)
         static int sTpInitTravel = -1;     // -1 = TimePortal.PostWorldInit not run this world, else EA's HasTravelData there (0/1)
         static int sTpWorldChanges;        // OnWorldChangeRequest calls with a CauseEffectEvent this world
         static int sTpLines;
@@ -46,10 +45,10 @@ namespace Ts3Fixes
         // page-in of a born row (CbWorldStartReplay): EA's world-start body per portal, then the restart EA gave loaded portals
         static void CbTimePortalReplay(Lot lot, uint flags)
         {
-            if (!CloudedCore.TimePortalLift || (flags & CloudedCore.kFlagPaged) != 0) return;
+            if (!CloudedTimePortalCore.Replay(CloudedCore.TimePortalLift, (flags & CloudedCore.kFlagPaged) != 0)) return;
             TimePortal[] ps = lot.GetObjects<TimePortal>();
             if (ps.Length == 0) return;
-            bool init = CloudedCore.TimePortalInitDue(sTpInitTravel), restart = sTpWorldChanges > 0;
+            bool init = CloudedCore.TimePortalInitDue(sTpInitTravel), restart = CloudedTimePortalCore.Restart(sTpWorldChanges);
             MethodInfo up = null;
             foreach (MethodInfo m in typeof(TimePortal).GetMethods(kCbAny))
                 if (m.Name == "UpdateState" && m.GetParameters().Length == 2) up = m;
@@ -62,7 +61,7 @@ namespace Ts3Fixes
                 if (init)
                 {
                     up.Invoke(p, new object[] { st.GetValue(p, null), true });
-                    if (sTpInitTravel == 1) p.IsBroken = false;
+                    if (CloudedTimePortalCore.Unbreak(sTpInitTravel)) p.IsBroken = false;
                 }
                 if (restart) p.RestartPortal();
                 n++;
@@ -87,9 +86,9 @@ namespace Ts3Fixes
                 try
                 {
                     Lot home = household == null ? null : household.LotHome;
-                    if (!TpOn() || home == null || CbCount() <= 0 || CbIndex(home.LotId) < 0) return;
+                    if (!CloudedTimePortalCore.ArriveWait(TpOn(), home != null, home != null ? CbCount() : 0, home != null ? CbIndex(home.LotId) : -1)) return;
                     int f = 0;
-                    while (CbIndex(home.LotId) >= 0 && f < kTpArriveFrames && !sCbFails.ContainsKey(home.LotId)) { Simulator.Sleep(0u); f++; CbFirst(home, "travel arrival"); }
+                    while (CloudedTimePortalCore.ArriveMore(CbIndex(home.LotId) >= 0, f, sCbFails.ContainsKey(home.LotId))) { Simulator.Sleep(0u); f++; CbFirst(home, "travel arrival"); }
                     bool inLot = CbIndex(home.LotId) < 0;
                     DiagLine("cloudedborn: travel arrival lot=0x" + home.LotId.ToString("X16") + " frames=" + f + (inLot ? " paged" : " still out (EA spawns without the lot's portal)"));
                 }

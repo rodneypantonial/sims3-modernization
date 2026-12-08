@@ -322,7 +322,7 @@ namespace Ts3Fixes
                 FM.Rec r = sFs.At(i);
                 if (r.State == FM.Live || r.State == FM.Excluded) continue;
                 int x = sFs.In.Excl(r.Id);
-                if (!FM.ScopeExcl(x)) continue;
+                if (!FarSimShadowCore.Promote(r.State, x)) continue;
                 sFs.Boundary(r.Id, now, x, 0, false, false, false, 0);
                 if (r.State == FM.PendingLive && !Fp.Parked(r.Id)) sFs.GoLiveDone(r.Id, now, true);  // a parked Sim finishes at its resume (FS-7)
             }
@@ -391,7 +391,7 @@ namespace Ts3Fixes
                     Sim s = sFsPass[i];
                     if (s == null || s.HasBeenDestroyed || s.SimDescription == null) continue;
                     FM.Rec r = sFs.Find(s.SimDescription.SimDescriptionId);
-                    if (r == null || r.State < FM.FarHome || r.State > FM.VisitProposed) continue;
+                    if (r == null || !FarSimShadowCore.Far(r.State)) continue;
                     FsCompare(s, r, r.State, now, sFsHour);
                     FsSnap sn;
                     if (sFsSnap.TryGetValue(r.Id, out sn) && sn.VisitPm > 0) sFsFriendHours++;
@@ -467,33 +467,45 @@ namespace Ts3Fixes
         {
             try
             {
-                if (s == null || s.HasBeenDestroyed) return FM.XUnknownScope;
-                SimDescription d = s.SimDescription;
+                SimDescription d = s != null && !s.HasBeenDestroyed ? s.SimDescription : null;
                 Household act = Household.ActiveHousehold;
-                if (d == null || act == null || d.Household == null) return FM.XUnknownScope;
-                if (d.Household == act) return FM.XHousehold;
-                if (s == PlumbBob.SelectedActor || s.IsSelectable) return FM.XSelected;
-                if (IsPlayerSim(s)) return FM.XUnknownScope;  // the shared predicate exempts it for a reason not named above
-                if (!d.IsHuman) return FM.XPet;
-                if (d.LotHome == null) return FM.XNoHome;
-                if (d.CreatedByService != null || d.HasActiveRole || d.AssignedRole != null || s.Service != null) return FM.XService;
-                if (s.Autonomy == null || s.Autonomy.SituationComponent == null) return FM.XUnknownScope;
-                if (s.Autonomy.SituationComponent.Situations.Count > 0) return FM.XSituation;
-                if (d.IsPregnant) return FM.XPregnant;
-                if (d.AgingState != null && d.AgingState.IsAgingInProgress()) return FM.XAgeUp;
-                if (d.IsGhost || d.IsDead) return FM.XDying;
-                if (s.BuffManager != null) foreach (BuffInstance b in s.BuffManager.Buffs) if (b != null && b.TimeoutCount > 0f) return FM.XTimedBuff;  // strict first rule
-                Occupation occ = d.Occupation;
-                foreach (SimDescription h in act.SimDescriptions)
+                // the order and the exclusion each fact names: FarSimShadowCore.Excl (scope first); each probe runs only when every
+                // earlier fact was false
+                return FarSimShadowCore.Excl(delegate(int f)
                 {
-                    if (h == null) continue;
-                    if (occ != null && (occ.Boss == h || (occ.Coworkers != null && occ.Coworkers.Contains(h)))) return FM.XTie;
-                    Relationship r = Relationship.Get(d, h, false);
-                    if (r == null) continue;
-                    LongTermRelationshipTypes t = r.LTR != null ? r.LTR.CurrentLTR : LongTermRelationshipTypes.Undefined;
-                    if (r.AreRomantic() || t == LongTermRelationshipTypes.BestFriend || t == LongTermRelationshipTypes.BestFriendsForever) return FM.XTie;
-                }
-                return FM.XNone;
+                    switch (f)
+                    {
+                        case FarSimShadowCore.FGone: return s == null || s.HasBeenDestroyed;
+                        case FarSimShadowCore.FNoScopeData: return d == null || act == null || d.Household == null;
+                        case FarSimShadowCore.FInActive: return d.Household == act;
+                        case FarSimShadowCore.FSelected: return s == PlumbBob.SelectedActor || s.IsSelectable;
+                        case FarSimShadowCore.FPlayer: return IsPlayerSim(s);  // the shared predicate exempts it for a reason not named above
+                        case FarSimShadowCore.FNotHuman: return !d.IsHuman;
+                        case FarSimShadowCore.FNoHome: return d.LotHome == null;
+                        case FarSimShadowCore.FService: return d.CreatedByService != null || d.HasActiveRole || d.AssignedRole != null || s.Service != null;
+                        case FarSimShadowCore.FNoAutonomy: return s.Autonomy == null || s.Autonomy.SituationComponent == null;
+                        case FarSimShadowCore.FSituation: return s.Autonomy.SituationComponent.Situations.Count > 0;
+                        case FarSimShadowCore.FPregnant: return d.IsPregnant;
+                        case FarSimShadowCore.FAgeUp: return d.AgingState != null && d.AgingState.IsAgingInProgress();
+                        case FarSimShadowCore.FDying: return d.IsGhost || d.IsDead;
+                        case FarSimShadowCore.FTimedBuff:
+                            if (s.BuffManager != null) foreach (BuffInstance b in s.BuffManager.Buffs) if (b != null && b.TimeoutCount > 0f) return true;  // strict first rule
+                            return false;
+                        case FarSimShadowCore.FTie:
+                            Occupation occ = d.Occupation;
+                            foreach (SimDescription h in act.SimDescriptions)
+                            {
+                                if (h == null) continue;
+                                if (occ != null && (occ.Boss == h || (occ.Coworkers != null && occ.Coworkers.Contains(h)))) return true;
+                                Relationship r = Relationship.Get(d, h, false);
+                                if (r == null) continue;
+                                LongTermRelationshipTypes t = r.LTR != null ? r.LTR.CurrentLTR : LongTermRelationshipTypes.Undefined;
+                                if (r.AreRomantic() || t == LongTermRelationshipTypes.BestFriend || t == LongTermRelationshipTypes.BestFriendsForever) return true;
+                            }
+                            return false;
+                    }
+                    return false;
+                });
             }
             catch (Exception) { return FM.XUnknownScope; }
         }
@@ -502,8 +514,8 @@ namespace Ts3Fixes
         // contained, not routing, not in a rabbit hole. Reservations and household-facing queues are not read (FS-7).
         static bool FsSafe(Sim s)
         {
-            return s.InteractionQueue != null && s.InteractionQueue.Count == 0 && s.CurrentInteraction == null && s.Posture is Sim.StandingPosture
-                && s.Parent == null && !s.IsRouting && !s.SimInRabbitHolePosture;
+            return FarSimShadowCore.SafePoint(s.InteractionQueue != null && s.InteractionQueue.Count == 0, s.CurrentInteraction != null, s.Posture is Sim.StandingPosture,
+                s.Parent != null, s.IsRouting, s.SimInRabbitHolePosture);
         }
 
         static int FsDistCm(Vector3 p)
@@ -514,18 +526,16 @@ namespace Ts3Fixes
                 double dx = p.x - sFsViewers[i].x, dz = p.z - sFsViewers[i].z, d = dx * dx + dz * dz;
                 if (d < best) best = d;
             }
-            double cm = Math.Sqrt(best) * 100.0;
-            return cm > 2000000000.0 ? 2000000000 : (int)cm;
+            return FarSimShadowCore.DistCm(best);
         }
 
         // Near triggers a poll can see (§4.2 rule 3): the Sim is on a household lot or a lot a household Sim is on, or a
         // household Sim's running interaction targets it. Camera jumps, map tags and pickers need hooks (FS-8 / FS-9).
         static bool FsTrigger(Sim s, Lot lc)
         {
-            if (lc != null && !lc.IsWorldLot && lc != sFsCamLot && sFsHhLots.Contains(lc)) return true;
             Household hh = Household.ActiveHousehold;
+            if (FarSimShadowCore.TriggerLot(lc != null && !lc.IsWorldLot, lc == sFsCamLot, lc != null && sFsHhLots.Contains(lc), hh != null && lc != null && lc == hh.LotHome)) return true;
             if (hh == null) return false;
-            if (lc != null && lc == hh.LotHome) return true;
             foreach (Sim h in hh.AllActors)
             {
                 if (h == null || h.HasBeenDestroyed) continue;
@@ -546,22 +556,21 @@ namespace Ts3Fixes
             FM.Rec r = sFs.Find(id);
             int before = r != null ? r.State : FM.Live;
             Lot lc = s.LotCurrent, home = d.LotHome;
-            if (FM.ScopeExcl(excl)) FsOffHhLot(id);
-            else if (pass)
             {
                 // an NPC arriving on the household's home lot: EA's own visits, for the visit calibration (FS-3). Counted for every
                 // NPC, excluded or not (service, role and tie Sims arrive too); only household, selected and unknown scope skip.
                 Household act = Household.ActiveHousehold;
                 int at = sFsOnHhLot.BinarySearch(id);
-                if (lc != null && act != null && lc == act.LotHome) { if (at < 0) { sFsOnHhLot.Insert(~at, id); k[kFsEaVisits]++; } }
-                else if (at >= 0) sFsOnHhLot.RemoveAt(at);
+                int step = FarSimShadowCore.HomeArrival(FM.ScopeExcl(excl), pass, lc != null && act != null && lc == act.LotHome, at >= 0);
+                if (step > 0) { sFsOnHhLot.Insert(~at, id); k[kFsEaVisits]++; }
+                else if (step < 0) sFsOnHhLot.RemoveAt(at);
             }
             if (excl != FM.XNone) { sFs.Boundary(id, now, excl, 0, false, false, false, 0); FsAfter(s, id, before, now); return; }
             int dCm = FsDistCm(s.Position);
             bool trigger = FsTrigger(s, lc);
-            bool parked = s.SimInRabbitHolePosture || (lc != null && !lc.IsWorldLot && !sFsHhLots.Contains(lc));
-            bool safe = !FsoLive() && before == FM.GoFarPending && !trigger && lc != null && FsSafe(s) && !World.IsObjectOnScreen(s.ObjectId);
-            if (before >= FM.FarHome && before <= FM.VisitProposed)
+            bool parked = FarSimShadowCore.Parked(s.SimInRabbitHolePosture, lc != null && !lc.IsWorldLot, lc != null && sFsHhLots.Contains(lc));
+            bool safe = FarSimShadowCore.SafeGate(FsoLive(), before, trigger, lc != null) && FsSafe(s) && !World.IsObjectOnScreen(s.ObjectId);
+            if (FarSimShadowCore.Far(before))
             {
                 // I9: job, level or home changed since the snapshot
                 FsSnap sn;
@@ -585,7 +594,7 @@ namespace Ts3Fixes
             if (r.State == FM.PendingLive && !Fp.Parked(id))
             {
                 // the would-be go-live: compare what the machine had (state before T15) with EA's Sim, then finish it
-                if (s != null && before >= FM.FarHome && before <= FM.VisitProposed) { FsCompare(s, r, before, now, sFsNear); FsDriftCompare(s, r, now); }
+                if (s != null && FarSimShadowCore.Far(before)) { FsCompare(s, r, before, now, sFsNear); FsDriftCompare(s, r, now); }
                 sFs.GoLiveDone(id, now, true);
             }
         }
@@ -600,9 +609,7 @@ namespace Ts3Fixes
         static int FsWakeMin(SimDescription d)
         {
             Occupation o = d.Occupation;
-            float h = o != null ? o.WakeupTime : 6f;   // docs/345 §6.2: Occupation.WakeupTime, else 6:00
-            int m = (int)(h * 60f);
-            return m < 0 || m > 1439 ? 360 : m;
+            return FarSimShadowCore.WakeMin(o != null, o != null ? o.WakeupTime : 6f);   // docs/345 §6.2: Occupation.WakeupTime, else 6:00
         }
 
         // Go-far snapshot (§9.1), read-only: phases, plan inputs, drift baselines. Nothing is written to the Sim; where EA's
@@ -727,15 +734,16 @@ namespace Ts3Fixes
             SimDescription d = s.SimDescription;
             FM.Cfg c = sFs.C;
             int day1 = (int)(now / c.TicksPerDay), day0 = (int)(sn.Tick / c.TicksPerDay);
-            if (day1 - day0 >= kFsDriftDaysMax) day0 = day1 - kFsDriftDaysMax + 1;
+            day0 = FarSimShadowCore.DriftDay0(day0, day1, kFsDriftDaysMax);
             for (int i = 0; i < sn.Ltr.Count; i++)
             {
                 ulong other = sn.Ltr[i].Key;
                 Sim os;
                 FM.Rec or = sFs.Find(other);
                 // EP7 on both ids, again at the apply point: a pair with a side now in scope is skipped, never computed
-                if (IsPlayerSim(s) || !sFsSims.TryGetValue(other, out os) || IsPlayerSim(os)) { sFsDriftSkipped++; continue; }
-                if (or == null || or.State < FM.FarHome || or.State > FM.VisitProposed) continue;   // drift needs both sides far
+                bool known = sFsSims.TryGetValue(other, out os);
+                if (FarSimShadowCore.DriftSkip(IsPlayerSim(s), known, known && IsPlayerSim(os))) { sFsDriftSkipped++; continue; }
+                if (or == null || !FarSimShadowCore.Far(or.State)) continue;   // drift needs both sides far
                 Relationship rel = Relationship.Get(d, os.SimDescription, false);
                 if (rel == null || rel.LTR == null) continue;
                 int model = 0;

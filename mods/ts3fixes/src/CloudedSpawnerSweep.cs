@@ -57,12 +57,12 @@ namespace Ts3Fixes
         static bool SwCeOn() { return SwOn(Instantiator.kCloudedCeCatchUp) && CwtOn(); }
 
         // the pass row a ce-spawner lot is judged by: without the spawner bit it stays born (caught up at page-in)
-        static uint CwtCeKeepBorn(uint row) { return SwCeOn() && row != ~0u ? row & ~CloudedWorldTypes.kRowCeSpawner : row; }
+        static uint CwtCeKeepBorn(uint row) { return CloudedSpawnerSweepCore.CeKeepBorn(SwCeOn(), row, CloudedWorldTypes.kRowCeSpawner); }
 
         static void SwCeCatchUp(Lot lot)
         {
             bool born;
-            if (!SwCeOn() || sCwtPass < 1 || !sCwtBornAtPass.TryGetValue(lot.LotId, out born) || !born || sSwCeDone.ContainsKey(lot.LotId)) return;
+            if (!CloudedSpawnerSweepCore.CeCatchUp(SwCeOn(), sCwtPass, sCwtBornAtPass.TryGetValue(lot.LotId, out born) && born, sSwCeDone.ContainsKey(lot.LotId))) return;
             sSwCeDone[lot.LotId] = true;   // once: a re-cloud and second page-in does not repopulate again
             int n = 0;
             foreach (ICauseEffectSpawner c in Queries.GetObjects<ICauseEffectSpawner>())
@@ -83,7 +83,8 @@ namespace Ts3Fixes
         // true = the head lot was born and is skipped here (popped as EA pops it); the caller then clears EA's alarm on an empty list
         static bool SwWfSkip(List<ulong> lots)
         {
-            if (!SwOn(Instantiator.kCloudedWildflowerSkip) || lots == null || lots.Count == 0 || CbIndex(lots[0]) < 0 || !Wildflower.CanSpawnWildflowers()) return false;
+            int n = lots == null ? 0 : lots.Count;
+            if (!CloudedSpawnerSweepCore.WfSkip(SwOn(Instantiator.kCloudedWildflowerSkip), n, n > 0 && CbIndex(lots[0]) >= 0, n > 0 && Wildflower.CanSpawnWildflowers())) return false;
             sSwWfDue[lots[0]] = lots;
             CbDiag("cloudedborn: wildflower skip lot=0x" + lots[0].ToString("X16") + " n=" + (++PatchCounters()[6015]));
             lots.RemoveAt(0);
@@ -96,7 +97,7 @@ namespace Ts3Fixes
             List<ulong> spring;
             if (!sSwWfDue.TryGetValue(lot.LotId, out spring)) return;
             sSwWfDue.Remove(lot.LotId);
-            if (SeasonsManager.CurrentSeason != Sims3.SimIFace.Enums.Season.Spring || sWfLots == null || !ReferenceEquals(sWfLots.GetValue(null), spring) || !Wildflower.CanSpawnWildflowers()) return;
+            if (!CloudedSpawnerSweepCore.WfPlace(SeasonsManager.CurrentSeason == Sims3.SimIFace.Enums.Season.Spring, sWfLots != null && ReferenceEquals(sWfLots.GetValue(null), spring), Wildflower.CanSpawnWildflowers())) return;
             IGameObject f = Wildflower.CreateRandomWildflowerForSpawner();
             if (f == null) return;
             RandomObjectPlacementParams p = new RandomObjectPlacementParams(false, true);
@@ -109,7 +110,8 @@ namespace Ts3Fixes
         // ---- S21: pedestal stock (ObjectPedestal.RequestNewProduct, its only ParentToSlot writer) is random content to the census
         static bool SwStock(GameObject g)
         {
-            if (!(g.Parent is Sims3.Gameplay.Objects.Miscellaneous.Shopping.ObjectPedestal) || !SwOn(Instantiator.kCloudedShopStock)) return false;
+            bool ped = g.Parent is Sims3.Gameplay.Objects.Miscellaneous.Shopping.ObjectPedestal;
+            if (!CloudedSpawnerSweepCore.Stock(ped, ped && SwOn(Instantiator.kCloudedShopStock))) return false;
             PatchCounters()[6017]++;
             return true;
         }
@@ -118,7 +120,7 @@ namespace Ts3Fixes
         static void SwPartyPage(Sim host, string why)
         {
             Lot home = host != null ? host.LotHome : null;
-            if (home == null || !SwOn(Instantiator.kCloudedNpcParty) || CbIndex(home.LotId) < 0) return;
+            if (!CloudedSpawnerSweepCore.PartyPage(home != null, SwOn(Instantiator.kCloudedNpcParty), home != null && CbIndex(home.LotId) >= 0)) return;
             bool ok = CbPageIn(home.LotId, why);
             PatchCounters()[6018]++;
             DiagLine("cloudedborn: npc party home lot=0x" + home.LotId.ToString("X16") + " why=" + why + " paged=" + (ok ? 1 : 0) + " n=" + PatchCounters()[6018]);
@@ -132,10 +134,10 @@ namespace Ts3Fixes
                 bool done = false;
                 try
                 {
-                    if (SwOn(Instantiator.kCloudedMeteorSkip) && CbCount() > 0)
+                    if (CloudedSpawnerSweepCore.MeteorLoadedOnly(SwOn(Instantiator.kCloudedMeteorSkip), CbCount()))
                     {
                         done = true;
-                        Lot lot = LotManager.SelectRandomLot(delegate(Lot l) { return CbIndex(l.LotId) < 0; });
+                        Lot lot = LotManager.SelectRandomLot(delegate(Lot l) { return CloudedSpawnerSweepCore.MeteorLot(CbIndex(l.LotId) >= 0); });
                         PatchCounters()[6014]++;
                         DiagLine("cloudedborn: meteor draw loaded-only lot=" + (lot != null ? "0x" + lot.LotId.ToString("X16") : "none") + " n=" + PatchCounters()[6014]);
                         if (lot != null) MeteorShower.TriggerMeteorShowerEvent(lot.GetRandomPosition(false, true));
