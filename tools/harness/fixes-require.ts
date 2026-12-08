@@ -128,6 +128,13 @@ export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: str
   return new RegExp(s.mustMatch).test(text) ? null : `${s.hollow ? `hollow repro: ${s.hollow}; ` : ''}repro step ${s.cmd} answer does not match /${s.mustMatch}/: ${String(text).slice(0, 300)}`;
 }
 
+// A step whose "until" polls the step's own command (same cmd + args) checks its mustMatch on the polled answer that met the
+// until, not on the first one (r1f 2026-12-08 sv-clouded-hhplan: "expect route ... in=0" FAILed at once, 5 s after Go Here, before
+// the 120 s poll for in=1 ran; 9 repro steps had this shape: hhplan, venuetele-poll, arrive-poll, ghoststate, tpgate-far)
+export function mustMatchOnPoll(s: { cmd: string; args?: unknown; mustMatch?: string; until?: { cmd: string; args?: unknown } }, args: unknown): boolean {
+  return !!s.mustMatch && s.until?.cmd === s.cmd && JSON.stringify(s.until.args ?? {}) === JSON.stringify(args ?? {});
+}
+
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
 // mustMatch (any depth, loop steps too) must compile; an entry's optional regexCases { "<mustMatch>": { match, noMatch } }
 // (real answer lines, as queue regexCases) must name one of its mustMatch regexes and hold. A cleanup mustMatch does not
@@ -281,5 +288,11 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const vh = (result: unknown) => mustMatchFail({ cmd: 'venue_hours', mustMatch: '"flipped":true', hollow: 'venue hour crossed without an open-state flip' }, { ok: true, result });
   assert.equal(vh({ pair_role: 'after', pair_open_before: false, flipped: true, open_now: true }), null);
   assert.match(vh({ pair_role: 'after', pair_open_before: true, flipped: false, open_now: true, advanced_min: 0 }) ?? '', /^hollow repro: venue hour crossed without an open-state flip; /);  // a failed step is the optional/failed rule's job
+  // mustMatch deferred to the poll only when the until re-sends the step itself (real hhplan and recloud-kind step shapes)
+  const ex = { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.HouseholdPlanCheck', args: ['expect route'] }, mustMatch: 'in=1' };
+  assert.equal(mustMatchOnPoll({ ...ex, until: { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.HouseholdPlanCheck', args: ['expect route'] } } }, ex.args), true);
+  assert.equal(mustMatchOnPoll({ ...ex, until: { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] } } }, ex.args), false);
+  assert.equal(mustMatchOnPoll(ex, ex.args), false);
+  assert.equal(mustMatchOnPoll({ cmd: 'reflect_call', args: ex.args, until: { cmd: 'reflect_call', args: ex.args } }, ex.args), false);
   console.log('fixes-require selftest: PASS');
 }

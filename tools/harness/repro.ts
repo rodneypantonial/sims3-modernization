@@ -19,8 +19,8 @@ import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { mustMatchFail } from './fixes-require.ts';
-import { condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, softGate, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { mustMatchFail, mustMatchOnPoll } from './fixes-require.ts';
+import { condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -200,12 +200,19 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);
+  let resL = res0;
+  for (let i = 0; loadNotSent(s.cmd, resL) && i < 24; i++) {
+    await sleep(5000);
+    if (!(await ag('game_state'))?.ok) continue; // the earlier request still has no answer
+    console.log(`${stamp()} ${s.cmd}: not sent (previous request still pending); sending it again (${i + 1})`);
+    resL = await ag(s.cmd, args);
+  }
   // set_speed while a dialog locks the speed (recloud-rc1i 2026-12-05: Smart Phone tutorial right after Play): retry as profile-world.ts;
   // main_menu refused while a dialog is open the same way (ip-clouded-integ 2026-12-05)
   const lockIo = { sleep, now: Date.now, log: (l: string) => console.log(`${stamp()} ${l}`),
     dialog: async () => JSON.stringify((await ag('pending_dialogs').catch(() => null))?.result ?? null).slice(0, 300) };
   const res = s.cmd === 'set_speed' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo)
-    : s.cmd === 'main_menu' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo, MENU_LOCKED, 'main_menu: dialog') : res0;
+    : s.cmd === 'main_menu' ? await untilUnlocked(() => ag(s.cmd, args), res0, lockIo, MENU_LOCKED, 'main_menu: dialog') : resL;
   // "show": "<prefix>" prints only the result keys with that prefix (the 160-char cut hid the compaction_* counters, 2026-11-02); "max": chars logged
   const show = (v: any, prefix?: string) => prefix && v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v).filter(([k]) => k.startsWith(prefix))) : v;
@@ -216,7 +223,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
   if (!res.ok && !s.optional && !s.until) await bad(s, stepNo, 'FAIL: step failed');
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
-  const mm = mustMatchFail(s, res);
+  const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
+  const mm = onPoll ? null : mustMatchFail(s, res);
   if (mm) await bad(s, stepNo, 'FAIL: ' + mm);
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
@@ -250,6 +258,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
       await sleep((u.everyS ?? 5) * 1000);
     }
     if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);
+    const mp = met && onPoll ? mustMatchFail(s, last) : null;
+    if (mp) await bad(s, stepNo, 'FAIL: ' + mp);
   }
   await mem(`after ${s.cmd}`);
 }
