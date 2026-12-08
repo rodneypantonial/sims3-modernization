@@ -133,7 +133,7 @@ namespace Ts3Fixes
                 if (!hbOut)
                 {
                     string a = RcOut(hbId);
-                    if (!RcIsOut(hbId)) { if (!a.Contains("desim in flight")) c[kRcUnitRefused]++; return a; }   // nothing out: a plain refusal or a retry
+                    if (!RcIsOut(hbId)) { if (!a.Contains(" in flight")) c[kRcUnitRefused]++; return a; }   // nothing out: a plain refusal or a retry
                     if (CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
                     {
                         CbPageIn(hbId, "unit ext failed");
@@ -146,7 +146,7 @@ namespace Ts3Fixes
                 string b = RcOut(portId);
                 if (!RcIsOut(portId))
                 {
-                    bool retry = b.Contains("desim in flight");
+                    bool retry = b.Contains(" in flight");   // desim or route cancel (§11.9): the answers RcStep retries
                     if (!CloudedHouseboatsCore.UnitUndo(retry, CbNowUs() - sRcNpcT0)) return b;   // retried; the houseboat lot waits out
                     CbPageIn(hbId, "unit port refused");
                     c[kRcUnitRefused]++;
