@@ -337,5 +337,43 @@ namespace Ts3Fixes
             foreach (string l in s) { foreach (char c in l) { h ^= c; h *= 16777619; } h ^= 10; h *= 16777619; }
             return h;
         }
+        // ---- shell rules of CloudedIdentity.cs (test audit docs/393 gap 4; tools/selftest/cloudedcensusflags) ----
+        // first page-in compare against the mark: needs the mark ids, their classes (same count) and this page-in's classes (same count)
+        public static bool PairReady(List<ulong> mark, List<string> markCls, List<ulong> ids, List<string> classes)
+        {
+            return mark != null && markCls != null && markCls.Count == mark.Count && classes != null && classes.Count == ids.Count;
+        }
+        // §102 mark-destroy diag: 0 = no line, 1 = plant dispose (counted only), 2 = line; watched ids always get their line
+        public const int kDestroyNone = 0, kDestroyPlant = 1, kDestroyLine = 2;
+        public static int DestroyLog(bool watch, bool plantDispose, int logged, int max)
+        {
+            if (watch) return kDestroyLine;
+            if (plantDispose) return kDestroyPlant;
+            return logged >= max ? kDestroyNone : kDestroyLine;
+        }
+        // §102 diag: mark ids gone from this page-in that are still live objects (where = their lot text, null = not live); max 4
+        public delegate string Where(ulong id);
+        public static string AliveGone(List<ulong> want, List<ulong> ids, Where where)
+        {
+            string r = ""; int n = 0;
+            foreach (ulong v in want)
+            {
+                if (n >= 4 || ids.Contains(v)) continue;
+                string w = where(v);
+                if (w == null) continue;
+                n++; r += " alive " + v.ToString("X16") + "@" + w;
+            }
+            return r;
+        }
+        // reference walk: a game object is on the lot (a holder hit) unless a Sim, gone, elsewhere, or a Lot read by an NPC
+        // (a household / unknown-scope description pointing at the lot still holds it: household untouched)
+        public delegate bool Lazy();
+        public static bool ObjOn(bool isSim, bool isLot, bool player, bool destroyed, Lazy onLot)
+        {
+            return !isSim && !(isLot && !player) && !destroyed && onLot();
+        }
+        // 0 = walk on, 1 = refuse (a household or unknown-scope Sim holds the lot), 2 = holder hit
+        public const int kStepWalk = 0, kStepRefuse = 1, kStepHit = 2;
+        public static int Step(bool on, bool player) { return !on ? kStepWalk : player ? kStepRefuse : kStepHit; }
     }
 }

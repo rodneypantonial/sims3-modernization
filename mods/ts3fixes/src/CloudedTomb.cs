@@ -74,7 +74,7 @@ namespace Ts3Fixes
         static void CbTombWb(Lot lot)
         {
             TombRoomMarker[] marks = lot.GetObjects<TombRoomMarker>();
-            if (marks.Length == 0 && lot.TombRoomManager == null) return;
+            if (!CloudedTombCore.WbRuns(marks.Length, lot.TombRoomManager != null)) return;
             foreach (TombRoomMarker m in marks) if (m != null) m.LoadWorldBuilderData();
             sCbTombReplay = true;
             try
@@ -103,7 +103,7 @@ namespace Ts3Fixes
             }
             if (sCbKeyTravel)
                 foreach (KeystonePanel k in lot.GetObjects<KeystonePanel>())
-                    if (k != null && k.KeystoneInfo.Shape == KeystoneMaker.Shape.Named && !string.IsNullOrEmpty(k.AdventureKey))
+                    if (k != null && CloudedTombCore.KeyReset(sCbKeyTravel, k.KeystoneInfo.Shape == KeystoneMaker.Shape.Named, !string.IsNullOrEmpty(k.AdventureKey)))
                         k.OnAdventureReset(sCbKeyUsed.Contains(k.KeystoneInfo.Name));
             if (GameStates.IsNewGame)
             {
@@ -113,7 +113,7 @@ namespace Ts3Fixes
                     if (p == null) continue;
                     object mine = spawned.GetValue(p);
                     foreach (ITreasureSpawnableObject t in Queries.GetObjects<ITreasureSpawnableObject>(p.Position, 0.3f))
-                        if (t != null && t.Position == p.Position && !ReferenceEquals(mine, t)) t.Destroy();
+                        if (t != null && CloudedTombCore.Duplicate(t.Position == p.Position, ReferenceEquals(mine, t))) t.Destroy();
                 }
             }
         }

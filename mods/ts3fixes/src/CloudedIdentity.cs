@@ -99,11 +99,9 @@ namespace Ts3Fixes
                 sCiMarkGone++;
                 string by = Callers();
                 bool watch = CiTreeWatchId(id);
-                if (!watch)
-                {
-                    if (by.Contains("Plant.Dispose")) { sCiMarkPlants++; return; }   // harvested-plant disposes are counted only
-                    if (sCiMarkLogged >= 64) return;
-                }
+                int act = CloudedIdentityCore.DestroyLog(watch, by.Contains("Plant.Dispose"), sCiMarkLogged, 64);
+                if (act == CloudedIdentityCore.kDestroyPlant) { sCiMarkPlants++; return; }   // harvested-plant disposes are counted only
+                if (act == CloudedIdentityCore.kDestroyNone) return;
                 sCiMarkLogged++;
                 CbDiag("clouded-ids: mark-destroy lot=0x" + lot.LotId.ToString("X16") + " id=0x" + id.ToString("X16") + " class=" + o.GetType().Name + " n=" + sCiMarkGone + " by " + by);
             }
@@ -111,17 +109,15 @@ namespace Ts3Fixes
         }
 
         // §102 diag: gone ids that are still live objects (moved off the lot, e.g. a resident car driven away) as " alive <id>@<lot|none>"; max 4
+        static readonly CloudedIdentityCore.Where sCiWhere = delegate(ulong v)
+        {
+            GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v));
+            if (g == null || g.HasBeenDestroyed) return null;
+            return g.LotCurrent != null ? g.LotCurrent.LotId.ToString("X16") : "none";
+        };
         static string CiAliveGone(List<ulong> want, List<ulong> ids)
         {
-            string r = ""; int n = 0;
-            foreach (ulong v in want)
-            {
-                if (n >= 4 || ids.Contains(v)) continue;
-                GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v));
-                if (g == null || g.HasBeenDestroyed) continue;
-                n++; r += " alive " + v.ToString("X16") + "@" + (g.LotCurrent != null ? g.LotCurrent.LotId.ToString("X16") : "none");
-            }
-            return r;
+            return CloudedIdentityCore.AliveGone(want, ids, sCiWhere);
         }
 
         // after a page-in's check (when = pagein) or in the round trip: ids against the mark, then the released holders back
@@ -212,7 +208,8 @@ namespace Ts3Fixes
                 else { sCiDiffer++; CbDiag("clouded-ids: differs lot=0x" + id.ToString("X16") + " when=" + when + " " + d + CiAliveGone(want, ids)); }
                 return true;
             }
-            if (!sCiMark.TryGetValue(id, out want) || !sCbMarkClasses.TryGetValue(id, out markCls) || markCls.Count != want.Count || classes == null || classes.Count != ids.Count) return false;
+            sCiMark.TryGetValue(id, out want); sCbMarkClasses.TryGetValue(id, out markCls);
+            if (!CloudedIdentityCore.PairReady(want, markCls, ids, classes)) return false;
             int kept, remade; List<string> rc = new List<string>();
             int un = CloudedIdentityCore.Pair(want, markCls, ids, classes, out kept, out remade, rc);
             if (un == 0) sCiEqual++; else sCiDiffer++;
@@ -410,16 +407,13 @@ namespace Ts3Fixes
                 // a Lot is no page object (its LotCurrent is itself; page-out keeps it, as CiStaticScan skips it): an NPC's
                 // SimDescription.mVirtualLotHome refused every apartment re-cloud as "unknown holder" (bp-publicroom c1205d3).
                 // A household / unknown-scope description pointing at the lot still refuses (household untouched).
-                if (g != null) on = !(g is Sim) && !(g is Lot && !player) && !g.HasBeenDestroyed && g.LotCurrent == lot;
+                if (g != null) on = CloudedIdentityCore.ObjOn(g is Sim, g is Lot, player, !(g is Sim) && g.HasBeenDestroyed, delegate { return g.LotCurrent == lot; });
                 else if (cl != null) on = cl.Owner != null && cl.Owner.LotCurrent == lot;
             }
             catch (Exception) { on = true; key += " (threw)"; }   // unknown = treated as a holder: refuses unless catalogued
-            if (on)
-            {
-                if (player) { refuse = "household or unknown Sim holds " + key; return; }
-                if (!hits.Contains(key)) hits.Add(key);
-                return;
-            }
+            int step = CloudedIdentityCore.Step(on, player);
+            if (step == CloudedIdentityCore.kStepRefuse) { refuse = "household or unknown Sim holds " + key; return; }
+            if (step == CloudedIdentityCore.kStepHit) { if (!hits.Contains(key)) hits.Add(key); return; }
             if (g != null || v is Lot || v is SimDescription || v is Household || seen.ContainsKey(v)) return;   // other roots walk themselves
             if (!v.GetType().IsValueType) seen[v] = true;
             q.Enqueue(new object[] { v, depth + 1, key });

@@ -47,7 +47,7 @@ namespace Ts3Fixes
             bool ok;
             if (sGnScannable.TryGetValue(a, out ok)) return ok;
             string n = a.GetName().Name;
-            ok = n != "mscorlib" && !n.StartsWith("System") && !n.StartsWith("Mono.");
+            ok = CloudedGenericCore.ScannableName(n);
             if (ok) { try { a.GetTypes(); } catch (Exception) { ok = false; } }   // a mod with a broken reference: skipped, never throws later
             sGnScannable[a] = ok;
             return ok;
@@ -230,10 +230,13 @@ namespace Ts3Fixes
             return r;
         }
 
+        static readonly CloudedGenericCore.Is<Sim> sGnExempt = HouseholdExempt;
+        static readonly CloudedGenericCore.Up<IGameObject> sGnUp = delegate(IGameObject q) { return q.Parent; };
+        static readonly CloudedGenericCore.Is<IGameObject> sGnIsSim = delegate(IGameObject q) { return q is Sim; };
+        static readonly CloudedGenericCore.Is<IGameObject> sGnObjExempt = delegate(IGameObject q) { return HouseholdExempt((Sim)q); };
         static void GnSims(List<Sim> l, CloudedCore.BehaviourFacts f)
         {
-            if (l == null) return;
-            foreach (Sim s in l) { f.Busy = true; if (HouseholdExempt(s)) { f.Household = true; return; } }
+            CloudedGenericCore.Sims(l, sGnExempt, f);
         }
 
         static CloudedCore.BehaviourFacts GnFacts(GameObject g, Lot lot, bool recloud)
@@ -243,26 +246,19 @@ namespace Ts3Fixes
             f.CatchUpOn = CxOn(); f.ParkOn = ApOn();
             GnSims(g.ActorsUsingMe, f); GnSims(g.ReferenceList, f); GnSims(g.RoutingReferenceList, f);
             if (g.InUse) f.Busy = true;
-            int hops = 0;
-            for (IGameObject q = g.Parent; q != null; q = q.Parent)
-            {
-                Sim s = q as Sim;
-                if (s != null) { f.Busy = true; if (HouseholdExempt(s)) f.Household = true; break; }
-                if (++hops > 32) { f.Unreadable = true; f.Why = "parent chain"; break; }
-            }
+            CloudedGenericCore.Parents(g.Parent, sGnUp, sGnIsSim, sGnObjExempt, f);
             Sim inv = g.ItemComp != null && g.ItemComp.InventoryParent != null ? g.ItemComp.InventoryParent.Owner as Sim : null;
-            if (inv != null) { f.Busy = true; if (HouseholdExempt(inv)) f.Household = true; }
+            CloudedGenericCore.Holder(inv, sGnExempt, f);
             GnSnap();
             if (sGnSnapFail != null) { f.Unreadable = true; f.Why = sGnSnapFail; return f; }
             List<Delegate> cbs;
             if (sGnAlarms.TryGetValue(g, out cbs))
                 foreach (Delegate cb in cbs)
                 {
-                    if (CxAllowed(cb) != null) { f.AlarmsKnown++; continue; }
                     // GC-9 (CloudedAlarmPark.cs): local = target on this object / lot (never a Sim) and, with alarm park on, a
                     // callback whose code reaches nothing outside the lot; with park off a local alarm pins anyway (no IL walk)
-                    if (ApTargetLocal(cb.Target, g, lot) && (!f.ParkOn || ApReach(cb) == null)) f.AlarmsLocal++;
-                    else f.AlarmsOut++;   // a static callback, a Sim or another lot's target, or code reaching outside the lot
+                    // a static callback, a Sim or another lot's target, or code reaching outside the lot = out
+                    CloudedGenericCore.CountAlarm(f, CloudedGenericCore.Alarm(CxAllowed(cb) != null, ApTargetLocal(cb.Target, g, lot), f.ParkOn, delegate { return ApReach(cb) == null; }));
                 }
             int n;
             if (sGnListen.TryGetValue(g, out n)) f.Listeners += n;
@@ -287,7 +283,7 @@ namespace Ts3Fixes
             CloudedCore.Behaviour b = CloudedCore.BehaviourOf(f);
             Type t = g.GetType();
             bool first = !sGnLogged.ContainsKey(t);
-            if (first || (b.Pins && sGnPinLines < kGnPinLinesMax))
+            if (CloudedGenericCore.LogLine(first, b.Pins, sGnPinLines, kGnPinLinesMax))
             {
                 sGnLogged[t] = true;
                 if (!first) sGnPinLines++;

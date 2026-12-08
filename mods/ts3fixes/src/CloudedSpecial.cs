@@ -26,11 +26,8 @@ namespace Ts3Fixes
     {
         static int CbSpecialLift()
         {
-            if (!ShortcutOn("cloudedborn")) return 0;
-            return (Instantiator.kCloudedTombs ? CloudedCore.kSpTombs : 0) | (Instantiator.kCloudedFestivals ? CloudedCore.kSpFestivals : 0)
-                | (Instantiator.kCloudedDiveSites ? CloudedCore.kSpDive : 0) | (Instantiator.kCloudedBeaches ? CloudedCore.kSpBeach : 0)
-                | (Instantiator.kCloudedTombs && Instantiator.kCloudedTombKeys ? CloudedCore.kSpTombKeys : 0)
-                | (Instantiator.kCloudedTombs && Instantiator.kCloudedTombTreasure ? CloudedCore.kSpTreasure : 0);
+            return CloudedSpecialCore.Lift(ShortcutOn("cloudedborn"), Instantiator.kCloudedTombs, Instantiator.kCloudedFestivals, Instantiator.kCloudedDiveSites,
+                Instantiator.kCloudedBeaches, Instantiator.kCloudedTombKeys, Instantiator.kCloudedTombTreasure);
         }
 
         static readonly FieldInfo sSpCaveLink = typeof(UnderwaterCave).GetField("mLinkedDestinationName", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -50,16 +47,16 @@ namespace Ts3Fixes
             }
             sSpCaveLinks = sSpWellLinks = false;
             foreach (UnderwaterCave c in Sims3.Gameplay.Queries.GetObjects<UnderwaterCave>())
-                if (c != null && (sSpCaveLink == null || !string.IsNullOrEmpty(sSpCaveLink.GetValue(c) as string))) sSpCaveLinks = true;
+                if (c != null && CloudedSpecialCore.LinkNamed(sSpCaveLink == null, sSpCaveLink == null ? null : sSpCaveLink.GetValue(c) as string)) sSpCaveLinks = true;
             foreach (DiveWell w in Sims3.Gameplay.Queries.GetObjects<DiveWell>())
-                if (w != null && (sSpWellLink == null || !string.IsNullOrEmpty(sSpWellLink.GetValue(w) as string))) sSpWellLinks = true;
+                if (w != null && CloudedSpecialCore.LinkNamed(sSpWellLink == null, sSpWellLink == null ? null : sSpWellLink.GetValue(w) as string)) sSpWellLinks = true;
         }
 
         // the mark's hold for one object; f = its lot's facts (rule 16 inputs already set)
         static string CbSpecialHold(GameObject g, CloudedCore.LotFacts f)
         {
-            bool warp = (sSpCaveLinks && (g is UnderwaterCave || g is IUnderwaterCaveDestination)) || (sSpWellLinks && g is DiveWell);
-            bool tombLot = f.TombOrShell == CloudedCore.kYes && f.ApartmentUnit == CloudedCore.kNo;
+            bool warp = CloudedSpecialCore.Warp(sSpCaveLinks, g is UnderwaterCave || g is IUnderwaterCaveDestination, sSpWellLinks, g is DiveWell);
+            bool tombLot = CloudedSpecialCore.TombLot(f.TombOrShell, f.ApartmentUnit);
             bool treasure = tombLot && (g is TreasureChest || g is TreasureSpawnPoint || g.TreasureComponent != null);
             bool keyed = tombLot && sSpKeyed.ContainsKey(g.ObjectId);
             string hold = CloudedCore.SpecialHold(tombLot, keyed, treasure, warp);
@@ -68,9 +65,7 @@ namespace Ts3Fixes
             if (keyed && hold == null)   // §70.4: served on demand, the row carries kExtAdvKeys and (§70.5) the keys themselves
             {
                 List<string> keys = sSpKeyed[g.ObjectId];
-                bool fits = sSpKeyTotal + keys.Count <= CloudedCore.kAdvKeysMax;
-                foreach (string k in keys) fits &= CloudedCore.AdvKeyStorable(k);
-                if (!fits) return "adventure key";   // a key the list cannot carry exactly keeps the lot (vanilla)
+                if (!CloudedSpecialCore.KeysFit(sSpKeyTotal, keys)) return "adventure key";   // a key the list cannot carry exactly keeps the lot (vanilla)
                 List<KeyValuePair<string, ObjectGuid>> rec;
                 if (!sSpKeyLots.TryGetValue(lot.LotId, out rec)) sSpKeyLots[lot.LotId] = rec = new List<KeyValuePair<string, ObjectGuid>>();
                 foreach (string k in keys) rec.Add(new KeyValuePair<string, ObjectGuid>(k, g.ObjectId));
@@ -119,16 +114,11 @@ namespace Ts3Fixes
         // CbScan: live rule for a born lot (kCloudable = may stay out)
         static int CbSpecialMust(Lot lot, ulong id)
         {
-            if (CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)))   // §70.4: before EA's opportunities ask
-            {
-                if (!sSpDueLogged.ContainsKey(id)) { sSpDueLogged[id] = true; CbDiag("cloudedborn: special due lot=0x" + id.ToString("X16") + " kind=advkey"); }
-                return CloudedCore.kPinned;
-            }
-            bool festival = lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival, dive = lot.IsDivingLot;
-            bool beach = lot.CommercialLotSubType == CommercialLotSubType.kBeach;
-            if (!festival && !dive && !beach) return CloudedCore.kCloudable;
-            if (!CloudedCore.SpecialDue(CbSpecialLift(), festival, dive, beach, beach && CbAnyLifeguard())) return CloudedCore.kCloudable;
-            if (!sSpDueLogged.ContainsKey(id)) { sSpDueLogged[id] = true; CbDiag("cloudedborn: special due lot=0x" + id.ToString("X16") + " kind=" + (festival ? "festival" : dive ? "dive" : "beach")); }
+            // §70.4: the key ask first, before EA's opportunities ask
+            int due = CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival,
+                lot.IsDivingLot, lot.CommercialLotSubType == CommercialLotSubType.kBeach, CbSpecialLift(), CbAnyLifeguard);
+            if (due == CloudedSpecialCore.kStay) return CloudedCore.kCloudable;
+            if (!sSpDueLogged.ContainsKey(id)) { sSpDueLogged[id] = true; CbDiag("cloudedborn: special due lot=0x" + id.ToString("X16") + " kind=" + CloudedSpecialCore.DueName(due)); }
             return CloudedCore.kPinned;
         }
 
@@ -231,7 +221,7 @@ namespace Ts3Fixes
                 if (g != null && g.LotCurrent == lot) drop.Add(e.Key);
             }
             foreach (string k in drop) AdventureComponent.AdventureKeys.Remove(k);
-            foreach (SpKeyRec r in sSpRecs) if (r.Lot == lot.LotId) r.Live = false;   // §70.5: the records stand in again while the lot is out (re-cloud)
+            foreach (CloudedSpecialCore.Rec<ObjectGuid> r in sSpRecs) if (r.Lot == lot.LotId) r.Live = false;   // §70.5: the records stand in again while the lot is out (re-cloud)
             if (drop.Count > 0) CbDiag("cloudedborn: adventure keys dropped lot=0x" + lot.LotId.ToString("X16") + " n=" + drop.Count);
             return drop.Count;
         }
@@ -276,8 +266,13 @@ namespace Ts3Fixes
         // load is a vanilla first-visit load and the ids are world-file ids, §65.1). EA's world-start LoadAdventureKeys clears the
         // table: seeded again after StartupComplete and at every hooked reader. The lot's page-in replay turns its records live (the
         // objects' own startup finds the key present: no duplicate); a live record is never touched again until a re-cloud drop.
-        sealed class SpKeyRec { public string Key; public ulong Lot; public ObjectGuid Obj; public bool Live; }
-        static readonly List<SpKeyRec> sSpRecs = new List<SpKeyRec>();
+        static readonly List<CloudedSpecialCore.Rec<ObjectGuid>> sSpRecs = new List<CloudedSpecialCore.Rec<ObjectGuid>>();
+        static readonly CloudedSpecialCore.Eq<ObjectGuid> sSpEq = delegate(ObjectGuid a, ObjectGuid b) { return a == b; };
+        static readonly CloudedSpecialCore.Probe<ObjectGuid> sSpProbe = delegate(ObjectGuid o, string k)
+        {
+            GameObject g = Sims3.Gameplay.GlobalFunctions.ConvertGuidToObject<GameObject>(o);
+            return g == null ? -1 : CbObjHasKey(g, k) ? 1 : 0;
+        };
 
         static void CbAdvKeysLoad(int born)
         {
@@ -291,7 +286,7 @@ namespace Ts3Fixes
                 char[] k = new char[CloudedCore.kAdvKeyLen];
                 int len = 0;
                 for (int c; len < k.Length && (c = CloudedIc.AdvKeyChar(i, len)) != 0; len++) k[len] = (char)c;
-                sSpRecs.Add(new SpKeyRec { Key = new string(k, 0, len), Lot = lot, Obj = new ObjectGuid(obj) });
+                sSpRecs.Add(new CloudedSpecialCore.Rec<ObjectGuid> { Key = new string(k, 0, len), Lot = lot, Obj = new ObjectGuid(obj) });
             }
             if (n > 0) CbDiag("cloudedborn: adventure keys from list n=" + n + " born=" + sSpRecs.Count + " skipped=" + skipped + " seeded=" + CbAdvKeysSeed(null));
         }
@@ -299,14 +294,7 @@ namespace Ts3Fixes
         // every record not yet live: the table holds its mark entry (overwrites a key a loaded object took first: the mark's is vanilla's)
         static int CbAdvKeysSeed(string why)
         {
-            int k = 0;
-            foreach (SpKeyRec r in sSpRecs)
-            {
-                ObjectGuid v;
-                if (r.Live || (AdventureComponent.AdventureKeys.TryGetValue(r.Key, out v) && v == r.Obj)) continue;
-                AdventureComponent.AdventureKeys[r.Key] = r.Obj;
-                k++;
-            }
+            int k = CloudedSpecialCore.Seed(sSpRecs, AdventureComponent.AdventureKeys, sSpEq);
             if (why != null && k > 0) CbDiag("cloudedborn: adventure keys seeded " + why + " n=" + k);
             return k;
         }
@@ -314,36 +302,16 @@ namespace Ts3Fixes
         // after the asked page-ins: a lot whose objects are live is ready; a lot still out loses its entries (no dangling guid)
         static bool CbAdvKeysReady(ulong lot)
         {
-            bool ready = true;
-            foreach (SpKeyRec r in sSpRecs)
-            {
-                if (r.Lot != lot || r.Live) continue;
-                ObjectGuid v;
-                bool live = Sims3.Gameplay.GlobalFunctions.ConvertGuidToObject<GameObject>(r.Obj) != null;
-                if (!live && AdventureComponent.AdventureKeys.TryGetValue(r.Key, out v) && v == r.Obj) AdventureComponent.AdventureKeys.Remove(r.Key);
-                ready &= live && AdventureComponent.AdventureKeys.TryGetValue(r.Key, out v) && v == r.Obj;
-            }
-            return ready;
+            return CloudedSpecialCore.Ready(sSpRecs, lot, AdventureComponent.AdventureKeys, sSpEq, sSpProbe);
         }
 
         // page-in replay of one lot: its records become the live keys (entry = the record; an object not there drops its entry);
         // srcmiss = the object no longer carries the key on any of EA's four sources (I-660-S07). Then the other records re-seeded.
         static string CbAdvKeysLive(ulong lot)
         {
-            int n = 0, fixedN = 0, miss = 0, srcMiss = 0;
-            foreach (SpKeyRec r in sSpRecs)
-            {
-                if (r.Lot != lot || r.Live) continue;
-                n++; r.Live = true;
-                GameObject g = Sims3.Gameplay.GlobalFunctions.ConvertGuidToObject<GameObject>(r.Obj);
-                ObjectGuid v;
-                bool has = AdventureComponent.AdventureKeys.TryGetValue(r.Key, out v);
-                if (g == null) { miss++; if (has && v == r.Obj) AdventureComponent.AdventureKeys.Remove(r.Key); continue; }
-                if (!has || v != r.Obj) { AdventureComponent.AdventureKeys[r.Key] = r.Obj; fixedN++; }
-                if (!CbObjHasKey(g, r.Key)) srcMiss++;
-            }
+            int[] c = CloudedSpecialCore.Live(sSpRecs, lot, AdventureComponent.AdventureKeys, sSpEq, sSpProbe);
             CbAdvKeysSeed("replay");
-            return n == 0 ? null : " records=" + n + " fixed=" + fixedN + " miss=" + miss + " srcmiss=" + srcMiss;
+            return c[0] == 0 ? null : " records=" + c[0] + " fixed=" + c[1] + " miss=" + c[2] + " srcmiss=" + c[3];
         }
 
         static bool CbObjHasKey(GameObject g, string k)
