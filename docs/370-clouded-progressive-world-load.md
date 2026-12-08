@@ -1768,6 +1768,8 @@ Rodney: "the goal is to be able to cloud lots as necessary". Branch `gaps/lever2
 `kCloudedHouseboats` (ts3fixes tuning, default off, needs `kCloudedBorn`; `kCloudedVacant` for the houseboat lot). Files
 `CloudedHouseboats.cs` (glue), `CloudedHouseboatsCore.cs` (rules), native `clouded.cpp` (`CL_UNIT`).
 
+> **Parked for the next RC (Rodney 12-08), excluded from counts.** Houseboat lots, port lots and docks are not clouded in this RC and leave every cloudable/coverage/holder count as `excluded: houseboat (next RC)` (tools only, `docs/handoff/houseboat-excluded-rc-1208.md`; `--houseboats` stays the opt-in). The -cost1208 ts3fixes builds still carry `kCloudedHouseboats` true; the next fold turns it off.
+
 ### 44.1 Houseboat model [verified, decompiled Steam 1.67 `Houseboat`, `Gangway`, `Lot`, `Helm`, `MovingDialog`, `GameEntryMaptagManager`]
 - **Port lot (dock):** `Lot.IsPortLot()` = commercial sub type `kEP10_Port`; `Lot.GetGangway()` = the lot's first `Gangway`.
 - **Hull:** `Houseboat` (`HouseboatSmall/Medium/Large`, `ICanExistNotOnLot`, `IHasWorldBuilderData`) keeps `mHouseboatLotId` and
