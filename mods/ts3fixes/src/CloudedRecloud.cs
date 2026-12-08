@@ -82,7 +82,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; }
+        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -1337,6 +1337,7 @@ namespace Ts3Fixes
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
             RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State;
+            rl2.OutT = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;   // docs/370 §54.3: the catch-up at page-in counts from here (memory only)
             sRcLots[id] = rl2;
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
@@ -1469,7 +1470,8 @@ namespace Ts3Fixes
             string nulledBy = RcNulled(r.Refs, out nulled, out repaired, out changed);
             bool complete = true;
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
-            if (!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0 || grown.Count > 0) c[kRcInDiffer]++; else c[kRcInOk]++;
+            bool inOk = !(!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0 || grown.Count > 0);
+            c[inOk ? kRcInOk : kRcInDiffer]++;
             string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + nowRaw.Count + "/" + r.Census.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
                 + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs") + RsStateIn(r.State, k.Id);
@@ -1492,6 +1494,13 @@ namespace Ts3Fixes
             try { idl = FpRcIn(lot, k.Id, !equal || grown.Count > 0); } catch (Exception x) { DiagLine("cloudedborn: objdiff lot=0x" + k.Id.ToString("X16") + " via=recloud identity threw " + x.GetType().Name); }
             if (!string.IsNullOrEmpty(idl)) CbDiag(idl);
             else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
+            // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
+            // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
+            if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT))
+            {
+                if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }
+                DiagLine("recloud: FAIL catch-up lot=0x" + k.Id.ToString("X16") + " (clouded-catchup FAIL line above)");
+            }
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
