@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-preload-ring-1207-clouded-1207r2k (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). clouded-1207r2k copy (native + ts3fixes, feature/native-destroy-record-1208: [Clouded] DestroyRecord=1 in every Born job, the sliced re-cloud absorb reads the native destroy ring; docs/384 §4.1 r2k, docs/51 §716; r2j runs first as the baseline arm, compare max-absorb-ms with node tools/harness/pagein-cost.ts) of the r2j queue. Was: clouded-1207r2j copy (ts3fixes only, bugfix/preload-ring-gate-1208: sliced re-cloud drop absorb walks a per-lot index of live outside objects; sliced summary max-slice-ms is LOG ONLY (Rodney 12-08, no forbid; read it with node tools/harness/pagein-cost.ts <log folder>), docs/384 §4.1 r2j) of the clouded-1207r2i copy (ts3fixes only, bugfix/preload-ring-gate-1208: preload ring counts done with no clouded row left; sliced re-cloud drop drops one object per step, docs/384 §4.1) of the clouded-1207r2h copy (ts3fixes only, bugfix/recloud-fx-onlist-1208: docs/370 §121.3 owner effects moved onto the owner lot list at page-in, off-list = present census rule removed) of the clouded-1207r2g copy (ts3fixes only, feature/recloud-identity-1208: docs/370 §145 identity objdiff ported to the r2 line and extended to the re-cloud page-out/page-in, sliced re-cloud and houseboat-unit rows (§145.7); kCloudedBornIdentity on in the correctness arms (-sliced, main), off in -pc; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2f copy (ts3fixes only, bugfix/cpark-recloud-census-1208: recloud fx-why diag per lost-effect owner, docs/370 §121.1; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2e copy (bugfix/r2-p2-fiber-1208: docs/384 §15 create-fail lines, uncapped sliced lines, hhvisit-arm / pausecount / preload-ring repro fixes; before that bugfix/r2-sliced-reds-1208: SlicedPageIn with [MonoThread] Mode=1, fill skips a lot mid re-cloud slice, hhvisit2 fallback, pagein-cost-sv ring off for its cycles, CdForget merged) of clouded-preload-ring-1207 (set clouded-1207r2e, ts3fixes clouded-1207r2f-sliced). docs/384 §4 P4 preload ring correctness queue (feature/preload-ring-1207). One job: SV born game, re-clouded community lot, household Go Here toward it; ring start + done before the must-load radius, player-pause gate open (gated=0) with counters flat, census equal. Builds ts3native.asi.preload-ring-1207 + ts3fixes.package.preload-ring-paused-1207. Apex baseline, no recordGif. NOT RUN (dry-run only); runs after P1/P3 merge or as is on the seam fallback.",
+  "note": "clouded-cost-1208 copy of clouded-preload-ring-1207-clouded-1207r2k (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). clouded-1207r2k copy (native + ts3fixes, feature/native-destroy-record-1208: [Clouded] DestroyRecord=1 in every Born job, the sliced re-cloud absorb reads the native destroy ring; docs/384 §4.1 r2k, docs/51 §716; r2j runs first as the baseline arm, compare max-absorb-ms with node tools/harness/pagein-cost.ts) of the r2j queue. Was: clouded-1207r2j copy (ts3fixes only, bugfix/preload-ring-gate-1208: sliced re-cloud drop absorb walks a per-lot index of live outside objects; sliced summary max-slice-ms is LOG ONLY (Rodney 12-08, no forbid; read it with node tools/harness/pagein-cost.ts <log folder>), docs/384 §4.1 r2j) of the clouded-1207r2i copy (ts3fixes only, bugfix/preload-ring-gate-1208: preload ring counts done with no clouded row left; sliced re-cloud drop drops one object per step, docs/384 §4.1) of the clouded-1207r2h copy (ts3fixes only, bugfix/recloud-fx-onlist-1208: docs/370 §121.3 owner effects moved onto the owner lot list at page-in, off-list = present census rule removed) of the clouded-1207r2g copy (ts3fixes only, feature/recloud-identity-1208: docs/370 §145 identity objdiff ported to the r2 line and extended to the re-cloud page-out/page-in, sliced re-cloud and houseboat-unit rows (§145.7); kCloudedBornIdentity on in the correctness arms (-sliced, main), off in -pc; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2f copy (ts3fixes only, bugfix/cpark-recloud-census-1208: recloud fx-why diag per lost-effect owner, docs/370 §121.1; asi / ini / agent stay clouded-1207r2e) of the clouded-1207r2e copy (bugfix/r2-p2-fiber-1208: docs/384 §15 create-fail lines, uncapped sliced lines, hhvisit-arm / pausecount / preload-ring repro fixes; before that bugfix/r2-sliced-reds-1208: SlicedPageIn with [MonoThread] Mode=1, fill skips a lot mid re-cloud slice, hhvisit2 fallback, pagein-cost-sv ring off for its cycles, CdForget merged) of clouded-preload-ring-1207 (set clouded-1207r2e, ts3fixes clouded-1207r2f-sliced). docs/384 §4 P4 preload ring correctness queue (feature/preload-ring-1207). One job: SV born game, re-clouded community lot, household Go Here toward it; ring start + done before the must-load radius, player-pause gate open (gated=0) with counters flat, census equal. Builds ts3native.asi.preload-ring-1207 + ts3fixes.package.preload-ring-paused-1207. Apex baseline, no recordGif. NOT RUN (dry-run only); runs after P1/P3 merge or as is on the seam fallback.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -675,9 +675,9 @@
         "ts3fixes: pagein-cost lot=0x37020057BB38CB80 objects=726 path=recloud open=1.20 script-read=48.10 create=120.55 drain=33.02 init-frames=3 init-ms=95.40 checks=12.30 finish=40.10 census=22.00 catchup=5.50 tail=0.80 frame-max=61.20 over16=4 total=410.20 f0=24.10 init-work=88.00 names-scene=3.10 ea-script=170.20 checks-max=6.10 passes=4 pagein=210.00 act=9.80 act-n=700"
       ]
     },
-    "^ts3native 0.36.318-cc1208 ": {
+    "^ts3native 0.36.319-b3r1f1208 ": {
       "match": [
-        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.319-b3r1f1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -792,9 +792,9 @@
     {
       "id": "preload-ring-sv-1207",
       "note": "[clouded-cost-1208 copy of clouded-preload-ring-1207-clouded-1207r2k] docs/384 §4 P4 correctness: the preload ring pages a re-clouded community lot in while the selected Sim walks toward it, before the household reaches the 250 m must-load radius (done line hh-m >= 250 and the Sim still routing: in before the must-load could fire); player pause 60 s: not gated (gated=0), counters flat (docs/384 §13.2); census equal; scriptErrorsMax 0. Apex baseline. NOT RUN.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208",
+      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208-sliced",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -818,7 +818,7 @@
         "repro": "clouded-preload-ring-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.318-cc1208 ": 1,
+        "^ts3native 0.36.319-b3r1f1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "clouded-preload: cap 30 \\(ini\\)": 1,
         "clouded-preload: start lot=0x[0-9A-F]{16} why=(hh|dest|cam) eta-s=[0-9.]+ d-m=[0-9]+": 1,

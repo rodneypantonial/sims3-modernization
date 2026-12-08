@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-integ-1205d4-rivervue-rerun2-1208 (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). clouded-integ-1205d4 Rivervue rerun2 (1208): one world-file smoke job (the census and sweep jobs of rerun1 cannot hold a lot on the bare world file), pinned to set clouded-1207r1d (r1c native/ini/agent bytes + bornscript ts3fixes). needs quiet machine: NO. Branch bugfix/rivervue-play-1208; run after chains clouded-1207r1d and clouded-1207r2f end (probe-out/queue/chain-clouded-rivervue-1208b.sh).",
+  "note": "clouded-cost-1208 copy of clouded-integ-1205d4-rivervue-rerun2-1208 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). clouded-integ-1205d4 Rivervue rerun2 (1208): one world-file smoke job (the census and sweep jobs of rerun1 cannot hold a lot on the bare world file), pinned to set clouded-1207r1d (r1c native/ini/agent bytes + bornscript ts3fixes). needs quiet machine: NO. Branch bugfix/rivervue-play-1208; run after chains clouded-1207r1d and clouded-1207r2f end (probe-out/queue/chain-clouded-rivervue-1208b.sh).",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208",
@@ -1131,9 +1131,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.318-cc1208 ": {
+    "^ts3native 0.36.319-b3r1f1208 ": {
       "match": [
-        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.319-b3r1f1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1316,9 +1316,9 @@
     {
       "id": "rvue-clouded-worldfile-smoke-1208-c1207r1d",
       "note": "[clouded-cost-1208 copy of clouded-integ-1205d4-rivervue-rerun2-1208] [Rivervue rerun2 1208, set clouded-1207r1d] World-file smoke only. rerun1 (r1c) was a hollow repro: Rivervue.world alone holds objects on 4 of 95 lots (docs/387), so the mark found 0 cloudable lots (\"mark world UserCreated lots 0 ... ensure-only 3 refused: world lot 1, no objects 92\", \"sole blocker: no objects 92\") and the hold step read \"hold left 0\" by design. This job proves what the world file can: CC set (29 packages, 705 MB) loads, the mark runs on a UserCreated world and names no objects as the blocker, library new game reaches live mode, memory readout (diag: mem ... mark ev=rvue-load1/rvue-end). The town lives in Rivervue.sims3: a meaningful born/re-cloud test needs a Baseline-Rivervue.sims3 copy AND save-load born (docs/370 §10 seam 1, designed, not built). Correctness, not timing.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208",
+      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1340,7 +1340,7 @@
         "repro": "clouded-worldfile-smoke-rvue"
       },
       "logRequire": {
-        "^ts3native 0.36.318-cc1208 ": 1,
+        "^ts3native 0.36.319-b3r1f1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,

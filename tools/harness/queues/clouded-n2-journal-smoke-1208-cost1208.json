@@ -1,5 +1,5 @@
 {
-  "note": "clouded-cost-1208 copy of clouded-n2-journal-smoke-1208 (set clouded-cost-1208, ts3native 0.36.318-cc1208; pins mapped variant by variant). clouded-n2-journal-smoke-1208: docs/389 lane N2 principle smoke (branch perf/n2-lot-journal-1208, set n2-lot-journal-1208). One job, Sunset Valley, NOT CHAINED, NOT RUN. Run after a chain window opens; the merger repins it to the joined set.",
+  "note": "clouded-cost-1208 copy of clouded-n2-journal-smoke-1208 (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). clouded-n2-journal-smoke-1208: docs/389 lane N2 principle smoke (branch perf/n2-lot-journal-1208, set n2-lot-journal-1208). One job, Sunset Valley, NOT CHAINED, NOT RUN. Run after a chain window opens; the merger repins it to the joined set.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -731,9 +731,9 @@
         "OK   detour host destroy enqueue 0xD745A0 (clouded destroy record) at 0x00D745A0"
       ]
     },
-    "^ts3native 0.36.318-cc1208 ": {
+    "^ts3native 0.36.319-b3r1f1208 ": {
       "match": [
-        "ts3native 0.36.318-cc1208 (built Dec  8 2026) loaded"
+        "ts3native 0.36.319-b3r1f1208 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -785,9 +785,9 @@
     {
       "id": "n2-journal-smoke-sv-1208",
       "note": "[clouded-cost-1208 copy of clouded-n2-journal-smoke-1208] PRINCIPLE SMOKE (docs/389 N2, docs/51 §720; Bin state apex, ~25 min): SV Central Park born page-in + 3 re-cloud page-ins (repro clouded-pagein-cost-sv) with [Clouded] LotJournal=1. Pass: the native journal on, the per-window cost line with misses=0, the world hit line (>= 10x fewer data-object world queries than noting frames), census equal on every page-in and the round trip, 0 script errors, no lot-journal miss. Correctness otherwise as pagein-cost-sv-1207 (r2k). Household untouched: the journal only decides when a read-only world query runs.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208",
+      "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208-pc",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g-pc",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -811,7 +811,7 @@
         "repro": "clouded-pagein-cost-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.318-cc1208 ": 1,
+        "^ts3native 0.36.319-b3r1f1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
