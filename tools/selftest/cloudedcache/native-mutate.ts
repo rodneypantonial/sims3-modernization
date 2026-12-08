@@ -1,4 +1,4 @@
-// Mutation check of the native clouded caches (docs/389 N1 lot memo + pair index, S2 memo slot check I-718-1) against
+// Mutation check of the native clouded caches (docs/389 N1 lot memo + pair index, the memo replay of docs/51 I-718-1 / I-722-1 / I-722-2) against
 // selftest.exe --clouded: each mutant of clouded.cpp is built into a scratch copy of native/ts3native and must FAIL. Each
 // mutant runs twice: with the random-equivalence test (TestClCacheRandom, clouded-test.h) and without it (TS3_CL_NO_RANDOM=1,
 // the older fixed cases alone), so the report says which suite kills it. Windows + MSVC (vswhere), ~25 s per mutant.
@@ -14,16 +14,20 @@ const NAT = join(ROOT, 'native', 'ts3native');
 const WORK = join(ROOT, 'native', 'clmut-work');  // sibling of ts3native: its ../worldimage includes resolve; removed after a clean run
 const src = readFileSync(join(NAT, 'clouded.cpp'), 'utf8');
 
-// [name, from, to]: `from` must occur exactly once in clouded.cpp. Left out as equivalent: the memo kept when the top vector
-// moves (ClLmOk's slot-in-vector check misses it anyway: a cost, not an answer) and the last twin winning at fill (unique lot
-// ids, docs/51 I-722-1)
+// [name, from, to]: `from` must occur exactly once in clouded.cpp. Left out as equivalent (cost only, the answer stays the
+// walk's): replay not descending into layers (the record cursor misaligns: every later hit fails), the lot-vtable verdict
+// compare (ClIsLotVt does not change in the test), the VECBAD / UNR / OTHSPAN re-asks (the fake tree is always readable),
+// the vector [b, e) compare (the replay reads every slot in walk order anyway: a moved, grown or shrunk vector, e.g. a layer
+// erased, I-722-2, shows as another node or record kind at the next slot; killed there by the slot-holds-node mutant)
 const muts: [string, string, string][] = [
-  ['memo hit skips the slot-holds-node check (I-718-1)', ' || CL_RD(m->slot) != m->node) return false;', ') return false;'],
-  ['memo hit skips the slot-in-vector check (I-718-1)', 'if (m->slot < b || m->slot >= e || ((m->slot - b) & 3) || ', 'if (m->slot < b || ((m->slot - b) & 3) || (e && false) || '],
-  ['memo hit skips the id check', 'ClIsLotVt(CL_RD(node)) && CL_RD(node + 0x48) == (DWORD)id && CL_RD(node + 0x4C) == (DWORD)(id >> 32);', 'ClIsLotVt(CL_RD(node)) && (id || true);'],
-  ['memo hit skips the lot vtable check', 'Readable((const void*)(uintptr_t)node, 0x410) && ClIsLotVt(CL_RD(node)) && ', 'Readable((const void*)(uintptr_t)node, 0x410) && '],
+  ['memo replay skips the lot id compare (I-722-1 duplicate earlier)', '            if (kind == CL_LR_LOT && (CL_RD(node + 0x48) != s.c || CL_RD(node + 0x4C) != s.d)) return -1;\n', ''],
+  ['memo replay skips the slot-holds-node compare', '        if (node != s.a) return -1;\n', ''],
+  ['memo replay skips the vtable compare', '!ClProbe(node, 4) || CL_RD(node) != s.b || ', '!ClProbe(node, 4) || '],
+  ['memo replay stops before the node', '        if (i == r) return 1;  // a memo entry always names a lot record', '        if (i + 1 == r) return 1;'],
+  ['memo fill: the last twin wins', 'if (g_clLm[s].id == id) break;  // the first node in walk order wins, as ClFindIn', 'if (g_clLm[s].id == id) { g_clLm[s].node = node, g_clLm[s].rec = g_clLrN - 1; break; }'],
+  ['memo fill caps at 4 lots, not ClFindIn\'s 4096', 'if (id && g_clLmLots < 4096)', 'if (id && g_clLmLots < 4)'],
   ['failed memo check answers 0 (no walk)', '        if (ClLmOk(m, id)) return g_clLmHits++, m->node;\n    }', '        return ClLmOk(m, id) ? m->node : 0;\n    }'],
-  ['memo fill keeps the holder of the top vector for every lot', 'ClCollect(b, e, lots, 4096, 0, slots, holders, wm + 0x9C);', 'ClCollect(b, e, lots, 4096, 0, slots, NULL, wm + 0x9C); for (int h = 0; h < 4096; h++) holders[h] = wm + 0x9C;'],
+  ['memo hit without the replay', '        return ClLmPlay(g_clLmWm + 0x9C, 0, &k, m->rec) == 1;', '        return ClLmPlay(g_clLmWm + 0x9C, 0, &k, m->rec) == 1 || k;'],
   ['pair index not rebuilt on a count change', '    if (!x.slot || x.gen != gen || x.n != n) {', '    if (!x.slot || x.gen != gen) {'],
   ['pair index not rebuilt on a new generation', '    if (!x.slot || x.gen != gen || x.n != n) {', '    if (!x.slot || x.n != n) {'],
   ['pair index: the last twin wins', 'if (a[x.slot[s]].lot == a[i].lot && a[x.slot[s]].obj == a[i].obj) break;  // the first row wins',

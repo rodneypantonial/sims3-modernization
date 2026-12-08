@@ -8808,15 +8808,6 @@ Carried from the unmerged `bugfix/clouded-saveload-1204` (its V-660-6/7, I-660-9
 
 
 
-## 722. Clouded lot memo: inputs outside the walk-equivalence contract (2026-12-08, test audit part C, branch test/clouding-census-cache-1208)
-
-Found by the random-equivalence test `TestClCacheRandom` (native/ts3native/clouded-test.h, 300 strict rounds + 100 per gap
-mode, fake world tree): with unique lot ids and attached layers the memo (`ClFindLotIn`) answered as the walk (`ClFindIn`) in
-every check (0 mismatches). Two inputs break the equality; both are counted and printed, not asserted.
-
-| I-722-1 | 389 §4 N1 (c) | Lot ids are unique in the world tree for the whole session, so the memo's "first node in walk order" at fill time stays the walk's answer (a duplicate id added later earlier in walk order, e.g. into a layer vector, leaves the top vector unchanged and the memo keeps the old node) | random test: 17 mismatches in 100 rounds once a duplicate id is allowed [verified, fake tree]; uniqueness in the game [inferred] | live: log a duplicate lot id at `ClLmFill` (two nodes, same id) over a BP / IP session with Edit Town | 0 duplicates logged | a duplicate logged | open |
-| I-722-2 | 389 §4 N1 (c), I-718-1 | A layer node holding lots is never erased from its parent mid-session (a nested layer's erase leaves the lots' own vector, slot and node intact, so `ClLmOk` still passes and the memo answers a lot the walk no longer finds; an erase from the top vector changes [b, e) and refills) | random test: 12 mismatches in 100 rounds with nested-layer erase [verified, fake tree]; whether `parent->vt+0x54` ever erases a layer [inferred, not read] | static: read the `vt+0x54` remove path and its callers for a layer node (CL_LAYER_VT 0x010641B0) | only lots erased | a layer erased | open |
-
 ## 723. Deferred page-in after a flush: the settle window follows only the last flushed lot (2026-12-08, test audit part C2, branch test/clouding-census-cache-2-1208)
 Found by the random model in `tools/selftest/recloud/RecloudRandomTest.cs` (`AfterFlushRandom`, 300 runs x 400 frames, 5 lots, truth
 keeps every lot's own flush time). The r1f rule (bugfix/bp-recloud-start-1208 81ec3d883: a page-in refused only by the 1 s settle
@@ -8826,3 +8817,19 @@ the last flushed lot, so a deferred (or newly asked) lot A pages in inside its o
 Counted and printed as KNOWN GAP, not asserted.
 
 | I-723-1 | 370 §114, r1f | Two re-cloud drops are never flushed less than 1 s apart while the first lot still waits to page in, so the single-lot settle window (`SinceFlushUs`) never lets a lot page in inside its own window (rc -21, 0 objects, spawngate-repro-sv-1207) | model: 565 early page-ins when drops start and flush every few frames [verified, model]; how often two flushes come within 1 s in play [inferred: rare, one drop at a time, each op needs a page-in, save or interaction on the half-dropped lot] | live: log `pagein-after-flush` and every flush with its lot over a clouded sweep (recloud-out on several lots back to back with page-in asks) and count page-ins whose own lot was flushed < 1 s before | 0 such page-ins | one logged (fix: keep the flush time per lot) | open |
+
+## 722. Clouded lot memo: duplicate ids and detached layers (2026-12-08, test audit part C; fixed on perf/s2-scans-1208)
+
+Found by the random-equivalence test `TestClCacheRandom` (native/ts3native/clouded-test.h, fake world tree): with unique lot
+ids and attached layers the memo answered as the walk; a duplicate lot id added earlier in walk order (17/100 rounds) and a
+nested layer erased from its parent (12/100 rounds) did not. Fix: the fill records the walk (each vector's holder and [b, e),
+each slot's node, vtable, lot-vtable verdict and lot id) and a hit replays those records up to the memo's node, so any change
+before the node in walk order (an id, a node, a vector size, a layer leaving its parent) walks again. Test now: 300 rounds per
+mode, 0 mismatches in all three modes (216000 checks); fixed cases for both inputs; mutants in
+`tools/selftest/cloudedcache/native-mutate.ts`.
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-722-1 | 389 §4 N1 (c) | The memo answers the walk's first node even when a duplicate lot id appears earlier in walk order | random test 0/300 rounds mismatched with duplicate ids [verified, fake tree]; in game not settled statically: no insert path checks for an existing id (factory 0xC64420, save-load push via 0xD53DB0 at 0xC65FEC / 0xC66497, layer load 0xAAA190, AddChild 0xAAA080 and WM AddNode 0xC65CF0 check pointers only) [verified]; new ids come from 0x7CFC00 (time-based, rejects only its last id) [verified], so duplicates need a save / layer file listing an id twice [inferred]; virtual vt+0x60 callers not enumerated | `selftest.exe --clouded` | 0 mismatches | a mismatch | closed (memo exact, no longer relies on unique ids) |
+| I-722-2 | 389 §4 N1 (c), I-718-1 | The memo answers no lot whose layer left its parent | random test 0/300 rounds mismatched with nested-layer erase [verified, fake tree]; in game not settled statically: layer vt+0x54 0xAA9780 (by pointer) and vt+0x50 0xAA9830 (first child with the id) erase any child type, RemoveLot 0xC65A20 refuses only the GlobalLayer id, world load 0xC678D0 removes failed top nodes incl. layers at 0xC67D82 [verified]; nesting is supported (0xAAA190 accepts a type-2 child) but named layers sit at the top [verified]; virtual vt+0x50 / vt+0x54 callers not enumerated | `selftest.exe --clouded` | 0 mismatches | a mismatch | closed (memo exact, no longer relies on attached layers) |
+| I-722-3 | 389 §4 N1 (c) | The replay probes pages with SEH reads (no VirtualQuery) on memory the fill saw `Readable()`: it assumes no page under a live tree node or vector changes protection to another readable state (RW to R, or a guard page) while its contents stay the same; decommit / no-access is caught (the probe faults: walk) | [inferred]: game heap pages are not reprotected; not read | static: VirtualProtect callers in TS3W.exe on heap addresses; live: count replay hits whose node `Readable()` disagrees with the probe | no such caller | a caller on heap memory | open |

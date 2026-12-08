@@ -54,9 +54,9 @@ static void TestCloudedSaveLoad() {
 // docs/389 N1 (c) + S2 (docs/51 I-718-1) and N1 (d): random equivalence of the lot memo (ClFindLotIn) against the full walk
 // (ClFindIn) and of the pair index (ClPairFind) against the linear first-row search, 300 rounds each, over random add / erase /
 // move / reorder / vector realloc / vt kill / id reuse / lot-remove sequences on a fake world tree (top vector, three layers,
-// one nested on odd rounds). Strict worlds (unique lot ids, layers stay attached) must answer exactly as the walk. Two inputs
-// outside that contract are only counted and printed (known gaps, docs/389 §4): a duplicate lot id added earlier in walk order
-// than the memo's node, and a nested layer erased from its parent with its lots (the lots' own vector is unchanged).
+// one nested on odd rounds). Every mode must answer exactly as the walk: strict worlds (unique lot ids, layers stay attached),
+// duplicate lot ids added anywhere in walk order (docs/51 I-722-1) and a nested layer erased from its parent with its lots
+// (the lots' own vector unchanged, I-722-2); the memo replays the walk records up to its node, so neither changes the answer.
 static unsigned ClTrRand(unsigned& s) { s = s * 1103515245u + 12345u; return (s >> 8) & 0xFFFFFF; }
 struct ClTrRow { ClU64 lot, obj; };
 static void TestClCacheRandom(int* gapDup, int* gapLayer) {
@@ -78,7 +78,7 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
     int strict = 0, dup = 0, lay = 0;
     long checks = 0;
     for (int mode = 0; mode < 3; mode++)  // 0 strict, 1 + duplicate ids, 2 + nested layer erase
-        for (unsigned round = 1; round <= (mode ? 100u : 300u); round++) {
+        for (unsigned round = 1; round <= 300u; round++) {
             unsigned s = round * 2654435761u + (unsigned)mode * 7919u;
             ClLmDrop();
             ClU64 nextId = 0x2000;
@@ -123,7 +123,7 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
                     const DWORD got = ClFindLotIn(wm, id), want = ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id);
                     checks++;
                     if (got != want) (mode == 0 ? strict : mode == 1 ? dup : lay)++;
-                    if (got != want && mode == 0) printf("lot memo != walk: round %u step %d op %d id %I64X\n", round, step, op, id);
+                    if (got != want) printf("lot memo != walk: mode %d round %u step %d op %d id %I64X\n", mode, round, step, op, id);
                 }
             }
         }
@@ -152,9 +152,9 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
         }
         ClPairFree(px);
     }
-    printf("clouded cache random: lot memo %ld checks, strict mismatches %d, known gaps: duplicate id %d, nested layer erased %d; pair index mismatches %d\n",
+    printf("clouded cache random: lot memo %ld checks, mismatches: strict %d, duplicate id %d, nested layer erased %d; pair index mismatches %d\n",
            checks, strict, dup, lay, pairBad);
-    assert(strict == 0 && pairBad == 0);
+    assert(strict == 0 && dup == 0 && lay == 0 && pairBad == 0);
     if (gapDup) *gapDup = dup;
     if (gapLayer) *gapLayer = lay;
     g_clLive = live0;
@@ -388,16 +388,17 @@ static void TestClouded() {
         static __declspec(align(16)) u8 lmwmem[0xB4];
         const DWORD lmw = (DWORD)(uintptr_t)lmwmem;
         CL_RD(lmw + 0x9C) = b, CL_RD(lmw + 0xA0) = e;
-        assert(ClLmFill(lmw, b, e) && g_clLmWm == lmw && g_clLmB == b && g_clLmE == e);
+        assert(ClLmFill(lmw, b, e) && g_clLmWm == lmw && g_clLrN == 10);  // walk records: 3 vectors + 4 + 2 + 1 slots
         const ClU64 ids[] = {0x6C11001C0000000Cull, 0xD, 0xE, 0xC, 0x99};
         for (ClU64 i : ids) assert((ClLmGet(i) ? ClLmGet(i)->node : 0) == ClFindIn(b, e, i) && (!ClLmGet(i) || ClLmOk(ClLmGet(i), i)));
-        assert(ClLmGet(0xE)->holder == lmw + 0x9C && ClLmGet(0xE)->slot == b + 8 && ClLmGet(0x6C11001C0000000Cull)->holder == y1 + 0xA0);
+        assert(g_clLr[ClLmGet(0xE)->rec].a == lc && g_clLr[ClLmGet(0x6C11001C0000000Cull)->rec].a == la);
         assert(!ClLmOk(ClLmGet(0xD), 0xC) && !ClLmOk(NULL, 0xD));
         CL_RD(lb) = 0, assert(!ClLmOk(ClLmGet(0xD), 0xD)), CL_RD(lb) = CL_LOT_VT;
         CL_RD(lb + 0x48) = 0xF, assert(!ClLmOk(ClLmGet(0xD), 0xD)), CL_RD(lb + 0x48) = 0xD;
-        // I-718-1 gap a: a lot under a layer erased (its vector shrinks, the top vector stays): the hit fails, the walk answers
+        // I-718-1 gap a: a lot under a layer erased (its vector shrinks, the top vector stays): the hit fails, the walk answers;
+        // lb sits after the changed vector in walk order, so its hit walks again too (a cost, not an answer)
         k1[0] = y2, CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 1);
-        assert(!ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull) && ClFindIn(b, e, 0x6C11001C0000000Cull) == 0 && ClLmOk(ClLmGet(0xD), 0xD));
+        assert(!ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull) && ClFindIn(b, e, 0x6C11001C0000000Cull) == 0 && !ClLmOk(ClLmGet(0xD), 0xD));
         // gap b: erased and another lot added (same end): the slot holds another node: miss
         k1[1] = lc, CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 2);
         assert(!ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull));
@@ -405,6 +406,23 @@ static void TestClouded() {
         CL_RD(lmw + 0xA0) = e - 4, top[2] = top[3], assert(!ClLmOk(ClLmGet(0xE), 0xE)) ;
         top[2] = lc, k1[0] = la, k1[1] = y2, CL_RD(lmw + 0xA0) = e;
         assert(ClLmOk(ClLmGet(0xE), 0xE) && ClLmOk(ClLmGet(0x6C11001C0000000Cull), 0x6C11001C0000000Cull));
+        // docs/51 I-722-1: an earlier node takes the id of a later one: the walk answers the earlier one, the memo hit fails
+        CL_RD(la + 0x48) = 0xE, CL_RD(la + 0x4C) = 0;
+        assert(ClFindIn(b, e, 0xE) == la && !ClLmOk(ClLmGet(0xE), 0xE));
+        CL_RD(la + 0x48) = 0xC, CL_RD(la + 0x4C) = 0x6C11001C;
+        {  // another lot node with the same id and vtable in the memo node's slot: the walk answers the new node, the hit fails
+            static __declspec(align(16)) u8 lzm[0x420];
+            const DWORD lz = (DWORD)(uintptr_t)lzm;
+            memset(lzm, 0, sizeof lzm);  // every page written (Readable, see the ImposterVeto case)
+            CL_RD(lz) = CL_LOT_VT, CL_RD(lz + 0x48) = 0xE, top[2] = lz;
+            assert(ClFindIn(b, e, 0xE) == lz && !ClLmOk(ClLmGet(0xE), 0xE));
+            top[2] = lc;
+        }
+        // I-722-2: the nested layer y2 erased from y1 (lb's own vector unchanged): lb is unreachable, the hit fails
+        CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 1);
+        assert(ClFindIn(b, e, 0xD) == 0 && !ClLmOk(ClLmGet(0xD), 0xD));
+        CL_RD(y1 + 0xA4) = (DWORD)(uintptr_t)(k1 + 2);
+        assert(ClLmOk(ClLmGet(0xD), 0xD) && ClLmOk(ClLmGet(0xE), 0xE));
         ClLmDrop(), assert(!g_clLm && !g_clLmWm);
     }
     // done: -7 keeps the lot born and foreign; 0 takes it out
@@ -533,6 +551,7 @@ static void TestClouded() {
     TestCloudedSaveLoad();
     {  // docs/382 §8 [Clouded] ImposterVeto: the bit-1 veto decision on synthetic renderer / lot / world-manager memory
         static __declspec(align(16)) u8 rr[0x400], lm[0x410], wmm[0x1B8];
+        memset(rr, 0, sizeof rr), memset(lm, 0, sizeof lm), memset(wmm, 0, sizeof wmm);  // every page written: an unwritten copy-on-write page splits the VirtualQuery region (Readable)
         const DWORD iR = (DWORD)(uintptr_t)rr, iL = (DWORD)(uintptr_t)lm, iW = (DWORD)(uintptr_t)wmm, iT = 100000;
         const ClU64 iid = 0x0000000A0000002BULL;
         *(DWORD*)(rr + 0x18) = iL, *(DWORD*)lm = CL_LOT_VT, *(DWORD*)(lm + 0x364) = iR, *(DWORD*)(lm + 0x48) = 0x2B, *(DWORD*)(lm + 0x4C) = 0xA;
