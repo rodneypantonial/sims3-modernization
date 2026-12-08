@@ -50,8 +50,119 @@ static void TestCloudedSaveLoad() {
     assert(g_clSetN == 0 && g_clDefN == 0);
     printf("clouded saveload: PASS\n");
 }
+
+// docs/389 N1 (c) + S2 (docs/51 I-718-1) and N1 (d): random equivalence of the lot memo (ClFindLotIn) against the full walk
+// (ClFindIn) and of the pair index (ClPairFind) against the linear first-row search, 300 rounds each, over random add / erase /
+// move / reorder / vector realloc / vt kill / id reuse / lot-remove sequences on a fake world tree (top vector, three layers,
+// one nested on odd rounds). Strict worlds (unique lot ids, layers stay attached) must answer exactly as the walk. Two inputs
+// outside that contract are only counted and printed (known gaps, docs/389 §4): a duplicate lot id added earlier in walk order
+// than the memo's node, and a nested layer erased from its parent with its lots (the lots' own vector is unchanged).
+static unsigned ClTrRand(unsigned& s) { s = s * 1103515245u + 12345u; return (s >> 8) & 0xFFFFFF; }
+struct ClTrRow { ClU64 lot, obj; };
+static void TestClCacheRandom(int* gapDup, int* gapLayer) {
+    const bool live0 = g_clLive;
+    g_clLive = true;
+    enum { NLOT = 24, NLAY = 3, TOP = NLAY, NC = NLAY + 1, CAP = 48 };
+    static __declspec(align(16)) u8 lotm[NLOT][0x420], laym[NLAY][0xB8], wmm[0xB4];
+    static DWORD vec[2][NC][CAP];  // two buffers per container: a realloc moves the vector to the other one
+    static DWORD junk = 0x01079D68;
+    const DWORD wm = (DWORD)(uintptr_t)wmm;
+    int n[NC], buf[NC], parent[NLAY];
+    auto lotp = [&](int i) { return (DWORD)(uintptr_t)lotm[i]; };
+    auto layp = [&](int y) { return (DWORD)(uintptr_t)laym[y]; };
+    auto hold = [&](int c) { return c == TOP ? wm + 0x9C : layp(c) + 0xA0; };
+    auto pub = [&](int c) { const DWORD b = (DWORD)(uintptr_t)vec[buf[c]][c]; CL_RD(hold(c)) = b, CL_RD(hold(c) + 4) = b + (DWORD)n[c] * 4; };
+    auto push = [&](int c, DWORD node) { if (n[c] < CAP) vec[buf[c]][c][n[c]++] = node, pub(c); };
+    auto erase = [&](int c, int k) { memmove(&vec[buf[c]][c][k], &vec[buf[c]][c][k + 1], (n[c] - k - 1) * 4), n[c]--, pub(c); };
+    auto findIn = [&](int c, DWORD node) { for (int k = 0; k < n[c]; k++) if (vec[buf[c]][c][k] == node) return k; return -1; };
+    int strict = 0, dup = 0, lay = 0;
+    long checks = 0;
+    for (int mode = 0; mode < 3; mode++)  // 0 strict, 1 + duplicate ids, 2 + nested layer erase
+        for (unsigned round = 1; round <= (mode ? 100u : 300u); round++) {
+            unsigned s = round * 2654435761u + (unsigned)mode * 7919u;
+            ClLmDrop();
+            ClU64 nextId = 0x2000;
+            for (int c = 0; c < NC; c++) n[c] = 0, buf[c] = 0;
+            for (int y = 0; y < NLAY; y++) memset(laym[y], 0, 0xB8), CL_RD(layp(y)) = CL_LAYER_VT;
+            parent[0] = TOP, parent[1] = TOP, parent[2] = (round & 1) ? 1 : TOP;
+            for (int c = 0; c < NC; c++) pub(c);
+            push(TOP, layp(0)), push(TOP, 0), push(TOP, (DWORD)(uintptr_t)&junk), push(TOP, layp(1)), push(parent[2], layp(2));
+            for (int i = 0; i < NLOT; i++) {
+                memset(lotm[i], 0, 0x420), CL_RD(lotp(i)) = CL_LOT_VT, CL_RD(lotp(i) + 0x48) = 0x100 + i, CL_RD(lotp(i) + 0x4C) = 0x6C11001C;
+                if (ClTrRand(s) % 4) push(ClTrRand(s) % NC, lotp(i));
+            }
+            for (int step = 0; step < 40; step++) {
+                const int op = (int)(ClTrRand(s) % 8), c = (int)(ClTrRand(s) % NC), i = (int)(ClTrRand(s) % NLOT);
+                int at = -1;
+                for (int d = 0; d < NC && at < 0; d++) if (findIn(d, lotp(i)) >= 0) at = d;
+                bool dupNow = false;
+                if (op == 0 && at < 0) push(c, lotp(i));                                       // a lot joins the world
+                else if (op == 1 && at >= 0) erase(at, findIn(at, lotp(i)));                   // mid-session lot removal (vector erase)
+                else if (op == 2 && n[c] > 1) {                                                // reorder
+                    const int a = (int)(ClTrRand(s) % n[c]), b = (int)(ClTrRand(s) % n[c]);
+                    const DWORD t = vec[buf[c]][c][a];
+                    vec[buf[c]][c][a] = vec[buf[c]][c][b], vec[buf[c]][c][b] = t;
+                } else if (op == 3 && at >= 0) erase(at, findIn(at, lotp(i))), push(c, lotp(i));  // move to another vector
+                else if (op == 4) {                                                            // the vector grows into a new buffer
+                    memcpy(vec[buf[c] ^ 1][c], vec[buf[c]][c], (size_t)n[c] * 4), buf[c] ^= 1, pub(c);
+                } else if (op == 5) CL_RD(lotp(i)) = CL_RD(lotp(i)) == CL_LOT_VT ? 0 : CL_LOT_VT;  // freed / reused node memory
+                else if (op == 6) {
+                    if (mode == 1 && ClTrRand(s) % 2) {                                        // duplicate id (outside the contract)
+                        const int j = (int)(ClTrRand(s) % NLOT);
+                        CL_RD(lotp(i) + 0x48) = CL_RD(lotp(j) + 0x48), CL_RD(lotp(i) + 0x4C) = CL_RD(lotp(j) + 0x4C), dupNow = j != i;
+                    } else if (at < 0) CL_RD(lotp(i) + 0x48) = (DWORD)nextId++;               // a free lot comes back with a new id
+                } else if (op == 7) {
+                    if (mode == 2 && parent[2] == 1 && findIn(1, layp(2)) >= 0) erase(1, findIn(1, layp(2)));  // nested layer erased
+                    else if (findIn(c, 0) >= 0) erase(c, findIn(c, 0));
+                    else push(c, 0);                                                           // a null slot comes or goes
+                }
+                (void)dupNow;
+                for (int p = 0; p < 6; p++) {
+                    const int j = (int)(ClTrRand(s) % (NLOT + 2));
+                    const ClU64 id = j < NLOT ? (CL_RD(lotp(j) + 0x48) | (ClU64)CL_RD(lotp(j) + 0x4C) << 32) : j == NLOT ? 0x77 : 0;
+                    const DWORD got = ClFindLotIn(wm, id), want = ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id);
+                    checks++;
+                    if (got != want) (mode == 0 ? strict : mode == 1 ? dup : lay)++;
+                    if (got != want && mode == 0) printf("lot memo != walk: round %u step %d op %d id %I64X\n", round, step, op, id);
+                }
+            }
+        }
+    ClLmDrop();
+    // pair index = linear first-row search: rows change only with a generation bump (the caller's contract) or a count change
+    static ClTrRow pr[320];
+    int pairBad = 0;
+    for (unsigned round = 1; round <= 300; round++) {
+        unsigned s = round * 40503u + 17u;
+        int np = (int)(ClTrRand(s) % 300);
+        DWORD gen = round * 1000;
+        for (int i = 0; i < np; i++) pr[i].lot = (ClU64)(ClTrRand(s) % 6) << 32 | 0x1C, pr[i].obj = ClTrRand(s) % 40;
+        ClPairIx px = {};
+        for (int step = 0; step < 30; step++) {
+            const int op = (int)(ClTrRand(s) % 5);
+            if (op == 0 && np) pr[ClTrRand(s) % np].obj = ClTrRand(s) % 40, gen++;                // a row changes: new generation
+            else if (op == 1 && np < 320) pr[np].lot = (ClU64)(ClTrRand(s) % 6) << 32 | 0x1C, pr[np].obj = ClTrRand(s) % 40, np++;  // add: count moves
+            else if (op == 2 && np) np--;                                                       // last row dropped: count moves
+            else if (op == 3 && np) { const int k = (int)(ClTrRand(s) % np); pr[k] = pr[np - 1], np--, gen++; }  // swap-remove
+            for (int p = 0; p < 10; p++) {
+                const ClU64 lot = (ClU64)(ClTrRand(s) % 7) << 32 | 0x1C, obj = ClTrRand(s) % 42;
+                int want = -1;
+                for (int i = 0; i < np && want < 0; i++) if (pr[i].obj == obj && pr[i].lot == lot) want = i;
+                if (ClPairFind(px, pr, np, gen, lot, obj) != want) pairBad++;
+            }
+        }
+        ClPairFree(px);
+    }
+    printf("clouded cache random: lot memo %ld checks, strict mismatches %d, known gaps: duplicate id %d, nested layer erased %d; pair index mismatches %d\n",
+           checks, strict, dup, lay, pairBad);
+    assert(strict == 0 && pairBad == 0);
+    if (gapDup) *gapDup = dup;
+    if (gapLayer) *gapLayer = lay;
+    g_clLive = live0;
+}
+
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
+    if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
     ClLot l[4];
     const char* txt = "# x\n00000000004f3a21 214 0a0b0c0d 5120\r\nzz\n0000000000000007 3 0 0 2\n\n";

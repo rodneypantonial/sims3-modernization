@@ -270,6 +270,248 @@ static class CloudedCensusTest
 
     // docs/376 GC-1: behaviour classifier (clouded = away, §11) and the GenericLift switch of ClassifyHooks
     static CloudedCore.Behaviour B(CloudedCore.BehaviourFacts f) { return CloudedCore.BehaviourOf(f); }
+    // ---- seeded random equivalence (fixed seed, deterministic): each census comparison of CloudedCore against an independent
+    // reference written from its comment (the spec), never from its code; 300 rounds per function, one FAIL line per function.
+    const int kRounds = 300;
+    // "A.Chair" / "B.Chair" share a short name; "Lamp" has no namespace
+    static readonly string[] kPool = { "A.Chair", "B.Chair", "A.Table", "Sims3.Gameplay.Objects.Lamp", "Lamp", "A.Sofa", "Z.Rock" };
+    static List<string> RList(Random r, string[] pool, int max)
+    {
+        List<string> l = new List<string>(); int n = r.Next(max + 1);
+        for (int i = 0; i < n; i++) l.Add(pool[r.Next(pool.Length)]);
+        return l;
+    }
+    static List<T> Shuffled<T>(Random r, List<T> l)
+    {
+        List<T> c = new List<T>(l);
+        for (int i = c.Count - 1; i > 0; i--) { int j = r.Next(i + 1); T t = c[i]; c[i] = c[j]; c[j] = t; }
+        return c;
+    }
+    static SortedDictionary<string, int> Tally(List<string> l)
+    {
+        SortedDictionary<string, int> d = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (string s in l) { int n; d.TryGetValue(s, out n); d[s] = n + 1; }
+        return d;
+    }
+    static bool SameBag(List<string> a, List<string> b)
+    {
+        SortedDictionary<string, int> x = Tally(a), y = Tally(b);
+        if (x.Count != y.Count) return false;
+        foreach (KeyValuePair<string, int> p in x) { int n; if (!y.TryGetValue(p.Key, out n) || n != p.Value) return false; }
+        return true;
+    }
+    static string Short(string full) { int i = full.LastIndexOf('.'); return i < 0 ? full : full.Substring(i + 1); }
+    // spec: 32-bit FNV-1a over the class names in ordinal order, each name followed by "\n" (the fixed 0xe0d1208f vector pins the separator)
+    static uint RefCensus(List<string> classes)
+    {
+        List<string> l = new List<string>(classes); l.Sort(string.CompareOrdinal);
+        uint h = 2166136261;
+        foreach (char c in string.Join("", l.ConvertAll(delegate(string s) { return s + "\n"; }).ToArray())) h = unchecked((h ^ c) * 16777619);
+        return h;
+    }
+    // spec: "missing A x2,B; extra C" (short names, xN only past one, one entry per full name in ordinal order), "" when equal
+    static string RefClassDiff(List<string> mark, List<string> now)
+    {
+        SortedDictionary<string, int> m = Tally(mark), n = Tally(now), all = Tally(mark); foreach (string s in now) all[s] = 1;
+        List<string> miss = new List<string>(), extra = new List<string>();
+        foreach (string k in all.Keys)
+        {
+            int a, b; m.TryGetValue(k, out a); n.TryGetValue(k, out b);
+            if (a > b) miss.Add(Short(k) + (a - b > 1 ? "x" + (a - b) : ""));
+            if (b > a) extra.Add(Short(k) + (b - a > 1 ? "x" + (b - a) : ""));
+        }
+        string r = miss.Count > 0 ? "missing " + string.Join(",", miss.ToArray()) : "";
+        if (extra.Count > 0) r += (r.Length > 0 ? "; " : "") + "extra " + string.Join(",", extra.ToArray());
+        return r;
+    }
+    // spec: tokens "+Short@Lv xN" (now holds more) / "-Short@Lv" (fewer), one per sign + short entry (summed), ordinal by token
+    static string RefLevelDiff(List<string> mark, List<string> now)
+    {
+        SortedDictionary<string, int> m = Tally(mark), n = Tally(now), all = Tally(mark), tok = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (string s in now) all[s] = 1;
+        foreach (string k in all.Keys)
+        {
+            int a, b, t; m.TryGetValue(k, out a); n.TryGetValue(k, out b);
+            if (a == b) continue;
+            string key = (a > b ? "-" : "+") + Short(k);
+            tok.TryGetValue(key, out t); tok[key] = t + Math.Abs(a - b);
+        }
+        List<string> r = new List<string>();
+        foreach (KeyValuePair<string, int> p in tok) r.Add(p.Key + (p.Value > 1 ? " x" + p.Value : ""));
+        return string.Join(",", r.ToArray());
+    }
+    static string N3(byte s) { return s == 3 ? "both" : s == 1 ? "native" : "script"; }
+    static CloudedCore.FpRec Fp(ulong id, ulong ki, byte src, int x, ulong par, uint slot, ulong lotCur, int lv)
+    {
+        CloudedCore.FpRec f = new CloudedCore.FpRec(); f.Id = id; f.Class = "G.Obj" + ki; f.HasKey = true; f.KT = 0x319E4F1D; f.KI = ki; f.Src = src;
+        f.HasPos = true; f.PX = x; f.ParKI = par; f.Slot = slot; f.LotCur = lotCur; f.Lv = lv; return f;
+    }
+    static CloudedCore.FpRec FpCopy(CloudedCore.FpRec o, ulong id, byte src) { return Fp(id, o.KI, src, o.PX, o.ParKI, o.Slot, o.LotCur, o.Lv); }
+    // bucket text of one IdentityDiff line: "name=N[e1; e2]" -> entries (a moved entry without its was= part); null = bucket absent
+    static List<string> IdBucket(string line, string name, out int n)
+    {
+        n = -1; int at = line.IndexOf(" " + name + "="); if (at < 0) return null;
+        int lb = line.IndexOf('[', at), rb = line.IndexOf(']', lb);
+        n = int.Parse(line.Substring(at + name.Length + 2, lb - at - name.Length - 2));
+        string body = line.Substring(lb + 1, rb - lb - 1);
+        List<string> l = new List<string>(body.Length == 0 ? new string[0] : body.Split(new[] { "; " }, StringSplitOptions.None));
+        return l.ConvertAll(delegate(string e) { int w = e.IndexOf(" was="); return w < 0 ? e : e.Substring(0, w); });
+    }
+
+    static void RandomEquivalence()
+    {
+        Random r = new Random(20261208);
+        int bad = 0; string first = null;
+        Action<bool, string> Eq = delegate(bool ok, string what) { if (!ok) { bad++; if (first == null) first = what; } };
+        Action<string> Done = delegate(string fn) { Check(bad == 0, "random " + fn + ": " + bad + " of " + kRounds + " rounds differ from the reference, first: " + first); bad = 0; first = null; };
+        string[] lvPool = new string[kPool.Length * 2];
+        for (int i = 0; i < kPool.Length; i++) { lvPool[2 * i] = kPool[i] + "@L0"; lvPool[2 * i + 1] = kPool[i] + "@L1"; }
+
+        for (int k = 0; k < kRounds; k++)
+        {
+            List<string> a = RList(r, kPool, 8), b = r.Next(3) == 0 ? Shuffled(r, a) : RList(r, kPool, 8);
+            uint ha = CloudedCore.ClassCensus(a), hb = CloudedCore.ClassCensus(b);
+            Eq(ha == RefCensus(a) && (ha == hb) == SameBag(a, b), "census [" + string.Join(",", a.ToArray()) + "] vs [" + string.Join(",", b.ToArray()) + "]");
+        }
+        Done("ClassCensus");
+        for (int k = 0; k < kRounds; k++)
+        {
+            List<string> a = RList(r, kPool, 8), b = r.Next(4) == 0 ? Shuffled(r, a) : RList(r, kPool, 8);
+            string got = CloudedCore.ClassDiff(a, b), want = RefClassDiff(a, b);
+            Eq(got == want, "classdiff [" + string.Join(",", a.ToArray()) + "] vs [" + string.Join(",", b.ToArray()) + "] = '" + got + "', want '" + want + "'");
+        }
+        Done("ClassDiff");
+        for (int k = 0; k < kRounds; k++)
+        {
+            List<string> a = RList(r, lvPool, 8), b = r.Next(4) == 0 ? Shuffled(r, a) : RList(r, lvPool, 8);
+            string got = CloudedCore.LevelDiff(a, b), want = RefLevelDiff(a, b);
+            Eq(got == want, "leveldiff [" + string.Join(",", a.ToArray()) + "] vs [" + string.Join(",", b.ToArray()) + "] = '" + got + "', want '" + want + "'");
+        }
+        Done("LevelDiff");
+        // spec §87: an entry leaves the census when it has an id (ids may run short) that the other end holds as Sim content
+        for (int k = 0; k < kRounds; k++)
+        {
+            List<string> c = RList(r, kPool, 8), keep = new List<string>();
+            List<ulong> ids = new List<ulong>(), sim = new List<ulong>();
+            int ni = r.Next(c.Count + 2); for (int i = 0; i < ni; i++) ids.Add((ulong)r.Next(1, 7));
+            int ns = r.Next(4); for (int i = 0; i < ns; i++) sim.Add((ulong)r.Next(1, 7));
+            int want = 0;
+            for (int i = 0; i < c.Count; i++) if (i < ids.Count && sim.Contains(ids[i])) want++; else keep.Add(c[i]);
+            int moved; uint got = CloudedCore.CensusWithout(c, ids, sim, out moved);
+            Eq(got == RefCensus(keep) && moved == want, "census without: " + c.Count + " classes, " + ids.Count + " ids, moved " + moved + " want " + want);
+        }
+        Done("CensusWithout");
+        // spec §83: equal when count minus held matches, the census matches and both inventory line lists hold the same lines (any order)
+        for (int k = 0; k < kRounds; k++)
+        {
+            int ca = r.Next(5), ha = r.Next(3), cb = ca, hb = ha; uint sa = (uint)r.Next(3), sb = sa;
+            List<string> ia = RList(r, kPool, 5), ib = Shuffled(r, ia);
+            switch (r.Next(8))
+            {
+                case 0: cb++; hb++; break;                       // both shifted: still equal
+                case 1: cb += r.Next(-1, 2); break;
+                case 2: hb += r.Next(-1, 2); break;
+                case 3: sb = (uint)r.Next(3); break;
+                case 4: ib = RList(r, kPool, 5); break;
+                case 5: if (r.Next(2) == 0) ia = null; else ib = null; break;
+                case 6: if (ib.Count > 0) ib[r.Next(ib.Count)] = kPool[r.Next(kPool.Length)]; break;   // one line swapped, same count
+            }
+            bool want = ca - ha == cb - hb && sa == sb && ia != null && ib != null && SameBag(ia, ib);
+            Eq(CloudedCore.RoundTripSame(ca, ha, sa, ia, cb, hb, sb, ib) == want, "rt same " + ca + "-" + ha + "/" + cb + "-" + hb + " census " + sa + "/" + sb + " want " + want);
+        }
+        Done("RoundTripSame");
+        // spec docs/376 §11: a spawned entry leaves now (and one now level entry of its class) only while now holds more of it than the
+        // mark; an away "<full>@L<lv>" joins now (and its level entry joins nowLv) only while the mark holds more; one log line each
+        for (int k = 0; k < kRounds; k++)
+        {
+            List<string> mark = RList(r, kPool, 6), now = RList(r, kPool, 6), nowLv = now.ConvertAll(delegate(string s) { return s + "@L" + r.Next(2); });
+            List<string> spawned = RList(r, kPool, 3), away = RList(r, lvPool, 3), log = new List<string>();
+            List<string> wNow = new List<string>(now), wLv = new List<string>(nowLv), wLog = new List<string>(); int wDelta = 0;
+            foreach (string c in spawned)
+            {
+                if (wNow.FindAll(delegate(string s) { return s == c; }).Count <= mark.FindAll(delegate(string s) { return s == c; }).Count) continue;
+                wNow.Remove(c); int li = wLv.FindIndex(delegate(string s) { return s.Substring(0, s.LastIndexOf("@L")) == c; }); if (li >= 0) wLv.RemoveAt(li);
+                wLog.Add("spawned " + Short(c)); wDelta--;
+            }
+            foreach (string lv in away)
+            {
+                string c = lv.Substring(0, lv.LastIndexOf("@L"));
+                if (mark.FindAll(delegate(string s) { return s == c; }).Count <= wNow.FindAll(delegate(string s) { return s == c; }).Count) continue;
+                wNow.Add(c); wLv.Add(lv); wLog.Add("away " + Short(c)); wDelta++;
+            }
+            int got = CloudedCore.RuleRoundTrip(mark, now, nowLv, spawned, away, log);
+            // which level entry of a class leaves is not spec'd: nowLv compared by class (level cut off)
+            Converter<string, string> cls = delegate(string s) { return s.Substring(0, s.LastIndexOf("@L")); };
+            Eq(got == wDelta && string.Join("|", log.ToArray()) == string.Join("|", wLog.ToArray()) && SameBag(now, wNow) && SameBag(nowLv.ConvertAll(cls), wLv.ConvertAll(cls)),
+                "ruled: mark [" + string.Join(",", mark.ToArray()) + "] spawned [" + string.Join(",", spawned.ToArray()) + "] away [" + string.Join(",", away.ToArray()) + "] delta " + got + " want " + wDelta);
+        }
+        Done("RuleRoundTrip");
+        // spec §82/§82.1, all 16 inputs: no reload = page-in check if paged in this world, else the row; reload: live at the save
+        // (load snap) = save, born at the save = its page-in after the reload if any, else the row
+        for (int m = 0; m < 16; m++)
+        {
+            bool rl = (m & 1) != 0, ls = (m & 2) != 0, ri = (m & 4) != 0, pi = (m & 8) != 0;
+            int want = !rl ? (pi ? CloudedCore.kRtPageIn : CloudedCore.kRtRow) : ls ? CloudedCore.kRtSave : ri ? CloudedCore.kRtPageIn : CloudedCore.kRtRow;
+            Eq(CloudedCore.RoundTripBase(rl, ls, ri, pi) == want, "rt base input " + m);
+        }
+        Done("RoundTripBase");
+        // spec §145, by construction: every object has its own product key and a known fate, so the right bucket of each is known
+        // without matching (shortcut: no same-key twins, the greedy order among twins is not spec'd; fixed cases cover twins)
+        const ulong lot = 0xABC;
+        for (int k = 0; k < kRounds; k++)
+        {
+            List<CloudedCore.FpRec> a = new List<CloudedCore.FpRec>(), b = new List<CloudedCore.FpRec>();
+            List<string>[] want = { new List<string>(), new List<string>(), new List<string>(), new List<string>() };
+            int objs = r.Next(9); ulong nextA = 1, nextB = 1000;
+            for (int o = 0; o < objs; o++)
+            {
+                byte srcA = (byte)r.Next(1, 4), srcB = r.Next(5) < 3 ? srcA : (byte)r.Next(1, 4);
+                ulong[] lots = { lot, 0, 0xDEF };
+                CloudedCore.FpRec x = Fp(r.Next(6) == 0 ? 0 : nextA++, 100 + (ulong)o, srcA, r.Next(-20, 20), r.Next(2) == 0 ? 0UL : 7UL, (uint)r.Next(2), lots[r.Next(3)], r.Next(2)), y = null;
+                int fate = r.Next(8);
+                if (x.Id == 0 && (fate == 0 || fate == 1 || fate == 7)) fate = 2;   // an id-less mark entry is never matched by id
+                ulong bid = r.Next(6) == 0 ? 0 : nextB++;
+                switch (fate)
+                {
+                    case 0: y = FpCopy(x, x.Id, srcB); break;                                          // same id, same place
+                    case 1: y = FpCopy(x, x.Id, srcB); switch (r.Next(4)) { case 0: y.PX++; break; case 1: y.Lv++; break; case 2: y.Slot++; break; default: y.LotCur = y.LotCur == lot ? 0 : lot; break; } break;
+                    case 2: y = FpCopy(x, bid, srcB); if (r.Next(2) == 0) y.Lv++; break;              // remade in place (level may change)
+                    case 3: y = FpCopy(x, bid, srcB); y.PX += 1 + r.Next(3); break;                    // remade, moved on the same place
+                    case 4: y = FpCopy(x, bid, srcB); y.ParKI = x.ParKI == 0 ? 9UL : 0UL; break;           // remade on another parent: not matched
+                    case 7: y = FpCopy(x, x.Id, srcB); y.KI = 500 + (ulong)o; y.Class = "G.Obj" + y.KI; break;   // same id, other key: matched by id
+                }
+                if (fate == 6) { x = null; y = Fp(bid, 100 + (ulong)o, srcB, 0, 0, 0, lot, 0); }
+                if (x != null) a.Add(x);
+                if (y != null) b.Add(y);
+                bool matched = x != null && y != null && fate != 4;
+                if (matched)
+                {
+                    if ((x.Src == 1) != (y.Src == 1)) want[3].Add(y.Text(lot) + " side=" + N3(x.Src) + ">" + N3(y.Src));
+                    else if (x.PX != y.PX || x.Lv != y.Lv || x.ParKI != y.ParKI || x.Slot != y.Slot || x.LotCur != y.LotCur) want[2].Add(y.Text(lot));
+                }
+                else
+                {
+                    if (x != null) want[x.Src == 1 ? 3 : 0].Add(x.Text(lot) + (x.Src == 1 ? " side=-" : ""));
+                    if (y != null) want[y.Src == 1 ? 3 : 1].Add(y.Text(lot) + (y.Src == 1 ? " side=+" : ""));
+                }
+            }
+            a = Shuffled(r, a); b = Shuffled(r, b);
+            int total = want[0].Count + want[1].Count + want[2].Count + want[3].Count, cap = r.Next(3) == 0 ? r.Next(total + 1) : 1000;
+            string line = CloudedCore.IdentityDiff(lot, "pagein", a, b, cap);
+            string[] names = { "missing", "extra", "moved", "nativeonly" };
+            bool ok = total == 0 ? line == "" : line.Contains(" basis=identity total=" + total + " shown=" + Math.Min(cap, total) + " ");
+            int shown = 0;
+            for (int q = 0; q < 4 && ok && total > 0; q++)
+            {
+                int n; List<string> got = IdBucket(line, names[q], out n);
+                ok = got != null && n == want[q].Count && (cap < total || SameBag(got, want[q]));
+                if (ok) { foreach (string e in got) ok &= want[q].Contains(e); shown += got.Count; }
+            }
+            Eq(ok && (total == 0 || shown == Math.Min(cap, total)), "identity round " + k + " cap " + cap + ": '" + line + "', want " + want[0].Count + "/" + want[1].Count + "/" + want[2].Count + "/" + want[3].Count);
+        }
+        Done("IdentityDiff");
+    }
+
     static void Generic()
     {
         CloudedCore.HookLevel cc = new CloudedCore.HookLevel("GalleryShopPedestal", false, 0, 1, false);
@@ -361,6 +603,7 @@ static class CloudedCensusTest
     static void Main()
     {
         Generic();
+        RandomEquivalence();
         // EA's Lot.UpdateVirtualResidentialSlots formula at the mark (bp-publicroom c1205c10)
         Check(CloudedCore.AptSlots(true, true, true, false) && CloudedCore.AptSlots(true, true, false, true), "apt slots: residential + PublicRoomMarker + NPC door or elevator");
         Check(!CloudedCore.AptSlots(true, true, false, false), "apt slots: marker without NPC door or elevator = not an apartment unit (EA clears the flag)");

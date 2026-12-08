@@ -15,8 +15,8 @@ mkdirSync(out, { recursive: true });
 
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, '\n');
 const create = readFileSync(join(SRC, 'CloudedCreate.cs'), 'utf8').replace(/\r\n/g, '\n');
-const cpp = readFileSync(join(NAT, 'clouded.cpp'), 'utf8');
-const stubs = readFileSync(join(NAT, 'clouded-stubs.inl'), 'utf8');
+const cpp = readFileSync(join(NAT, 'clouded.cpp'), 'utf8').replace(/\r\n/g, '\n');   // CRLF checkouts (core.autocrlf)
+const stubs = readFileSync(join(NAT, 'clouded-stubs.inl'), 'utf8').replace(/\r\n/g, '\n');
 
 function pick(src: string, start: RegExp, what: string): string {
   const m = start.exec(src);
@@ -63,6 +63,11 @@ if (process.argv.includes('--mutate')) {
   const muts: [string, string, string][] = [
     ['IndexOf skipped', cbIndex.replace('if (CloudedIc.IcV8()) return CloudedIc.IndexOf(Lo(id), Hi(id));', 'if (CloudedIc.IcV8()) return -1;'), cdClouded],
     ['CdClouded keyed on count only', cbIndex, cdClouded.replace(' || gen != sCdBornGen', '')],
+    // test audit 12-08 (random rounds in IndexTest.cs)
+    ['IndexOf with the low word twice', cbIndex.replace('CloudedIc.IndexOf(Lo(id), Hi(id))', 'CloudedIc.IndexOf(Lo(id), Lo(id))'), cdClouded],
+    ['v6 loop answers the last twin', cbIndex.replace('for (int i = 0; i < n; i++) if (CloudedIc.Id(i) == id) return i;', 'for (int i = n - 1; i >= 0; i--) if (CloudedIc.Id(i) == id) return i;'), cdClouded],
+    ['CdClouded rebuild keeps old ids', cbIndex, cdClouded.replace('sCdBorn.Clear();', '')],
+    ['CdClouded count not stored', cbIndex, cdClouded.replace('sCdBornN = n;', 'sCdBornN = 0;')],
   ];
   let survived = 0;
   muts.forEach(([n, a, b], i) => { if (run(a, b, `-m${i}`)) { survived++; console.log(`mutation survived: ${n}`); } });

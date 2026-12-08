@@ -11,10 +11,11 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'RecloudTest.cs');
+const testRandom = join(import.meta.dirname, 'RecloudRandomTest.cs');
 const core = join(ROOT, 'mods', 'ts3fixes', 'src', 'RecloudCore.cs');
 
 function build(src: string, exe: string) {
-  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/warnaserror+', `/out:${exe}`, test, src], { stdio: 'inherit' });
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/warnaserror+', `/out:${exe}`, test, testRandom, src], { stdio: 'inherit' });
 }
 
 const exe = join(out, 'recloud-test.exe');
@@ -31,6 +32,46 @@ const MUTATIONS: [string, string, string][] = [
   ['§4.1 r2k ring first read skips the pre-window', 'seq0 > kRingPreWindow ? seq0 - kRingPreWindow : 0; }', 'seq0; }'],
   ['§4.1 r2k game record does not explain a death', 'return ours || (!baseline && (ringLost || !game)); }', 'return ours || (!baseline && ringLost); }'],
   ['§4.1 r2k ours ignored when in the baseline', 'return ours || (!baseline && (ringLost || !game)); }', 'return !baseline && (ours || ringLost || !game); }'],
+  // clouding test audit C part 2 (RecloudRandomTest.cs): ring take, unexplained, pre-window, §152 live-made, §114 r1f deferred page-in
+  ['§4.1 r2k lost ring still trusts the game records', 'return ours || (!baseline && (ringLost || !game)); }', 'return ours || (!baseline && !game); }'],
+  ['§4.1 r2k pre-window shorter', 'public const int kRingPreWindow = 256;', 'public const int kRingPreWindow = 64;'],
+  ['§4.1 r2k pre-window start can go below 0', 'seq0 > kRingPreWindow ? seq0 - kRingPreWindow : 0; }', 'seq0 - kRingPreWindow; }'],
+  ['§4.1 r2k record gone mid-read skipped', 'if (f < 0 || id == 0) return false;', 'if (f < 0 || id == 0) continue;'],
+  ['§4.1 r2k record of a non-outside id taken', 'if (!outside(id) || ours.ContainsKey(id)', 'if (ours.ContainsKey(id)'],
+  ['§4.1 r2k a later record overrides the first', 'if (!outside(id) || ours.ContainsKey(id) || game.ContainsKey(id)) continue;', 'if (!outside(id)) continue;'],
+  ['§4.1 r2k a game record is overridden by a later ours', 'if (!outside(id) || ours.ContainsKey(id) || game.ContainsKey(id)) continue;', 'if (!outside(id) || ours.ContainsKey(id)) continue;'],
+  ['§4.1 r2k an ours flag before the index counts', 'if (f == 1 && seq >= seq0) ours[id] = true;', 'if (f == 1) ours[id] = true;'],
+  ['§4.1 r2k the flag ignored after the index', 'if (f == 1 && seq >= seq0) ours[id] = true;', 'if (seq >= seq0) ours[id] = true;'],
+  ['§4.1 r2k unexplained counts a lost ring', '&& !ours && !ringLost; }', '&& !ours; }'],
+  // (no mutant for a dropped !baseline in RingUnexplained: OutByDrop is false for a baseline object without ours, so the term was redundant and is gone)
+  ['§4.1 r2k unexplained counts ours', '&& !ours && !ringLost; }', '&& !ringLost; }'],
+  ['§4.1 r2k unexplained without the charge', 'return OutByDrop(ours, baseline, ringLost, game) && !ours', 'return !ours'],
+  ['§152 twinkle: owner need not be a pile', 'return ownerIsPile && !pileEmpty && fxLive', 'return !pileEmpty && fxLive'],
+  ['§152 twinkle: empty pile accepted', 'return ownerIsPile && !pileEmpty && fxLive', 'return ownerIsPile && fxLive'],
+  ['§152 twinkle: dead handle accepted', '&& !pileEmpty && fxLive && fxParent == owner', '&& !pileEmpty && fxParent == owner'],
+  ['§152 twinkle: slotted elsewhere accepted', '&& fxLive && fxParent == owner && fxInst == lineInst', '&& fxLive && fxInst == lineInst'],
+  ['§152 twinkle: another effect accepted', '&& fxParent == owner && fxInst == lineInst && copies == 1;', '&& fxParent == owner && copies == 1;'],
+  ['§152 twinkle: instance compared in 32 bits', '&& fxParent == owner && fxInst == lineInst && copies == 1;', '&& fxParent == owner && (uint)fxInst == lineInst && copies == 1;'],
+  ['§152 twinkle: copies not checked', '&& fxInst == lineInst && copies == 1;', '&& fxInst == lineInst;'],
+  ['§152 twinkle: two copies accepted', '&& fxInst == lineInst && copies == 1;', '&& fxInst == lineInst && copies >= 1;'],
+  ['§152 fx line: no dot check', 'line.Length >= 27 && line[18] == \'.\'', 'line.Length >= 27'],
+  ['§152 fx line: short line accepted', 'line.Length >= 27 && line[18] == \'.\'', 'line.Length >= 19 && line[18] == \'.\''],
+  ['§152 jig: a dead jig accepted', 'if (!jigLive || sims == null) return null;', 'if (sims == null) return null;'],
+  ['§152 jig: a dead participant accepted', 'if (s != null && s.Live && s.Participant != null) return "participant "', 'if (s != null && s.Participant != null) return "participant "'],
+  ['§152 jig: a dead Sim\'s interaction accepted', 'if (s != null && s.Live && s.Interaction != null', 'if (s != null && s.Interaction != null'],
+  ['§152 jig: no running interaction accepted', 's.Live && s.Interaction != null && s.Fields != null', 's.Live && s.Fields != null'],
+  ['§152 jig: an interaction not holding it accepted', '&& s.Fields != null && s.Fields.Count > 0) return "interaction "', '&& s.Fields != null) return "interaction "'],
+  ['§152 jig: unknown interaction fields read', '&& s.Fields != null && s.Fields.Count > 0) return "interaction "', '&& s.Fields.Count > 0) return "interaction "'],
+  ['§152 jig: interaction before participant', 'foreach (JigSim s in sims) if (s != null && s.Live && s.Participant != null) return "participant " + s.Participant;', ''],
+  ['§114 r1f since: any lot reads the last flush', 'return id == flushedId ? nowUs - flushedAt : long.MaxValue; }', 'return nowUs - flushedAt; }'],
+  ['§114 r1f a second ask replaces the entry', 'if (mWhy.ContainsKey(id)) return false; mWhy[id] = why;', 'mWhy[id] = why;'],
+  ['§114 r1f next skips the entry after a removed one', 'if (!clouded(k)) { Done(k); i--; continue; }', 'if (!clouded(k)) { Done(k); continue; }'],
+  ['§114 r1f a lot no longer clouded is retried', 'if (!clouded(k)) { Done(k); i--; continue; }', ''],
+  ['§114 r1f retried inside the settle window', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (backedOff(k)) continue;'],
+  ['§114 r1f retried while backed off', 'if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;', 'if (sinceFlushUs(k) < kFlushSettleUs) continue;'],
+  ['§114 r1f the retried entry stays queued', 'id = k; why = mWhy[k]; Done(k);', 'id = k; why = mWhy[k];'],
+  ['§114 r1f done keeps the order entry', 'if (mWhy.Remove(id)) mOrder.Remove(id);', 'mWhy.Remove(id);'],
+  ['§114 r1f clear keeps the order', 'public void Clear() { mWhy.Clear(); mOrder.Clear(); }', 'public void Clear() { mWhy.Clear(); }'],
   ['§4.1 absorb index skips the swapped-in object', 'live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1);', 'live.RemoveAt(i); i--;'],
   ['§4.1 absorb index keeps dead ones', 'taken.Add(o); n++;', 'taken.Add(o); n++; if (n > 0) continue;'],
   ['§4.1 slice line drops max slice', '" max-slice-ms=" + maxSliceMs', '" max-slice=" + maxSliceMs'],
@@ -96,7 +137,7 @@ MUTATIONS.forEach(([name, from, to], i) => {
   writeFileSync(src, text.replace(from, to));
   build(src, mexe);
   let failed = false;
-  try { execFileSync(mexe, [], { stdio: 'pipe' }); } catch { failed = true; }
+  try { execFileSync(mexe, [], { stdio: 'pipe', timeout: 30000 }); } catch { failed = true; }   // a hang (e.g. a Next loop that never ends) is a kill too
   console.log(`mutation ${i + 1} (${name}): ${failed ? 'FAIL as expected' : 'PASSED - the test does not guard this rule'}`);
   if (!failed) bad++;
 });

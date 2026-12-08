@@ -636,8 +636,7 @@ static bool ClLmOk(const ClLm* m, ClU64 id) {
     const DWORD node = m->node;
     return Readable((const void*)(uintptr_t)node, 0x410) && ClIsLotVt(CL_RD(node)) && CL_RD(node + 0x48) == (DWORD)id && CL_RD(node + 0x4C) == (DWORD)(id >> 32);
 }
-static DWORD ClFindLot(ClU64 id) {
-    const DWORD wm = ClWorld();
+static DWORD ClFindLotIn(DWORD wm, ClU64 id) {  // ClFindLot for a given world manager (selftest drives a fake world)
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4)) return 0;
     const DWORD b = CL_RD(wm + 0x9C), e = CL_RD(wm + 0xA0);
     if (!g_clLive || !id) return ClFindIn(b, e, id);
@@ -649,6 +648,7 @@ static DWORD ClFindLot(ClU64 id) {
     const ClLm* m = ClLmGet(id);
     return ClLmOk(m, id) ? m->node : 0;
 }
+static DWORD ClFindLot(ClU64 id) { return ClFindLotIn(ClWorld(), id); }
 static DWORD g_clMemoLot;  // LotCount -> LotObject memo (ClIcLotCount)
 static ClU64 g_clMemoId;
 static int ClLotObjects(DWORD lot) {  // lot object vector +0x14 / +0x18; -1 unreadable

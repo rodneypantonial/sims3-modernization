@@ -74,3 +74,6 @@ native/exitdiag/out/
 # scratch
 /.tmp-*
 .claude/.tmp-*
+
+# tools/selftest/cloudedcache/native-mutate.ts scratch copy of native/ts3native
+native/clmut-work/

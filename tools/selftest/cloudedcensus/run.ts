@@ -312,6 +312,17 @@ const mutants: [string, string, string][] = [
   ['§85 global-manager item counted as in the vector', 'return manager != 0 && manager != global; }', 'return manager != global; }'],
   ['§85 every held item counted as in the vector', 'return manager != 0 && manager != global; }', 'return true; }'],
   ['§58 settle without cap','&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
+  // killed only by RandomEquivalence (seeded reference test). Left out as unable to change an answer: IdentityDiff's `b[j].Id != 0`
+  // and `a[i].Id != 0` id-pairing guards each alone (the other guard still keeps id 0 out of the id match).
+  ['leveldiff tokens not sorted', 'r.Sort(delegate(KeyValuePair<string, int> x, KeyValuePair<string, int> y) { return string.CompareOrdinal(x.Key, y.Key); });', ''],
+  ['rt same skips the first inventory line', 'for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false;', 'for (int i = 1; i < a.Count; i++) if (a[i] != b[i]) return false;'],
+  ['rt same takes a null inventory', 'censusA != censusB || invA == null || invB == null ||', 'censusA != censusB || invA == null ||'],
+  ['identity remade match ignores the place', 'a[i].SameKey(b[j]) && a[i].SamePlace(b[j]) && (pass', 'a[i].SameKey(b[j]) && (pass'],
+  ['identity any source change is native-only', 'if ((x.Src == 1) != (y.Src == 1))', 'if (x.Src != y.Src)'],
+  ['identity level change not moved', 'if (x.SamePlace(y) && x.SamePos(y) && x.Lv == y.Lv) return;', 'if (x.SamePlace(y) && x.SamePos(y)) return;'],
+  ['identity place change not moved', 'if (x.SamePlace(y) && x.SamePos(y) && x.Lv == y.Lv) return;', 'if (x.SamePos(y) && x.Lv == y.Lv) return;'],
+  ['identity slot not in the place', 'ParKI == o.ParKI && Slot == o.Slot && InvK', 'ParKI == o.ParKI && InvK'],
+  ['identity lot not in the place', 'InvKI == o.InvKI && LotCur == o.LotCur; }', 'InvKI == o.InvKI; }'],
 ];
 let killed = 0;
 // docs/370 §58 (from e34add8a0): a first-try -7 that is only a lag settles uncounted before the counted failure; the forced

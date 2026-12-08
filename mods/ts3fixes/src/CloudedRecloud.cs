@@ -1172,7 +1172,7 @@ namespace Ts3Fixes
 
         static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
         static ulong sRcFlushedId; static long sRcFlushedAt;   // the last lot whose drop a reader flushed (any path: page-in, venue run / queue)
-        static long RcSinceFlushUs(ulong id) { return id == sRcFlushedId ? CbNowUs() - sRcFlushedAt : long.MaxValue; }
+        static long RcSinceFlushUs(ulong id) { return RecloudCore.SinceFlushUs(id, sRcFlushedId, sRcFlushedAt, CbNowUs()); }
 
         // docs/384 §4.1 (r2j): the outside objects alive now (token map order); dead ones are already in s.OutsideDead
         static void RcSliceIndex(RcSlice s)
@@ -1224,16 +1224,12 @@ namespace Ts3Fixes
             int head = CloudedIc.DestroyRec(0, 0);
             if (!RecloudCore.RingIntact(s.Seq, head, CloudedIc.DestroyRec(3, 0))) return false;
             int step = head - s.Seq; s.RingN += step; if (step > s.RingMaxStep) s.RingMaxStep = step;   // light cost log: records per step
-            for (; s.Seq < head; s.Seq++)
-            {
-                int f = CloudedIc.DestroyRec(1, s.Seq);
-                ulong id = CloudedIc.DestroyRecId(s.Seq);
-                if (f < 0 || id == 0) return false;
-                if (sRcTokObject == null || !sRcTokObject.ContainsKey(id) || s.Ours.ContainsKey(id) || s.Game.ContainsKey(id)) continue;
-                if (f == 1 && s.Seq >= s.Seq0) s.Ours[id] = true; else s.Game[id] = true;
-            }
-            return true;
+            return RecloudCore.RingTake(ref s.Seq, s.Seq0, head, sRcRecFlag, sRcRecId, sRcOutside, s.Ours, s.Game);
         }
+
+        static readonly Converter<int, int> sRcRecFlag = delegate (int q) { return CloudedIc.DestroyRec(1, q); };
+        static readonly Converter<int, ulong> sRcRecId = delegate (int q) { return CloudedIc.DestroyRecId(q); };
+        static readonly Predicate<ulong> sRcOutside = delegate (ulong id) { return sRcTokObject != null && sRcTokObject.ContainsKey(id); };
 
         // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
         static bool RcSliceTick(RcSlice s, long budgetUs)
@@ -1322,7 +1318,7 @@ namespace Ts3Fixes
                     bool ours = s.Ours != null && s.Ours.ContainsKey(kv.Key), baseline = s.OutsideDead.ContainsKey(kv.Value);
                     if (!RecloudCore.OutByDrop(ours, baseline, s.Seq < 0, s.Game != null && s.Game.ContainsKey(kv.Key))) continue;
                     outNames.Add(g.GetType().Name);
-                    if (!ours && !baseline && s.Seq >= 0) unexplained++;
+                    if (RecloudCore.RingUnexplained(ours, baseline, s.Seq < 0, s.Game != null && s.Game.ContainsKey(kv.Key))) unexplained++;
                 }
             int outByDrop = outNames.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
@@ -1473,6 +1469,7 @@ namespace Ts3Fixes
             if (restated.Count > 0) l += " restated-fx=" + string.Join(",", restated.ToArray());
             if (liveMade.Count > 0) l += " live-made=" + liveMade.Count;
             if (offList > 0) l += " fx-offlist=" + offList;   // §121.3: 0 after RcFxOnList; an off-list effect is never counted present
+            if (liveMade.Count > 0) l += " live-made=" + liveMade.Count;
             if (why != null) l += " problem: " + why;
             if (!equal) l += " missing [" + string.Join(", ", RecloudCore.Missing(was, now).ToArray()) + "] extra [" + string.Join(", ", RecloudCore.Missing(now, was).ToArray()) + "]";
             DiagLine(l);
@@ -1510,10 +1507,9 @@ namespace Ts3Fixes
             string head = "recloud live-made lot=0x" + lotId.ToString("X16") + " line=" + line + " ";
             try
             {
-                if (line.StartsWith("FX") && line.Length >= 27 && line[18] == '.')
+                ulong owner; uint inst;
+                if (RecloudCore.FxLineParts(line, out owner, out inst))
                 {
-                    ulong owner = Convert.ToUInt64(line.Substring(2, 16), 16);
-                    uint inst = Convert.ToUInt32(line.Substring(19, 8), 16);
                     IScriptProxy p = Simulator.GetProxy(new ObjectGuid(owner));
                     Sims3.Gameplay.Objects.Environment.JunkPile jp = p == null ? null : p.Target as Sims3.Gameplay.Objects.Environment.JunkPile;
                     if (jp == null) return null;
@@ -1521,9 +1517,10 @@ namespace Ts3Fixes
                     ScriptCore.VisualEffect ve = sRcJunkFx == null ? null : sRcJunkFx.GetValue(jp) as ScriptCore.VisualEffect;
                     ObjectGuid h = ve == null ? ObjectGuid.InvalidObjectGuid : ve.ObjectId;
                     bool live = h.IsValid && Sims3.SimIFace.Objects.IsValid(h);
-                    bool slotted = live && Slots.GetParentId(h).Value == owner && World.ObjectGetProductKey(h).InstanceId == inst;
+                    ulong parent = live ? Slots.GetParentId(h).Value : 0; ulong fxInst = live ? World.ObjectGetProductKey(h).InstanceId : 0;
+                    bool slotted = live && parent == owner && fxInst == inst;
                     int copies = now.FindAll(delegate (string s) { return s == line; }).Count;
-                    bool ok = !jp.IsEmpty && slotted && copies == 1;
+                    bool ok = RecloudCore.TwinkleMade(true, jp.IsEmpty, live, parent, fxInst, owner, inst, copies);
                     DiagLine(head + (ok ? "maker=JunkPile.mFullVFX" : "unproven") + " owner=" + jp.GetType().Name + " empty=" + (jp.IsEmpty ? 1 : 0)
                         + " field=" + (ve == null ? "null" : "h:" + h.Value.ToString("X16")) + " live=" + (live ? 1 : 0) + " slotted=" + (slotted ? 1 : 0) + " copies=" + copies);
                     return ok ? "JunkPile.mFullVFX" : null;
@@ -1535,24 +1532,32 @@ namespace Ts3Fixes
                 SocialJig jig = jpx == null ? null : jpx.Target as SocialJig;
                 if (jig == null || jig.HasBeenDestroyed) return null;
                 if (sRcJigA == null) { sRcJigA = typeof(SocialJig).GetField("SimA", BindingFlags.Instance | BindingFlags.NonPublic); sRcJigB = typeof(SocialJig).GetField("SimB", BindingFlags.Instance | BindingFlags.NonPublic); }
+                // §152 decision in RecloudCore.JigMaker (offline-tested); the facts are read here, the first holder found ends the scan
+                List<RecloudCore.JigSim> held = new List<RecloudCore.JigSim>();
                 foreach (FieldInfo f in new FieldInfo[] { sRcJigA, sRcJigB })
                 {
                     Sim ps = f == null ? null : f.GetValue(jig) as Sim;
-                    if (ps != null && !ps.HasBeenDestroyed) { DiagLine(head + "maker=participant sim=" + ps.FullName + " field=" + f.Name); return "participant " + f.Name; }
+                    if (ps == null) continue;
+                    RecloudCore.JigSim js = new RecloudCore.JigSim(); js.Live = !ps.HasBeenDestroyed; js.Participant = f.Name; held.Add(js);
+                    string pm = RecloudCore.JigMaker(true, held);
+                    if (pm != null) { DiagLine(head + "maker=participant sim=" + ps.FullName + " field=" + f.Name); return pm; }
                 }
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     InteractionInstance ii = s == null || s.HasBeenDestroyed ? null : s.CurrentInteraction;
                     if (ii == null) continue;
-                    for (Type t = ii.GetType(); t != null && t != typeof(object); t = t.BaseType)
+                    RecloudCore.JigSim js = new RecloudCore.JigSim(); js.Live = true; js.Interaction = ii.GetType().Name; js.Fields = new List<string>();
+                    for (Type t = ii.GetType(); t != null && t != typeof(object) && js.Fields.Count == 0; t = t.BaseType)
                         foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                         {
                             if (f.FieldType.IsValueType) continue;
                             object v; try { v = f.GetValue(ii); } catch (Exception) { continue; }
-                            if (!ReferenceEquals(v, jig)) continue;
-                            DiagLine(head + "maker=interaction sim=" + s.FullName + " interaction=" + ii.GetType().Name + " field=" + f.Name);
-                            return "interaction " + ii.GetType().Name + "." + f.Name;
+                            if (ReferenceEquals(v, jig)) { js.Fields.Add(f.Name); break; }
                         }
+                    if (js.Fields.Count == 0) continue;
+                    held.Add(js);
+                    DiagLine(head + "maker=interaction sim=" + s.FullName + " interaction=" + js.Interaction + " field=" + js.Fields[0]);
+                    return RecloudCore.JigMaker(true, held);
                 }
                 DiagLine(head + "unproven jig=" + jig.GetType().Name + " no live Sim holds it");
                 return null;

@@ -6371,7 +6371,7 @@ records, 28 match a paging kind; open: bp-native-extra (BP 78 lots), FirewalkPit
 RabbitHoleDoorJig (Rivervue 8). The job logs in `probe-out/queue` hold no objdiff rows yet (the identity build has not run), so every
 new diff run adds records through `learn`.
 Self-check: `node tools/clouded-static-coverage.ts --self-check` (regex cases for the fx field / guard rules, the objdiff and
-fx-restore lines, classification order, stream walk, set cover). Ledger docs/51 §723.
+fx-restore lines, classification order, stream walk, set cover). Ledger docs/51 §724.
 
 ## 151. Static gap pass over §150's NOT COVERED kinds; live sample queue (2026-12-08, offline, no game run)
 

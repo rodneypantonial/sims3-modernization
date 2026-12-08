@@ -8781,7 +8781,7 @@ Carried from the unmerged `bugfix/clouded-saveload-1204` (its V-660-6/7, I-660-9
 | I-710-4 | 370 §136.2 | Snaps on the Sim's own lot and object-slot placements cannot land on a Clouded lot (the target object exists, so the lot is loaded) | clouded lots are terrain only (§0) | backstop [6070] = 0 in the queue | 0 | > 0 | inferred |
 | I-710-5 | 370 §136.1 | `SpiLoading` covers the whole Loading window (started to Loaded) | `sSpiLoading` + `sSpiFlight` [read] | job 1 `loading` | held from=loading to=loaded | placed before Loaded | inferred |
 
-## 723. Static diff coverage (2026-12-08, docs/370 §150)
+## 724. Static diff coverage (2026-12-08, docs/370 §150)
 
 - [verified, decompiled + tool] LoveTesterMachine (`mIdleFX`), AppleBobbingContestTank (`mWaterVFX`) and FirewalkPit (`mIdleFX`) make a persisted effect from OnStartup only while the field is null and no startup path nulls it first; Fountain (`RefreshSoundAndEffects` stops then starts) and the stereos do not. Matches §121.
 - [verified, file scan] LoveTesterMachine and AppleBobbingContestTank are in no EA world file (only the Rivervue save): the Central Park loss of §121 comes from run-time festival objects.
@@ -8805,3 +8805,24 @@ Carried from the unmerged `bugfix/clouded-saveload-1204` (its V-660-6/7, I-660-9
 | I-721-5 | 391 §3 row 15 | Our `Patch(typeof(Sim), ..)` hooks bind to simler90's replacing Sims3GameplaySystems, so the guards cover its EA-copy paths | hooks resolve types by the loaded assembly | a log line from H8 / G-MI in a simler90 run | line present | absent | inferred |
 | I-721-6 | 391 §3 row 17 | Garbage Service's route lists NPC homes (residential lots with an outdoor trash can), so its `TeleportCarToLot` stops can land on a clouded NPC home | mod `RunRoute` walks `Route` lot ids and calls `BinService.FindBin(lot)`; route builder not read | read the route builder in the decompiled scratch copy | NPC homes in the route | active household only | inferred |
 | I-721-7 | 391 §3 row 18 | `UdDescHook.OffHook` pages in the lot passed to `InstantiateOffScreen(Lot, ..)` although EA places the Sim off screen near it, so Abductor's alien build pages in the farthest lot for nothing | `BeforeEnter` runs for every lot given to the hook (`UnloadDesim.cs:290-296`) | read EA `InstantiateOffScreen`'s placement; count `clouded-desim: pagein-for ... why=offscreen` in a run | the Sim lands off the lot (page-in wasted) | the Sim lands on the lot (page-in needed) | inferred |
+
+
+
+## 722. Clouded lot memo: inputs outside the walk-equivalence contract (2026-12-08, test audit part C, branch test/clouding-census-cache-1208)
+
+Found by the random-equivalence test `TestClCacheRandom` (native/ts3native/clouded-test.h, 300 strict rounds + 100 per gap
+mode, fake world tree): with unique lot ids and attached layers the memo (`ClFindLotIn`) answered as the walk (`ClFindIn`) in
+every check (0 mismatches). Two inputs break the equality; both are counted and printed, not asserted.
+
+| I-722-1 | 389 §4 N1 (c) | Lot ids are unique in the world tree for the whole session, so the memo's "first node in walk order" at fill time stays the walk's answer (a duplicate id added later earlier in walk order, e.g. into a layer vector, leaves the top vector unchanged and the memo keeps the old node) | random test: 17 mismatches in 100 rounds once a duplicate id is allowed [verified, fake tree]; uniqueness in the game [inferred] | live: log a duplicate lot id at `ClLmFill` (two nodes, same id) over a BP / IP session with Edit Town | 0 duplicates logged | a duplicate logged | open |
+| I-722-2 | 389 §4 N1 (c), I-718-1 | A layer node holding lots is never erased from its parent mid-session (a nested layer's erase leaves the lots' own vector, slot and node intact, so `ClLmOk` still passes and the memo answers a lot the walk no longer finds; an erase from the top vector changes [b, e) and refills) | random test: 12 mismatches in 100 rounds with nested-layer erase [verified, fake tree]; whether `parent->vt+0x54` ever erases a layer [inferred, not read] | static: read the `vt+0x54` remove path and its callers for a layer node (CL_LAYER_VT 0x010641B0) | only lots erased | a layer erased | open |
+
+## 723. Deferred page-in after a flush: the settle window follows only the last flushed lot (2026-12-08, test audit part C2, branch test/clouding-census-cache-2-1208)
+Found by the random model in `tools/selftest/recloud/RecloudRandomTest.cs` (`AfterFlushRandom`, 300 runs x 400 frames, 5 lots, truth
+keeps every lot's own flush time). The r1f rule (bugfix/bp-recloud-start-1208 81ec3d883: a page-in refused only by the 1 s settle
+window is deferred and retried) holds: 0 deferred asks dropped. But `RcSinceFlushUs` (now `RecloudCore.SinceFlushUs`) keeps only
+the last flushed lot, so a deferred (or newly asked) lot A pages in inside its own window once another lot B is flushed after it
+(since = never flushed): 565 early page-ins in the model (first: lot 3 paged in 542 ms after its own flush, lot 1 flushed later).
+Counted and printed as KNOWN GAP, not asserted.
+
+| I-723-1 | 370 §114, r1f | Two re-cloud drops are never flushed less than 1 s apart while the first lot still waits to page in, so the single-lot settle window (`SinceFlushUs`) never lets a lot page in inside its own window (rc -21, 0 objects, spawngate-repro-sv-1207) | model: 565 early page-ins when drops start and flush every few frames [verified, model]; how often two flushes come within 1 s in play [inferred: rare, one drop at a time, each op needs a page-in, save or interaction on the half-dropped lot] | live: log `pagein-after-flush` and every flush with its lot over a clouded sweep (recloud-out on several lots back to back with page-in asks) and count page-ins whose own lot was flushed < 1 s before | 0 such page-ins | one logged (fix: keep the flush time per lot) | open |
