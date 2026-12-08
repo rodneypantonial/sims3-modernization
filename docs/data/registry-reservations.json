@@ -12050,6 +12050,26 @@
       "what": "bp tree drop native ids roundtrip-native diag (docs/370 s110)",
       "at": "2026-12-06T23:43:11.221Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\bp-tree-native-ids-1207"
+    },
+    {
+      "id": "doc-394",
+      "kind": "doc",
+      "from": 394,
+      "to": 394,
+      "by": "houseboat-sail-1208",
+      "what": "houseboat sailing cloud + moving imposter design",
+      "at": "2026-12-08T11:02:44.503Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-725",
+      "kind": "ledger",
+      "from": 725,
+      "to": 725,
+      "by": "houseboat-sail-1208",
+      "what": "houseboat sailing cloud design",
+      "at": "2026-12-08T11:03:06.365Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

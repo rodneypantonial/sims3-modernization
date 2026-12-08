@@ -1,10 +1,10 @@
-# 393. Clouded NPC houseboats while they sail: moving imposter, port reservation, saves (2026-12-08, design only)
+# 394. Clouded NPC houseboats while they sail: moving imposter, port reservation, saves (2026-12-08, design only)
 
 Design only (Rodney 2026-12-08: "We design it now but don't implement it"). Nothing was built or run for this doc. The evidence is static:
 the decompiled Steam 1.67 script DLLs (`game-copy/decompiled`, local only) and capstone reads of `game-copy/Bin/TS3W.exe`. EA 1.69
 was not checked. It builds on docs/370 §44 (houseboat units), §30 (hull pins), §42 (UnloadDesim), docs/248 §10 (unseen boat
 shortcut, houseboat starts), docs/853 (gangway rescue), docs/382 (clouded lot imposters, veto `0xAE6080`), docs/100 §1 item 7 and §8
-(houseboat lots in routing space), docs/345 / docs/355 / docs/900 (far-Sim). Ledger: docs/51 §724.
+(houseboat lots in routing space), docs/345 / docs/355 / docs/900 (far-Sim). Ledger: docs/51 §725.
 
 Scope after Rodney's re-scope: the **moving visual is the core** of the feature. We compare two options: (A) move the existing
 lot imposter, and (B) a stand-in object that EA routes. Port reservation, ETA, saves, gates and the far-Sim interface support them.
@@ -70,7 +70,7 @@ flag `+0x444`, display offsets `+0x470..+0x4AC`), `Lot_GetHouseboatDisplayTransf
   (`0xAE3D07`, `0xAE3D28`). It then creates two child holders (`+0x2A0`, `+0x2A4`) and attaches the renderer's node `+0x264` under the
   boat object (`0xAE3F25`-`0xAE3FBE`). The per-frame lot update calls it again (`0xAEA20F`), so the lot follows the hull's transform
   every frame.
-- **[inferred, I-724-1]** The stored lot imposter (shown by `0xAD9F80` and keyed by lot id, docs/382 §1) hangs under the same
+- **[inferred, I-725-1]** The stored lot imposter (shown by `0xAD9F80` and keyed by lot id, docs/382 §1) hangs under the same
   renderer node `+0x264`, so a vetoed (imposter-only) houseboat lot draws its imposter at the hull's position while the hull sails.
   Not traced: the imposter's scene parent inside `0xAD9F80`.
 - No other mod hooks `0xAE3CD0`, `0xAE54B0`, `0xAEA20F`, `0xAB33F0` or `0xAB9C40` (grep of docs/68 and `docs/data/apex-sites.csv`).
@@ -106,7 +106,7 @@ flag `+0x444`, display offsets `+0x470..+0x4AC`), `Lot_GetHouseboatDisplayTransf
   reservations: `EnableDockingFootprint` only pushes Sims while a hull moves in or out (`Gangway.cs:213-231`).
 - A port with no live `Gangway` object (a clouded dock) reads as **not unoccupied**, so nobody lists it (docs/370 §44.1).
 
-### 3.2 Vanilla: two boats, one port [verified code path, frequency inferred, I-724-2]
+### 3.2 Vanilla: two boats, one port [verified code path, frequency inferred, I-725-2]
 `MoveToPort.Definition.Test` checks `IsUnoccupiedPortLot` (`Helm.cs:493`), but `Run` writes the reservation only after
 `LeavePort` (`Helm.cs:545-547`). `LeavePort` waits and routes, so it yields for seconds to minutes. A second NPC boat whose
 interaction is tested in that window passes the same test, and the last `SetPortGangway` wins (`Gangway.SetHouseboat` has no
@@ -135,7 +135,7 @@ guard. This is an EA bug window, not a design input.
 - **Far-only moves (fully clouded units, no hull):** ETA = straight-line distance x detour factor / speed. The route length could
   come from `Route.GetRouteLength()` (`Route.cs:1383`) only after a `Plan`, which costs a water A\* (docs/100), so do not plan.
   The speed of `HouseboatObjectWalk` (and `...Run` with the engine upgrade) is not in script: it comes from the walk-style
-  animation in native data [inferred, I-724-6]. One measurement on Isla Paradiso (hull m/s, slow and fast) fixes it. Until then use
+  animation in native data [inferred, I-725-6]. One measurement on Isla Paradiso (hull m/s, slow and fast) fixes it. Until then use
   a far-Sim-plausible window: travel 1-120 sim-min is accepted (teleport-gate decision 12-08, docs/345 `FarTransit`).
 - **How close a static estimate can get [inferred]:** IP docks lie on the open coast and the boat-class grids for houseboats
   (docs/100 §1 item 4) mostly route around headlands. A detour factor of 1.1-1.5 over straight-line is expected. Leave-port and
@@ -145,7 +145,7 @@ guard. This is an EA bug window, not a design input.
 
 | Trigger | B0 handling | Evidence |
 |---|---|---|
-| Camera approaches the hull (the imposter is on screen and the lot scores active) | page the houseboat lot in at its fixed slot; the veto lifts (docs/382 §8 `ClPageInBody`); the hull keeps sailing; residents stay away (de-simmed) and come home by EA's own go-home paths, or the far-Sim go-live puts them on board (§8) | lot never moves in routing space [verified docs/100 §1 item 7]; whether camera scoring of a houseboat lot uses the display position or the off-map slot is not traced [inferred, I-724-5] |
+| Camera approaches the hull (the imposter is on screen and the lot scores active) | page the houseboat lot in at its fixed slot; the veto lifts (docs/382 §8 `ClPageInBody`); the hull keeps sailing; residents stay away (de-simmed) and come home by EA's own go-home paths, or the far-Sim go-live puts them on board (§8) | lot never moves in routing space [verified docs/100 §1 item 7]; whether camera scoring of a houseboat lot uses the display position or the off-map slot is not traced [inferred, I-725-5] |
 | A household Sim routes to the boat (visit, ask to change port, swim to it) | `UnloadDesim.BeforeEnter` / the D4 instantiate hook page the lot in before EA's body (docs/370 §42, D3/D4); the hull is real, so EA's routing onto the hull is unchanged | docs/370 §42.1 |
 | A household Sim is on the source or destination dock when docking | EA's `EnableDockingFootprint` pushes Sims (vanilla); this is gated anyway (§7) | `Gangway.cs:213-231` |
 
@@ -161,7 +161,7 @@ guard. This is an EA bug window, not a design input.
 | State at the save | Action before EA writes | Result |
 |---|---|---|
 | B0 trip, unseen at both ends (hull and destination) | snap: `SetPosition` / forward to the destination gangway's docking slot, `SetDocked`; then `DoReset`-equivalent autopilot clear (`OnAutopilotReset`) so `mAutopilotRoutes` is null | EA state equals a finished vanilla trip; the houseboat lot stays clouded under the §44 / §55 save path (paged lots are save data, docs/370 §4) |
-| B0 trip, either end seen | page the lot in (synchronous, before EA serializes); turn the autopilot trip into EA's drive state or let it finish; never save with `mAutopilotRoutes` non-null [inferred EA bug: the list persists, the drain function does not, so after a load `EnqueueAutopilotRoute` never restarts it, I-724-3] | the save holds a normal EA object state; a short hitch on that save is accepted |
+| B0 trip, either end seen | page the lot in (synchronous, before EA serializes); turn the autopilot trip into EA's drive state or let it finish; never save with `mAutopilotRoutes` non-null [inferred EA bug: the list persists, the drain function does not, so after a load `EnqueueAutopilotRoute` never restarts it, I-725-3] | the save holds a normal EA object state; a short hitch on that save is accepted |
 | Fully clouded unit with a pending memory-only move | unseen both ends: page the unit in (hidden), apply the move (as in the snap row); otherwise **drop** the move | dropped = the boat never moved: a valid EA state |
 | Port reservation table | memory only; rebuilt from live gangways at load | nothing saved |
 
@@ -212,7 +212,7 @@ A trip starts in our mode only if **all** of these hold. Otherwise EA runs its v
 | Two boats, one gangway (§3.2) | re-test before `SetPortGangway`; never write over a non-null `mHouseboatId` | `hbsail: port-taken port=.. by=..` |
 | A household Sim comes into scope mid-trip | page in now (hull keeps sailing) | `hbsail: pagein hull=.. why=household-target` |
 | A save during a trip | §6 rows | `hbsail: save snap|pagein|drop hull=..` |
-| Off-map lot never scored active, so the camera close-up still shows the imposter | page in on hull distance, not lot score (I-724-5) | `hbsail: pagein hull=.. why=camera dist=..` |
+| Off-map lot never scored active, so the camera close-up still shows the imposter | page in on hull distance, not lot score (I-725-5) | `hbsail: pagein hull=.. why=camera dist=..` |
 | A stale reservation after a world quit | the table is cleared at world load and quit | - |
 | The household touched | the gate | `hbsail: household-touched` (must never print) |
 
@@ -253,11 +253,11 @@ Prerequisites that must be green first: docs/370 §42 (`clouded-desim-gapf2-1205
 
 - **Effort:** about 8-11 agent builds (T1-T5, T7) plus one RE pass, and 6 game runs, plus T6 blocked on another lane. That is more
   than "a few".
-- **Renderer:** none for B0 if I-724-1 holds; A2 would be new renderer work.
+- **Renderer:** none for B0 if I-725-1 holds; A2 would be new renderer work.
 - **New EA-state risk:** yes. A live hull over a paged-out lot (EA deletes the lot if the hull is disposed); a hull docked at a port
   whose world-file layer does not hold it (T3: §44 units pair hull and dock from world-builder data); our driverless autopilot state
   must never reach a save.
-- **Still inferred:** the imposter riding the hull (I-724-1), the camera scoring of an off-map houseboat lot (I-724-5), the speed
-  (I-724-6), the autopilot-after-load stall (I-724-3). It also stands on docs/370 §42 / §44 / §55 being green in game, and none has run.
+- **Still inferred:** the imposter riding the hull (I-725-1), the camera scoring of an off-map houseboat lot (I-725-5), the speed
+  (I-725-6), the autopilot-after-load stall (I-725-3). It also stands on docs/370 §42 / §44 / §55 being green in game, and none has run.
 - A run of the §44 queue and the T0 RE pass are what could move this to EASY for a smaller slice: "sail with the lot paged out and
   page it back in at arrival" (no destination clouding, no T3/T6). That slice would be about 4 builds and 3 runs.
