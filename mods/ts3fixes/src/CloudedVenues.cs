@@ -118,7 +118,6 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.UI.RealEstateModel), "GetPropertiesForSale", typeof(VnRealEstate), "ForSaleHook", "ForSaleOrig");
             sVnGigLot = typeof(Gig).GetProperty("Lot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             Patch(typeof(Gig), "PrepareVenueForShow", typeof(VnGig), "ShowHook", "ShowOrig");
-            if (Instantiator.kCloudedVenueRouteHook) ApplyVenueRouteHook();   // docs/370 §131 H3, default off: no hook at all
         }
 
         // docs/370 §131 H3 (kCloudedVenueRouteHook, default off; RUN FIRST gate: build kept off until the lever1 run counts an H8
@@ -129,11 +128,15 @@ namespace Ts3Fixes
         // selected / unknown Sims: a page-in only brings the vanilla objects back; nothing changes a Sim. Counters [6032] page-ins
         // asked by a plan, [6033] plans inside the reachability scan (no page-in).
         static bool tVnScan;   // plain static: [ThreadStatic] crashes EA's Mono (docs/191); planning runs on the sim thread
-        static void ApplyVenueRouteHook()
+        // Fixes.ApplyTuned, default off: no hook at all. Until 2026-12-08 this sat in ApplyCloudedVenues (Apply), where the
+        // tuning read its C# default false, so it never went in (tools/apply-tuning-gate.ts).
+        static void ApplyCloudedVenueRouteTuned()
         {
-            Patch(typeof(Lot), "PlanToLot", new Type[] { typeof(Route) }, typeof(VnLotRoute), "PlanHook", "PlanOrig");
-            Patch(typeof(Lot), "PlanToLotEx", new Type[] { typeof(Route) }, typeof(VnLotRoute), "PlanExHook", "PlanExOrig");
-            Patch(typeof(LotManager), "GetFarthestLot", new Type[] { typeof(Lot), typeof(Sim), typeof(bool) }, typeof(VnScan), "FarHook", "FarOrig");
+            if (!Instantiator.kCloudedVenueRouteHook) return;
+            bool ok = Patch(typeof(Lot), "PlanToLot", new Type[] { typeof(Route) }, typeof(VnLotRoute), "PlanHook", "PlanOrig");
+            ok &= Patch(typeof(Lot), "PlanToLotEx", new Type[] { typeof(Route) }, typeof(VnLotRoute), "PlanExHook", "PlanExOrig");
+            ok &= Patch(typeof(LotManager), "GetFarthestLot", new Type[] { typeof(Lot), typeof(Sim), typeof(bool) }, typeof(VnScan), "FarHook", "FarOrig");
+            TunedLog("kCloudedVenueRouteHook", ok, "Lot.PlanToLot / PlanToLotEx / LotManager.GetFarthestLot");
         }
         static void VnRoute(Lot lot)
         {

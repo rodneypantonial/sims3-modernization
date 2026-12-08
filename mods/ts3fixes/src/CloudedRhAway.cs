@@ -111,10 +111,15 @@ namespace Ts3Fixes
             catch (Exception x) { return "cloudedborn: prosports join ok=False why=" + x.GetType().Name; }
         }
 
-        static void ApplyCloudedRhAway()
+        // Fixes.ApplyTuned. Until 2026-12-08 called from ApplyCloudedRabbitHoleLive (Apply), where kCloudedRhAway read its C#
+        // default false: no site and no hook ever went in (tools/apply-tuning-gate.ts). Its sites share no key with
+        // ApplyCloudedRhQuery's, so registering them after those changes no class.
+        static void ApplyCloudedRhAwayTuned()
         {
+            if (!Instantiator.kCloudedRhAway) return;
             foreach (string s in RhAwaySites) CloudedRhQueryCore.Site(s, CloudedRhQueryCore.kAway);
-            Patch(typeof(Career), "FindClosestCareerLocation", new Type[] { typeof(SimDescription), typeof(OccupationNames) }, typeof(RhAwayHooks), "FindHook", "FindOrig");
+            bool ok = Patch(typeof(Career), "FindClosestCareerLocation", new Type[] { typeof(SimDescription), typeof(OccupationNames) }, typeof(RhAwayHooks), "FindHook", "FindOrig");
+            TunedLog("kCloudedRhAway", ok, RhAwaySites.Length + " query sites + Career.FindClosestCareerLocation");
         }
     }
 }

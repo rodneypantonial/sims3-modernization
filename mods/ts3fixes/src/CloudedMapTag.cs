@@ -62,42 +62,51 @@ namespace Ts3Fixes
 
         static void MtReset() { sMt.Clear(); sMtSites.Clear(); sMtReset = null; sMtPend = null; sMtReplace = null; sMtWin = 0; sMtServed = sMtPageIns = sMtAdded = sMtReattached = sMtDangling = sMtReleased = sMtRetries = sMtFailed = sMtWorker = sMtSaveOut = 0; sMtPinned.Clear(); sMtShellRecs = null; sMtShellPend = null; sMtShellLots = null; sMtAfterShell = false; sMtRecloud.Clear(); sMtChBase = null; }
 
-        static void ApplyCloudedMapTags()
+        // Fixes.ApplyTuned. Until 2026-12-08 called from ApplyCloudedRabbitHoleLive (Apply), where kCloudedMapTags read its
+        // C# default false: never installed (tools/apply-tuning-gate.ts).
+        static void ApplyCloudedMapTagsTuned()
+        {
+            if (Instantiator.kCloudedMapTags) TunedLog("kCloudedMapTags", ApplyCloudedMapTags(), "save hook + map tag getters");
+        }
+
+        static bool ApplyCloudedMapTags()
         {
             sMtTargetField = typeof(MapTag).GetField("mTargetObject", BindingFlags.Instance | BindingFlags.NonPublic);
             sMtDisposed = typeof(GameObject).GetEvent("ObjectDisposed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             sMtOnDestroy = typeof(MapTag).GetMethod("OnObjectDestroy", BindingFlags.Instance | BindingFlags.NonPublic);
             sMtOnOwner = typeof(MapTag).GetMethod("OnOwnerDestroy", BindingFlags.Instance | BindingFlags.NonPublic);
             sMtGui = typeof(UIManager).GetField("gUIMgr", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-            if (sMtTargetField == null || sMtDisposed == null || sMtOnDestroy == null || sMtOnOwner == null) { ShortcutLog("maptag: MapTag.mTargetObject / ObjectDisposed / OnOwnerDestroy not found, not installed"); return; }
+            if (sMtTargetField == null || sMtDisposed == null || sMtOnDestroy == null || sMtOnOwner == null) { ShortcutLog("maptag: MapTag.mTargetObject / ObjectDisposed / OnOwnerDestroy not found, not installed"); return false; }
             // the save first: without it a clouded tag could reach the save through its owner's ObjectDisposed list (fail closed)
-            if (!Patch(typeof(OptionsModel), "SaveGameSynchronous", new Type[] { typeof(bool), typeof(bool) }, typeof(MtSaveHook), "SaveHook", "SaveOrig")) { ShortcutLog("maptag: save hook not installed, not installed"); return; }
-            Patch(typeof(MapTagManager), "Reset", typeof(MtHooks), "ResetHook", "ResetOrig");
-            Patch(typeof(MapTagManager), "AddTag", new Type[] { typeof(ISupportMapTags) }, typeof(MtHooks), "AddSupHook", "AddSupOrig");
-            Patch(typeof(MapTag), "get_Target", typeof(MtHooks), "TargetHook", "TargetOrig");
-            Patch(typeof(MapTag), "get_ObjectGuid", typeof(MtHooks), "GuidHook", "GuidOrig");
-            Patch(typeof(MapTag), "get_LotId", typeof(MtHooks), "LotIdHook", "LotIdOrig");
-            Patch(typeof(MapTag), "get_UsesCustomPosition", typeof(MtHooks), "CustomHook", "CustomOrig");
-            Patch(typeof(MapTag), "get_Position", typeof(MtHooks), "PosHook", "PosOrig");
-            Patch(typeof(RabbitHoleMapTag), "get_FilterType", typeof(MtHooks), "FilterHook", "FilterOrig");
-            Patch(typeof(RabbitHoleMapTag), "get_AlwaysShow", typeof(MtHooks), "AlwaysHook", "AlwaysOrig");
-            Patch(typeof(RabbitHoleMapTag), "get_ShouldShowActiveSimPlumbob", typeof(MtHooks), "PlumbHook", "PlumbOrig");
-            Patch(typeof(RabbitHoleMapTag), "get_ContainsNonActiveHouseholdSims", typeof(MtHooks), "OthersHook", "OthersOrig");
-            Patch(typeof(RabbitHoleMapTag), "get_SimsInside", typeof(MtHooks), "InsideHook", "InsideOrig");
-            Patch(typeof(RabbitHoleMapTag), "get_LotAddress", typeof(MtHooks), "AddrHook", "AddrOrig");
-            Patch(typeof(MapTagsModel), "GetRabbitHoleIconKey", typeof(MtHooks), "IconHook", "IconOrig");
-            Patch(typeof(MapTagsModel), "GetAdditionalRabbitHoleIconKeys", typeof(MtHooks), "IconsHook", "IconsOrig");
-            Patch(typeof(MapTagWin), "Update", typeof(MtHooks), "WinHook", "WinOrig");
+            if (!Patch(typeof(OptionsModel), "SaveGameSynchronous", new Type[] { typeof(bool), typeof(bool) }, typeof(MtSaveHook), "SaveHook", "SaveOrig")) { ShortcutLog("maptag: save hook not installed, not installed"); return false; }
+            bool ok = true;
+            ok &= Patch(typeof(MapTagManager), "Reset", null, typeof(MtHooks), "ResetHook", "ResetOrig");
+            ok &= Patch(typeof(MapTagManager), "AddTag", new Type[] { typeof(ISupportMapTags) }, typeof(MtHooks), "AddSupHook", "AddSupOrig");
+            ok &= Patch(typeof(MapTag), "get_Target", null, typeof(MtHooks), "TargetHook", "TargetOrig");
+            ok &= Patch(typeof(MapTag), "get_ObjectGuid", null, typeof(MtHooks), "GuidHook", "GuidOrig");
+            ok &= Patch(typeof(MapTag), "get_LotId", null, typeof(MtHooks), "LotIdHook", "LotIdOrig");
+            ok &= Patch(typeof(MapTag), "get_UsesCustomPosition", null, typeof(MtHooks), "CustomHook", "CustomOrig");
+            ok &= Patch(typeof(MapTag), "get_Position", null, typeof(MtHooks), "PosHook", "PosOrig");
+            ok &= Patch(typeof(RabbitHoleMapTag), "get_FilterType", null, typeof(MtHooks), "FilterHook", "FilterOrig");
+            ok &= Patch(typeof(RabbitHoleMapTag), "get_AlwaysShow", null, typeof(MtHooks), "AlwaysHook", "AlwaysOrig");
+            ok &= Patch(typeof(RabbitHoleMapTag), "get_ShouldShowActiveSimPlumbob", null, typeof(MtHooks), "PlumbHook", "PlumbOrig");
+            ok &= Patch(typeof(RabbitHoleMapTag), "get_ContainsNonActiveHouseholdSims", null, typeof(MtHooks), "OthersHook", "OthersOrig");
+            ok &= Patch(typeof(RabbitHoleMapTag), "get_SimsInside", null, typeof(MtHooks), "InsideHook", "InsideOrig");
+            ok &= Patch(typeof(RabbitHoleMapTag), "get_LotAddress", null, typeof(MtHooks), "AddrHook", "AddrOrig");
+            ok &= Patch(typeof(MapTagsModel), "GetRabbitHoleIconKey", null, typeof(MtHooks), "IconHook", "IconOrig");
+            ok &= Patch(typeof(MapTagsModel), "GetAdditionalRabbitHoleIconKeys", null, typeof(MtHooks), "IconsHook", "IconsOrig");
+            ok &= Patch(typeof(MapTagWin), "Update", null, typeof(MtHooks), "WinHook", "WinOrig");
             // sec. 62.7 shells: every ShellMapTag getter that reads Target, served from the Lot (it stays when its contents are out)
-            Patch(typeof(ShellMapTag), "get_LotId", typeof(MtShellHooks), "LotIdHook", "LotIdOrig");
-            Patch(typeof(ShellMapTag), "get_FilterType", typeof(MtShellHooks), "FilterHook", "FilterOrig");
-            Patch(typeof(ShellMapTag), "get_LotName", typeof(MtShellHooks), "NameHook", "NameOrig");
-            Patch(typeof(ShellMapTag), "get_LotAddress", typeof(MtShellHooks), "AddrHook", "AddrOrig");
-            Patch(typeof(ShellMapTag), "get_Hours", typeof(MtShellHooks), "HoursHook", "HoursOrig");
-            Patch(typeof(ShellMapTag), "get_ShowHotSpotGlow", typeof(MtShellHooks), "GlowHook", "GlowOrig");
-            Patch(typeof(ShellMapTag), "get_ShouldShowActiveSimPlumbob", typeof(MtShellHooks), "PlumbHook", "PlumbOrig");
-            Patch(typeof(ShellMapTag), "get_ContainsNonActiveHouseholdSims", typeof(MtShellHooks), "OthersHook", "OthersOrig");
-            Patch(typeof(ShellMapTag), "get_SimsInside", typeof(MtShellHooks), "InsideHook", "InsideOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_LotId", null, typeof(MtShellHooks), "LotIdHook", "LotIdOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_FilterType", null, typeof(MtShellHooks), "FilterHook", "FilterOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_LotName", null, typeof(MtShellHooks), "NameHook", "NameOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_LotAddress", null, typeof(MtShellHooks), "AddrHook", "AddrOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_Hours", null, typeof(MtShellHooks), "HoursHook", "HoursOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_ShowHotSpotGlow", null, typeof(MtShellHooks), "GlowHook", "GlowOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_ShouldShowActiveSimPlumbob", null, typeof(MtShellHooks), "PlumbHook", "PlumbOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_ContainsNonActiveHouseholdSims", null, typeof(MtShellHooks), "OthersHook", "OthersOrig");
+            ok &= Patch(typeof(ShellMapTag), "get_SimsInside", null, typeof(MtShellHooks), "InsideHook", "InsideOrig");
+            return ok;
         }
 
         static MtRec MtOf(MapTag t)

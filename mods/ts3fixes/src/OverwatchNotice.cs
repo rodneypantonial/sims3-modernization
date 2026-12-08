@@ -67,6 +67,7 @@ namespace Ts3Fixes
             sOwNoticeReady = Instantiator.kHitchCauseHooks
                 ? Patch(reset, "OnPerform", Type.EmptyTypes, typeof(HcOnPerformHook), "PerformHook", "PerformOrig")
                 : Patch(reset, "OnPerform", Type.EmptyTypes, typeof(OwResetHook), "PerformHook", "PerformOrig");
+            if (Instantiator.kHitchCauseHooks) TunedLog("kHitchCauseHooks", sOwNoticeReady, "Overwatch ResetTask.OnPerform timing");
             if (sOwNoticeReady) World.OnWorldQuitEventHandler += delegate { sOwNotice.Clear(); }; // flushed unshown
         }
 

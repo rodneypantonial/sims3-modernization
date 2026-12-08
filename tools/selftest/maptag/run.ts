@@ -25,7 +25,7 @@ const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const tuning = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 must(/kCloudedMapTags = false;/.test(inst), 'switch defaults off');
 must(/<kCloudedMapTags value="False" \/>/.test(tuning), 'tuning XML default off');
-must(/if \(Instantiator\.kCloudedMapTags\) ApplyCloudedMapTags\(\);/.test(live), 'hooks only with the switch on');
+must(/static void ApplyCloudedMapTagsTuned\(\)\s*\{\s*if \(Instantiator\.kCloudedMapTags\) TunedLog\("kCloudedMapTags", ApplyCloudedMapTags\(\)/.test(m) && /\n\s*ApplyCloudedMapTagsTuned\(\);/.test(readFileSync(join(SRC, 'Fixes.cs'), 'utf8')) && !/ApplyCloudedMapTags\(\)/.test(live), 'hooks only with the switch on, installed in Fixes.ApplyTuned (tuning set)');
 must(/static bool MtOn\(\) \{ return RhqOn\(\) && Instantiator\.kCloudedMapTags; \}/.test(m), 'needs the deferred query (records) and rh-live');
 // mods see EA types only: the clouded tag is EA's RabbitHoleMapTag built by EA's constructor and added through EA's AddTag
 must(/new RabbitHoleMapTag\(null, m\.Actor\)/.test(m) && /if \(m\.AddTag\(t\) != t\) sMt\.Remove\(t\);/.test(m), 'EA class, EA AddTag dedupe (no duplicate tag)');

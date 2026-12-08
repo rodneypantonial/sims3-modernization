@@ -2516,6 +2516,20 @@ assert.throws(() => parseQueue([{ id: 'r', asi: 'x', save: 'menu', run: { repro:
   assert.deepEqual(tunedFails(['tuned: kVenueMemo on: venue score hook patched', 'tuned: kAutLive on: go-live B14 hook MISSING', 'GoHome.Run: ok']),
     ['ts3fixes tuning-gated patch missing: kAutLive on: go-live B14 hook MISSING (docs/124 §17.8)']);
   assert.deepEqual(tunedFails(undefined), []);
+  // the 2026-12-08 apply-tuning-gate moves (tools/apply-tuning-gate.ts): their line shapes, patched and MISSING
+  assert.deepEqual(tunedFails([
+    'tuned: kCloudedMapTags on: save hook + map tag getters patched',
+    'tuned: kCloudedRhAway on: 4 query sites + Career.FindClosestCareerLocation MISSING',
+    'tuned: kCloudedStableIds on: SimDescription.Find / urnstone lookups / Genealogy.PurgeDistantGenealogyRelations patched',
+    'tuned: kCloudedVenueRouteHook on: Lot.PlanToLot / PlanToLotEx / LotManager.GetFarthestLot MISSING',
+    'tuned: kCloudedRhqLength on: 3 Length-only query sites patched',
+    'tuned: kHitchCauseHooks on: Overwatch ResetTask.OnPerform timing MISSING',
+    'tuned: kSwapInvokeDiag on: MonoMethod.Invoke MISSING (refused)',
+  ]), [
+    'ts3fixes tuning-gated patch missing: kCloudedRhAway on: 4 query sites + Career.FindClosestCareerLocation MISSING (docs/124 §17.8)',
+    'ts3fixes tuning-gated patch missing: kCloudedVenueRouteHook on: Lot.PlanToLot / PlanToLotEx / LotManager.GetFarthestLot MISSING (docs/124 §17.8)',
+    'ts3fixes tuning-gated patch missing: kHitchCauseHooks on: Overwatch ResetTask.OnPerform timing MISSING (docs/124 §17.8)',
+  ]);  // a line that does not end in MISSING is not a missing patch
   {  // shadowFails: only shadow jobs, zero cuts/entries and session-off lines fail
     const on = { 'AutShadow.Enabled': 1 }, good = { autshadow: { cuts: 40, entries: 900 } };
     assert.deepEqual(shadowFails(on, 'autshadow', { autshadow: { cuts: 0 } }, good, ['AutShadow: game assemblies = accepted set 1']), []);
