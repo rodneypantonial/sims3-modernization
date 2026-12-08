@@ -262,7 +262,7 @@ namespace Ts3Fixes
         {
             if (sSgPending.Count == 0) return;
             if (!SgOn()) { sSgPending.Clear(); return; }
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            long t0 = CbNowUs();
             int done0 = 0;
             for (int i = 0, done = 0; i < sSgPending.Count && done < kSgPerFrame; done++)
             {
@@ -288,18 +288,18 @@ namespace Ts3Fixes
                 sSgPending.RemoveAt(i);
                 done0 = done + 1;
             }
-            SgCost(done0, System.Diagnostics.Stopwatch.GetTimestamp() - t0);
+            SgCost(done0, CbNowUs() - t0);
         }
 
         // docs/389 R2: one summary line per 60 s of polling (objects stepped, verdict lookups, us), at most 200 per session
         static void SgCost(int objs, long ticks)
         {
             sSgCostObjs += objs; sSgCostLook += objs; sSgCostTicks += ticks;
-            int now = Environment.TickCount;
+            int now = System.Environment.TickCount;
             if (sSgCostNext == 0) { sSgCostNext = now + 60000; return; }
             if (now - sSgCostNext < 0) return;
             sSgCostNext = now + 60000;
-            if (sSgCostLines++ < 200) CbDiag("clouded: cost spawngate-step lot=0x0 n=" + sSgCostObjs + " cmp=" + sSgCostLook + " icalls=0 us=" + (sSgCostTicks * 1000000L / System.Diagnostics.Stopwatch.Frequency));
+            if (sSgCostLines++ < 200) CbDiag("clouded: cost spawngate-step lot=0x0 n=" + sSgCostObjs + " cmp=" + sSgCostLook + " icalls=0 us=" + sSgCostTicks);
             sSgCostObjs = 0; sSgCostLook = 0; sSgCostTicks = 0;
         }
 

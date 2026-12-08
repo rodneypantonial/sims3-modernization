@@ -534,7 +534,7 @@ namespace Ts3Fixes
         static string RcRouteClear(Lot lot)
         {
             int wait = 0;
-            sRcClearLot = lot.LotId;   // docs/370 §136: Unloading for the teleport gate while this op runs
+            sRcClearLot = lot.LotId;   // docs/370 ï¿½136: Unloading for the teleport gate while this op runs
             string at = " lot=0x" + lot.LotId.ToString("X16");
             foreach (RcRouter x in sRcRouters)
             {
@@ -1893,7 +1893,7 @@ namespace Ts3Fixes
                     if (SpiOn() && !CslDeferred(id)) { SpiWantLot(id, CloudedSlicedCore.kPrioCamera, CbNowUs(), 0, false, "recloud-in"); ok++; continue; }
                     if (CbPageIn(id, "recloud-in")) ok++;
                 }
-                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending();
+                string r = "recloud: in asked " + ids.Count + " started " + ok + " pending " + RecloudPending() + " deferred " + CbAfterFlushCount(ids);
                 DiagLine(r);
                 return r;
             }

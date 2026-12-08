@@ -60,7 +60,7 @@ namespace Ts3Fixes
         static void VnCost(int reads)
         {
             sVnCostN++; sVnCostReads += reads;
-            int now = Environment.TickCount;
+            int now = System.Environment.TickCount;
             if (sVnCostNext == 0) { sVnCostNext = now + 60000; return; }
             if (now - sVnCostNext < 0) return;
             sVnCostNext = now + 60000;

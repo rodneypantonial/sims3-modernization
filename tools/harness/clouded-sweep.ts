@@ -204,6 +204,8 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (kind !== 'FAIL' && (se > 0 || (kind === 'PASS' && (bad.length || fails.length)))) kind = 'FAIL';
       return { id: lot.id, hex, kind, detail: [detail, ...fails, ...bad.slice(0, 3).map(l => `log: ${one(l, 160)}`)].join('; '), na, flags: [] };
     };
+    // right after a sliced drop the page-in waits out the flush settle window (RecloudCore.kFlushSettleUs): deferred, it starts on its own
+    const startedOrDeferred = (t: string) => /started 1| deferred [1-9]/.test(t);
     const runLot = async (): Promise<LotResult> => {
       if (lot.hh && (activeHh === null || lot.hh === activeHh)) return mk('SKIP', `household lot (${lot.hh}${activeHh === null ? ', active household unknown' : ''}): held, never re-clouded`);
       const simsOf = async (): Promise<SimRow[] | null> => { if (!a.simCheck || !lot.name) return null; const r = await d.ag('sims_activity'); return r.ok && Array.isArray(r.result) ? r.result : null; };
@@ -234,7 +236,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       await lane('out');
       // 3 back in: census at re-cloud against now
       const from2 = d.logEnd(), pi2 = await call(`recloud-in:${hex}`);
-      if (!pi2.ok || !/started 1/.test(text(pi2))) return mk('FAIL', `re-cloud page-in refused: ${one(text(pi2))}`);
+      if (!pi2.ok || !startedOrDeferred(text(pi2))) return mk('FAIL', `re-cloud page-in refused: ${one(text(pi2))}`);
       const l2 = await waitLine(from2, log => recloudInLine(log, hex), pageInMs);
       if (!l2) return mk('FAIL', `re-cloud page-in stalled: no "recloud in" line in ${pageInMs / 1000} s`);
       if (!recloudInOk(l2)) return mk('FAIL', one(l2.slice(l2.indexOf('recloud in')), 400));
@@ -303,6 +305,9 @@ async function selfTest() {
   assert.match(summary('Sunset Valley', [], 0), /^summary: clouded-sweep Sunset Valley: lots 0 PASS 0 FAIL 0 SKIP 0 N\/A 0 not-reached 0 budget ok$/);
   assert.match('sweep 0x00000000000000FF: FAIL x', /^[\w.\- ]+: (FAIL|UNKNOWN)\b/);
 
+  // the re-cloud page-in answer: started now, or deferred past the flush settle window (bp-treededupe-b r1f), never neither
+  assert.match('recloud: in asked 1 started 0 pending 1 deferred 1', /started 1| deferred [1-9]/);
+  assert.doesNotMatch('recloud: in asked 1 started 0 pending 1 deferred 0', /started 1| deferred [1-9]/);
   // fake world: lot 1 passes, 2 fails census at re-cloud page-in, 3 household, 4 RecloudDecide refuses, 5 stalls page-in,
   // 6 paged in before its turn, 7 not clouded (not swept); lane step gated off (N/A) and one gated on
   const lotsW = [1, 2, 3, 4, 5, 6, 7].map(n => ({ id: String(n), household: n === 3 ? 'Goth' : undefined }));
