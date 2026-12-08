@@ -36,20 +36,14 @@ Rebased; tip in the report.
 4. Dry-run: `TS3_MACHINE=ea-laptop TS3_LAUNCH=ea node tools/harness/queue.ts tools/harness/queues/clouded-alarmcarry-store-1209-ea.json --dry-run`,
    which must be clean. Do not start it: the coordinator chains it.
 
-## Step 3: open (remaining coverage)
+## Step 3: done (2026-12-09)
 
-- Global list (60 persisted sites, F3): `GameObject.Dispose` calls `AlarmManager.Global.OnDispose` only for Sims. A lot object's
-  Global timers survive the drop with a dead owner, and `Simulate` drops them at their fire. Capture them from `AlarmManager.Global`
-  (owner in the page vector, same rules). Remove the stale timer at capture (private `InternalRemoveAlarm(Timer, bool)` or
-  `RemoveAlarm(handle)`) so that its later drop cannot take the restored one with it (same handle). Re-insert on Global at page-in.
-  Use a sibling switch or the same switch; same exemptions.
-- Other managers (114 sites): sort them in the census CSV (`tools/clouded-mutation-census.ts --csv`). Most are
-  `sim.LotCurrent.AlarmManager` / a situation's manager owned by a Sim (never carried: Sim scope) or another lot's manager. Only
-  the ones whose owner is a paged object are carryable; classify by owner first, then carry those with the same capture.
-- Component-target callbacks: remap the `ObjectComponent` by type on the new owner. They are counted in `target-skip` today.
-- Update the study's §2 counts and the census `classify()` (`GAP (global)` -> `carried`) together with selftest cases.
+`kCloudedAlarmCarryAll` (default off, needs `kCloudedAlarmCarry`), study §2.1 / §4.2, docs/370 §157. Build
+`ts3fixes.clouded-alarmcarry-all-1209`; queue `clouded-alarmcarry-all-1209.json` (Steam SV, NOT ARMED, dry-run clean). The EA port
+(step 2) should take the step 3 commit too once it is merged, or the merger rebuilds the EA package with both switches.
 
-## Counts now
+## Counts now (census v2, owner-aware)
 
-Found 603. Re-cloud: covered 308 (298 carried + 10 startup). Gaps: 60 Global, 114 other managers. Born: 3 replayed, 52 once, 537
-n/a (only exist once a Sim acts).
+603 sites. Re-cloud before the carry: 371 lost, 37 dropped at their fire, 64 never lost, 10 startup, 121 NeverPersisted.
+`kCloudedAlarmCarry` carries 266; `kCloudedAlarmCarryAll` the other 142 (15 through helper targets, refused when the helper holds a
+Sim). Step 3's 174 sites: 41 already carried by the lot capture, 67 by the new switch, 64 never lost, 1 Sim-target exempt, 0 open.

@@ -5,8 +5,10 @@ Temporary name; the merger assigns the number. Branch `feature/clouded-mutation-
 game run was allowed while exact page-in/out is tested. Lane A (seasons, holidays, festivals, calendar sweeps, venue changes),
 careers and rabbit holes (`feature/careers-park-all-1209`) and the de-sim reinstate (`feature/desim-reinstate-1209`) are other
 lanes. Mutation sites: 603 found (alarm sites in lot-object classes). Covered on a born lot: 3 replayed, 52 fire once, 537 n/a. On
-a re-clouded lot: 10 before this lane, 308 with the carry (298 carried + 10 re-armed by startup). Not covered: 60 Global sites
-(F3) and 114 on other managers.
+a re-clouded lot (census v2, owner-aware, §2): 371 lost + 37 dropped at their fire before this lane; with `kCloudedAlarmCarry` 266
+carried, with `kCloudedAlarmCarryAll` (§4.2) all 408 carried (15 of them through a helper target, refused at runtime when the helper
+holds a Sim); 10 re-armed by startup, 64 never lost (Sim, situation, household or lot owner: never paged), 121 n/a (NeverPersisted).
+Open: 0.
 
 ## 1. What exists (read 12-09, docs/370 §54, docs/376 GC-9)
 
@@ -31,9 +33,32 @@ passive versus interaction is approximate [inferred].
   NeverPersisted 121.
 - Born lot: 537 sites only arm after a Sim acts (n/a on a born lot), 3 replayed by the allow list, 52 fire once if local (AlarmPark),
   11 restart at page-in (Global).
-- **Re-clouded lot today: 298 sites LOST** (own-lot, persisted, set outside OnLoad / OnStartup / ImportContent), 60 dropped at
-  their fire (Global, owner gone), 10 re-armed by startup, 121 n/a (NeverPersisted: a save drops them too), 114 on another manager.
-- With the carry (F1 fix, built, not run): 298 carried, 60 still a gap (Global).
+- Census v2 (12-09, step 3) reads the owner of each call [verified rules: `GameObject.AddAlarm*` puts the alarm on the object's own
+  lot manager with owner = that object, or on Global when the object is a Sim (GameObject.cs AddAlarm); an `AlarmManager.AddAlarm*`
+  takes the owner as its last argument; `GameObject.Dispose` clears only `mLotCurrent.AlarmManager` for a non-Sim (L3559-3566); a
+  `Timer` is saved when `MyAlarmType < NeverPersisted`, so DeleteOnReset alarms survive a save too (AlarmManager.Timer.Persisted)].
+  The owner's scope comes from its expression name [inferred, I-OBJT-4]. v1 had counted every "other manager" site as unaffected and
+  every own-lot DeleteOnReset site as carried; both were wrong.
+- **Re-clouded lot before this lane: 371 LOST** (an object owner's lot manager, persisted, set outside the startup) and 37 dropped at
+  their fire (Global or owner-less, owner gone); 10 re-armed by startup; 121 n/a (NeverPersisted: a save drops them too); 64 never lost.
+- `kCloudedAlarmCarry` carries 266 (AlwaysPersisted, owner or object target). `kCloudedAlarmCarryAll` carries the other 142: 127
+  (Global, owner-less, DeleteOnReset) + 15 helper targets (13 own: `CrystalBall` / `Hypnotizer` functors, `BikeRack` fade helper; 2
+  Global: `CarNpcManager` car helpers, which hold a car guid and a matrix only [verified] and are carried; 1 other: `EatAtTop`
+  InstanceData, which holds the Actor and stays exempt as a Sim target [verified]).
+
+### 2.1 The 174 sites step 3 was asked to cover (60 Global + 114 other managers)
+
+| class | Global | other | total | how |
+|---|---|---|---|---|
+| carried by the lot capture (`kCloudedAlarmCarry`) | 0 | 41 | 41 | `Target` / jig / `mFishTank` / `PortalOwner` / `LotCurrent.AlarmManager(..., this)` owners land on the owner's lot manager [verified]; v1 missed that the shipped scan already takes them |
+| carried by `kCloudedAlarmCarryAll` | 37 | 30 | 67 | Global object owners (35) and the 2 car helpers; other: DeleteOnReset alarms of object owners (30) |
+| re-armed by EA at load already | 0 | 0 | 0 | the one Global startup site (`RelicStoreRegister.UpdateRegisterItems`) was never in the 60 |
+| never lost (proven harmless to leave) | 23 | 41 | 64 | owner is a Sim (Actor, sim, mSim, Child, MyGhost, Bonehilda, Parent.Worker), a household, a situation or a lot: never paged, so the re-cloud never touches the timer [verified Dispose]; owner kind [inferred I-OBJT-4] |
+| exempt (Sim target) | 0 | 1 | 1 | `EatAtTop.InstanceData` holds the Actor |
+| open | 0 | 0 | 0 | |
+
+No site was dropped as "harmless fx/fade": the fades and VFX on Global (`ChangingPainting`, `UnchartedIslandMarker`, `Sarcophagus`)
+are carried like the rest, since a save keeps them (I-OBJT-2 closed by carrying instead of proving).
 - Lost passive ones (set in OnCreation, so even an idle NPC lot has them): `Plant.EvaluatePlantGrowth`, `BeekeepingBox.ProduceHoney` /
   `UpdateState`, `JunkPile.RollForFillUp`, `ChickenCoopClassic.OnEggGoesPutrid`, `GardenStation.DoBonusGrowth` / `DoSprinklers`,
   `MinorPetTerrarium.OnIncreaseDirtiness`, `InsectJig` / `SeaLifeJig.onTimeOut`, `FairyGold.GoldHasExpiredCallback`,
@@ -48,9 +73,9 @@ passive versus interaction is approximate [inferred].
 | # | mutation | trigger | how EA finds it | paged-out / born lot sees | player-visible | status | fix direction |
 |---|---|---|---|---|---|---|---|
 | F1 | every persisted object alarm on a re-clouded lot | own-lot `AddAlarm*` outside startup | the timer on the lot `AlarmManager` | `GameObject.Dispose` -> `AlarmManager.OnDispose` clears it; the page-in runs PostLoad (OnLoad, OnStartup), never OnCreation, so it never comes back. The save after it lacks it too, so the loss is **permanent** | NPC / community gardens never grow again, beehives stop, coop eggs never rot, food never spoils, junk piles never refill, venue shows stop | verified (`Plant.OnCreation` only arms `mDailyEvaluatePlantGrowthAlarm`, `Plant.OnLoad/OnStartup` do not; `GameObject.Dispose` L3561-3565; `AlarmManager.OnDispose`) | **built, not run**: `kCloudedAlarmCarry` (below) |
-| F2 | the same alarms, replayed from the page-out clock | F1 | `CxRecloud` | only startup-armed alarms are replayed: the I-729-1 "plausible" premise misses the 298 lost sites | as F1 | verified (code) | the carry puts them back before `CxRecloud`, keeping the time left from the page-out; allowed and once alarms then replay exactly from `OutT` |
-| F3 | Global-manager alarms of lot objects | `AlarmManager.Global.AddAlarm(..., this)` (60 persisted sites: fades, `ChangingPainting`, VFX, `GameObject` fade-out) | the Global manager | not cleared by Dispose; dropped at its fire time (owner gone); never caught up | mostly cosmetic (a stuck fade or VFX state) | verified (Dispose clears the lot manager only) [impact inferred] | carry them too, removing the stale Global timer first; designed only |
-| F4 | object state machines with persisted alarms started by a Sim (washer cycle, oven, `Annex` graduation, `FishTank` food VFX) | interaction | lot manager | re-cloud: lost (F1) | object stuck mid-cycle after a re-cloud | verified sites [state stuck inferred] | carried by F1 when the target is the owner or an object; component targets are skipped (counted) |
+| F2 | the same alarms, replayed from the page-out clock | F1 | `CxRecloud` | only startup-armed alarms are replayed: the I-729-1 "plausible" premise misses the 371 lost sites | as F1 | verified (code) | the carry puts them back before `CxRecloud`, keeping the time left from the page-out; allowed and once alarms then replay exactly from `OutT` |
+| F3 | Global-manager alarms of lot objects | `AlarmManager.Global.AddAlarm(..., this)` (37 sites with an object or no owner: fades, `ChangingPainting`, fireworks, `TimePortal`, `MagicGnome`, `GypsyCaravan`) | the Global manager | not cleared by Dispose; dropped at its fire time (`CallBack.Target` with a null proxy, AlarmManager.Simulate); never caught up | stuck fades / VFX, missed spawns and opportunities | verified (Dispose and Simulate) [impact inferred] | **built, not run**: `kCloudedAlarmCarryAll` (§4.2) |
+| F4 | object state machines with persisted alarms started by a Sim (washer cycle, oven, `Annex` graduation, `FishTank` food VFX) | interaction | lot manager | re-cloud: lost (F1) | object stuck mid-cycle after a re-cloud | verified sites [state stuck inferred] | carried by F1 when the target is the owner or an object; DeleteOnReset ones, component and helper targets by `kCloudedAlarmCarryAll` (§4.2) |
 | F5 | fish tanks, coops, pet feeders, shop registers, fishing spots | startup or OnCreation alarms | lot manager | born: once (AlarmPark) at best; re-cloud: OnCreation ones lost (F1) | a full or dirty tank, no eggs, unchanged stock | verified alarms (docs/370 §54.1) | F1, then add the deterministic ones to `kCxAllow` after reading the callbacks |
 | F6 | yielding alarms (`YieldRequired`) | interaction tasks | lot manager | never replayed or carried | none without a Sim on the lot [inferred] | verified (code skips) | none |
 | F7 | spawners (fish, gems, metals, insects, seeds, shells) | `ObjectSpawner.OnStartup` | lot manager (re-armed by startup) | born and re-cloud: replayed under `kCloudedSpawnerCatchUp`; gate clears insects and gems | random-equal | verified (§54, §106) | covered |
@@ -89,9 +114,44 @@ meaning is lane A's), `MeteorShower` (5 lost sites; the draw is S6).
   must survive the page-in (`owner-gone` > 0 would show they do not). Callbacks that reach a Sim fire late at page-in, as a late
   save load would.
 
+## 4.2 Built, not run, default off: `kCloudedAlarmCarryAll` (step 3, 2026-12-09)
+
+Sibling of `kCloudedAlarmCarry` (needs it and cloudedborn); off = the §4 carry unchanged. Same file, same counters (6085-6089), no
+new slot. Rule: carry everything a save keeps for the paged set, so the alarm comes back after page-in (same alarm, same handle,
+same owner remapped by id), never fires twice, and nothing goes into the save (memory only, as §4).
+
+- Capture (`AcScan`, at RcOut before the drop): the lot manager, then `AlarmManager.Global`. A timer is the page set's when its
+  owner is a paged non-Sim object, or it has no owner and its callback's anchor (target object, a component's owner, a helper's
+  first object field) is a paged non-Sim object. Types AlwaysPersisted and DeleteOnReset, not cleared, not yielding.
+- Double fire: Dispose clears only the owner's lot manager, so a captured Global or owner-less timer is removed at capture
+  (EA's `RemoveAlarm(handle)`, called compiled: `InternalRemoveAlarm` is swapped by AlarmKillLog) and cannot fire beside the restored one. A Global / owner-less timer whose target is not
+  restorable (a Sim, an interaction) is left to EA untouched (`left=` on the out line), so the switch never takes a fire EA would
+  still do. At page-in a startup that armed the same callback on the same owner (or, owner-less, the same target) wins.
+- Targets: owner, static, object (as §4); an `ObjectComponent` is found again by its exact type in the new owner's `mObjComponents`;
+  a helper class (closure or functor, never an object, component, interaction or delegate) is cloned (`MemberwiseClone`) with its
+  object fields remapped by id. Any Sim or other reference field refuses the alarm (target-skip): the Sim-target exemption.
+- Time: Global alarms keep their own time (CxRun reads the lot manager only, so they are never replayed); a past one fires once at
+  the next simulate, EA's late fire.
+- Exemptions as §4: the active household's lot and unknown scope capture nothing; Sim owners, Sim targets and helpers holding a
+  Sim are never captured.
+- Lines: out `... captured=N global=G stale-removed=R left=L`; in `... replayed=N global=G wide=W mechanisms=...` (the extra fields
+  only when non-zero, so §4 regexes still match).
+- Build `ts3fixes.clouded-alarmcarry-all-1209` (Steam, `--on` the §4 set + `kCloudedAlarmCarryAll`), registered in builds.json.
+  Queue `tools/harness/queues/clouded-alarmcarry-all-1209.json` (Steam SV correctness, repro `clouded-alarmcarry-sv`; requires the
+  out line with `global=`, forbids `owner-gone=[1-9]` and `threw=`), NOT ARMED. EA: the merger rebuilds the EA package after the
+  step 2 port.
+- Selftest `tools/selftest/cloudedalarmcarry`: +27 core cases (wide capture, mine, stale removal, helper fields, target kinds) and
+  9 source checks (switch default off and in TUNING_XML, needs the base switch, Global only under it, stale removed, restore on its
+  own manager, owner-less startup check, EA-fired timers left alone, Global never replayed).
+- Risks: the Global walk is O(Global timers) once per page-out (switch off by default; read the cost line before turning it on);
+  the reflected `mObjComponents` name are read on Steam 1.67, the EA 1.69 names [inferred, I-OBJT-5]; a
+  closure's startup duplicate is not detected owner-less (a new closure never equals the old), a double arm would need a startup
+  that arms an owner-less closure on a paged object [inferred rare].
+
 ## 5. Next
 
 1. Run `clouded-alarmcarry-1209.json` once exact page-in/out testing allows a game run. Rerun with kCloudedAlarmCarry off as the
    A arm (expect `clouded-alarmcarry: none` and frozen stages).
-2. F3 Global carry. Read the F5 callbacks and add the deterministic ones to `kCxAllow`.
-3. Ledger rows I-OBJT-1..3 are in docs/51 (ids at merge).
+2. Run `clouded-alarmcarry-all-1209.json` after it (same lot; expect `global=` on the out line on SV lots with fades or fireworks).
+   Read the F5 callbacks and add the deterministic ones to `kCxAllow`.
+3. Ledger rows I-OBJT-1..5 are in docs/51 (ids at merge).

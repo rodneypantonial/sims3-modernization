@@ -35,6 +35,16 @@ const ap = fin.indexOf('AcApply(lot, k.Id, r.OutT);'), cx = fin.indexOf('CxReclo
 if (!(ap > 0 && ap < cx)) fail('RcFinish: AcApply must run before CxRecloud');
 if (!rc.includes('AcWorldReset();')) fail('world load / quit must drop captured alarms');
 // no double fire: the startup check runs before any restore
-if (!ac.includes('AcArmed(mgr, owner, r.Method)')) fail('apply must skip callbacks the startup already armed');
+if (!ac.includes('AcArmed(m, owner, r.Method)')) fail('apply must skip callbacks the startup already armed');
+// §4.2 wide carry: sibling switch default off, needs the base switch; Global scanned only under it; stale removed; restored on its own manager
+if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarryAll = false;')) fail('kCloudedAlarmCarryAll must exist, default off');
+if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarryAll value="False" />')) fail('kCloudedAlarmCarryAll missing from TUNING_XML');
+if (!ac.includes('return AcOn() && Instantiator.kCloudedAlarmCarryAll;')) fail('wide carry must need kCloudedAlarmCarry');
+if (!/if \(all && AlarmManager\.Global != null\) seen \+= AcScan\(AlarmManager\.Global/.test(ac)) fail('Global scanned only under the wide switch');
+if (!ac.includes('mgr.RemoveAlarm((AlarmHandle)sAcHandle.GetValue(t));')) fail('stale Global / owner-less timers must be removed at capture');
+if (!ac.includes('AlarmManager m = r.Global ? AlarmManager.Global : mgr;') || !ac.includes('sAcAdd.Invoke(m, new object[] { t });')) fail('restore must go back to its own manager');
+if (!ac.includes('AcArmedTarget(m, target, r.Method)')) fail('owner-less restore must check a startup re-arm');
+if (!ac.includes('kind == CloudedAlarmCarryCore.kTargetOther && CloudedAlarmCarryCore.RemoveStale(global, ownerRaw == null)')) fail('a Global timer EA would still fire must be left to EA');
+if (!ac.includes('bool rep = !r.Global && owner != null')) fail('Global alarms are never replayed by CxRun');
 console.log(bad === 0 ? 'cloudedalarmcarry run: PASS' : `cloudedalarmcarry run: ${bad} FAIL`);
 process.exit(bad === 0 ? 0 : 1);
