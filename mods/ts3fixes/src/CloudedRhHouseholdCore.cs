@@ -75,6 +75,12 @@ namespace Ts3Fixes
 
         // vanilla leave hour of one shift: EA's go-to-work alarm fires at start - AverageTimeToReachWork, never earlier than
         // start - 2 h (Career.RegularWorkDayGoToWorkHandle [verified]); our wait counts from here, so it is never over-credited
+        // RhHhTick: a parked household worker whose commute window is open and whose leave hour has passed starts waiting (once)
+        public static bool WaitStarts(bool parked, bool inWindow, double nowHour, double leaveHour, bool waiting)
+        {
+            return parked && inWindow && nowHour >= leaveHour && !waiting;
+        }
+
         public static double LeaveHour(double startHour, double avgReachHours)
         {
             double lead = avgReachHours > 0 ? Math.Min(avgReachHours, kAlarmLeadMinutes / 60.0) : 0;

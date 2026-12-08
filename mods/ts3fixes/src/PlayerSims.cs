@@ -31,8 +31,7 @@ namespace Ts3Fixes
             {
                 if (s == null || s.HasBeenDestroyed) return true;
                 SimDescription d = s.SimDescription;
-                if (d == null || s == PlumbBob.SelectedActor) return true;
-                return IsPlayerDesc(d) || s.IsSelectable;
+                return PlayerScopeCore.PlayerSim(false, d == null, s == PlumbBob.SelectedActor, d != null && IsPlayerDesc(d), d != null && s.IsSelectable);
             }
             catch (Exception) { return true; }
         }
@@ -77,9 +76,8 @@ namespace Ts3Fixes
             {
                 if (d == null) return true;
                 Household h = d.Household, act = Household.ActiveHousehold;
-                if (h == null || act == null || h == act) return true;
                 Sim c = d.CreatedSim;
-                return c != null && (c == PlumbBob.SelectedActor || c.IsSelectable);
+                return PlayerScopeCore.PlayerDesc(false, h == null, act == null, h == act, c != null && (c == PlumbBob.SelectedActor || c.IsSelectable));
             }
             catch (Exception) { return true; }
         }

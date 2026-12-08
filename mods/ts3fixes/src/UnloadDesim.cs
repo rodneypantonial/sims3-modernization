@@ -81,7 +81,7 @@ namespace Ts3Fixes
             {
                 if (s == null || s.HasBeenDestroyed) continue;
                 bool onLot, resident, heading, player;
-                try { onLot = s.LotCurrent == lot; resident = s.LotHome == lot; heading = !onLot && UdHeading(s, lot); player = UdPlayer(s) || ((onLot || heading) && UdOdd(s, carriers)); }
+                try { onLot = s.LotCurrent == lot; resident = s.LotHome == lot; heading = !onLot && UdHeading(s, lot); bool p = UdPlayer(s); player = UnloadDesimCore.KeepScope(p, onLot, heading, !p && (onLot || heading) && UdOdd(s, carriers)); }
                 catch (Exception) { onLot = true; resident = heading = false; player = true; }
                 bool seen = onLot || heading ? !TownieUnseen(s, null) : false;
                 int a = UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);

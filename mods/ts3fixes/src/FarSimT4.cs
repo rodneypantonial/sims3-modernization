@@ -170,7 +170,6 @@ namespace Ts3Fixes
             {
                 if (!on || sFs == null) { Ft4Flush(false); return; }  // farsimt4, farsimt3 or farhold switched off
                 int budget = kFt4PerFrame;
-                Household act = Household.ActiveHousehold;
                 foreach (ulong id in sFt4.Ids())
                 {
                     SimDescription d;
@@ -183,7 +182,7 @@ namespace Ts3Fixes
                     }
                     bool live = sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed;
                     Vector3 at = live ? p.Position : sFt4Pos.ContainsKey(id) ? sFt4Pos[id] : Vector3.Zero;
-                    int k = T4.MustWake(d != null && d.IsValidDescription, d == null || d.Household == act, Ft4AgeOk(d),
+                    int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
                         live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), sFs.C.FarRadiusCm);
                     if (k < 0 || (k == T4.KNear && budget-- <= 0)) continue;
                     Ft4Wake(d, k);

@@ -215,8 +215,9 @@ namespace Ts3Fixes
                 {
                     if (s == null || s.HasBeenDestroyed || s.LotHome == null) continue;
                     drivers[s.LotHome] = true;
-                    if (UdPlayer(s) || !HpClouded(s.LotHome.LotId) || UdOdd(s, carriers) || !TownieUnseen(s, null)) continue;
-                    if (s.LotCurrent == LotManager.ActiveLot || (sel != null && CldNear(sel.Position, s.LotCurrent ?? s.LotHome))) continue;   // a visitor near the household stays
+                    bool player = UdPlayer(s);   // a visitor near the household stays
+                    if (!CloudedHouseholdCore.NpcCarDrop(player, !player && HpClouded(s.LotHome.LotId), !player && UdOdd(s, carriers), !player && TownieUnseen(s, null),
+                        s.LotCurrent == LotManager.ActiveLot, sel != null && CldNear(sel.Position, s.LotCurrent ?? s.LotHome))) continue;
                     List<CarOwnable> cars = s.Inventory == null ? null : s.Inventory.FindAll<CarOwnable>(false);
                     if (cars == null) continue;
                     cars.RemoveAll(c => c == null || !c.GeneratedOwnableForNpc);
