@@ -13,6 +13,7 @@
  { "file": "CloudedArrive.cs", "text": "if (l.IsResidentialLot && l.Household != null) return l;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedArrive.cs", "text": "Sim who = PlumbBob.SelectedActor;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedBorn.cs", "text": "Household ah = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
+ { "file": "CloudedBorn.cs", "text": "if (lot == null || lot.Household != null) return null;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
  { "file": "CloudedBorn.cs", "text": "if (lot.Household != null && !hhKnown) return -7;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
  { "file": "CloudedBorn.cs", "text": "if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine(\"cloudedborn: household-born lot=0x\" + id.ToString(\"X16\") + \" tries=\" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }", "cls": "lot", "test": "cloudedcensus BornHouseholdPageIn" },
  { "file": "CloudedBorn.cs", "text": "Household ah = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
