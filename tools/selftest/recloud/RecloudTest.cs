@@ -350,6 +350,17 @@ static class RecloudTest
         Chk(RecloudCore.Children(h.Objs, kids, 10) && kids.Count == 2, "an object array: its non-leaf elements");
         Chk(!RecloudCore.Children(h.Objs, kids, 3), "more elements than the budget: incomplete (false), never a silent partial list");
         Chk(!RecloudCore.Children(h, kids, 3), "more fields than the budget: incomplete");
+        // docs/389 S3: fields that only hold leaves (delegates, Type / MemberInfo) are not read; same children, same order, same budget answer
+        Chk(RecloudCore.LeafOnlyField(typeof(Action)) && RecloudCore.LeafOnlyField(typeof(EventHandler)) && RecloudCore.LeafOnlyField(typeof(Type)) && RecloudCore.LeafOnlyField(typeof(MethodInfo)), "walk: delegate / Type / MemberInfo fields are leaf-only");
+        Chk(!RecloudCore.LeafOnlyField(typeof(object)) && !RecloudCore.LeafOnlyField(typeof(List<Action>)) && !RecloudCore.LeafOnlyField(typeof(Action[])) && !RecloudCore.LeafOnlyField(typeof(System.Collections.IEnumerable)) && !RecloudCore.LeafOnlyField(typeof(LeafMix)), "walk: object / list / array / interface / class fields are read");
+        LeafMix lm = new LeafMix(); lm.A = delegate { }; lm.T = typeof(int); lm.M = typeof(LeafMix).GetMethod("ToString"); lm.O1 = new Action(delegate { }); lm.O2 = new List<int>(); lm.L = new List<Action>(); lm.Arr = new Action[1]; lm.Next = new LeafMix(); lm.Box = 3;
+        List<object> want = new List<object>();
+        foreach (FieldInfo f in RecloudCore.Fields(typeof(LeafMix))) { object v = f.GetValue(lm); if (!RecloudCore.Leaf(v)) want.Add(v); }
+        bool sameKids = RecloudCore.Children(lm, kids, 100) && kids.Count == want.Count && want.Count == 4;
+        for (int i = 0; sameKids && i < want.Count; i++) sameKids = ReferenceEquals(kids[i], want[i]);
+        Chk(sameKids, "walk: children with leaf-only fields skipped = children of every field (" + kids.Count + " / " + want.Count + ")");
+        Chk(RecloudCore.WalkFields(typeof(LeafMix)).Length == RecloudCore.Fields(typeof(LeafMix)).Length - 3, "walk: the three leaf-only fields are left out");
+        Chk(!RecloudCore.Children(lm, kids, 3) && RecloudCore.Children(lm, kids, 4), "walk: same budget answer at the edge (4 children)");
         Chk(RecloudCore.Children(new Derived(), kids, 10) && kids.Count == 2, "fields up the class chain");
         // timing self-check: a 60000-node walk (the household walk's cap) must stay well under a frame budget per 1000 nodes
         Node root = new Node(), cur = root;
@@ -455,3 +466,4 @@ class Holder { public int I; public string S; public DayOfWeek E; public Plain P
 class Base { public object B1 = new object(); }
 class Derived : Base { public object D1 = new object(); public Plain P; }
 class Node { public Node Next; public int V; }
+class LeafMix { public Action A; public Type T; public MethodInfo M; public object O1, O2, Box; public List<Action> L; public Action[] Arr; public LeafMix Next; public string S; public int I; }

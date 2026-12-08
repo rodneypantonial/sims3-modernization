@@ -587,13 +587,31 @@ namespace Ts3Fixes
                 foreach (object x in arr) if (!Leaf(x)) into.Add(x);
                 return true;
             }
-            foreach (FieldInfo f in Fields(o.GetType()))
+            foreach (FieldInfo f in WalkFields(o.GetType()))
             {
                 object v = null;
                 try { v = f.GetValue(o); } catch (Exception) { }
                 if (!Leaf(v)) into.Add(v);
             }
             return into.Count <= limit;
+        }
+
+        // docs/389 S3 rows 13/14: a field whose declared type only holds leaves (null, a delegate, a Type or other MemberInfo) never
+        // adds a child, so its read is skipped. Fields order kept: the same children in the same order (same walk, same node count).
+        public static bool LeafOnlyField(Type ft)
+        {
+            return typeof(Delegate).IsAssignableFrom(ft) || typeof(MemberInfo).IsAssignableFrom(ft);
+        }
+        static readonly Dictionary<Type, FieldInfo[]> sWalkFields = new Dictionary<Type, FieldInfo[]>();
+        public static FieldInfo[] WalkFields(Type type)
+        {
+            FieldInfo[] r;
+            if (sWalkFields.TryGetValue(type, out r)) return r;
+            List<FieldInfo> l = new List<FieldInfo>();
+            foreach (FieldInfo f in Fields(type)) if (!LeafOnlyField(f.FieldType)) l.Add(f);
+            r = l.ToArray();
+            sWalkFields[type] = r;
+            return r;
         }
     }
 }
