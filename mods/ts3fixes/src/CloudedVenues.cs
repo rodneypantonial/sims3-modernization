@@ -40,11 +40,26 @@ namespace Ts3Fixes
         }
 
         // page a born lot in before EA reads it; one CbIndex lookup, early out with no born lots
-        static void VnDest(Lot lot, string why)
+        static void VnDest(Lot lot, string why) { VnDest(lot, why, null); }
+
+        // >>> docs/391 MP-2 cloudedhhdest: H1/H2 pass the actor; a household / selected / unknown-scope actor's destination pages in
+        // with the venue lever off too (GoHere's vampire teleport and caregiver drop read the front door). NPCs keep the lever.
+        const int kVnHhDest = 6084;   // household destination page-ins without the lever
+        static void VnDest(Lot lot, string why, Sim actor)
         {
-            if (lot == null || !VnOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0 || CbBackedOff(lot.LotId)) return;
+            if (lot == null || CbCount() <= 0) return;
+            bool on = VnOn();
+            if (!on && (actor == null || !ShortcutOn("cloudedborn"))) return;
+            if (CbIndex(lot.LotId) < 0 || CbBackedOff(lot.LotId)) return;
+            if (!on)
+            {
+                if (!IsPlayerSim(actor)) return;   // unknown scope counts as household
+                PatchCounters()[kVnHhDest]++;
+                CaLog("clouded-arrive: hhdest why=" + why + " sim=" + CaName(actor) + " lot=0x" + lot.LotId.ToString("X16") + " scope=household action=pagein");
+            }
             CbFirst(lot, "venue " + why);
         }
+        // <<< docs/391 MP-2
 
         static PropertyInfo sVnGigLot;
 
@@ -163,7 +178,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; RcSliceFlushLot(VnLotOf(ii.Target), "run"); VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; RcSliceFlushLot(VnLotOf(ii.Target), "run"); VnDest(VnLotOf(ii.Target), "run " + ii.GetType().Name, ii.InstanceActor); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -173,7 +188,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) { RcSliceFlushLot(VnLotOf(entry.Target), "queue"); } if (entry != null) VnDest(VnLotOf(entry.Target), "queue " + entry.GetType().Name); } catch (Exception) { }
+                try { if (entry != null) { RcSliceFlushLot(VnLotOf(entry.Target), "queue"); } if (entry != null) VnDest(VnLotOf(entry.Target), "queue " + entry.GetType().Name, entry.InstanceActor); } catch (Exception) { }
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction
@@ -212,6 +227,7 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception) { }
+                try { CaArrive((Sim)(object)this, lot, sVnTeleArm || sCaArm ? "harness" : "arrival"); } catch (Exception) { }   // docs/391 MP-1 cloudedarrive: every clouded state, lever or not
                 SetLotOrig(lot);
             }
             public void SetLotOrig(Lot lot) { } // receives Sim.InternalOnSetLotCurrent(Lot)

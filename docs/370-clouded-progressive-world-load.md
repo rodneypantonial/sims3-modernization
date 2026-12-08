@@ -6017,3 +6017,9 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
 Set clouded-1207r1f = r1e + this (ts3fixes 4 arms; main / -rhqoff / -desimfar with `kCloudedBornIdentity=True`, -pc as r1e; asi/ini/agent = r1e
 bytes, the native vector is read through the existing `CloudedIc` export). The 20 r1e queues are copied to r1f (differs forbid kept);
 chain `probe-out/queue/chain-clouded-1207r1f.sh` (not started) replaces the waiting r1e script.
+
+## 137. Mod placement arrival guard (2026-12-08, docs/391 §8, built, not run)
+
+H8 `Sim.InternalOnSetLotCurrent` is the arrival guard for every clouded lot state, independent of `kCloudedVenues` (MP-1
+`cloudedarrive`, `CloudedArrive.cs`); H1/H2 page a household actor's destination in with the lever off (MP-2). Details, counters
+[6078-6084] and the smoke queue `clouded-arrive-1208`: docs/391 §8.

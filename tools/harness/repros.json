@@ -245619,6 +245619,433 @@
     }
   },
   {
+    "id": "clouded-arrive-bp",
+    "bug": "docs/391 MP-1/MP-2: a mod puts a Sim on a clouded lot without EA routing (NRaas placement, GoHere teleport, Routine Machine); with the venue lever off nothing paged the lot in",
+    "fix": "ts3fixes CloudedArrive.cs (H8 Sim.InternalOnSetLotCurrent arrival guard, every clouded state) + CloudedVenues.cs VnDest household actor (H1/H2 without the lever)",
+    "save": "menu",
+    "note": "principle smoke, not chained: clouded-day-bp up to the first re-cloud, then a household VisitLot with the lever off, a scripted NPC placement and a forced household teleport onto re-clouded lots",
+    "expect": "hhdest state-after=loaded hhdest>=1; arrive-poll state=loaded sim-on-lot=True for npc and household; clouded-arrive lines per decision; page-ins census=equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born / re-clouded lots before the MP steps"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hhdest"
+          ]
+        },
+        "mustMatch": "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=True state-after=loaded door=\\S+ hhdest=[1-9]",
+        "note": "MP-2: lever off, the selected Sim queues EA VisitLot to a clouded lot; H2 pages it in before Add returns (GoHere reads the front door next)"
+      },
+      {
+        "soft": false,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "a fresh re-clouded lot for the next step (the previous one was paged in by it)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "arrive npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: arrive who=npc lot=0x[0-9A-F]{16} state-before=(clouded|unloading) state-after=",
+        "note": "MP-1: a script puts a non-household NPC on a clouded lot with SetPosition (no route); unloaddesimfar off, so H8 pages in. state-after reads I-721-1 (sync event)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "arrive-poll"
+          ]
+        },
+        "mustMatch": "cloudedborn: arrive-poll lot=0x[0-9A-F]{16} state=loaded sim-on-lot=True sim-alive=True arrivals=[1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "arrive-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "state=loaded sim-on-lot=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "MP-1 npc: lot paged in, the Sim stays on it (never de-simmed)"
+      },
+      {
+        "soft": false,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "a fresh re-clouded lot for the next step (the previous one was paged in by it)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "arrive hh"
+          ]
+        },
+        "mustMatch": "cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=(clouded|unloading) state-after=",
+        "note": "MP-1 GoHere-like forced teleport: the selected household Sim is put on a clouded lot with SetPosition; H8 pages in at once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "arrive-poll"
+          ]
+        },
+        "mustMatch": "cloudedborn: arrive-poll lot=0x[0-9A-F]{16} state=loaded sim-on-lot=True sim-alive=True arrivals=[1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "arrive-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "state=loaded sim-on-lot=True"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "MP-1 household: lot paged in, the Sim on it and alive"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the page-in checks finish (census lines)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "end state"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=True state-after=loaded door=\\S+ hhdest=[1-9]": {
+        "match": [
+          "cloudedborn: hhdest lever=False lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=loaded door=True hhdest=1"
+        ],
+        "noMatch": [
+          "cloudedborn: hhdest lever=True lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=loaded door=True hhdest=1",
+          "cloudedborn: hhdest lever=False lot=0x0908001F824947A0 residential=True state-before=clouded queued=True state-after=clouded door=False hhdest=0"
+        ]
+      },
+      "cloudedborn: arrive who=npc lot=0x[0-9A-F]{16} state-before=(clouded|unloading) state-after=": {
+        "match": [
+          "cloudedborn: arrive who=npc lot=0x0908001F824947A0 state-before=clouded state-after=loaded on-lot=True"
+        ],
+        "noMatch": [
+          "cloudedborn: arrive who=household lot=0x0908001F824947A0 state-before=clouded state-after=loaded on-lot=True",
+          "cloudedborn: arrive who=npc lot=0x0908001F824947A0 state-before=loaded state-after=loaded on-lot=True"
+        ]
+      },
+      "cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=(clouded|unloading) state-after=": {
+        "match": [
+          "cloudedborn: arrive who=household lot=0x0908001F824947A0 state-before=unloading state-after=clouded on-lot=True"
+        ],
+        "noMatch": [
+          "cloudedborn: arrive who=npc lot=0x0908001F824947A0 state-before=clouded state-after=loaded on-lot=True"
+        ]
+      },
+      "cloudedborn: arrive-poll lot=0x[0-9A-F]{16} state=loaded sim-on-lot=True sim-alive=True arrivals=[1-9]": {
+        "match": [
+          "cloudedborn: arrive-poll lot=0x0908001F824947A0 state=loaded sim-on-lot=True sim-alive=True arrivals=2 hh=1 npc=1 far=0 declined=0 deferred=0"
+        ],
+        "noMatch": [
+          "cloudedborn: arrive-poll lot=0x0908001F824947A0 state=clouded sim-on-lot=True sim-alive=True arrivals=1 hh=1 npc=0 far=0 declined=0 deferred=0",
+          "cloudedborn: arrive-poll lot=0x0908001F824947A0 state=loaded sim-on-lot=False sim-alive=True arrivals=1 hh=1 npc=0 far=0 declined=0 deferred=0"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

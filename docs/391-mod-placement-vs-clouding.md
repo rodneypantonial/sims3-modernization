@@ -177,3 +177,28 @@ Both: Fix ledger rows, docs/370 §137 pointer, PLAN.md line in the same commit, 
   needed, row 18).
 - a1 also covers rows 17-18 (EA `TeleportCarToLot`, user-set positions). Garbage Service upstream note if a player hits
   it: skip or drive (not teleport) to a lot whose `FindBin` is null.
+
+## 8. Built (2026-12-08, branch `feature/clouded-arrive-1208` on `bugfix/census-objdiff-identity-1208` @75d84c4e0; ships on static analysis, smoke queued, not run)
+
+- **I-721-2 settled: sync page-in** [verified, static]. The native fire of event 0x11 is a direct call into the script host at the tail
+  of the object's lot tracker (`0xC8AC70` -> `0xC8A290` -> `0x78F2B0`, invoke slot `+0x134`), after the new lot is written; the only
+  native work after it re-reads lots by id. Page-ins create objects, never lots. A far take (reset + fade of the Sim whose dispatch is
+  still on the stack) waits one tick. Ledger §721.
+- **MP-1 `cloudedarrive`** (`CloudedArrive.cs`, `CloudedArriveCore.cs`; `CloudedVenues.cs` H8 calls `CaArrive` right before EA's body;
+  `CloudedBorn.cs` `CaStep` per tick, `CaReset` at world quit). No switch: acts only on a lot that is not Loaded and only with
+  `cloudedborn` on, in live state (a travel / save load keeps its own §92 path). State = `RcSlicing` (unloading) > Loading > `CbIndex`
+  or `RcIsOut` (clouded); Loading is not on this base (CloudedSliced): the merge wires `SpiLoading` / `SpiActivate` into `CaState`.
+  Household / selected / unknown scope (`IsPlayerSim`, not `HouseholdExempt`: `HouseholdToo` never lifts it): page in now, sync;
+  unloading: flush the drop, then page in (next tick when the flush must settle, `CaStep`, up to 300 ticks, then the live scan).
+  Unseen NPC with `unloaddesimfar`'s take on (`UhOn`): `FarSurface.TakeForUnload(sim, lot, 6)` next tick, a decline pages in. Every
+  other NPC: page in. Never the de-sim stub.
+- **MP-2 `cloudedhhdest`** (`CloudedVenues.cs` `VnDest(lot, why, actor)`, delimited block): H1/H2 pass the actor; with the venue
+  lever off, a household-scope actor's clouded destination pages in (NPC actors keep the lever). Fixes row 3 (GoHere vampire
+  teleport, caregiver drop): the front door exists before `GoHereEx.Teleport` reads it.
+- Counters [6078-6084]: arrivals on a non-Loaded lot, household page-ins, NPC page-ins, far takes, far declines, deferred page-ins,
+  household destination page-ins without the lever. Log (capped 200): `clouded-arrive: <state> why= sim= lot= scope= action= ms=`,
+  `clouded-arrive: hhdest why= sim= lot= scope=household action=pagein`, `clouded-arrive: far-declined ...`.
+- Harness: `CloudedBornCheck arrive hh|npc|arrive-poll|hhdest`; repro `clouded-arrive-bp`; queue `clouded-arrive-1208` (principle
+  smoke, not chained; r1f tuning with the venue lever and route hook off). Selftest `tools/selftest/cloudedarrive/run.ts [--mutate]`
+  (rules state x scope x unseen x far, source shape, 12 mutants).
+- Not covered: the far arm in a game run (needs farsimt4 / farhold / `[Far] Surface=1`); Loading until the merge with CloudedSliced.

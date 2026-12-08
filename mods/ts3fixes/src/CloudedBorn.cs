@@ -299,6 +299,7 @@ namespace Ts3Fixes
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
+            CaReset();   // docs/391 MP-1
             if (!CbLive()) return;
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
@@ -1422,6 +1423,7 @@ namespace Ts3Fixes
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
+            CaStep();   // docs/391 MP-1 cloudedarrive: far takes and deferred page-ins of arrivals on clouded lots
             CtsTick();  // docs/370 §61 a held time-statue type changed holder: its lot pages in first
             if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
@@ -1529,6 +1531,8 @@ namespace Ts3Fixes
             }
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "venuenpc" || op == "venuehh") return VnVisitCheck(op == "venuehh");   // docs/370 §43 lever 1
+            if (op == "arrive hh" || op == "arrive npc" || op == "arrive-poll") return CaHarness(op);   // docs/391 MP-1
+            if (op == "hhdest") return CaHhDestCheck();   // docs/391 MP-2
             if (op == "venuetele" || op == "venuetele-poll") return VnTeleCheck(op == "venuetele-poll");   // docs/370 §43.1 H8 teleport arrival
             if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
