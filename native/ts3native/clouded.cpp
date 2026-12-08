@@ -65,8 +65,9 @@ typedef void* ClP;
 #define CL_T5(f, s, a, b, c, d, e) ((DWORD(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)(f))((ClP)(uintptr_t)(s), 0, (DWORD)(uintptr_t)(a), (DWORD)(uintptr_t)(b), (DWORD)(uintptr_t)(c), (DWORD)(uintptr_t)(d), (DWORD)(uintptr_t)(e))
 
 // CL_IC_VERSION: the internal-call surface (2 = Mark op 9 + RhRec what 10..13, docs/370 sec. 62.7; 3 = TreeMerge on treedrop1207e,
-// docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 4, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207; 5 = save-load Defer*/Bound/Census, docs/370
+// §10.1, saveload-born-cloud-1208); the export struct stays CL_VERSION
+static const int CL_VERSION = 1, CL_IC_VERSION = 5, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -85,6 +86,13 @@ static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native on
 // unchanged since the world file (saved as a born row).
 static const DWORD CL_SAME = 0x200;
 struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only
+// CL_SLDEF lives in `defer` (session only, never written): deferred on a save load ([Clouded] SaveLoad, docs/370 §10.1: source the
+// save's .nhd working copy, binds by save index at page-in)
+static const DWORD CL_SLDEF = 0x400;
+// save-load bind (docs/51 V-712-1/2, capstone Steam 1.67): host [0x11D4BBC] (0x7692B0), object manager [0x11DC350] (0x938B50), lookup
+// 0x939560 (thiscall lo, hi; ret 8), component 0x935770 (thiscall [0x11E90F8]; ret 4), gates 0x11E90F4 / 0x11E90F5
+static const DWORD CL_HOST_PP = 0x011D4BBC, CL_OBJMGR_PP = 0x011DC350, CL_OBJ_FIND = 0x00939560, CL_COMP = 0x00935770, CL_COMP_KEY = 0x011E90F8;
+static const DWORD CL_BIND_OFF = 0x011E90F4, CL_STACK_ON = 0x011E90F5;
 
 // ts3native_clouded (docs/370 §3): Atlas reads it with GetProcAddress; Abi 1. Counters are this block's own (no
 // ts3native_counters slot). RegisterPageSource / RegisterPolicy keep the caller's pointer for Abi 1 (no call site yet).
@@ -152,7 +160,7 @@ static char g_clWorld[128];
 static LONG g_clWhy[13];  // 12: a lot on the record-skip pick list (§57) is never born whole
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
                                        "source not a DBPF file package", "not listed", "set full", "other world file", "fault", "lot type not listed",
-                                       "source not a .world file (a save load: script state binds by save index, V-660-5)"};
+                                       "source not a .world file (a save load: script state binds by save index, V-660-5)"};  // a save load with SaveLoad=1: 11 = not a .nhd, 6 = not on the defer list, 10 = not community
 static DWORD g_clSrcVt;  // vtable of the last refusal-5 source (log only)
 static wchar_t g_clRoot[MAX_PATH];  // ...\The Sims 3\ts3native\lw\clouded\ (trailing backslash)
 
@@ -742,6 +750,91 @@ static ClU64 RkWorldLot(DWORD lot);  // clouded-recskip-ops.inl
 static bool RkPickedLot(ClU64 lot);
 static DWORD RkEaLoad(ClP lot, DWORD ctx, DWORD table, DWORD set, u8* flag);
 
+// ---- save-load defer (docs/370 §10.1) ----
+static int g_clSaveLoad;                              // [Clouded] SaveLoad (needs Born live)
+static bool g_clArmed;  // ts3fixes armed its EndLoadObjects hold (DeferStage op 3): without it a save load never defers (its post-loads would run unbound)
+static ClLot g_clDefList[CL_MAX];                     // the defer list of this world key (rows staged by ts3fixes at a save)
+static int g_clDefListN, g_clDefN;                    // list rows; CL_SLDEF rows in g_clSet
+static wchar_t g_clDefFor[MAX_PATH], g_clDefSrc[MAX_PATH];
+static ClU64 g_clDefSize, g_clDefTime, g_clDefGuid, g_clDefTicks;
+static bool ClNhdFile(const wchar_t* p) {
+    const size_t n = wcslen(p);
+    return n > 4 && !_wcsicmp(p + n - 4, L".nhd");
+}
+// world key of a lot source: file stem ("...\Sunset Valley.nhd" and "...\Sunset Valley.world" give the same key)
+static void ClStemKey(const wchar_t* src, char* out, size_t cap) {
+    char n[MAX_PATH];
+    ClNarrow(src, n, sizeof n);
+    char* dot = strrchr(n, '.');
+    const char* sl = strrchr(n, '\\');
+    if (dot && (!sl || dot > sl)) *dot = 0;
+    const size_t l = strlen(n);  // a save's working copy is "<world>_0x<16 hex>.nhd" [inferred from rerun logs]: same key as the world
+    if (l > 19 && !_strnicmp(n + l - 19, "_0x", 3) && strspn(n + l - 16, "0123456789abcdefABCDEF") == 16) n[l - 19] = 0;
+    ClKey(n, out, cap);
+}
+// 0 = defer; else the refusal (kClWhy). Household guard: community only, never the active lot, only listed lots.
+// A residential lot only when its staged row says vacant (CloudedCore.VacantRow; household never), as the world-file born rule.
+static int ClDeferDecide(bool on, bool nhd, DWORD type, bool active, bool listed, bool vacant) {
+    if (!on) return 4;
+    if (!nhd) return 11;
+    if (active) return 3;
+    if (type != 1 && !(type == 0 && vacant)) return 10;
+    return listed ? 0 : 6;
+}
+static bool ClDeferHead(const char* p, size_t n, ClU64* guid, ClU64* ticks) {
+    char head[120];
+    size_t i = 0;
+    for (; i < n && i + 1 < sizeof head && p[i] != '\n'; i++) head[i] = p[i];
+    head[i] = 0;
+    return sscanf_s(head, "# clouded defer 1 guid=%I64x ticks=%I64x", guid, ticks) == 2;
+}
+static bool ClDeferPath(const wchar_t* src, wchar_t* out) {
+    char k[128];
+    ClStemKey(src, k, sizeof k);
+    if (!ClRoot()) return false;
+    wchar_t d[MAX_PATH];
+    _snwprintf_s(d, MAX_PATH, _TRUNCATE, L"%sdefer", g_clRoot), CreateDirectoryW(d, NULL);
+    return _snwprintf_s(out, MAX_PATH, _TRUNCATE, L"%s\\%S.txt", d, k) > 0;
+}
+static void ClReadDefer(const wchar_t* src) {
+    if (!_wcsicmp(src, g_clDefFor)) return;
+    wcscpy_s(g_clDefFor, src), g_clDefListN = 0, g_clDefGuid = g_clDefTicks = 0;
+    wchar_t f[MAX_PATH];
+    DWORD n = 0;
+    u8* p = ClDeferPath(src, f) ? ClReadAll(f, &n) : NULL;
+    if (p && ClDeferHead((const char*)p, n, &g_clDefGuid, &g_clDefTicks)) g_clDefListN = ClParseList((const char*)p, n, g_clDefList, CL_MAX);
+    Log("clouded: saveload defer list %S lots=%d guid=%016I64x ticks=%016I64x%s", ClRel(f), g_clDefListN, g_clDefGuid, g_clDefTicks, p ? "" : " (no list file)");
+    free(p);
+}
+// one row of a save-load bind ([type +0x18, +0x1C), 16 bytes: id lo, id hi, save index, stack index), as drain 0x94EF80's loop
+struct ClRow { DWORD lo, hi, index; int stack; };
+struct ClBindOps {
+    DWORD (*find)(DWORD lo, DWORD hi);            // object or 0
+    int (*comp)(DWORD obj);                       // -1 no component; bit 0 component +0x20 (skip), bit 1 +0x22
+    ClU64 (*bind)(DWORD lo, DWORD hi, DWORD index);  // host +0xEC; 0 = not bound
+    void (*stack)(DWORD lo, DWORD hi, int stack); // host +0xF0
+    void (*flag)(DWORD obj);                      // object +0x28 |= 0x400000
+};
+// returns rows bound; bound save indexes in out[0..*nb)
+static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, DWORD* out, int cap, int* nb) {
+    int k = 0;
+    *nb = 0;
+    for (int i = 0; i < n; i++) {
+        const DWORD obj = o->find(r[i].lo, r[i].hi);
+        if (!obj) continue;
+        const int c = o->comp(obj);
+        if (c < 0 || (c & 1)) continue;
+        bool failed = false;
+        if (!o->bind(r[i].lo, r[i].hi, r[i].index)) o->flag(obj), failed = true;
+        else {
+            if (r[i].stack >= 0) o->stack(r[i].lo, r[i].hi, stacksOn ? r[i].stack : -1);
+            k++;
+            if (*nb < cap) out[(*nb)++] = r[i].index;
+        }
+        if ((c & 2) && !failed) o->flag(obj);
+    }
+    return k;
+}
 static void ClReadList(const wchar_t* world) {
     if (!_wcsicmp(world, g_clSkipFor)) return;
     wcscpy_s(g_clSkipFor, world), g_clSkipN = 0;
@@ -766,15 +859,26 @@ static void ClReadList(const wchar_t* world) {
     Log("clouded: born list %S lots=%d%s", ClRel(f), g_clSkipN, p ? "" : " (no list file)");
 }
 // 0 = skip; else the reason (kClWhy)
-static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src) {
+static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* defer) {
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || CL_RB(wm + 0x41)) return 1;
     if (!Readable((const void*)(uintptr_t)lot, 0x410) || CL_RD(lot) != CL_LOT_VT) return 2;
     if (CL_RB(lot + 0xC1)) return 3;
     const DWORD type = CL_RD(lot + 0x408);  // World_GetLotType 0x787FF0: 0 residential, 1 community, 2 tutorial
     if (type != 0 && type != 1) return 10;
     const DWORD sc = set && Readable((const void*)(uintptr_t)set, 0x40) ? ClScriptCtx((const u8*)(uintptr_t)set) : 0;
-    if (!sc || CL_RB(sc + 0x42) || CL_RB(sc + 0x40) || CL_RB(sc + 0x41)) return 4;
+    const bool saveLoad = sc && CL_RB(sc + 0x42);  // BeginLoadObjects ran (type slot +4 0x9501F0 sets it): a save load
+    if (!sc || (saveLoad && !(g_clSaveLoad && g_clArmed)) || (!saveLoad && (CL_RB(sc + 0x40) || CL_RB(sc + 0x41)))) return 4;
     if (!ClSource(lot, src)) return g_clSrcVt = ClPkgVt(lot), 5;
+    if (saveLoad) {
+        *id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
+        ClReadDefer(src);
+        const int dk = ClFind(g_clDefList, g_clDefListN, *id);
+        const int why = ClDeferDecide(true, ClNhdFile(src), type, false, dk >= 0, dk >= 0 && (g_clDefList[dk].flags & CL_VACANT));
+        if (why) return why;
+        if (g_clSetN >= CL_MAX) return 7;
+        if (g_clDefN && _wcsicmp(src, g_clDefSrc)) return 8;
+        return *defer = true, 0;
+    }
     if (!ClWorldFile(src)) return 11;
     ClReadList(src);
     *id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
@@ -804,10 +908,11 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     ClRegisterIcs();  // the first lot load of the first world: Mono is up, ts3fixes' world-load code has not run yet
     ClU64 id = 0;
     int why = 9;
+    bool defer = false;
     wchar_t src[MAX_PATH];
     __try {
         if (g_rkOn) RkWorldLot((DWORD)(uintptr_t)lot);  // §57: index + pick list of this world file before the born decision
-        why = ClWhy(ClWorld(), (DWORD)(uintptr_t)lot, set, &id, src);
+        why = ClWhy(ClWorld(), (DWORD)(uintptr_t)lot, set, &id, src, &defer);
     } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
         why = 9;
     }
@@ -815,6 +920,19 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     if (why) {
         g_clWhy[why]++;
         return RkEaLoad(lot, ctx, table, set, flag);  // §57: rows / record skips on a world-file load (EA as is when RecordSkip is off)
+    }
+    if (defer) {
+        if (!g_clDefN) {
+            wcscpy_s(g_clDefSrc, src);
+            if (!ClStat(src, &g_clDefSize, &g_clDefTime)) g_clDefSize = g_clDefTime = 0;
+        }
+        g_clSet[g_clSetN] = g_clDefList[ClFind(g_clDefList, g_clDefListN, id)];
+        ClLot& d = g_clSet[g_clSetN++];
+        d.flags &= CL_VACANT, d.defer = CL_SLDEF, d.ext = 0, d.gen = 0, g_clDefN++;  // no keep / proxy / page / refill path: the save's own lot
+        InterlockedIncrement(&ts3native_clouded.skipped);
+        if (flag) *flag = 0;
+        if (g_clVerbose) Log("clouded: saveload defer lot=0x%016I64X objects at save %lu", id, g_clSet[g_clSetN - 1].count);
+        return 1;
     }
     if (!g_clSetN) {
         wcscpy_s(g_clSrc, src);
@@ -963,6 +1081,24 @@ static void ClClose(DWORD pkg, bool commit = false) {
         Log("clouded: fault in package close");
     }
 }
+// save-load bind callbacks (V-712-2): the drain's own calls
+static DWORD ClHost() { return CL_RD(CL_HOST_PP); }
+static DWORD ClBFind(DWORD lo, DWORD hi) { return CL_T2(CL_OBJ_FIND, CL_RD(CL_OBJMGR_PP), lo, hi); }
+static int ClBComp(DWORD obj) {
+    const DWORD c = CL_T1(CL_COMP, obj, CL_RD(CL_COMP_KEY));
+    return !c ? -1 : (CL_RB(c + 0x20) ? 1 : 0) | (CL_RB(c + 0x22) ? 2 : 0);
+}
+static ClU64 ClBBind(DWORD lo, DWORD hi, DWORD index) {
+    const DWORD h = ClHost();
+    return ((ClU64(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD))(uintptr_t)CL_VT(h, 0xEC))((ClP)(uintptr_t)h, 0, lo, hi, index);
+}
+static void ClBStack(DWORD lo, DWORD hi, int st) { const DWORD h = ClHost(); CL_T3(CL_VT(h, 0xF0), h, lo, hi, (DWORD)st); }
+static void ClBFlag(DWORD obj) { CL_RD(obj + 0x28) |= 0x400000; }
+static const ClBindOps kClBind = {ClBFind, ClBComp, ClBBind, ClBStack, ClBFlag};
+static DWORD g_clBound[8192];  // save indexes bound by the last deferred page-in (ts3fixes runs their PersistPostLoad)
+static int g_clBoundN;
+static bool g_clInLoad;  // EndLoadObjects pre-hook (list mismatch): page in while the load's reader is live, world not loaded yet
+
 // objects already on a born lot that the page-in may load next to: none, or exactly the count ts3fixes announced for this lot
 // (Mark op 5: its terrain ponds, LotPond, which EA makes outside the object layer the skip leaves out; docs/370 §16)
 static ClU64 g_clPreId;
@@ -970,9 +1106,10 @@ static DWORD g_clPreN;
 static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (before > 0 && (DWORD)before == allowed); }
 // the lot's object layer from the opened world file: stream context, I/O set, resource table, the lot's slot +0x24, fix-up,
 // names, scene add (the born page-in; the record-skip page-in with rsMode 2). Sim thread, caller guards faults.
-static DWORD ClLayerRun(DWORD lot, ClU64 id, DWORD pkg, int keepGate, int rsMode, u8* ctxOk, int* err, DWORD* defer) {
+// def: a save-load deferred row (docs/370 §10.1): the save's .nhd, script context in save-load mode, rows bound here (*bound)
+static DWORD ClLayerRun(DWORD lot, ClU64 id, DWORD pkg, int keepGate, int rsMode, u8* ctxOk, int* err, DWORD* defer, bool def = false, int* bound = nullptr) {
     CRITICAL_SECTION* cs = (CRITICAL_SECTION*)(uintptr_t)(lot + 0xD0);
-    DWORD r = 0, script = 0;
+    DWORD r = 0, script = 0, e0 = 0;
     u8 flag = 1;
     bool locked = false, table = false;
     DWORD swapped = 0;  // §384 M0: the script context pointing at our vtable copy
@@ -985,7 +1122,10 @@ static DWORD ClLayerRun(DWORD lot, ClU64 id, DWORD pkg, int keepGate, int rsMode
         memset(g_clIo.set, 0, sizeof g_clIo.set);
         CL_T0(CL_SET_INIT, g_clIo.set), CL_T0(CL_RD_CTOR, g_clIo.rd), CL_T2(CL_SET_FILL, g_clIo.set, g_clIo.rd, 0);
         script = ClScriptCtx(g_clIo.set);
-        *err = !script ? -10 : CL_RB(script + 0x42) ? -11 : CL_RB(script + 0x41) || CL_RB(script + 0x40) ? -12 : 0;
+        *err = !script ? -10 : !def && CL_RB(script + 0x42) ? -11 : CL_RB(script + 0x41) || CL_RB(script + 0x40) ? -12 : 0;
+        // deferred: the set's fresh type object (0x9375A0 factory) in save-load mode, so 0x950280 queues (id, index, stack) rows
+        // into its +0x18 and the per-lot slot +0xC (0x94FB81 / 0x94FBAC) leaves them undrained; +0x40 stays 0 (no EndLoadObjects)
+        if (!*err && def) CL_RB(script + 0x42) = 1, e0 = CL_RD(script + 0x1C);
         if (!*err) {
             g_clStep = "resource table", CL_T1(CL_TAB_CTOR, g_clIo.table, 0), table = true;
             CL_T5(CL_TAB_LOAD, g_clIo.table, g_clIo.ctx, CL_TABLE_GROUP, (DWORD)id, (DWORD)(id >> 32), 0);
@@ -1012,6 +1152,16 @@ static DWORD ClLayerRun(DWORD lot, ClU64 id, DWORD pkg, int keepGate, int rsMode
             else if (flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
             g_clStep = "object names", *ctxOk ? CL_T3(CL_NAMES, lot, g_clIo.ctx, (DWORD)id, (DWORD)(id >> 32)) : 0;
             g_clStep = "scene add", CL_T2(CL_SCENE, lot, 1, CL_RB(lot + 0xC1) == 0);
+            if (def) {  // before the helper creators: EA's save load binds in its drain after every lot's slot (V-660-71)
+                g_clStep = "save-load bind (host +0xEC / +0xF0)";
+                const DWORD e1 = CL_RD(script + 0x1C);
+                const int n = e1 > e0 && ((e1 - e0) & 15) == 0 && (e1 - e0) / 16 < 0x10000 ? (int)((e1 - e0) / 16) : 0;
+                if (n && !(CL_VT(ClHost(), 0x3C) && (CL_T0(CL_VT(ClHost(), 0x3C), ClHost()) & 0xFF))) {
+                    const int b = ClBindRows((const ClRow*)(uintptr_t)e0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN);
+                    if (bound) *bound = b;
+                }
+                CL_RD(script + 0x1C) = e0;  // rows consumed: the set dtor never sees them again
+            }
             if (defer) *defer |= ClDeferLate(lot, *defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
             if (g_clCostOn) {
                 g_clCost[1] = ClUs(tLoad), g_clCost[2] = ClUs(g_clTBegin), g_clCost[3] = ClUs(g_clTEnd);
@@ -1064,9 +1214,11 @@ static int ClPageInBody(ClU64 id) {
     if (!g_clLive || k < 0) return -1;
     if (g_clReq) return -2;
     const DWORD wm = ClWorld();
-    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41)) return -3;
+    const bool def = (g_clSet[k].defer & CL_SLDEF) != 0;  // docs/370 §10.1: deferred on a save load
+    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
     if (CL_RB(wm + 0x45)) return -3;  // a save is being written
-    const bool refill = (g_clSet[k].flags & CL_REFILL) != 0, paged = (g_clSet[k].flags & CL_PAGED) != 0;
+    const bool refill = !def && (g_clSet[k].flags & CL_REFILL) != 0, paged = !def && (g_clSet[k].flags & CL_PAGED) != 0;
+    const wchar_t* from = def ? g_clDefSrc : g_clSrc;
     wchar_t page[MAX_PATH];
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
     if (g_clCostOn) memset(g_clCost, 0, sizeof g_clCost);
@@ -1078,10 +1230,12 @@ static int ClPageInBody(ClU64 id) {
         }
     } else {
         ClU64 size = 0, time = 0;
-        if (!g_clSrc[0] || !ClStat(g_clSrc, &size, &time) || (!refill && (size != g_clSrcSize || time != g_clSrcTime))) return -4;
-        HANDLE fh = CreateFileW(g_clSrc, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);  // a sharing violation is ours to name
+        // a deferred lot's .nhd must be the file the load read (I-712-2: the working copy changes only at a save)
+        if (!from[0] || !ClStat(from, &size, &time) || (!refill && (def ? size != g_clDefSize || time != g_clDefTime : size != g_clSrcSize || time != g_clSrcTime))) return -4;
+        if (def && (CL_RB(CL_BIND_OFF) || !ClHost())) return -13;  // the drain's own gates (0x94EFD5)
+        HANDLE fh = CreateFileW(from, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);  // a sharing violation is ours to name
         if (fh == INVALID_HANDLE_VALUE) {
-            Log("clouded: born source-open lot=0x%016I64X error %lu %S", id, GetLastError(), ClRel(g_clSrc));
+            Log("clouded: born source-open lot=0x%016I64X error %lu %S", id, GetLastError(), ClRel(from));
             return -4;
         }
         CloseHandle(fh);
@@ -1092,22 +1246,24 @@ static int ClPageInBody(ClU64 id) {
     const int kept = keeps ? (int)g_clSet[k].count - ClCloudCount(id) : 0;  // §56: the kept objects on the lot since world load
     const int before = ClLotObjects(lot);
     if (before < kept || !ClBeforeOk(before - kept, pre)) return -7;  // objects of another source on the lot: stays born, flagged foreign
-    const DWORD pkg = ClOpen(paged ? page : g_clSrc);
+    const DWORD pkg = ClOpen(paged ? page : from);
     if (pkg && paged) InterlockedIncrement(&g_clPagesR);
     if (!pkg) return -6;
     const DWORD openUs = ClUs(ClQpc() - tOpen);
     g_clReq = id;
-    g_clBsN = 0, g_clBsRow = paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes
+    g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
+    g_clBoundN = 0;
     u8 ctxOk = 0;
-    int err = 0;
-    const DWORD r = ClLayerRun(lot, id, pkg, keeps ? 2 : 0, 0, &ctxOk, &err, &g_clSet[k].defer);
+    int err = 0, bound = 0;
+    const DWORD r = ClLayerRun(lot, id, pkg, keeps ? 2 : 0, 0, &ctxOk, &err, &g_clSet[k].defer, def, &bound);
     const int after = ClLotObjects(lot);
     if (g_clCostOn) {
         g_clCost[0] += openUs, g_clCost[8] = (DWORD)after;
         Log("clouded: pagein-cost-native lot=0x%016I64X %s open-us=%lu load-us=%lu begin-us=%lu drain-us=%lu create-us=%lu names-scene-us=%lu ea-script=%lu%s objects=%d",
-            id, paged ? "page" : "world", g_clCost[0], g_clCost[1], g_clCost[2], g_clCost[3], g_clCost[4], g_clCost[5], g_clCost[6], g_clCost[7] == 1 ? "tsc" : "us", after);
+            id, paged ? "page" : def ? "save" : "world", g_clCost[0], g_clCost[1], g_clCost[2], g_clCost[3], g_clCost[4], g_clCost[5], g_clCost[6], g_clCost[7] == 1 ? "tsc" : "us", after);
     }
-    if (g_clVerbose || err || paged) Log("clouded: in lot=0x%016I64X io %d load 0x%X ctx %d objects %d (vanilla %lu%s)%s", id, err, r & 0xFF, ctxOk, after, g_clSet[k].count, refill ? ", refill" : "", paged ? " from its page" : "");
+    if (g_clVerbose || err || paged || def) Log("clouded: in lot=0x%016I64X io %d load 0x%X ctx %d objects %d (vanilla %lu%s)%s", id, err, r & 0xFF, ctxOk, after, g_clSet[k].count, refill ? ", refill" : def ? ", at save" : "", paged ? " from its page" : "");
+    if (def) Log("clouded: saveload in lot=0x%016I64X bound %d of %d save indexes", id, bound, g_clBoundN);
     if (paged) Log("clouded: recloud page-read lot=0x%016I64X gen=%lu page files read %ld written %ld", id, g_clSet[k].gen, (long)g_clPagesR, (long)g_clPagesW);
     if (err) return err;
     if (!(r & 1) || !ctxOk) return -20;
@@ -1144,6 +1300,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         return now;
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
+    if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--;
     if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN];
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
@@ -1386,6 +1543,7 @@ static int ClManifestWrite() {
     int n = 0;
     for (int i = 0; i < g_clSetN; i++) {
         const DWORD lot = ClFindLot(g_clSet[i].id);
+        if (g_clSet[i].defer & CL_SLDEF) continue;  // a deferred lot is never a born lot (ts3fixes pages them all in before the save)
         ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
         // D3 backstop: ts3fixes pages changed lots in before EA's save; one still clouded keeps its page and paged row
         if (g_clSet[i].flags & CL_PAGED) Log("clouded: save kept paged lot=0x%016I64X gen=%lu (page-in before save did not run)", g_clSet[i].id, g_clSet[i].gen);
@@ -1406,6 +1564,28 @@ static int ClManifestWrite() {
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return n;
 }
+// defer list staging (ts3fixes at its save pre-hook, rows of lots that pass its checks); written at a successful save
+static ClLot g_clStage[CL_MAX];
+static int g_clStageN = -1;  // -1 nothing staged
+static wchar_t g_clStageSrc[MAX_PATH];
+static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, const ClLot* l, int n) {
+    int k = _snprintf_s(out, cap, _TRUNCATE, "# clouded defer 1 guid=%016I64x ticks=%016I64x\n# lot id, objects at save, class census, worth, flags (2 = vacant home)\n", guid, ticks);
+    for (int i = 0; i < n && k > 0; i++) {
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", l[i].id, l[i].count, l[i].census, l[i].worth, l[i].flags & CL_VACANT);
+        k = m < 0 ? -1 : k + m;
+    }
+    return k;
+}
+static void ClDeferWrite() {
+    if (g_clStageN < 0 || !g_clStageSrc[0]) return;
+    wchar_t f[MAX_PATH];
+    static char buf[CL_MAX * 64 + 160];
+    const int k = ClDeferFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clStage, g_clStageN);
+    const bool ok = ClDeferPath(g_clStageSrc, f) && k > 0 && ClWriteAll(f, buf, (DWORD)k);
+    g_clDefFor[0] = 0;  // read again at the next load
+    Log("clouded: saveload defer-list-%s lots=%d clock=%016I64x %S", ok ? "written" : "fail", g_clStageN, g_clTicks, ClRel(f));
+    g_clStageN = -1;
+}
 static void ClSavePost(DWORD result) {
     if (!g_clLive) return;
     int n = 0;
@@ -1416,6 +1596,7 @@ static void ClSavePost(DWORD result) {
         }
         g_clHeldN = 0;
         n = result == 0 && g_clGuid ? ClManifestWrite() : 0;
+        if (result == 0 && g_clSaveLoad) ClDeferWrite();
     } __except (ClFault(GetExceptionInformation())) {
         n = -99;
     }
@@ -1440,7 +1621,7 @@ static int ClOpenImpl() {
     // 5 not a DBPF package, 6 not listed, 10 lot type, 11 not a .world file = a save load) and the source class of the last refusal 5
     Log("clouded: born open guid=%s set=%d thunk why [1 %ld, 2 %ld, 3 %ld, 4 %ld, 5 %ld, 6 %ld, 7 %ld, 8 %ld, 9 %ld, 10 %ld, 11 %ld] skipped %ld calls %ld src vt 0x%08X", g_clGuid ? "yes" : "none", g_clSetN,
         g_clWhy[1], g_clWhy[2], g_clWhy[3], g_clWhy[4], g_clWhy[5], g_clWhy[6], g_clWhy[7], g_clWhy[8], g_clWhy[9], g_clWhy[10], g_clWhy[11], (long)ts3native_clouded.skipped, (long)ts3native_clouded.calls, g_clSrcVt);
-    if (g_clSetN) return g_clSetN;  // a first-visit load: the thunk filled the set
+    if (g_clSetN > g_clDefN) return g_clSetN;  // a first-visit load: the thunk filled the set (deferred rows: a save load, read the manifest too)
     if (ClNoGameYet(g_clGuid)) return 0;
     wchar_t dir[MAX_PATH], pat[MAX_PATH], f[MAX_PATH];
     if (!ClDir(dir)) return -1;
@@ -1507,6 +1688,7 @@ static int ClQuitImpl() {
     if (g_clOut.pkg) ClOutAbortImpl();
     const int n = g_clSetN;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0;
+    g_clDefN = 0, g_clDefSrc[0] = 0, g_clDefFor[0] = 0, g_clStageN = -1, g_clBoundN = 0, g_clInLoad = false;
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
@@ -1915,6 +2097,100 @@ static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPa
     return r;
 }
 
+// save-load defer ICs: op 0 begin staging (source of lot id), 1 add row, 4 add a vacant-home row, 2 drop the staging, 3 arm (lo 1) / disarm the deferral
+static int __cdecl ClIcDeferStage(int op, DWORD lo, DWORD hi, DWORD count, DWORD census, DWORD worth) {
+    if (!g_clLive || !g_clSaveLoad) return -1;
+    if (op == 0) {
+        g_clStageN = -1;
+        int ok = 0;
+        __try {
+            const DWORD lot = ClFindLot(ClU(lo, hi));
+            ok = lot && ClSource(lot, g_clStageSrc);
+        } __except (ClFault(GetExceptionInformation())) {
+        }
+        if (ok) g_clStageN = 0;
+        return ok ? 0 : -2;
+    }
+    if (op == 2) return g_clStageN = -1, 0;
+    if (op == 3) return g_clArmed = lo != 0, 0;  // ts3fixes arms it when its hold hook went in and both switches are on
+    if ((op != 1 && op != 4) || g_clStageN < 0 || g_clStageN >= CL_MAX) return -3;
+    memset(&g_clStage[g_clStageN], 0, sizeof g_clStage[0]);
+    g_clStage[g_clStageN].id = ClU(lo, hi), g_clStage[g_clStageN].count = count, g_clStage[g_clStageN].census = census;
+    g_clStage[g_clStageN].worth = worth, g_clStage[g_clStageN].flags = op == 4 ? CL_VACANT : 0;  // op 4: a vacant home (CloudedCore.VacantRow)
+    return ++g_clStageN;
+}
+// 1 = the defer list the load used names this game and clock time; 0 = not (ts3fixes then pages every deferred lot in at once)
+static int ClDeferMatchPure(ClU64 lg, ClU64 lt, ClU64 g, ClU64 t) { return lg && lg == g && lt == t ? 1 : 0; }
+static int __cdecl ClIcDeferMatch(DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) {
+    const int m = ClDeferMatchPure(g_clDefGuid, g_clDefTicks, ClU(gLo, gHi), ClU(tLo, tHi));
+    // docs/51 I-712-4 (clock restored by EndLoadObjects) is open: both sides logged, a mismatch names which part differs
+    Log("clouded: saveload defer-match %s list guid=%016I64x ticks=%016I64x load guid=%016I64x ticks=%016I64x deferred=%d", m ? "yes" : "NO",
+        g_clDefGuid, g_clDefTicks, ClU(gLo, gHi), ClU(tLo, tHi), g_clDefN);
+    return m;
+}
+static int __cdecl ClIcDeferCount() { return g_clLive ? g_clDefN : -1; }
+static int __cdecl ClIcBound(int i) { return i < 0 ? g_clBoundN : i < g_clBoundN ? (int)g_clBound[i] : -1; }
+// the defer list row of a lot (0 count, 1 census); ~0 = not listed
+static DWORD __cdecl ClIcDeferRow(DWORD lo, DWORD hi, int what) {
+    const int k = ClFind(g_clDefList, g_clDefListN, ClU(lo, hi));
+    return k < 0 ? ~0u : what ? g_clDefList[k].census : g_clDefList[k].count;
+}
+// list mismatch: every deferred lot in now, from the EndLoadObjects pre-hook (the load's reader still live; EA's post-loads follow)
+static int ClLoadNowImpl() {
+    int fail = 0;
+    g_clInLoad = true;
+    for (int i = g_clSetN - 1; i >= 0; i--) {
+        if (!(g_clSet[i].defer & CL_SLDEF)) continue;
+        const ClU64 id = g_clSet[i].id;
+        const int rc = ClPageInImpl(id);
+        ClDoneImpl(id, rc, 1);
+        fail += rc != 0;
+        if (i > g_clSetN) i = g_clSetN;
+    }
+    g_clInLoad = false;
+    return fail;
+}
+static int __cdecl ClIcDeferLoadNow() { CL_GUARDED(ClLoadNowImpl()) }
+// census dump (vanilla reference for the saveload-roundtrip gate): op 0 begin, 1 add, 2 write lw\clouded\census\<world key>.txt,
+// 3 read row (what 0 count, 1 census; ~0 none)
+static ClLot g_clCen[4096];
+static int g_clCenN, g_clCenRead = -1;
+static bool ClCensusPath(wchar_t* f) {
+    char wk[128];
+    ClKey(g_clWorld, wk, sizeof wk);
+    if (!ClRoot() || !g_clWorld[0]) return false;
+    wchar_t d[MAX_PATH];
+    _snwprintf_s(d, MAX_PATH, _TRUNCATE, L"%scensus", g_clRoot), CreateDirectoryW(d, NULL);
+    return _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%S.txt", d, wk) > 0;
+}
+static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD census) {
+    wchar_t f[MAX_PATH];
+    if (op == 0) return g_clCenN = 0, g_clCenRead = -1, 0;
+    if (op == 1) {
+        if (g_clCenN >= 4096) return ~0u;
+        g_clCen[g_clCenN].id = ClU(lo, hi), g_clCen[g_clCenN].count = count, g_clCen[g_clCenN].census = census, g_clCen[g_clCenN].worth = 0, g_clCen[g_clCenN].flags = 0, g_clCen[g_clCenN].defer = 0, g_clCen[g_clCenN].ext = 0, g_clCen[g_clCenN].gen = 0;
+        return ++g_clCenN;
+    }
+    if (op == 2) {
+        static char buf[4096 * 48 + 64];
+        int k = _snprintf_s(buf, sizeof buf, _TRUNCATE, "# clouded census 1\n");
+        for (int i = 0; i < g_clCenN && k > 0; i++) {
+            const int m = _snprintf_s(buf + k, sizeof buf - k, _TRUNCATE, "%016I64x %lu %08lx 0 0\n", g_clCen[i].id, g_clCen[i].count, g_clCen[i].census);
+            k = m < 0 ? -1 : k + m;
+        }
+        const bool ok = k > 0 && ClCensusPath(f) && ClWriteAll(f, buf, (DWORD)k);
+        g_clCenRead = -1;
+        return ok ? (DWORD)g_clCenN : ~0u;
+    }
+    if (g_clCenRead < 0) {
+        DWORD n = 0;
+        u8* p = ClCensusPath(f) ? ClReadAll(f, &n) : NULL;
+        g_clCenRead = g_clCenN = p ? ClParseList((const char*)p, n, g_clCen, 4096) : 0;
+        free(p);
+    }
+    const int k = ClFind(g_clCen, g_clCenN, ClU(lo, hi));
+    return k < 0 ? ~0u : count ? g_clCen[k].census : g_clCen[k].count;
+}
 static bool g_clIcOk;
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -1940,12 +2216,21 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::ScriptPairs", (const void*)ClIcScriptPairs}, {"Ts3Fixes.CloudedNative::ScriptPair", (const void*)ClIcScriptPair},
         {"Ts3Fixes.CloudedNative::TreeMerge", (const void*)TdIcMerge},  // docs/370 §120 (treedrop.cpp)
         {"Ts3Fixes.CloudedNative::PageInCost", (const void*)ClIcPageInCost},
+        {"Ts3Fixes.CloudedNative::DeferStage", (const void*)ClIcDeferStage}, {"Ts3Fixes.CloudedNative::DeferMatch", (const void*)ClIcDeferMatch},  // docs/370 §10.1 (IC version 5)
+        {"Ts3Fixes.CloudedNative::DeferCount", (const void*)ClIcDeferCount}, {"Ts3Fixes.CloudedNative::Bound", (const void*)ClIcBound},
+        {"Ts3Fixes.CloudedNative::DeferRow", (const void*)ClIcDeferRow},     {"Ts3Fixes.CloudedNative::DeferLoadNow", (const void*)ClIcDeferLoadNow},
+        {"Ts3Fixes.CloudedNative::Census", (const void*)ClIcCensus},
     };
     for (const auto& ic : kIcs) g_asAddIc(ic.name, ic.fn);
     g_clIcOk = true;
 }
 // viewer channel code 38 (unseen.cpp UtViewerMsg): 1 = CloudedNative is registered (ts3fixes calls it only then)
-static u8 ClReadyMsg() { return g_clLive && g_clIcOk ? 1 : 0; }
+// [Clouded] SaveLoad (docs/370 §10.1): the ICs go in at ts3fixes' first ask (main menu), so it can arm the deferral before the
+// first save load of the session (else they register only inside that load's first lot, after the defer decision is needed)
+static u8 ClReadyMsg() {
+    if (g_clLive && g_clSaveLoad) ClRegisterIcs();
+    return g_clLive && g_clIcOk ? 1 : 0;
+}
 
 static bool ApplyClouded(const wchar_t* ini) {
     const int on = (int)GetPrivateProfileIntW(L"Clouded", L"Born", 0, ini);
@@ -1970,7 +2255,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepScriptState", 0, ini))
         g_clBsOn = PatchCalls("clouded: born script state (KeepScriptState=1, queue call 0x9503F3 -> 0x94FCE0)", kClBsSites, 1) ? 1 : -1;
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
-    Log("%s clouded: born version %d Born=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose, g_clKeepOn ? 1 : 0,
+    g_clSaveLoad = g_clLive && GetPrivateProfileIntW(L"Clouded", L"SaveLoad", 0, ini) == 1 ? 1 : 0;  // docs/370 §10.1, needs Born live; default 0
+    Log("%s clouded: born version %d Born=%d SaveLoad=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clSaveLoad, g_clVerbose, g_clKeepOn ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;
 }
