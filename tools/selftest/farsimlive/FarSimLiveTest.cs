@@ -116,6 +116,10 @@ static class FarSimLiveTest
             Check(m1 == m2, "pair drift not symmetric: " + m1 + " vs " + m2);
             Check(m1 >= -15 && m1 <= 15, "pair drift " + m1 + " above the stretch cap");
             Check(m1 == C.PairDrift(ws, a, b, 3, 10, 1 + i % 14, i % 2 == 0 ? 20 : -20, 15, sh), "pair drift differs on a second run");
+            int want = 0;   // reference: the per-day model drift summed under the stretch cap, days [10, 10 + n)
+            for (int d = 10; d < 10 + 1 + i % 14; d++) want += FarSimModel.CapStretch(want, FarSimModel.RelDriftDay(ws, a, b, 3, (uint)d, sh(d), i % 2 == 0 ? 20 : -20), 15);
+            Check(m1 == want, "pair drift equals the per-day reference: " + m1 + " vs " + want);
+            Check(C.PairDrift(ws, a, b, 3, 10, 0, 20, 15, sh) == 0, "no day: no drift");
         }
 
         Console.WriteLine(fails == 0 ? "farsimlive selftest: PASS" : "farsimlive selftest: " + fails + " FAIL");

@@ -151,6 +151,9 @@ const PINS: [string, string, string][] = [
   ['create: vector hits', 'CloudedCreate.cs', 'if (v == 1) foreach (GameObject g in fresh) CdHit(id, g.GetType().Name, "unknown", "vector", g.ObjectId);'],
   ['create: native-only hit', 'CloudedCreate.cs', 'if (v == 2) CdHit(id, "native-only", "native", "native", ObjectGuid.InvalidObjectGuid);'],
   ['create: step off / no born lot', 'CloudedCreate.cs', 'if (CbCount() <= 0) { sCdPending.Clear(); sCdPage.Clear(); return; }'],
+  ['create: an unplaced drop is counted', 'CloudedCreate.cs', 'if (v == CloudedCore.kCdDrop && alive && !inWorld) sCdDropped++;'],
+  ['create: the vector check once a second', 'CloudedCreate.cs', 'if (now >= sCdNextVec) { sCdNextVec = now + 1000000; CdVector(); }'],
+  ['create: one detector page-in per frame', 'CloudedCreate.cs', 'if (CbPageIn(id, "clouded-create")) sCdPageIns++;\r\n                return true;'],
   ['create: born set has the id', 'CloudedCreate.cs', 'return id != 0 && sCdBorn.ContainsKey(id);'],
 ];
 const src: Record<string, string> = {};
