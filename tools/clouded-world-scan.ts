@@ -13,6 +13,10 @@
 //        [--reader-proxy]   (kCloudedReaderProxy: served reader pins no longer hold the lot, docs/370 §52)
 //        [--calib-rules]   (pin rules of the build that recorded the marks fixture: EP-B statics still pins; for the calibration csv)
 //        [--future-replays] [--spawners] [--small-replays]   (kCloudedFutureReplays / kCloudedSpawners / kCloudedSmallReplays, docs/370 §63)
+//        [--household-plan]   (kCloudedHouseholdPlan: NPC home cars no longer pin, docs/376 GC-12)
+//        [--urns]   (kCloudedBornUrns: urn pin lifted, upper bound, docs/370 §71.6)  [--time-statue]   (kCloudedTimeStatue, §72)
+//        [--time-portal]   (kCloudedTimePortal: world-file time portals replayed at page-in, docs/370 §77)
+//        [--behaviour <csv>]   (GC-6, docs/376 §11.5: tools/clouded-asm-behaviour.ts csv; adds beh_buckets + beh_unscanned per lot, uncovered classes only)
 //   node tools/clouded-world-scan.ts --self-check        synthetic fixtures, no game data
 //
 // Formats [verified on file 2026-12-05, Sunset Valley + 13 other worlds; Atlas docs/063 for the object list]:
@@ -38,6 +42,7 @@ import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readIndex, refpack, type Entry } from './extract-assemblies.ts';
 import { fnv64 } from './dbpf.ts';
+import { parseCsv as parseBehaviour, type Beh } from './clouded-asm-behaviour.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const T_OBJLIST = 0x4d1a5589, T_REFS = 0x05ed1226, G_REFS = 0xf0b54d, T_LOT = 0xd063545b, T_OBJS = 0x06b981ed;
@@ -45,7 +50,7 @@ const T_OBJK = 0x02dc343f, T_OBJD = 0x319e4f1d;
 
 // ---- DBPF --------------------------------------------------------------------------------------------------------
 // index of a package without reading its body (game packages are 0.1-1.8 GB)
-function packageIndex(path: string): { fd: number; e: Entry[] } {
+export function packageIndex(path: string): { fd: number; e: Entry[] } {
   const fd = openSync(path, 'r'), h = Buffer.alloc(96);
   readSync(fd, h, 0, 96, 0);
   const off = h.readUInt32LE(64), size = h.readUInt32LE(44), ib = Buffer.alloc(size);
@@ -54,7 +59,7 @@ function packageIndex(path: string): { fd: number; e: Entry[] } {
   fake.writeUInt32LE(96, 64);
   return { fd, e: readIndex(fake) };
 }
-const unpack = (raw: Buffer, e: Entry) => e.compressed === 0xffff ? refpack(raw) : raw;
+export const unpack = (raw: Buffer, e: Entry) => e.compressed === 0xffff ? refpack(raw) : raw;
 
 export function scriptClassOf(objk: Buffer): string | null {
   const m = /scriptClass[\s\S]{1,8}?(Sims3\.[A-Za-z0-9_.+]+)/.exec(objk.toString('latin1'));
@@ -102,7 +107,23 @@ export function lotType(b: Buffer): { type: number; sub: number } | null {
 export function isHouseboatLot(b: Buffer): boolean { return b.length > 40 && b.readUInt16LE(0) >= 69 && b[b.length - 6] === 1; }
 
 // product instance -> script class, from every OBJK of the install (later packages win: EP / SP after base, delta after full)
-export function productClasses(game: string): Map<bigint, string> {
+// ccDirs (--cc-dir): extra folders whose every .package is read after the install (Mods\Packages\<set>); CC_OVERRIDES lists the
+// instances whose class a mod package changed (a rabbit-hole rug replacing an EA rabbit hole shows here).
+// --wb-known: a save's .nhd holds no WorldBuilderDataObject when the world file does (CAW worlds); the live game loads both
+export const WBFORCE = { on: false };
+export const CC_OVERRIDES: { inst: bigint; from: string; to: string; file: string }[] = [];
+// products whose OBJK has no scriptClass (component list without a script component: rocks, kelp, planters, signs): plain native
+// objects with no script proxy, read by the same lot stream reader as any object (docs/370 §41.1 Gap D, §104 point 2, §151)
+export const NOSCRIPT_OBJK = new Set<bigint>();
+// no "scriptClass" key at all (a class outside Sims3.* that scriptClassOf does not name is not script-less); a class read from any package
+// wins, as before (the map keeps its earlier behaviour for the other tools)
+export const objkScriptless = (objk: Buffer) => !objk.toString('latin1').includes('scriptClass');
+const noteObjk = (map: Map<bigint, string>, inst: bigint, objk: Buffer): string | null => {
+  const c = scriptClassOf(objk);
+  if (c) { map.set(inst, c); NOSCRIPT_OBJK.delete(inst); } else if (objkScriptless(objk) && !map.has(inst)) NOSCRIPT_OBJK.add(inst);
+  return c;
+};
+export function productClasses(game: string, ccDirs: string[] = []): Map<bigint, string> {
   const dirs = [join(game, 'GameData/Shared/Packages')];
   for (const d of readdirSync(game)) if (/^(EP|SP)\d+$/.test(d)) dirs.push(join(game, d, 'GameData/Shared/Packages'));
   const map = new Map<bigint, string>();
@@ -113,11 +134,19 @@ export function productClasses(game: string): Map<bigint, string> {
       const { fd, e } = packageIndex(join(dir, f));
       for (const x of e) if (x.type === T_OBJK) {
         const raw = Buffer.alloc(x.fileSize); readSync(fd, raw, 0, x.fileSize, x.offset);
-        const c = scriptClassOf(unpack(raw, x));
-        if (c) map.set(x.inst, c);
+        noteObjk(map, x.inst, unpack(raw, x));
       }
       closeSync(fd);
     }
+  }
+  for (const dir of ccDirs) for (const f of readdirSync(dir).filter(f => f.endsWith('.package'))) {
+    const { fd, e } = packageIndex(join(dir, f));
+    for (const x of e) if (x.type === T_OBJK) {
+      const raw = Buffer.alloc(x.fileSize); readSync(fd, raw, 0, x.fileSize, x.offset);
+      const before = map.get(x.inst), c = noteObjk(map, x.inst, unpack(raw, x));
+      if (c && before !== c) CC_OVERRIDES.push({ inst: x.inst, from: before ?? '(new)', to: c, file: f });
+    }
+    closeSync(fd);
   }
   return map;
 }
@@ -179,7 +208,7 @@ export function blockClasses(list: Buffer, refs: Buffer, product: Map<bigint, st
 }
 
 // ---- class hierarchy (decompiled script sources: one file per type, ILSpy lists every interface) -------------------
-export type ClassInfo = { full: string; asm: string; base: string | null; ifaces: string[]; hook: boolean; h3: boolean; h4: boolean; h5: boolean };
+export type ClassInfo = { full: string; asm: string; base: string | null; ifaces: string[]; hook: boolean; path?: string; h3: boolean; h4: boolean; h5: boolean };
 const HOOK = /PostWorldLoadFixup|OnWorldLoadFinished|PostWorldInit|OnPostWorldLoad|WorldLoadFixup|PostLoadFixup|OnStartupApp/;
 export function parseClassFile(src: string, asm: string): ClassInfo | null {
   const ns = /^namespace ([\w.]+);/m.exec(src)?.[1] ?? '';
@@ -195,10 +224,11 @@ export function parseClassFile(src: string, asm: string): ClassInfo | null {
 export class Hierarchy {
   byFull = new Map<string, ClassInfo>(); bySimple = new Map<string, ClassInfo>();
   add(c: ClassInfo) { this.byFull.set(c.full, c); const s = c.full.split('.').pop()!; if (!this.bySimple.has(s) || c.asm !== 'UI') this.bySimple.set(s, c); }
-  static load(dir: string): Hierarchy {
+  // extra: more roots of the same shape (one folder per assembly), e.g. decompiled CC / store script assemblies
+  static load(dir: string, extra: string[] = []): Hierarchy {
     const h = new Hierarchy();
-    const walk = (d: string, asm: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, asm); else if (f.endsWith('.cs')) { const c = parseClassFile(readFileSync(p, 'utf8'), asm); if (c) h.add(c); } } };
-    for (const asm of readdirSync(dir)) if (statSync(join(dir, asm)).isDirectory()) walk(join(dir, asm), asm);
+    const walk = (d: string, asm: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p, asm); else if (f.endsWith('.cs')) { const c = parseClassFile(readFileSync(p, 'utf8'), asm); if (c) { c.path = p; h.add(c); } } } };
+    for (const root of [dir, ...extra]) for (const asm of readdirSync(root)) if (statSync(join(root, asm)).isDirectory()) walk(join(root, asm), asm);
     return h;
   }
   // nested classes (A+B) resolve to their outer file only for the assembly; their chain is unknown
@@ -225,12 +255,19 @@ export const HB = { on: false };
 // --ownables (kCloudedOwnables, docs/370 §50): Vehicle / BikeRack / Crib replayed at page-in; a vehicle on an occupied home stays a
 // pin ('resident vehicle': its household reads its LotHome from other lots). Owner-elsewhere and preferred vehicles need a live game.
 export const OWN = { on: false };
+// --household-plan (kCloudedHouseholdPlan, docs/376 GC-12, CloudedHouseholdCore.CarPins): with the plan on an NPC home's car no longer pins
+// (world files list NPC households only, so every occupied home's owner is NPC scope); a household-scope or reserved car still pins live.
+export const HHP = { on: false };
+export const residentCarPins = (occ: boolean, hasVehicle: boolean) => occ && hasVehicle && !HHP.on;
 export const OWNABLES = ['Vehicle', 'BikeRack', 'Crib'];
 // --desim / --apartments (docs/370 §42/§48, kCloudedDesimStub): with the stub the occupied-home rule is lifted (the household is decided live);
 // with --apartments (needs --desim) an apartment lot also loses rule 16 and the four apartment pins (CloudedCore.AptUnitLifted)
 export const DS = { desim: false, apt: false };
 export const APT_PINS = ['TombRoomMarker', 'PublicRoomMarker', 'ElevatorInterior', 'BuildableShell'];
 export const aptLifted = (kind: string) => DS.desim && DS.apt && kind === 'apartment';
+// docs/370 §77 [verified, Lot.UpdateVirtualResidentialSlots, decompiled 1.67]: a residential lot with a PublicRoomMarker has virtual
+// residential slots, so the live mark's LotFacts.ApartmentUnit is yes (B2 unit) even without a shell or an elevator
+export const aptByMarker = (lotType: number | undefined, publicRoom: boolean) => lotType === 0 && publicRoom;
 const dropApt = (kind: string, pins: string[]) => aptLifted(kind) ? pins.filter(p => !APT_PINS.includes(p)) : pins;
 // --calib-rules: the pin rules of the build that recorded docs/data/clouded-marks-fixture-1205.csv, before the §48 replayed EP statics
 // (StereoCommunity, BuffetTable, PoolBar, BarProfessional, VelvetRopes, TreasureChestEP10 were still pins), so the scan can be checked against those marks
@@ -239,11 +276,15 @@ export const EPB_PINS = ['StereoCommunity', 'BuffetTable', 'PoolBar', 'BarProfes
 // --tombs / --festivals (kCloudedTombs / kCloudedFestivals, docs/370 §70): CloudedCore.SpecialLifted; tombs also lift rule 16 on a lot
 // that is not an apartment (CloudedCore.TombRuleLifted)
 export const SP = { tombs: false, festivals: false };
-export const specialLifted = (key: string) => (SP.tombs && ['TombRoomMarker', 'KeystonePanel', 'TreasureSpawnPoint'].includes(key)) || (SP.festivals && key === 'SeasonalLotMarker');
+// --urns (kCloudedBornUrns, §71.6): the urnstone type pin drops; each urn is judged live (player-scope dead Sim, inventory urn, claimed grave, ghost out, haunt, travel keep it), so offline this is an UPPER bound.
+// --time-statue (kCloudedTimeStatue, §72): the future-world time statue pin drops (needs --world-types).
+export const UR = { on: false }, TS = { on: false };
+export const statuePin = (isStatue: boolean) => isStatue && !TS.on ? 'time statue' : '';
+export const specialLifted = (key: string) => (UR.on && (key === 'urnstone' || key === 'Urnstone')) || (SP.tombs && ['TombRoomMarker', 'KeystonePanel', 'TreasureSpawnPoint'].includes(key)) || (SP.festivals && key === 'SeasonalLotMarker');
 // docs/370 §63: --future-replays (kCloudedFutureReplays: TubeElevator / HoloGraphicPlantObject replayed at page-in), --spawners
 // (kCloudedSpawners: vacation spawner lots born, EA's pre-spawn redone at page-in, random-equal). CUR.community = the lot being scanned is a
 // community lot: EA's RoleManagerTask skips role givers elsewhere (CloudedCore.ClassifyHooks community argument, §48).
-export const FR = { on: false }, SPW = { on: false }, SR = { on: false }, CUR = { community: true };
+export const FR = { on: false }, SPW = { on: false }, SR = { on: false }, TP = { on: false }, CUR = { community: true };
 export const ROLE_GIVER_CLASSES = ['Piano', 'ShoppingRegister', 'BaristaBar', 'ShowStage', 'FutureFoodSynthesizer', 'StylingStation', 'TattooChair', 'KissingBooth'];
 export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) {
   if (CALIB.on && EPB_PINS.includes(key)) return false;
@@ -252,6 +293,7 @@ export function pinLifted(key: string, wbKnown: boolean, spawnerQuiet: boolean) 
   if (FR.on && (key === 'TubeElevator' || key === 'HoloGraphicPlantObject')) return true;
   if (SPW.on && key === 'ObjectSpawner') return true;
   if (SR.on && ['DigitalFishTank', 'ClothingPedestal', 'MinorPetBirdLarge'].includes(key)) return true;   // §63 kCloudedSmallReplays
+  if (TP.on && key === 'TimePortal') return true;   // §77 kCloudedTimePortal
   if (['HorseJump', 'Potion', 'SculptingStation', 'SlidingBookcase'].includes(key)) return true;   // CloudedCore.PinLifted: always replayed (§41.8, §60)
   if (OWN.on && OWNABLES.includes(key)) return true;
   return key === 'world builder data' ? wbKnown : ['Counter', 'Bed', 'TV', 'ParkingSpace', 'MooringPost', 'Mailbox', 'IPartOfCookingProcess', 'IDataDrivenObject', 'IArtPedestal',
@@ -271,7 +313,7 @@ function pinOfRaw(h: Hierarchy, cls: string, wbKnown: boolean, spawnerQuiet: boo
   if (!ch.length) return null;   // unknown class: not a pin by itself; reported as uncovered
   const has = (s: string) => ch.some(c => c.full.endsWith('.' + s) || c.ifaces.includes(s));
   if (has('RabbitHole')) return 'rabbit hole';
-  if (has('IUrnstone')) return 'urnstone';
+  if (has('IUrnstone') && !UR.on) return 'urnstone';   // --urns: kCloudedBornUrns lifts the type pin (§71.6)
   if (has('IHasWorldBuilderData') && !wbKnown) return 'world builder data';
   if (has('IRoleGiver') && CUR.community) return 'role giver';
   if (!GAMEPLAY.has(ch[0].asm)) return 'unknown scope ' + cls;
@@ -354,7 +396,7 @@ export function hooksOf(h: Hierarchy, cls: string): string[] {
 }
 
 // ---- world --------------------------------------------------------------------------------------------------------
-export type LotRow = { world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>; classes?: string[];
+export type LotRow = { behaviour?: string; behUnscanned?: number; world: string; lot: string; kind: string; venue: string; objects: number; born: 'yes' | 'no' | 'venue?'; reason: string; bornVenues: 'yes' | 'no'; reasonVenues: string; uncovered: Map<string, number>; classes?: string[];
   bornHooks?: 'yes' | 'no' | 'venue?'; reasonHooks?: string; disagree?: string[]; hookPins?: string[]; classPins?: string[]; occupied?: string; hull?: boolean; hbLot?: boolean;
   bornKeep?: 'yes' | 'no' | 'venue?'; reasonKeep?: string; kept?: number; bornProxy?: 'yes' | 'no' | 'venue?'; reasonProxy?: string };
 // kCloudedKeepObjects (docs/370 §56): these pins load alone on a born lot (native per-object keep) instead of pinning it
@@ -382,7 +424,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     return cache.get(inst)!;
   };
   // EA's StartupComplete sees HasData when any data object exists (lot or layer list): the mark then lifts the wb pin
-  const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject')) || !!script?.wb;
+  const wbKnown = [...lists.keys()].some(i => (classesOf(i) ?? []).some(c => c !== null && last(c) === 'WorldBuilderDataObject')) || !!script?.wb || WBFORCE.on;
   const future = FUTURE.test(name), spawnerQuiet = !VACATION.test(name) && (!future || worldTypes);
   const rows: LotRow[] = lots.map(x => {
     const lt = lotType(body(x)); CUR.community = !lt || lt.type === 1;
@@ -393,13 +435,13 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
     const hbLot = isHouseboatLot(body(x));
     const venue = !lt ? '?' : lt.sub < 0 ? '' : lt.type === 1 ? tn.commercial[lt.sub] ?? `sub ${lt.sub}` : lt.sub ? tn.residential[lt.sub] ?? `sub ${lt.sub}` : '';
     const kind = all === null ? 'not decoded' : hbLot || has('Houseboat') ? 'houseboat' : has('Gangway') || has('MooringPost') ? 'dock'
-      : venue === 'kEP9_Apartment' || has('BuildableShell') || has('ElevatorInterior') ? 'apartment' : has('RabbitHole') ? 'rabbit hole'
+      : venue === 'kEP9_Apartment' || has('BuildableShell') || has('ElevatorInterior') || aptByMarker(lt?.type, has('PublicRoomMarker')) ? 'apartment' : has('RabbitHole') ? 'rabbit hole'
       : !cls.length ? 'empty' : !lt ? 'lot type ?' : lt.type === 0 ? 'residential' : lt.type === 1 ? 'community' : `type ${lt.type}`;
     const occ = script === null ? null : script.occupied.has(x.inst);
     // CloudedCore.Decide order for the facts a file holds; Sims-on / refs / camera follow the occupied homes at a new game.
     // venues (lever 1): rule 14 off and VENUE_LIFT pins lifted, so the venue sub type no longer decides anything.
     // hp: the hook classifier's pins (gap E) in place of the class-list pins
-    const extraPins = (): string[] => future && worldTypes ? [has('ICauseEffectSpawner') && !lever3b ? 'cause-effect spawner' : '', has('ITimeStatue') ? 'time statue' : ''].filter(Boolean) : [];
+    const extraPins = (): string[] => future && worldTypes ? [has('ICauseEffectSpawner') && !lever3b ? 'cause-effect spawner' : '', statuePin(has('ITimeStatue'))].filter(Boolean) : [];
     const pinsOf = (venues: boolean) => dropApt(kind, [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean).concat(extraPins()))] as string[]);
     const why = (venues: boolean, hp?: string[]) => {
       const pins = dropApt(kind, hp ? hp.filter(p => !(venues && VENUE_LIFT.has(p))) : [...new Set(cls.map(c => pinOf(h, c, wbKnown, spawnerQuiet, venues)).filter(Boolean))] as string[]);
@@ -425,7 +467,7 @@ export function scanWorld(file: string, product: Map<bigint, string>, h: Hierarc
         if (!a !== !b) disagree.push(`${last(c)} classlist=${a ?? 'none'} hooks=${b ?? 'none'}`);
       }
       extraPins().forEach(x => hp.add(x));
-      if (OWN.on && occ && has('Vehicle')) hp.add('resident vehicle');
+      if (OWN.on && residentCarPins(occ, has('Vehicle'))) hp.add('resident vehicle');
       hpins = dropApt(kind, [...hp]);
     }
     // keep lever: the hook pins minus the kept kinds; kept = objects of a kept kind (the native keep list)
@@ -523,6 +565,9 @@ export function selfCheck() {
   // a count that does not match the heads is refused
   const bad = Buffer.from(list); bad.writeUInt32LE(4, 52); assert.throws(() => objectKeyStarts(bad));
   assert.equal(scriptClassOf(Buffer.from('\x00modelKey\x00scriptClass\x05\x00\x00Sims3.Gameplay.Objects.Beds.BedDouble\x00')), 'Sims3.Gameplay.Objects.Beds.BedDouble');
+  // script-less OBJK: no scriptClass key at all; a class outside Sims3.* is not script-less (scriptClassOf does not name it)
+  assert.ok(objkScriptless(Buffer.from('\x00modelKey\x00\x02\x00')) && !objkScriptless(Buffer.from('\x00scriptClass\x05NRaas.Thing\x00')));
+  assert.equal(scriptClassOf(Buffer.from('\x00scriptClass\x05NRaas.Thing\x00')), null);
   // lot type after the last string; sub type only from record version 43 on
   const lotRec = (ver: number, tail: number[]) => { const str = Buffer.from('World/X/HouseName:abc', 'utf16le'), n = Buffer.alloc(4), v = Buffer.alloc(40); v.writeUInt16LE(ver); n.writeUInt32LE(str.length / 2);
     return Buffer.concat([v, n, str, Buffer.from(Uint32Array.from(tail).buffer)]); };
@@ -621,6 +666,7 @@ export function selfCheck() {
   // §48: apartment pins drop only with --desim --apartments and only on apartment lots
   assert.equal(aptLifted('apartment'), false); DS.desim = true; assert.equal(aptLifted('apartment'), false); DS.apt = true;
   assert.equal(aptLifted('apartment'), true); assert.equal(aptLifted('residential'), false);
+  assert.equal(aptByMarker(0, true), true); assert.equal(aptByMarker(1, true), false); assert.equal(aptByMarker(0, false), false); assert.equal(aptByMarker(undefined, true), false);
   assert.deepEqual(dropApt('apartment', ['BuildableShell', 'TV']), ['TV']); assert.deepEqual(dropApt('community', ['BuildableShell']), ['BuildableShell']); DS.desim = DS.apt = false;
   // --ownables: Vehicle / BikeRack / Crib lift only with the flag
   // --reader-proxy: only the proxy families leave the pin list, and only with the flag
@@ -636,7 +682,11 @@ export function selfCheck() {
   FR.on = true; assert.equal(pinLifted('TubeElevator', true, true), true); assert.equal(pinLifted('HoloGraphicPlantObject', true, true), true); FR.on = false;
   assert.equal(pinLifted('ObjectSpawner', true, false), false); SPW.on = true; assert.equal(pinLifted('ObjectSpawner', true, false), true); SPW.on = false;
   assert.equal(pinLifted('DigitalFishTank', true, false), false); SR.on = true; assert.equal(pinLifted('MinorPetBirdLarge', true, false), true); SR.on = false;
+  assert.equal(pinLifted('TimePortal', true, true), false); TP.on = true; assert.equal(pinLifted('TimePortal', true, true), true); TP.on = false;
   CUR.community = false; assert.equal(pinOf(h, 'Sims3.Gameplay.Objects.A.Barista', true, true), null); CUR.community = true;
+  assert.equal(residentCarPins(true, true), true); HHP.on = true; assert.equal(residentCarPins(true, true), false); assert.equal(residentCarPins(false, true), false); HHP.on = false;   // GC-12
+  assert.equal(statuePin(true), 'time statue'); TS.on = true; assert.equal(statuePin(true), ''); TS.on = false; assert.equal(statuePin(false), '');   // §72
+  assert.equal(specialLifted('urnstone'), false); UR.on = true; assert.equal(specialLifted('urnstone'), true); assert.equal(specialLifted('Urnstone'), true); assert.equal(specialLifted('Piano'), false); UR.on = false;   // §71.6
   assert.equal(pinLifted('Crib', true, true), false); OWN.on = true;
   assert.equal(pinLifted('Crib', true, true), true); assert.equal(pinLifted('Vehicle', true, true), true); assert.equal(pinLifted('BuildableShell', true, true), false); OWN.on = false;
   const hk = new Hierarchy(), hadd = (src: string) => hk.add(parseClassFile(src, 'Sims3GameplayObjects')!);
@@ -661,6 +711,10 @@ export function selfCheck() {
     const floor: Record<string, number> = { 'Sunset Valley.world': 0.95, 'Bridgeport.world': 0.99, 'IslaParadiso.world': 0.97 };
     for (const [w, f] of Object.entries(floor)) { const s = st.get(w)!; assert.ok(s && s.ok / s.n >= f, `${w}: offline verdict agrees with the game on ${s?.ok}/${s?.n}, floor ${f}`); }
   }
+  // GC-6 behaviour columns
+  const bm = parseBehaviour(['h', 'Oven,S,TIMED,1,0,0,0,0,0,0', 'Dragon,S,LISTENER,0,0,1,0,0,0,1', 'Rug,S,INERT,0,0,0,0,0,0,0'].join('\n'));
+  assert.deepEqual(behaviourColumns(new Map([['A.Oven', 2], ['Dragon', 1], ['B.Rug', 1], ['Mystery', 4]]), bm), { buckets: 'INERTx1;LISTENERx1;TIMEDx1', unscanned: 1 });
+  assert.deepEqual(behaviourColumns(new Map(), bm), { buckets: '', unscanned: 0 });
   console.log('clouded-world-scan self-check ok');
 }
 
@@ -694,12 +748,19 @@ export function calibrate(rows: LotRow[], logs: string[], outFile?: string) {
   if (outFile) writeFileSync(outFile, lines.join('\n') + '\n');
 }
 
+// GC-6: per lot, the predicted generic-object bucket of each uncovered class (store / Mods assembly scan), 'Class=BUCKET' by count of classes; classes the scan did not see are counted
+export function behaviourColumns(uncovered: Map<string, number>, beh: Map<string, Beh>): { buckets: string; unscanned: number } {
+  const per = new Map<string, number>(); let unscanned = 0;
+  for (const c of uncovered.keys()) { const b = beh.get(c.split('.').pop()!); if (!b) unscanned++; else per.set(b.bucket, (per.get(b.bucket) ?? 0) + 1); }
+  return { buckets: [...per].sort().map(([k, n]) => `${k}x${n}`).join(';'), unscanned };
+}
+
 // ---- main ---------------------------------------------------------------------------------------------------------
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, game: { type: 'string' }, decomp: { type: 'string' }, seen: { type: 'string' },
-    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'script-halves': { type: 'boolean' } } });
+    out: { type: 'string' }, houseboats: { type: 'boolean' }, worlds: { type: 'string' }, atlas: { type: 'string' }, 'cc-dir': { type: 'string' }, 'wb-known': { type: 'boolean' }, 'extra-files': { type: 'string' }, logs: { type: 'string' }, 'cal-out': { type: 'string' }, 'hooks-out': { type: 'string' }, 'disagree-out': { type: 'string' }, ownables: { type: 'boolean' }, 'world-types': { type: 'boolean' }, lever3b: { type: 'boolean' }, desim: { type: 'boolean' }, apartments: { type: 'boolean' }, 'reader-proxy': { type: 'boolean' }, tombs: { type: 'boolean' }, festivals: { type: 'boolean' }, 'calib-rules': { type: 'boolean' }, 'future-replays': { type: 'boolean' }, spawners: { type: 'boolean' }, 'small-replays': { type: 'boolean' }, 'time-portal': { type: 'boolean' }, 'household-plan': { type: 'boolean' }, urns: { type: 'boolean' }, 'time-statue': { type: 'boolean' }, 'script-halves': { type: 'boolean' }, behaviour: { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
+  WBFORCE.on = !!a['wb-known']; CALIB.on = !!a['calib-rules']; HB.on = !!a.houseboats; OWN.on = !!a.ownables; SP.tombs = !!a.tombs; SP.festivals = !!a.festivals; FR.on = !!a['future-replays']; SPW.on = !!a.spawners; SR.on = !!a['small-replays']; TP.on = !!a['time-portal']; HHP.on = !!a['household-plan']; UR.on = !!a.urns; TS.on = !!a['time-statue']; RP.on = !!a['reader-proxy']; DS.desim = !!a.desim; DS.apt = !!a.apartments;
   if (DS.apt && !DS.desim) throw new Error('--apartments needs --desim');
   const game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
@@ -710,17 +771,21 @@ if (import.meta.main) {
     const wd = join(game, d, 'GameData/Shared/NonPackaged/Worlds');
     if (existsSync(wd)) for (const f of readdirSync(wd)) if (f.endsWith('.world') && (!a.worlds || a.worlds.split(',').includes(f))) files.push(join(wd, f));
   }
-  const t0 = Date.now(), h = Hierarchy.load(decomp), product = productClasses(game);
+  for (const x of (a["extra-files"] ?? "").split(",").filter(Boolean)) files.push(x); // a save .nhd: the save's lots and objects
+  const t0 = Date.now(), h = Hierarchy.load(decomp), product = productClasses(game, a['cc-dir'] ? a['cc-dir'].split(',') : []);
+  { const by = new Map<string, number>(); for (const o of CC_OVERRIDES) { const k = `${o.file}: ${o.from} -> ${o.to}`; by.set(k, (by.get(k) ?? 0) + 1); } for (const [k, n] of by) console.log(`CC class ${k} x${n}`); }
   const tn: Tuning = { commercial: enumNames(decomp, 'CommercialLotSubType'), residential: enumNames(decomp, 'ResidentialLotSubType') };
   console.log(`classes ${h.byFull.size}, products ${product.size}, worlds ${files.length}, seen ${seen.size}, atlas ${atlas ? 'yes' : 'no'} (${Date.now() - t0} ms)`);
   const rows: LotRow[] = [];
   const ht = hookTables(readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedCore.cs'), 'utf8'));
   const halves = new Map<string, Map<string, number>>();
   for (const f of files) { const sf = await scriptFacts(readFileSync(f), atlas, a['script-halves'] ? h : undefined); if (sf) halves.set(basename(f), sf.standalone); rows.push(...scanWorld(f, product, h, seen, sf, tn, ht, !!a['world-types'] || !!a.lever3b, !!a.lever3b, !!a.desim)); }
+  const beh = a.behaviour ? parseBehaviour(readFileSync(a.behaviour, 'utf8')) : null;
+  if (beh) for (const r of rows) { const c = behaviourColumns(r.uncovered, beh); r.behaviour = c.buckets; r.behUnscanned = c.unscanned; }
   if (a.logs) calibrate(rows, a.logs.split(','), a['cal-out']);
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied,would_born_keep,reason_keep,kept_objects,would_born_proxy,reason_proxy'].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
-    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? '', r.bornKeep ?? '', r.reasonKeep ?? '', r.kept ?? 0, r.bornProxy ?? '', r.reasonProxy ?? ''].map(v => esc(String(v))).join(','))).join('\n') + '\n';
+  const csv = ['world,lot,kind,venue,objects,would_born,reason,would_born_hooks,reason_hooks,uncovered_classes,would_born_venues,reason_venues,hook_pins,class_pins,occupied,would_born_keep,reason_keep,kept_objects,would_born_proxy,reason_proxy' + (beh ? ',beh_buckets,beh_unscanned' : '')].concat(rows.map(r => [r.world, r.lot, r.kind, r.venue, r.objects, r.born, r.reason, r.bornHooks ?? '', r.reasonHooks ?? '',
+    [...r.uncovered].sort((x, y) => y[1] - x[1]).map(([c, n]) => `${c.split('.').pop()}x${n}`).join(';'), r.bornVenues, r.reasonVenues, (r.hookPins ?? []).join(';'), (r.classPins ?? []).join(';'), r.occupied ?? '', r.bornKeep ?? '', r.reasonKeep ?? '', r.kept ?? 0, r.bornProxy ?? '', r.reasonProxy ?? '', ...(beh ? [r.behaviour ?? '', r.behUnscanned ?? 0] : [])].map(v => esc(String(v))).join(','))).join('\n') + '\n';
   if (a.out) writeFileSync(a.out, csv);
   if (a['script-halves']) for (const [w, m] of halves) for (const l of scriptHalves(rows.filter(r => r.world === w), m)) console.log(`HALVES ${w} | ${l}`);
   // summary per world + ranked uncovered classes (lots, objects, flags)
