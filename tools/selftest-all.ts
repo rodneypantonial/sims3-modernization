@@ -445,6 +445,8 @@ ${tail(String(e.stdout ?? '') + String(e.stderr ?? '') + String(e.message ?? '')
       'call "' + join(vsdir, 'VC', 'Auxiliary', 'Build', 'vcvars32.bat') + '" >nul || exit /b 1',
       `cd /d "${join(ROOT, 'native', 'ts3native')}"`,
       `cl /nologo /c /O1 /MT /W4 /WX /Fo${join(tmp, 'n')}\ ts3native.cpp || exit /b 1`, // tmp path has no spaces
+      // selftest.cpp holds the native tests (clouded-test.h ...): the S2 merge dropped a `}` there and nothing compiled it
+      `cl /nologo /c /O1 /MT /W4 /WX /wd4505 /Fo${join(tmp, 'n')}\\s.obj selftest.cpp || exit /b 1`,
     ].join('\r\n') + '\r\n');
     mkdirSync(join(tmp, 'n'), { recursive: true });
     execFileSync('cmd.exe', ['/c', cmd], { windowsHide: true, stdio: 'pipe', encoding: 'utf8', maxBuffer: 1 << 26 });

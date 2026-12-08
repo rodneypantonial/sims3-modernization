@@ -80,7 +80,9 @@ function runTest(tree: string, d: string): { ok: boolean; invalid: boolean } {
   catch (e: any) { return { ok: false, invalid: /error CS\d+/.test(String(e.stdout) + String(e.stderr)) }; }
 }
 
-if (process.argv.includes('--self-check')) selfCheck();
+const isMain = /mutate-clouding\.ts$/.test(process.argv[1] ?? '');
+if (!isMain) { /* imported by mutate-clouding-native.ts */ }
+else if (process.argv.includes('--self-check')) selfCheck();
 else {
   const { values: v } = parseArgs({ options: { tree: { type: 'string' }, n: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' } } });
   const tree = resolve(v.tree ?? '.'), N = Number(v.n ?? 8);
