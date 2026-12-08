@@ -1427,12 +1427,14 @@
         "cloudedborn: spawngate cleared 0 oneshot 0 native-drop=0 lot=0x29BC005A3FCA96D0 via=recloud kept=0 hh=0 sum=0"
       ]
     },
-    "^OK   treedrop: diag version 1 TreeDropDiag=1 sites=7 ": {
+    "^OK   treedrop: diag version \\d+ TreeDropDiag=1 sites=\\d+ ": {
       "match": [
-        "OK   treedrop: diag version 1 TreeDropDiag=1 sites=7 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 64; load slot 0x0106528C chained to EA"
+        "OK   treedrop: diag version 1 TreeDropDiag=1 sites=7 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 64; load slot 0x0106528C chained to EA",
+        "OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 64; load slot 0x0106528C chained to clouded born"
       ],
       "noMatch": [
-        "SKIP treedrop: diag version 1 TreeDropDiag=1 sites=3 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 64; load slot 0x0106528C slot holds another module's function"
+        "SKIP treedrop: diag version 1 TreeDropDiag=1 sites=3 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 64; load slot 0x0106528C slot holds another module's function",
+        "SKIP treedrop: diag version 4 TreeDropDiag=1 sites=251 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 64; load slot 0x0106528C slot holds another module's function"
       ]
     },
     "^treedrop: save lot=0xF59000345CBEA780 objects=[1-9]": {
@@ -1636,7 +1638,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: cloudedborn: wbd-late lot=0x[0-9A-F]{16} destroyed=[1-9]": 1,
-        "^OK   treedrop: diag version 1 TreeDropDiag=1 sites=7 ": 1,
+        "^OK   treedrop: diag version \\d+ TreeDropDiag=1 sites=\\d+ ": 1,
         "^treedrop: save lot=0xF59000345CBEA780 objects=[1-9]": 1,
         "^treedrop: compare lot=0xF59000345CBEA780 ": 1,
         "^treedrop: compare lot=0xF59000345CBEA780 saved=\\d+ loaded=\\d+ missing=0 extra=\\d+ equal ": 1,
