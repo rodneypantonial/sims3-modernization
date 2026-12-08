@@ -63,3 +63,17 @@ proxy rerun1; rhhh rerun1; rhhh-1205 (copy only, same jobs as rhhh rerun1, not c
 5. Push to dev (done with this handoff) and `node tools/harness/propagate.ts add merge/clouded-cost-1208 --kind game --scope clouded` (not done).
 6. Chain: start only on Rodney's go; it waits for r1f, saveload-1208, r2j, static-sample-1208, r2k. ~90 jobs, ~15 h of game time plus reruns.
    Recommendation for Rodney: r2j and r2k are superseded by this set (it contains r2j + N0); drop them if he agrees.
+
+## Update (2026-12-08, later): set complete, chain ready, NOT started
+- Joined since: bugfix/apply-before-tuning-1208 (01ca43291), test/household-exempt-1208 (656008eb1), bugfix/r1f-batch2-1208 (778a92d28).
+- Fixed on the join: S4 `CslArm` read kCloudedSaveLoad before the tuning loader (now `ApplyCloudedSaveLoadTuned` in ApplyTuned,
+  `tuned:` line); arrive lines are single `string.Format` strings; arrive smoke rule anchors split so preflight checks them;
+  stale shape pins of 12 selftests + householdexempt sites.json; householdexempt registered in selftest-all; version read-backs
+  of desimfar / modplaced / tpgate copies repinned.
+- Checks on the final tree: selftest-all 494 PASS 0 FAIL (compile gate ok; cloudinggates 53/53, householdexempt 42/42, recloud 103/103);
+  native selftest ok (no native change since 0.36.318); every -cost1208 queue, the principle smoke and clouded-r1f-batch2-rerun1-1208
+  dry-run preflight ok; `builds.ts check` ok for all 10 pins.
+- ts3fixes variants rebuilt at a28109cfd (tunings key by key unchanged); rows replaced in builds.json.
+- New queues: hollow reruns `clouded-{ids-1205,bp-treedrop-ab-rerun2-1207,fxjig-rerun1-1207,ol-rerun1-1207,bp-treewatch-rerun1-1207}-cost1208`
+  (clouded arms only). The batch2 rerun queue (21 jobs, already on the set) replaces the r1f suite queues in the chain.
+- `agent-merge finish` done for the 1208 lane branches (census-objdiff-identity kept: chain r1f).
