@@ -1,5 +1,5 @@
 // [Clouded] TreeDropDiag (docs/370 §107/§108, default 0): names which EA path drops a world-file tree twin across save and
-// reload. Logging only, sim thread, no behaviour change. Steam 1.67 only (EA 1.69 / retail: SKIP line).
+// reload. Logging only, sim thread, no behaviour change. Steam 1.67 and EA 1.69 (docs/51 §725); retail: SKIP line.
 // Sites [verified, Capstone, TS3W 1.67]:
 //   W  0xC6F9B4 `call 0x939220` inside the lot object-layer writer 0xC6F520: thiscall(ecx = object service from 0x938b50,
 //      frame +0x5C; obj = edi, stream = esi, a3), ret 0xC; the lot is frame +0x58 (edi at 0xC6F531), read by TdWriteThunk. On a false return EA rolls the stream back at 0xC6F9C4 and drops the
@@ -48,13 +48,13 @@ static void TdAddMerge(unsigned __int64 lot, unsigned __int64 removed, unsigned 
     g_tdMerge[g_tdMergeN].lot = lot, g_tdMerge[g_tdMergeN].removed = removed, g_tdMerge[g_tdMergeN].kept = kept;
     InterlockedIncrement(&g_tdMergeN);
 }
-#ifndef TS3A_TABLE
+#ifndef TS3A_RETAIL
 struct Ts3nTreeDrop { LONG version, on, saveFails, placeholders, linesDropped, passes, compares, differs, binds, bindFails, watchedEvents, destroySites, merges, bindSkips, countSaves, countReloads, countDiffers; };
 extern "C" __declspec(dllexport) Ts3nTreeDrop ts3native_treedrop = {4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
-static const DWORD TD_WRITE_SITE = 0x00C6F9B4, TD_WRITE_FN = 0x00939220;
-static const DWORD TD_PH_SITE = 0x00C7122A, TD_DESTROY_FN = 0x00939420;
-static const DWORD TD_LOT_VT = 0x01065268;  // plain lot vtable (clouded.cpp CL_SLOT = +0x24)
+static const DWORD TD_WRITE_SITE = TS3A(0x00C6F9B4), TD_WRITE_FN = TS3A(0x00939220);
+static const DWORD TD_PH_SITE = TS3A(0x00C7122A), TD_DESTROY_FN = TS3A(0x00939420);
+static const DWORD TD_LOT_VT = TS3A(0x01065268);  // plain lot vtable (clouded.cpp CL_SLOT = +0x24)
 static const int kTdLotMax = 4, kTdIdMax = 2048, kTdListMax = 8;
 static const ClU64 kTdDefaultLots[2] = {0xF59000345CBEA780ull, 0xF5900033449658C0ull};
 
@@ -198,10 +198,10 @@ static void __cdecl TdOnPlaceholder(DWORD obj, DWORD lot) {
 static DWORD g_tdDestroy = TD_DESTROY_FN;  // the placeholder thunk's next hop: EA, or TdDestroyThunk when D is on
 
 // --- version 2: bind result (B) and every DestroyById of a watched id (D) ---
-static const DWORD TD_BIND_SITE = 0x0094F08B, TD_BIND_BACK = 0x0094F092, TD_BIND_FAIL = 0x0094F0CB, TD_FIND_FN = 0x00939560;
+static const DWORD TD_BIND_SITE = TS3A(0x0094F08B), TD_BIND_BACK = TS3A(0x0094F092), TD_BIND_FAIL = TS3A(0x0094F0CB), TD_FIND_FN = TS3A(0x00939560);
 static const u8 kTdBindBytes[7] = {0x0B, 0xC2, 0x74, 0x3C, 0x8B, 0x46, 0x0C};
-static const DWORD kTdDestroySites[] = {0x571AB4, 0x5816F2, 0x84CEA4, 0x939544, 0xB397B5, 0xC63EAC, 0xC63F4D, 0xC701FB, 0xCDBDAC,
-                                        0xD27FA3, 0xD4C7E1, 0xD6810C, 0xD683B7, 0xD686A0, 0xD70BAE, 0xD7BC70, 0xECBE99};
+static const DWORD kTdDestroySites[] = {TS3A(0x571AB4), TS3A(0x5816F2), TS3A(0x84CEA4), TS3A(0x939544), TS3A(0xB397B5), TS3A(0xC63EAC), TS3A(0xC63F4D), TS3A(0xC701FB), TS3A(0xCDBDAC),
+                                        TS3A(0xD27FA3), TS3A(0xD4C7E1), TS3A(0xD6810C), TS3A(0xD683B7), TS3A(0xD686A0), TS3A(0xD70BAE), TS3A(0xD7BC70), TS3A(0xECBE99)};
 static ClU64 g_tdIds[kTdLotMax] = {0x2859003729D21E80ull, 0x285900372A34AA10ull};
 static int g_tdIdN = 2;
 static DWORD g_tdBindBack = TD_BIND_BACK, g_tdBindFail = TD_BIND_FAIL, g_tdDestroyEa = TD_DESTROY_FN, g_tdFind = TD_FIND_FN;
@@ -253,7 +253,7 @@ static int TdCallers(const DWORD* sp, DWORD* out, int max) {
     for (int i = 0; i < 128 && n < max; i++) {
         if (!Readable(sp + i, 4)) break;
         const DWORD v = sp[i];
-        if (v < 0x00401000 || v >= 0x00F90000 || !Readable((const void*)(uintptr_t)(v - 6), 6)) continue;
+        if (v < 0x00401000 || v >= TS3A_PICK(0x00F90000u, 0x00FDF000u, 0x00F90000u) || !Readable((const void*)(uintptr_t)(v - 6), 6)) continue;
         const u8* p = (const u8*)(uintptr_t)v;
         if (p[-5] == 0xE8 || (p[-2] == 0xFF && (p[-1] & 0x38) == 0x10) || (p[-3] == 0xFF && (p[-2] & 0x38) == 0x10) ||
             (p[-6] == 0xFF && (p[-5] & 0x38) == 0x10))
@@ -319,7 +319,7 @@ static bool TdPatchBind() {
 }
 
 // M: the save-time tree merge (docs/370 §120)
-static const DWORD TD_MERGE_SITE = 0x0095EFB6;
+static const DWORD TD_MERGE_SITE = TS3A(0x0095EFB6);
 static const u8 kTdMergeBytes[8] = {0x8B, 0x40, 0x3C, 0x6A, 0x01, 0x52, 0xFF, 0xD0};
 static void TdTreePos(DWORD comp, float* x, float* z) {  // instance 0 of the component's tree data (comp+8 -> +8)
     const DWORD p = CL_RD(CL_RD(comp + 8) + 8);
@@ -330,7 +330,7 @@ static void TdTreePos(DWORD comp, float* x, float* z) {  // instance 0 of the co
 // tree) it records the kept tree's instance count (0x95BBE0: (list+0xC - list+8) / 0x50, list = component +8) per (lot, kept);
 // after a lot loads, each recorded kept tree on that lot logs its count against the save's. Lines: `treecount: save`, `treecount:
 // reload`, and `treecount: load ... tree= count=` for each tree with more than 1 instance on a watched or recorded lot.
-static const DWORD TD_TREE_KEY = 0x011E9290, TD_COMP_FN = 0x00935770;  // tree component key; Object_GetComponent thiscall(obj; key), ret 4
+static const DWORD TD_TREE_KEY = TS3A(0x011E9290), TD_COMP_FN = TS3A(0x00935770);  // tree component key; Object_GetComponent thiscall(obj; key), ret 4
 typedef DWORD(__fastcall* TdCompFn)(DWORD obj, void* edx, DWORD key);
 static TdCompFn g_tcComp = (TdCompFn)(uintptr_t)TD_COMP_FN;
 static DWORD g_tcKeyAt = TD_TREE_KEY;
@@ -446,7 +446,7 @@ static bool TdPatchMerge() {
 }
 
 // S: the drain's save-load skip (docs/370 §120)
-static const DWORD TD_SKIP_SITE = 0x0094EFEE, TD_SKIP_TO = 0x0094F10C;
+static const DWORD TD_SKIP_SITE = TS3A(0x0094EFEE), TD_SKIP_TO = TS3A(0x0094F10C);
 static DWORD g_tdSkipTo = TD_SKIP_TO;
 static void __cdecl TdOnBindSkip(DWORD drain) {
     __try {
@@ -583,7 +583,7 @@ static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the 
 #else
 extern const void* const kTdRetailKeep[] = {(const void*)TdIcMerge, (const void*)TdAddMerge};  // retail: no caller (C4505 /WX)
 static bool ApplyTreeDropDiag(const wchar_t* ini) {
-    if (GetPrivateProfileIntW(L"Clouded", L"TreeDropDiag", 0, ini) == 1) Log("SKIP treedrop: Steam 1.67 only (no rows for this build)");
+    if (GetPrivateProfileIntW(L"Clouded", L"TreeDropDiag", 0, ini) == 1) Log("SKIP treedrop: compiled out on retail 1.67 (no rows for this build)");
     return false;
 }
 #endif

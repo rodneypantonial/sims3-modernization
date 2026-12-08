@@ -61,7 +61,7 @@ static DWORD ClStackBase() { return (DWORD)(uintptr_t)((NT_TIB*)NtCurrentTeb())-
 // [Clouded] SlicedGcStress (diagnostic, default 0): GC_gcollect 0xE4A0B0 (cdecl, no args [verified capstone]) after each served
 // create (fiber dormant) and once per slice on the fiber before its switch (sp on the fiber); the selftest swaps the target
 static bool g_clSlGcStress;
-static void(__cdecl* g_clSlCollect)() = (void(__cdecl*)())(uintptr_t)0x00E4A0B0;
+static void(__cdecl* g_clSlCollect)() = (void(__cdecl*)())(uintptr_t)TS3A(0x00E4A0B0);
 static void ClSlStressCollect() {
     if (!g_clSlGcStress) return;
     InterlockedIncrement(&ts3native_counters.spGcStress);
@@ -96,7 +96,7 @@ static void WINAPI ClSlFiberProc(void*) {  // runs one body per start, forever (
 // GC root hook (docs/384 §14.2): chained in front of EA's root push. Runs inside the mark (other threads may be suspended
 // holding the CRT heap or a game lock): no allocation, no Log, no lock, no CRT call.
 static void(__cdecl* g_clSlGcOrig)();
-static void(__cdecl* g_clSlPushStack)(DWORD lo, DWORD hi) = (void(__cdecl*)(DWORD, DWORD))(uintptr_t)0x00E4CEE0;  // GC_push_all_stack, hi exclusive [verified capstone]
+static void(__cdecl* g_clSlPushStack)(DWORD lo, DWORD hi) = (void(__cdecl*)(DWORD, DWORD))(uintptr_t)TS3A(0x00E4CEE0);  // GC_push_all_stack, hi exclusive [verified capstone]
 static bool g_clSlGcHook;
 static void __cdecl ClSlGcPush() {
     g_clSlGcOrig();
@@ -125,9 +125,9 @@ static const u8 kClSlGcTail[11] = {0xA1, 0xCC, 0x49, 0x19, 0x01, 0x85, 0xC0, 0x7
 static const u8 kClSlPushStack[7] = {0x83, 0x3D, 0xB4, 0x49, 0x19, 0x01, 0x00};  // cmp [0x11949B4],0 (all interior pointers: lazy push)
 static const char* ClSlGcInstall() {
     if (g_clSlGcHook) return NULL;
-    DWORD* hook = (DWORD*)(uintptr_t)0x011949CC;
-    if (!Readable(hook, 4) || !*hook || !Matches((void*)(uintptr_t)0x00E4D9DC, kClSlGcTail, sizeof kClSlGcTail) ||
-        !Matches((void*)(uintptr_t)0x00E4CEE0, kClSlPushStack, sizeof kClSlPushStack))
+    DWORD* hook = (DWORD*)(uintptr_t)TS3A(0x011949CC);
+    if (!Readable(hook, 4) || !*hook || !Matches((void*)(uintptr_t)TS3A(0x00E4D9DC), kClSlGcTail, sizeof kClSlGcTail) ||
+        !Matches((void*)(uintptr_t)TS3A(0x00E4CEE0), kClSlPushStack, sizeof kClSlPushStack))
         return "GC root push bytes differ (0xE4D9DC / 0xE4CEE0 / [0x11949CC])";
     g_clSlGcOrig = (void(__cdecl*)())(uintptr_t)*hook;
     const DWORD mine = (DWORD)(uintptr_t)ClSlGcPush;
@@ -238,7 +238,7 @@ static void ClSlVtRemove() {
 }
 static bool ClIsLotVt(DWORD vt) { return vt == CL_LOT_VT || (g_clSlVtObj && vt == (DWORD)(uintptr_t)&g_clSlVt[1]); }
 // the two patched E8 sites of the create loop / tail (pass through off our fiber)
-static const DWORD CL_PROGRESS_FN = 0x00C5FB60, CL_PROGRESS_SITE = 0x00C7112C, CL_DESTROY_FN = 0x00939420, CL_DESTROY_SITE = 0x00C7122A;
+static const DWORD CL_PROGRESS_FN = TS3A(0x00C5FB60), CL_PROGRESS_SITE = TS3A(0x00C7112C), CL_DESTROY_FN = TS3A(0x00939420), CL_DESTROY_SITE = TS3A(0x00C7122A);
 static void __cdecl ClSlProgress() {  // 0xC5FB60: cdecl, no args, calls the global callback [0x11ECBC8] [verified capstone]
     if (ClSlOnFiber()) {
         ClSlCall(CL_SL_PROGRESS, NULL, 0);

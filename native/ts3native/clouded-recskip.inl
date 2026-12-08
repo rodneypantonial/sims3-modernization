@@ -125,7 +125,7 @@ static int RkParsePick(const char* p, size_t n, ClU64 size, ClU64 time, RkKey* o
 // continue: nothing pushed, index++). Tell 0x7D8240 (thiscall ctx) -> int, seek 0x7D8260 (thiscall ctx, pos, origin 0 =
 // absolute), read = ctx+8 vtable +0x30 (thiscall buf, n) -> bytes read. Only a non-zero create return read the record to its end
 // (EA's live-id and error returns stop early): a 0 return while measuring marks the lot's rows unusable.
-static const DWORD RK_TELL = 0x007D8240, RK_SEEK = 0x007D8260, RK_FIND = 0x00939560;
+static const DWORD RK_TELL = TS3A(0x007D8240), RK_SEEK = TS3A(0x007D8260), RK_FIND = TS3A(0x00939560);
 static int RkTell(DWORD ctx) { return (int)CL_T0(RK_TELL, ctx); }
 static void RkSeek(DWORD ctx, int pos) { CL_T2(RK_SEEK, ctx, pos, 0); }
 static bool RkHashAt(DWORD ctx, DWORD start, DWORD len, ClU64* h) {  // reads [start, start+len); leaves the reader at the end

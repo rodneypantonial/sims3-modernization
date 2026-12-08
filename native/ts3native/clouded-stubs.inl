@@ -1,4 +1,4 @@
-// docs/370 §113 follow-up (docs/384 §13): with clouding off ([Clouded] Born=0, refused, or EA 1.69) every CloudedNative icall is
+// docs/370 §113 follow-up (docs/384 §13): with clouding off ([Clouded] Born=0, refused, or retail 1.67) every CloudedNative icall is
 // registered to a stub that returns ts3fixes' "none / refused / no row" value (the CloudedIc fallback), so an unguarded managed
 // call can no longer jump to address 0 (C0000005 at EIP 0). Registered at the first viewer code 38 ask (ClReadyMsg: ts3fixes'
 // CbLive asks it before its first CloudedNative call, Mono is up); Mono binds an icall at the wrapper's first call, so the stubs
