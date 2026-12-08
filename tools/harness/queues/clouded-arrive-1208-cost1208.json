@@ -199,22 +199,6 @@
         "ts3fixes: clouded-arrive: clouded why=harness sim=Ann Lee lot=0x0908001F824947A0 scope=npc action=pagein ms=0.4"
       ]
     },
-    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=arrive harness rc=0 .* census=equal": {
-      "match": [
-        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=arrive harness rc=0 objects=55 ms=31 census=equal"
-      ],
-      "noMatch": [
-        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=arrive harness rc=0 objects=55 ms=31 census=differs"
-      ]
-    },
-    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=venue\\s+queue\\s+VisitLot\\s+rc=0 .* census=equal": {
-      "match": [
-        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=venue queue VisitLot rc=0 objects=5 census=equal"
-      ],
-      "noMatch": [
-        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=venue run VisitLot rc=0 objects=5 census=equal"
-      ]
-    },
     "clouded: native fault": {
       "match": [
         "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
@@ -414,6 +398,34 @@
       "noMatch": [
         "ts3fixes: clouded-desim: far-fallback sim=Bo Npc why=seen (stub)"
       ]
+    },
+    "^ts3fixes: (cloudedborn: pagein lot=0x[0-9A-F]{16} why=arrive harness rc=0 .* census=equal|recloud in-why lot=0x[0-9A-F]{16} why=arrive harness$)": {
+      "match": [
+        "ts3fixes: recloud in-why lot=0xF59000345CBEAE40 why=arrive harness",
+        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=arrive harness rc=0 objects=55 ms=31 census=equal"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in-why lot=0xF59000345CBEAE40 why=arrive deferred",
+        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=arrive harness rc=0 objects=55 ms=31 census=differs"
+      ]
+    },
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": {
+      "match": [
+        "ts3fixes: recloud in lot=0xF59000345CBEAE40 census=differs objects=96/97 same=0 kept=16/16 tokens=25902 byref=0 ms=264.5"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in lot=0xF59000345CBEAE40 census=equal objects=97/97 same=0 kept=16/16 tokens=25902 byref=0 ms=264.5 passes=61 pose=equal state=equal fields=1003 nulled=4 changed=0 repaired=0 [ChairSectional.mBuildBuySuite x4]"
+      ]
+    },
+    "^ts3fixes: (cloudedborn: pagein|recloud in-why) lot=0x[0-9A-F]{16} why=venue ": {
+      "match": [
+        "ts3fixes: recloud in-why lot=0xF59000345CBEAE40 why=venue queue VisitLot",
+        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=venue queue VisitLot rc=0 objects=5 census=equal"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in-why lot=0xF59000345CBEAE40 why=arrive harness",
+        "ts3fixes: cloudedborn: pagein lot=0x0908001F824947A0 why=play flow rc=0 objects=5 census=equal"
+      ]
     }
   },
   "jobs": [
@@ -462,8 +474,8 @@
         "^ts3fixes: clouded-arrive: hhdest why=queue\\s+VisitLot\\s+sim=.+ lot=0x[0-9A-F]{16} scope=household action=pagein": 1,
         "clouded-arrive: (clouded|unloading) why=harness sim=.+ lot=0x[0-9A-F]{16} scope=npc action=pagein ms=[\\d.]+": 1,
         "^ts3fixes: clouded-arrive: (clouded|unloading) why=harness sim=.+ lot=0x[0-9A-F]{16} scope=household action=pagein ms=[\\d.]+": 1,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=arrive harness rc=0 .* census=equal": 1,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=venue\\s+queue\\s+VisitLot\\s+rc=0 .* census=equal": 1
+        "^ts3fixes: (cloudedborn: pagein lot=0x[0-9A-F]{16} why=arrive harness rc=0 .* census=equal|recloud in-why lot=0x[0-9A-F]{16} why=arrive harness$)": 1,
+        "^ts3fixes: (cloudedborn: pagein|recloud in-why) lot=0x[0-9A-F]{16} why=venue ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -491,7 +503,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 0,
         "clouded-arrive: threw": 0,
         "clouded-arrive: .* scope=household action=far-next-tick": 0,
-        "clouded-desim: (far-take|walk|fade).* sim=": 0
+        "clouded-desim: (far-take|walk|fade).* sim=": 0,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

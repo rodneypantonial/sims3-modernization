@@ -103,7 +103,7 @@ namespace Ts3Fixes
             }
         }
 
-        static void CaReset() { sCaWaits.Clear(); sCaIn = false; }
+        static void CaReset() { sCaWaits.Clear(); sCaIn = false; sCaHhSim = null; sCaHhLot = null; }
 
         // harness "cloudedborn arrive hh|npc" (docs/391 §6 MP-1): a Sim is stood on a clouded lot with SetPosition (no route, as a mod
         // does); "arrive-poll" reads the result a frame later. hh = the selected Sim; npc = a non-household teen-or-older Sim.
@@ -157,7 +157,13 @@ namespace Ts3Fixes
         }
 
         // harness "cloudedborn hhdest" (docs/391 §6 MP-2): with the venue lever off, the selected Sim gets EA's VisitLot to a clouded
-        // NPC home; the queue insert (H2) must page it in before Add returns, so the front door GoHere's teleport reads exists.
+        // NPC home; the queue insert (H2) pages it in before EA's test runs. A re-clouded lot reads Loaded only after RcFinish (the
+        // check after script init, a frame later), so state-after is read by "hhdest-poll", which also runs EA's test again on the
+        // whole lot: the vanilla answer. PASS = the answer at the insert equals it (bp-clouded-arrive cost1208: queued=False, cause
+        // not in the log, so both answers are printed with EA's result code and tooltip).
+        static Sim sCaHhSim;
+        static Lot sCaHhLot;
+        static string sCaHhTest;
         static string CaHhDestCheck()
         {
             if (CbCount() <= 0) return "cloudedborn: hhdest no born lots";
@@ -168,9 +174,50 @@ namespace Ts3Fixes
             int st = CaState(lot);
             InteractionInstance ii = VisitLot.Singleton.CreateInstance(lot, who, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
             bool queued = who.InteractionQueue.Add(ii);
+            sCaHhSim = who; sCaHhLot = lot; sCaHhTest = queued ? "Pass" : CaVisitTest(ii);
             bool door; try { door = lot.FindFrontDoor() != null; } catch (Exception) { door = false; }
             return "cloudedborn: hhdest lever=" + VnOn() + " lot=0x" + lot.LotId.ToString("X16") + " residential=" + lot.IsResidentialLot + " state-before=" + CloudedArriveCore.StateName(st)
-                + " queued=" + queued + " state-after=" + CloudedArriveCore.StateName(CaState(lot)) + " door=" + door + " hhdest=" + PatchCounters()[kVnHhDest];
+                + " queued=" + queued + " state-after=" + CloudedArriveCore.StateName(CaState(lot)) + " door=" + door + " hhdest=" + PatchCounters()[kVnHhDest]
+                + " test=" + sCaHhTest + CaVisitFacts(who, lot);
+        }
+
+        // "hhdest-poll": once the lot reads Loaded, EA's VisitLot test on the whole lot (a fresh instance, not queued) against the insert's
+        static string CaHhDestPoll()
+        {
+            if (sCaHhSim == null || sCaHhLot == null) return "cloudedborn: hhdest-poll none";
+            int st = CaState(sCaHhLot);
+            string now = "-";
+            if (st == CloudedArriveCore.kLoaded && !sCaHhSim.HasBeenDestroyed)
+                now = CaVisitTest(VisitLot.Singleton.CreateInstance(sCaHhLot, sCaHhSim, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true));
+            return "cloudedborn: hhdest-poll lot=0x" + sCaHhLot.LotId.ToString("X16") + " state=" + CloudedArriveCore.StateName(st) + " test-insert=" + sCaHhTest
+                + " test-now=" + now + " match=" + (now == sCaHhTest) + CaVisitFacts(sCaHhSim, sCaHhLot);
+        }
+
+        // EA's own test result code and, on a fail, its greyed-out tooltip (the reason CommonVisitTest gives); no spaces in the words
+        static string CaVisitTest(InteractionInstance ii)
+        {
+            try
+            {
+                InteractionInstanceParameters p = ii.GetInteractionParameters();
+                GreyedOutTooltipCallback tip = null;
+                InteractionTestResult r = ii.InteractionDefinition.Test(ref p, ref tip);
+                if (r == InteractionTestResult.Pass) return "Pass";
+                string t = "-";
+                try { if (tip != null) t = (tip() ?? "-").Replace(' ', '_'); } catch (Exception) { t = "tip-threw"; }
+                return r + "/" + t;
+            }
+            catch (Exception x) { return "threw-" + x.GetType().Name; }
+        }
+
+        // the facts CommonVisitTest reads (Lot.cs): celebrity lot, callbox, household, Sims on the lot, greeted
+        static string CaVisitFacts(Sim who, Lot lot)
+        {
+            try
+            {
+                return " celeb=" + lot.IsCelebrityLot + " callbox=" + (lot.FindCallbox() != null) + " household=" + (lot.Household != null)
+                    + " sims=" + lot.GetSimsCount() + " greeted=" + who.IsGreetedOnLot(lot);
+            }
+            catch (Exception x) { return " facts-threw=" + x.GetType().Name; }
         }
     }
 }

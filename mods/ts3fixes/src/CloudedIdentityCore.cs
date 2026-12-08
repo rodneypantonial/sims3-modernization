@@ -365,6 +365,41 @@ namespace Ts3Fixes
             }
             return r;
         }
+        // harness op "ids" (live play since the first page-in, sv-clouded-ids cost1208: 4 lots, 2 objects alive on another lot, 3 new
+        // with no id gone): a gone id still alive elsewhere was moved (same id); a new id with no dead gone id of its class was made by
+        // play; neither is an id change. A remake = a dead gone id whose class a new id has (unknown classes pair with any). Returns
+        // the remakes; moved, made and died (not remade) are for the line.
+        public static int OpRemakes(List<ulong> want, List<string> wantCls, List<ulong> now, List<string> nowCls, Where where, out int moved, out int made, out int died)
+        {
+            moved = made = died = 0;
+            Dictionary<ulong, bool> wantSet = new Dictionary<ulong, bool>(), nowSet = new Dictionary<ulong, bool>();
+            foreach (ulong v in want) wantSet[v] = true;
+            foreach (ulong v in now) nowSet[v] = true;
+            Dictionary<string, int> dead = new Dictionary<string, int>();
+            int deadAny = 0, r = 0;
+            for (int i = 0; i < want.Count; i++)
+            {
+                if (nowSet.ContainsKey(want[i])) continue;
+                if (where(want[i]) != null) { moved++; continue; }
+                died++;
+                string c = wantCls != null && i < wantCls.Count ? wantCls[i] : null;
+                if (c == null) deadAny++;
+                else { int n; dead.TryGetValue(c, out n); dead[c] = n + 1; }
+            }
+            for (int j = 0; j < now.Count; j++)
+            {
+                if (wantSet.ContainsKey(now[j])) continue;
+                made++;
+                string c = nowCls != null && j < nowCls.Count ? nowCls[j] : null;
+                int n;
+                if (died - r <= 0) continue;
+                if (c != null && dead.TryGetValue(c, out n) && n > 0) { dead[c] = n - 1; r++; }
+                else if (deadAny > 0) { deadAny--; r++; }
+                else if (c == null && died - r > 0) r++;   // a new object of unknown class pairs with any dead one
+            }
+            made -= r; died -= r;
+            return r;
+        }
         // reference walk: a game object is on the lot (a holder hit) unless a Sim, gone, elsewhere, or a Lot read by an NPC
         // (a household / unknown-scope description pointing at the lot still holds it: household untouched)
         public delegate bool Lazy();
