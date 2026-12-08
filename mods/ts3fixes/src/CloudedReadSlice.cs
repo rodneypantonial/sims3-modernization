@@ -59,7 +59,7 @@ namespace Ts3Fixes
 
         static bool RsPending() { return sRsReader != null; }
         // diagnostics only: an armed lot whose stream read stayed whole, and why (not-reached = its ReadObjects never ran while armed)
-        static void RsWhole(ulong lot, string why) { DiagLine("sliced-pagein: read-whole lot=0x" + lot.ToString("X16") + " why=" + why); }
+        static void RsWhole(ulong lot, string why) { string l = "sliced-pagein: read-whole lot=0x" + lot.ToString("X16") + " why=" + why; DiagLine(l); RcFillReadLine(lot, l); }
 
         // ReadObjects hook: true = deferred (EA's body skipped). Only the armed lot's BeginLoadObjects reader, none pending.
         static bool RsTake(PersistReader r)
@@ -126,7 +126,8 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { DiagLine("readslice: task states threw " + x.GetType().Name); }
-            DiagLine(CloudedSlicedCore.ReadDoneLine(sRsLot, sRsCur.Count, sRsSlices, sRsMaxUs, how));
+            string done = CloudedSlicedCore.ReadDoneLine(sRsLot, sRsCur.Count, sRsSlices, sRsMaxUs, how);
+            DiagLine(done); RcFillReadLine(sRsLot, done);
             try { sRsCopy.Dispose(); } catch (Exception) { }
             sRsReader = null; sRsCopy = null; sRsCur = null; sRsLot = 0;
         }

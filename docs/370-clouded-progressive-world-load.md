@@ -6618,3 +6618,12 @@ Park: 320 of 761 ms; ~140 ms for 300 objects [inferred]). Now its record read ru
 - **Build / queue.** Set `clouded-b3r1f1208-ea169-readslice-nomt` (asi / ini / agent bytes of slice-nomt, ts3fixes tunings = slice-nomt
   key by key, 0 diffs). Smoke `world-census-store-readslice-smoke-1208-ea` (Aurora Skies census only, from the slice smoke): requires
   the hooks patched, a `read-sliced ... end=sliced` line and `floor-read-sliced>=1`. Dry-run only, not started.
+- **Proof on a re-clouded lot (2026-12-09, `test/readslice-recloud-repro-1209`, built, NOT RUN).** Born lots page in from the .world
+  file with no script stream, so only a re-clouded lot (its page file holds one) can show `read-sliced`; in game so far only
+  `read-whole ... why=not-reached` on a born floor lot, and the one re-clouded lot came back as a must-load (never armed). New harness
+  op `CloudedBornCheck recloud-fill[:<lot>]`: queues the re-clouded lot (no id: the first one) as a floor fill lot (SpiWant Preload,
+  Floor=fill, no Sim reason), so its read is armed; a repeat of the bare op answers that lot's `read-sliced` / `read-whole` line, or
+  `recloud: fill n/a <why>` (no re-clouded lot, unit, native slicing off, already queued, household / selected-Sim lot / unknown scope:
+  refused, not paged in; a must-load took it over: `no-armed-read`). Every `clouded-store-census-*` repro runs it once (soft step)
+  after the unhold, before the `recloud-in` net: PASS = `read-sliced` with slices >= 2 or an `n/a` (info); `read-whole` for that lot
+  fails the step. Harness op only; no switch, no player-visible change.

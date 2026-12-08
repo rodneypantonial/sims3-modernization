@@ -1907,6 +1907,7 @@ namespace Ts3Fixes
             if (op == "recloud-status") return RcStatus();
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();
+            if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
@@ -2050,6 +2051,62 @@ namespace Ts3Fixes
         }
 
         static List<ulong> RcParseList(string s) { return RecloudCore.ParseCandidates(s); }
+
+        // harness recloud-fill[:<lot>] (docs/370 §155 read-slicing proof): a re-clouded lot comes back as a floor fill lot (SpiWant
+        // Preload, no Sim reason), so its stream read is armed for slicing; recloud-in asks it as a must-load (never armed). No id: the
+        // first re-clouded lot, and a repeat of the bare op (the step's until) answers RcFillPoll until the world resets. A lot the fill
+        // path cannot take answers "n/a <why>" and pages in as recloud-in did. Household lot, the selected Sim's current/home lot, a
+        // lot with an active-household Sim on it, or unknown scope (no household / selected): refused, never paged in by this op.
+        static ulong sRcFillLot;
+        static string sRcFillAns;
+        static string RcFillOp(string arg)
+        {
+            if (arg == null && (sRcFillLot != 0 || sRcFillAns != null)) return RcFillPoll();
+            ulong id = 0;
+            if (arg != null) { if (!RcParse(arg, out id)) return "recloud: REFUSED bad lot id"; }
+            else foreach (ulong k in sRcLots.Keys) if (CbIndex(k) >= 0) { id = k; break; }
+            sRcFillLot = 0; sRcFillAns = null;
+            if (id == 0 || CbIndex(id) < 0) return sRcFillAns = "recloud: fill n/a no re-clouded lot";
+            string lotHex = "lot=0x" + id.ToString("X16");
+            string no = RcFillHousehold(LotManager.GetLot(id)) ?? (SpiPipeline(id) ? "in-pipeline" : SpiFloorNo(id));
+            if (no != null)
+            {
+                if (no != "household" && no != "in-pipeline") CbPageIn(id, "recloud-in");   // as recloud-in: the left-0 wait needs it back
+                return sRcFillAns = "recloud: fill n/a " + lotHex + " why=" + no;
+            }
+            SpiWant w = new SpiWant(); w.Id = id; w.Prio = CloudedSlicedCore.kPrioFill; w.DeadlineUs = long.MaxValue; w.Dist = float.MaxValue;
+            w.Preload = true; w.Why = "recloud-fill"; w.Floor = "fill";
+            sSpiQueue.Add(w);   // SpiStep starts it (a floor lot needs no slack), after any re-cloud flush settles
+            sRcFillLot = id;
+            string r = "recloud: fill queued " + lotHex;
+            DiagLine(r);
+            return r;
+        }
+
+        static string RcFillHousehold(Lot lot)
+        {
+            Household hh = Household.ActiveHousehold;
+            Sim sel = Sim.ActiveActor;
+            if (lot == null || hh == null || sel == null || lot.Household == hh || lot == sel.LotCurrent || lot == sel.LotHome) return "household";
+            foreach (Sim s in hh.AllActors) if (s == null || s.LotCurrent == lot) return "household";
+            return null;
+        }
+
+        static void RcFillReset() { sRcFillLot = 0; sRcFillAns = null; }
+
+        // the read-slice answer for the recloud-fill lot: its read-sliced / read-whole line, "n/a" when the fill path was not taken or
+        // a must-load took the lot over (paged in, no armed read), else "recloud: fill waiting"
+        static string RcFillPoll()
+        {
+            if (sRcFillAns != null) return sRcFillAns;
+            if (sRcFillLot == 0) return "recloud: fill idle";
+            if (CbIndex(sRcFillLot) < 0)   // back in with no read line: a must-load took it over (unarmed)
+                return sRcFillAns = "recloud: fill n/a lot=0x" + sRcFillLot.ToString("X16") + " why=no-armed-read";
+            return "recloud: fill waiting lot=0x" + sRcFillLot.ToString("X16") + (SpiPipeline(sRcFillLot) ? " in-pipeline" : "");
+        }
+
+        // CloudedReadSlice: a read-sliced / read-whole line of the recloud-fill lot becomes its poll answer
+        static void RcFillReadLine(ulong lot, string line) { if (lot != 0 && lot == sRcFillLot && sRcFillAns == null) sRcFillAns = line; }
 
         static bool RcParse(string s, out ulong id)
         {
