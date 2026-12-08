@@ -580,21 +580,27 @@ static DWORD ClFindLotWalk(ClU64 id) {  // every lot node, a VirtualQuery each (
     const DWORD wm = ClWorld();
     return wm && Readable((const void*)(uintptr_t)wm, 0xB4) ? ClFindIn(CL_RD(wm + 0x9C), CL_RD(wm + 0xA0), id) : 0;
 }
-// docs/389 N1 (c): lot id -> node memo for ClFindLot. One ClCollect walk fills it for every lot under the world's top node
-// vector [b, e); a hit is checked again on the node itself (one VirtualQuery: readable, a lot vtable, the same id), and a miss
-// or a failed check walks again, so the answer is the walk's answer. Dropped at quit and whenever the world manager or its top
-// node vector moves. A lot can leave the tree mid-session (WorldManager_RemoveLot 0xC65A20 from bulldoze, houseboat delete, Edit
-// Town; a lot under a layer leaves the top vector unchanged): each entry keeps the vector slot it was read from and the address
-// of that vector's [b, e) pair, and a hit needs the slot still inside the vector and still holding the node (an erase shifts the
-// slots: miss, walk) [verified, docs/51 I-718-1]. The one caller that asks "did the lot leave the tree" (ClOutWriteImpl) walks
-// every time. Id 0 and clouding off ([Clouded] Born not live) walk as before. Sim thread only.
+// docs/389 N1 (c): lot id -> node memo for ClFindLot. One walk fills it for every lot under the world's top node vector and
+// records the walk itself in walk order (each vector's holder and [b, e), each slot's node, vtable, lot-vtable verdict and lot
+// id). A hit replays the records up to the memo's node: every vector on the way still at the same [b, e) and readable, every
+// slot still the same node, vtable and id, every layer still a layer at its slot, so the walk would reach the same first node
+// with that id [verified: random test, 0 mismatches with duplicate ids added anywhere and nested layers erased, docs/51 I-722-1/2].
+// Any difference, a miss or an id the memo lacks walks again. Cost of a hit: plain reads of the records before the node (SEH
+// page probes, no VirtualQuery) plus one VirtualQuery on the node; only memory the fill saw Readable() is probed, the rest is
+// asked with VirtualQuery again. Not replayed: a page whose protection changes while its contents and the tree stay the same
+// (docs/51 I-722-3). The one caller that asks "did the lot leave the tree" (ClOutWriteImpl) walks every time. Id 0 and clouding
+// off ([Clouded] Born not live) walk as before. Dropped at quit and whenever the world manager moves. Sim thread only.
 static const DWORD CL_LM_CAP = 8192;  // power of two, 2 x ClFindIn's 4096 lots
-struct ClLm { ClU64 id; DWORD node, slot, holder; };
+static const DWORD CL_LR_CAP = 32768;  // walk records; a bigger tree is not memoized (walks every time)
+struct ClLm { ClU64 id; DWORD node, rec; };
+enum { CL_LR_VEC, CL_LR_VECBAD, CL_LR_NUL, CL_LR_UNR, CL_LR_OTH, CL_LR_OTHSPAN, CL_LR_LOT, CL_LR_LAY, CL_LR_LOTVT = 0x100 };
+struct ClLr { DWORD kind, a, b, c, d; };  // vector: a holder, b / c its [b, e); slot: a node, b vtable, c / d lot id
 static ClLm* g_clLm;  // malloc'd at first use, freed at quit
-static DWORD g_clLmWm, g_clLmB, g_clLmE;
+static ClLr* g_clLr;
+static DWORD g_clLmWm, g_clLrN, g_clLmLots;
 static DWORD g_clLmHits, g_clLmWalks;
 static DWORD ClLmSlot(ClU64 id) { return (DWORD)((id * 0x9E3779B97F4A7C15ull) >> 40) & (CL_LM_CAP - 1); }
-static void ClLmDrop() { free(g_clLm), g_clLm = NULL, g_clLmWm = g_clLmB = g_clLmE = 0; }
+static void ClLmDrop() { free(g_clLm), free(g_clLr), g_clLm = NULL, g_clLr = NULL, g_clLmWm = g_clLrN = 0; }
 static const ClLm* ClLmGet(ClU64 id) {
     for (DWORD s = ClLmSlot(id), k = 0; k < CL_LM_CAP; s = (s + 1) & (CL_LM_CAP - 1), k++) {
         if (!g_clLm[s].id) return NULL;
@@ -602,42 +608,106 @@ static const ClLm* ClLmGet(ClU64 id) {
     }
     return NULL;
 }
-static bool ClLmFill(DWORD wm, DWORD b, DWORD e) {
-    static DWORD lots[4096], slots[4096], holders[4096];  // sim thread only
-    if (!g_clLm && !(g_clLm = (ClLm*)malloc(CL_LM_CAP * sizeof(ClLm)))) return false;
-    memset(g_clLm, 0, CL_LM_CAP * sizeof(ClLm));
-    const int n = ClCollect(b, e, lots, 4096, 0, slots, holders, wm + 0x9C);
-    for (int i = 0; i < n && i < 4096; i++) {
-        const ClU64 id = CL_RD(lots[i] + 0x48) | (ClU64)CL_RD(lots[i] + 0x4C) << 32;
-        if (!id) continue;  // id 0 marks a free slot (ClFindLot walks for it)
-        for (DWORD s = ClLmSlot(id);; s = (s + 1) & (CL_LM_CAP - 1)) {
-            if (!g_clLm[s].id) { g_clLm[s].id = id, g_clLm[s].node = lots[i], g_clLm[s].slot = slots[i], g_clLm[s].holder = holders[i]; break; }
-            if (g_clLm[s].id == id) break;  // the first node in walk order wins, as ClFindIn
-        }
-    }
-    g_clLmWm = wm, g_clLmB = b, g_clLmE = e, g_clLmWalks++;
+static bool ClVecShape(DWORD b, DWORD e, int depth) { return b && e >= b && !((e - b) & 3) && (e - b) <= 0x40000 && depth <= 16; }  // ClCollect's guard less Readable
+static bool ClProbe(DWORD a, DWORD n) {  // a byte of every page of [a, a + n) reads; only for memory Readable() passed at the fill
+    __try {
+        for (DWORD p = a; p - a < n; p = (p | 0xFFF) + 1) (void)*(volatile const u8*)(uintptr_t)p;
+        (void)*(volatile const u8*)(uintptr_t)(n ? a + n - 1 : a);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return true;
 }
-static bool ClLmOk(const ClLm* m, ClU64 id) {
-    if (!m || !m->node || !Readable((const void*)(uintptr_t)m->holder, 8)) return false;
-    const DWORD b = CL_RD(m->holder), e = CL_RD(m->holder + 4);  // still in its vector, at the slot it was read from
-    if (m->slot < b || m->slot >= e || ((m->slot - b) & 3) || !Readable((const void*)(uintptr_t)m->slot, 4) || CL_RD(m->slot) != m->node) return false;
-    const DWORD node = m->node;
-    return Readable((const void*)(uintptr_t)node, 0x410) && ClIsLotVt(CL_RD(node)) && CL_RD(node + 0x48) == (DWORD)id && CL_RD(node + 0x4C) == (DWORD)(id >> 32);
+static bool ClLrAdd(DWORD kind, DWORD a, DWORD b, DWORD c, DWORD d) {
+    if (g_clLrN >= CL_LR_CAP) return false;
+    ClLr& r = g_clLr[g_clLrN++];
+    return r.kind = kind, r.a = a, r.b = b, r.c = c, r.d = d, true;
 }
-static DWORD ClFindLot(ClU64 id) {
-    const DWORD wm = ClWorld();
+// ClCollect with records (same guards, same order, the same 4096-lot cap as ClFindIn); false: out of records
+static bool ClLmRec(DWORD holder, DWORD b, DWORD e, int depth) {
+    const bool ok = ClVecShape(b, e, depth) && Readable((const void*)(uintptr_t)b, e - b);
+    if (!ClLrAdd(ok ? CL_LR_VEC : CL_LR_VECBAD, holder, b, e, 0)) return false;
+    if (!ok) return true;
+    for (DWORD p = b; p < e; p += 4) {
+        const DWORD node = CL_RD(p);
+        if (!node) { if (!ClLrAdd(CL_LR_NUL, 0, 0, 0, 0)) return false; continue; }
+        if (!Readable((const void*)(uintptr_t)node, 4)) { if (!ClLrAdd(CL_LR_UNR, node, 0, 0, 0)) return false; continue; }
+        const DWORD vt = CL_RD(node), lv = ClIsLotVt(vt) ? CL_LR_LOTVT : 0;
+        if (lv && Readable((const void*)(uintptr_t)node, 0x410)) {
+            const ClU64 id = CL_RD(node + 0x48) | (ClU64)CL_RD(node + 0x4C) << 32;
+            if (!ClLrAdd(CL_LR_LOT | lv, node, vt, (DWORD)id, (DWORD)(id >> 32))) return false;
+            if (id && g_clLmLots < 4096)  // id 0 marks a free slot (ClFindLot walks for it)
+                for (DWORD s = ClLmSlot(id);; s = (s + 1) & (CL_LM_CAP - 1)) {
+                    if (!g_clLm[s].id) { g_clLm[s].id = id, g_clLm[s].node = node, g_clLm[s].rec = g_clLrN - 1; break; }
+                    if (g_clLm[s].id == id) break;  // the first node in walk order wins, as ClFindIn
+                }
+            g_clLmLots++;
+        } else if (vt == CL_LAYER_VT && Readable((const void*)(uintptr_t)node, 0xB8)) {
+            if (!ClLrAdd(CL_LR_LAY | lv, node, vt, 0, 0) || !ClLmRec(node + 0xA0, CL_RD(node + 0xA0), CL_RD(node + 0xA4), depth + 1)) return false;
+        } else if (!ClLrAdd((lv || vt == CL_LAYER_VT ? CL_LR_OTHSPAN : CL_LR_OTH) | lv, node, vt, 0, 0)) return false;
+    }
+    return true;
+}
+static bool ClLmFill(DWORD wm, DWORD b, DWORD e) {
+    if (!g_clLm && !(g_clLm = (ClLm*)malloc(CL_LM_CAP * sizeof(ClLm)))) return false;
+    if (!g_clLr && !(g_clLr = (ClLr*)malloc(CL_LR_CAP * sizeof(ClLr)))) return false;
+    memset(g_clLm, 0, CL_LM_CAP * sizeof(ClLm));
+    g_clLrN = g_clLmLots = 0, g_clLmWm = 0, g_clLmWalks++;
+    if (!ClLmRec(wm + 0x9C, b, e, 0)) return false;  // a tree past CL_LR_CAP records: no memo, ClFindIn answers
+    g_clLmWm = wm;
+    return true;
+}
+// replays the records from *k against the tree now: 1 record r reached and read the same, 0 this vector read the same, -1 changed
+static int ClLmPlay(DWORD holder, int depth, DWORD* k, DWORD r) {
+    if (*k >= g_clLrN) return -1;
+    const ClLr& v = g_clLr[(*k)++];
+    const DWORD b = CL_RD(holder), e = CL_RD(holder + 4);
+    if (v.a != holder || v.b != b || v.c != e) return -1;
+    if (v.kind == CL_LR_VECBAD) return ClVecShape(b, e, depth) && Readable((const void*)(uintptr_t)b, e - b) ? -1 : 0;
+    if (v.kind != CL_LR_VEC || !ClProbe(b, e - b)) return -1;
+    for (DWORD p = b; p < e; p += 4) {
+        if (*k > r || *k >= g_clLrN) return -1;
+        const DWORD i = (*k)++;
+        const ClLr& s = g_clLr[i];
+        const DWORD node = CL_RD(p), kind = s.kind & 0xFF;
+        if (node != s.a) return -1;
+        if (kind == CL_LR_NUL) {
+            if (node) return -1;
+        } else if (kind == CL_LR_UNR) {
+            if (!node || Readable((const void*)(uintptr_t)node, 4)) return -1;
+        } else {
+            if (!node || !ClProbe(node, 4) || CL_RD(node) != s.b || ClIsLotVt(s.b) != !!(s.kind & CL_LR_LOTVT)) return -1;
+            const DWORD span = (s.kind & CL_LR_LOTVT) ? 0x410 : 0xB8;
+            if (kind == CL_LR_OTHSPAN && Readable((const void*)(uintptr_t)node, span)) return -1;
+            if ((kind == CL_LR_LOT || kind == CL_LR_LAY) && !ClProbe(node, span)) return -1;
+            if (kind == CL_LR_LOT && (CL_RD(node + 0x48) != s.c || CL_RD(node + 0x4C) != s.d)) return -1;
+        }
+        if (i == r) return 1;  // a memo entry always names a lot record
+        if (kind == CL_LR_LAY) {
+            const int t = ClLmPlay(node + 0xA0, depth + 1, k, r);
+            if (t) return t;
+        }
+    }
+    return 0;
+}
+static bool ClLmOk(const ClLm* m, ClU64 id) {  // the walk would answer m->node for id now
+    if (!m || m->id != id || !g_clLmWm || !Readable((const void*)(uintptr_t)m->node, 0x410)) return false;
+    DWORD k = 0;
+    __try {
+        return ClLmPlay(g_clLmWm + 0x9C, 0, &k, m->rec) == 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+static DWORD ClFindLotIn(DWORD wm, ClU64 id) {  // ClFindLot for a given world manager (selftest drives a fake world)
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4)) return 0;
     const DWORD b = CL_RD(wm + 0x9C), e = CL_RD(wm + 0xA0);
     if (!g_clLive || !id) return ClFindIn(b, e, id);
-    if (g_clLm && wm == g_clLmWm && b == g_clLmB && e == g_clLmE) {
+    if (g_clLm && wm == g_clLmWm) {
         const ClLm* m = ClLmGet(id);
         if (ClLmOk(m, id)) return g_clLmHits++, m->node;
     }
     if (!ClLmFill(wm, b, e)) return ClFindIn(b, e, id);
     const ClLm* m = ClLmGet(id);
-    return ClLmOk(m, id) ? m->node : 0;
+    return m ? m->node : 0;  // just filled: the walk's answer
 }
+static DWORD ClFindLot(ClU64 id) { return ClFindLotIn(ClWorld(), id); }
 static DWORD g_clMemoLot;  // LotCount -> LotObject memo (ClIcLotCount)
 static ClU64 g_clMemoId;
 static int ClLotObjects(DWORD lot) {  // lot object vector +0x14 / +0x18; -1 unreadable
