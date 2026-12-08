@@ -16,10 +16,10 @@ static class FarSimT4Test
     {
         public readonly HashSet<ulong> Sims = new HashSet<ulong>();
         public readonly List<ulong> Forgot = new List<ulong>();
-        public bool Broken;
+        public bool Broken, Lie;   // Lie: Rebuild reports success but no Sim appears
         public int Rebuilds;
         public bool HasSim(ulong id) { return Sims.Contains(id); }
-        public bool Rebuild(ulong id) { Rebuilds++; if (!Broken) Sims.Add(id); return !Broken; }
+        public bool Rebuild(ulong id) { Rebuilds++; if (!Broken && !Lie) Sims.Add(id); return !Broken; }
         public void Forget(ulong id) { Forgot.Add(id); }
     }
 
@@ -82,6 +82,9 @@ static class FarSimT4Test
         Check(t.Wake(5, C.KStory, o) == 2 && t.Conflicts == 1 && t.Restores == 3, "mutation: no Sim after the wake counts a conflict, not a rebuild");
         Check(t.Flush(o, true) == 1 && t.LeftAtSave == 1 && t.Conflicts == 2, "mutation: a save flush that leaves a description with no Sim is counted");
         Check(t.Count == 0, "the table is empty after a flush either way");
+        o.Broken = false; o.Lie = true; t.Held(7, 0);
+        Check(t.Wake(7, C.KStory, o) == 2 && t.Conflicts == 3, "a rebuild that says ok but leaves no Sim is a conflict (ok && HasSim)");
+        o.Lie = false;
 
         // "this hold is over" (HeldAt / Ended): what a harness check asks after a wait; the rebuilt Sim may be held again
         C t2 = new C();

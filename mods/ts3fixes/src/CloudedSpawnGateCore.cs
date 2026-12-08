@@ -74,6 +74,27 @@ namespace Ts3Fixes
             return !inInventory && !hasParent && !inUse && !householdRef;
         }
 
+        // ---- the shell's (CloudedSpawnGate.cs) decisions, pure (test audit 12-08 gap 7) ----
+        // a spawner's set goes through EA's ClearSpawnedObjects only when every member passes (an excluded or kept member keeps
+        // the spawner whole: EA's clear would reset its users) and the spawner has the method
+        public static bool MemberKeeps(bool excluded, bool clearable) { return excluded || !clearable; }
+        public static bool ClearWhole(bool allPass, bool hasClear) { return allPass && hasClear; }
+        // a spawned object (R2b list) is kept when it, or the crystal plant on its spawned soil, may not be cleared
+        public static bool SpawnKept(bool clearable, bool hasPlant, bool plantClearable) { return !clearable || (hasPlant && !plantClearable); }
+        // class B on a lot: a kMadeOnly class only when made this session (a builder may have placed the others)
+        public static bool OneShotPick(bool oneShot, bool madeOnly, bool madeThisSession) { return oneShot && (!madeOnly || madeThisSession); }
+        // class B clear test (rubble of a live fire is checked first by the caller): weeds sit slotted on their soil, so their
+        // parent does not keep them; the rest is the A test, household reference included
+        public static bool OneShotClearable(bool inInventory, bool hasParent, bool isWeeds, bool inUse, bool householdRef)
+        {
+            return Clearable(inInventory, hasParent && !isWeeds, inUse, householdRef);
+        }
+        // a placement / spawn / one-shot into a lot: blocked only inside a clouded non-world lot and never during our own page-in
+        // ops (sCdOwn: those spawns belong to the paging lot)
+        public static bool Blocks(bool ownOp, ulong lot, bool clouded) { return !ownOp && lot != 0 && clouded; }
+        // SgStep: an object not yet in the world (and not in an inventory) is waited for, at most maxAge frames (age after this frame)
+        public static bool StepWait(bool inWorld, bool inInventory, int age, int maxAge) { return !inWorld && !inInventory && age < maxAge; }
+
         // n = class A spawns, m = class B one-shots; sum = n + m, so a queue regex can check native-drop == sum exactly (backreference)
         public static string ClearedLine(ulong lot, int n, int m, string via, int kept, int keptHousehold, int nativeDrop)
         {

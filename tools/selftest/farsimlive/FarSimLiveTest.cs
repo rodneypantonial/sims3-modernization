@@ -74,6 +74,8 @@ static class FarSimLiveTest
         {
             int day0;
             Check(C.DriftDays(Tpd * 3 + 5, Tpd * 2, Tpd * 3 + 9, Tpd, 14, out day0) == 0, "same day, no midnight: 0 days");
+            Check(C.DriftDays(Tpd * 2 + 5, Tpd * 2, Tpd * 3 + 1, Tpd, 14, out day0) == 1 && day0 == 3, "one midnight: 1 day (boundary day1 >= day0)");
+            Check(C.DriftDays(0, 0, Tpd * 20, Tpd, 14, out day0) == 14 && day0 == 7, "more midnights than max: the last max");
             Check(C.DriftDays(Tpd * 3 + 5, Tpd * 2, Tpd * 5 + 1, Tpd, 14, out day0) == 2 && day0 == 4, "midnights of day 4 and 5");
             Check(C.DriftDays(0, 0, Tpd * 40, Tpd, 14, out day0) == 14 && day0 == 27, "capped to the last 14 days");
             int twice = 0, mtwice = 0, applies = 0, a;

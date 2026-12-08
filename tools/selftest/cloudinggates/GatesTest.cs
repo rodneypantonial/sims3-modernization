@@ -65,6 +65,72 @@ static class GatesTest
         Eq(true, CloudedSpawnGateCore.OneShot(new[] { "TrashPile" }), "trash pile is class B");
         Eq(false, CloudedSpawnGateCore.OneShot(new[] { "Spirit", "Snowman" }), "class C wins over class B");
         Eq(false, CloudedSpawnGateCore.SpaceRock("SpaceRockSmall", true), "a collected meteor rock is someone's");
+        // shell decisions (CloudedSpawnGate.cs), exhaustive over the bools against the rule written out
+        for (int i = 0; i < 4; i++) { bool ex = (i & 1) != 0, cl = (i & 2) != 0; Eq(ex || !cl, CloudedSpawnGateCore.MemberKeeps(ex, cl), "member keeps " + i); Eq(ex && cl, CloudedSpawnGateCore.ClearWhole(ex, cl), "clear whole " + i); }
+        Eq(false, CloudedSpawnGateCore.ClearWhole(true, false), "no ClearSpawnedObjects: kept whole");
+        Eq(true, CloudedSpawnGateCore.SpawnKept(false, false, true), "spawn not clearable: kept");
+        Eq(true, CloudedSpawnGateCore.SpawnKept(true, true, false), "crystal plant kept keeps its soil");
+        Eq(false, CloudedSpawnGateCore.SpawnKept(true, true, true), "soil and plant clearable: cleared");
+        Eq(false, CloudedSpawnGateCore.SpawnKept(true, false, false), "no plant: the soil alone decides");
+        Eq(true, CloudedSpawnGateCore.OneShotPick(true, false, false), "one-shot picked");
+        Eq(false, CloudedSpawnGateCore.OneShotPick(false, false, true), "not class B: never picked");
+        Eq(false, CloudedSpawnGateCore.OneShotPick(true, true, false), "made-only class not made this session: a builder placed it");
+        Eq(true, CloudedSpawnGateCore.OneShotPick(true, true, true), "made-only class made this session");
+        Eq(true, CloudedSpawnGateCore.OneShotClearable(false, true, true, false, false), "weeds: their soil parent does not keep them");
+        Eq(false, CloudedSpawnGateCore.OneShotClearable(false, true, false, false, false), "other one-shot held: kept");
+        Eq(false, CloudedSpawnGateCore.OneShotClearable(false, true, true, false, true), "weeds with a household / selected / unknown-scope reference: kept");
+        Eq(false, CloudedSpawnGateCore.OneShotClearable(false, false, true, true, false), "weeds in use: kept");
+        Eq(false, CloudedSpawnGateCore.OneShotClearable(true, false, true, false, false), "weeds in an inventory: kept");
+        Eq(true, CloudedSpawnGateCore.Blocks(false, 5, true), "clouded lot blocks");
+        Eq(false, CloudedSpawnGateCore.Blocks(true, 5, true), "own page-in op never blocked");
+        Eq(false, CloudedSpawnGateCore.Blocks(false, 0, true), "world lot never blocked");
+        Eq(false, CloudedSpawnGateCore.Blocks(false, 5, false), "loaded lot never blocked");
+        Eq(true, CloudedSpawnGateCore.StepWait(false, false, 599, 600), "not placed yet: waits");
+        Eq(false, CloudedSpawnGateCore.StepWait(false, false, 600, 600), "waits at most max frames");
+        Eq(false, CloudedSpawnGateCore.StepWait(true, false, 1, 600), "in world: judged now");
+        Eq(false, CloudedSpawnGateCore.StepWait(false, true, 1, 600), "in an inventory: judged now (never cleared)");
+#endif
+#if VEN
+        // ---- venue destination page-in (CloudedVenuesCore.Dest, VnDestPass) ----
+        Eq(CloudedVenuesCore.kPageIn, CloudedVenuesCore.Dest(true, false, true, true, false, false, false), "lever on: any destination pages in");
+        Eq(CloudedVenuesCore.kPageIn, CloudedVenuesCore.Dest(true, true, true, true, false, false, false), "lever on, NPC actor: pages in");
+        Eq(CloudedVenuesCore.kHhPageIn, CloudedVenuesCore.Dest(false, true, true, true, false, false, true), "lever off: household / selected / unknown-scope actor pages in");
+        Eq(CloudedVenuesCore.kSkip, CloudedVenuesCore.Dest(false, true, true, true, false, false, false), "lever off: NPC actor keeps the lever rule");
+        Eq(CloudedVenuesCore.kSkip, CloudedVenuesCore.Dest(false, false, true, true, false, false, true), "lever off, no actor: lever rule");
+        Eq(CloudedVenuesCore.kSkip, CloudedVenuesCore.Dest(false, true, false, true, false, false, true), "lever off, clouding off: nothing");
+        Eq(CloudedVenuesCore.kSkip, CloudedVenuesCore.Dest(true, true, true, false, false, false, true), "not born: nothing");
+        Eq(CloudedVenuesCore.kSkip, CloudedVenuesCore.Dest(true, true, true, true, true, false, true), "backed off: nothing");
+        Eq(CloudedVenuesCore.kSkip, CloudedVenuesCore.Dest(true, true, true, true, false, true, true), "sliced page-in owns it (ETA): nothing");
+        Eq(CloudedVenuesCore.kSkip, CloudedVenuesCore.Dest(false, true, true, true, false, true, true), "household actor, sliced page-in owns it: its edge wait, not a second page-in");
+        // exhaustive against the rule written out
+        for (int i = 0; i < 128; i++)
+        {
+            bool on = (i & 1) != 0, act = (i & 2) != 0, cb = (i & 4) != 0, born = (i & 8) != 0, off = (i & 16) != 0, own = (i & 32) != 0, pl = (i & 64) != 0;
+            int want = !born || off || own ? 0 : on ? 1 : act && cb && pl ? 2 : 0;
+            Eq(want, CloudedVenuesCore.Dest(on, act, cb, born, off, own, pl), "dest row " + i);
+        }
+#endif
+#if CREATE
+        // ---- creation detector (CloudedCreateCore) ----
+        Eq(CloudedCreateCore.kIgnore, CloudedCreateCore.Saw(false, true, 3, false, 0, 10), "detector off: ignored");
+        Eq(CloudedCreateCore.kIgnore, CloudedCreateCore.Saw(true, false, 3, false, 0, 10), "invalid guid: ignored");
+        Eq(CloudedCreateCore.kIgnore, CloudedCreateCore.Saw(true, true, 0, false, 0, 10), "no born lot: ignored");
+        Eq(CloudedCreateCore.kOwn, CloudedCreateCore.Saw(true, true, 1, true, 10, 10), "own op: ours even with the list full");
+        Eq(CloudedCreateCore.kQueue, CloudedCreateCore.Saw(true, true, 1, false, 9, 10), "queued below the cap");
+        Eq(CloudedCreateCore.kDrop, CloudedCreateCore.Saw(true, true, 1, false, 10, 10), "dropped at the cap");
+        Eq(true, CloudedCreateCore.VectorLook(true, -1, 0), "baseline: listed");
+        Eq(false, CloudedCreateCore.VectorLook(false, 5, 5), "same count: not listed");
+        Eq(true, CloudedCreateCore.VectorLook(false, 5, 6), "rise: listed");
+        Eq(false, CloudedCreateCore.VectorLook(false, 5, 4), "fall: not listed");
+        Eq(false, CloudedCreateCore.VectorLook(false, -1, 6), "no count yet: not listed");
+        Eq(true, CloudedCreateCore.VectorLook(false, 0, 1), "rise from 0: listed");
+        Eq(true, CloudedCreateCore.Fresh(false, false, false), "new object on a rise: fresh");
+        Eq(false, CloudedCreateCore.Fresh(true, false, false), "baseline: nothing fresh");
+        Eq(false, CloudedCreateCore.Fresh(false, true, false), "listed before: not fresh");
+        Eq(false, CloudedCreateCore.Fresh(false, false, true), "ours / reported: not fresh");
+        Eq(true, CloudedCreateCore.PageOne(true, false), "clouded: page in");
+        Eq(false, CloudedCreateCore.PageOne(false, false), "paged in meanwhile: skip");
+        Eq(false, CloudedCreateCore.PageOne(true, true), "backed off: skip");
 #endif
 #if SLICED
         // ---- venue hooks H1 / H2 on the sliced page-in (CloudedSlicedCore.cs) ----

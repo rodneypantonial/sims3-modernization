@@ -86,7 +86,7 @@ namespace Ts3Fixes
             hh = false;
             if (g is FireRubblePile && lot != null && lot.FireManager != null && lot.FireManager.EmergencyFireSituation != FireManager.FireSituationTypes.None) return false;
             SgRefHh(g, out hh);
-            return CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null && !(g is Weeds), g.InUse, hh);
+            return CloudedSpawnGateCore.OneShotClearable(g.InInventory, g.Parent != null, g is Weeds, g.InUse, hh);
         }
 
         // EA's own removal where it has one: weeds through Plant.HasWeeds = false (Plant.cs:2868, destroys the slotted Weeds)
@@ -134,10 +134,11 @@ namespace Ts3Fixes
                         GameObject g = k as GameObject;
                         if (g == null) continue;
                         sn++;
-                        if (SgExcluded(g) || !SgClearable(g, out hh)) { all = false; if (hh) mh++; }
+                        bool ex = SgExcluded(g);
+                        if (CloudedSpawnGateCore.MemberKeeps(ex, !ex && SgClearable(g, out hh))) { all = false; if (hh) mh++; }
                     }
                     MethodInfo clear = s.GetType().GetMethod("ClearSpawnedObjects", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
-                    if (!all || clear == null) { kept += sn; keptHh += mh; continue; }
+                    if (!CloudedSpawnGateCore.ClearWhole(all, clear != null)) { kept += sn; keptHh += mh; continue; }
                     clear.Invoke(s, null);
                     n += sn;
                 }
@@ -150,7 +151,8 @@ namespace Ts3Fixes
                     if (g == null || SgExcluded(g) || SgLotAt(g.Position) != lot.LotId) continue;
                     Plant plant = g is Soil ? ((Soil)g).GetPlant() : null;   // crystal plant on its spawned soil
                     bool hhPlant = false;
-                    if (!SgClearable(g, out hh) || (plant != null && !CloudedSpawnGateCore.Clearable(plant.InInventory, false, plant.InUse, SgRefHh(plant, out hhPlant))))
+                    bool cl = SgClearable(g, out hh);
+                    if (CloudedSpawnGateCore.SpawnKept(cl, plant != null, cl && plant != null && CloudedSpawnGateCore.Clearable(plant.InInventory, false, plant.InUse, SgRefHh(plant, out hhPlant))))
                     {
                         kept++; if (hh || hhPlant) keptHh++;
                         continue;
@@ -167,8 +169,7 @@ namespace Ts3Fixes
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
                     bool madeOnly;
-                    if (g == null || g is Sim || g.HasBeenDestroyed || !SgOneShot(g, out madeOnly)) continue;
-                    if (madeOnly && !sSgMade.ContainsKey(g.ObjectId)) continue;
+                    if (g == null || g is Sim || g.HasBeenDestroyed || !CloudedSpawnGateCore.OneShotPick(SgOneShot(g, out madeOnly), madeOnly, sSgMade.ContainsKey(g.ObjectId))) continue;
                     if (SgLotAt(g.Position) != lot.LotId) continue;
                     if (!SgOneShotClearable(g, lot, out hh)) { kept++; if (hh) keptHh++; continue; }
                     once.Add(g);
@@ -206,7 +207,7 @@ namespace Ts3Fixes
                 GameObject g = retObj as GameObject;
                 if (g == null || g.HasBeenDestroyed || SgExcluded(g)) return;
                 ulong lot = SgLotAt(g.Position);
-                if (lot == 0 || !HpClouded(lot)) return;
+                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot))) return;
                 g.Destroy();
                 retObj = null;
                 SgBlockedAdd(lot, 0);
@@ -227,7 +228,7 @@ namespace Ts3Fixes
             try
             {
                 ulong lot = SgLotAt(sp.Position);
-                if (lot == 0 || !HpClouded(lot)) return false;
+                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot))) return false;
                 SgBlockedAdd(lot, 0);
                 return true;
             }
@@ -270,14 +271,14 @@ namespace Ts3Fixes
                 try
                 {
                     GameObject o = GlobalFunctions.ConvertGuidToObject<GameObject>(p.Id);
-                    if (o != null && !o.HasBeenDestroyed && !o.InWorld && !o.InInventory && ++p.Age < kSgMaxAge) { i++; continue; }
+                    if (o != null && !o.HasBeenDestroyed && CloudedSpawnGateCore.StepWait(o.InWorld, o.InInventory, o.InWorld || o.InInventory ? p.Age : ++p.Age, kSgMaxAge)) { i++; continue; }
                     bool madeOnly;
                     if (o != null && !o.HasBeenDestroyed && o.InWorld && !(o is Sim) && SgOneShot(o, out madeOnly))
                     {
                         if (madeOnly && sSgMade.Count < kSgPendingMax) sSgMade[o.ObjectId] = true;
                         ulong lot = SgLotAt(o.Position);
                         bool hh;
-                        if (lot != 0 && sCdOwn == 0 && HpClouded(lot) && SgOneShotClearable(o, LotManager.GetLot(lot), out hh))
+                        if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot)) && SgOneShotClearable(o, LotManager.GetLot(lot), out hh))
                         {
                             SgDestroy(o);
                             SgBlockedAdd(lot, 1);

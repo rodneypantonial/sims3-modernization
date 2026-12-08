@@ -54,13 +54,13 @@ namespace Ts3Fixes
         static bool VnDestPass(Lot lot, Sim actor, string why, string pre, object inst)
         {
             if (lot == null || CbCount() <= 0) return false;
-            bool on = VnOn();
-            if (!on && (actor == null || !ShortcutOn("cloudedborn"))) return false;
-            if (CbIndex(lot.LotId) < 0 || CbBackedOff(lot.LotId)) return false;
-            if (SpiOwnsDest(lot)) return false;   // docs/384 P3: queued with its ETA; the run waits for it (household) or is refused (NPC)
-            if (!on)
+            bool on = VnOn(), hasActor = actor != null, cb = on || ShortcutOn("cloudedborn");
+            bool born = (on || hasActor && cb) && CbIndex(lot.LotId) >= 0;   // lookups only past the lever gate (docs/389 S1a cost)
+            // docs/384 P3 (SpiOwnsDest): queued with its ETA; the run waits for it (household) or is refused (NPC). IsPlayerSim: unknown scope counts as household
+            int act = CloudedVenuesCore.Dest(on, hasActor, cb, born, born && CbBackedOff(lot.LotId), born && SpiOwnsDest(lot), !on && born && hasActor && IsPlayerSim(actor));
+            if (act == CloudedVenuesCore.kSkip) return false;
+            if (act == CloudedVenuesCore.kHhPageIn)
             {
-                if (!IsPlayerSim(actor)) return false;   // unknown scope counts as household
                 PatchCounters()[kVnHhDest]++;
                 // one format string: the queue dry-run reads it whole (a + chain with runtime words cannot be checked)
                 CaLog(string.Format("clouded-arrive: hhdest why={0} sim={1} lot=0x{2:X16} scope=household action=pagein", why ?? pre + inst.GetType().Name, CaName(actor), lot.LotId));
