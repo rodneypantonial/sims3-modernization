@@ -1218,6 +1218,9 @@ namespace Ts3Fixes
                 try { CbHomeInventories(lot, id); }
                 catch (Exception x) { DiagLine("cloudedborn: inv-home lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             if (lot != null)
+                try { RcFxOnList(lot, id); }   // docs/370 §121.3: owner-slotted effects onto the owner's lot list, as vanilla ParentTo
+                catch (Exception x) { DiagLine("recloud fx-onlist lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+            if (lot != null)
             {
                 // EA's post-load step (LotManager.PostLoadLot) after init, so the world file's own mailbox / trash can are seen
                 try { lot.EnsureLotObjects(); lot.UpdateVirtualResidentialSlots(); lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); CbMailboxFixup(lot);
