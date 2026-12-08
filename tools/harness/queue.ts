@@ -1699,7 +1699,7 @@ function publishAtEnd(queueName: string): void {
 // Preflight (2026-11-30, before the game is touched, --dry-run too): game-copy junction in a worktree, every pinned build file, every repro id.
 // One line per problem, the whole queue refused up front (a worktree without its junction failed job by job: "asi missing: game-copy/ts3native.asi.x").
 export const PIN_FILE_KEYS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'] as const;
-export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void }): string[] {
+export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: string; exists: (p: string) => boolean; link: (target: string, path: string) => void; reproIds: (j: Job) => string[]; knownRepros: Set<string>; log?: (m: string) => void; kind?: (p: string) => 'none' | 'link' | 'other'; real?: (p: string) => string; unlink?: (p: string) => void; mkdir?: (p: string) => void; vanilla?: boolean }): string[] {
   const out: string[] = [], gc = resolve(o.root, 'game-copy'), mainGc = resolve(o.mainRoot, 'game-copy'), wt = resolve(o.root) !== resolve(o.mainRoot);
   // 2026-12-05: 62 worktrees lost their game-copy junction, 26 their build/ -> every job died in 0 min on copyfile. Heal both before the first job.
   if (wt) {
@@ -1715,7 +1715,7 @@ export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: stri
     if (!o.exists(bd) && o.mkdir) { try { o.mkdir(bd); o.log?.(`preflight: build/ created: ${bd}`); } catch (e: any) { out.push(`build/ missing in ${o.root} and mkdir failed: ${e.message}`); } }
   } else if (!o.exists(gc)) out.push(`game-copy missing in ${o.root} (no main checkout game-copy to link to)`);
   for (const j of jobs) {
-    const pins: [string, unknown][] = PIN_FILE_KEYS.filter(k => !(k === 'asi' && (j.asi === 'tested' || (j.asi === 'none' && j.ourMods === false)))).map(k => [k, (j as any)[k]]);
+    const pins: [string, unknown][] = PIN_FILE_KEYS.filter(k => !(k === 'asi' && (j.asi === 'tested' || (j.asi === 'none' && (j.ourMods === false || o.vanilla))))).map(k => [k, (j as any)[k]]);   // vanilla queue: asi none is no pin (vanilla-matrix refused since the pin check)
     pins.push(['extraAsi.asi', j.extraAsi?.asi]);
     for (const [k, v] of pins) if (typeof v === 'string' && v && !o.exists(resolve(o.root, v))) out.push(`${j.id}: ${k} missing: ${v}`);
     for (const id of o.reproIds(j)) if (!o.knownRepros.has(id)) out.push(`${j.id}: repro ${id} not in tools/harness/repros.json`);
@@ -1744,7 +1744,7 @@ if (values['self-check']) {
       assert.deepEqual(preflightProblems([mk({})], h('link')), []); assert.deepEqual(dirs, ['/main/wt/build'], 'missing build/ created'); assert.equal(logs.length, 1);
       assert.match(preflightProblems([mk({})], h('other'))[0], /real file or directory/);
       assert.match(preflightProblems([mk({})], h('link', '/elsewhere/game-copy'))[0], /not to /);
-      made.length = 0; ex.delete('/main/wt/game-copy'); assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], h('none')), []); assert.deepEqual(preflightProblems([mk({ asi: 'none', ourMods: false })], h('link')), [], 'ourMods false asi none: no pin'); assert.equal(preflightProblems([mk({ asi: 'none' })], h('link')).length, 1, 'asi none without ourMods false stays a pin'); assert.deepEqual(made, ['/main/wt/game-copy'], 'missing link recreated');
+      made.length = 0; ex.delete('/main/wt/game-copy'); assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], h('none')), []); assert.deepEqual(preflightProblems([mk({ asi: 'none', ourMods: false })], h('link')), [], 'ourMods false asi none: no pin'); assert.equal(preflightProblems([mk({ asi: 'none' })], h('link')).length, 1, 'asi none without ourMods false stays a pin'); assert.deepEqual(preflightProblems([mk({ asi: 'none' })], { ...h('link'), vanilla: true }), [], 'vanilla queue asi none: no pin'); assert.deepEqual(made, ['/main/wt/game-copy'], 'missing link recreated');
     }
   }
   { // keep-crash-logging: log, bridge logs, Apex crash file, new ScriptError xml kept; old ones and missing sources skipped
@@ -3165,7 +3165,7 @@ const armRuns: ArmSummary[] = []; // docs/272 §4: this run's per-arm profile da
 const rwRun = { rewinds: [] as number[], fresh: [] as number[], refused: 0, failed: 0 };
 // preflight (docs/283): one line per problem for the whole queue, in the first second, --dry-run too
 {
-  const pf = preflightProblems(jobs, { root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), kind: p => { try { return lstatSync(p).isSymbolicLink() ? 'link' : 'other'; } catch { return 'none'; } }, real: p => realpathSync(p), unlink: p => rmSync(p, { force: true }), mkdir: p => { mkdirSync(p, { recursive: true }); }, log, knownRepros: new Set(REPROS.map(r => r.id)),
+  const pf = preflightProblems(jobs, { vanilla: VANILLA, root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), kind: p => { try { return lstatSync(p).isSymbolicLink() ? 'link' : 'other'; } catch { return 'none'; } }, real: p => realpathSync(p), unlink: p => rmSync(p, { force: true }), mkdir: p => { mkdirSync(p, { recursive: true }); }, log, knownRepros: new Set(REPROS.map(r => r.id)),
     reproIds: j => [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])].filter((x): x is string => !!x) });
   if (pf.length) { console.error(pf.map(l => `preflight: ${l}`).join('\n')); console.error(`preflight: ${pf.length} problem(s), queue refused before touching the game`); process.exit(2); }
 }

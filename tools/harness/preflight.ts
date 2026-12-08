@@ -249,7 +249,7 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     const add = (level: Level, what: string) => rows.push({ job: j.id, level, what });
     const gone: string[] = [...(top.preflightGone ?? []), ...(j.preflightGone ?? [])];
     // a2. every pinned file reachable from the queue's cwd (or, for game-copy/, from the main checkout: queue.ts relinks the junction at start)
-    for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && (v === 'tested' || (v === 'none' && j.ourMods === false))) && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
+    for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && (v === 'tested' || (v === 'none' && (j.ourMods === false || top.vanilla === true)))) && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
     // a3. agentPackage against builds.json: the same refusal queue.ts's installAgent makes at the job (2026-12-06: dry-run passed, the job refused)
     { const ap = j.agentPackage ?? top.agentPackage;
       if (typeof ap === 'string' && ap && existsSync(pathIn(root, ap))) { const dbp = agentDbProblem(o.db ?? loadDb(), ap, createHash('sha256').update(readFileSync(pathIn(root, ap))).digest('hex')); if (dbp.refuse) add('FAIL', `pin: agentPackage ${ap} ${dbp.text}`); } }

@@ -30,7 +30,8 @@ namespace Ts3Fixes
         // 18 (2026-12-05): CloudedReaderProxyCore (kCloudedReaderProxy, docs/370 §52: served pins, due windows, flag 32);
         //                  ClassifyHooks community argument (role givers pin community lots only)
         // 19 (2026-12-05): root creation detector helpers (CreateVerdict, VectorVerdict, CreatorOf, CreateLine, CreateSummary, docs/370 §49)
-        public const int kApiVersion = 19;
+        // 20 (2026-12-09): EpMarkKeep (B4 targets stay loaded on a new game, docs/370 §60)
+        public const int kApiVersion = 20;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -330,6 +331,10 @@ namespace Ts3Fixes
             }
             return r;
         }
+
+        // B4 at the mark: a lot in this new game's EpVenueTargets list is not clouded (EA bulldozes + rebuilds it at Play). null = not
+        // a placing load or targets unknown: clouded as before.
+        public static bool EpMarkKeep(List<ulong> targets, ulong lot) { return targets != null && targets.Contains(lot); }
 
         public static int Decide(LotFacts f) { return Decide(f, false); }
 

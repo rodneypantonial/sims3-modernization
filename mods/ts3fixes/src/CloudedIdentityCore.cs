@@ -404,6 +404,9 @@ namespace Ts3Fixes
         // fixed target lot (AutoVenuPlacementData, forceBulldozeSpawners), then Lot.set_LotType -> EnsureLotObjects rebuilds it: every
         // object gets a new id on every such load, clouded or not. Exempt only a B4 target, on a new game, that became commercial with
         // an EP venue subtype; page-in and round trip stay exact.
+        // the new-game flag for EpVenueExempt: the one recorded at B4. EA's PlayFlowState.Shutdown sets GameStates.IsNewGame false
+        // before the end-of-run ids op, so the live flag is false there on every new game (1208l RV / BB: never exempted).
+        public static bool EpVenueNewGame(bool atB4, bool live) { return atB4; }
         public static bool EpVenueExempt(bool target, bool newGame, bool commercialBefore, int subBefore, bool commercialNow, int subNow, int[] venueSubs)
         {
             return target && newGame && commercialNow && venueSubs != null && Array.IndexOf(venueSubs, subNow) >= 0 && !(commercialBefore && subBefore == subNow);

@@ -51,6 +51,7 @@ for (const a of Object.keys(AREAS)) if (run(a, '') !== true) fail(`area ${a}`);
 type Shape = [string, string, string, [string, string]];   // name, file, exact text that must be present, source mutation it must catch
 const SHAPES: Shape[] = [
   ['census: active lot = active or pending', 'CloudedCensus.cs', 'f.ActiveLot = CloudedCensusCore.ActiveLot(lot == active, lot == LotManager.ActiveLotPending);', ['lot == LotManager.ActiveLotPending);', 'false);']],
+  ['census: special kinds lifted in the class walk at the mark only', 'CloudedCensus.cs', 'if (CldLifted(t.Name) || (sCldLiftWb >= 0 && CloudedCore.SpecialLifted(t.Name))) return null;', ['|| (sCldLiftWb >= 0 && CloudedCore.SpecialLifted(t.Name))', '|| CloudedCore.SpecialLifted(t.Name)']],
   ['census: household facts only with a household', 'CloudedCensus.cs', 'f.HouseholdKnown = CldB(hh != null);', ['CldB(hh != null)', 'CldB(true)']],
   ['census: household home', 'CloudedCensus.cs', 'f.HouseholdHome = CldB(lot.Household == hh || hh.LotHome == lot);', ['lot.Household == hh || hh.LotHome == lot', 'lot.Household == hh']],
   ['census: household near any actor', 'CloudedCensus.cs', 'foreach (Sim s in hh.AllActors) if (s != null && CldNear(s.Position, lot)) near = true;', ['CldNear(s.Position, lot)) near = true;', 'false) near = true;']],
