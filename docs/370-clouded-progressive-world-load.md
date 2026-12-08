@@ -5777,6 +5777,10 @@ create, and that path does not add them to the lot list [inferred, docs/51 I-713
 listed]. The membership has no further effect [verified in the same log, cycles 2 and 3: page-out native-only=17 gone=17 left=0, drop-born
 56 as in cycle 1, so the off-list effects die with their owners and leave nothing], and a vanilla save reload goes through the same
 load path [inferred, I-713-3]. Re-adding them to the list would need a native call into EA's lot list for no player-visible change.
+**Refuted 2026-12-08 (static, I-713-3):** on that path `ParentTo` moves the effect into its owner's container (transform attach
+`0x95AB4D` -> `0xC8B140` -> `0xC8AF30`, lot add `0xACDFC0`), and on a vanilla load the owner is already in `lot+0x14` when
+`PersistPostLoad` runs, so vanilla lists them; off-list comes from our page-in order. Exact fix (not built):
+`World.MoveObjectToObjectManager(effect, owner lot)` (IC `0x789420`) once the owner is on the lot.
 
 **Fix (no switch: part of the kCloudedRecloud census, re-cloud lots only, never household).** `RcRestoreFx` now returns, for each
 page-out effect line missing from the list, the line itself when the owner's own field holds that effect (same FNV-1 name = the line's
