@@ -605,6 +605,11 @@ static class CloudedCensusTest
         Check(CloudedCore.CheckAfterReplay(6, 0), "no data object left: check");
         Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
         Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
+        // docs/370 §146: a pre-start page-in check waits for EA's world start (r1f bp: 12 lots objects=N+1/N at passes=5, the world file's data object)
+        Check(CloudedCore.PreStartHold(true, false, 0), "pre-start, world start not run: hold");
+        Check(!CloudedCore.PreStartHold(true, true, 0), "pre-start, world start ran: check");
+        Check(!CloudedCore.PreStartHold(false, false, 0), "normal page-in: never held");
+        Check(!CloudedCore.PreStartHold(true, false, CloudedCore.kWbdMaxPasses), "hook missing: held at most kWbdMaxPasses");
         // docs/370 §99: page-in count vs mark = Count+Outside at both ends (bp c1205d2: 168 listed vs 167 native, outside 1 vs 0)
         Check(CloudedCore.PageInCountSame(167, 1, 167, 1), "pagein count: outside on both ends, equal");
         Check(CloudedCore.PageInCountSame(168, 0, 167, 1), "pagein count: pre-start, the outside object now in the lot vector (168 = 167 + 1), same lot");

@@ -1565,6 +1565,15 @@ namespace Ts3Fixes
             return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;
         }
 
+        // docs/370 §146: a pre-start page-in (venue arrival during the world load, §92) is checked only after EA's world start
+        // (WorldBuilderData.StartupComplete) ran on it: before that the world file's own WorldBuilderDataObject is still in the lot
+        // vector with no script proxy, so the data-object wait cannot see it and the count reads N+1/N (r1f bp: 12 lots, passes=5).
+        // Held at most kWbdMaxPasses passes (the hook missing), then checked as before.
+        public static bool PreStartHold(bool preStart, bool worldStarted, int held)
+        {
+            return preStart && !worldStarted && held < kWbdMaxPasses;
+        }
+
         // docs/370 §53 S3: before EA's save call a normal save waits (one frame per step) while page-in checks are pending, up to
         // kSaveDrainFrames; travel saves never wait (CbStep stands still while travelling). What is left then is forced: each
         // pending check on a lot still in the world that has not had its replay gets it now, then the data-object sweep.
