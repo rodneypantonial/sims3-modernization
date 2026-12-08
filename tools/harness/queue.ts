@@ -1647,11 +1647,13 @@ export function crashStop(crashed: boolean, earlierCrashesOfJob: number, prevCra
 // End-of-queue public sync (Rodney 2026-11-08): after Bin restore and results, publish-public.ts sync --if-behind pushes master
 // to the public repo when it moved (it decides itself: marker probe-out/publish-public-last.json, min gap 60 min). Needs a token,
 // off with --no-publish or TS3_NO_PUBLISH=1, never on a --dry-run; a failure never fails the queue (publish: FAILED + probe-out/queue/publish-failed).
-function publishPlan(env: Record<string, string | undefined>, noPublishFlag: boolean, dryRun: boolean): { run: boolean; why: string; token: string } {
+function publishPlan(env: Record<string, string | undefined>, noPublishFlag: boolean, dryRun: boolean, branch?: string, main = 'master'): { run: boolean; why: string; token: string } {
   const token = env.PERSONAL_GITHUB_TOKEN || env.GH_TOKEN || '';
   if (dryRun) return { run: false, why: 'dry run', token };
   if (noPublishFlag || env.TS3_NO_PUBLISH === '1') return { run: false, why: 'opted out (--no-publish / TS3_NO_PUBLISH=1)', token };
   if (!token) return { run: false, why: 'no GH_TOKEN / PERSONAL_GITHUB_TOKEN', token };
+  // the public repo follows MASTER: a queue run from a merge / lane worktree must not publish (2026-12-08)
+  if (branch !== undefined && branch !== main) return { run: false, why: `(checkout is not ${main}: ${branch})`, token };
   return { run: true, why: '', token };
 }
 function publishMessage(sha: string, queueName: string, subjects: string[], cap = 30): string {
@@ -1664,9 +1666,11 @@ function publishReason(rows: string[]): string {
   return (rows.slice(at, at + 2).join(' | ').replace(/^publish-public: /, '') || 'unknown').slice(0, 400);
 }
 function publishAtEnd(queueName: string): void {
-  const plan = publishPlan(process.env, !!values['no-publish'], !!values['dry-run']);
+  let branch = '';
+  try { branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 30000 }).trim(); } catch { /* unknown: no branch rule */ }
+  const plan = publishPlan(process.env, !!values['no-publish'], !!values['dry-run'], branch || undefined, defaultBranch(ROOT));
   const failed = join(OUT, 'publish-failed');
-  if (!plan.run) { log(`publish: skipped: ${plan.why}`); return; }
+  if (!plan.run) { log(`publish: skipped${plan.why.startsWith('(') ? ' ' : ': '}${plan.why}`); return; }
   try {
     const git = (...a: string[]) => execFileSync('git', a, { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 30000 }).trim();
     const MAIN = defaultBranch(ROOT);
@@ -1798,6 +1802,9 @@ if (values['self-check']) {
     assert.equal(publishPlan({ GH_TOKEN: 't' }, false, false).run, true, 'GH_TOKEN alone');
     assert.equal(publishPlan({ PERSONAL_GITHUB_TOKEN: 'p', GH_TOKEN: 'g' }, false, false).token, 'p', 'personal token wins');
     assert.equal(publishPlan({}, false, false).run, false, 'no token');
+    assert.equal(publishPlan({ GH_TOKEN: 't' }, false, false, 'master').run, true, 'master checkout publishes');
+    assert.equal(publishPlan({ GH_TOKEN: 't' }, false, false, 'merge/x-1208').why, '(checkout is not master: merge/x-1208)', 'non-master checkout skips');
+    assert.equal(publishPlan({ GH_TOKEN: 't' }, false, false, 'HEAD').run, false, 'detached HEAD skips');
     assert.equal(publishReason(['(node) warning', 'publish-public: Command failed: gh api user -q .login', 'HTTP 401: Bad credentials (https://api.github.com/user)']), 'Command failed: gh api user -q .login | HTTP 401: Bad credentials (https://api.github.com/user)');
     assert.equal(publishReason(['publish-public: git add timed out after 30 s']), 'git add timed out after 30 s');
     assert.equal(publishReason([]), 'unknown');

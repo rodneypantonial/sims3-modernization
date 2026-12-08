@@ -2017,10 +2017,12 @@ namespace Ts3Fixes
         static string RcOutList(List<ulong> ids)
         {
             string all = "";
+            Dictionary<ulong, bool> tried = new Dictionary<ulong, bool>();
             for (int i = 0; i < ids.Count; i++)
             {
                 sRcLastReason = -1;
-                ulong pick = ids[i] != 0 ? ids[i] : RcPick();   // 0 = the trailing "*" (RecloudCore.ParseCandidates)
+                ulong pick = ids[i] != 0 ? ids[i] : RcPick(tried);   // 0 = the trailing "*" (RecloudCore.ParseCandidates)
+                tried[pick] = true;
                 if (pick == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); }
                 string r = pick == 0 ? "recloud: REFUSED no lot RecloudDecide accepts" : RcOut(pick, true);
                 if (r == null) return null;   // docs/370 §114: out, the drop goes on in RcStep slices
@@ -2029,8 +2031,11 @@ namespace Ts3Fixes
                 int k = r.IndexOf(": ", 9);
                 string why = k < 0 ? r.Substring(9) : r.Substring(k + 2);
                 all += (all.Length > 0 ? "; " : "") + why;
-                DiagLine("recloud candidate " + (i + 1) + "/" + ids.Count + " lot=0x" + ids[i].ToString("X16") + " refused (" + why + ")"
-                    + (i + 1 < ids.Count ? ", next 0x" + ids[i + 1].ToString("X16") : ", none left"));
+                DiagLine("recloud candidate " + (i + 1) + "/" + ids.Count + " lot=0x" + pick.ToString("X16") + " refused (" + why + ")"
+                    + (i + 1 < ids.Count ? ", next 0x" + ids[i + 1].ToString("X16") : ids[i] == 0 && pick != 0 && tried.Count < kRcStarTries ? ", next *" : ", none left"));
+                // "*": a pick RcOut refuses (ClearArea keeps a Sim, a route, an object in use: checks RcPick does not run) is skipped
+                // and the next ranked lot tried; principle-sv-1208: the third cycle re-picked a home its NPC had walked back to
+                if (ids[i] == 0 && pick != 0 && tried.Count < kRcStarTries) i--;
             }
             return "recloud: REFUSED every candidate: " + all;
         }
@@ -2100,7 +2105,9 @@ namespace Ts3Fixes
             return any;
         }
 
-        static ulong RcPick()
+        const int kRcStarTries = 5;   // candidates tried in all (explicit + "*" picks); each pick + refusal costs up to ~0.7 s on the sim thread
+        static ulong RcPick() { return RcPick(null); }
+        static ulong RcPick(Dictionary<ulong, bool> skip)
         {
             if (!RcNative()) return 0;
             long t0 = CbNowUs();
@@ -2110,7 +2117,7 @@ namespace Ts3Fixes
             List<Lot> lots = new List<Lot>(); List<int> ranks = new List<int>();
             foreach (Lot lot in LotManager.AllLots)
             {
-                if (lot == null || lot.IsWorldLot || CbIndex(lot.LotId) >= 0) continue;
+                if (lot == null || lot.IsWorldLot || CbIndex(lot.LotId) >= 0 || skip != null && skip.ContainsKey(lot.LotId)) continue;
                 try
                 {
                     List<string> born;
