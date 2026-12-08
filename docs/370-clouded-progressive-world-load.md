@@ -6017,3 +6017,27 @@ Switch `kCloudedBornIdentity` (ts3fixes tuning, default off; diagnostic; Clouded
 Set clouded-1207r1f = r1e + this (ts3fixes 4 arms; main / -rhqoff / -desimfar with `kCloudedBornIdentity=True`, -pc as r1e; asi/ini/agent = r1e
 bytes, the native vector is read through the existing `CloudedIc` export). The 20 r1e queues are copied to r1f (differs forbid kept);
 chain `probe-out/queue/chain-clouded-1207r1f.sh` (not started) replaces the waiting r1e script.
+
+## 146. r1f bp: the extra entry is the world file's own WorldBuilderDataObject, checked before EA's world start (2026-12-08, built, not run)
+
+Job `bp-treededupe-b-clouded` (queue `clouded-bp-treededupe-1207-clouded-1207r1f`): 12 `cloudedborn: differs lot=.. rc=-21 objects=N+1/N`,
+each with `objdiff .. basis=identity .. nativeonly=1[.. class=WorldBuilderData+WorldBuilderDataObject key=0x319E4F1D-0x00000000-0x00000000009896B2
+src=native .. side=+]` at the lot centre, all `why=venue arrival passes=5 census=none` [verified, ts3native.log].
+- **When.** The second load of the new game (`born list Bridgeport.world.txt lots=50`): Sims placed during the world load hit H8
+  (`venue-missed`, e.g. `sim=Tiara Angelista` on her own home), so native paged those lots in before `OnWorldLoadFinished` (pre-start, §92;
+  native `born pagein-native .. rc=-21 objects=N+1 vanilla=N`). All 12 checks finished at `passes=5`, before `active-lot at world-start` /
+  `venue-type set from list` (EA's `WorldBuilderData.StartupComplete`, which destroys every data object) [verified, line order].
+- **Cause (ours, check timing; not EA per activation, not a replay duplicate).** The world file holds one data object per lot; vanilla has it
+  until world start too (load #1 census of Air Spray `objects=108`, mark after world start 107). A pre-start check skips our replay (EA's
+  own world start runs on the lot) but did not wait for it: the object was still in the native vector with no script proxy yet, so the
+  §30 data-object wait (managed query) saw 0 and `CheckReady` passed at `vis >= nat`. The lots that reached `passes=61` read equal.
+  The round trip of the same job was `listed 50 equal 50` (the object went at world start). §143's Sim-inventory guess and §144 are superseded.
+- **Fix.** `CbRunChecks`: after its twin drop, a pre-start check is held (pass count frozen) until `WbCompleteHook` ran EA's body
+  (`sCbWorldStarted`, cleared at world load and quit), at most `kWbdMaxPasses`; `CloudedCore.PreStartHold`. Diag line
+  `cloudedborn: prestart-held lot= held= started=`. Selftest cloudedcensus: 4 unit checks + a source-order check.
+- **Household check [verified, log].** Active household Angelista, home Air Spray `0x6C1100337657B720` (one of the 12). It was born-clouded
+  only during the second world load of a new game, while no household was active (`active-lot at world-start .. active null`,
+  census lines `active household unknown`), and paged in during that same load, before world start and before the picker. After the
+  household went active no clouding of it happened: re-cloud refused its lots (`near a household Sim`, `a household lives here`), and at
+  the save census reads `-> household home`. No hard-rule break; the born list of a new game is written before any household is chosen.
+  Rerun check: 0 `differs lot=` on the venue-arrival lots, `prestart-held` lines on them, round trip still all equal.

@@ -69,6 +69,16 @@ const checks = body('static void CbRunChecks(');
 const replay = checks.indexOf('CbWorldStartReplay('), wait = checks.indexOf('CloudedCore.CheckAfterReplay('), finish = checks.indexOf('CbFinish(');
 if (!(replay >= 0 && replay < wait && wait < finish) || !/WorldBuilderDataObject>\(\)\.Length/.test(checks)) { console.log('FAIL CbRunChecks: replay, wait for data objects, then finish'); process.exit(1); }
 console.log('check waits for data objects after the replay ok');
+// docs/370 §146: a pre-start check is held (before its pass count) until EA's StartupComplete body ran; the flag is set after
+// WbCompleteOrig and cleared at world load and quit
+{
+  const hold = checks.indexOf('CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, k.Held)'), passInc = checks.indexOf('k.Passes++;');
+  const wbc = body('public static void WbCompleteHook(');
+  const orig = wbc.indexOf('WbCompleteOrig();'), set = wbc.indexOf('sCbWorldStarted = true;');
+  const resets = (born.match(/sCbWorldStarted = false;/g) || []).length;
+  if (!(hold >= 0 && hold < passInc) || !(orig >= 0 && orig < set) || resets < 2) { console.log('FAIL pre-start hold: held before the pass count, set after EA world start, reset at load and quit'); process.exit(1); }
+  console.log('pre-start check waits for EA world start ok');
+}
 
 // docs/370 §31: the layer's copies of pre-existing architecture objects (Stairs, Pool) are dropped before the replay, the check
 // waits until they left the lot, and the architecture objects are never spawns (not kept, never moved by CbSettleKept).
