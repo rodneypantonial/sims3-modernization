@@ -40,6 +40,7 @@ static class GatesTest
         Eq(false, TpGateCore.Holds(TpGateCore.kGiveUp), "give-up never holds");
         Eq(false, TpGateCore.Ceiling(TpGateCore.kHoldCeilingMs - 1), "ceiling: just under");
         Eq(true, TpGateCore.Ceiling(TpGateCore.kHoldCeilingMs), "ceiling: at 60 s");
+        Eq(true, TpGateCore.kPlace != TpGateCore.kFarFirst && TpGateCore.kFarFirst != TpGateCore.kRefuse && TpGateCore.kPlace != TpGateCore.kRefuse, "placement answers are distinct (the shell far-takes only on kFarFirst)");
         Eq(60000.0, TpGateCore.kHoldCeilingMs, "ceiling is the long 60 s crash-guard style one");
         Eq(TpGateCore.kRefuse, TpGateCore.Placement(TpGateCore.kGiveUp, true), "give-up refuses (vanilla), never far");
         Eq(TpGateCore.kRefuse, TpGateCore.Placement(TpGateCore.kGiveUp, false), "give-up refuses (vanilla)");
