@@ -2,6 +2,8 @@
 //   node tools/selftest-all.ts                 everything (local-only checks run when their data is there)
 //   node tools/selftest-all.ts --ci            skip LOCAL_ONLY self-checks (printed as local-only), as CI does
 //   node tools/selftest-all.ts --only '<glob>'  only matching paths (repo-relative, e.g. 'tools/harness/*.ts'); repeatable
+//   node tools/selftest-all.ts --no-compile   skip the compile gate (default on: ts3fixes via build-fixes.ts and ts3native.cpp are compiled into a temp dir first;
+//                                              a compiler error fails the run before any self-check; never registers a build; skipped with --ci)
 //   node tools/selftest-all.ts --list          print each script's self-check (args, local-only, none) and exit
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
 // Compile check, no script code runs: .js/.mjs/.cjs = `node --check <file>`. .ts/.mts/.cts = node:module
@@ -12,8 +14,8 @@
 // (found by its parseArgs or argv literal); 4 in parallel (the TIMEOUT_S ones in a lane of their own), 60 s each unless TIMEOUT_S says more. A check FAILs on a non-zero
 // exit or a console.assert failure. Exit 1 on a compile error, FAIL, TIMEOUT, or a script with neither a self-check nor a
 // NO_SELF_CHECK entry.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob, relative, resolve } from 'node:path';
@@ -416,10 +418,46 @@ function selfCheck() {
   console.log('selftest-all self-check ok');
 }
 
+// Compile gate (docs/392): a selftest over a source copy (TripStageCore.cs) can pass while the full DLL does not compile
+// (lane S1b: CS1503 in TripStage.cs). Compile-only into a temp dir; nothing is registered in builds.json.
+function compileGate(): boolean {
+  const tmp = mkdtempSync(join(tmpdir(), 'compile-gate-'));
+  let ok = true;
+  const step = (name: string, f: () => void) => {
+    const t = Date.now();
+    try { f(); console.log(`compile gate: ${name} ok (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    catch (e: any) { ok = false; console.log(`compile gate: ${name} FAILED
+${tail(String(e.stdout ?? '') + String(e.stderr ?? '') + String(e.message ?? ''), 40)}`); }
+  };
+  if (!existsSync(join(ROOT, 'game-copy', 'assemblies', 'mscorlib.dll'))) console.log('compile gate: ts3fixes SKIP (no game-copy/assemblies)');
+  else step('ts3fixes (build-fixes.ts)', () => execFileSync(process.execPath, [join(ROOT, 'tools', 'setup', 'build-fixes.ts')],
+    { env: { ...process.env, TS3_BUILD_DIR: join(tmp, 'fixes') }, windowsHide: true, stdio: 'pipe', encoding: 'utf8', maxBuffer: 1 << 26 }));
+  const vsw = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  if (!existsSync(vsw)) console.log('compile gate: ts3native SKIP (no Visual Studio C++ tools)');
+  else step('ts3native (cl /c ts3native.cpp)', () => {
+    const vsdir = execFileSync(vsw, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+    if (!vsdir) throw new Error('Visual Studio with the C++ tools not found');
+    const cmd = join(tmp, 'n.cmd');
+    // same compiler flags as native/ts3native/build.cmd, compile only (/c), /O1 for speed
+    writeFileSync(cmd, [
+      '@echo off',
+      // vswhere in node: a literal `(x86)` inside cmd's for /f (...) closes the parenthesis early
+      'call "' + join(vsdir, 'VC', 'Auxiliary', 'Build', 'vcvars32.bat') + '" >nul || exit /b 1',
+      `cd /d "${join(ROOT, 'native', 'ts3native')}"`,
+      `cl /nologo /c /O1 /MT /W4 /WX /Fo${join(tmp, 'n')}\ ts3native.cpp || exit /b 1`, // tmp path has no spaces
+    ].join('\r\n') + '\r\n');
+    mkdirSync(join(tmp, 'n'), { recursive: true });
+    execFileSync('cmd.exe', ['/c', cmd], { windowsHide: true, stdio: 'pipe', encoding: 'utf8', maxBuffer: 1 << 26 });
+  });
+  rmSync(tmp, { recursive: true, force: true });
+  return ok;
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, 'no-compile': { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
   const t0 = Date.now();
+  if (!values.list && !values.ci && !values['no-compile'] && !compileGate()) { console.log('compile gate FAILED: no self-check ran (--no-compile skips the gate)'); process.exit(1); }
   const files: string[] = [];
   for (const d of SCAN) walk(join(ROOT, d), files);
   files.sort();
