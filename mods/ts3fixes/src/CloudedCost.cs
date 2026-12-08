@@ -8,13 +8,14 @@ namespace Ts3Fixes
     // Only reached from code that already runs with clouding live (CbStep and what it calls); Log is a no-op otherwise.
     public static partial class Fixes
     {
-        sealed class CxRec { public long Calls, Skips, N, Cmp, Icalls, Us; public int Lines; }
+        sealed class CxRec { public long Calls, Skips, N, Cmp, Icalls, Us, Starts, Floors; public int Lines; }
         static readonly Dictionary<string, CxRec> sCx = new Dictionary<string, CxRec>();
         static long sCxNext;
         const int kCxMaxLines = 200;
 
         static CxRec Cx(string step) { CxRec r; if (!sCx.TryGetValue(step, out r)) sCx[step] = r = new CxRec(); return r; }
         static void CxSkip(string step) { Cx(step).Skips++; }
+        static void CxStart(string step, bool floor) { CxRec r = Cx(step); r.Starts++; if (floor) r.Floors++; }   // CloudedCore.SlackGo starts
         static void CxAdd(string step, long n, long cmp, long icalls, long us) { CxRec r = Cx(step); r.Calls++; r.N += n; r.Cmp += cmp; r.Icalls += icalls; r.Us += us; }
 
         // once a frame from CbStep: the summaries when 60 s passed
@@ -27,9 +28,10 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, CxRec> kv in sCx)
             {
                 CxRec r = kv.Value;
-                if (r.Calls + r.Skips == 0) continue;
-                if (r.Lines < kCxMaxLines) { r.Lines++; CloudedIc.Log(CxLine(kv.Key, 0, r.N, r.Cmp, r.Icalls, r.Us) + " calls=" + r.Calls + " skipped=" + r.Skips); }
-                r.Calls = r.Skips = r.N = r.Cmp = r.Icalls = r.Us = 0;
+                if (r.Calls + r.Skips + r.Starts == 0) continue;
+                string slack = kv.Key == "fill" || kv.Key == "preload" ? " started=" + r.Starts + " floor-started=" + r.Floors + " floor-lots-per-min=" + CloudedCore.kSlackFloorLotsPerMin : "";
+                if (r.Lines < kCxMaxLines) { r.Lines++; CloudedIc.Log(CxLine(kv.Key, 0, r.N, r.Cmp, r.Icalls, r.Us) + " calls=" + r.Calls + " skipped=" + r.Skips + slack); }
+                r.Calls = r.Skips = r.N = r.Cmp = r.Icalls = r.Us = r.Starts = r.Floors = 0;
             }
         }
 

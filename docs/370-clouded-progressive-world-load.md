@@ -229,7 +229,13 @@ Fourth agent (2026-12-04): managed half built, default off: ts3fixes `CloudedBor
 `CloudedCore.MarkFacts`: household, camera and active facts are decided live); live must-load scan once a second (household /
 near / Sims / role / unknown scope / no active household = page in, one per frame); fill nearest the camera first, live and
 unpaused only, from a light tick's slack (`CloudedCore.SlackStep`: 33 ms target, 8 ms cap, heavy tick empties the bank; until
-P3 one lot's page-in still lands in one frame, the bank keeps the average inside the slack). Load-first (Rodney 2026-12-04):
+P3 one lot's page-in still lands in one frame, the bank keeps the average inside the slack; 2026-12-08 slack fix: ticks of
+33-40 ms (a 30 fps cadence) earn a 0.5 ms trickle, only 40 ms and more are heavy, and a fill floor (`CloudedCore.SlackGo`,
+`kSlackFloorLotsPerMin` 3: one start when none started for 20 s, live / unpaused / no CAS, build-buy, edit town or save, also the
+P4 seam `PsStep`) keeps the fill from starving at any tick time; EA Aurora Skies census: the fill scanned 1800x a minute at
+33.3 ms ticks and never started a lot. Worst case: one whole-lot page-in per 20 s on top of the slack (a 300-object lot is
+~255 ms in one frame at `kMsPerObject` 0.85 [inferred]; sliced page-in off). `clouded: cost fill` adds `started= floor-started=
+floor-lots-per-min=`; `slack: floor slice <fill|preload> count=` at most once a minute). Load-first (Rodney 2026-12-04):
 Edit Town pages every born lot in, Play Flow every vacant one; pre-hooks `Lot.MoveIn(Household,bool)` (any move-in),
 `LotManager.SelectRandomLotForNPCMoveIn` (vacant born lots passing EA's structural filter, then the result),
 `RealEstateManager.ChooseLot` (candidates, prices), `MovingDialog.Show` (vacant lots, prices). With born lots present the fill

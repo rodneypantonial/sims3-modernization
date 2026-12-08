@@ -492,12 +492,32 @@ namespace Ts3Fixes
         // estimated cost the bank covers may start in a light tick; its measured cost is then taken out (the bank may go
         // negative: later light ticks repay it first). Until P3 splits one page-in over ticks, the cost of one lot lands in
         // one frame; the bank keeps the average spend inside the slack.
-        public const double kSlackTargetMs = 33, kSlackCapMs = 8, kSlackBankMaxMs = 4000;
+        // A 30 fps cadence ticks at ~33.3 ms (EA Aurora Skies census 2026-12-08: the fill ran 1800 calls a minute, never started a lot):
+        // ticks under kSlackHeavyMs earn at least kSlackTrickleMs; only ticks of kSlackHeavyMs and more count as heavy.
+        public const double kSlackTargetMs = 33, kSlackCapMs = 8, kSlackBankMaxMs = 4000, kSlackHeavyMs = 40, kSlackTrickleMs = 0.5;
         public static bool SlackStep(ref double bankMs, double tickMs, double needMs)
         {
-            if (tickMs <= 0 || tickMs >= kSlackTargetMs) { if (bankMs > 0) bankMs = 0; return false; }
-            bankMs = Math.Min(kSlackBankMaxMs, bankMs + Math.Min(kSlackCapMs, kSlackTargetMs - tickMs));
+            if (tickMs <= 0 || tickMs >= kSlackHeavyMs) { if (bankMs > 0) bankMs = 0; return false; }
+            bankMs = Math.Min(kSlackBankMaxMs, bankMs + Math.Max(kSlackTrickleMs, Math.Min(kSlackCapMs, kSlackTargetMs - tickMs)));
             return bankMs >= Math.Max(1.0, Math.Min(needMs, kSlackBankMaxMs));   // a lot past the bank's top still starts once it is full
+        }
+
+        // Fill floor (Rodney 2026-12-08: the fill never starves): with lots pending and the caller's live/unpaused gate open, at least
+        // kSlackFloorLotsPerMin starts a minute at any tick time, also when the slow ticks are our own page-ins (no frame-max back-off).
+        // A start is due when none started for 60/kSlackFloorLotsPerMin s; the first call of a world starts one at once.
+        public const int kSlackFloorLotsPerMin = 3;
+        public const long kSlackFloorGapUs = 60000000L / kSlackFloorLotsPerMin;
+        public static bool SlackFloor(long lastUs, long nowUs) { return lastUs == 0 || nowUs - lastUs >= kSlackFloorGapUs; }
+
+        // SlackStep, then the floor (floorLive: the caller's live gate). true = start one now; floor = started by the floor only (the
+        // caller does not debit the bank: the floor is its own budget). Any start restarts the floor clock (lastUs; 0 = none yet).
+        public static bool SlackGo(ref double bankMs, ref long lastUs, double tickMs, double needMs, long nowUs, bool floorLive, out bool floor)
+        {
+            floor = false;
+            bool go = SlackStep(ref bankMs, tickMs, needMs);
+            if (!go && floorLive && SlackFloor(lastUs, nowUs)) go = floor = true;
+            if (go) lastUs = nowUs;
+            return go;
         }
 
         // Facts for the mark (the skip list written after a first-visit load): the household, camera and active-lot facts

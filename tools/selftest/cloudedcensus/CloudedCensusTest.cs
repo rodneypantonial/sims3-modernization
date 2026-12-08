@@ -879,6 +879,26 @@ static class CloudedCensusTest
         Check(!CloudedCore.SlackStep(ref bank, 25, 4) && Math.Abs(bank - 3) < 1e-9 && CloudedCore.SlackStep(ref bank, 25, 4), "light ticks repay the debt first");
         bank = CloudedCore.kSlackBankMaxMs; Check(CloudedCore.SlackStep(ref bank, 1, 1e9), "a lot past the bank's top starts once the bank is full");
         bank = 0; Check(!CloudedCore.SlackStep(ref bank, 0, 0), "no tick time = heavy");
+        bank = 0; Check(!CloudedCore.SlackStep(ref bank, 33.4, 1e9) && Math.Abs(bank - CloudedCore.kSlackTrickleMs) < 1e-9, "30 fps tick (33.4 ms) earns the 0.5 ms trickle");
+        bank = 3; Check(!CloudedCore.SlackStep(ref bank, 45, 1) && bank == 0, "45 ms tick is heavy: bank emptied");
+        // fill floor: at least kSlackFloorLotsPerMin starts a simulated minute at any tick time. Lot need 255 ms (a 300-object lot):
+        // light ticks bank it in time, heavy ones only reach it by the floor; a floor start leaves the bank alone
+        foreach (double tk in new double[] { 20, 30, 33.3, 40, 60 })
+        {
+            double b = 0; long last = 0, now = 1000000; bool fl; int starts = 0, floors = 0;
+            for (double t = 0; t < 60000; t += tk)
+            {
+                now += (long)(tk * 1000);
+                if (CloudedCore.SlackGo(ref b, ref last, tk, CloudedCore.EstimateMs(300), now, true, out fl)) { starts++; if (fl) floors++; else b -= CloudedCore.EstimateMs(300); }
+            }
+            Check(starts >= CloudedCore.kSlackFloorLotsPerMin, "floor: " + tk + " ms ticks start " + starts + " lots a minute (floor " + floors + ")");
+            if (tk >= CloudedCore.kSlackHeavyMs) Check(floors == starts && b == 0, "floor: " + tk + " ms ticks start only by the floor, bank untouched");
+        }
+        { double b = 0; long last = 0, now = 60000; bool fl;
+          Check(!CloudedCore.SlackGo(ref b, ref last, 60, 20, now, false, out fl) && last == 0, "floor: never while the live gate is shut");
+          Check(CloudedCore.SlackGo(ref b, ref last, 60, 20, now, true, out fl) && fl && last == now, "floor: the first live call of a world starts one");
+          Check(!CloudedCore.SlackGo(ref b, ref last, 60, 20, now + CloudedCore.kSlackFloorGapUs - 1, true, out fl), "floor: none before the gap");
+          Check(CloudedCore.SlackGo(ref b, ref last, 60, 20, now + CloudedCore.kSlackFloorGapUs, true, out fl) && fl, "floor: due after 60/kSlackFloorLotsPerMin s"); }
 
         // mark facts: household, camera and active facts decided live; lot facts kept
         g = Clear(); g.HouseholdKnown = 0; g.CameraNear = 1; g.ActiveLot = 1;
