@@ -27,6 +27,7 @@ static const ClStubIc kClStubs[] = {  // value -1 also answers ListRow's ~0u (no
     CL_STUB(DeferLoadNow, -1), CL_STUB(Census, 0),
     CL_STUB(DestroyRec, -1), CL_STUB(DestroyRecId, 0),  // docs/384 §4.1 r2k (ic version 7): -1 = [Clouded] DestroyRecord off
     CL_STUB(LotJournal, -1), CL_STUB(LotJournalId, 0),  // docs/389 N2 (ic version 9): -1 = [Clouded] LotJournal off
+    CL_STUB(IndexOf, -1),    CL_STUB(Gen, 0),          CL_STUB(LotObjects, -1),  // docs/389 N1 (ic version 8)
 };
 #undef CL_STUB
 static const void* ClStubFn(int v) {

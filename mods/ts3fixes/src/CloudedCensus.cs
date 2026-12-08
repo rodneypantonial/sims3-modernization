@@ -87,16 +87,22 @@ namespace Ts3Fixes
         }
 
         // explicit per-lot request of a service (not its DefaultIsRequested answer); a missing or unexpected field = none
-        // docs/389 S3 rows 8/20: the field and each service's type chain are per type, looked up once (same FieldInfo, same names)
-        static System.Reflection.FieldInfo sCldLotsReq; static bool sCldLotsReqRead;
-        static readonly Dictionary<Type, string[]> sCldSvcChain = new Dictionary<Type, string[]>();
+        // docs/389 S2 (row 8): the field is looked up once; EA's Dictionary<ulong, ServiceRequest> answers by key (its keys are lot
+        // ids and its values never bool, so the entry walk below matched exactly the key); any other shape keeps the walk
+        static System.Reflection.FieldInfo sCldLotsReq; static bool sCldLotsReqRead, sCldLotsReqByKey;
         static bool CldExplicitRequest(Service s, Lot lot)
         {
-            if (!sCldLotsReqRead) { sCldLotsReq = typeof(Service).GetField("mLotsRequested",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic); sCldLotsReqRead = true; }
-            System.Reflection.FieldInfo fi = sCldLotsReq;
-            System.Collections.IDictionary d = fi == null ? null : fi.GetValue(s) as System.Collections.IDictionary;
+            if (!sCldLotsReqRead)
+            {
+                sCldLotsReqRead = true;
+                sCldLotsReq = typeof(Service).GetField("mLotsRequested", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                Type ft = sCldLotsReq == null ? null : sCldLotsReq.FieldType;
+                Type[] ga = ft != null && ft.IsGenericType && ft.GetGenericTypeDefinition() == typeof(Dictionary<,>) ? ft.GetGenericArguments() : null;
+                sCldLotsReqByKey = ga != null && ga[0] == typeof(ulong) && ga[1].IsValueType && ga[1] != typeof(bool);   // EA: protected struct ServiceRequest
+            }
+            System.Collections.IDictionary d = sCldLotsReq == null ? null : sCldLotsReq.GetValue(s) as System.Collections.IDictionary;
             if (d == null) return false;
+            if (sCldLotsReqByKey) return d.Contains(lot.LotId);
             foreach (System.Collections.DictionaryEntry e in d)
             {
                 bool match = e.Key is ulong ? (ulong)e.Key == lot.LotId : ReferenceEquals(e.Key, lot);
@@ -107,6 +113,8 @@ namespace Ts3Fixes
 
         // docs/370 12.1: MailCarrier and NewspaperDelivery answer yes by default for every lot, but serve only household lots
         // (already kept loaded); their default is skipped, every other answer (default of other services, explicit requests) counts
+        // docs/389 S2: ServiceCounts reads only the type names, so its verdict is kept per Service type
+        static readonly Dictionary<Type, bool> sCldSvcIgnored = new Dictionary<Type, bool>();
         static int CldServiceRefers(Lot lot)
         {
             try
@@ -114,14 +122,16 @@ namespace Ts3Fixes
                 foreach (Service s in Services.AllServices)
                 {
                     if (s == null) continue;
-                    string[] chain;
-                    if (!sCldSvcChain.TryGetValue(s.GetType(), out chain))
+                    Type st = s.GetType();
+                    bool ignored;
+                    if (!sCldSvcIgnored.TryGetValue(st, out ignored))
                     {
-                        List<string> l = new List<string>();
-                        for (Type t = s.GetType(); t != null && t != typeof(object); t = t.BaseType) l.Add(t.Name);
-                        sCldSvcChain[s.GetType()] = chain = l.ToArray();
+                        List<string> chain = new List<string>();
+                        for (Type t = st; t != null && t != typeof(object); t = t.BaseType) chain.Add(t.Name);
+                        sCldSvcIgnored[st] = ignored = CloudedCore.ServiceCounts(chain.ToArray(), true, false);   // true only when the default is skipped
                     }
-                    if (CloudedCore.ServiceCounts(chain, CldExplicitRequest(s, lot), s.IsServiceRequested(lot))) return CloudedCore.kYes;
+                    bool expl = CldExplicitRequest(s, lot), answer = s.IsServiceRequested(lot);   // both read, in this order, as before
+                    if (ignored ? expl : answer) return CloudedCore.kYes;
                 }
                 return CloudedCore.kNo;
             }
@@ -199,8 +209,8 @@ namespace Ts3Fixes
             return refs;
         }
 
-        // docs/370 §103 (kCloudedPinUnderRe, test only): exact lot ids under RE, never a pattern. Bridgeport 0xF59000345CBEA780 (TreePlumbPurple twin)
-        // and 0xF5900033449658C0 (TreeBamboo twin): native tree drop (§93/§102); Oasis Landing 0x5DE500574031EB30 and 0x5DE50057603B9C90: insect jig children.
+        // docs/370 ï¿½103 (kCloudedPinUnderRe, test only): exact lot ids under RE, never a pattern. Bridgeport 0xF59000345CBEA780 (TreePlumbPurple twin)
+        // and 0xF5900033449658C0 (TreeBamboo twin): native tree drop (ï¿½93/ï¿½102); Oasis Landing 0x5DE500574031EB30 and 0x5DE50057603B9C90: insect jig children.
         static readonly ulong[] sCldPinIds = { 0xF59000345CBEA780UL, 0xF5900033449658C0UL, 0x5DE500574031EB30UL, 0x5DE50057603B9C90UL };
         static bool CldPinned(ulong id)
         {
@@ -212,7 +222,7 @@ namespace Ts3Fixes
         static void CldScriptFact(CloudedCore.LotFacts f, Lot lot, Dictionary<ulong, bool> scriptRefs, bool scriptKnown)
         {
             if (f.ScriptRefers != CloudedCore.kUnknown || f.WorldLot != CloudedCore.kNo) return;
-            if (CldPinned(lot.LotId)) { f.ScriptRefers = CloudedCore.kYes; return; }   // docs/370 §103: reported as the script-refers must-load reason
+            if (CldPinned(lot.LotId)) { f.ScriptRefers = CloudedCore.kYes; return; }   // docs/370 ï¿½103: reported as the script-refers must-load reason
             int svc = CldServiceRefers(lot);
             f.ScriptRefers = !scriptKnown || svc == CloudedCore.kUnknown ? CloudedCore.kUnknown
                 : CldB(scriptRefs.ContainsKey(lot.LotId) || svc == CloudedCore.kYes);
