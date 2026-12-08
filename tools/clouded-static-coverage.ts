@@ -28,7 +28,7 @@ import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readIndex, refpack, type Entry } from './extract-assemblies.ts';
 import {
-  CC_OVERRIDES, DS, FR, HB, Hierarchy, NOSCRIPT_OBJK, OWN, RP, SP, SPW, SR, TP, TS, UR, WBFORCE, hookTables, hooksOf, keyTable, objectKeyStarts,
+  CC_OVERRIDES, DS, FR, HB, HB_EXCL, Hierarchy, NOSCRIPT_OBJK, OWN, RP, SP, SPW, SR, TP, TS, UR, WBFORCE, hookTables, hooksOf, keyTable, objectKeyStarts,
   packageIndex, productClasses, scanWorld, type LotRow, type Script, type Tuning,
 } from './clouded-world-scan.ts';
 
@@ -381,7 +381,8 @@ async function main() {
     console.log(`learn: ${r.total} records (${r.added >= 0 ? '+' : ''}${r.added}) in ${kbFile}`); return;
   }
   const kb: Know[] = existsSync(kbFile) ? JSON.parse(readFileSync(kbFile, 'utf8')).records : [];
-  HB.on = OWN.on = SP.tombs = SP.festivals = FR.on = SPW.on = SR.on = TP.on = UR.on = TS.on = RP.on = DS.desim = DS.apt = true;
+  HB.on = false;   // houseboats parked for the next RC (Rodney 12-08): their lots and docks print as excluded, not as holders
+  OWN.on = SP.tombs = SP.festivals = FR.on = SPW.on = SR.on = TP.on = UR.on = TS.on = RP.on = DS.desim = DS.apt = true;
   const wdir = a['worlds-dir'] ?? join(ROOT, 'game-copy/worlds/ea'), game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';
   const decomp = a.decomp ?? join(ROOT, 'game-copy/decompiled');
   const atlas = a.atlas ?? [join(ROOT, '../boundless-atlas'), join(ROOT, '../../../../boundless-atlas')].find(d => existsSync(join(d, 'tools/lot-census.ts'))) ?? null;
@@ -417,7 +418,8 @@ async function main() {
       stream = streamLots(s.n, s.refStart, s.refs, r => className(s, r), r => recLot.get(r), c => h.is(c, 'GameObject') && !h.is(c, 'Sim'));
     }
     WBFORCE.on = f === rvSave;   // the save holds no WorldBuilderDataObject, the world file does (docs/387 §1)
-    const rows: LotRow[] = scanWorld(f, product, h, new Set(), sf, tn, ht, true, true, true);
+    const scanned: LotRow[] = scanWorld(f, product, h, new Set(), sf, tn, ht, true, true, true);
+    const rows = scanned.filter(r => !r.excluded), hbEx = scanned.length - rows.length;   // houseboats parked for the next RC: out of the counts
     // product key per file object, by lot
     const lists = new Map(e.filter(x => x.type === T_OBJLIST).map(x => [x.inst, x])), refs = new Map(e.filter(x => x.type === T_REFS && x.group === G_REFS).map(x => [x.inst, x]));
     let paging = 0;
@@ -457,6 +459,7 @@ async function main() {
       if (items.length) rtLots.push({ world, lot: row.lot, items });
     }
     lotSum.push({ world, lots: rows.length, paging });
+    if (hbEx) console.log(`EXCLUDED ${world} | ${HB_EXCL} | lots ${hbEx} | not a failure, not a holder`);
     console.log(`WORLD ${world} | lots ${rows.length} | paging ${paging} | kinds ${[...agg.values()].filter(g => g.world === world).length}`);
   }
   report([...agg.values()], rtLots, lotSum, a.csv, a.md, h, rules, kb, a['known-lots']);

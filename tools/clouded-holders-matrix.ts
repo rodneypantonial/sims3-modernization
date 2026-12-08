@@ -94,6 +94,7 @@ function selfCheck() {
   assert.equal(px('yes', '', 'no').bornAll, 'y');                                   // the proxy column lifts a served pin
   assert.equal(px('no', 'pins: Gangway,Houseboat', 'yes').bornAll, 'y');            // lever 2 unit lifts the dock pins
   assert.deepEqual(px('no', 'pins: Gangway,Piano', 'yes').allReasons, ['Piano']);
+  assert.equal(joinRows([], []).length, 0);
   assert.equal(neverFamily(['no objects']), 'empty lot (no objects)'); assert.equal(neverFamily(['community: venue type not in this record version']).startsWith('untagged'), true);
   assert.equal(neverFamily(['household lives here']).startsWith('household'), true); assert.equal(neverFamily(['Zzz']), 'other: Zzz'); assert.equal(neverFamily(['urnstone']), 'urnstone');
   assert.equal(famOf('rabbit hole')[2].startsWith('native'), true); assert.equal(famOf('Zzz')[2], NONE);
@@ -103,7 +104,10 @@ function selfCheck() {
 if (import.meta.main) {
   const { values: a } = parseArgs({ options: { 'self-check': { type: 'boolean' }, base: { type: 'string' }, levers: { type: 'string' }, csv: { type: 'string' }, md: { type: 'string' }, date: { type: 'string' } } });
   if (a['self-check']) { selfCheck(); process.exit(0); }
-  const rows = joinRows(parseCsv(readFileSync(a.base!, 'utf8')), parseCsv(readFileSync(a.levers!, 'utf8')));
+  // houseboats parked for the next RC (Rodney 12-08): scan rows the tool marked excluded leave every count and are listed once
+  const isEx = (r: Row) => (r.reason || '').startsWith('excluded: houseboat');
+  const baseAll = parseCsv(readFileSync(a.base!, 'utf8')), exRows = baseAll.filter(isEx);
+  const rows = joinRows(baseAll.filter(r => !isEx(r)), parseCsv(readFileSync(a.levers!, 'utf8')));
   const esc = (s: string) => /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   const tag = (t: string) => { const [f, hk, own] = famOf(t); return `${t}=${f} [${hk}]`; };
   const lines = ['world,lot,lot_kind,venue,objects,occupied,born_today,born_all_levers,pin_reasons_today,pin_reasons_all_levers,hook_ids_today'];
@@ -113,10 +117,10 @@ if (import.meta.main) {
   // ---- markdown
   const DATE = a.date ?? new Date().toISOString().slice(0, 10), worlds = [...new Set(rows.map(r => r.world))].sort(), md: string[] = [];
   md.push('# Clouded holder matrix, ' + DATE, '', 'One row per lot in the `--csv` file. Offline scan (`tools/clouded-world-scan.ts`, joined by `tools/clouded-holders-matrix.ts`) over the 14 installed worlds',
-    '(Riverview is not installed). **born today** = the hook classifier mark (gap E), no lever flags. **born with all levers** = `--houseboats` (lever 2) + `--world-types` (lever 3) + venue lift',
+    '(Riverview is not installed). **born today** = the hook classifier mark (gap E), no lever flags. **born with all levers** = `--world-types` (lever 3) + venue lift',
     '(lever 1) + the de-sim stub (gap F) lifting the occupied-home rules + `--ownables` (kCloudedOwnables, docs/370 §50) + `--lever3b --desim --apartments --reader-proxy` + `--tombs --festivals` (docs/370 §59; adventure keys are not visible offline, §59.4/§59.5 upper bound). Pins that no lever touches still hold. [inferred] offline: pins come from class lists and the hook table, not from a game run;',
     'the world files list NPC households only, so every occupied lot is an NPC home; household lots of a player save stay held by rule.', '',
-    '## Per-world totals', '', '| world | lots | born today | born all levers | still held | NPC homes | held by pins |', '|---|---:|---:|---:|---:|---:|---:|');
+    ...(exRows.length ? [`**excluded: houseboat (next RC)**: ${exRows.length} lots (${[...new Set(exRows.map(r => r.world.replace('.world', '')))].map(w => w + ' ' + exRows.filter(r => r.world.replace('.world', '') === w).length).join(', ')}), parked by decision 12-08, not holders and not misses; scan them with --houseboats for the next RC.`, ''] : []), '## Per-world totals', '', '| world | lots | born today | born all levers | still held | NPC homes | held by pins |', '|---|---:|---:|---:|---:|---:|---:|');
   let tl = 0, tb = 0, ta = 0;
   for (const w of worlds) { const rs = rows.filter(r => r.world === w), bt = rs.filter(r => r.bornToday === 'yes').length, ba = rs.filter(r => r.bornAll === 'y').length;
     tl += rs.length; tb += bt; ta += ba; md.push(`| ${w} | ${rs.length} | ${bt} | ${ba} | ${rs.length - ba} | ${rs.filter(r => r.occupied === 'NPC home').length} | ${rs.filter(r => r.allReasons.some(t => !FAMILY[t])).length} |`); }
