@@ -556,6 +556,11 @@ Log: `probe-out/queue/clouded-p2-rerun8-1204-2026-12-04-sv-clouded-p2-1152-ts3na
    check and the round trip; the mark and pagein lines say `random=N`. The differs line now has `diff missing X; extra Y` against
    the mark's classes (kept in memory for the session). Worth minus `GameObject.Value` equal to the native lot worth's share of the
    fruit is [inferred]: a mismatch shows as `differs` (fails closed).
+   **2026-12-08 (r1f mf-clouded-bornurn):** a mushroom `SoilAutoPlant`'s plant is random as well: `Plant.DoCreatePlantFromSeed`
+   picks `MedatorName`, `+"1"` or `+"2"` at random for mushrooms, and the truffle variants differ in script class
+   (`HarvestPlantFrostable` key 0x98D8A6 at the mark, `HarvestPlant` key 0x98D733 at the page-in; both new ids under the same
+   `SoilAutoPlantTruffles`) [verified, EA script + objdiff line]. Not a replay bug: the page-in re-runs EA's soil creation. Such a
+   plant (`CbAutoShroom`: a `Plant` on a `SoilAutoPlant` with `Plant.IsMushroom(Seed)`) now counts as random like the fruit.
 4. **`failed 23`** counted attempts: 2 lots at -21 plus every 5 s .. 5 min backoff retry of the 3 -7 lots (counters persist across
    the two games). It now counts each failing lot once per load.
 5. **Every save reload was a refill (no count check)** [verified, capstone on `out-clouded-p2d\ts3native.asi` 0x10044B01..B2A:

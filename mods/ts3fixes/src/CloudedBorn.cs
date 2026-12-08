@@ -611,7 +611,14 @@ namespace Ts3Fixes
         // docs/370 §16: objects EA creates at random during a lot's load: what hangs on a plant (fruit). HarvestPlant grows a
         // Gaussian count between NumHarvestablesMin and Max with random quality, SoilAutoPlant starts its plant Mature or
         // Harvest by coin flip, so two vanilla loads differ (rerun8 -21 lots: one Ingredient fewer, worth 10 / 30 lower).
-        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant || SwStock(g); }   // docs/380 S21: pedestal stock
+        // A mushroom SoilAutoPlant's plant is random too: EA's DoCreatePlantFromSeed picks MedatorName, +"1" or +"2" at random,
+        // and the variants have different script classes (truffles: HarvestPlant / HarvestPlantFrostable; r1f mf-bornurn 12-08).
+        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant || CbAutoShroom(g) || SwStock(g); }   // docs/380 S21: pedestal stock
+        static bool CbAutoShroom(GameObject g)
+        {
+            Sims3.Gameplay.Objects.Gardening.Plant p = g as Sims3.Gameplay.Objects.Gardening.Plant;
+            return p != null && p.Parent is Sims3.Gameplay.Objects.Gardening.SoilAutoPlant && Sims3.Gameplay.Objects.Gardening.Plant.IsMushroom(p.Seed);
+        }
 
         // the lot as the check compares it: native count, class census and worth without the random objects (Rand of them)
         // docs/370 §84: EA's load rule for one object (CloudedCore.HeldKind); the parent walk is bounded (slot chains are short)

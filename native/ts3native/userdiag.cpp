@@ -705,15 +705,30 @@ static LONG g_udTxtLines;  // all "other" lines this session (disk guard kUdTxtT
 // Other lines: one cap per prefix (text up to the first ':' or 24 chars) so one chatty sender (ufplansplit, callcensus,
 // syncwait) cannot drop every later fix's lines. Fixed table, no allocation; keys past kUdKeyMax share one bucket.
 // 512: a clouded session has ~190 prefixes; at 64 the overflow bucket hit its cap and dropped the clouded summary check line.
-static const int kUdKeyMax = 512, kUdKeyLen = 24;
+// The key is the prefix plus the first word after it ("cloudedborn: spawngate"): one cap per line kind, so a chatty kind
+// cannot drop a rare one of the same prefix (r1f 2026-12-08: 400 cloudedborn lines of a dozen kinds dropped "cloudedborn:
+// hold left"). 2048 keys: ~190 prefixes x their kinds.
+static const int kUdKeyMax = 2048, kUdPrefixLen = 24, kUdKeyLen = 40;
 static const LONG kUdTxtTotal = 50000;
 static LONG g_udPerKey = 400;  // [UserDiag] LinesPerPrefix
 static char g_udKey[kUdKeyMax][kUdKeyLen + 1];
 static LONG g_udKeyLines[kUdKeyMax + 1];  // [kUdKeyMax] = overflow bucket
 static int g_udKeys;
-static void UdOtherLine(const char* t) {
+// the cap key's length: up to the first ':' (or kUdPrefixLen, as before), then ": <first word>" (stops at ' ', ':', '='); <= kUdKeyLen
+static int UdKeyLen(const char* t) {
     int n = 0;
-    while (n < kUdKeyLen && t[n] && t[n] != ':') n++;
+    while (n < kUdPrefixLen && t[n] && t[n] != ':') n++;
+    if (n < kUdPrefixLen && t[n] == ':') {  // + ": <first word>", key stays <= kUdKeyLen
+        int m = n + 1;
+        while (m < kUdKeyLen && t[m] == ' ') m++;
+        if (t[m] >= '0' && t[m] <= '9') return n;  // a number or id is no line kind (one key per id would fill the table)
+        while (m < kUdKeyLen && t[m] && t[m] != ' ' && t[m] != ':' && t[m] != '=') m++;
+        n = m;
+    }
+    return n;
+}
+static void UdOtherLine(const char* t) {
+    const int n = UdKeyLen(t);
     int k = 0;
     while (k < g_udKeys && (strncmp(g_udKey[k], t, n) || g_udKey[k][n])) k++;
     if (k == g_udKeys && k < kUdKeyMax) memcpy(g_udKey[k], t, n), g_udKey[k][n] = 0, g_udKeys++;
