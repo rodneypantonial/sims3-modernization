@@ -470,6 +470,7 @@ static class RecloudTest
             && !RecloudCore.StateKind(typeof(object)) && !RecloudCore.StateKind(typeof(Plain)), "state: kinds are primitives, enums and strings");
         List<string> stG = new List<string>(new string[] { "1:Lamp.mOn", "2:Lamp.mOn", "3:Lamp.mOn", "1:Vase.mDirt" });
         Chk(RecloudCore.StateGroups(stG, 1) == "Lamp.mOn x3, +1 more" && RecloudCore.StateGroups(stG, 8) == "Lamp.mOn x3, Vase.mDirt x1", "state: groups most first, capped");
+        fail += RecloudRandom.Run();   // RecloudRandomTest.cs: §152 live-made, r2k destroy ring, §114 r1f deferred page-in
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;
     }

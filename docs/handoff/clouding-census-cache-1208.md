@@ -14,7 +14,12 @@ commits with r2j as cherry-picks; a plain merge of it conflicts in 10 files, so 
 - `tools/selftest/cloudedindex`: random rounds in IndexTest.cs, 4 more mutants (6/6); run.ts strips CRLF from clouded.cpp.
 - `tools/selftest/cloudedidentity/run.ts`: the S3 service-chain check follows S2's verdict form (both lanes rewrote it).
 
-## Open (next agent)
+## Part C2 (branch `test/clouding-census-cache-2-1208`, 2026-12-08)
+Items 1-4 below are done there: `tools/selftest/recloud/RecloudRandomTest.cs` (§152 live-made, r2k ring model, §114 r1f deferred
+page-in, cherry-picked 81ec3d883), 39 new recloud mutants, `clouded-objdiff.ts --mutate`, a random census test. Found docs/51
+I-723-1 (settle window follows only the last flushed lot). Item 5 (S1a compile) stays open.
+
+## Open (next agent, part C)
 1. Live-made rule (§152): `RcLiveMaker` in CloudedRecloud.cs is game-bound. Extract the decision as pure logic (jig: a live
    participant or a field of a live Sim's running interaction; twinkle: owner is a JunkPile, not empty, effect live, slotted to
    the owner, same instance, one copy) into RecloudCore and give it a random test + mutants (each condition dropped).

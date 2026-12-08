@@ -158,7 +158,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int[]> sCbSettle = new Dictionary<ulong, int[]>();   // lot -> {uncounted settle tries, first lag kind} (docs/370 §58)
         // docs/370 §114 + bp-treededupe-b r1f: a one-shot page-in ask (apartment door, recloud-in) refused only by the flush settle window was
         // dropped (lot out 78 s until npc move-in asked again); it is kept here and retried once the window is over. lot -> first why
-        static readonly Dictionary<ulong, string> sCbAfterFlush = new Dictionary<ulong, string>();
+        static readonly RecloudCore.AfterFlush sCbAfterFlush = new RecloudCore.AfterFlush();
         static readonly List<KeyValuePair<ulong, int>> sCbMust = new List<KeyValuePair<ulong, int>>();   // lot, must-load reason
         static long sCbNow, sCbNextScan;
         static string sCbMarkedWorld;   // the world this session's mark ran for (harness markworld / markforce)
@@ -1034,10 +1034,10 @@ namespace Ts3Fixes
             bool spi = SpiTakeDone(id, out spiRc, out spiMs);   // its native part ran in slices: the rc, no second call
             if (!spi && !RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id)))
             {
-                if (!sCbAfterFlush.ContainsKey(id)) { sCbAfterFlush[id] = why; DiagLine("cloudedborn: pagein-after-flush lot=0x" + id.ToString("X16") + " why=" + why + " deferred"); }
+                if (sCbAfterFlush.Defer(id, why)) { DiagLine("cloudedborn: pagein-after-flush lot=0x" + id.ToString("X16") + " why=" + why + " deferred"); }
                 return false;
             }
-            sCbAfterFlush.Remove(id);
+            sCbAfterFlush.Done(id);
             if (CbCount() <= 0 || CbIndex(id) < 0) return true;
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
@@ -1605,20 +1605,15 @@ namespace Ts3Fixes
         }
 
         // how many of these lots wait in sCbAfterFlush (harness recloud-in answer)
-        static int CbAfterFlushCount(List<ulong> ids) { int n = 0; foreach (ulong id in ids) if (sCbAfterFlush.ContainsKey(id)) n++; return n; }
+        static int CbAfterFlushCount(List<ulong> ids) { int n = 0; foreach (ulong id in ids) if (sCbAfterFlush.Has(id)) n++; return n; }
 
         // a deferred one-shot page-in (sCbAfterFlush) whose flush settle window is over pages in now. True = one was tried this frame.
         static bool CbAfterFlushStep()
         {
-            foreach (KeyValuePair<ulong, string> e in new List<KeyValuePair<ulong, string>>(sCbAfterFlush))
-            {
-                if (CbIndex(e.Key) < 0) { sCbAfterFlush.Remove(e.Key); continue; }   // paged in by another path meanwhile
-                if (RcSinceFlushUs(e.Key) < RecloudCore.kFlushSettleUs || CbBackedOff(e.Key)) continue;
-                sCbAfterFlush.Remove(e.Key);
-                CbPageIn(e.Key, e.Value + " (after flush)");
-                return true;
-            }
-            return false;
+            ulong id; string why;   // RecloudCore.AfterFlush.Next: an entry paged in by another path meanwhile leaves
+            if (!sCbAfterFlush.Next(delegate (ulong k) { return CbIndex(k) >= 0; }, RcSinceFlushUs, CbBackedOff, out id, out why)) return false;
+            CbPageIn(id, why + " (after flush)");
+            return true;
         }
 
         // real-time loop (Sleep(0): once a frame, also while paused); ends with the world

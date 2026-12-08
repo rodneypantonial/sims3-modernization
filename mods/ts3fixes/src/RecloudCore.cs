@@ -499,6 +499,80 @@ namespace Ts3Fixes
         // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
         public const long kFlushSettleUs = 1000000;
         public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
+        // time since this lot's drop was flushed; only the last flushed lot is kept (any other lot = never flushed)
+        public static long SinceFlushUs(ulong id, ulong flushedId, long flushedAt, long nowUs) { return id == flushedId ? nowUs - flushedAt : long.MaxValue; }
+        // docs/370 §114 (r1f bp-treededupe): a one-shot page-in refused only by the settle window waits here and is retried once its
+        // window is over (CbStep, one a frame), never dropped. An entry whose lot is no longer clouded (paged in another way) leaves.
+        public sealed class AfterFlush
+        {
+            readonly Dictionary<ulong, string> mWhy = new Dictionary<ulong, string>();
+            readonly List<ulong> mOrder = new List<ulong>();   // oldest ask first
+            public int Count { get { return mOrder.Count; } }
+            public bool Has(ulong id) { return mWhy.ContainsKey(id); }
+            public void Clear() { mWhy.Clear(); mOrder.Clear(); }
+            // true = new entry (logged once); a second ask for the same lot keeps the first reason
+            public bool Defer(ulong id, string why) { if (mWhy.ContainsKey(id)) return false; mWhy[id] = why; mOrder.Add(id); return true; }
+            public void Done(ulong id) { if (mWhy.Remove(id)) mOrder.Remove(id); }
+            // the oldest entry due now (window over, not backed off), taken out; false = none due
+            public bool Next(Predicate<ulong> clouded, Converter<ulong, long> sinceFlushUs, Predicate<ulong> backedOff, out ulong id, out string why)
+            {
+                for (int i = 0; i < mOrder.Count; i++)
+                {
+                    ulong k = mOrder[i];
+                    if (!clouded(k)) { Done(k); i--; continue; }
+                    if (sinceFlushUs(k) < kFlushSettleUs || backedOff(k)) continue;
+                    id = k; why = mWhy[k]; Done(k);
+                    return true;
+                }
+                id = 0; why = null;
+                return false;
+            }
+        }
+
+        // docs/384 §4.1 r2k: the records [seq, head) for outside objects: ours (flag 1, from the index's seq0 on) or the game's; the
+        // first record of an id decides. flag < 0 or id 0 = a record gone mid-read: false (the caller falls back to the full walk)
+        public static bool RingTake(ref int seq, int seq0, int head, Converter<int, int> flag, Converter<int, ulong> idOf, Predicate<ulong> outside,
+            Dictionary<ulong, bool> ours, Dictionary<ulong, bool> game)
+        {
+            for (; seq < head; seq++)
+            {
+                int f = flag(seq);
+                ulong id = idOf(seq);
+                if (f < 0 || id == 0) return false;
+                if (!outside(id) || ours.ContainsKey(id) || game.ContainsKey(id)) continue;
+                if (f == 1 && seq >= seq0) ours[id] = true; else game[id] = true;
+            }
+            return true;
+        }
+        // an outside object the drop is charged with that no record explains (ring intact): the destroy-ring line's unexplained count
+        public static bool RingUnexplained(bool ours, bool baseline, bool ringLost, bool game) { return OutByDrop(ours, baseline, ringLost, game) && !ours && !ringLost; }   // OutByDrop without ours already needs !baseline
+
+        // docs/370 §152: an FX census line "FX<owner 16 hex>.<instance 8 hex>..." split; false = not an owned effect line
+        public static bool FxLineParts(string line, out ulong owner, out uint inst)
+        {
+            owner = 0; inst = 0;
+            return line != null && line.StartsWith("FX") && line.Length >= 27 && line[18] == '.'
+                && ulong.TryParse(line.Substring(2, 16), System.Globalization.NumberStyles.HexNumber, null, out owner)
+                && uint.TryParse(line.Substring(19, 8), System.Globalization.NumberStyles.HexNumber, null, out inst);
+        }
+        // §152 (2): a twinkle new since the page-out is the pile's own when the owner is a JunkPile that is not empty, its mFullVFX
+        // handle is live, slotted to that owner, of the line's instance, and the line is on the lot once
+        public static bool TwinkleMade(bool ownerIsPile, bool pileEmpty, bool fxLive, ulong fxParent, ulong fxInst, ulong owner, uint lineInst, int copies)
+        {
+            return ownerIsPile && !pileEmpty && fxLive && fxParent == owner && fxInst == lineInst && copies == 1;
+        }
+        // §152 (1): one Sim as the jig sees it: alive, the participant field (SimA / SimB) that holds it or null, its running
+        // interaction's type (null = none) and that interaction's reference fields holding the jig
+        public sealed class JigSim { public bool Live; public string Participant; public string Interaction; public List<string> Fields; }
+        // the maker of a live jig new since the page-out, or null (unproven: still growth). Participants first, then interactions
+        public static string JigMaker(bool jigLive, List<JigSim> sims)
+        {
+            if (!jigLive || sims == null) return null;
+            foreach (JigSim s in sims) if (s != null && s.Live && s.Participant != null) return "participant " + s.Participant;
+            foreach (JigSim s in sims)
+                if (s != null && s.Live && s.Interaction != null && s.Fields != null && s.Fields.Count > 0) return "interaction " + s.Interaction + "." + s.Fields[0];
+            return null;
+        }
 
         // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
         public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed)

@@ -8750,3 +8750,15 @@ every check (0 mismatches). Two inputs break the equality; both are counted and 
 |---|---|---|---|---|---|---|---|
 | I-722-1 | 389 §4 N1 (c) | Lot ids are unique in the world tree for the whole session, so the memo's "first node in walk order" at fill time stays the walk's answer (a duplicate id added later earlier in walk order, e.g. into a layer vector, leaves the top vector unchanged and the memo keeps the old node) | random test: 17 mismatches in 100 rounds once a duplicate id is allowed [verified, fake tree]; uniqueness in the game [inferred] | live: log a duplicate lot id at `ClLmFill` (two nodes, same id) over a BP / IP session with Edit Town | 0 duplicates logged | a duplicate logged | open |
 | I-722-2 | 389 §4 N1 (c), I-718-1 | A layer node holding lots is never erased from its parent mid-session (a nested layer's erase leaves the lots' own vector, slot and node intact, so `ClLmOk` still passes and the memo answers a lot the walk no longer finds; an erase from the top vector changes [b, e) and refills) | random test: 12 mismatches in 100 rounds with nested-layer erase [verified, fake tree]; whether `parent->vt+0x54` ever erases a layer [inferred, not read] | static: read the `vt+0x54` remove path and its callers for a layer node (CL_LAYER_VT 0x010641B0) | only lots erased | a layer erased | open |
+
+## 723. Deferred page-in after a flush: the settle window follows only the last flushed lot (2026-12-08, test audit part C2, branch test/clouding-census-cache-2-1208)
+Found by the random model in `tools/selftest/recloud/RecloudRandomTest.cs` (`AfterFlushRandom`, 300 runs x 400 frames, 5 lots, truth
+keeps every lot's own flush time). The r1f rule (bugfix/bp-recloud-start-1208 81ec3d883: a page-in refused only by the 1 s settle
+window is deferred and retried) holds: 0 deferred asks dropped. But `RcSinceFlushUs` (now `RecloudCore.SinceFlushUs`) keeps only
+the last flushed lot, so a deferred (or newly asked) lot A pages in inside its own window once another lot B is flushed after it
+(since = never flushed): 565 early page-ins in the model (first: lot 3 paged in 542 ms after its own flush, lot 1 flushed later).
+Counted and printed as KNOWN GAP, not asserted.
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-723-1 | 370 §114, r1f | Two re-cloud drops are never flushed less than 1 s apart while the first lot still waits to page in, so the single-lot settle window (`SinceFlushUs`) never lets a lot page in inside its own window (rc -21, 0 objects, spawngate-repro-sv-1207) | model: 565 early page-ins when drops start and flush every few frames [verified, model]; how often two flushes come within 1 s in play [inferred: rare, one drop at a time, each op needs a page-in, save or interaction on the half-dropped lot] | live: log `pagein-after-flush` and every flush with its lot over a clouded sweep (recloud-out on several lots back to back with page-in asks) and count page-ins whose own lot was flushed < 1 s before | 0 such page-ins | one logged (fix: keep the flush time per lot) | open |

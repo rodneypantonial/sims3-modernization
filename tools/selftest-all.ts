@@ -343,7 +343,8 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/pr-preflight.ts': 180,
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/selftest/deadrefs/run.ts': 180, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
-  'tools/selftest/cloudedcensus/run.ts': 180, // csc of CloudedCensusTest + 3 core sources: ~52 s alone, over 60 s beside a game job (2 selftest-all runs, 2026-12-06); heavy lane, one at a time
+  'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)
+  'tools/selftest/cloudedcensus/run.ts': 300,   // 193 s alone after the C2 random test (2026-12-08); csc of CloudedCensusTest + 3 core sources: ~52 s alone, over 60 s beside a game job (2 selftest-all runs, 2026-12-06); heavy lane, one at a time
 };
 
 // args that run the self-check, or undefined when the script has none

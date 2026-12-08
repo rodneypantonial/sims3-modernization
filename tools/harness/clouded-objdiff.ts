@@ -3,10 +3,14 @@
 //   node tools/harness/clouded-objdiff.ts <log | folder> [--lots] [--json]
 //   node tools/harness/clouded-objdiff.ts <old> <new> [--json]     compare two runs: same / new / gone diffs
 //   node tools/harness/clouded-objdiff.ts --self-check
+//   node tools/harness/clouded-objdiff.ts --mutate        each mutant (MUTANTS below) must fail the self-check
 // Known causes are matched by class and kind (KNOWN below), not by message text, so a recurring class labels itself.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export type Row = { world: string; lot: string; kind: 'missing' | 'extra' | 'changed'; cls: string; key: string; id: string; pos: string; owner: string; fields: string };
 export type Sum = { world: string; lot: string; via: string; basis: string; missing: number; extra: number; changed: number; rows: number };
@@ -242,6 +246,16 @@ function selfCheck(): void {
     assert.equal(PIECE.test('ts3fixes: cloudedborn: marked lot=0x1 + x'), false);
     // the identity-equal none line still parses as a none line
     assert.ok(NONE.test('cloudedborn: objdiff lot=0x0000000000000ABC via=pagein none identity-equal basis=identity'));
+    // distinct per-bucket counts (header numbers, not the entry count), two entries in one bucket, a malformed entry kept in bad
+    const mv = base.replace('id=0x0000000000000003', 'id=0x0000000000000005') + ' was=lot:this,level:0,pos:0.5,0,0';
+    const dc = parseIdentity(`cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=9 shown=3 missing=2[${base}; ${base.replace('Obj11', 'Obj12')}] extra=0[] moved=3[${mv}; bogus entry] nativeonly=4[]`)!;
+    assert.deepEqual([dc.total, dc.shown, dc.counts], [9, 3, { missing: 2, extra: 0, moved: 3, nativeonly: 4 }]);
+    assert.deepEqual([dc.entries.map((e) => `${e.bucket}:${e.cls}`), dc.bad], [['missing:Obj11', 'missing:Obj12', 'moved:Obj11'], ['bogus entry']]);
+    assert.equal(dc.entries[2].was, 'lot:this,level:0,pos:0.5,0,0');
+    assert.equal(IDENT.test('cloudedborn: objdiff lot=0x0000000000000ABC via=pagein basis=identity total=0 shown=0 missing=0[] extra=0[] moved=0[] nativeonly=0[] junk'), false, 'trailing text');
+    for (const k of ['id', 'class', 'key', 'src', 'lot', 'level', 'pos']) assert.equal(parseEntry(base.split(' ').filter((t) => !t.startsWith(k + '=')).join(' ')), null, `required ${k} missing`);
+    assert.deepEqual(joinPieces(['ts3fixes: + a', 'ts3fixes: + b']), ['ts3fixes: + a', 'ts3fixes: + b'], 'an orphan piece is no head for the next piece');
+    assert.deepEqual(joinPieces(['x ts3fixes: head', 'y ts3fixes: + piece']), ['x ts3fixes: head', 'y ts3fixes: + piece'], 'a piece joins only its own source');
   }
   const log = [
     '12:00:01 cloudedborn: objdiff-sum lot=0x00000000000000AB via=save missing=1 extra=2 changed=1 rows=4',
@@ -296,6 +310,11 @@ function selfCheck(): void {
   const c = compare(rows, rows.filter((r) => r.cls !== 'Chair').concat([{ ...rows[0], cls: 'Rock' }]));
   assert.deepEqual([c.same.length, c.added.length, c.gone.length], [4, 1, 1]);
   assert.ok(c.gone[0].includes('Chair') && c.added[0].includes('Rock'));
+  // a row with another kind, key or lot is a different diff; duplicates count one by one
+  for (const d of [{ kind: 'extra' as const }, { key: '0x9999' }, { lot: '0x00000000000000AC' }])
+    assert.deepEqual(Object.values(compare([rows[0]], [{ ...rows[0], ...d }])).map((x) => x.length), [0, 1, 1], JSON.stringify(d));
+  assert.deepEqual(Object.values(compare([rows[0]], [rows[0], rows[0], rows[0]])).map((x) => x.length), [1, 2, 0]);
+  assert.deepEqual(Object.values(compare([rows[0], rows[0]], [rows[0]])).map((x) => x.length), [1, 0, 1]);
   // §104: left-out lines (R1 fx, R2 spawn) and per-key no-script rows (R3, the class as the game writes it)
   const lo = parse([
     '12:00:03 ts3fixes: cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=1 spawn=1',
@@ -315,9 +334,59 @@ function selfCheck(): void {
   console.log('clouded-objdiff self-check: PASS');
 }
 
+// ---- mutants ---- (--mutate: each [name, from, to] is applied to the code above this line in a temp copy; its --self-check must fail)
+// Left out as unable to change an answer: parseEntry `i <= 0` -> `i < 0` (an empty key is never in IDENT_FIELDS, still null).
+const MUTANTS: [string, string, string][] = [
+  ['IDENT: other basis accepted', 'via=(\\w+) basis=identity total=', 'via=(\\w+) basis=\\w+ total='],
+  ['IDENT: trailing text accepted', 'nativeonly=(\\d+)\\[(.*?)\\]\\s*$/', 'nativeonly=(\\d+)\\[(.*?)\\]/'],
+  ['IDENT: short lot id accepted', 'objdiff lot=(0x[0-9A-F]{16}) via=(\\w+) basis=identity', 'objdiff lot=(0x[0-9A-F]+) via=(\\w+) basis=identity'],
+  ['total and shown swapped', 'total: +m[3], shown: +m[4]', 'total: +m[4], shown: +m[3]'],
+  ['missing and extra counts swapped', 'missing: +m[5], extra: +m[7]', 'missing: +m[7], extra: +m[5]'],
+  ['moved and nativeonly counts swapped', 'moved: +m[9], nativeonly: +m[11]', 'moved: +m[11], nativeonly: +m[9]'],
+  ['missing entries put in extra', "[['missing', m[6]]", "[['extra', m[6]]"],
+  ['extra and moved entry lists swapped', "['extra', m[8]], ['moved', m[10]]", "['extra', m[10]], ['moved', m[8]]"],
+  ['nativeonly entries put in moved', "['nativeonly', m[12]]", "['moved', m[12]]"],
+  ['entries split on ";" only', "txt ? txt.split('; ') : []", "txt ? txt.split(';') : []"],
+  ['empty list gives one bad entry', "txt ? txt.split('; ') : []", "txt.split('; ')"],
+  ['malformed entry dropped, not kept in bad', 'if (!f) { r.bad.push(e); continue; }', 'if (!f) continue;'],
+  ['moved entry loses was', "was: f.was ?? '' });", "was: '' });"],
+  ['lot=this not resolved to the line lot', "lot: f.lot === 'this' ? m[1] : f.lot", 'lot: f.lot'],
+  ['repeated field accepted', '!(k in IDENT_FIELDS) || k in f ||', '!(k in IDENT_FIELDS) ||'],
+  ['field values not checked', ' || !IDENT_FIELDS[k].test(v)) return null;', ') return null;'],
+  ['one required field is enough', 'IDENT_REQUIRED.every(k => k in f)', 'IDENT_REQUIRED.some(k => k in f)'],
+  ['pos not required', "'lot', 'level', 'pos'];", "'lot', 'level'];"],
+  ['joinPieces: time stamp kept in the source', "head.replace(/^\\S*\\d\\d:\\d\\d:\\d\\d\\S*\\s+/, '')", 'head'],
+  ['joinPieces: an orphan piece becomes a head', 'if (t && !m) last.set', 'if (t) last.set'],
+  ['joinPieces: piece joined onto any line', 'if (m && last.has(srcOf(m[1])))', 'if (m && last.size)'],
+  ['group: script classes split per key', "const k = `${r.cls}\\t${r.kind}\\t${noScript(r.cls) ? r.key : ''}`", 'const k = `${r.cls}\\t${r.kind}\\t${r.key}`'],
+  ['group: no-script rows merged across keys', "const k = `${r.cls}\\t${r.kind}\\t${noScript(r.cls) ? r.key : ''}`", 'const k = `${r.cls}\\t${r.kind}\\t`'],
+  ['compare: kind left out of the signature', 'sig = (r: Row): string => `${r.lot}\\t${r.kind}\\t', 'sig = (r: Row): string => `${r.lot}\\t-\\t'],
+  ['compare: key left out of the signature', '\\t${r.cls}\\t${r.key}`;', '\\t${r.cls}\\t`;'],
+  ['compare: duplicates counted once', 'for (let i = o; i < n; i++) added.push(k);', 'if (o < n) added.push(k);'],
+  ['compare: gone ignores the new count', 'for (let i = b.get(k) ?? 0; i < o; i++) gone.push(k);', 'for (let i = b.has(k) ? o : 0; i < o; i++) gone.push(k);'],
+];
+function mutate(): void {
+  const text = readFileSync(fileURLToPath(import.meta.url), 'utf8'), cut = text.indexOf('\n// ---- mutants ----'), head = text.slice(0, cut);
+  const dir = mkdtempSync(join(tmpdir(), 'objdiff-mut-'));
+  let bad = 0;
+  try {
+    MUTANTS.forEach(([name, from, to], i) => {
+      if (!head.includes(from)) { console.log(`MUTATION ${i + 1} NOT APPLIED (text moved): ${name}`); bad++; return; }
+      const f = join(dir, `m${i + 1}.ts`);
+      writeFileSync(f, head.replace(from, () => to) + text.slice(cut));
+      let failed = false;
+      try { execFileSync(process.execPath, [f, '--self-check'], { stdio: 'pipe', windowsHide: true }); } catch { failed = true; }
+      if (!failed) { console.log(`mutation ${i + 1} (${name}): PASSED - the self-check does not guard this`); bad++; }
+    });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  if (bad) { console.log(`clouded-objdiff mutations: ${bad} not caught`); process.exit(1); }
+  console.log(`clouded-objdiff mutations: ${MUTANTS.length} of ${MUTANTS.length} caught`);
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args.includes('--self-check')) selfCheck();
+  else if (args.includes('--mutate')) mutate();
   else {
     const json = args.includes('--json'), lots = args.includes('--lots'), paths = args.filter((a) => !a.startsWith('--'));
     if (paths.length < 1 || paths.length > 2) { console.error('usage: clouded-objdiff.ts <log|folder> [<new log|folder>] [--lots] [--json]'); process.exit(1); }
