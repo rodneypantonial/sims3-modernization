@@ -47,7 +47,8 @@ namespace Ts3Fixes
             bool on = ShortcutOn("cloudedborn");
             bool quiet = sRcSlice == null && sRcJob == null && sSpiLoading.Count == 0 && sSpiFlight == 0 && sRcLots.Count == 0;
             bool idle = TpGateCore.Idle(on, on && quiet ? CbCount() : 1, sRcSlice != null, sRcJob != null, sSpiLoading.Count, sSpiFlight != 0, sRcLots.Count);   // icall only when the rest is quiet
-            if (idle) { if ((++sTgIdleN & 255) == 0) TgCost(); } else sTgSlowN++;
+            if (idle) ++sTgIdleN; else sTgSlowN++;
+            if (((sTgIdleN + sTgSlowN) & 255) == 0) TgCost();   // both paths: with any lot clouded the gate is never idle (principle-sv-1208 had no line)
             return idle;
         }
         static void TgCost()
