@@ -1109,6 +1109,7 @@ namespace Ts3Fixes
             sl.Id = id; sl.Lot = lot; sl.Vector = vector; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
             sl.OutsideDead = RcDeadOutside();
+            RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
             // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)
@@ -1122,7 +1123,8 @@ namespace Ts3Fixes
         {
             public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose;
             public Dictionary<string, string> Refs, State; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
-            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, T0 = CbNowUs(); public string Cancel;
+            public List<GameObject> Live; public Dictionary<ulong, object> LiveFrom; public int LiveCount; public long AbsorbUs;   // docs/384 §4.1 absorb index
+            public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
         }
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
@@ -1130,7 +1132,35 @@ namespace Ts3Fixes
         static ulong sRcFlushedId; static long sRcFlushedAt;   // the last lot whose drop a reader flushed (any path: page-in, venue run / queue)
         static long RcSinceFlushUs(ulong id) { return id == sRcFlushedId ? CbNowUs() - sRcFlushedAt : long.MaxValue; }
 
-        static void RcSliceAbsorb(RcSlice s) { foreach (object o in RcDeadOutside().Keys) s.OutsideDead[o] = true; }
+        // docs/384 §4.1 (r2j): the outside objects alive now (token map order); dead ones are already in s.OutsideDead
+        static void RcSliceIndex(RcSlice s)
+        {
+            s.Live = new List<GameObject>(); s.LiveFrom = sRcTokObject; s.LiveCount = sRcTokObject == null ? 0 : sRcTokObject.Count;
+            if (sRcTokObject == null) return;
+            foreach (object o in sRcTokObject.Values) { GameObject g = o as GameObject; if (g != null && !s.OutsideDead.ContainsKey(o)) s.Live.Add(g); }
+        }
+
+        static readonly Predicate<GameObject> sRcIsDead = delegate (GameObject g) { return g.HasBeenDestroyed; };
+
+        // outside objects dead now join the baseline. The index holds exactly the token map's GameObjects not yet dead while the map
+        // is the same instance with the same count (the map is only added to, by RcTokenFor during a write, and replaced or dropped
+        // whole); otherwise the full pass of before runs and the index is rebuilt. A dead object stays dead, so the index never re-adds
+        static void RcSliceAbsorb(RcSlice s)
+        {
+            long t0 = CbNowUs();
+            if (s.Live == null || !ReferenceEquals(s.LiveFrom, sRcTokObject) || (sRcTokObject != null && sRcTokObject.Count != s.LiveCount))
+            {
+                foreach (object o in RcDeadOutside().Keys) s.OutsideDead[o] = true;
+                RcSliceIndex(s);
+            }
+            else
+            {
+                List<GameObject> taken = new List<GameObject>();
+                RecloudCore.TakeDead(s.Live, sRcIsDead, taken);
+                foreach (GameObject g in taken) s.OutsideDead[g] = true;
+            }
+            s.AbsorbUs = CbNowUs() - t0;
+        }
 
         // one slice: vector objects through EA's Destroy, then the native-only ones by id, until the budget is used. True = all dropped.
         static bool RcSliceTick(RcSlice s, long budgetUs)
@@ -1164,7 +1194,8 @@ namespace Ts3Fixes
             }
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
-            if (budgetUs != long.MaxValue && us > budgetUs + RecloudCore.kSliceBudgetUs / 2) DiagLine("recloud: slice over-budget lot=0x" + s.Id.ToString("X16") + " tick=" + s.Ticks + " ms=" + (us / 1000.0).ToString("F1") + " at=" + s.Next + "/" + n);   // one slow Destroy names itself
+            if (budgetUs != long.MaxValue) { if (us > s.MaxSliceUs) s.MaxSliceUs = us; if (s.AbsorbUs > s.MaxAbsorbUs) s.MaxAbsorbUs = s.AbsorbUs; }   // budgeted slices only (not a flush, not the end checks)
+            if (budgetUs != long.MaxValue && us > budgetUs + RecloudCore.kSliceBudgetUs / 2) DiagLine("recloud: slice over-budget lot=0x" + s.Id.ToString("X16") + " tick=" + s.Ticks + " ms=" + (us / 1000.0).ToString("F1") + " absorb-ms=" + (s.AbsorbUs / 1000.0).ToString("F1") + " live=" + (s.Live == null ? 0 : s.Live.Count) + " at=" + s.Next + "/" + n);   // one slow Destroy names itself
             return s.Next >= n;
         }
 
@@ -1213,7 +1244,7 @@ namespace Ts3Fixes
             if (!same) c[kRcWritten]++;
             long endUs = CbNowUs() - e0;   // the end checks are one more step of their own
             s.Ticks++; s.BusyUs += endUs; if (endUs > s.MaxTickUs) s.MaxTickUs = endUs;
-            DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.Cancel));
+            DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.MaxSliceUs / 1000.0, s.MaxAbsorbUs / 1000.0, s.Cancel));
             string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + s.Before.Count + " census=0x" + s.Census.ToString("X8") + " same=" + (same ? 1 : 0)
                 + " kept=" + kept.Count + " (detached " + s.Detached + ", layout " + s.KeptLayout.Count + ") destroyed=" + s.Destroyed + " native-only=" + s.NativeDropped + " orphan-fx=" + s.OrphanFx.Count + " gone=" + s.Gone + " left=" + left + " tokens " + s.Seeded;
             DiagLine(line);

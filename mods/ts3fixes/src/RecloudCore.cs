@@ -451,17 +451,32 @@ namespace Ts3Fixes
         // and alone took 15-19 ms a step, so the budget was gone before the first Destroy and the drop stalled at 1/190 for 7978 steps
         // (preload-ring-sv-1207 c1207r2f rerun).
         public static bool SliceMore(long usedUs, long budgetUs, int doneThisTick) { return doneThisTick == 0 || usedUs < budgetUs; }
+        // docs/384 §4.1 (r2j): the absorb walks an index of the outside objects still alive, built once per lot drop; a dead one moves
+        // to the baseline and leaves the index (swap-remove), so no object is tested again once dead and the dictionary is never rebuilt.
+        // Same set as the full pass over the token map while that map is unchanged (the caller rebuilds the index when it is not).
+        public static int TakeDead<T>(List<T> live, Predicate<T> dead, List<T> taken)
+        {
+            int n = 0;
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                T o = live[i];
+                if (!dead(o)) continue;
+                taken.Add(o); n++;
+                live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1);   // the swapped-in one was tested already (i counts down)
+            }
+            return n;
+        }
         // docs/370 §114: a lot whose sliced drop was flushed pages in no sooner than kFlushSettleUs later. In the flush's own call native
         // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
         public const long kFlushSettleUs = 1000000;
         public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
 
         // the summary line of a sliced drop (selftest + queue regexCases); flushed = what ended it early (page-in, save, quit, interaction)
-        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, string flushed)
+        public static string SliceLine(ulong lot, int ticks, double totalMs, double busyMs, double maxTickMs, double maxSliceMs, double maxAbsorbMs, string flushed)
         {
             System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
             return "recloud: sliced lot=0x" + lot.ToString("X16") + " ticks=" + ticks + " total-ms=" + totalMs.ToString("F1", ci) + " busy-ms=" + busyMs.ToString("F1", ci)
-                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
+                + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " max-slice-ms=" + maxSliceMs.ToString("F1", ci) + " max-absorb-ms=" + maxAbsorbMs.ToString("F1", ci) + " budget-ms=" + (kSliceBudgetUs / 1000) + (flushed == null ? "" : " flushed-by=" + flushed.Replace(" ", "-"));
         }
 
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }

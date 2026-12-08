@@ -177,6 +177,21 @@ Order is earliest deadline first: household, then camera / active lot, then the 
   done, releases members; nothing joins). (2) rerun: the sliced re-cloud drop stalled at `at=1/190` for 7978 steps (`slice
   over-budget ... ms=15-19`): `RcSliceAbsorb` walks every object token (12660 on SV) inside the 10 ms budget, so no Destroy fit.
   `RecloudCore.SliceMore` now always drops one object per step (selftest case added).
+- **Fix 2026-12-08 r2j (same branch, built, NOT RUN): absorb index.** With one object per step a 190-object lot takes 190 steps of
+  ~16 ms (absorb + one Destroy). `RcSliceAbsorb` now walks an index built once per lot drop (`RcSliceIndex`: the token map's
+  GameObjects not dead at the drop's start) and `RecloudCore.TakeDead` moves a dead one to the baseline and out of the index
+  (swap-remove), so the per-step pass no longer enumerates the dictionary, casts, or allocates the dead-set dictionary, and an
+  object is never tested again once dead. Same baseline set as the full pass: the token map is only added to (`RcTokenFor` during
+  a write) or replaced / dropped whole, so the index is rebuilt by the full pass whenever the map instance or its count changed
+  [verified, code: the only writes are `RcTokenFor` and the `new Dictionary` / `RcDropTokens` assignments]. Drop order, pacing
+  (`SliceMore`) and the end checks are unchanged. **Limit:** each step still asks the engine once per live outside object
+  (`HasBeenDestroyed` = `Simulator.GetProxy(id) == null`, an internal call); death has no managed notice at the moment it happens
+  (`ScriptProxy.Dispose` runs later as its own engine task, docs/74 §12.1), so an O(objects dropped) step that keeps the exact
+  gap-vs-slice attribution needs an engine-side destroy record (native wrap of `Simulator_DestroyObjectImpl` plus any native-only
+  destroy path) [inferred, I-715-1]. The over-budget line now carries `absorb-ms=` and `live=`, so the next run splits absorb from
+  Destroy cost, and the `recloud: sliced` summary gains `max-slice-ms=` (budgeted slices only: not a flush, not the end checks) and
+  `max-absorb-ms=`. The r2j copies of the 4 r2 queues forbid `max-slice-ms` at 15 ms or more (budget + half, the over-budget line's
+  own bar; one slow Destroy past the check stays allowed).
 
 ## 5. Household arrives early: edge wait
 
