@@ -28,6 +28,9 @@ namespace Ts3Fixes
         // scopeKnown false = unknown scope = household. onLot: stands on the lot; resident: its LotHome is the lot; heading: a
         // queued interaction targets the lot. clouded: the lot is already out (born / re-clouded), so heading pages it in;
         // before clouding a heading Sim is cleared like one on the lot.
+        // ClearArea's player bit: household, selected or unknown scope, or an odd Sim (carried / carrying / in a vehicle) on or heading to the lot
+        public static bool KeepScope(bool player, bool onLot, bool heading, bool odd) { return player || ((onLot || heading) && odd); }
+
         public static int Classify(bool player, bool scopeKnown, bool onLot, bool resident, bool heading, bool seen, bool clouded)
         {
             if (!onLot && !resident && !heading) return kIgnore;

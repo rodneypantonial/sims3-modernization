@@ -30,6 +30,13 @@ namespace Ts3Fixes
         // reservedNow: a live Sim has it reserved (a use in progress).
         public static bool CarPins(bool planOn, bool ownerPlayer, bool reservedNow) { return !planOn || ownerPlayer || reservedNow; }
 
+        // HpNpcCars: an NPC's EA-spawned car goes only when the Sim is a known NPC (not household, selected or unknown scope; not
+        // carried / carrying), its home is clouded, it is unseen, not on the active lot and not near the selected Sim
+        public static bool NpcCarDrop(bool player, bool homeClouded, bool odd, bool unseen, bool onActiveLot, bool nearSelected)
+        {
+            return !player && homeClouded && !odd && unseen && !onActiveLot && !nearSelected;
+        }
+
         public static bool CameraNear(float eyeDist, float targetDist, float farM) { return eyeDist < farM || targetDist < farM; }
 
         // segment (ax,az)-(bx,bz) against the box [x0,x1] x [z0,z1] grown by pad; Liang-Barsky clip. A lot's box is the bounding

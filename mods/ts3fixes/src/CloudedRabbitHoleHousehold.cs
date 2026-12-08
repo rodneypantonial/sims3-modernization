@@ -228,8 +228,8 @@ namespace Ts3Fixes
                     Career c = (cm.Occupation as Career) ?? (cm.School as Career);
                     if (c == null || c.CurLevel == null) continue;
                     // a parked Sim whose commute starts before its lot is in: it waits (logged, compensated in the late check)
-                    if (RhHhParkedOcc(c) && CloudedRhHouseholdCore.InWindow(c.IsWorkDay, SimClock.HoursPassedOfDay, c.StartTime, c.CurLevel.DayLength)
-                        && SimClock.HoursPassedOfDay >= CloudedRhHouseholdCore.LeaveHour(c.StartTime, c.AverageTimeToReachWork) && !sRhHhWaitFrom.ContainsKey(d))
+                    if (CloudedRhHouseholdCore.WaitStarts(RhHhParkedOcc(c), CloudedRhHouseholdCore.InWindow(c.IsWorkDay, SimClock.HoursPassedOfDay, c.StartTime, c.CurLevel.DayLength),
+                        SimClock.HoursPassedOfDay, CloudedRhHouseholdCore.LeaveHour(c.StartTime, c.AverageTimeToReachWork), sRhHhWaitFrom.ContainsKey(d)))
                         sRhHhWaitFrom[d] = SimClock.CurrentTime();
                     RhHhTrip t;
                     if (!sRhHhTrips.TryGetValue(d, out t)) sRhHhTrips[d] = t = new RhHhTrip();

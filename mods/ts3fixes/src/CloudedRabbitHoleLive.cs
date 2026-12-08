@@ -60,12 +60,7 @@ namespace Ts3Fixes
         {
             try
             {
-                if (d == null) return CloudedRhLiveCore.kHousehold;
-                Household h = d.Household;
-                if (h == null || h == Household.ActiveHousehold) return CloudedRhLiveCore.kHousehold;
-                Sim s = d.CreatedSim;
-                if (s == null) return CloudedRhLiveCore.kUnseen;
-                return s == Sim.ActiveActor ? CloudedRhLiveCore.kHousehold : CloudedRhLiveCore.kInstantiated;
+                return CloudedRhLiveCore.Scope(IsPlayerDesc(d), d != null && d.CreatedSim != null);   // IsPlayerDesc: no active household = unknown = household (12-08 fix)
             }
             catch (Exception) { return CloudedRhLiveCore.kHousehold; }
         }

@@ -21,6 +21,12 @@ namespace Ts3Fixes
             "hull not on the dock lot", "hull has no houseboat lot", "hull in use or driven", "unit numbers full" };
         public static string Why(int w) { return w >= 0 && w < sWhy.Length ? sWhy[w] : "why " + w; }
 
+        // the houseboat lot's household is the player's: no active household (unknown scope), the active one, or an IsActive one
+        public static bool HullHousehold(bool activeNull, bool ownerNull, bool ownerIsActive)
+        {
+            return activeNull || (!ownerNull && ownerIsActive);
+        }
+
         // hull = a Houseboat is bound to the gangway; hullHousehold = its houseboat lot's household is the player's or unknown
         public static int Candidate(bool householdSails, bool gangway, bool hull, bool hullHousehold, bool docked, bool hullOnDock,
             bool hullLot, bool busy, int unitsSoFar)

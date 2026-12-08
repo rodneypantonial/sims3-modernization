@@ -1,0 +1,163 @@
+// Household / selected-Sim / unknown-scope exemptions of the clouding, far-Sim, unload-desim and trip shells (docs/392 gaps 1
+// and 2, docs/393). Three parts, any failure exits 1:
+//  1. behaviour: HhTest.cs over the cores the shells call (PlayerScopeCore = PlayerSims.cs, CloudedRhLiveCore.Scope,
+//     CloudedHouseholdCore.NpcCarDrop, CloudedRhHouseholdCore.WaitStarts, CloudedHouseboatsCore.HullHousehold,
+//     UnloadDesimCore.KeepScope, CloudedCore.Decide / AllReasons);
+//  2. core mutations: every exemption decision dropped or inverted in a copy of its core must turn HhTest red;
+//  3. inventory: sweep.ts lists every scope site in the shells; each must be in sites.json (file, exact code line, class, the
+//     test that covers it) and every pinned line must still be in its file, so a dropped or inverted exemption, or a new
+//     unreviewed site, fails here. Wiring shapes pin the core calls that span lines.
+// Windows (.NET Framework csc).
+//   node tools/selftest/householdexempt/run.ts            all three
+//   node tools/selftest/householdexempt/run.ts --quick    1 + 3
+//   node tools/selftest/householdexempt/run.ts --list     print the inventory (file:line class test: text)
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { sweep, norm, SRC } from './sweep.ts';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const rd = (f: string) => readFileSync(join(SRC, f), 'latin1');
+const CORES = ['PlayerScopeCore.cs', 'CloudedRhLiveCore.cs', 'CloudedHouseholdCore.cs', 'CloudedRhHouseholdCore.cs', 'CloudedHouseboatsCore.cs',
+  'UnloadDesimCore.cs', 'CloudedCore.cs'];
+
+type Site = { file: string; text: string; cls: string; test: string };
+const SITES: Site[] = JSON.parse(readFileSync(join(import.meta.dirname, 'sites.json'), 'utf8'));
+const CLS = ['exempt', 'lot', 'read', 'switch', 'harness', 'vanilla'];
+
+if (process.argv.includes('--list')) {
+  const want = new Map<string, Site>(SITES.map((s) => [s.file + '|' + s.text, s]));
+  for (const s of sweep()) { const w = want.get(s.file + '|' + s.text); console.log(`${s.file}:${s.line} ${w ? w.cls + ' [' + w.test + ']' : 'UNLISTED'}: ${s.text}`); }
+  process.exit(0);
+}
+
+let bad = 0;
+const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
+
+// compile HhTest with the cores (one replaced by mutated text) and run it; true = every case passed
+function run(tag: string, swap?: [string, string]): boolean {
+  const files = CORES.map((f) => {
+    if (!swap || swap[0] !== f) return join(SRC, f);
+    const p = join(out, `householdexempt-${tag}-${f}`);
+    writeFileSync(p, swap[1], 'latin1');
+    return p;
+  });
+  const exe = join(out, `householdexempt${tag ? '-' + tag : ''}.exe`);
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'HhTest.cs'), ...files],
+    { stdio: swap ? 'ignore' : 'inherit' });
+  try { execFileSync(exe, [], { stdio: swap ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+}
+if (!run('')) fail('behaviour cases');
+
+// ---- 3. inventory ----
+const key = (f: string, t: string) => f + '|' + t;
+const listed = new Map<string, number>(), found = new Map<string, number>();
+for (const s of SITES) {
+  if (!CLS.includes(s.cls)) fail(`sites.json: ${s.file}: unknown class ${s.cls}`);
+  if (!s.test) fail(`sites.json: ${s.file}: no test named for: ${s.text}`);
+  listed.set(key(s.file, s.text), (listed.get(key(s.file, s.text)) ?? 0) + 1);
+}
+for (const s of sweep()) found.set(key(s.file, s.text), (found.get(key(s.file, s.text)) ?? 0) + 1);
+for (const [k, n] of found) if ((listed.get(k) ?? 0) !== n) fail(`unlisted or changed scope site (review it, then list it in sites.json): ${k.replace('|', ': ')}`);
+for (const [k, n] of listed) if ((found.get(k) ?? 0) !== n) fail(`pinned scope site gone or changed (an exemption dropped or inverted?): ${k.replace('|', ': ')}`);
+
+// wiring that spans lines or carries no scope word: the exact core calls of the shells
+const SHAPES: [string, string][] = [
+  ['PlayerSims.cs', 'if (s == null || s.HasBeenDestroyed) return true;'],
+  ['PlayerSims.cs', 'return PlayerScopeCore.PlayerSim(false, d == null, s == PlumbBob.SelectedActor, d != null && IsPlayerDesc(d), d != null && s.IsSelectable);'],
+  ['PlayerSims.cs', 'if (d == null) return true;'],
+  ['PlayerSims.cs', 'return PlayerScopeCore.PlayerDesc(false, h == null, act == null, h == act, c != null && (c == PlumbBob.SelectedActor || c.IsSelectable));'],
+  ['PlayerSims.cs', 'catch (Exception) { return true; }'],
+  ['PlayerSims.cs', 'return IsPlayerSim(s) && !HouseholdLift(s);'],
+  ['CloudedRabbitHoleLive.cs', 'return CloudedRhLiveCore.Scope(IsPlayerDesc(d), d != null && d.CreatedSim != null);'],
+  ['CloudedRabbitHoleLive.cs', 'catch (Exception) { return CloudedRhLiveCore.kHousehold; }'],
+  ['CloudedHousehold.cs', 'if (!CloudedHouseholdCore.NpcCarDrop(player, !player && HpClouded(s.LotHome.LotId), !player && UdOdd(s, carriers), !player && TownieUnseen(s, null),\n                        s.LotCurrent == LotManager.ActiveLot, sel != null && CldNear(sel.Position, s.LotCurrent ?? s.LotHome))) continue;'],
+  ['CloudedHousehold.cs', 'if (CloudedHouseholdCore.SegHitsBox(g.Ax, g.Az, g.Bx, g.Bz, x0, z0, x1, z1, 1f)) { why = "route " + g.Who; break; }'],
+  ['CloudedHousehold.cs', 'if (why != null) r = CloudedCore.kSimRefers;'],
+  ['CloudedRabbitHoleHousehold.cs', 'if (CloudedRhHouseholdCore.WaitStarts(RhHhParkedOcc(c), CloudedRhHouseholdCore.InWindow(c.IsWorkDay, SimClock.HoursPassedOfDay, c.StartTime, c.CurLevel.DayLength),\n                        SimClock.HoursPassedOfDay, CloudedRhHouseholdCore.LeaveHour(c.StartTime, c.AverageTimeToReachWork), sRhHhWaitFrom.ContainsKey(d)))'],
+  ['CloudedHouseboats.cs', 'if (hh == null) return true;   // unknown scope counts as household'],
+  ['CloudedHouseboats.cs', 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));'],
+  ['CloudedRecloudUnit.cs', 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));'],
+  ['UnloadDesim.cs', 'bool p = UdPlayer(s); player = UnloadDesimCore.KeepScope(p, onLot, heading, !p && (onLot || heading) && UdOdd(s, carriers)); }'],
+  ['UnloadDesim.cs', 'catch (Exception) { onLot = true; resident = heading = false; player = true; }'],
+  ['UnloadDesim.cs', 'int a = UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);'],
+  ['FarSimT4.cs', 'int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),'],
+];
+const srcN: Record<string, string> = {};
+for (const [f, s] of SHAPES) if (!(srcN[f] ??= rd(f).replace(/\r\n/g, '\n')).includes(s)) fail(`wiring shape: ${f}: ${s.split('\n')[0]}`);
+
+if (process.argv.includes('--quick')) {
+  if (bad) process.exit(1);
+  console.log(`householdexempt ok (inventory ${SITES.length}, shape ${SHAPES.length})`);
+  process.exit(0);
+}
+
+// ---- 2. core mutations: [core file, name, exact text, replacement] ----
+const MUTS: [string, string, string, string][] = [
+  ['PlayerScopeCore.cs', 'sim: gone dropped', 'return goneOrNull || descNull', 'return descNull'],
+  ['PlayerScopeCore.cs', 'sim: no description dropped', 'goneOrNull || descNull || selected', 'goneOrNull || selected'],
+  ['PlayerScopeCore.cs', 'sim: selected dropped', '|| selected || playerDesc', '|| playerDesc'],
+  ['PlayerScopeCore.cs', 'sim: household desc dropped', '|| playerDesc || selectable', '|| selectable'],
+  ['PlayerScopeCore.cs', 'sim: selectable dropped', 'playerDesc || selectable;', 'playerDesc;'],
+  ['PlayerScopeCore.cs', 'sim: inverted', 'return goneOrNull || descNull || selected || playerDesc || selectable;', 'return !(goneOrNull || descNull || selected || playerDesc || selectable);'],
+  ['PlayerScopeCore.cs', 'desc: null dropped', 'return descNull || householdNull', 'return householdNull'],
+  ['PlayerScopeCore.cs', 'desc: no household dropped', 'descNull || householdNull || activeNull', 'descNull || activeNull'],
+  ['PlayerScopeCore.cs', 'desc: unknown scope (no active household) dropped', '|| activeNull || sameHousehold', '|| sameHousehold'],
+  ['PlayerScopeCore.cs', 'desc: active household dropped', '|| sameHousehold || simSelectedOrSelectable', '|| simSelectedOrSelectable'],
+  ['PlayerScopeCore.cs', 'desc: selected Sim dropped', 'sameHousehold || simSelectedOrSelectable;', 'sameHousehold;'],
+  ['CloudedRhLiveCore.cs', 'rh scope: player dropped', 'return player ? kHousehold : created', 'return created'],
+  ['CloudedRhLiveCore.cs', 'rh scope: inverted', 'return player ? kHousehold', 'return !player ? kHousehold'],
+  ['CloudedHouseholdCore.cs', 'npc car: household dropped', 'return !player && homeClouded', 'return homeClouded'],
+  ['CloudedHouseholdCore.cs', 'npc car: household inverted', 'return !player && homeClouded', 'return player && homeClouded'],
+  ['CloudedHouseholdCore.cs', 'npc car: seen dropped', '&& !odd && unseen &&', '&& !odd &&'],
+  ['CloudedHouseholdCore.cs', 'npc car: near selected dropped', '&& !onActiveLot && !nearSelected;', '&& !onActiveLot;'],
+  ['CloudedHouseholdCore.cs', 'npc car: active lot dropped', 'unseen && !onActiveLot', 'unseen'],
+  ['CloudedHouseholdCore.cs', 'npc car: odd dropped', 'homeClouded && !odd', 'homeClouded'],
+  ['CloudedHouseholdCore.cs', 'route-around: household exemption dropped', 'return !(planOn && householdScope);', 'return !planOn;'],
+  ['CloudedHouseholdCore.cs', 'car pins: player owner dropped', 'return !planOn || ownerPlayer || reservedNow;', 'return !planOn || reservedNow;'],
+  ['CloudedRhHouseholdCore.cs', 'rhhh wait: parked dropped', 'return parked && inWindow', 'return inWindow'],
+  ['CloudedRhHouseholdCore.cs', 'rhhh wait: window dropped', 'parked && inWindow && nowHour', 'parked && nowHour'],
+  ['CloudedRhHouseholdCore.cs', 'rhhh wait: leave hour boundary', 'nowHour >= leaveHour', 'nowHour > leaveHour'],
+  ['CloudedRhHouseholdCore.cs', 'rhhh wait: once dropped', '&& !waiting;', ';'],
+  ['CloudedHouseboatsCore.cs', 'hull: unknown scope dropped', 'return activeNull || (!ownerNull && ownerIsActive);', 'return !ownerNull && ownerIsActive;'],
+  ['CloudedHouseboatsCore.cs', 'hull: owner dropped', 'return activeNull || (!ownerNull && ownerIsActive);', 'return activeNull;'],
+  ['CloudedHouseboatsCore.cs', 'houseboat: sails exemption dropped', 'if (householdSails) return kHouseholdSails;', ''],
+  ['CloudedHouseboatsCore.cs', 'houseboat: hull exemption dropped', 'if (hull && hullHousehold) return kHouseholdBoat;', ''],
+  ['UnloadDesimCore.cs', 'desim keep: player dropped', 'return player || ((onLot || heading) && odd);', 'return (onLot || heading) && odd;'],
+  ['UnloadDesimCore.cs', 'desim keep: odd dropped', 'return player || ((onLot || heading) && odd);', 'return player;'],
+  ['UnloadDesimCore.cs', 'desim keep: odd elsewhere', 'return player || ((onLot || heading) && odd);', 'return player || odd;'],
+  ['UnloadDesimCore.cs', 'desim: player / unknown keep dropped', 'if (player || !scopeKnown) return kKeep;', ''],
+  ['UnloadDesimCore.cs', 'desim: unknown scope dropped', 'if (player || !scopeKnown) return kKeep;', 'if (player) return kKeep;'],
+  ['CloudedCore.cs', 'lot: AllReasons household unknown / none dropped (CloudedCore.cs:422)', 'if (f.HouseholdKnown != kYes) { r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact); return r; }', ''],
+  ['CloudedCore.cs', 'lot: AllReasons household none / unknown swapped', 'r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact)', 'r.Add(f.HouseholdKnown == kNo ? kUnknownFact : kNoHousehold)'],
+];
+let killed = 0;
+MUTS.forEach(([f, name, a, b], i) => {
+  const s = rd(f);
+  if (s.split(a).length !== 2) { fail(`mutation anchor not unique / missing: ${name}`); return; }
+  if (run('m' + i, [f, s.replace(a, b)])) fail(`mutation survived: ${name}`); else killed++;
+});
+// Decide and RecloudDecide carry the same household line (CloudedCore.cs): drop each occurrence on its own
+const DEC = 'if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;';
+let total = MUTS.length;
+{
+  const parts = rd('CloudedCore.cs').split(DEC);
+  if (parts.length !== 3) fail(`Decide / RecloudDecide household line: want 2, found ${parts.length - 1}`);
+  else for (let i = 1; i < parts.length; i++, total++) {
+    if (run('mdec' + i, ['CloudedCore.cs', parts.slice(0, i).join(DEC) + parts.slice(i).join(DEC)])) fail(`mutation survived: lot: household line ${i} of Decide / RecloudDecide dropped`);
+    else killed++;
+  }
+}
+// VacantRow: each household fact of the occupied-row rule dropped
+for (const [a, b] of [['f.DesimClear == kYes && f.HouseholdKnown == kYes && ', 'f.DesimClear == kYes && '], ['f.HouseholdHome == kNo', 'true'],
+  ['&& f.HouseholdProperty == kNo && f.ActiveLot == kNo;', '&& f.ActiveLot == kNo;'], ['&& f.HouseholdProperty == kNo && f.ActiveLot == kNo;', '&& f.HouseholdProperty == kNo;']]) {
+  total++;
+  const s = rd('CloudedCore.cs');
+  if (s.split(a).length !== 2) { fail(`VacantRow anchor: ${a}`); continue; }
+  if (run('mvr', ['CloudedCore.cs', s.replace(a, b)])) fail(`mutation survived: vacant row: ${a} -> ${b}`); else killed++;
+}
+console.log(`householdexempt mutations: ${killed}/${total} killed`);
+if (bad) process.exit(1);
+console.log(`householdexempt ok (inventory ${SITES.length}, shape ${SHAPES.length}, mutations ${killed})`);

@@ -54,7 +54,7 @@ namespace Ts3Fixes
                 if (hull == null) return "no houseboat at the gangway";
                 Household hh = Household.ActiveHousehold;
                 Household owner = hb == null ? null : hb.Household;
-                bool hullHh = hh == null || (owner != null && (owner == hh || owner.IsActive));   // unknown scope counts as household
+                bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));   // unknown scope counts as household
                 bool busy = hull.InUse || hull.GetDriver() != null;
                 int w = CloudedHouseboatsCore.Candidate(HbHouseholdSails(), g != null, true, hullHh, hull.IsDocked, hull.LotCurrent == dock,
                     hb != null && hb.GetHouseboat() == hull, busy, 0);
