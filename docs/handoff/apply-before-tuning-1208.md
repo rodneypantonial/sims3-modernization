@@ -26,7 +26,7 @@ Queues on the base branch with the switches on: kCloudedStableIds 130, kCloudedM
 `tools/apply-tuning-gate.ts` (selftest-all picks up `--self-check`): walks static methods reached by direct calls from `Instantiator..cctor` (delegate / lambda bodies left out), fails on any tunable read or tuning-default switch read (`ShortcutOn` / `SwDefault`). Repo: 690 methods, 1165 tunables, 0 findings, 4 allowed. Fixture tests plus a check that the old CloudedBorn.cs fails. queue.ts self-test has the new tuned line shapes; selftest shape checks (maptag, rhquery, cloudedcensus) updated to the ApplyTuned form. ts3fixes compiles.
 
 ## Next steps
-1. Rerun `node tools/selftest-all.ts` (the rerun was cut off by the stop; the first run had 3 FAILs, the 3 shape tests now fixed and passing alone).
+1. Done: selftest-all 475 PASS, 0 FAIL (rerun finished after the commit; native selftest not run, no native change).
 2. Register the build (`node tools/builds.ts add build/ts3fixes.package --name fixes.apply-tuning-1208 --commit <c>`), then `propagate add --scope clouded` and the non-clouded scopes (HitchCause, SwapInvokeDiag).
 3. Merger: repin and rerun the `clouded-*-1207r1f` set on this build; the 12-05..12-07 clouded results above are hollow for ids / map tags / away.
 4. Optional: queue.ts check that a tuning listed in `settings on:` with a `TunedLog` in source logs at least one `tuned:` line.
