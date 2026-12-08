@@ -249610,7 +249610,7 @@
           "speed": "normal"
         },
         "waitS": 30,
-        "note": "in Egypt: mark pending until EA's world start is done"
+        "note": "in China: mark pending until EA's world start is done"
       },
       {
         "cmd": "reflect_call",
@@ -249633,7 +249633,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=Egypt marked=yes"
+              "matches": "markworld world=China marked=yes"
             }
           ],
           "everyS": 10,
@@ -249660,7 +249660,7 @@
             "status"
           ]
         },
-        "note": "after the mark: Egypt has no born lots in game 1",
+        "note": "after the mark: China has no born lots in game 1",
         "mustMatch": "cloudedborn: status left 0 marks [1-9]"
       },
       {
@@ -249786,6 +249786,17 @@
         "soft": true
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
+        "note": "stop the background fill before the re-cloud (must-loads still run; the sweep pages lots in itself): cost1208 1208j france-static-sample held after the re-cloud and the fill had paged the re-clouded lot back in, hold left 0"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -249827,11 +249838,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "hold"
+            "status"
           ]
         },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "no background fill: the sweep pages lots in itself"
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "the re-clouded lot stays clouded under the hold: a born row for the sweep"
       },
       {
         "cmd": "set_speed",
@@ -250084,6 +250095,23 @@
         ],
         "noMatch": [
           "recloud: running recloud"
+        ]
+      },
+      "^cloudedborn: hold left [0-9]+$": {
+        "match": [
+          "cloudedborn: hold left 0",
+          "cloudedborn: hold left 12"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 0 was held"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 1 marks 2 ok 82 failed 6 refills 0 forced 65"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
         ]
       }
     }
@@ -250386,6 +250414,17 @@
         "soft": true
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
+        "note": "stop the background fill before the re-cloud (must-loads still run; the sweep pages lots in itself): cost1208 1208j france-static-sample held after the re-cloud and the fill had paged the re-clouded lot back in, hold left 0"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -250427,11 +250466,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "hold"
+            "status"
           ]
         },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "no background fill: the sweep pages lots in itself"
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "the re-clouded lot stays clouded under the hold: a born row for the sweep"
       },
       {
         "cmd": "set_speed",
@@ -250684,6 +250723,23 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "^cloudedborn: hold left [0-9]+$": {
+        "match": [
+          "cloudedborn: hold left 0",
+          "cloudedborn: hold left 12"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 0 was held"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 1 marks 2 ok 82 failed 6 refills 0 forced 65"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
+        ]
       }
     }
   },
@@ -250809,7 +250865,7 @@
           "speed": "normal"
         },
         "waitS": 30,
-        "note": "in Egypt: mark pending until EA's world start is done"
+        "note": "in France: mark pending until EA's world start is done"
       },
       {
         "cmd": "reflect_call",
@@ -250832,7 +250888,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=Egypt marked=yes"
+              "matches": "markworld world=France marked=yes"
             }
           ],
           "everyS": 10,
@@ -250859,7 +250915,7 @@
             "status"
           ]
         },
-        "note": "after the mark: Egypt has no born lots in game 1",
+        "note": "after the mark: France has no born lots in game 1",
         "mustMatch": "cloudedborn: status left 0 marks [1-9]"
       },
       {
@@ -250985,6 +251041,17 @@
         "soft": true
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
+        "note": "stop the background fill before the re-cloud (must-loads still run; the sweep pages lots in itself): cost1208 1208j france-static-sample held after the re-cloud and the fill had paged the re-clouded lot back in, hold left 0"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -251026,11 +251093,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "hold"
+            "status"
           ]
         },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "no background fill: the sweep pages lots in itself"
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "the re-clouded lot stays clouded under the hold: a born row for the sweep"
       },
       {
         "cmd": "set_speed",
@@ -251281,6 +251348,23 @@
         ],
         "noMatch": [
           "recloud: running recloud"
+        ]
+      },
+      "^cloudedborn: hold left [0-9]+$": {
+        "match": [
+          "cloudedborn: hold left 0",
+          "cloudedborn: hold left 12"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 0 was held"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 1 marks 2 ok 82 failed 6 refills 0 forced 65"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
         ]
       }
     }
@@ -252088,6 +252172,17 @@
         "note": "born trip: Oasis Landing lots skipped at the arrival load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
+        "note": "stop the background fill before the re-cloud (must-loads still run; the sweep pages lots in itself): cost1208 1208j france-static-sample held after the re-cloud and the fill had paged the re-clouded lot back in, hold left 0"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -252129,11 +252224,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "hold"
+            "status"
           ]
         },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "no background fill: the sweep pages lots in itself"
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "note": "the re-clouded lot stays clouded under the hold: a born row for the sweep"
       },
       {
         "cmd": "set_speed",
@@ -252420,6 +252515,23 @@
         ],
         "noMatch": [
           "recloud: running recloud"
+        ]
+      },
+      "^cloudedborn: hold left [0-9]+$": {
+        "match": [
+          "cloudedborn: hold left 0",
+          "cloudedborn: hold left 12"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 0 was held"
+        ]
+      },
+      "cloudedborn: status left [1-9]": {
+        "match": [
+          "cloudedborn: status left 1 marks 2 ok 82 failed 6 refills 0 forced 65"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
         ]
       }
     }

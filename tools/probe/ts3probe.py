@@ -230,6 +230,11 @@ class Probe:
                 return session
             except frida.ProcessNotFoundError:
                 time.sleep(0.5)
+            except frida.ProcessNotRespondingError:  # names the next hit: game died at start (code) vs injection refused (running)
+                code = self.proc.poll() if self.proc else None
+                print(f'[ts3probe] FAIL: frida could not inject into {GAME_EXE}: game exit code '
+                      f'{"none (still running)" if code is None else hex(code & 0xFFFFFFFF)}', flush=True)
+                raise
         raise SystemExit(f'{GAME_EXE} did not start within 60 s')
 
     def start(self):
