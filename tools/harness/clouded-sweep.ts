@@ -69,8 +69,10 @@ export const badLines = (log: string, hex: string) => log.split(/\r?\n/).filter(
 // "recloud in" PASS: census and pose equal, nothing nulled / dangling / unresolved / incomplete / no problem
 export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l);
 // a re-cloud refusal by design (RecloudDecide, or the unit's pins: rabbit hole / urnstone, CloudedRecloud.cs) is a SKIP;
-// any other refusal FAILs
-export const refusedSkip = (t: string) => /^recloud: (REFUSED |recloud refused lot=0x[0-9A-F]{16}: pinned: )/.test(t);
+// so are "a Sim refers to the lot" (RecloudDecide rule 11, e.g. a rabbit-hole lot a Sim works at) and the D7 desim keep
+// ("desim kept: keep <Sim>; ": a household / unknown-scope / role Sim holds the lot, UnloadDesim ClearArea). Transient
+// answers (desim or route cancel in flight, heading Sims, objects in use) still FAIL.
+export const refusedSkip = (t: string) => /^recloud: (REFUSED |recloud refused lot=0x[0-9A-F]{16}: (pinned: |a Sim refers to the lot$|a household lives here \(desim kept: (keep [^;]+; )+\)$))/.test(t);
 export const pageInOk = (l: string) => / rc=0 /.test(l) && /census=equal\b/.test(l);
 export const fill = (v: any, id: string, hex: string): any => typeof v === 'string' ? v.replaceAll('{lot}', id).replaceAll('{hex}', hex)
   : Array.isArray(v) ? v.map(x => fill(x, id, hex)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, id, hex)])) : v;
@@ -323,6 +325,12 @@ async function selfTest() {
   assert.ok(!refusedSkip('recloud: recloud refused lot=0x6C1100255466A130: route cancel in flight 2 (retry)'));
   assert.ok(!refusedSkip('recloud: recloud refused lot=0x788000332DD8E510: a household lives here (desim kept: desim in flight 1)'));
   assert.ok(!refusedSkip('recloud: recloud refused lot=0xAE66005049690BD0: object 0x1 in use'));
+  // EA 12-08 store sweeps, real lines: DV grocer (rule 11), MH Bizarre Beach role Sim (D7 keep); mixed keep + heading still FAILs
+  assert.ok(refusedSkip('recloud: recloud refused lot=0x28590052D72AE010: a Sim refers to the lot'));
+  assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: keep Tatiana Salas; )'));
+  assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: keep A B; keep C D; )'));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: keep A B; heading 1)'));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: far in flight 1)'));
   // the re-cloud page-in answer: started now, or deferred past the flush settle window (bp-treededupe-b r1f), never neither
   assert.match('recloud: in asked 1 started 0 pending 1 deferred 1', /started 1| deferred [1-9]/);
   assert.doesNotMatch('recloud: in asked 1 started 0 pending 1 deferred 0', /started 1| deferred [1-9]/);
