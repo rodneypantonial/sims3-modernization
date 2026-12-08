@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.319-b3r1f1208"  // r1f batch 3: [UserDiag] cap per line kind (prefix + first word), "cloudedborn: hold left" no longer dropped
+#define TS3NATIVE_VERSION "0.36.320-cc1208b"  // clouded-cost-1208b: 0.36.319 + ea-rerun1 (RcSeed token maps kept, born Mark 5 spawn hint, -7 log per lot) + TS3A wrap of 7 save-load addresses; was 0.36.319: r1f batch 3: [UserDiag] cap per line kind (prefix + first word), "cloudedborn: hold left" no longer dropped
 // was "0.36.318-cc1208"  // clouded-cost-1208 (2nd native build): + s2d lot memo exact (walk replay, docs/51 I-722-1/2) + census-cache-2 ClFindLotIn
 // was "0.36.317-cc1208"  // clouded-cost-1208: joined set = clouded-1207r1f (identity objdiff) + spawngate live-made + S3 r1/r2 dedupe + S4 save-load groups on save-load born cloud + r2j preload-ring + N0 DestroyRecord + N1 cost index + S2 scans + N2 LotJournal + S1a venues/spawn gate + tpgate (S1b)
 // was "0.36.315-s2d1208"  // s2d: lot memo exact (walk replay, docs/51 I-722-1/2); s2-scans-1208: n1 + lot memo slot check (docs/51 I-718-1); n1-clouded-index-1208: r2j + docs/389 N1 (IndexOf / Gen / LotObjects, lot memo, pair index); clouded-1207r2e: r2d + create-fail lines (live, report), sliced begin/done/create-fail lines uncapped; clouded-1207r2d: r2 + SlicedPageIn with [MonoThread] Mode>=1 (worker GC pushes); clouded-1207r2 merge set: c1207r1 + sliced page-in P1/P3 + pause-load + P2 GC fix (0.36.315-gc1207) + preload ring + [Clouded] ImposterVeto

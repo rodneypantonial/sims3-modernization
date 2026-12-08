@@ -358,7 +358,7 @@ node --no-warnings tools/harness/cleanup.ts gate </dev/null >> $L 2>&1 || { mk "
 [ -e "$D" ] && { mk "CHAIN STOP: $D already exists"; wake "STOP snapshot dir exists"; exit 1; }
 $TC snapshot $D > $O/$C-snapshot.out 2>&1 < /dev/null || { mk "CHAIN STOP: snapshot failed, Bin unchanged"; wake "STOP snapshot"; exit 1; }
 # the trap ignores INT / TERM / HUP: a signal during its nogame / sleep would end bash before the restore (2026-11-27 track stop)
-restore() { trap '' INT TERM HUP; [ -n "$RGBPID" ] && kill $RGBPID 2>/dev/null; nogame; sleep 5; $TC restore $D > $O/$C-restore.out 2>&1 < /dev/null && mk "Bin restored" || mk "WARN: Bin restore failed";
+restore() { trap '' INT TERM HUP; [ -n "$RGBPID" ] && kill $RGBPID 2>/dev/null; nogame; sleep 5; $TC restore $D > $O/$C-restore.out 2>&1 < /dev/null && mk "Bin restored" && mv -f $D/snapshot.json $D/snapshot.restored.json || mk "WARN: Bin restore failed";
   for k in $D/agent-*.wt; do [ -f "$k" ] && agentout "$(cat "$k")" "$(basename "$k" .wt | sed 's/^agent-//')"; done
   $NP --unlock $N </dev/null >/dev/null 2>&1; mk "CHAIN END"; wake "DONE $N"; }
 trap restore EXIT
