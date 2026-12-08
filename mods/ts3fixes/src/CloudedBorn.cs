@@ -1409,7 +1409,7 @@ namespace Ts3Fixes
             }
             long pf1 = CbNowUs();
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
-            if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census; no catch-up on this path
+            if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             CbLotState st = CbStateMk(lot, id, null, "pagein");   // §104 R1 + R2, as the mark
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set

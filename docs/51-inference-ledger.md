@@ -8871,3 +8871,10 @@ mode, 0 mismatches in all three modes (216000 checks); fixed cases for both inpu
 - [inferred] Almost all of the 320 ms M0 begin is `ReadObjects` (stream bytes <= ~160 KB). Confirm: `activated ... max-tick-ms= path=floor` on the smoke against §726's ~140 ms.
 - [inferred] Deferring `ReadObjects` to later frames gives the same objects (same calls, order, bytes, exception handling). Confirm: census `equal` and roundtrip `differs 0` on the read-sliced smoke.
 - [inferred] Worst floor frame after §155: the begin head (copy + class / object tables, assumed 10% of the begin, ~11 ms for 300 objects) or a ~4 ms read slice plus one record's reference graph. Confirm: same lines.
+
+## 729. Re-cloud page-in catch-up from the page-out clock (2026-12-08, feature/recloud-catchup-1208, static, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-729-1 | 370 §54.3 | On a re-cloud page-in the alarms EA sets at the objects' startup stand for the ones they held at page-out, so replaying them from the page-out clock gives a plausible lot (spawner fill, plant stages, spoil), not vanilla's exact timing: the alarm time left at page-out is not captured | `RcFinish` -> `CxRecloud(lot, id, RcLot.OutT)` -> the born `CxRun` with t0 = page-out ticks | spawngate-repro-sv-1207 requires `clouded-catchup: ... ObjectSpawner.TriggerSpawn:[1-9]` | | | open |
+| I-729-2 | 370 §54.3 | A re-clouded lot's object state at page-in equals its page-out state (census `equal`), so the catch-up starts from the right state | `recloud in ... census=equal` precedes the catch-up line | same job | | | open |

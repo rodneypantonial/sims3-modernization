@@ -501,6 +501,44 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   console.log(`catch-up yield via mData, failures logged + check failed ok; mutations killed ${k3}/${mut.length}`);
 }
 
+// docs/370 §54.3 (spawngate-repro-sv-1207: the spawner catch-up line never fired on a re-cloud page-in): RcFinish runs the born
+// catch-up (same CxRun, same gates) from the page-out clock kept in memory (RcLot.OutT), after the census and identity diff, logs
+// path=recloud, and a throw fails the page-in's check.
+{
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8');
+  const srcs = { cx: rd('CloudedCatchUp.cs'), rc: rd('CloudedRecloud.cs') };
+  type S = typeof srcs;
+  const rcCheck = (s: S): string[] => {
+    const bad: string[] = [];
+    if (!s.cx.includes('static bool CxRecloud(Lot lot, ulong id, long outT) { return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud").StartsWith("FAIL "); }')) bad.push('CxRecloud: not gated by CxOn or not from the page-out clock');
+    if (!s.cx.includes('(path != null ? " path=" + path : "")')) bad.push('catch-up line: no path= tag');
+    if (!s.rc.includes('rl2.OutT = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;')) bad.push('RcOut: page-out clock not kept');
+    const i0 = s.rc.indexOf('static void RcFinish('), fin = s.rc.slice(i0, s.rc.indexOf('\n        }', i0));
+    const iL = fin.indexOf('DiagLine(l);'), iF = fin.indexOf('idl = FpRcIn('), iC = fin.indexOf('!CxRecloud(lot, k.Id, r.OutT)');
+    if (iC < 0 || iL < 0 || iF < 0 || iC < iL || iC < iF) bad.push('RcFinish: catch-up missing or before the census / identity diff');
+    if (!fin.includes('if (why == null && lot != null && !CxRecloud(')) bad.push('RcFinish: catch-up after a failed reattach');
+    if (!fin.includes('if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }') || !fin.includes('"recloud: FAIL catch-up lot=0x"')) bad.push('RcFinish: catch-up failure not counted / logged');
+    return bad;
+  };
+  const base = rcCheck(srcs);
+  if (base.length) { for (const b of base) console.log('FAIL ' + b); process.exit(1); }
+  const mut: [string, keyof S, string, string][] = [
+    ['re-cloud catch-up ungated', 'cx', 'return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud")', 'return lot == null || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud")'],
+    ['re-cloud from the born clock', 'cx', '!CxCatchUp(lot, id, outT, "recloud")', '!CxCatchUp(lot, id, CbBornSince(1), "recloud")'],
+    ['page-out clock dropped', 'rc', 'rl2.OutT = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;', ''],
+    ['re-cloud catch-up never called', 'rc', 'if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT))', 'if (false)'],
+    ['re-cloud catch-up failure silent', 'rc', 'DiagLine("recloud: FAIL catch-up lot=0x"', 'DiagLine("recloud: catch-up lot=0x"'],
+    ['path tag dropped', 'cx', '(path != null ? " path=" + path : "")', '""'],
+  ];
+  let k4 = 0;
+  for (const [name, file, from, to] of mut) {
+    if (!srcs[file].includes(from)) { console.log(`FAIL re-cloud catch-up mutation anchor missing: ${name}`); process.exit(1); }
+    if (rcCheck({ ...srcs, [file]: srcs[file].replace(from, to) } as S).length === 0) { console.log(`FAIL re-cloud catch-up mutation survived: ${name}`); process.exit(1); }
+    k4++;
+  }
+  console.log(`re-cloud catch-up from the page-out clock, after the census, path=recloud ok; mutations killed ${k4}/${mut.length}`);
+}
+
 // bp-publicroom c1205c10 (Bridgeport, 21 play-flow page-ins): EA's ReplaceWithCorrectInstanceIfNecessary made a new data object
 // whose LotCurrent comes a pass later, so the replay's readers and destroy missed it and it settled on the lot (11 lots wbd-pending
 // rc=-21). Pinned: data objects new since the replace are this lot's (readers + destroy). The mark derives ApartmentUnit with EA's

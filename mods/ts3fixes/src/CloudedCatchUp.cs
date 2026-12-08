@@ -76,7 +76,7 @@ namespace Ts3Fixes
             return sCxCleared != null && sCxData != null;
         }
 
-        // page-in entry (CbFinish). Re-cloud (§54.3) calls the same with the page-out clock as t0.
+        // page-in entry (CbFinish). Re-cloud (§54.3) calls the same with the page-out clock as t0 (CxRecloud).
         // false = the catch-up itself threw (logged as FAIL; CbFinish fails the lot's check)
         static bool CxCatchUp(Lot lot, ulong id) { return lot == null || !CxOn() || !CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours))).StartsWith("FAIL "); }
 
@@ -91,13 +91,21 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=0 catchup-fail (clouded-catchup FAIL line above)");
         }
 
-        internal static string CxCatchUp(Lot lot, ulong id, long t0)
+        internal static string CxCatchUp(Lot lot, ulong id, long t0) { return CxCatchUp(lot, id, t0, null); }
+
+        // path: null = born (line unchanged); "recloud" = docs/370 §54.3, t0 = the page-out clock (memory only, RcLot.OutT)
+        internal static string CxCatchUp(Lot lot, ulong id, long t0, string path)
         {
             string r;
             try { r = CxRun(lot, t0); } catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; }
-            CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r);
+            CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r + (path != null ? " path=" + path : ""));
             return r;
         }
+
+        // docs/370 §54.3: a re-clouded lot's page-in (RcFinish, after its census and identity diff) replays the same alarms from its
+        // page-out moment, not the born clock. Same gates as the born path (CxOn, CxRun's household / unknown-scope exits).
+        // false = the catch-up threw (FAIL line logged)
+        static bool CxRecloud(Lot lot, ulong id, long outT) { return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud").StartsWith("FAIL "); }
 
         static string CxRun(Lot lot, long t0)
         {

@@ -2472,6 +2472,19 @@ food quality step; trash pile age; ageing objects' stage). Page-in restores the 
 left, then calls `CxCatchUp(lot, id, t0 = page-out clock)`: the same replay runs from the page-out moment. Sidecar only (no mod data
 in saves). Until then a re-cloud page-in replays from the born clock.
 
+**Built (2026-12-08, `feature/recloud-catchup-1208`, static, not run).** Before this, a re-cloud page-in returned from `CbFinish`
+before the catch-up (`RcFinish` only), so a re-clouded lot never caught up and `clouded-catchup ... ObjectSpawner.TriggerSpawn:N`
+never logged (spawngate-repro-sv-1207 FAIL). Now the page-out (`RcOut`) keeps `RcLot.OutT` = `SimClock.CurrentTicks` (memory only,
+nothing in the save), and `RcFinish`, after the census line and the identity diff, calls `CxRecloud(lot, id, OutT)`: the born
+`CxRun` unchanged, t0 = the page-out clock, same gates (`kCloudedCatchUp` + `cloudedcatchup` + `cloudedborn`; spawners under
+`kCloudedSpawnerCatchUp`; household lot and unknown scope log `mechanisms=none` and fire nothing; Sim-owned alarms never fire). Not
+built: the per-object capture (time left, state) above. The alarms EA set at the page-in's startup stand for the page-out ones
+(plausible, not exact: I-729-1). Line: `clouded-catchup: lot=0x... mechanisms=... dt=...h fires=N ... path=recloud` (born lines
+unchanged). A throw logs the `FAIL` catch-up line, `recloud: FAIL catch-up lot=0x...`, and moves the page-in from in-ok to
+in-differ. Skipped on a failed reattach (`problem:`). Cost: one more `CxRun` per re-cloud page-in, the same walk of the lot's
+`AlarmManager` timers the born page-in does (cap 2000 fires); nothing added on the page-out but one long. Self-test
+`tools/selftest/cloudedcensus` (shape + 6 mutants).
+
 ### 54.4 Open
 
 Fish tanks, coops, pet feeders, shop registers, fishing spots and the GalleryShop sale: once catch-up per lot-local alarm
