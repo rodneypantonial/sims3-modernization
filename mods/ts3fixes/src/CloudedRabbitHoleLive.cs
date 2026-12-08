@@ -87,7 +87,8 @@ namespace Ts3Fixes
                     foreach (Occupation o in new Occupation[] { kv.Value.Job, kv.Value.School })
                     {
                         if (o == null || !CloudedRhLiveCore.MayHost(flags, (ulong)o.Guid)) continue;
-                        if (RhScope(kv.Key) != CloudedRhLiveCore.kUnseen) { string hw = RhHhMust(kv.Key, o); if (hw != null) return hw; continue; }   // docs/370 sec. 74
+                        // docs/370 sec. 74; sec. 157: a parked NPC (any scope) follows the same facts rule (commute window, at work, on demand)
+                        if (RhScope(kv.Key) != CloudedRhLiveCore.kUnseen || sRhHhParked.ContainsKey(kv.Key)) { string hw = RhHhMust(kv.Key, o); if (hw != null) return hw; continue; }
                         if (RhOccDue(kv.Key, o)) return "rabbit hole commute";
                     }
                 return null;
@@ -282,11 +283,26 @@ namespace Ts3Fixes
             catch (Exception) { return CloudedRhLiveCore.RecloudRefusal(0, 0, false); }
         }
 
+        // docs/370 sec. 157 (G5): the one entry before any rabbit-hole lot's objects are destroyed by a re-cloud: the refusal, then
+        // the detach. null = the page-out may go on (its jobs are parked); a lot without rabbit holes passes untouched. Called from
+        // RcOut after its last refusal (the object check pins rabbit holes today, so this is the second line of defence).
+        public static string RhRecloudGate(Lot lot)
+        {
+            if (lot == null) return null;
+            RabbitHole[] rhs;
+            try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { return "rabbit hole check threw (unknown scope)"; }
+            if (rhs == null || rhs.Length == 0) return null;
+            string r = RhRecloudRefusal(lot);
+            if (r != null) return r;
+            RhRecloudDetach(lot);
+            return null;
+        }
+
         public static uint RhRecloudRowBits(Lot lot) { return CloudedReaderProxyCore.kFlagProxy | CloudedReaderProxyCore.kPxRabbitHole | RhLiveMapBits(lot); }
 
-        // the lot's NPC jobs / schools leave the manager before CareerLocation.Dispose (which would rebind or quit them) and wait in
-        // the hold like a load-time hold; returns the number detached
-        public static int RhRecloudDetach(Lot lot)
+        // the lot's jobs / schools park (or, without park, NPC ones leave the manager) before CareerLocation.Dispose (which would
+        // rebind or quit them: RepairLocation -> LeaveJob(kDebug)); returns the number detached. Only RhRecloudGate calls it.
+        static int RhRecloudDetach(Lot lot)
         {
             MtRelease(lot);   // sec. 62: map tags unsubscribe first, so the destroy below does not drop them
             int n = 0;
@@ -298,7 +314,7 @@ namespace Ts3Fixes
                             {
                                 CareerManager cm = d == null ? null : d.CareerManager;
                                 if (cm == null) continue;
-                                if (RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); continue; }   // docs/370 sec. 74: park, never quit
+                                if (RhParkOn() || RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); n++; continue; }   // docs/370 sec. 74 / 157: park, never quit
                                 Occupation job = cm.Occupation != null && cm.Occupation.CareerLoc == loc ? cm.Occupation : null;
                                 Occupation school = cm.School != null && cm.School.CareerLoc == loc ? cm.School : null;
                                 if (job == null && school == null) continue;

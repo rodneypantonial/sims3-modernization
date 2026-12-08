@@ -1607,6 +1607,7 @@ namespace Ts3Fixes
             bool future = GameUtils.IsFutureWorld();
             HpScanBegin(sims);   // docs/376 �11.6: household routes + camera eye (no-op when kCloudedHouseholdPlan is off)
             CbImposterGate(sims, active);
+            AcScanBegin();   // docs/370 sec. 157 (G4)
             int n = CloudedIc.Count();
             for (int i = 0; i < n; i++)
             {
@@ -1633,6 +1634,7 @@ namespace Ts3Fixes
                     if (r == CloudedCore.kCloudable) r = CbSpecialMust(lot, id);   // docs/370 sec. 70
                     if (r == CloudedCore.kCloudable) r = CbProxyMust(lot, id);   // docs/370 sec. 52: row-driven due rules
                     if (r == CloudedCore.kCloudable) r = HpMust(lot, id);   // docs/376 �11.6: household route-through, camera fly-over
+                    if (r == CloudedCore.kCloudable) r = AcMust(id);   // docs/370 sec. 157 (G4): active-career lot of a household / instantiated Sim
                 }
                 catch (Exception) { r = CloudedCore.kUnknownFact; }
                 if (r != CloudedCore.kCloudable) sCbMust.Add(new KeyValuePair<ulong, int>(id, r));
@@ -1787,6 +1789,7 @@ namespace Ts3Fixes
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
             if (op == "rhhh" || op == "rhhhreaders" || op == "commute" || op == "commute-base") return RhHhCheck(op);   // docs/370 sec. 74 (CloudedRabbitHoleHousehold.cs)
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
+            if (op == "rhgate" || op == "rhactive" || op.StartsWith("rhgate-") || op.StartsWith("rhjoin:")) return RhGateCheck(op);   // docs/370 sec. 157 (CloudedRhGate.cs)
             if (op == "maptagstats") return MtStats();   // docs/370 sec. 62 (CloudedMapTag.cs)
             if (op == "maptagprobe") return MtProbe();
             if (op == "maptagreset" || op == "maptagpos" || op == "maptagpos-base") return MtCheck(op);

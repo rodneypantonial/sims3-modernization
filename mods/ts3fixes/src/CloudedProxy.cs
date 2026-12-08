@@ -18,7 +18,7 @@ namespace Ts3Fixes
     // the row, not the switches, so a list marked with the proxy is served the same way when a switch is later turned off.
     //   role givers: the lot pages in from window start - 150 sim-min to window end (every fill pass, also a forced one, finds it);
     //   resident vehicles: the home pages in before any resident is instantiated (UdDescHook) or while one exists;
-    //   rabbit holes: a job / school whose rabbit hole is out at load is held instead of dropped, the lots page in at live start,
+    //   rabbit holes: a job / school whose rabbit hole is out at load is parked (every scope, docs/370 sec. 157; held = fallback) instead of dropped, the lots page in at live start,
     //   then EA's CareerManager.OnLoadFixup reruns (vanilla runs it up to three times per Sim: SimDescription, Household, Sim).
     public static partial class Fixes
     {
@@ -126,7 +126,7 @@ namespace Ts3Fixes
         // ---- rabbit-hole job hold (docs/370 sec. 52.5) ----
         static readonly FieldInfo sRhJob = typeof(CareerManager).GetField("mJob", kInstAll), sRhSchool = typeof(CareerManager).GetField("mSchool", kInstAll);
         static readonly FieldInfo sRhOwner = typeof(Career).GetField("mCareerLocOwnerGuid", kInstAll);
-        sealed class RhHeld { public Occupation Job, School; }
+        sealed class RhHeld { public Occupation Job, School; public bool Unheld; }   // Unheld: a hold the gate put back (EA's full fixup at the rebind)
         static readonly Dictionary<SimDescription, RhHeld> sRhHeld = new Dictionary<SimDescription, RhHeld>();
         static long sRhSince;
         const long kRhCeilingUs = 300000000;   // 5 min real: rebind anyway (EA's own result for a missing rabbit hole) and log
@@ -156,7 +156,7 @@ namespace Ts3Fixes
             return c;
         }
 
-        static void RhReset() { RhHhReset(); sRhHeld.Clear(); sRhSince = 0; sCbProxyWhy.Clear(); sRhAnyOut = false; RhqReset(); }
+        static void RhReset() { RhHhReset(); sRhHeld.Clear(); sRhSince = 0; sRhDropLogged = 0; RhGateReset(); sCbProxyWhy.Clear(); sRhAnyOut = false; RhqReset(); }
 
         // CbStep, once a frame: every held job is rebound once no rabbit-hole row is out and every page-in finished its replay
         static void RhTick()
@@ -176,27 +176,8 @@ namespace Ts3Fixes
             {
                 RhHeld h = sRhHeld[d];
                 sRhHeld.Remove(d);
-                try
-                {
-                    CareerManager cm = d.CareerManager;
-                    if (cm == null) continue;
-                    if (sRhHhParked.ContainsKey(d) && RhHhBind(d)) { RhHhAfterRebind(d); ok++; continue; }   // docs/370 sec. 74: EA's bind step only
-                    if (h.Job != null && sRhJob.GetValue(cm) == null) sRhJob.SetValue(cm, h.Job);
-                    if (h.School != null && sRhSchool.GetValue(cm) == null) sRhSchool.SetValue(cm, h.School);
-                    sRhRebind = true;
-                    RhHhAfterRebind(d);
-                    try { cm.OnLoadFixup(); } finally { sRhRebind = false; }   // EA's own fixup: binds by owner id, else drops (vanilla)
-                    if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) ok++;
-                    else
-                    {   // light key logging: which Sim lost which held job at the rebind (clouded-integ-1205c13 dropped=1 had no name)
-                        dropped++;
-                        // DiagLine too: ShortcutLog is the in-memory recent log only (sv-rhaway-sp-c1205c dropped=1 again had no name)
-                        if (dropped <= 5) { string dl = "cloudedborn: rabbit-hole rebind dropped sim=" + d.FullName + " id=0x" + d.SimDescriptionId.ToString("X16")
-                            + " held " + (h.Job != null ? RhOcc(h.Job) : "-") + "/" + (h.School != null ? RhOcc(h.School) : "-") + " now " + RhOcc(cm.Occupation) + "/" + RhOcc(cm.School);
-                            ShortcutLog(dl); DiagLine(dl); }
-                    }
-                }
-                catch (Exception x) { dropped++; ShortcutLog("cloudedborn: rabbit-hole rebind threw " + x.GetType().Name + ": " + x.Message); }
+                int r = RhRebindOne(d, h);
+                if (r > 0) ok++; else if (r < 0) dropped++;
             }
             string l = "cloudedborn: rabbit-hole rebind jobs=" + ds.Count + " bound=" + ok + " dropped=" + dropped + (ceiling ? " ceiling" : "");
             ShortcutLog(l);
@@ -204,6 +185,36 @@ namespace Ts3Fixes
             sRhSince = 0;
         }
         static bool sRhRebind;
+
+        // one Sim's rebind (RhTick, and the occupation gate of docs/370 sec. 157 right after its page-in): a parked Sim gets EA's
+        // bind step only; a held one (or a hold the gate put back) gets EA's own CareerManager.OnLoadFixup, which binds by owner id
+        // or drops (vanilla's result for a missing building). 1 = bound, 0 = no manager, -1 = dropped / threw (logged)
+        static int RhRebindOne(SimDescription d, RhHeld h)
+        {
+            try
+            {
+                CareerManager cm = d.CareerManager;
+                if (cm == null) return 0;
+                if (sRhHhParked.ContainsKey(d) && !h.Unheld && RhHhBind(d)) { RhHhAfterRebind(d); return 1; }   // docs/370 sec. 74: EA's bind step only
+                if (h.Job != null && sRhJob.GetValue(cm) == null) sRhJob.SetValue(cm, h.Job);
+                if (h.School != null && sRhSchool.GetValue(cm) == null) sRhSchool.SetValue(cm, h.School);
+                sRhRebind = true;
+                RhHhAfterRebind(d);
+                try { cm.OnLoadFixup(); } finally { sRhRebind = false; }   // EA's own fixup: binds by owner id, else drops (vanilla)
+                if ((h.Job == null || cm.Occupation == h.Job) && (h.School == null || cm.School == h.School)) return 1;
+                // light key logging: which Sim lost which held job at the rebind (clouded-integ-1205c13 dropped=1 had no name); DiagLine
+                // too: ShortcutLog is the in-memory recent log only (sv-rhaway-sp-c1205c dropped=1 again had no name)
+                if (++sRhDropLogged <= 5)
+                {
+                    string dl = "cloudedborn: rabbit-hole rebind dropped sim=" + d.FullName + " id=0x" + d.SimDescriptionId.ToString("X16")
+                        + " held " + (h.Job != null ? RhOcc(h.Job) : "-") + "/" + (h.School != null ? RhOcc(h.School) : "-") + " now " + RhOcc(cm.Occupation) + "/" + RhOcc(cm.School);
+                    ShortcutLog(dl); DiagLine(dl);
+                }
+                return -1;
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: rabbit-hole rebind threw " + x.GetType().Name + ": " + x.Message); return -1; }
+        }
+        static int sRhDropLogged;
 
         // harness: every Sim's job and school (occupation, level, bound rabbit hole) keyed by Sim id. "careers-base" stores it (the
         // first-visit game, every lot loaded = the vanilla control), "careers" compares the born game against it. Kept across world

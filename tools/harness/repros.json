@@ -255827,6 +255827,439 @@
     }
   },
   {
+    "id": "careers-park-all-sv",
+    "bug": "docs/370 sec. 157 G1-G5: held careers lost LeaveJob bookkeeping, were jobless after a household move / instantiation, active-career lots were never pinned, a rabbit-hole re-cloud could quit every worker",
+    "fix": "ts3fixes CloudedRhGate.cs + CloudedRhGateCore.cs (park-all careers, occupation gate, owner record, active-career pin, RhRecloudGate) on kCloudedRabbitHoleHold",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-09). Game 1 control careers, game 2 born: careers equal, then one EA occupation change per case on a Sim whose career waits for its rabbit hole.",
+    "expect": "careers differs 0; every rhgate case bookkept (quit True / same True); rhactive out 0; rabbit-hole re-cloud refused; rebind dropped 0; rhgate missed 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers stored [1-9]",
+        "note": "vanilla control: every lot loaded in the first-visit game"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "waitS": 90,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0",
+        "note": "park-all: parked careers (every scope) read their kept owner id, so the born game equals the control right after Play"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate parked hh \\d+ inst \\d+ unseen [1-9]\\d* held \\d+ runs \\d+ yields \\d+ unholds \\d+ binds \\d+ lends \\d+ missed 0 ok True park True",
+        "note": "G1-G3: NPC careers park (in the manager, unbound with their owner id) instead of the old hold; every gate hook installed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-switch:npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate switch sim=.* acquired True now \\S+ quit True waiting False",
+        "note": "G1 newspaper switch with the old job out: the gate binds (or lends) the old job before AcquireOccupation, EA puts it in QuitCareers"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-switch:hh"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate switch (sim=.* acquired True now \\S+ quit True waiting False|no waiting Sim \\(hh\\))",
+        "note": "G1 household: same path; no waiting household Sim is allowed (the household lots may be in by rule)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-quit:npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate quit sim=.* now - quit True",
+        "note": "G1 quit while out: LeaveJob(kQuit) on the bound career"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-fire:npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate fire sim=.* now - quit True",
+        "note": "G1 fired while out: FireSim -> LeaveJob(kFired)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-retire:npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate retire sim=.* now - quit \\S+ retired True",
+        "note": "G1 retire while out: RetireNoConfirmation -> LeaveJob(kRetired), pension kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-transfer:npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate transfer (sim=.* acquired True now \\S+|no target location)",
+        "note": "G1 transfer between two buildings of one career (Sunset Valley has one building per career: no target is allowed)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-ageup"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate ageup sim=.* assigned \\S+ school \\S+ same True",
+        "note": "SimDescription.AssignSchool on a parked school: bound first, EA keeps the school (vanilla answer)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-marry:npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate marry sim=.* joined job \\S+ same True",
+        "note": "G2 a waiting NPC moves into the household (marriage / move-in path Household.Add): job kept, bound"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-t4:npc"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate t4 sim=.* sim True job \\S+ same True",
+        "note": "G3 T4 rebuild / walk-on of a waiting worker: wake -> FixHook -> gate, job in the manager from the first frame, no page-in outside the window"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhjoin:Firefighter"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhjoin Firefighter sim=.* acquired True job \\S+ active True lot 0x[0-9A-F]{16}",
+        "note": "G4 Firefighter: active career lot (fire station)",
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhactive"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
+        "note": "G4: the ActiveCareerLotID lot of the household worker is in (pinned by the scan)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhjoin:PrivateEye"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhjoin PrivateEye sim=.* acquired True job \\S+ active True lot 0x[0-9A-F]{16}",
+        "note": "G4 PrivateEye: police station",
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhactive"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhactive lots [1-9]\\d* out 0",
+        "note": "G4: police station lot in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhjoin:Military"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhjoin Military sim=.* acquired True job \\S+",
+        "note": "Military: carpool to the base (CarpoolLotEndLocation served for parked careers)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhjoin:ProfessionalSports"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhjoin ProfessionalSports sim=.* acquired True job \\S+",
+        "note": "ProSports: stadium (game-day carpool)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:rabbithole"
+          ]
+        },
+        "mustMatch": "recloud: .*refused lot=0x[0-9A-F]{16}: .*rabbit hole",
+        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhrecloud"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhrecloud hh ",
+        "note": "G5: the refusal answer per lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "about a sim-day: commutes, rebinds, the household worker goes to the new jobs"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate parked .* missed 0 ok True park True",
+        "note": "no slot was ever taken while a career waited"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

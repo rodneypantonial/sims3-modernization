@@ -37,7 +37,7 @@ namespace Ts3Fixes
         static bool sRhHhReadersOk;
         static string sRhHhReaderFail;
 
-        static void RhHhReset() { sRhHhMasking.Clear(); sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); sRhHhPerfOwed.Clear(); }
+        static void RhHhReset() { sRhHhMasking.Clear(); sRhParkLot.Clear(); sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); sRhHhPerfOwed.Clear(); }
 
         static readonly FieldInfo sRhLoc = typeof(Career).GetField("mCareerLoc", kInstAll);
         static readonly FieldInfo sRhStarted = typeof(Career).GetField("mTimeStartedWork", kInstAll);
@@ -45,9 +45,17 @@ namespace Ts3Fixes
         static readonly FieldInfo sRhSpecial = typeof(Occupation).GetField("mIsSpecialWorkTime", kInstAll);
         static readonly FieldInfo sRhSpecialEnd = typeof(Occupation).GetField("mHourSpecialWorkTimeEnds", kInstAll);
 
-        // the one out rabbit-hole row that may host career c; 0 = none or more than one (the job cannot park: fail closed, old hold)
+        // the lot of career c's building (docs/370 sec. 157 owner record): the per-career record written at park (mark record of the
+        // owner id, or the lot it detached from), else the mark's rabbit-hole record of the owner id, else the one out row whose
+        // career bits may host it; 0 = none or more than one (fail closed)
         static ulong RhHhLotOf(Career c)
         {
+            ulong rec;
+            if (sRhParkLot.TryGetValue(c, out rec)) return rec;
+            ObjectGuid og;
+            if (!sRhHhMasking.TryGetValue(c, out og)) og = (ObjectGuid)sRhOwner.GetValue(c);
+            rec = RhRecLot(og);
+            if (rec != 0) { sRhParkLot[c] = rec; return rec; }
             ulong g = (ulong)c.Guid, found = 0;
             int n = CbCount();
             for (int i = 0; i < n; i++)
@@ -67,7 +75,7 @@ namespace Ts3Fixes
         sealed class RhHhMask { public Career C; public ObjectGuid G; }
         static List<RhHhMask> RhHhMaskAll(CareerManager cm)
         {
-            if (!RhHhOn() || !sRhHhReadersOk || CbCount() <= 0) return null;
+            if (!RhParkOn() || CbCount() <= 0) return null;   // docs/370 sec. 157: every scope parks (was household scope only)
             List<RhHhMask> r = null;
             List<Occupation> os = new List<Occupation>();
             os.Add(sRhJob.GetValue(cm) as Occupation); os.Add(sRhSchool.GetValue(cm) as Occupation);
@@ -75,14 +83,14 @@ namespace Ts3Fixes
             foreach (Occupation o in os)
             {
                 Career c = o as Career;
-                if (c == null || RhScope(c.OwnerDescription) == CloudedRhLiveCore.kUnseen) continue;
+                if (c == null || c.OwnerDescription == null) continue;
                 ObjectGuid g = (ObjectGuid)sRhOwner.GetValue(c);
                 if (g == ObjectGuid.InvalidObjectGuid || GameObject.GetObject(g) != null || RhHhNoPark(c) || RhHhPsMaskThrows(c)) continue;
-                if (RhHhLotOf(c) == 0) { CbDiag("cloudedborn: rhhh no park (not one known out row: multi-building career, old hold) sim=" + c.OwnerDescription.FullName); continue; }
+                if (RhHhLotOf(c) == 0) { CbDiag("cloudedborn: rhhh no park (owner not in the mark records, not one out row: old hold) sim=" + c.OwnerDescription.FullName); continue; }
                 sRhOwner.SetValue(c, ObjectGuid.InvalidObjectGuid);
                 if (r == null) r = new List<RhHhMask>();
                 r.Add(new RhHhMask { C = c, G = g });
-                sRhHhMasking[c] = true;
+                sRhHhMasking[c] = g;
             }
             return r;
         }
@@ -91,7 +99,7 @@ namespace Ts3Fixes
         // ScheduleCarpool, reads CarpoolLotEndLocation = CareerLoc.Owner... before the park is recorded; unguarded, that NRE aborts
         // SimDescription.Fixup and SimDescription.PostLoadFixUp disposes the Sim (job and household gone: sv-clouded-proxy 1208,
         // Judy Bunch / Tamara Donner / Gus Hart) [verified in the decompiled code]. RhHhCarpoolHook serves these from the row too.
-        static readonly Dictionary<Career, bool> sRhHhMasking = new Dictionary<Career, bool>();
+        static readonly Dictionary<Career, ObjectGuid> sRhHhMasking = new Dictionary<Career, ObjectGuid>();   // career -> its masked owner id
         // ProSports.ScheduleGameDayCarpool (selectable owner) reads CareerLoc.Owner directly, no row can stand in: that career is
         // not masked at load (it takes the old hold) instead of throwing inside the fixup
         static bool RhHhPsMaskThrows(Career c)
@@ -142,6 +150,7 @@ namespace Ts3Fixes
                     if (c.Locations != null) foreach (CareerLocation l in c.Locations) if (l != null && l.Owner != null && l.Owner.ObjectId == g) { hit = l; break; }
                     if (hit == null) { if (o == cm.Occupation || o == cm.School) all = false; continue; }
                     sRhLoc.SetValue(c, hit);
+                    sRhParkLot.Remove(c);
                     if (!hit.Workers.Contains(d)) hit.Workers.Add(d);
                 }
             }
@@ -159,7 +168,8 @@ namespace Ts3Fixes
         // RhLiveMust, household scope: null = this occupation does not need its lot now
         static string RhHhMust(SimDescription d, Occupation o)
         {
-            if (!RhHhOn() || !sRhHhParked.ContainsKey(d)) return "rabbit hole bound job";
+            if (!sRhHhParked.ContainsKey(d)) return "rabbit hole bound job";
+            if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return "rabbit hole bound job";   // the household rule needs its switch
             return CloudedRhHouseholdCore.MustLoad(RhHhFacts(d, o));
         }
 
@@ -320,7 +330,10 @@ namespace Ts3Fixes
 
         static void ApplyCloudedRabbitHoleHousehold()
         {
-            if (!Instantiator.kCloudedRabbitHoleHousehold) return;   // default off: no hooks at all
+            // docs/370 sec. 157: the reader guards and the occupation gate also install with the hold switch alone (every scope parks);
+            // both default off: no hooks at all
+            if (!Instantiator.kCloudedRabbitHoleHousehold && !Instantiator.kCloudedRabbitHoleHold) return;
+            RhGateInstall();
             RhHhInstallHooks();
             List<RhHhReader> rs = RhHhReaders();
             string cls = ""; bool[] ok = new bool[rs.Count];
@@ -332,7 +345,7 @@ namespace Ts3Fixes
             }
             sRhHhReadersOk = CloudedRhHouseholdCore.ReadersOk(cls, ok);
             TunedLog("kCloudedRabbitHoleHousehold", sRhHhReadersOk, rs.Count + " job-building readers" + (sRhHhReadersOk ? "" : " (not ok: " + sRhHhReaderFail + ")"));
-            if (!sRhHhReadersOk && Instantiator.kCloudedRabbitHoleHousehold) ShortcutLog("cloudedborn: rhhh readers not ok, household job lots stay in: " + sRhHhReaderFail);
+            if (!sRhHhReadersOk) ShortcutLog("cloudedborn: rhhh readers not ok, no career parks (old hold), household job lots stay in: " + sRhHhReaderFail);
         }
 
         // patch one method; true when the target exists and the patch went in
@@ -436,9 +449,14 @@ namespace Ts3Fixes
             public bool AssignHook(bool debugCreateCareer)
             {
                 SimDescription d = (SimDescription)(object)this;
-                School s = d.CareerManager == null ? null : d.CareerManager.School;
-                if (s != null && RhHhParkedOcc(s) && !(d.Teen && s is SchoolElementary)) { sRhHhGuardHits++; return false; }
-                return AssignOrig(debugCreateCareer);
+                List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);   // docs/370 sec. 157: bound (or lent) before EA's body
+                try
+                {
+                    School s = d.CareerManager == null ? null : d.CareerManager.School;
+                    if (s != null && RhHhParkedOcc(s) && !(d.Teen && s is SchoolElementary)) { sRhHhGuardHits++; return false; }   // gate yielded
+                    return AssignOrig(debugCreateCareer);
+                }
+                finally { RhHhUnlend(l); }
             }
             public bool AssignOrig(bool debugCreateCareer) { return false; }
         }
@@ -631,14 +649,10 @@ namespace Ts3Fixes
         // re-cloud (sec. 68.4 / 74): a household worker whose window is shut parks instead of refusing the re-cloud
         static bool RhHhCanPark(SimDescription d, Career c)
         {
-            if (!RhHhOn() || !sRhHhReadersOk || c == null || d == null || RhHhNoPark(c)) return false;
-            CloudedRhHouseholdCore.Facts f = RhHhFacts(d, c);
-            if (CloudedRhHouseholdCore.MustLoad(f) != null) return false;
-            // the row is not out yet: park only a career with one building in the world, so RhHhLotOf finds exactly one row later
-            // shortcut: bit collisions of another out row still make RhHhLotOf ambiguous (carpool guard falls back to EA), upgrade with a per-row owner record
-            sRhPaging = true;
-            try { return c.Locations != null && c.Locations.Count == 1; }
-            finally { sRhPaging = false; }
+            if (!RhParkOn() || c == null || d == null || RhHhNoPark(c)) return false;
+            if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return false;   // household lots stay in without the household rule
+            // docs/370 sec. 157: RhHhDetach writes the owner record (lot of the building it leaves), so multi-building careers park too
+            return CloudedRhHouseholdCore.MustLoad(RhHhFacts(d, c)) == null;
         }
 
         static Career RhHhCareerAt(SimDescription d, CareerLocation loc)
@@ -650,7 +664,7 @@ namespace Ts3Fixes
             return null;
         }
 
-        // RhRecloudDetach, household scope: the job stays in the manager, unbound with its owner id, and leaves the location's
+        // RhRecloudDetach, every scope (docs/370 sec. 157): the job stays in the manager, unbound with its owner id, and leaves the location's
         // Workers, so CareerLocation.Dispose neither nulls it nor makes the Sim quit; the rebind (RhHhBind) undoes exactly this
         static void RhHhDetach(SimDescription d, CareerLocation loc)
         {
@@ -658,6 +672,8 @@ namespace Ts3Fixes
             if (c == null) return;
             sRhLoc.SetValue(c, null);   // the field, never the CareerLoc setter (it clears the owner id)
             loc.Workers.Remove(d);
+            GameObject owner = loc.Owner as GameObject;
+            if (owner != null && owner.LotCurrent != null) sRhParkLot[c] = owner.LotCurrent.LotId;   // the owner record
             sRhHhParked[d] = true;
             RhHeld h;
             if (!sRhHeld.TryGetValue(d, out h)) sRhHeld[d] = h = new RhHeld();
@@ -828,8 +844,6 @@ namespace Ts3Fixes
         static readonly FieldInfo sRhLocOwnerF = typeof(CareerLocation).GetField("Owner", kInstAll);
         sealed class RhHhLent { public Career C; public CareerLocation L; public ObjectGuid G; public RhHhLent(Career c, CareerLocation l, ObjectGuid g) { C = c; L = l; G = g; } }
         static readonly FieldInfo sRhCmDesc = typeof(CareerManager).GetField("mSimDescription", kInstAll);
-        // only a parked Sim's own assignment lends (story progression assigns NPC jobs all the time: no page-in for those)
-        static List<RhHhLent> RhHhLendFor(CareerManager cm, string why) { SimDescription me = cm == null || sRhCmDesc == null ? null : sRhCmDesc.GetValue(cm) as SimDescription; return me != null && sRhHhParked.ContainsKey(me) ? RhHhLendCore(null, why) : null; }
         static int sRhHhEarlyReads;
         static List<RhHhLent> RhHhLend(SimDescription only, string why) { return only == null ? null : RhHhLendCore(only, why); }
         static List<RhHhLent> RhHhLendCore(SimDescription only, string why)   // only == null: every parked Sim
@@ -1023,20 +1037,23 @@ namespace Ts3Fixes
             }
             public void LeaveOrig(Career.LeaveJobReason reason) { }
         }
-        // AssignJob / AssignSchool compare the Sim's boss / coworker careers' CareerLoc with the new one: every parked career is
-        // lent for the call, so a parked coworker's building compares as in vanilla
+        // AssignJob / AssignSchool: the Sim's own parked / held careers go through the occupation gate first (docs/370 sec. 157: the
+        // old job reaches QuitCareers bound), then the boss / coworker careers the Sim is listed in are lent without a page-in, so
+        // a parked peer's building compares with the new CareerLoc as in vanilla (an out building never equals a loaded one)
         public class RhHhManagerHook
         {
             public bool JobHook(Occupation c)
             {
-                List<RhHhLent> l = RhHhLendFor((CareerManager)(object)this, "assign job");
-                try { return JobOrig(c); } finally { RhHhUnlend(l); }
+                CareerManager cm = (CareerManager)(object)this;
+                List<RhHhLent> g = RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignJob, false), p = RhHhLendPeers(cm);
+                try { return JobOrig(c); } finally { RhHhUnlend(p); RhHhUnlend(g); }
             }
             public bool JobOrig(Occupation c) { return false; }
             public bool SchoolHook(School school)
             {
-                List<RhHhLent> l = RhHhLendFor((CareerManager)(object)this, "assign school");
-                try { return SchoolOrig(school); } finally { RhHhUnlend(l); }
+                CareerManager cm = (CareerManager)(object)this;
+                List<RhHhLent> g = RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignSchool, false), p = RhHhLendPeers(cm);
+                try { return SchoolOrig(school); } finally { RhHhUnlend(p); RhHhUnlend(g); }
             }
             public bool SchoolOrig(School school) { return false; }
         }
