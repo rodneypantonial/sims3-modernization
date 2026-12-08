@@ -177,3 +177,6 @@ Caveats: files shared by many tests were run with `--maxtests` 1-3 (census, iden
 1. Merger: restore the lost `}` in `clouded-test.h`; run `node tools/selftest-all.ts` (gate on) on the merged tree.
 2. Test agents: extract the household / selected / unknown-scope decisions of the shells into `*Core.cs` (the pattern of CloudedHouseholdCore) and test them with the mutants listed in 3.2 and 5 as the acceptance bar: re-run `node tools/mutate-clouding.ts --tree <tree> --only <file>`, target a kill rate of 80% or more on every file that holds a household exemption.
 3. Native: the `--clouded` check kills about a third of the mutants of `clouded.cpp`; add decision-table checks for the recskip hash / want-list path and the sliced fiber teardown.
+
+## 7. Bugs found by part B (test agent, 2026-12-08)
+1. **CloudedSaveAll refused lots never counted or logged** [verified, read in CloudedSaveAll.cs `ScStep`]: the `else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=...") }` branch sat after a `//` comment on the same line, so it was comment text. A lot whose re-cloud after a save was refused or failed was not counted in `refused=` and had no `stays in` line; the summary line under-reported. Fixed by moving the branch to its own line; diagnostics only (no game state changed). Pinned in `tools/selftest/savecomplete`.
