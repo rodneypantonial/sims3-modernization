@@ -2951,6 +2951,15 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   night, `ghostout` -> cemetery re-cloud -> `ghoststate` held -> page-in -> idle alarm left > 0 -> +25 h -> spawn alarm -> `ghostspawn`
   at the urn; the spawn is forced through EA's `GhostSpawn` because the nightly spawn is a random roll). NOT ARMED.
 
+### 65.12 First real run (sv-clouded-ids cost1208, 2026-12-08): the op judged live play (bugfix/arrive-ids-1208)
+
+- Result: 46 page-ins all equal to the first page-in (pageins 46/88/4); the harness op `idsrefs` gave 4 differing lots, all play since
+  the first page-in [verified, log]: 2 lots `gone 1 new 0` whose object is alive on another lot (`alive <id>@FFFFFFFFFFFFFFFF`, same id),
+  2 lots `gone 0 new 1|2` (new dynamic `F875...` ids, nothing gone). No id changed.
+- Fix: the op (only `when=op`; page-in and round trip stay exact) counts a lot equal unless a dead gone id has a new id of its class
+  (`CloudedIdentityCore.OpRemakes`, unknown classes pair with any); it logs `clouded-ids: churn lot= when=op moved= made= died= ... new-classes`.
+  Ref classes kept beside `sCiRef` (`sCiRefCls`). Selftest: 5 checks, 1 glue row. Rerun `clouded-ids-rerun1-1208`.
+
 ## 71. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §71.6 built, NOT RUN)
 
 Rodney 2026-12-05 ~11:00 PHT chose option B (urn lots born at world load, the dead Sims' descriptions held and served, links

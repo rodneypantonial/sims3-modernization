@@ -25,6 +25,7 @@ const need: [string, string, string][] = [
   [glue, 'if (d.CreatedSim != null) return "a live Sim works here";', 'live Sim never released'],
   [glue, 'foreach (Career c in careers) sCiCareerLoc.SetValue(c, null);', 'release after the plan passed (all or nothing)'],
   [born, 'CiMark(lot.LotId, st.Ids);', 'ids recorded at the mark'],
+  [glue, 'else if (when == "op" && CiOpChurn(id, want, ids, classes, d)) sCiEqual++;', 'only the harness op tolerates live play; page-in and round trip stay exact'],
   [hb, 'CiMark(id, r.St.Ids);', 'houseboat unit ids recorded at the mark'],
   [born, 'CiPageIn(lot, id, st.Ids, st.Classes, "pagein");', 'ids checked at page-in'],
   [born, 'CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");', 'ids checked in the round trip'],

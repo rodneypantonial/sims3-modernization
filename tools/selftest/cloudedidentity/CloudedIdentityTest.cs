@@ -23,6 +23,18 @@ static class CloudedIdentityTest
         Check(d.StartsWith("gone 1 new 1") && d.Contains("-0000000000000030") && d.Contains("+0000000000000099"), "a re-created object with a new id differs: " + d);
         Check(CloudedIdentityCore.IdDiff(mark, new List<ulong> { 0x10, 0x20, 0x30 }, 4).StartsWith("gone 1 new 0"), "a lost twin id differs");
         Check(CloudedIdentityCore.IdDiff(mark, new List<ulong> { 0x10, 0x20, 0x30, 0x20, 0x20 }, 4).StartsWith("gone 0 new 1"), "an extra copy of an id differs");
+        // harness op: live play since the first page-in (sv-clouded-ids cost1208) is no id change; a dead id replaced by its class is
+        {
+            List<ulong> w = new List<ulong> { 0x10, 0x20, 0x30 };
+            List<string> wc = new List<string> { "Ingredient", "Chair", "Stereo" };
+            CloudedIdentityCore.Where alive = delegate(ulong v) { return v == 0x20 ? "FFFFFFFFFFFFFFFF" : null; };
+            int mv, md, dd;
+            Check(CloudedIdentityCore.OpRemakes(w, wc, new List<ulong> { 0x10, 0x30 }, new List<string> { "Ingredient", "Stereo" }, alive, out mv, out md, out dd) == 0 && mv == 1 && md == 0 && dd == 0, "op: an object moved off the lot (alive, same id) is no remake");
+            Check(CloudedIdentityCore.OpRemakes(w, wc, new List<ulong> { 0x10, 0x20, 0x30, 0x99 }, new List<string> { "Ingredient", "Chair", "Stereo", "Ingredient" }, alive, out mv, out md, out dd) == 0 && md == 1, "op: a new object with no id gone is no remake");
+            Check(CloudedIdentityCore.OpRemakes(w, wc, new List<ulong> { 0x20, 0x30, 0x99 }, new List<string> { "Chair", "Stereo", "Ingredient" }, alive, out mv, out md, out dd) == 1 && md == 0 && dd == 0, "op: a dead id with a new id of its class is a remake");
+            Check(CloudedIdentityCore.OpRemakes(w, wc, new List<ulong> { 0x20, 0x30, 0x99 }, new List<string> { "Chair", "Stereo", "Sculpture" }, alive, out mv, out md, out dd) == 0 && md == 1 && dd == 1, "op: a dead id and a new id of another class: died + made");
+            Check(CloudedIdentityCore.OpRemakes(w, null, new List<ulong> { 0x20, 0x30, 0x99 }, null, alive, out mv, out md, out dd) == 1, "op: unknown classes pair a dead id with any new id (conservative)");
+        }
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) == CloudedIdentityCore.IdHash(new List<ulong> { 3, 1, 2 }), "hash order free");
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) != CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 4 }), "hash sees a changed id");
         Check(CloudedIdentityCore.RelHash(new List<string> { "rel 1 Friend", "parent 2" }) == CloudedIdentityCore.RelHash(new List<string> { "parent 2", "rel 1 Friend" }), "relhash order free");
