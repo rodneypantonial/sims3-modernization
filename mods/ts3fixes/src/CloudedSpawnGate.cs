@@ -37,7 +37,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         // docs/370 §113: and clouding live (native registered CloudedNative); without it there is no clouded lot to gate
-        static bool SgOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawnGate && CbLive(); }
+        static bool SgOn() { return Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn") && CbLive(); }
 
         static readonly Dictionary<ulong, int[]> sSgBlocked = new Dictionary<ulong, int[]>();   // per clouded lot {A, B}, until its page-in line
         static FieldInfo sSgSet;
@@ -55,14 +55,26 @@ namespace Ts3Fixes
             return chain;
         }
 
-        static bool SgExcluded(GameObject g) { return CloudedSpawnGateCore.Excluded(SgChain(g)); }
+        // docs/389 S1a: class verdict once per Type (was a chain list + ~150 string compares per object per call)
+        static readonly Dictionary<Type, CloudedSpawnGateCore.Verdict> sSgVerdict = new Dictionary<Type, CloudedSpawnGateCore.Verdict>();
+        static int sSgCostObjs, sSgCostLook, sSgCostNext, sSgCostLines;
+        static long sSgCostTicks;
+        static CloudedSpawnGateCore.Verdict SgVerdict(GameObject g)
+        {
+            Type t = g.GetType();
+            CloudedSpawnGateCore.Verdict v;
+            if (!sSgVerdict.TryGetValue(t, out v)) sSgVerdict[t] = v = CloudedSpawnGateCore.Of(SgChain(g));
+            return v;
+        }
+
+        static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }
 
         // §105 class B: an exact kOneShot class, or a meteor's uncollected space rock
         static bool SgOneShot(GameObject g, out bool madeOnly)
         {
-            List<string> chain = SgChain(g);
-            madeOnly = CloudedSpawnGateCore.MadeOnly(chain);
-            if (CloudedSpawnGateCore.OneShot(chain)) return true;
+            CloudedSpawnGateCore.Verdict v = SgVerdict(g);
+            madeOnly = v.MadeOnly;
+            if (v.OneShot) return true;
             RockGemMetalBase r = g as RockGemMetalBase;
             return r != null && CloudedSpawnGateCore.SpaceRock(r.Guid.ToString(), r.Collected);
         }
@@ -250,6 +262,8 @@ namespace Ts3Fixes
         {
             if (sSgPending.Count == 0) return;
             if (!SgOn()) { sSgPending.Clear(); return; }
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            int done0 = 0;
             for (int i = 0, done = 0; i < sSgPending.Count && done < kSgPerFrame; done++)
             {
                 SgPending p = sSgPending[i];
@@ -272,11 +286,25 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { PatchCounters()[6022]++; }
                 sSgPending.RemoveAt(i);
+                done0 = done + 1;
             }
+            SgCost(done0, System.Diagnostics.Stopwatch.GetTimestamp() - t0);
+        }
+
+        // docs/389 R2: one summary line per 60 s of polling (objects stepped, verdict lookups, us), at most 200 per session
+        static void SgCost(int objs, long ticks)
+        {
+            sSgCostObjs += objs; sSgCostLook += objs; sSgCostTicks += ticks;
+            int now = Environment.TickCount;
+            if (sSgCostNext == 0) { sSgCostNext = now + 60000; return; }
+            if (now - sSgCostNext < 0) return;
+            sSgCostNext = now + 60000;
+            if (sSgCostLines++ < 200) CbDiag("clouded: cost spawngate-step lot=0x0 n=" + sSgCostObjs + " cmp=" + sSgCostLook + " icalls=0 us=" + (sSgCostTicks * 1000000L / System.Diagnostics.Stopwatch.Frequency));
+            sSgCostObjs = 0; sSgCostLook = 0; sSgCostTicks = 0;
         }
 
         // world quit (CdQuit): a clean slate
-        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgChkLot = 0; sSgBlockLot = 0; sSgBlockWorldDelta = -1; }
+        static void SgReset() { sSgPending.Clear(); sSgMade.Clear(); sSgBlocked.Clear(); sSgLast.Clear(); sSgPagedBlocked.Clear(); sSgVerdict.Clear(); sSgChkLot = 0; sSgBlockLot = 0; sSgBlockWorldDelta = -1; }
 
         // CbPageIn, the lot is in: how many spawns (A) and one-shots (B) the gate blocked while it was clouded (one line per lot, also 0)
         static void SgPagedIn(ulong id)

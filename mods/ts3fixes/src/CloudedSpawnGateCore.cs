@@ -41,6 +41,15 @@ namespace Ts3Fixes
             return !Excluded(classChain) && !Any(classChain, kOneShotNot) && Any(classChain, kOneShot);
         }
 
+        // docs/389 S1a: the three chain verdicts of one class, computed once per Type by the caller (chains never change per Type)
+        public sealed class Verdict { public bool Excluded, OneShot, MadeOnly; }
+        public static Verdict Of(IList<string> classChain)
+        {
+            Verdict v = new Verdict();
+            v.Excluded = Excluded(classChain); v.OneShot = OneShot(classChain); v.MadeOnly = MadeOnly(classChain);
+            return v;
+        }
+
         public static bool MadeOnly(IList<string> classChain) { return Any(classChain, kMadeOnly); }
 
         // a meteor's rock: RockGemMetal.SpaceRockSmall / Medium / Large, not yet collected (a collected one is someone's)

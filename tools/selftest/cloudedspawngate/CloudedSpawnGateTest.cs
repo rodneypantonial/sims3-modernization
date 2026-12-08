@@ -35,6 +35,17 @@ static class CloudedSpawnGateTest
         Check(CloudedSpawnGateCore.MadeOnly(L("HarvestableShreds", "TrashPile")) && CloudedSpawnGateCore.MadeOnly(L("HayPileLargeFull", "HayPile")) && !CloudedSpawnGateCore.MadeOnly(L("VomitPile", "PetTrashPile")), "made-this-session kinds");
         Check(CloudedSpawnGateCore.SpaceRock("SpaceRockSmall", false) && CloudedSpawnGateCore.SpaceRock("SpaceRockLarge", false), "meteor rocks");
         Check(!CloudedSpawnGateCore.SpaceRock("SpaceRockMedium", true) && !CloudedSpawnGateCore.SpaceRock("Diamond", false) && !CloudedSpawnGateCore.SpaceRock(null, false), "collected rock or a gem: never");
+        // docs/389 S1a: the cached per-class verdict equals the three direct calls, for every chain used above (equal results)
+        var chains = new List<List<string>> { L("InsectJig", "GameObject"), L("Spirit", "GameObject"), L("ScenarioMoth", "InsectJig"), L("TreasureSpawnPoint", "SpawnerBase"),
+            L("Spirit", "Snowman"), L("HarvestableShreds", "TrashPile", "GameObject"), L("HayPileSmallFull", "HayPile"), L("Newspaper"), L("NewspaperShreds", "TrashPile"),
+            L("TrashPileOpportunity", "TrashPile"), L("PetStoneBits", "AshPile"), L("VomitPile", "PetTrashPile"), L("Weeds"), L("Meteor"), L("HayBale"), L() };
+        foreach (string k in CloudedSpawnGateCore.kOneShot) chains.Add(L(k, "GameObject"));
+        chains.Add(null);
+        foreach (List<string> ch in chains)
+        {
+            var v = CloudedSpawnGateCore.Of(ch);
+            Check(v.Excluded == CloudedSpawnGateCore.Excluded(ch) && v.OneShot == CloudedSpawnGateCore.OneShot(ch) && v.MadeOnly == CloudedSpawnGateCore.MadeOnly(ch), "Of() equals direct verdicts: " + (ch == null ? "null" : string.Join(">", ch.ToArray())));
+        }
         string c = CloudedSpawnGateCore.ClearedLine(0x5DE5005541097CC0UL, 2, 1, "born", 1, 0, 3);
         Check(c == "cloudedborn: spawngate cleared 2 oneshot 1 native-drop=3 lot=0x5DE5005541097CC0 via=born kept=1 hh=0 sum=3", "cleared line shape");
         string b = CloudedSpawnGateCore.BlockedLine(0x5DE5005541097CC0UL, 3, 2);
