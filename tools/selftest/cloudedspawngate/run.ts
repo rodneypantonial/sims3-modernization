@@ -47,7 +47,7 @@ if ((hook.match(/SgGate\(ref retObj\);/g) ?? []).length !== 3) fail('PlaceHook: 
 // never during a page-in or its checks; never an inventory / held / Sim-linked spawn
 if (!gate.includes('static bool SgOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawnGate && CbLive(); }')) fail('SgOn must need clouding live: CloudedNative is unregistered with Born=0 (docs/370 §113)');
 if (!gate.includes('if (retObj == null || sCdOwn > 0 || !SgOn()) return;')) fail('SgGate must stand aside while a page-in or its checks run');
-if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh)') || !gate.includes('if (HouseholdExempt(s)) hh = true;')) fail('SgClear must keep inventory / held / InUse / household-referenced spawns');
+if (!gate.includes('CloudedSpawnGateCore.Clearable(g.InInventory, g.Parent != null, g.InUse, hh)') || !gate.includes('if (IsPlayerSim(s)) hh = true;') || gate.includes('HouseholdExempt(')) fail('SgClear must keep inventory / held / InUse / household-referenced spawns (IsPlayerSim: unknown = household, HouseholdToo never lifts a clear)');
 if (!gate.includes('GetMethod("ClearSpawnedObjects"') || !gate.includes('if (!all || clear == null) { kept += sn;')) fail('cause-effect spawners clear through EA ClearSpawnedObjects, only when every member passes');
 if (!gate.includes('((Soil)g).GetPlant()')) fail('crystal-plant soil must go with its plant');
 if (!gate.includes('SgExcluded(g)) return;')) fail('the gate must leave class C alone');

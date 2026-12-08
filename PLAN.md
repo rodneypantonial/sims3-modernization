@@ -2115,6 +2115,12 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- 2026-12-08 (branch `test/clouding-gates-1208` off `bugfix/tpgate-r1f-1208`, built, selftests, no game run needed): clouding test
+  audit part B (docs/370 §136.5): `tools/selftest/cloudinggates` behaviour tests for the teleport gate, spawn gate, venue hooks
+  H1/H2, lot states and the S4 save-load hold, mutation kill 48/48 (53/53 with S4), shape 13/13. Small pure extractions
+  (TpGateCore.FarScope/FarState/AfterHold, CloudedSlicedCore.RunAct/QueueAct); fix: spawn gate keeps household-referenced spawns
+  under HouseholdToo=1 (IsPlayerSim, not HouseholdExempt).
+
 - 2026-12-08 (branch `perf/s1b-tpgate-1208`, built, not run): clouding cost lane S1b (docs/389 §4): teleport gate early-out before the lot lookup while nothing is clouded, 8 callers build their reason only on refuse, hold polls every 4th frame (docs/370 §136.4b). Merger joins it with the other S lanes.
 
 - 2026-12-07 (branch `feature/clouded-teleport-gate-1207` off `merge/clouded-1207r2` 6ff6d094b, built + selftests + dry-run, NOT RUN): **clouded teleport gate** (docs/370 §136, Rodney 12-07): every teleport / placement of ours whose landing lot is not Loaded is refused (EA route; arrival pages the lot in), held while Loading (until Loaded) or Unloading (until Clouded), ceiling 60 s; far arm (`unloaddesimfar`, off) takes unseen NPCs into far-Sim at trip start (H1, DoRoute) with EA fade, no route, lot stays clouded. One helper `TgState` / `TgRefuse` (CloudedTeleportGate.cs), 25 sites gated, PlaceSim backstop (must 0), counters [6066-6073]. Builds `ts3fixes.package.clouded-teleport-gate-1207` (+ `-q` queue arm). Queue `clouded-tpgate-1207` (correctness, BP, 2 jobs) not run.

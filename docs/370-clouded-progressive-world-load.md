@@ -5925,6 +5925,18 @@ Results unchanged (the early-out answers what `TgState` would: Loaded). Selftest
 
 ### 136.5 Tests
 
+- Test audit 12-08 part B (branch `test/clouding-gates-1208`): `tools/selftest/cloudinggates/run.ts` (in selftest-all, mutations
+  run by default, `--quick` skips them) tests the gate decisions per area (define per area, only its cores compiled): teleport gate
+  (TP), spawn gate (SPAWN), venue hooks H1 / H2 on the sliced page-in (SLICED), lot states and transitions in CloudedCore (LOT),
+  save-load hold `HoldObject` / `DeferListable` (CSL, compiled only once docs/389 S4 is in the tree). Every household, selected
+  and unknown-scope branch, hold ceiling, refusal to vanilla and never-strand rule has a mutation that must turn the test red:
+  48/48 killed on this tree, 53/53 with S4's CloudedCore (checked on a copy), 13/13 source-shape mutations caught.
+- Extractions (no behaviour change): `TpGateCore.FarScope` / `FarState` / `AfterHold` (TgFarTake, TgTripStart, TgFarCandidate,
+  TgRouteStart, TgRefuseFull; TripTake now gets `npc = !UdPlayer` instead of a constant true) and `CloudedSlicedCore.RunAct` /
+  `QueueAct` (SpiRunHook, SpiQueueHook). One fix [verified, code read]: the spawn gate's household-reference test (`SgRefHh`)
+  used `HouseholdExempt`, which HouseholdToo=1 lifts, so a spawn a household Sim referenced could be cleared under the
+  experimental flag; a clear is a cut, so it now uses `IsPlayerSim` (default HouseholdToo=0: no change).
+
 - Selftest `tools/selftest/tpgate/run.ts` (in selftest-all): rules (states, holds, ceiling, placement, trip take, travel
   time), 40 source-shape checks (every gated site, backstop, H1/H2/DoRoute order, re-cloud mark, scope), `--mutate` 7/7 killed.
 - Harness `Ts3Fixes.Fixes.TeleportGateCheck(op)`: `status`, `pick`, `teleport`, `trip`, `loading`, `unloading`, `lot`, `result`.
