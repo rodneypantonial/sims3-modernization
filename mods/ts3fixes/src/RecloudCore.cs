@@ -499,8 +499,12 @@ namespace Ts3Fixes
         // loaded 0 objects (rc -21, row kept) and the next try at the next 1 s scan loaded 694 (spawngate-repro-sv-1207)
         public const long kFlushSettleUs = 1000000;
         public static bool PageInAfterFlush(bool flushedNow, long sinceFlushUs) { return !flushedNow && sinceFlushUs >= kFlushSettleUs; }
-        // time since this lot's drop was flushed; only the last flushed lot is kept (any other lot = never flushed)
-        public static long SinceFlushUs(ulong id, ulong flushedId, long flushedAt, long nowUs) { return id == flushedId ? nowUs - flushedAt : long.MaxValue; }
+        // The window is per lot: what settles is the flushed lot's own drop (its native load right after its own flush gave 0
+        // objects), so each lot waits for its own flush and a flush of another lot neither starts nor ends it (docs/51 I-723-1: a
+        // last-lot-only stamp let a waiting lot page in 542 ms after its own flush once another lot was flushed). One stamp per lot.
+        public static void NoteFlush(Dictionary<ulong, long> flushedAt, ulong id, long nowUs) { flushedAt[id] = nowUs; }
+        // time since this lot's drop was flushed (never flushed = long.MaxValue)
+        public static long SinceFlushUs(ulong id, Dictionary<ulong, long> flushedAt, long nowUs) { long t; return flushedAt.TryGetValue(id, out t) ? nowUs - t : long.MaxValue; }
         // docs/370 §114 (r1f bp-treededupe): a one-shot page-in refused only by the settle window waits here and is retried once its
         // window is over (CbStep, one a frame), never dropped. An entry whose lot is no longer clouded (paged in another way) leaves.
         public sealed class AfterFlush
