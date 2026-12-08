@@ -1683,7 +1683,8 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "rerunOf": "clouded-bp-treedrop-ab-rerun2-1207-cost1208/bp-treedrop-b-clouded"
+      "rerunOf": "clouded-bp-treedrop-ab-rerun2-1207-cost1208/bp-treedrop-b-clouded",
+      "pinReason": "ts3fixes.package.bp-treedrop-missing-1208 built from the working tree of bdc90413e before the commit (same source, srcDigest at bdc90413e)"
     },
     {
       "id": "bp-publicroom-1207-treeids",
@@ -1811,7 +1812,8 @@
         "ts3native/lw/clouded/skip"
       ],
       "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208j",
-      "rerunOf": "clouded-bp-treedrop-ab-rerun2-1207-cost1208/bp-publicroom-1207-treeids"
+      "rerunOf": "clouded-bp-treedrop-ab-rerun2-1207-cost1208/bp-publicroom-1207-treeids",
+      "pinReason": "ts3fixes.package.bp-treedrop-missing-1208 built from the working tree of bdc90413e before the commit (same source, srcDigest at bdc90413e)"
     }
   ]
 }
