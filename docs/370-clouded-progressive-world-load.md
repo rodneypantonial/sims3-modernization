@@ -6087,6 +6087,14 @@ Bridgeport checklist the queue copied, and they are not a round-3 regression [ve
   line. EA's formula (`Lot.cs:5301`: residential + PublicRoomMarker + an NPC door or an elevator; `Door.mIsNPCDoor` is world-builder
   data) decides the flag, as vanilla.
 - `cloudedhooks: disagree`: listed, not forbidden (§40), as the tpgate rerun queue already does; dropped from every r1d queue.
+  **Superseded 2026-12-08 (bugfix/bp-treedrop-missing-1208):** the 24 lines are a real bug [verified, code + log]. `CldHooksOf`
+  kept one cache for calls with and without the mark's lifts; `CbEnsureObjects` / `CbPonds` (and `CbSpawns`) run between
+  the mark's lots after `sCldLiftWb` is reset to -1, so they cached unlifted results (world builder data, Counter, ObjectSpawner pin)
+  that the later community lots' `CldHookPin` read with the world-builder replay on (`mark replays world-builder data yes`). The class
+  list was right: bp 1208i refused community lots whose only pin was `world builder data` (e.g. 0x6C110033E84B4190, 0x6C11003475C24E60).
+  Fix: calls without lifts use their own caches (`sCldHooksNl`). More community lots now cloud; `disagree` stays forbidden.
+  Same jobs: the lot 58C0 `treedrop: compare missing=1 ... 0xF87500F6...` is the §118 EA runtime entry (arm A vanilla
+  clouded-bp-treededupe-1207-clouded-1207r1f logged the same shape), not a page-in drop; rerun queue `clouded-bp-treedrop-ab-rerun3-1208`.
 Set clouded-1207r1d (ts3fixes 4 arms, tuning = r1c key by key; asi/ini/agent = r1c bytes). Rerun check: 0 `differs lot=`, and
 `simheld-out` lines on the venue-arrival lots; a `differs` line with `simheld=x/0` means the extra entry is something else.
 
