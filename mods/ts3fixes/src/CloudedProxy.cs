@@ -18,7 +18,7 @@ namespace Ts3Fixes
     // the row, not the switches, so a list marked with the proxy is served the same way when a switch is later turned off.
     //   role givers: the lot pages in from window start - 150 sim-min to window end (every fill pass, also a forced one, finds it);
     //   resident vehicles: the home pages in before any resident is instantiated (UdDescHook) or while one exists;
-    //   rabbit holes: a job / school whose rabbit hole is out at load is parked (every scope, docs/370 sec. 157; held = fallback) instead of dropped, the lots page in at live start,
+    //   rabbit holes: a job / school whose rabbit hole is out at load is parked (every scope, docs/370 sec. 158; held = fallback) instead of dropped, the lots page in at live start,
     //   then EA's CareerManager.OnLoadFixup reruns (vanilla runs it up to three times per Sim: SimDescription, Household, Sim).
     public static partial class Fixes
     {
@@ -186,7 +186,7 @@ namespace Ts3Fixes
         }
         static bool sRhRebind;
 
-        // one Sim's rebind (RhTick, and the occupation gate of docs/370 sec. 157 right after its page-in): a parked Sim gets EA's
+        // one Sim's rebind (RhTick, and the occupation gate of docs/370 sec. 158 right after its page-in): a parked Sim gets EA's
         // bind step only; a held one (or a hold the gate put back) gets EA's own CareerManager.OnLoadFixup, which binds by owner id
         // or drops (vanilla's result for a missing building). 1 = bound, 0 = no manager, -1 = dropped / threw (logged)
         static int RhRebindOne(SimDescription d, RhHeld h)

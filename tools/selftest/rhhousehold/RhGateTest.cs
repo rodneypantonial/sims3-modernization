@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Ts3Fixes;
 
-// docs/370 sec. 157: offline checks of CloudedRhGateCore (occupation gate of park-all careers). Every gate branch:
+// docs/370 sec. 158: offline checks of CloudedRhGateCore (occupation gate of park-all careers). Every gate branch:
 // state (none / bound / parked / held) x scope (household / instantiated / unseen) x entry point x (live, worker, re-entry,
 // window due, target household). Prints the branch coverage of Gate and Need.
 static class RhGateTest

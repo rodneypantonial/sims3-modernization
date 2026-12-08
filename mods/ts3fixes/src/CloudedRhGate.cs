@@ -13,13 +13,13 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 157 park-all careers (kCloudedRabbitHoleHold; reader guards of sec. 74 install with it): a job / school whose
+    // docs/370 sec. 158 park-all careers (kCloudedRabbitHoleHold; reader guards of sec. 74 install with it): a job / school whose
     // rabbit hole is out parks for every scope (in the CareerManager, unbound with its owner id; CloudedRabbitHoleHousehold.cs),
     // which ends the old hold (out of the manager) and its losses:
     //   G1 a new job / school while held lost the held one with no LeaveJob, TransferCareerEvent, quit record or pension;
     //   G2 a held NPC who joins the household was jobless until the next scan; G3 a held NPC instantiated (walk-on, T4 rebuild,
     //   far wake) was jobless for frames and forced a page-in each (storm);
-    //   G4 active careers (XpBasedCareer) read their ActiveCareerLotID lot any time: pinned for household and instantiated Sims;
+    //   G4 active careers (XpBasedCareer) read their ActiveCareerLotID lot any time: pinned for household and instantiated Sims whenever clouding is on (no switch gate);
     //   G5 a re-cloud of a rabbit-hole lot goes through RhRecloudGate (refusal + detach) before CareerLocation.Dispose.
     // The occupation gate runs before every EA occupation change (CloudedRhGateCore): held -> parked, the lot pages in, the career
     // binds when its building is ready, else it is lent for the EA call. Off the sim thread, outside live mode or inside another
@@ -292,7 +292,6 @@ namespace Ts3Fixes
         static void AcScanBegin()
         {
             sAcLots.Clear();
-            if (!Instantiator.kCloudedRabbitHoleHold) return;
             try
             {
                 List<SimDescription> ds = new List<SimDescription>();
@@ -317,7 +316,21 @@ namespace Ts3Fixes
             return CloudedCore.kPinned;
         }
 
-        // ---- harness ops (docs/370 sec. 157 repros) ----
+        // ---- harness ops (docs/370 sec. 158 repros) ----
+        // switch: a loaded building of another career; transfer: a loaded building of the same career other than the Sim's own
+        static CareerLocation RhGateTarget(string kase, Occupation old)
+        {
+            if (old == null) return null;
+            ObjectGuid oldOwner = old is Career ? (ObjectGuid)sRhOwner.GetValue(old) : ObjectGuid.InvalidObjectGuid;
+            RabbitHole[] loaded;
+            tRhqPass = true;   // loaded rabbit holes only: the query must not page the old building in (the case is "old job out")
+            try { loaded = Sims3.Gameplay.Queries.GetObjects<RabbitHole>(); } finally { tRhqPass = false; }
+            foreach (RabbitHole rh in loaded)
+                if (rh != null && rh.CareerLocations != null && rh.ObjectId != oldOwner)
+                    foreach (CareerLocation l in rh.CareerLocations.Values)
+                        if (l != null && l.Career != null && (kase == "switch" ? l.Career.Guid != old.Guid : l.Career.Guid == old.Guid)) return l;
+            return null;
+        }
         //   rhgate: counters + parked / held by scope; rhgate-<case>[:hh|npc]: one EA entry on a Sim whose career waits, then its state
         static string RhGateCheck(string op)
         {
@@ -369,6 +382,8 @@ namespace Ts3Fixes
                 if (kase == "t4" && k.CreatedSim != null) continue;
                 if (kase == "marry" && (Household.ActiveHousehold == null || k.Household == Household.ActiveHousehold)) continue;
                 if (kase == "ageup" ? k.CareerManager.School == null && sRhHeld[k].School == null : k.CareerManager.Occupation == null && sRhHeld[k].Job == null) continue;
+                // switch / transfer: a Sim whose job has a loaded target (transfer = same career, another building; Bridgeport has several)
+                if ((kase == "switch" || kase == "transfer") && RhGateTarget(kase, sRhHeld[k].Job ?? k.CareerManager.Occupation) == null) continue;
                 d = k; break;
             }
             if (d == null) return "cloudedborn: rhgate " + kase + " no waiting Sim (" + want + ")" + counts;
@@ -379,15 +394,7 @@ namespace Ts3Fixes
             {
                 if (kase == "switch" || kase == "transfer")
                 {
-                    CareerLocation to = null;
-                    ObjectGuid oldOwner = old is Career ? (ObjectGuid)sRhOwner.GetValue(old) : ObjectGuid.InvalidObjectGuid;
-                    RabbitHole[] loaded;
-                    tRhqPass = true;   // loaded rabbit holes only: the query must not page the old building in (the case is "old job out")
-                    try { loaded = Sims3.Gameplay.Queries.GetObjects<RabbitHole>(); } finally { tRhqPass = false; }
-                    foreach (RabbitHole rh in loaded)
-                        if (to == null && rh != null && rh.CareerLocations != null && rh.ObjectId != oldOwner)
-                            foreach (CareerLocation l in rh.CareerLocations.Values)
-                                if (l != null && l.Career != null && (kase == "switch" ? l.Career.Guid != old.Guid : l.Career.Guid == old.Guid)) { to = l; break; }
+                    CareerLocation to = RhGateTarget(kase, old);
                     if (to == null) return "cloudedborn: rhgate " + kase + " no target location" + counts;
                     AcquireOccupationParameters ap = new AcquireOccupationParameters(to, false, false);
                     ap.ForceAutomaticChange = true;

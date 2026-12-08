@@ -6679,7 +6679,7 @@ Jobs `bp/ip/sv-clouded-lever1c` of `clouded-r1f-batch2-rerun1-1208` (chain cloud
   after the unhold, before the `recloud-in` net: PASS = `read-sliced` with slices >= 1 or an `n/a` (info); `read-whole` for that lot
   fails the step. Harness op only; no switch, no player-visible change.
 
-## 157. Park-all careers: occupation gate, owner record, active-career pin, re-cloud gate (2026-12-09, `feature/careers-park-all-1209`, built, not run)
+## 158. Park-all careers: occupation gate, owner record, active-career pin, re-cloud gate (2026-12-09, `feature/careers-park-all-1209`, built, not run)
 
 Static analysis 12-09 (Rodney: no smallest fixes, every path): careers keep working while their workplace lot is clouded, except
 five gaps of the old hold (a job / school taken OUT of the CareerManager while its rabbit hole is out, rebound in `RhTick`):
@@ -6732,7 +6732,7 @@ every parked NPC's building now). A slot EA filled while a career was held is lo
 **Switches and defaults.** No new switch; no default changes (all rabbit-hole switches stay off in the C# defaults and in
 build-fixes' tuning XML). Behaviour change under the existing switches: with `kCloudedRabbitHoleHold` on, the reader guards and
 gate hooks install even with `kCloudedRabbitHoleHousehold` off, and NPC careers park instead of being held; household lots stay
-must-load without the household switch, as before. The active-career pin runs with `kCloudedRabbitHoleHold` (a pin only loads
+must-load without the household switch, as before. The active-career pin runs whenever clouding is on (every config, no switch gate: household and instantiated Sims always find their active-career lot loaded; a pin only loads
 more). No mod data in saves: the parked career is EA's object with EA's owner id; the record maps are script statics.
 
 **Harness ops** (`CloudedBornCheck`): `rhgate` (parked per scope, held, gate counters, `ok`, `park`), `rhgate-<switch|transfer|quit|fire|retire|ageup|marry|t4>[:hh|npc]`
@@ -6742,14 +6742,17 @@ whether it is out), `rhactive` (pinned active-career lots, out count).
 **Tests.** `tools/selftest/rhhousehold`: `RhGateTest.cs` runs the gate over state x scope x entry x live / worker / re-entry /
 window / target (3456 combos), Gate returns 6/6 and Need branches 5/5 covered, Finish 2/2; core mutants 15/15 killed; game-code
 pins (every entry gated before EA, creation after, hooks installed, park needs every hook, yield, unhold never overwrites,
-scope tests, every-scope mask, mask add / remove, owner record, RhRecloudGate and its one caller, active-career pin) and 27/27
+scope tests, every-scope mask, mask add / remove, owner record, RhRecloudGate and its one caller, active-career pin, and that pin has no switch gate) and 29/29
 game-code mutants killed (delete a gate call, invert a scope test, rebind after the EA body, drop the mask add / remove, skip the
-owner record, remove the refusal or its call, ...). Existing rhhousehold 29/29, rhlive 11/11, rhquery 20/20, farsim PASS.
+owner record, remove the refusal or its call, put the active-career pin behind the hold or household switch, ...). Existing rhhousehold 29/29, rhlive 11/11, rhquery 20/20, farsim PASS.
 
 **Repro / queue** `careers-park-all-sv` in `tools/harness/queues/careers-park-all-rerun-1209.json` (ONE rerun queue, correctness,
 Sunset Valley, NOT RUN): game 1 control careers, game 2 born; careers equal; `rhgate` (NPCs parked, ok, park); switch npc / hh,
 quit, fire, retire, transfer (SV has one building per career: no target allowed), age-up school, NPC married into the household,
 T4 instantiation of a waiting worker; Firefighter and PrivateEye active lots in (`rhactive out 0`); Military and ProSports joins;
 rabbit-hole re-cloud refused; one sim-day; `rhgate missed 0`. Forbids: `rabbit-hole rebind .* dropped=[1-9]`, `rhgate threw|missed`.
-Open: a world with two buildings of one career (Bridgeport) for the transfer case, and a re-cloud wiring that lifts the
+Second job `bp-careers-park-all` (repro `careers-park-all-bp`, Bridgeport, careers with more than one building): careers equal,
+`rhgate`, transfer must read `acquired True` (`rhgate-transfer` picks a waiting Sim whose career has another loaded building,
+`RhGateTarget`), switch, age-up, T4, rabbit-hole re-cloud refused, 10 min ultra, `missed 0`, no Sim lost a job.
+Open: a re-cloud wiring that lifts the
 rabbit-hole object pin (then `RhRecloudRowBits` must mark the row, else the parked jobs read "no out row may host it").

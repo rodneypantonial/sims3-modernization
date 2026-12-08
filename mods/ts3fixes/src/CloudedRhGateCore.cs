@@ -2,7 +2,7 @@ using System;
 
 namespace Ts3Fixes
 {
-    // docs/370 sec. 157 occupation gate (park-all careers): pure rules, offline self-test tools/selftest/rhhousehold (RhGateTest.cs).
+    // docs/370 sec. 158 occupation gate (park-all careers): pure rules, offline self-test tools/selftest/rhhousehold (RhGateTest.cs).
     // Game code: CloudedRhGate.cs. Before EA changes a Sim's occupation (join, school, leave, level, household move, creation), a
     // Sim whose job / school waits for its rabbit hole (parked: in the manager, unbound with its owner id; held: the old fallback,
     // out of the manager) gets it back: held -> parked, the lot pages in, the career binds when its building is ready, else it is

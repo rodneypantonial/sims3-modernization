@@ -45,7 +45,7 @@ namespace Ts3Fixes
         static readonly FieldInfo sRhSpecial = typeof(Occupation).GetField("mIsSpecialWorkTime", kInstAll);
         static readonly FieldInfo sRhSpecialEnd = typeof(Occupation).GetField("mHourSpecialWorkTimeEnds", kInstAll);
 
-        // the lot of career c's building (docs/370 sec. 157 owner record): the per-career record written at park (mark record of the
+        // the lot of career c's building (docs/370 sec. 158 owner record): the per-career record written at park (mark record of the
         // owner id, or the lot it detached from), else the mark's rabbit-hole record of the owner id, else the one out row whose
         // career bits may host it; 0 = none or more than one (fail closed)
         static ulong RhHhLotOf(Career c)
@@ -75,7 +75,7 @@ namespace Ts3Fixes
         sealed class RhHhMask { public Career C; public ObjectGuid G; }
         static List<RhHhMask> RhHhMaskAll(CareerManager cm)
         {
-            if (!RhParkOn() || CbCount() <= 0) return null;   // docs/370 sec. 157: every scope parks (was household scope only)
+            if (!RhParkOn() || CbCount() <= 0) return null;   // docs/370 sec. 158: every scope parks (was household scope only)
             List<RhHhMask> r = null;
             List<Occupation> os = new List<Occupation>();
             os.Add(sRhJob.GetValue(cm) as Occupation); os.Add(sRhSchool.GetValue(cm) as Occupation);
@@ -330,7 +330,7 @@ namespace Ts3Fixes
 
         static void ApplyCloudedRabbitHoleHousehold()
         {
-            // docs/370 sec. 157: the reader guards and the occupation gate also install with the hold switch alone (every scope parks);
+            // docs/370 sec. 158: the reader guards and the occupation gate also install with the hold switch alone (every scope parks);
             // both default off: no hooks at all
             if (!Instantiator.kCloudedRabbitHoleHousehold && !Instantiator.kCloudedRabbitHoleHold) return;
             RhGateInstall();
@@ -449,7 +449,7 @@ namespace Ts3Fixes
             public bool AssignHook(bool debugCreateCareer)
             {
                 SimDescription d = (SimDescription)(object)this;
-                List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);   // docs/370 sec. 157: bound (or lent) before EA's body
+                List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);   // docs/370 sec. 158: bound (or lent) before EA's body
                 try
                 {
                     School s = d.CareerManager == null ? null : d.CareerManager.School;
@@ -651,7 +651,7 @@ namespace Ts3Fixes
         {
             if (!RhParkOn() || c == null || d == null || RhHhNoPark(c)) return false;
             if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return false;   // household lots stay in without the household rule
-            // docs/370 sec. 157: RhHhDetach writes the owner record (lot of the building it leaves), so multi-building careers park too
+            // docs/370 sec. 158: RhHhDetach writes the owner record (lot of the building it leaves), so multi-building careers park too
             return CloudedRhHouseholdCore.MustLoad(RhHhFacts(d, c)) == null;
         }
 
@@ -664,7 +664,7 @@ namespace Ts3Fixes
             return null;
         }
 
-        // RhRecloudDetach, every scope (docs/370 sec. 157): the job stays in the manager, unbound with its owner id, and leaves the location's
+        // RhRecloudDetach, every scope (docs/370 sec. 158): the job stays in the manager, unbound with its owner id, and leaves the location's
         // Workers, so CareerLocation.Dispose neither nulls it nor makes the Sim quit; the rebind (RhHhBind) undoes exactly this
         static void RhHhDetach(SimDescription d, CareerLocation loc)
         {
@@ -1037,7 +1037,7 @@ namespace Ts3Fixes
             }
             public void LeaveOrig(Career.LeaveJobReason reason) { }
         }
-        // AssignJob / AssignSchool: the Sim's own parked / held careers go through the occupation gate first (docs/370 sec. 157: the
+        // AssignJob / AssignSchool: the Sim's own parked / held careers go through the occupation gate first (docs/370 sec. 158: the
         // old job reaches QuitCareers bound), then the boss / coworker careers the Sim is listed in are lent without a page-in, so
         // a parked peer's building compares with the new CareerLoc as in vanilla (an out building never equals a loaded one)
         public class RhHhManagerHook

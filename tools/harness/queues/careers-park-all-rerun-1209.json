@@ -1,5 +1,5 @@
 {
- "note": "careers-park-all-1209: ONE rerun queue for docs/370 sec. 157 (G1-G5). Correctness; household-untouched via careers equal + desim household-touched forbid; scriptErrorsMax 0. Needs build ts3fixes.package.careers-park-all-1209 staged at game-copy/.",
+ "note": "careers-park-all-1209: ONE rerun queue (SV + Bridgeport transfer) for docs/370 sec. 158 (G1-G5). Correctness; household-untouched via careers equal + desim household-touched forbid; scriptErrorsMax 0. Needs build ts3fixes.package.careers-park-all-1209 staged at game-copy/.",
  "stopQueueOnFail": true,
  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
  "regexCases": {
@@ -563,12 +563,64 @@
    "noMatch": [
     "ts3fixes: cloudedborn: rhgate parked hh 0"
    ]
+  },
+  "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots [1-9]": {
+   "match": [
+    "ts3fixes: cloudedborn: mark world Bridgeport lots 30 keep-lots 0 proxy-lots 9 vacant-later True"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: mark world Bridgeport lots 30 keep-lots 0 proxy-lots 0 vacant-later True"
+   ]
+  },
+  "^ts3fixes: cloudedborn: proxy lot=0x[0-9A-F]{16} objects=\\d+ record=0x[0-9A-F]{8} pins=": {
+   "match": [
+    "ts3fixes: cloudedborn: proxy lot=0x6C110033F0DC7D60 objects=40 record=0x01A0D080 pins=role giver"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: proxy due lot=0x6C110033F0DC7D60 why=role window hour=9.00"
+   ]
+  },
+  "cloudedborn: rabbit-hole rebind jobs=[1-9][0-9]* bound=[1-9][0-9]* dropped=0$": {
+   "match": [
+    "ts3fixes: cloudedborn: rabbit-hole rebind jobs=12 bound=12 dropped=0"
+   ],
+   "noMatch": [
+    "cloudedborn: rabbit-hole rebind jobs=12 bound=11 dropped=1",
+    "cloudedborn: rabbit-hole rebind jobs=12 bound=12 dropped=0 ceiling"
+   ]
+  },
+  "^ts3fixes: cloudedborn: proxy due lot=0x[0-9A-F]{16} why=rabbit hole ": {
+   "match": [
+    "ts3fixes: cloudedborn: proxy due lot=0xF59000329F015050 why=rabbit hole hour=8.00"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: proxy due lot=0xF59000329F015050 why=role window hour=8.00"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/someone/x",
+    "path C:/Users/someone/Documents"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents"
+   ]
+  },
+  "cloudedborn: mark replays world-builder data (unknown|none in world)": {
+   "match": [
+    "ts3fixes: cloudedborn: mark replays world-builder data unknown",
+    "ts3fixes: cloudedborn: mark replays world-builder data none in world"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: mark replays world-builder data yes, spawner quiet"
+   ]
   }
  },
  "jobs": [
   {
    "id": "sv-careers-park-all",
-   "note": "docs/370 sec. 157 park-all careers + occupation gate (correctness, BP 10 min not needed: SV world run); RUN AFTER the clouded-cost-1208 chain",
+   "note": "docs/370 sec. 158 park-all careers + occupation gate (correctness, BP 10 min not needed: SV world run); RUN AFTER the clouded-cost-1208 chain",
    "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
    "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
    "fixesPackage": "game-copy/ts3fixes.package.careers-park-all-1209",
@@ -656,6 +708,96 @@
     "rabbit-hole rebind .* dropped=[1-9]": 0,
     "rhlive: page-in threw": 0,
     "cloudedborn: careers equal \\d+ differs [1-9]": 0,
+    "cloudedborn: rhgate (threw|missed)": 0,
+    "cloudedborn: rhgate peers threw": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ]
+  },
+  {
+   "id": "bp-careers-park-all",
+   "note": "docs/370 sec. 158 transfer case on Bridgeport (careers with more than one building) + BP 10 min ultra; correctness; RUN AFTER the clouded-cost-1208 chain",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+   "fixesPackage": "game-copy/ts3fixes.package.careers-park-all-1209",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 60,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0
+   },
+   "run": {
+    "repro": "careers-park-all-bp"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "clouded: born mark-written lots=[1-9]": 1,
+    "clouded: born list .* lots=[1-9]": 1,
+    "clouded: born manifest-written lots=[1-9]": 1,
+    "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
+    "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
+    "cloudedborn: counters marks \\d+ .* sitpending \\d+": 1,
+    "^ts3fixes: cloudedborn: marked lot=0x[0-9A-F]{16} objects=\\d+ random=\\d+ classes ": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 .* census=equal": 1,
+    "^ts3fixes: cloudedborn: kept lot=0x[0-9A-F]{16} spawns=[1-9]": 1,
+    "cloudedborn: hold left [1-9]": 1,
+    "^ts3fixes: cloudedborn: spawn lot=0x[0-9A-F]{16} class ": 1,
+    "^ts3fixes: cloudedborn: mark blockers world \\S+ ": 1,
+    "cloudedborn: mark replays world-builder data yes, spawner (quiet|pin kept)$": 1,
+    "cloudedborn: counters marks [1-9]": 1,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} arch=[1-9][0-9]* layer=[0-9]+ dropped=[1-9][0-9]* busy=0": 1,
+    "^ts3fixes: clouded summary: world=\\S+ lots=[1-9][0-9]* equal=\\d+ differs=\\d+ pending=\\d+ kept=\\d+ hidden=\\d+ twins=\\d+ unpaired=\\d+ classes=": 1,
+    "^ts3fixes: cloudedhooks: type=[^ ]+ hook=(H[1-9]t?|-) rule=(WF|REC|RP|ENSURE|PIN|ENG|WHOLE)( pin=.+)?$": 1,
+    "^ts3fixes: (cloudedborn: mark blockers world \\S+ \\(every failing rule, lots\\) |\\+ ).*\\| sole blocker: ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+    "^ts3fixes: cloudedborn: mark world \\S+ lots (1[0-9]|[2-9][0-9]|[1-9][0-9]{2,}) ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+    "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
+    "cloudedborn: careers stored [1-9]": 1,
+    "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots [1-9]": 1,
+    "^ts3fixes: cloudedborn: proxy lot=0x[0-9A-F]{16} objects=\\d+ record=0x[0-9A-F]{8} pins=": 1,
+    "cloudedborn: rabbit-hole rebind jobs=[1-9][0-9]* bound=[1-9][0-9]* dropped=0$": 1,
+    "^ts3fixes: cloudedborn: proxy due lot=0x[0-9A-F]{16} why=rabbit hole ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+    "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held \\d+": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: born manifest-fail": 0,
+    "clouded: born mark-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "cloudedborn: roundtrip .* differs [1-9]": 0,
+    "clouded: born mark-refused": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+    "^ts3fixes: cloudedborn: foreign lot=": 0,
+    "clouded: born manifest-read .* world file changed": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+    "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": 0,
+    "clouded-catchup: lot=0x[0-9A-F]{16} (threw|FAIL) ": 0,
+    "cloudedborn: mark replays world-builder data (unknown|none in world)": 0,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+    "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+    "clouded-desim: household-touched": 1,
+    "cloudedborn: careers .*differs [1-9]": 0,
+    "cloudedborn: careers REFUSED": 0,
+    "cloudedborn: rabbit-hole rebind .*dropped=[1-9]": 0,
+    "cloudedborn: rabbit-hole rebind .* ceiling": 0,
     "cloudedborn: rhgate (threw|missed)": 0,
     "cloudedborn: rhgate peers threw": 0
    },

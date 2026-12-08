@@ -34,9 +34,9 @@ must(/ApplyCloudedRabbitHoleHousehold\(\);/.test(fixes), 'ApplyCloudedRabbitHole
 must(/catch \(Exception\) \{ f\.Known = false; \}/.test(hh), 'fact throw = in (fail closed)');
 must(/return RhScope\(kv\.Key\) == CloudedRhLiveCore\.kUnseen \? 'rabbit hole commute' : RhHhMust\(kv\.Key, o\)|RhHhMust\(kv\.Key, o\)/.test(live), 'household rows use the household rule');
 must(/masked = RhHhMaskAll\(cm\);/.test(proxy) && /finally \{ if \(masked != null\) RhHhUnmask\(cm, masked\); \}/.test(proxy), 'FixHook masks household owner ids and always restores them');
-// docs/370 sec. 157: every scope parks (the old household-only filter is gone); park needs the hold switch, every reader guard
+// docs/370 sec. 158: every scope parks (the old household-only filter is gone); park needs the hold switch, every reader guard
 // and every gate hook (RhParkOn), else the old hold (fail closed)
-must(/sRhOwner\.SetValue\(c, ObjectGuid\.InvalidObjectGuid\)/.test(hh) && /if \(c == null \|\| c\.OwnerDescription == null\) continue;/.test(hh) && !/RhScope\(c\.OwnerDescription\) == CloudedRhLiveCore\.kUnseen\) continue;/.test(hh), 'every scope parks (sec. 157)');
+must(/sRhOwner\.SetValue\(c, ObjectGuid\.InvalidObjectGuid\)/.test(hh) && /if \(c == null \|\| c\.OwnerDescription == null\) continue;/.test(hh) && !/RhScope\(c\.OwnerDescription\) == CloudedRhLiveCore\.kUnseen\) continue;/.test(hh), 'every scope parks (sec. 158)');
 must(/if \(!RhParkOn\(\) \|\| CbCount\(\) <= 0\) return null;/.test(hh), 'park off / readers not ok = no park (fail closed)');
 must(/RhHhLotOf\(c\) == 0\) \{ CbDiag\([^;]*\); continue; \}/.test(hh), 'a career with no unique out row is not masked (fail closed, logged)');
 must(/RhHhNoPark\(c\) \|\| RhHhPsMaskThrows\(c\)\) continue;/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports && !RhHhPsOn(); }'), 'ProSports parks only with kCloudedRhHhProSports (docs/370 §130)');
@@ -138,7 +138,7 @@ for (const [name, from, to] of mutants) {
 console.log(`rhhousehold: shape ${fails ? 'FAIL' : 'ok'}, mutations killed ${killed}/${mutants.length}`);
 if (fails || killed !== mutants.length) process.exit(1);
 
-// ---- docs/370 sec. 157 occupation gate (park-all careers): core matrix + branch coverage, core mutants, game-code shape + mutants ----
+// ---- docs/370 sec. 158 occupation gate (park-all careers): core matrix + branch coverage, core mutants, game-code shape + mutants ----
 const gTest = join(import.meta.dirname, 'RhGateTest.cs');
 const gDeps = [join(SRC, 'CloudedRhLiveCore.cs'), join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs')];
 const gBuild = (core: string, exe: string, stdio: 'inherit' | 'ignore') =>
@@ -224,6 +224,8 @@ function gatePins(x: Src): string[] {
   // G4 active careers pinned
   pin(/AcScanBegin\(\);/.test(x.born) && /if \(r == CloudedCore\.kCloudable\) r = AcMust\(id\);/.test(x.born), 'active-career lots pinned in the scan');
   pin(/if \(o == null \|\| !o\.IsActive\) continue;\s*ulong id = o\.ActiveCareerLotID;/.test(x.gate), 'active-career lot read from EA (household + instantiated)');
+  // follow-up 1: household active-career lots stay in under every switch config (no switch gate before the scan)
+  pin(/static void AcScanBegin\(\)\s*\{\s*sAcLots\.Clear\(\);\s*try\s*\{/.test(x.gate), 'active-career pin runs whenever clouding is on (no switch gate)');
   return bad;
 }
 const gNow = gatePins(srcNow);
@@ -254,6 +256,8 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'gate runs off the sim thread', 'OnWorker(), sRhGating, need)', 'false, sRhGating, need)'],
   ['gate', 'gate re-enters', 'OnWorker(), sRhGating, need)', 'OnWorker(), false, need)'],
   ['gate', 'park without the gate hooks', 'sRhHhReadersOk && RhGateOk(); }', 'sRhHhReadersOk; }'],
+  ['gate', 'active-career pin behind the hold switch', 'sAcLots.Clear();', 'sAcLots.Clear();\n            if (!Instantiator.kCloudedRabbitHoleHold) return;'],
+  ['gate', 'active-career pin behind the household switch', 'sAcLots.Clear();', 'sAcLots.Clear();\n            if (!RhHhOn()) return;'],
   ['born', 'active-career pin dropped', 'if (r == CloudedCore.kCloudable) r = AcMust(id);', ''],
   ['live', 'parked NPC storms at creation', ' || sRhHhParked.ContainsKey(kv.Key)) { string hw', ') { string hw'],
 ];

@@ -87,7 +87,7 @@ namespace Ts3Fixes
                     foreach (Occupation o in new Occupation[] { kv.Value.Job, kv.Value.School })
                     {
                         if (o == null || !CloudedRhLiveCore.MayHost(flags, (ulong)o.Guid)) continue;
-                        // docs/370 sec. 74; sec. 157: a parked NPC (any scope) follows the same facts rule (commute window, at work, on demand)
+                        // docs/370 sec. 74; sec. 158: a parked NPC (any scope) follows the same facts rule (commute window, at work, on demand)
                         if (RhScope(kv.Key) != CloudedRhLiveCore.kUnseen || sRhHhParked.ContainsKey(kv.Key)) { string hw = RhHhMust(kv.Key, o); if (hw != null) return hw; continue; }
                         if (RhOccDue(kv.Key, o)) return "rabbit hole commute";
                     }
@@ -283,7 +283,7 @@ namespace Ts3Fixes
             catch (Exception) { return CloudedRhLiveCore.RecloudRefusal(0, 0, false); }
         }
 
-        // docs/370 sec. 157 (G5): the one entry before any rabbit-hole lot's objects are destroyed by a re-cloud: the refusal, then
+        // docs/370 sec. 158 (G5): the one entry before any rabbit-hole lot's objects are destroyed by a re-cloud: the refusal, then
         // the detach. null = the page-out may go on (its jobs are parked); a lot without rabbit holes passes untouched. Called from
         // RcOut after its last refusal (the object check pins rabbit holes today, so this is the second line of defence).
         public static string RhRecloudGate(Lot lot)
