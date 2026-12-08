@@ -37,7 +37,13 @@ must(/masked = RhHhMaskAll\(cm\);/.test(proxy) && /finally \{ if \(masked != nul
 must(/sRhOwner\.SetValue\(c, ObjectGuid\.InvalidObjectGuid\)/.test(hh) && /RhScope\(c\.OwnerDescription\) == CloudedRhLiveCore\.kUnseen\) continue;/.test(hh), 'only household-scope careers are masked (unseen NPCs never park)');
 must(/if \(!RhHhOn\(\) \|\| !sRhHhReadersOk \|\| CbCount\(\) <= 0\) return null;/.test(hh), 'readers not ok = no park (fail closed)');
 must(/RhHhLotOf\(c\) == 0\) \{ CbDiag\([^;]*\); continue; \}/.test(hh), 'a career with no unique out row is not masked (fail closed, logged)');
-must(/RhHhNoPark\(c\)\) continue;/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports && !RhHhPsOn(); }'), 'ProSports parks only with kCloudedRhHhProSports (docs/370 §130)');
+must(/RhHhNoPark\(c\) \|\| RhHhPsMaskThrows\(c\)\) continue;/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports && !RhHhPsOn(); }'), 'ProSports parks only with kCloudedRhHhProSports (docs/370 §130)');
+// sv-clouded-proxy 1208: Career.OnStartup -> ScheduleCarpool runs inside EA's CareerManager.OnLoadFixup while the owner id is
+// masked; the carpool guard must serve masked careers too, else the NRE aborts SimDescription.Fixup and PostLoadFixUp disposes the Sim
+must(/sRhHhMasking\[c\] = true;/.test(hh) && /sRhOwner\.SetValue\(m\.C, m\.G\); sRhHhMasking\.Remove\(m\.C\);/.test(hh), 'masked careers are tracked for the fixup and dropped at unmask');
+must(/if \(RhHhParkedOcc\(c\) \|\| sRhHhMasking\.ContainsKey\(c\)\)[^\n]*\n\s*\{\s*ulong id = RhHhLotOf\(c\);/.test(hh), 'carpool end lot comes from the row for a masked career (no NRE in the load fixup)');
+must(/static void RhHhReset\(\) \{ sRhHhMasking\.Clear\(\);/.test(hh), 'mask set cleared on reset');
+must(/c is ProSports && c\.OwnerDescription != null \? c\.OwnerDescription\.CreatedSim : null;\s*return s != null && s\.IsSelectable;/.test(hh), 'selectable ProSports is not masked (game-day carpool reads CareerLoc.Owner directly)');
 must(/static bool RhHhPsOn\(\) \{ return RhHhOn\(\) && Instantiator\.kCloudedRhHhProSports; \}/.test(hh) && /kCloudedRhHhProSports = false;/.test(inst) && /<kCloudedRhHhProSports value="False" \/>/.test(bf), 'ProSports switch defaults off, needs the household switch');
 must(/if \(c is ProSports && RhHhPsWindow\(\)\) f\.InWindow\+\+;/.test(hh), 'ProSports game-day window keeps the stadium in');
 must(/RhHhPsOn\(\) && RhHhParkedOcc\(c\) \? RhHhPsLend\(c, "game-day carpool"\)/.test(hh) && /RhHhPsLend\(c, "game end"\)/.test(hh) && /RhHhPsLend\(c, "start game"\)/.test(hh), 'ProSports readers lent only when parked');
