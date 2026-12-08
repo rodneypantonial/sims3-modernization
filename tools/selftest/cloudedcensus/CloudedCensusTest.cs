@@ -1199,6 +1199,7 @@ static class CloudedCensusTest
                 Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, new List<ulong> { tX }, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 0, "treededupe: merge chain with no live end stays a diff");
                 Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL2 }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 0, "treededupe: a chain hop on another lot does not count");
                 Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tR }, new List<ulong>()).Count == 0, "treededupe: a looping chain stays a diff");
+                Check(CloudedCore.TreeMergeLeftOut(tL, new List<ulong> { tK, tK2, tX }, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 1, "treededupe: a removed id not in the save is not left out (only the saved chain member)");
                 Check(CloudedCore.TreeLeftOutLine(tL, tR, tK) == "cloudedborn: left-out lot=0xF59000345CBEA780 via=treededupe id=0x2859003729D21E80 twin=0x2859003729D21E70", "treededupe left-out line shape");
             }
             // numeric position text: tenths, negative, locale free

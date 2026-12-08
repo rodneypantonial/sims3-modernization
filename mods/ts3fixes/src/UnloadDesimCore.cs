@@ -103,6 +103,20 @@ namespace Ts3Fixes
             return kRsYes;
         }
 
+        // armed: the stub on, a save load (a new game has no de-sims) in the home world (a travel load back home counts; a
+        // vacation / university / future world never)
+        public static bool ArmOn(bool stubOn, bool newGame, bool awayWorld) { return stubOn && !newGame && !awayWorld; }
+
+        // after one make (tries = 1 at the pass, 2 at the retry): made = done; failed = retry once on the next frame, then give up
+        public const int kRtDone = 0, kRtRetry = 1, kRtGiveUp = 2;
+        public const int kRsMaxTries = 2;
+        public static int AfterTry(bool made, int tries)
+        {
+            if (made) return kRtDone;
+            return tries < kRsMaxTries ? kRtRetry : kRtGiveUp;
+        }
+        public static string TryTail(int next) { return next == kRtRetry ? " failed (retry next frame)" : next == kRtGiveUp ? " failed (after retry)" : ""; }
+
         // reason code for FarSurface.TakeForUnload (1 born, 2 recloud, 3 street, 4 tile)
         public static int ReasonCode(string reason)
         {
