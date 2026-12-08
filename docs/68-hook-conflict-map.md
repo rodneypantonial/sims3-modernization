@@ -635,6 +635,10 @@ Destroy record (docs/384 §4.1 r2k, `[Clouded] DestroyRecord`, default 0, needs 
 enqueue `0x00D745A0` (interface slot +0x10C, `0x0108B79C`; prologue `sub esp,8; push ebx; push ebp; push esi`, 6 bytes checked),
 reached only through that slot; the hook calls the game first and records the id afterwards. No other module of ours names it;
 no Apex row and a byte scan of the S3SS and Apex asi copies finds neither address.
+Lot journal (docs/389 N2, docs/51 §720, `[Clouded] LotJournal`, default 0, needs Born=1): no code bytes; one head node (priority
+`0x7FFFFFFF`, returns 1) on object event 4 through `ObjectEvents_Register 0x936BC0` (lists `0x11DC2A8`, registered only when
+missing, from ts3fixes' CbStep when a page-in window starts), next to routesnap's and AutShadow's nodes on the same list (row
+`[RouteSnap]` object events); it only appends the created id to a ring, so the walk order of the other nodes does not matter.
 Imposter veto (docs/382 §8, `[Clouded] ImposterVeto`, default 0, needs Born=1): detours `LotRenderer_SetRequest 0x00AE6080`
 (prologue `53 8A 5C 24 0C`, 5 bytes; checked by `DetourCore`): drops bit 1 of a raise for a clouded lot not yet paged in.
 No S3SS, S3PP, Apex (`docs/data/apex-sites.csv`) or other ts3native module names `0x00AE6080` [verified, grep 2026-12-06];

@@ -411,6 +411,33 @@ static void TestClouded() {
         assert(!g_clDrWorld && g_clDrOurs == 0 && g_clDrOursN == 0);
         g_clDrOn = false, g_clDrOrig = NULL, g_clLive = live0;
     }
+    {  // docs/389 N2 lot journal: off answers -1 / 0, the node writes only in an open clouded world, arm registers once and
+       // finds itself in the list, overwritten records read as gone (the reader's full-query fallback)
+        assert(ClJnOpImpl(0, 0) == -1 && ClIcLotJournalId(0) == 0);
+        const bool live0 = g_clLive, world0 = g_clDrWorld;
+        g_clJnOn = true, g_clLive = true, g_clDrWorld = false;
+        const LONG h0 = g_clJnHead;
+        DWORD obj[4] = {0, 0, 0x11, 0x22};
+        assert(ClJnCreate(obj, NULL) == 1 && ClJnOpImpl(0, 0) == (int)h0);  // no clouded world open: no record
+        g_clDrWorld = true;
+        assert(ClJnCreate(NULL, NULL) == 1 && ClJnOpImpl(0, 0) == (int)h0);
+        assert(ClJnCreate(obj, NULL) == 1 && ClJnOpImpl(0, 0) == (int)h0 + 1 && ClIcLotJournalId(h0) == 0x2200000011ull);
+        assert(ClIcLotJournalId(h0 + 1) == 0 && ClIcLotJournalId(-1) == 0);  // not written yet
+        // arm: a fake list (node {priority, fn, next}) and register call
+        static DWORD heads[42], node[3];
+        struct Reg { static char __cdecl Fn(DWORD id, void* fn, LONG pri) { node[0] = (DWORD)pri, node[1] = (DWORD)(uintptr_t)fn, node[2] = heads[id]; heads[id] = (DWORD)(uintptr_t)node; return 1; } };
+        struct No { static char __cdecl Fn(DWORD, void*, LONG) { return 0; } };
+        const LONG a0 = g_clJnArms, f0 = g_clJnArmFails;
+        assert(ClJnArm(heads, No::Fn) == 0 && g_clJnArmFails == f0 + 1);
+        assert(ClJnArm(heads, Reg::Fn) == 1 && g_clJnArms == a0 + 1 && heads[CL_JN_EV] == (DWORD)(uintptr_t)node);
+        assert(ClJnArm(heads, Reg::Fn) == 1 && g_clJnArms == a0 + 1);  // listed: no second node
+        for (int i = 0; i < CL_JN_CAP; i++) ClJnCreate(obj, NULL);
+        assert(ClIcLotJournalId(h0) == 0 && ClIcLotJournalId(h0 + CL_JN_CAP) == 0x2200000011ull && ClJnOpImpl(2, 0) == CL_JN_CAP);
+        ClJnQuit();
+        g_clJnOn = false;
+        assert(ClJnOpImpl(0, 0) == -1 && ClIcLotJournalId(h0 + CL_JN_CAP) == 0);
+        g_clLive = live0, g_clDrWorld = world0;
+    }
     printf("clouded: PASS\n");
 #endif
 }

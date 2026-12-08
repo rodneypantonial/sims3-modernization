@@ -64,6 +64,10 @@ namespace Ts3Fixes
         // 0 game, -1 gone), 2 drop window open (1) / close (0), 3 capacity; DestroyRecId(seq) = the record's object id (0 gone)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DestroyRec(int op, int arg);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong DestroyRecId(int seq);
+        // docs/389 N2 (ic version >= 9): the create ring ([Clouded] LotJournal); op 0 next seq (-1 off), 1 arm the object-created
+        // node (1 listed, 0 refused), 2 capacity; LotJournalId(seq) = the created object's id (0 not written or overwritten)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotJournal(int op, int arg);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong LotJournalId(int seq);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -111,6 +115,8 @@ namespace Ts3Fixes
         public static int ImposterGate(int op, uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 6 ? CloudedNative.ImposterGate(op, lo, hi) : -1; }   // docs/382 §8: -1 = off or older ts3native
         public static int DestroyRec(int op, int arg) { return Fixes.CbLive() && CloudedNative.Version() >= 7 ? CloudedNative.DestroyRec(op, arg) : -1; }   // docs/384 §4.1 r2k: -1 = off or older ts3native
         public static ulong DestroyRecId(int seq) { return Fixes.CbLive() && CloudedNative.Version() >= 7 ? CloudedNative.DestroyRecId(seq) : 0; }
+        public static int LotJournal(int op, int arg) { return Fixes.CbLive() && CloudedNative.Version() >= 9 ? CloudedNative.LotJournal(op, arg) : -1; }   // docs/389 N2: -1 = off or older ts3native
+        public static ulong LotJournalId(int seq) { return Fixes.CbLive() && CloudedNative.Version() >= 9 ? CloudedNative.LotJournalId(seq) : 0; }
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
@@ -358,6 +364,7 @@ namespace Ts3Fixes
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit();
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
+            CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
             if (!CbLive()) return;
@@ -1037,6 +1044,7 @@ namespace Ts3Fixes
         // adds the world-builder data objects now in the world to into, except the ones other already holds
         static void CbWbdNote(Dictionary<ObjectGuid, bool> into, Dictionary<ObjectGuid, bool> other)
         {
+            if (into == sCbWbdForeign) { sCbJn.Seq = -1; CloudedIc.LotJournal(1, 0); }   // docs/389 N2: a new window: arm the create node, the first note queries
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !other.ContainsKey(o.ObjectId)) into[o.ObjectId] = true;
         }
@@ -1065,6 +1073,7 @@ namespace Ts3Fixes
         // every data object first seen between a page-in and its replay, destroyed (caller: no check waits for its replay)
         static int CbWbdSweep()
         {
+            CbWbdJCost(true);   // docs/389 N2: the window's cost line (none when nothing was noted)
             if (sCbWbdOurs.Count == 0) return 0;
             int swept = 0, kept = 0;
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
@@ -1138,7 +1147,7 @@ namespace Ts3Fixes
             // left is one vanilla never has: destroy them all.
             // Only data objects first seen between a page-in and its replay are swept (that page-in's layer load made them); one already
             // in the world before (a library lot's, which vanilla keeps) or first seen in edit town is never touched (fail closed: left).
-            if (sCbChecks.Exists(c => !c.Replayed)) { if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign); }
+            if (sCbChecks.Exists(c => !c.Replayed)) { if (!GameStates.IsEditTownState) CbWbdNoteJ(); }   // docs/389 N2: CbWbdNote(ours, foreign), from the create journal when on
             else CbWbdSweep();
             CbCheck pk = null; long pt = 0;   // docs/384 §7: per-check time of this pass
             long spiT0 = CbNowUs();
