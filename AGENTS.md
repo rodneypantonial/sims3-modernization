@@ -60,3 +60,4 @@ For AI coding agents (Claude Code, Codex, Copilot and others) working on this re
 - Gitmojis: ✨ feature, 🐛 fix, ⚡️ performance, ♻️ refactor, ✅ tests, 📝 docs, 🔧 config, 🔥 remove, 🥅 error handling, 🔊 logs, 👷 CI.
 - PR title = commit summary. The PR body has the measurement table (docs/TESTING.md §8): build hash, settings, machine, baseline vs change.
 - Before committing: `git status` shows no EA files, saves, `probe-out/` or `game-copy/` content, and no personal paths in the diff.
+- New TS3W.exe addresses in `native/ts3native/*.cpp|h` go through `TS3A(0x...)` (a row in both ts3addr tables, 0 if unresolved); a raw hex address fails `node tools/ts3a-raw-addr-check.ts` (part of selftest-all; non-address constants take `// ts3a-raw-ok <reason>`; the baseline file only shrinks).

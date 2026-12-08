@@ -36,3 +36,4 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 
 ## Report (under 250 words)
 Merged commits, conflicts resolved, builds + hashes, chain contents + ETA, anything skipped and why.
+- New TS3W.exe addresses in `native/ts3native/*.cpp|h` go through `TS3A(0x...)` (a row in both ts3addr tables, 0 if unresolved); a raw hex address fails `node tools/ts3a-raw-addr-check.ts` (part of selftest-all; non-address constants take `// ts3a-raw-ok <reason>`; the baseline file only shrinks).
