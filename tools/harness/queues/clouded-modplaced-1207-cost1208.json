@@ -643,12 +643,12 @@
         "ts3fixes: recloud drop-born lot=0x7D6F001A00D62480 seen=56 owner-less-fx=56 dropped=56"
       ]
     },
-    "^ts3native 0[.]36[.]314-c1207r1 ": {
+    "^ts3native 0[.]36[.]318-cc1208 ": {
       "match": [
-        "ts3native 0.36.314-c1207r1 2026-12-07 06:41:31"
+        "ts3native 0.36.318-cc1208 2026-12-08 05:34:11"
       ],
       "noMatch": [
-        "ts3native 0.36.313-c1207m2 2026-12-07",
+        "ts3native 0.36.314-c1207r1 2026-12-07 06:41:31",
         "ts3native 0.36.312-pc1207 2026-12-07"
       ]
     },
@@ -823,7 +823,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
-        "^ts3native 0[.]36[.]314-c1207r1 ": 1,
+        "^ts3native 0[.]36[.]318-cc1208 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
         "^ts3fixes: cloudedmodplaced: handlers n=[1-9]\\d* \\[NRaas": 1,
         "^ts3fixes: cloudedmodplaced: queued lot=0x[0-9A-F]{16} objects=[1-9]\\d* handlers=[1-9]\\d* mode=pending": 1,

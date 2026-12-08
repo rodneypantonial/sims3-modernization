@@ -31,8 +31,9 @@ namespace Ts3Fixes
         // one line per decision: clouded-arrive: <state> why= sim= lot= scope= action= ms=
         public static string Line(int state, string why, string sim, ulong lot, bool household, int action, double ms)
         {
-            return "clouded-arrive: " + StateName(state) + " why=" + why + " sim=" + sim + " lot=0x" + lot.ToString("X16")
-                + " scope=" + (household ? "household" : "npc") + " action=" + ActionName(action) + " ms=" + ms.ToString("0.0");
+            // one format string: the queue dry-run reads it whole (a + chain with runtime words cannot be checked)
+            return string.Format("clouded-arrive: {0} why={1} sim={2} lot=0x{3:X16} scope={4} action={5} ms={6:0.0}",
+                StateName(state), why, sim, lot, household ? "household" : "npc", ActionName(action), ms);
         }
 
         // deferred work keeps trying for this many ticks (a flushed drop settles first, docs/370 §114), then the live scan owns the lot

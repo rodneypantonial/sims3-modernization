@@ -39,13 +39,13 @@ const shape: [string, boolean][] = [
   ['maptag: reset forces the next sweep', /sMtSwAdds = -1; \}/.test(maptag)],
   ['fill: skipped only when the sliced queue would drop the answer, before the scan',
     /if \(SpiOn\(\) && \(sSpiQueue\.Count != 0 \|\| sSpiFlight != 0\)\) \{ CxSkip\("fill"\); return; \}\n\s*ulong best = 0;/.test(born)
-    && /if \(SpiOn\(\)\) \{ if \(sSpiQueue\.Count == 0 && sSpiFlight == 0\) SpiWantLot\(best/.test(born)],
+    && /if \(SpiOn\(\) && !CslDeferred\(best\)\) \{ if \(sSpiQueue\.Count == 0 && sSpiFlight == 0\) SpiWantLot\(best/.test(born)],
   ['fill: backoff test equals CbBackedOff', /static bool CbBackedOff\(ulong id\) \{ long t; return sCbBackoff\.TryGetValue\(id, out t\) && CbNowUs\(\) < t; \}/.test(born)
     && /long bo; if \(\(sCbBackoff\.TryGetValue\(id, out bo\) && fillNow < bo\) \|\| RcIsOut\(id\) \|\| RcSlicing\(id\)\) continue;/.test(born)],
   ['checks: no per-frame data-object note; noted before a replay and before an unreplayed check leaves',
-    !/if \(sCbChecks\.Exists\(c => !c\.Replayed\)\) \{ if \(!GameStates\.IsEditTownState\) CbWbdNote/.test(born)
-    && /if \(lot != null && !k\.Replayed && wbdNote\) \{ wbdNote = false; wbdNotes\+\+; CbWbdNote\(sCbWbdOurs, sCbWbdForeign\); \}\n\s*if \(lot != null && !k\.Replayed\) \{ k\.Replayed = true;/.test(born)
-    && /if \(!k\.Replayed && wbdNote\) \{[^\n]*CbWbdNote\(sCbWbdOurs, sCbWbdForeign\); \}[^\n]*\n\s*sCbChecks\.RemoveAt\(i\);/.test(born)
+    !/if \(sCbChecks\.Exists\(c => !c\.Replayed\)\) \{ if \(!GameStates\.IsEditTownState\) CbWbdNote/.test(born)   // N2 renamed the call to CbWbdNoteJ; CbWbdNote prefixes both
+    && /if \(lot != null && !k\.Replayed && wbdNote\) \{ wbdNote = false; wbdNotes\+\+; CbWbdNoteJ\(\); \}[^\n]*\n\s*if \(lot != null && !k\.Replayed\) \{ k\.Replayed = true;/.test(born)
+    && /if \(!k\.Replayed && wbdNote\) \{[^\n]*CbWbdNoteJ\(\); \}[^\n]*\n\s*sCbChecks\.RemoveAt\(i\);/.test(born)
     && /else if \(GameStates\.IsEditTownState\) wbdNote = false;/.test(born)],
   ['services: verdict per type = ServiceCounts with explicit true, answer false; both reads kept in order',
     /ServiceCounts\(chain\.ToArray\(\), true, false\)/.test(census) && /bool expl = CldExplicitRequest\(s, lot\), answer = s\.IsServiceRequested\(lot\);/.test(census)

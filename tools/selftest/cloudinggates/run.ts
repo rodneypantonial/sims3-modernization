@@ -74,8 +74,8 @@ const SHAPES: Shape[] = [
   ['sliced: HouseholdToo never lifts a refusal (no HouseholdExempt)', 'CloudedSliced.cs', (s) => !s.includes('HouseholdExempt('),
     ['bool p = IsPlayerSim(a);', 'bool p = HouseholdExempt(a);']],
   ['venues: H1 runs the gate, then the sliced hook, then the page-in', 'CloudedVenues.cs',
-    (s) => /if \(!TgTripStart\(ii, VnLotOf\(ii\.Target\)\)\) return false; if \(!SpiRunHook\(ii, VnLotOf\(ii\.Target\)\)\) return false; VnDest\(/.test(s),
-    ['if (!SpiRunHook(ii, VnLotOf(ii.Target))) return false; ', '']],
+    (s) => /if \(!TgTripStart\(ii, vl\)\) return false; if \(!SpiRunHook\(ii, vl\)\) return false; VnDestOf\(vl, "run "/.test(s),   // S1a: the lot is read once into vl
+    ['if (!SpiRunHook(ii, vl)) return false; ', '']],
 ];
 const src: Record<string, string> = {};
 let shapeKilled = 0;

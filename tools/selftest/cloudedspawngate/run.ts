@@ -107,7 +107,11 @@ if (existsSync(q)) {
   const vn = src('CloudedVenues.cs');
   const rh = between(vn, 'public bool RunHook()', 'public bool RunOrig()') + between(vn, 'public bool InsertHook(', 'public bool InsertOrig(');
   if (/"(run|queue) " \+/.test(rh) || (rh.match(/VnLotOf\(/g) ?? []).length !== 2) fail('S1a: H1/H2 must read VnLotOf once each and build no reason string');
-  if (!between(vn, 'static void VnDestOf(', 'static int sVnCostN').includes('CbBackedOff(lot.LotId)) return;') || between(vn, 'static void VnDestOf(', 'static int sVnCostN').indexOf('"venue " + pre') < 0 ) fail('S1a: VnDestOf checks before the string');
+  // MP-2: VnDest / VnDestOf share VnDestPass; its checks run first, and pre + class name is built only on the rare hhdest line
+  const dOf = between(vn, 'static void VnDestOf(Lot lot, string pre, object inst, Sim actor)', 'static int sVnCostN'), pass = between(vn, 'static bool VnDestPass(', 'static void VnDestOf(');
+  const pc = pass.indexOf('pre + inst.GetType()'), iSafe = pass.indexOf('if (!IsPlayerSim(actor)) return false;');
+  if (!/actor\)\s*\{\s*if \(!VnDestPass\(lot, actor, null, pre, inst\)\) return;\s*CbFirst\(lot, "venue " \+ pre \+ inst\.GetType\(\)\.Name\);/.test(dOf)
+    || !pass.includes('CbBackedOff(lot.LotId)) return false;') || !pass.includes('if (SpiOwnsDest(lot)) return false;') || iSafe < 0 || pc < iSafe || (pass.match(/pre \+/g) ?? []).length !== 1) fail('S1a: VnDestOf checks before the string');
   if (/SgChain\(/.test(between(gate, 'static bool SgOneShot(', 'static bool SgOneShotClearable(')) || !gate.includes('static bool SgExcluded(GameObject g) { return SgVerdict(g).Excluded; }')) fail('S1a: class verdict must come from the per-Type cache');
 }
 if (bad) process.exit(1);

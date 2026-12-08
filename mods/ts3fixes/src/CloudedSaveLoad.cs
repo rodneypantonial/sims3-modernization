@@ -49,7 +49,14 @@ namespace Ts3Fixes
         {
             // the save pre-step rides cloudedborn's CbSaveHook (one patch per EA save method); both are needed to arm
             sCslHooked = sCbSaveHooked && Patch(typeof(ScriptCore.LoadSaveManager), "EndLoadObjects", Type.EmptyTypes, typeof(CslHooks), "EndLoadHook", "EndLoadOrig");
+            // armed in ApplyCloudedSaveLoadTuned: here the switches still hold their C# defaults (apply-tuning-gate)
+        }
+
+        // after the tuning loader (Fixes.ApplyTuned, app startup): the first save load of a session is armed with the tuned switches
+        internal static void ApplyCloudedSaveLoadTuned()
+        {
             CslArm();
+            if (Instantiator.kCloudedSaveLoad) TunedLog("kCloudedSaveLoad", sCslHooked && CslNative(), "save-load deferral armed (EndLoadObjects + save hooks, native IC >= 5)");
         }
 
         // native defers a save load's lots only while armed: all three hooks in and both switches on (re-armed at every world

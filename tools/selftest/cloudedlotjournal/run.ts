@@ -34,7 +34,9 @@ const shape: [string, boolean][] = [
     && /CloudedNative::LotJournalId", \(const void\*\)ClIcLotJournalId/.test(nat) && /CL_STUB\(LotJournal, -1\), CL_STUB\(LotJournalId, 0\)/.test(stubs)],
   ['managed wrappers gated by CbLive + version 9', /public static int LotJournal\(int op, int arg\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 9 \? CloudedNative\.LotJournal\(op, arg\) : -1; \}/.test(born)],
   ['ring off = today\'s query', /if \(head < 0\) \{ CbWbdNote\(sCbWbdOurs, sCbWbdForeign\); return; \}/.test(glue)],
-  ['CbRunChecks calls the journal note, edit town still skipped', /if \(sCbChecks\.Exists\(c => !c\.Replayed\)\) \{ if \(!GameStates\.IsEditTownState\) CbWbdNoteJ\(\); \}/.test(born)],
+  // S2 made the note lazy (before a replay / before an unreplayed check leaves): both sites call the journal note
+  ['CbRunChecks calls the journal note, edit town still skipped', /bool wbdNote = sCbChecks\.Exists\(c => !c\.Replayed\);\s*if \(!wbdNote\) CbWbdSweep\(\);\s*else if \(GameStates\.IsEditTownState\) wbdNote = false;/.test(born)
+    && (born.match(/ && wbdNote\) \{ wbdNote = false; wbdNotes\+\+; CbWbdNoteJ\(\); \}/g) || []).length === 2 && !/[^J]CbWbdNote\(sCbWbdOurs, sCbWbdForeign\)/.test(born.slice(born.indexOf('static void CbRunChecks'), born.indexOf('CxSkip("checks-wbd-note")')))],
   ['a new window (foreign note) arms the node and restarts with a query', /if \(into == sCbWbdForeign\) \{ sCbJn\.Seq = -1; CloudedIc\.LotJournal\(1, 0\); \}/.test(born)],
   ['world quit resets the journal state', /CbWbdJReset\(\);\s+\/\/ docs\/389 N2/.test(born)],
   ['foreign objects never reach ours', /if \(sCbWbdForeign\.ContainsKey\(o\.ObjectId\)\) continue;\r?\n\s*if \(!sCbWbdOurs\.ContainsKey/.test(glue)],

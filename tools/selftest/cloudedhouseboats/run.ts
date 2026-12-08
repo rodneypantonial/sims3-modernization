@@ -32,7 +32,7 @@ const need: [string, string, string][] = [
   [cen, 'if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;', 'hull / gangway pin skip'],
   // docs/370 §78.2 unit re-cloud glue
   [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits")', 'unit re-cloud switch gate (needs cloudedrecloud)'],
-  [unit, 'bool hullHh = hh == null || (owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household'],
+  [unit, 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household (HullHousehold unit-tested in householdexempt)'],
   [unit, 'CloudedHouseboatsCore.Candidate(HbHouseholdSails(),', 'unit re-cloud: household sails first'],
   [unit, 'CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit))', 'unit word on the houseboat page row'],
   [unit, 'CloudedIc.PagedExt(Lo(portId), Hi(portId), CloudedHouseboatsCore.UnitBits(unit))', 'unit word on the port page row'],

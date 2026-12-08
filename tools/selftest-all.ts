@@ -277,9 +277,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
   'tools/selftest/householdexempt/sweep.ts': 'library imported by householdexempt/run.ts (its inventory part runs it)',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
-  'tools/selftest/cloudedcache/native-mutate.ts': 'manual mutation runner: builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
-  'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
   'tools/autonomy-virtual-closure.ts': ONE_OFF,
   'tools/autshadow-cha-lists.ts': ONE_OFF,
@@ -349,7 +347,6 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/harness/cleanup.ts': 300, // ~16 s alone: temp git repos and worktrees, 61 s under load, past 180 s (TIMEOUT) beside a game job and 2 more selftest-all runs (2026-12-07)
   // ~12-22 s alone (propagate 22, repro-gif 14, p5-lock-model 12, pr-preflight 12), past 60 s (TIMEOUT)
   // in the 3 light workers beside a game job and 2 more selftest-all runs (2026-12-07): heavy lane, one at a time
-  'tools/harness/propagate.ts': 180,
   'tools/harness/repro-gif.ts': 180,
   'tools/model/p5-lock-model.ts': 180,
   'tools/pr-preflight.ts': 180,
