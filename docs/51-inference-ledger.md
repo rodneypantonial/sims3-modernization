@@ -8863,3 +8863,11 @@ mode, 0 mismatches in all three modes (216000 checks); fixed cases for both inpu
 - [verified, log, docs/384 §14 M0] Central Park 694 objects: `load-us=761109` = begin 320 ms + create 434 ms.
 - [inferred] A 300-object floor lot: begin ~140 ms (linear in objects from M0), create slices 4-5 ms each, drain unmeasured; the floor's worst frame ~140 ms instead of ~255 ms whole. Confirm: `sliced-pagein: done ... max-slice-us=` and `activated ... max-tick-ms= path=floor` on the Aurora Skies job of `world-census-store-slice-1208-ea`.
 - [inferred] A floor lot of 726 objects finishes in ~155 slices (~9 s at 60 ms ticks) inside the 20 s floor gap, so the floor still reaches 3 lots a minute with slicing (model: selftest cloudedcensus). Confirm: `floor-sliced=` and `started=` on the cost lines of the same job.
+
+## 728. Read-sliced floor page-in: what the begin reads and the worst frame after slicing it (2026-12-08, docs/370 §155, built, not run)
+
+- [verified, decompiled ScriptCore + docs/384 §1] The begin's managed half is `BeginLoadObjects` -> `PersistReader.Load` -> `ReadObjects` (two passes over every record, last to first, one `LoadObject` per record in its own try / catch), then `sTaskStates` from the reader; `BeginLoadObjects` disposes its `FastStreamReader` right after `Load`.
+- [verified, reflection] EA 1.69 ScriptCore / SimIFace have the same members, `ObjectLoadMode` values and IL lengths of the seven methods used as Steam 1.67.
+- [inferred] Almost all of the 320 ms M0 begin is `ReadObjects` (stream bytes <= ~160 KB). Confirm: `activated ... max-tick-ms= path=floor` on the smoke against §726's ~140 ms.
+- [inferred] Deferring `ReadObjects` to later frames gives the same objects (same calls, order, bytes, exception handling). Confirm: census `equal` and roundtrip `differs 0` on the read-sliced smoke.
+- [inferred] Worst floor frame after §155: the begin head (copy + class / object tables, assumed 10% of the begin, ~11 ms for 300 objects) or a ~4 ms read slice plus one record's reference graph. Confirm: same lines.

@@ -6557,3 +6557,51 @@ docs/384 sliced page-in.
   ts3fixes tunings = slack-nomt key by key, 0 diffs). Queue `world-census-store-slice-1208-ea` (copy of the slack queue, ids
   `-slice-1208-ea`, every job `[Clouded] SlicedPageIn=1` with its OK line read back and `sliced-pagein: fault lot=` forbidden; the
   Aurora Skies census requires `floor-sliced=[1-9]` on a fill / preload cost line or a `floor-whole` line). Dry-run only, not started.
+
+## 155. Read-sliced floor page-in: the script stream read leaves the begin frame (2026-12-08, `bugfix/ea-floor-readslice-1208`, built, NOT RUN)
+
+Steam session 12-08 (owner of clouding cost): after §154 the begin of a floor / fill page-in still ran whole in one frame (M0 Central
+Park: 320 of 761 ms; ~140 ms for 300 objects [inferred]). Now its record read runs in slices.
+- **What the read is [verified, docs/384 §1, Atlas 023 §1 steps 3-4, decompiled ScriptCore].** Script context slot `+8` `0x950240` ->
+  `0x94FF00`: native opens the lot's script stream resource, reads the whole stream into a buffer (median 18 KB, at most ~160 KB,
+  Atlas docs/013) and wraps it in a memory stream, then invokes managed `LoadSaveManager.BeginLoadObjects`: `new PersistReader`,
+  `Load` (header, resource key table, class table, object offset table, then `ReadObjects`: every record, pass Precreate then Create,
+  each from the last record down, one `LoadObject` per record in its own try / catch; references pull their targets in by recursion),
+  then `sTaskStates` from the reader. The bytes are a small share; almost all of the 320 ms is `ReadObjects` running gameplay
+  constructors, formatters and reflection in the script VM [inferred share, the split is not measured].
+- **Worker thread: no.** Only the byte read is plain I/O, and it is small. The record read builds script objects: sim thread only (one
+  script VM context, the `LoadSaveManager` statics, the script heap; Atlas 023 §2 / §9.8.1: the stream handle cache is unlocked,
+  constructors are gameplay code). It must also stay off the page-in fiber (docs/384 §14: no managed code on the fiber).
+- **Design: deferred `ReadObjects`, resumed record by record on the main stack.** ts3fixes swaps three EA ScriptCore methods
+  (only with `cloudedborn` on, at `ApplyTuned`; `tuned: cloudedborn on: readslice ... patched|MISSING`):
+  - `PersistReader.ReadObjects`: pass-through, except for the reader of the armed lot. `SpiSlice` arms the lot in flight around its
+    native slice when it has no Sim reason (`SpiWant.Preload`: fill, ring and floor lots; household, selected and unknown-scope
+    reasons never arm). The hook copies the stream (`ToArray`, checked against the base reader's `Length`; `BeginLoadObjects` disposes
+    the original after `Load`), puts the copy in the reader's `mReader` and returns, so `Load` and `BeginLoadObjects` finish at once.
+  - Each later frame, while records are left, `SpiSlice` runs **one read slice instead of the native slice**: EA's own
+    `LoadObject(i, mode)` per record in EA's order (`CloudedSlicedCore.ReadCursor`), at least one record, then more while under the
+    slice budget (the floor's `FloorSliceMs`, >= 4 ms). At the end `sTaskStates` is set from the reader as `BeginLoadObjects` would.
+    Then the native creates and the drain slice as in §154.
+  - Nets: `LoadSaveManager.BindLoadedObject` and `EndLoadObjects` finish a pending read whole first, so every drain (also a native
+    flush: save, `ClThunk`, quit, a sync reader) sees a complete reader; a fault end and `SpiReset` finish / drop it.
+- **Why the objects equal the one-call read [inferred, review].** Same reader, same stream bytes, same `LoadObject` calls in the same
+  order with the same per-record exception swallow; offsets are absolute (`mObjectOffsetTables`), so the copy reads the same values.
+  Differences: time passes between records (the `LoadSaveManager` statics were already open across frames since P2), and the first
+  slice may run some native creates before the records (the create only queues script entries, docs/384 §1 step 5b; the records are
+  first read at the bind). `ObjectGroupLoaded` (BornScript sentinel) still fires inside the record read.
+- **EA 1.69 [verified, reflection on `game-copy` assemblies].** Same members (`mReader`, `mObjectCount`, `ObjectLoadMode` Precreate 0 /
+  Create 2, `mObjectGroupReader`, `sTaskStates`, `FastStreamReader.mBaseReader`, `Length`) and same IL lengths of `ReadObjects`,
+  `Load`, `LoadObject`, `BeginLoadObjects`, `BindLoadedObject`, `EndLoadObjects`, `GetObjectByType` as Steam 1.67. No native change, no
+  new native address (the asi is slice-nomt's).
+- **Worst frame now [inferred, docs/51 §728].** The begin frame keeps the stream copy and the class / object tables (assumed 10% of the
+  begin: ~11 ms for 300 objects, ~26 ms for 726; class-table reflection is not measured), read slices ~4 ms plus one record's
+  reference graph. Confirm on the smoke: `activated ... max-tick-ms= path=floor` and `read-sliced ... max-slice-us=`.
+- **Logs.** `sliced-pagein: read-sliced lot= records= slices= max-slice-us= end=sliced|bind|end|native-end`; cost lines add
+  `floor-read-sliced=N` (lots of that step whose read was sliced).
+- **Household / save.** Only non-household clouded lots with no Sim reason; nothing refused, moved or delayed; no mod data in the save.
+- **Selftest** (cloudedcensus): cursor order (EA's two passes), slice rule, the line, and the frame model at 20 / 30 / 40 / 60 ms ticks
+  for 300 / 726 objects: >= 3 lots a minute, at most one slice (read or native) a frame, read slices within budget + one 2 ms graph,
+  worst frame below the whole begin (40 checks).
+- **Build / queue.** Set `clouded-b3r1f1208-ea169-readslice-nomt` (asi / ini / agent bytes of slice-nomt, ts3fixes tunings = slice-nomt
+  key by key, 0 diffs). Smoke `world-census-store-readslice-smoke-1208-ea` (Aurora Skies census only, from the slice smoke): requires
+  the hooks patched, a `read-sliced ... end=sliced` line and `floor-read-sliced>=1`. Dry-run only, not started.

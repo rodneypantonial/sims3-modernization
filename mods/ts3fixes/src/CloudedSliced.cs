@@ -91,6 +91,7 @@ namespace Ts3Fixes
             sSpiQueue.Clear(); sSpiLoading.Clear(); sSpiLoadedAt.Clear(); sSpiDone.Clear(); sSpiWaiters.Clear();
             sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
             sSpiFloorLastUs = 0; sSpiFloorWholeLogUs = 0; sSpiFloorWholeN = 0;
+            RsReset();   // docs/370 §155
         }
 
         // ---- docs/384 §13.2 paused page-in (Rodney 12-07: load during a pause, show at unpause) ----
@@ -223,14 +224,25 @@ namespace Ts3Fixes
         {
             ulong id = sSpiFlight;
             long t0 = CbNowUs();
-            int rc;
+            int rc = 1;
+            SpiFrozen f = sSpiFlightRec;
+            if (RsPending())   // docs/370 §155: a deferred stream read takes this frame's slice; the native part waits for it
+            {
+                RsStep(budgetUs, "sliced");
+                double rms = (CbNowUs() - t0) / 1000.0;
+                f.Ticks++; f.NativeMs += rms; if (rms > f.MaxTickMs) f.MaxTickMs = rms;
+                return false;
+            }
+            bool armed = sSpiFlightWant.Preload && sRsHooked;   // §155: no Sim reason (fill / ring / floor): the begin may defer its read
+            if (armed) sRsArm = id;
             sCdOwn++;
             try { rc = CloudedIc.PageInSlice(Lo(id), Hi(id), budgetUs); }
-            finally { sCdOwn--; }
+            finally { sCdOwn--; sRsArm = 0; }
+            if (armed && sRsLot == id && RsPending()) { SpiWant w = sSpiFlightWant; Cx(w.Floor ?? (w.Prio == CloudedSlicedCore.kPrioRing ? "preload" : "fill")).FloorReadSliced++; }
             double ms = (CbNowUs() - t0) / 1000.0;
-            SpiFrozen f = sSpiFlightRec;
             f.Ticks++; f.NativeMs += ms; if (ms > f.MaxTickMs) f.MaxTickMs = ms;
             if (rc > 0) return false;
+            RsFinish("native-end");   // the drain finished it already; a fault (-99) left it: EA's one-call order read it all before the creates
             SpiFinishFlight(rc, why);
             return true;
         }

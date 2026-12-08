@@ -925,6 +925,56 @@ static class CloudedCensusTest
                 Check(maxPerFrame <= 1 && maxSlice <= Math.Max(CloudedCore.kSlackFloorSliceMs, 10) + 1e-9, "floor-sliced: " + objs + " objects at " + tk + " ms ticks: at most one slice a frame (max " + maxPerFrame + ", " + maxSlice.ToString("F1") + " ms)");
                 if (tk >= CloudedCore.kSlackHeavyMs) Check(floors >= CloudedCore.kSlackFloorLotsPerMin && maxSlice == CloudedCore.kSlackFloorSliceMs, "floor-sliced: heavy " + tk + " ms ticks slice at kSlackFloorSliceMs only");
             }
+        // docs/370 §155 read slicing, the SpiSlice frame shape: the begin defers ReadObjects (the begin keeps only the stream copy and
+        // the class / object tables, kHead of it [inferred]); while records are left a frame runs ONE read slice (ReadSliceMore over
+        // EA's record order) and no native slice; then the creates slice as before. Begin = 320/761 of the work (M0), records = 3 per
+        // object [inferred], every 40th record a 2 ms graph (one record may pull its references in). Floor still >= 3 lots/min.
+        foreach (int objs in new int[] { 300, 726 })
+            foreach (double tk in new double[] { 20, 30, 40, 60 })
+            {
+                const double kHead = 0.1, kBegin = 320.0 / 761;
+                double work = CloudedCore.EstimateMs(objs), begin = work * kBegin, rest = work - begin, b = 0, nativeLeft = 0, maxFrame = 0, maxRead = 0;
+                int nrec = objs * 3; double per = begin * (1 - kHead) / nrec;
+                long last = 0, now = 1000000; bool fl; int done = 0, maxPerFrame = 0, readSlices = 0; bool inFlight = false;
+                CloudedSlicedCore.ReadCursor cur = null; int prevIdx = -1, prevPass = 0; bool orderOk = true;
+                for (double t = 0; t < 60000; t += tk)
+                {
+                    now += (long)(tk * 1000);
+                    int slices = 0; double frame = 0;
+                    double normal = Math.Max(0, Math.Min(10, 33 - tk)), sl = CloudedCore.FloorSliceMs(normal);
+                    if (inFlight && !CloudedSlicedCore.ReadDone(cur))
+                    {
+                        int n = 0, i, pass; double el = 0;
+                        while (CloudedSlicedCore.ReadSliceMore(n, (long)(el * 1000), (long)(sl * 1000)) && CloudedSlicedCore.ReadNext(cur, out i, out pass))
+                        {
+                            if (pass == prevPass ? i != prevIdx - 1 : !(pass == 1 && prevIdx == 0 && i == nrec - 1)) orderOk = false;
+                            prevIdx = i; prevPass = pass; n++; el += i % 40 == 0 ? 2 : per;
+                        }
+                        slices++; readSlices++; frame = el; maxRead = Math.Max(maxRead, el);
+                    }
+                    else if (inFlight)
+                    {
+                        double s = Math.Min(nativeLeft, sl); nativeLeft -= s; slices++; frame = s;
+                        if (nativeLeft <= 0) { inFlight = false; done++; }
+                    }
+                    else if (CloudedCore.SlackGo(ref b, ref last, tk, work, now, true, out fl))
+                    {
+                        if (fl) { inFlight = true; cur = new CloudedSlicedCore.ReadCursor(nrec); prevIdx = nrec; prevPass = 0; nativeLeft = rest; frame = begin * kHead; slices++; }
+                        else { b -= work; done++; }
+                    }
+                    maxPerFrame = Math.Max(maxPerFrame, slices); maxFrame = Math.Max(maxFrame, frame);
+                }
+                Check(done >= CloudedCore.kSlackFloorLotsPerMin, "read-sliced: " + objs + " objects at " + tk + " ms ticks: " + done + " lots in a minute");
+                Check(maxPerFrame <= 1, "read-sliced: " + objs + " objects at " + tk + " ms ticks: at most one slice (read or native) a frame");
+                Check(readSlices > 1 && maxRead <= CloudedCore.FloorSliceMs(Math.Max(0, Math.Min(10, 33 - tk))) + 2 + 1e-9, "read-sliced: " + objs + " objects at " + tk + " ms ticks: read in " + readSlices + " slices, max " + maxRead.ToString("F1") + " ms (budget + one record's graph)");
+                Console.WriteLine("read-sliced model: " + objs + " objects at " + tk + " ms ticks: " + done + " lots/min, read slices " + readSlices + ", worst frame " + maxFrame.ToString("F1") + " ms (whole begin " + begin.ToString("F0") + " ms)");
+                Check(orderOk, "read-sliced: EA's record order (pass 0 then 1, each from the last record down)");
+                Check(maxFrame < begin, "read-sliced: " + objs + " objects at " + tk + " ms ticks: worst frame " + maxFrame.ToString("F1") + " ms < the whole begin " + begin.ToString("F0") + " ms");
+            }
+        { CloudedSlicedCore.ReadCursor c = new CloudedSlicedCore.ReadCursor(0); int i, p; Check(CloudedSlicedCore.ReadDone(c) && !CloudedSlicedCore.ReadNext(c, out i, out p), "read cursor: 0 records is done"); }
+        { CloudedSlicedCore.ReadCursor c = new CloudedSlicedCore.ReadCursor(3); int i, p; string s = ""; while (CloudedSlicedCore.ReadNext(c, out i, out p)) s += p + ":" + i + " "; Check(s == "0:2 0:1 0:0 1:2 1:1 1:0 ", "read cursor: EA's order (" + s + ")"); }
+        Check(CloudedSlicedCore.ReadSliceMore(0, 99999, 1) && !CloudedSlicedCore.ReadSliceMore(1, 4000, 4000) && CloudedSlicedCore.ReadSliceMore(1, 3999, 4000), "read slice: at least one record, then while under budget");
+        Check(CloudedSlicedCore.ReadDoneLine(0xAE66005049690C10UL, 900, 12, 4310, "sliced") == "sliced-pagein: read-sliced lot=0xAE66005049690C10 records=900 slices=12 max-slice-us=4310 end=sliced", "read-sliced line");
 
         // mark facts: household, camera and active facts decided live; lot facts kept
         g = Clear(); g.HouseholdKnown = 0; g.CameraNear = 1; g.ActiveLot = 1;

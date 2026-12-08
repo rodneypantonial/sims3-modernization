@@ -8,7 +8,7 @@ namespace Ts3Fixes
     // Only reached from code that already runs with clouding live (CbStep and what it calls); Log is a no-op otherwise.
     public static partial class Fixes
     {
-        sealed class CxRec { public long Calls, Skips, N, Cmp, Icalls, Us, Starts, Floors, FloorSliced, FloorWhole; public int Lines; }   // FloorSliced / FloorWhole: docs/370 §154
+        sealed class CxRec { public long Calls, Skips, N, Cmp, Icalls, Us, Starts, Floors, FloorSliced, FloorWhole, FloorReadSliced; public int Lines; }   // FloorSliced / FloorWhole: docs/370 §154; FloorReadSliced: §155 (stream read sliced)
         static readonly Dictionary<string, CxRec> sCx = new Dictionary<string, CxRec>();
         static long sCxNext;
         const int kCxMaxLines = 200;
@@ -28,11 +28,11 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, CxRec> kv in sCx)
             {
                 CxRec r = kv.Value;
-                if (r.Calls + r.Skips + r.Starts + r.FloorSliced + r.FloorWhole == 0) continue;
+                if (r.Calls + r.Skips + r.Starts + r.FloorSliced + r.FloorWhole + r.FloorReadSliced == 0) continue;
                 string slack = kv.Key == "fill" || kv.Key == "preload" ? " started=" + r.Starts + " floor-started=" + r.Floors + " floor-lots-per-min=" + CloudedCore.kSlackFloorLotsPerMin
-                    + " floor-sliced=" + r.FloorSliced + " floor-whole=" + r.FloorWhole : "";
+                    + " floor-sliced=" + r.FloorSliced + " floor-whole=" + r.FloorWhole + " floor-read-sliced=" + r.FloorReadSliced : "";
                 if (r.Lines < kCxMaxLines) { r.Lines++; CloudedIc.Log(CxLine(kv.Key, 0, r.N, r.Cmp, r.Icalls, r.Us) + " calls=" + r.Calls + " skipped=" + r.Skips + slack); }
-                r.Calls = r.Skips = r.N = r.Cmp = r.Icalls = r.Us = r.Starts = r.Floors = r.FloorSliced = r.FloorWhole = 0;
+                r.Calls = r.Skips = r.N = r.Cmp = r.Icalls = r.Us = r.Starts = r.Floors = r.FloorSliced = r.FloorWhole = r.FloorReadSliced = 0;
             }
         }
 

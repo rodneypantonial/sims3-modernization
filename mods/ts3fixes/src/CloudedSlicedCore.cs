@@ -131,5 +131,25 @@ namespace Ts3Fixes
         public static string PausedLoadLine(ulong id, double ms) { return "clouded-sliced: paused-load lot=" + Hex(id) + " ms=" + ms.ToString("F0"); }
         public static string RevealLine(int n) { return "clouded-sliced: reveal-at-unpause n=" + n; }
         public static string FallbackLine(int version) { return "sliced-pagein: p2 missing (native ic version " + version + " < 5), single-call page-in"; }
+
+        // docs/370 §155 read slicing: EA's PersistReader.ReadObjects order, resumable. Pass 0 = Precreate, pass 1 = Create, each from
+        // the last record down to 0 (decompiled ScriptCore PersistReader.ReadObjects; EA 1.69 has the same members, enum values and IL lengths) [verified, reflection]. Pass 2 = done.
+        public sealed class ReadCursor { public int Count, Pass, Next; public ReadCursor(int count) { Count = count; Pass = count > 0 ? 0 : 2; Next = count - 1; } }
+        public static bool ReadDone(ReadCursor c) { return c == null || c.Pass >= 2; }
+        public static bool ReadNext(ReadCursor c, out int index, out int pass)
+        {
+            index = -1; pass = -1;
+            if (ReadDone(c)) return false;
+            index = c.Next; pass = c.Pass;
+            if (--c.Next < 0) { c.Pass++; c.Next = c.Count - 1; }
+            return true;
+        }
+        // one read slice: at least one record, then more while the slice is under its budget (a record pulls its references in by
+        // EA's recursion, so a slice can pass the budget by one record's graph)
+        public static bool ReadSliceMore(int doneInSlice, long elapsedUs, long budgetUs) { return doneInSlice == 0 || elapsedUs < budgetUs; }
+        public static string ReadDoneLine(ulong id, int records, int slices, long maxSliceUs, string how)
+        {
+            return "sliced-pagein: read-sliced lot=" + Hex(id) + " records=" + records + " slices=" + slices + " max-slice-us=" + maxSliceUs + " end=" + how;
+        }
     }
 }
