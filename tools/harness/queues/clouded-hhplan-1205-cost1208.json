@@ -396,7 +396,7 @@
       "note": "[clouded-cost-1208 copy of clouded-hhplan-1205-clouded-1207r1f] CORRECTNESS (~45 min) Sunset Valley: repro clouded-hhplan-sv. Household untouched except the approved far + unplanned forget under tight memory.",
       "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

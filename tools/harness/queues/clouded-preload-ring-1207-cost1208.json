@@ -794,7 +794,7 @@
       "note": "[clouded-cost-1208 copy of clouded-preload-ring-1207-clouded-1207r2k] docs/384 §4 P4 correctness: the preload ring pages a re-clouded community lot in while the selected Sim walks toward it, before the household reaches the 250 m must-load radius (done line hh-m >= 250 and the Sim still routing: in before the must-load could fire); player pause 60 s: not gated (gated=0), counters flat (docs/384 §13.2); census equal; scriptErrorsMax 0. Apex baseline. NOT RUN.",
       "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g-sliced",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-sliced",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

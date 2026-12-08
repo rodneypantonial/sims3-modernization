@@ -832,7 +832,7 @@
       "note": "[clouded-cost-1208 copy of clouded-spawngate-repro-rerun6-1207-clouded-1207r1f] Forced repro of the clouded spawn gate (docs/370 s111) on Sunset Valley: one community lot gets a spawner spawn (class A) and an AshPile (class B) by EA's own calls, is re-clouded (cleared >= 1, native-drop = sum), a spawner moved onto it for one attempt is blocked, then it pages in (catch-up TriggerSpawn, round trip equal); a spawn forced onto the household lot is never cleared or blocked. Pass = every check line ok, spawngate cleared [1-9] with native-drop = sum, blocked [1-9], catch-up ObjectSpawner.TriggerSpawn:[1-9], scriptErrorsMax 0. Correctness only.",
       "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

@@ -753,7 +753,7 @@
       "note": "[clouded-cost-1208 copy of clouded-modplaced-1207-clouded-1207r1f] [clouded-modplaced-1207] docs/376 §11.12 GC-11 correctness on Sunset Valley with the NRaas full set: every page-in hands its objects to the mod placed-in-lot subscribers (spread over ticks, household rule at once); NOT RUN",
       "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

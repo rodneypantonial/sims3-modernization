@@ -422,7 +422,7 @@
       "note": "[clouded-cost-1208 copy of clouded-arrive-1208] docs/391 MP-1 cloudedarrive + MP-2 household destination, principle smoke (not chained): clouded-1207r1f tuning with kCloudedVenues and kCloudedVenueRouteHook off. Household VisitLot to a clouded lot pages in at the queue insert (H2, lever off); a scripted NPC SetPosition and a GoHere-like forced household teleport onto re-clouded lots page in at H8 (Sim.InternalOnSetLotCurrent), one clouded-arrive line each; page-ins census=equal; no de-sim of the placed Sims.",
       "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g-arrive",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-arrive",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

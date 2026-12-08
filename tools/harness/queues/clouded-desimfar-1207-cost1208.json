@@ -722,7 +722,7 @@
       "note": "[clouded-cost-1208 copy of clouded-desimfar-1207-clouded-1207r1f] far hand-off on a re-cloud of a Bridgeport NPC home [est 15 min]",
       "asi": "game-copy/ts3native.asi.r1f-batch3-1208",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208g-desimfar",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208h-desimfar",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
