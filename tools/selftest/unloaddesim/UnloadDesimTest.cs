@@ -62,14 +62,22 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kDoneGone, UnloadDesimCore.WalkStep(100, false, false, false, false), "already gone");
 
         // docs/385 far hand-off: scope first, never both, exclusions, T4 age / career, seen -> stub
-        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, false, 0, true, true, false), "household / selected / unknown scope never taken");
-        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, true, 3, false, false, true), "scope wins over every other reason");
-        Eq(UnloadDesimCore.kRefBoth, UnloadDesimCore.TakeRule(true, true, 0, true, true, false), "stub owns it: never both");
-        Eq(UnloadDesimCore.kRefExcl, UnloadDesimCore.TakeRule(true, false, 8, true, true, false), "far exclusion (pregnant): stub");
-        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, false, true, false), "elder / teen: stub");
-        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, true, false, false), "Medical / LawEnforcement: stub");
-        Eq(UnloadDesimCore.kRefSeen, UnloadDesimCore.TakeRule(true, false, 0, true, true, true), "seen: stub walks it off");
-        Eq(UnloadDesimCore.kTakeOk, UnloadDesimCore.TakeRule(true, false, 0, true, true, false), "unseen eligible NPC: far takes it");
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, false, 0, true, true, false, false), "household / selected / unknown scope never taken");
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, true, 3, false, false, true, false), "scope wins over every other reason");
+        Eq(UnloadDesimCore.kRefBoth, UnloadDesimCore.TakeRule(true, true, 0, true, true, false, false), "stub owns it: never both");
+        Eq(UnloadDesimCore.kRefExcl, UnloadDesimCore.TakeRule(true, false, 8, true, true, false, false), "far exclusion (pregnant): stub");
+        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, false, true, false, false), "elder / teen: stub");
+        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, true, false, false, false), "Medical / LawEnforcement: stub");
+        Eq(UnloadDesimCore.kRefSeen, UnloadDesimCore.TakeRule(true, false, 0, true, true, true, false), "seen: stub walks it off");
+        Eq(UnloadDesimCore.kTakeOk, UnloadDesimCore.TakeRule(true, false, 0, true, true, false, false), "unseen eligible NPC: far takes it");
+        // 1208n loop: an unseen NPC inside R_far + gap is FS-16's at once again (MustWake KNear) -> the stub takes it
+        Eq(UnloadDesimCore.kRefSeen, UnloadDesimCore.TakeRule(true, false, 0, true, true, false, true), "unseen but near (inside R_far + gap): stub");
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, false, 0, true, true, false, true), "near never lifts scope");
+        Eq(UnloadDesimCore.kRefExcl, UnloadDesimCore.TakeRule(true, false, 8, true, true, false, true), "near after the exclusions");
+        Eq(true, UnloadDesimCore.HoldStays(50001, 45000, 5000), "hold stays past R_far + gap");
+        Eq(false, UnloadDesimCore.HoldStays(50000, 45000, 5000), "exactly R_far + gap: near");
+        Eq(false, UnloadDesimCore.HoldStays(45000, 45000, 5000), "at R_far (MustWake wakes): near");
+        Eq(false, UnloadDesimCore.HoldStays(47000, 45000, 5000), "inside the gap: near");
         Eq(UnloadDesimCore.kPendWait, UnloadDesimCore.PendStep(1, true), "fading: wait");
         Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(0.5, false), "gone: held far");
         Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(9, false), "gone late: still held far");

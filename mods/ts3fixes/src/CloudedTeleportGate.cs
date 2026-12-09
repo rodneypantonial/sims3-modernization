@@ -338,12 +338,12 @@ namespace Ts3Fixes
             return s != null && s.SimDescription != null && sFt4Desc.TryGetValue(s.SimDescription.SimDescriptionId, out d) && d != null && d.CreatedSim == null;
         }
 
-        // FxTakeForUnload's rule without its side effects (scope, far exclusions, age / career, seen)
+        // FxTakeForUnload's rule without its side effects (scope, far exclusions, age / career, seen, near)
         static int TgFarRule(Sim s)
         {
             SimDescription d = s.SimDescription;
             bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
-            return UnloadDesimCore.TakeRule(other, false, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null));
+            return UnloadDesimCore.TakeRule(other, false, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
         }
 
         static string TgExclName(Sim s)

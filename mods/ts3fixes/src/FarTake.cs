@@ -15,7 +15,8 @@ namespace Ts3Fixes
     // before the lot unloads, so UnloadDesim.ClearArea hands Sims to far-Sim first and the stub only takes what far refuses.
     //   Gate: unloaddesimfar + unloaddesim + cloudedborn + farsimt4 (FS-16: farsimt3, farhold, farsimshadow off) + [Far] Surface=1.
     //   Take: scope Other (FxDescScope, unknown = household) and the far exclusions (FsExcl), FS-16's age / career rule (YA /
-    //   adult human, not Medical / LawEnforcement), unseen. Then the stub's own EA steps (inventory to the family inventory and
+    //   adult human, not Medical / LawEnforcement), unseen and past R_far + gap of every viewer (UhHoldStays: FS-16 rebuilds a
+    //   nearer hold on the next frame, 1208n loop). Then the stub's own EA steps (inventory to the family inventory and
     //   bed owner released: UdKeepState; cancel, reset, FadeOut destroy) plus FS-16's vehicle rule (the reservation leaves the
     //   Sim before EA's dispose). Answer Pending. Once EA's fade alarm destroyed the Sim, it is an FS-16 T4 record WITHOUT a
     //   placeholder (nothing of ours stays on the unloading lot): position kept, rebuilt by FS-16 on approach, scope, age,
@@ -50,6 +51,13 @@ namespace Ts3Fixes
             for (int j = 0; j < kUhN; j++) k[kUh + j] = sUhN[j];
         }
 
+        // the T4 frame keeps a hold only past R_far (+ gap) of every viewer; no driver or an unreadable spot = near (stub)
+        static bool UhHoldStays(Sim s)
+        {
+            try { return sFs != null && UD.HoldStays(FsDistCm(s.Position), sFs.C.FarRadiusCm, kFt4GapCm); }
+            catch (Exception) { return false; }
+        }
+
         static bool UhTaken(Sim s) { foreach (UhTake t in sUhTakes) if (t.S == s) return true; return false; }
 
         internal static FarTake FxTakeForUnload(Sim s, ulong lotId, int reason, out int refuse)
@@ -65,7 +73,7 @@ namespace Ts3Fixes
                 bool stub = false;
                 foreach (UdWalk w in sUdWalks) if (w.S == s) stub = true;
                 bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
-                refuse = UD.TakeRule(other, stub, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null));
+                refuse = UD.TakeRule(other, stub, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
                 if (refuse != UD.kTakeOk)
                 {
                     UhCount(refuse == UD.kRefScope ? UhRefScope : refuse == UD.kRefExcl ? UhRefExcl : refuse == UD.kRefAgeCareer ? UhRefAge : refuse == UD.kRefSeen ? UhRefSeen : UhMust0);
@@ -187,6 +195,9 @@ namespace Ts3Fixes
             Lot lot = id == 0 ? null : LotManager.GetLot(id);
             if (lot == null) return "clouded-desim: farnpc none (no NPC home)";
             string at = "lot=0x" + id.ToString("X16");
+            // a home inside R_far + gap never hands off (UhHoldStays): say so instead of a hollow run
+            if (sFs == null || !UD.HoldStays(FsDistCm(lot.EntryPoint()), sFs.C.FarRadiusCm, kFt4GapCm))
+                return "clouded-desim: farnpc " + at + " near (no NPC home past R_far + gap, or no far driver)";
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
             if (lot.Household != null)
                 foreach (SimDescription d in lot.Household.SimDescriptions)

@@ -2124,8 +2124,10 @@ namespace Ts3Fixes
         {
             // only a home RecloudDecide + RcObjectsRefusal accept (not near a household Sim, not active, not planned): a refused pick
             // made the repro hollow (sv-recloud-laneb-c1205c). Accepted with a Sim on it first; else any home (RcOut answers its refusal).
+            // With the far driver up (repro clouded-desimfar-bp), a home past R_far + gap of every viewer ranks first: a nearer one's
+            // NPC is never far-taken (UhHoldStays, 1208n loop fix), so the hand-off would not run. Rank: far + Sim, far, Sim, accepted.
             Household hh = Household.ActiveHousehold;
-            ulong any = 0, okLot = 0;
+            ulong any = 0, okLot = 0, simLot = 0, farLot = 0;
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || lot.Household == null || lot.Household == hh || CbIndex(lot.LotId) >= 0) continue;
@@ -2137,10 +2139,16 @@ namespace Ts3Fixes
                     if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue;
                 }
                 catch (Exception) { continue; }
+                bool far = false;
+                try { far = sFs != null && UnloadDesimCore.HoldStays(FsDistCm(lot.EntryPoint()), sFs.C.FarRadiusCm, kFt4GapCm); } catch (Exception) { }
+                bool sim = false;
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) { sim = true; break; }
+                if (far && sim) return lot.LotId;
                 if (okLot == 0) okLot = lot.LotId;
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) return lot.LotId;
+                if (far && farLot == 0) farLot = lot.LotId;
+                if (sim && simLot == 0) simLot = lot.LotId;
             }
-            return okLot != 0 ? okLot : any;
+            return farLot != 0 ? farLot : simLot != 0 ? simLot : okLot != 0 ? okLot : any;
         }
 
         // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 65 queue clouded-ids-1205): a loaded, not born lot of

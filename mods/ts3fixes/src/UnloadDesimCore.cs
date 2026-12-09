@@ -66,15 +66,22 @@ namespace Ts3Fixes
         public const int kTakeOk = 0, kRefScope = 1, kRefExcl = 2, kRefAgeCareer = 3, kRefSeen = 4, kRefBoth = 5;
         static readonly string[] sRef = { "ok", "scope", "excl", "age-career", "seen", "stub-owns" };
         public static string RefName(int r) { return r >= 0 && r < sRef.Length ? sRef[r] : "refuse " + r; }
-        public static int TakeRule(bool scopeOther, bool stubOwns, int excl, bool ageOk, bool careerOk, bool seen)
+        // near: inside R_far + gap of a viewer. FS-16's frame poll (FarSimT4Core.MustWake KNear) rebuilds a hold within R_far at
+        // once, so a near take came straight back and the lot never paged out (bp-clouded-desimfar 1208n: 49 takes of one Sim,
+        // inflight 1 at the end). Counted as seen: the stub fades it (unseen) or walks it off (seen).
+        public static int TakeRule(bool scopeOther, bool stubOwns, int excl, bool ageOk, bool careerOk, bool seen, bool near)
         {
             if (!scopeOther) return kRefScope;
             if (stubOwns) return kRefBoth;   // one Sim is far-Sim's or the stub's, never both
             if (excl != 0) return kRefExcl;
             if (!ageOk || !careerOk) return kRefAgeCareer;
             if (seen) return kRefSeen;
+            if (near) return kRefSeen;
             return kTakeOk;
         }
+
+        // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
+        public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }
 
         // a pending take, polled once a frame: gone = far (held, no placeholder); past the take window = back to the stub
         public const double kTakeWindowMin = 3;   // sim-minutes (docs/385 §5); EA's fade alarm destroys after one

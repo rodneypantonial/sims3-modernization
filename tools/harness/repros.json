@@ -236792,7 +236792,19 @@
     "fix": "kCloudedModPlaced: after each page-in check the lot objects go to the mod subscribers of World.OnObjectPlacedInLot, 8 objects or 2 ms per tick; household lots, active lot, household Sim on lot, unknown scope at once",
     "save": "menu",
     "note": "Sunset Valley, NRaas full set (modSet lc7-nraas-full-1123): mark game, born game 2 and its fill (every born lot pages in), then the check: delivered lots carry NRaas interactions; household home control; 10 min live play. Steps 1..11 copied from clouded-pagein-cost-sv.",
-    "expect": "queued + done lines per paged-in lot, check verify ok, check hh ok, no throws, no cut, 0 script errors",
+    "expect": "queued + done lines per paged-in lot, check verify ok, check hh ok, roundtrip differs 0 pending 0, no throws, no cut, 0 script errors",
+    "regexCases": {
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 45 equal 45 differs 0 pending 0 ruled 0 via save 0 pagein 43 row 2"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 45 equal 44 differs 1 pending 0 ruled 0 via save 0 pagein 43 row 2 [0x6C11001BCDB06290 objects 97/98 census 1a2b3c4d/1a2b3c4e]",
+          "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0",
+          "cloudedborn: roundtrip listed 45 equal 40 differs 0 pending 5 ruled 0 via save 0 pagein 38 row 2"
+        ]
+      }
+    },
     "steps": [
       {
         "cmd": "game_state",
@@ -237027,12 +237039,112 @@
         "note": "control: the household home (never clouded) has NRaas interactions from NRaas world-load walk, so the mod set injects at all"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "the queue's roundtrip gate (logRequire since 07e83d0a4) had no step: every born lot paged in (left 0) equals its mark with the mod set's placed-in-lot handlers run, differs 0, pending 0"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
         },
         "waitS": 600,
         "note": "BP 10 min of live play after the page-ins (scriptErrorsMax 0)"
+      }
+    ]
+  },
+  {
+    "id": "nraas-roles-sv-control",
+    "bug": "clouded-modplaced-sv 1208n: 11 ScriptErrors (50 NREs) in EA DreamsAndPromisesDelegateFunctions.NNetWorthMajorDreamCount, raised from NRaas Register RoleManagerTaskEx.SimulateRoles paying role Sims of the Npc household; our frames are only the pass-through hooks EcHook / LeIdHook",
+    "fix": "none: control arm. Run with ourMods false (no ts3native, no ts3fixes, same NRaas set): the same NREs = EA + NRaas, not ours; none = ours, bisect the clouded switches",
+    "save": "menu",
+    "note": "Sunset Valley, NRaas full set, new game, Play on the first family, 15 min live play; no calls into ts3fixes (works without our mods). Steps copied from clouded-modplaced-sv steps 0-3.",
+    "expect": "ScriptError count with NNetWorthMajorDreamCount stacks vs the clouded arm",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 900,
+        "note": "15 min live play: NRaas Register pays role Sims every 30 sim-min (RoleManagerTaskEx.SimulateRoles -> ModifyFunds -> funds-changed event)"
       }
     ]
   },
@@ -246581,6 +246693,7 @@
         "noMatch": [
           "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
           "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
           "clouded-desim: farnpc none (no NPC home)"
         ]
       },

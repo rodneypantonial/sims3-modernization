@@ -139,7 +139,10 @@ public static void UnloadCancelled(ulong areaLotId);
 
 - `TakeForUnload` (`FarTake.cs` `FxTakeForUnload`): refuse order (pure rule `UnloadDesimCore.TakeRule`, selftested):
   scope (not `FarScope.Other` or `IsPlayerSim`: household, selected, unknown) -> stub owns it (never both, must be 0)
-  -> `FsExcl` -> FS-16 age / career (`Ft4AgeOk`, `Ft4CareerOk`) -> seen. Taken: an FS-7 park is dropped first (no T3 Sim
+  -> `FsExcl` -> FS-16 age / career (`Ft4AgeOk`, `Ft4CareerOk`) -> seen -> near (inside R_far + 50 m of a viewer,
+  `UnloadDesimCore.HoldStays`, counted as seen: FS-16's frame poll `MustWake` KNear rebuilds such a hold at once; 1208n
+  bp-clouded-desimfar took one Sim 49 times, `inflight=1`, the lot never paged out). The same rule covers the teleport
+  gate trip take (`TgFarRule`) and the arrive take (`CloudedArrive`). Taken: an FS-7 park is dropped first (no T3 Sim
   left on the lot), the reserved vehicle leaves the Sim (FS-16 rule), `UdKeepState` (inventory to the family inventory,
   bed owner released), EA cancel, `SetObjectToReset`, `FadeOut(false, true)`; answer `Pending`. `Taken` is not used
   (EA's fade alarm always destroys a sim-minute later).
@@ -169,7 +172,7 @@ at its next far block; FS-16's `Demotes` counter includes unload takes (our coun
 Counters [6052-6063]: offered, pending, held far, refused scope / excl / age-career / seen, timeouts to stub, cancels,
 confirms, must-be-0, errors. Log lines (`UdLog`, capped 200): `clouded-desim: far-take`, `far-held`, `far-confirm`,
 `far-cancel`, `far-fallback ... why=<refuse|timeout>`, `far-order-bad`. Harness ops (`CloudedBornCheck`): `farstate`,
-`farnpc`.
+`farnpc` (picks via `RcPickNpc`, which ranks NPC homes past R_far + 50 m first; answers `near` when none is, never a hollow hand-off).
 
 Queue `clouded-desimfar-1207` (correctness, BP, NOT RUN, NOT ARMED): repro `clouded-desimfar-bp` = clouded-desim-bp
 mark + born games, far stack on (`patches`, `FarSimShadow start`), `farstate` read-back (gate open), `farnpc` (an
