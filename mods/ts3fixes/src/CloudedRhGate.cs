@@ -414,10 +414,10 @@ namespace Ts3Fixes
         {
             Type t = c.GetType();
             if (sRhLjHooked.ContainsKey(t) || sRhLjPartialLogged.ContainsKey(t)) return;
-            MethodInfo m = t.GetMethod("LeaveJobNow", kInstAll, null, new Type[] { typeof(Career.LeaveJobReason) }, null);
-            if (m == null || m.DeclaringType == typeof(Career) || sRhLjHooked.ContainsKey(m.DeclaringType)) { sRhLjHooked[t] = true; return; }
+            Type own = CloudedRhGateCore.UnhookedOwn(t, typeof(Career), "LeaveJobNow", new Type[] { typeof(Career.LeaveJobReason) }, sRhLjHooked.Keys);   // §191
+            if (own == null) { sRhLjHooked[t] = true; return; }
             sRhLjPartialLogged[t] = true; sRhLjPartial++;
-            RhLjLog("cloudedborn: rhleave partial type=" + t.FullName + " (its own LeaveJobNow ran before the gate)");
+            RhLjLog("cloudedborn: rhleave partial type=" + t.FullName + " own=" + own.FullName + " (its own LeaveJobNow ran before the gate)");
         }
 
         // Career.CareerLoc setter: a parked career moved to another building by a caller outside our bind / gate waits like a leave

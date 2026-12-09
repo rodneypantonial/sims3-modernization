@@ -102,6 +102,17 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/370 §191: the first type from t up to root (root excluded) that declares its own name(args) and is not in hooked; null =
+        // none (t inherits root's hooked body). Walks DeclaredOnly per type: GetMethod's DeclaringType for an inherited protected
+        // override is runtime-dependent (1209f: Culinary / Political / SchoolElementary, no own LeaveJobNow, logged `rhleave partial`)
+        public static Type UnhookedOwn(Type t, Type root, string name, Type[] args, ICollection<Type> hooked)
+        {
+            const BindingFlags decl = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            for (Type b = t; b != null && b != root && root.IsAssignableFrom(b); b = b.BaseType)
+                if (b.GetMethod(name, decl, null, args, null) != null && !hooked.Contains(b)) return b;
+            return null;
+        }
+
         // the caller frame's assembly: 0 skip (runtime), 1 EA, 2 a mod (NRaas, StoryProgression, any other script mod)
         public static int FrameKind(string assembly)
         {

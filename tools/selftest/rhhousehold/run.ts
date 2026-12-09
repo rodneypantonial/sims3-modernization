@@ -194,6 +194,10 @@ const gCoreMutants: [string, string, string][] = [
   ['overrides: skip ignored', ' || (skip != null && skip.Contains(t))) continue;', ') continue;'],
   ['overrides: abstract included', 'if (m == null || m.IsAbstract || !m.IsVirtual) continue;', 'if (m == null || !m.IsVirtual) continue;'],
   ['overrides: hiding / new-virtual chain included', 'if (b == null || !b.DeclaringType.IsAssignableFrom(root)) continue;', 'if (b == null) continue;'],
+  ['unhookedown: hooked set ignored', 'if (b.GetMethod(name, decl, null, args, null) != null && !hooked.Contains(b)) return b;', 'if (b.GetMethod(name, decl, null, args, null) != null) return b;'],
+  ['unhookedown: root walked', 'for (Type b = t; b != null && b != root && root.IsAssignableFrom(b); b = b.BaseType)', 'for (Type b = t; b != null && root.IsAssignableFrom(b); b = b.BaseType)'],
+  ['unhookedown: own type only', 'for (Type b = t; b != null && b != root && root.IsAssignableFrom(b); b = b.BaseType)', 'for (Type b = t; b == t && b != root && root.IsAssignableFrom(b); b = b.BaseType)'],
+  ['unhookedown: subtree ignored', 'for (Type b = t; b != null && b != root && root.IsAssignableFrom(b); b = b.BaseType)', 'for (Type b = t; b != null && b != root; b = b.BaseType)'],
   ['bind before the building is made', 'return buildingReady ? kBind : kLend;', 'return kBind;'],
   ['never binds', 'return buildingReady ? kBind : kLend;', 'return kLend;'],
 ];

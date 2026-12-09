@@ -8161,3 +8161,63 @@ Source: `china-clouded-roundtrip` on fix2g, lot 0xADE5002A7211E140: objects 20/1
 - [verified, source] `CbWorldQuit` clears `sCbHidden`, so the reload snap (built after the load, with only the kept ids carried, §91) reads hidden 0 and counts the spawn: 20.
 - Fix (`CloudedBorn.cs`, no switch, part of the existing round trip): `CbLotState.Hidden` records the hidden count used by the snap; `CbState(lot, id, carried, carriedHidden)` takes `max(hidden, carriedHidden)`; the reload snap passes the save snap's `Hidden`. `HiddenNow` still clamps to min(hidden, native - visible), so a hidden object that is really gone does not push the count below the lot. The 1-arg and 2-arg overloads pass 0.
 Checks: `tools/selftest/cloudedcensus` (CountNow 20/19 hidden 1 = 19 and hidden 0 = 20; wiring check with 2 source mutants; 1 core mutant), set `clouded-1208l-ea169-sp-fix2j-on` (fix2i-on + this, same switches), queue `world-egypt-china-fix2j-1210-ea` (Egypt sweep and roundtrip, China and France roundtrip).
+
+## 189. Save-load deferred page-in bound no rows: Mailbox and TrashcanOutside twins (2026-12-10, `bugfix/clouded-1209f-fixes-1210`, built, not run)
+
+**Symptom (1209f, clouded-saveload-source-1209 sv-saveload).** The save defer worked (`saveload defer-match yes ... deferred=11`,
+`cloudedsaveload: hold lots 11 objects 112`), but all 11 deferred lots paged in `census=differs objects=4/2`; objdiff: two
+`class=NoScript src=native flags=no-target` objects with the saved ids (keys `...0373` Colonial_Mailbox, `...03F3` Outdoor_Trashcan)
+next to two script `Mailbox` / `TrashcanOutside` with fresh ids. Every deferred lot logged `clouded: saveload in lot=... bound 0 of 0
+save indexes`; this was the first live run that deferred any lot (no earlier log has the line).
+
+**Cause [verified, capstone 1.67].** The bind in `ClLayerPost` read the rows the slot queued as `[end before the slot, end now)` of the
+script context's row vector (`+0x18` begin, `+0x1C` end, `+0x20` capacity, 16-byte rows). The queue push `0x94FCE0` is a
+`std::vector::push_back`: when `end == capacity` it grows through `0x6D3810`, which moves the buffer. The page-in's I/O set is fresh, so
+its vector starts empty [inferred: null pointers, the 0x9375A0 factory builds a new type object per set]: the saved `end` was 0, the delta
+an absolute address, the size guard (`< 0x10000` rows) read n = 0, nothing was bound. The saved objects' script halves stayed held, the
+native objects loaded as NoScript, and CbFinish's `EnsureLotObjects` (no script Mailbox / trash can on the lot) made the twins. Not an
+EA re-spawn of world-builder defaults and not our replay: EnsureLotObjects only filled a lot whose own objects had no script peer.
+
+**Fix.** Native counts rows from `begin` (`ClRowsIn(begin, end)`): rows before the slot are a count (`ClLayerState.n0`), the rows bound
+are `[begin + n0 * 16, end)` read after the slot, and the end is reset to that start (rows consumed). Household lots are never deferred
+(CloudedCore.Decide), so nothing changes for them. Selftest: `ClRowsIn` cases (empty, null begin, torn, reversed, two rows).
+Expected in the rerun: `saveload in lot=... bound [1-9]\d* of`, `census=ok` on the deferred lots, no `EnsureLotObjects` create line
+after a deferred page-in.
+
+## 190. Re-cloud census and pose: the born no-content rule (2026-12-10, same branch, built, not run)
+
+**Symptom (1209f, clouded-alarmcarry-1209 sv).** `recloud: FAIL page-in created objects lot=0x0908001D21C2C960 grew +1 Spirit`,
+`recloud in ... census=differs objects=70/69 ... pose-now [Sims3.Gameplay.Objects.Spawners.Spirit@...] ... extra [...:Spirit]`: the
+page-in ran at night (test_env hour 4) and SpiritMaker made a loose Spirit on the lot.
+
+**Cause [verified, source].** The born census leaves objects that are no lot content at any end out (`CbLateObj`: §182 late station
+piece, §183 loose Spirit, §184 DynamicSlot footprint Null); 1208r's §183 `LooseSpiritOut` covers only the born census
+(`CbRandomObj`). The re-cloud census (`RcCensus`) and pose (`RcPose`) listed every vector object, so the same Spirit failed the
+re-cloud's equal and grown checks.
+
+**Fix.** `RcCensus` and `RcPose` skip `CbLateObj` objects in their lines, at the page-out and the page-in alike (symmetric); the id
+vector (`ids`, kept items, references, state capture) still lists them. Household lots are never re-clouded. Selftest: epcensus shapes
+(the skip after the vector add, the pose skip, RcNoContent is CbLateObj), each with its source mutant.
+
+## 191. 1209f careers-park-all on SV: `rhleave partial` false positives, Urnstone leave, SV-impossible requires (2026-12-10, same branch)
+
+**rhleave partial [verified, reflection on Sims3GameplaySystems 1.67].** Culinary, Political, Science, Military : Career and
+PTBookstoreClerk / PTGroceryStoreClerk : PartTimeJob : Career declare no LeaveJobNow; SchoolElementary : School neither (School is
+hooked). XpBasedCareer declares none either (it is no Career), so the triage guess "XpBasedCareer-declared LeaveJobNow" is refuted.
+RhLjPartialCheck trusted `GetMethod(...).DeclaringType`, which for an inherited protected override is runtime-dependent (LeaveJobNow is
+first declared in Occupation, Career overrides it). Fix: `CloudedRhGateCore.UnhookedOwn` walks the type chain up to Career with
+DeclaredOnly and names the first own, unhooked declaration; none = the hooked Career / School body runs. The line now carries `own=`.
+Selftest: 7 cases on stand-in types, 4 core mutants.
+
+**rhhh read before init from Urnstone.WorldBuilderDeathProcessSim [inferred, not fixed].** Opal Suarley (school) and Joel Astroman
+(job), world-builder dead Sims with no household (unknown scope, parked as household by rule), leave their occupations in
+CareerManager.LeaveAllJobs at the world-builder death pass; the gate's page-in ran (`rhlive page-in lots=4 why=household leave job`)
+but `GameObject.GetObject(owner)` found no rabbit hole, so the lend used a stand-in location with no Owner. Open: whether the owner id
+of a world-builder-dead Sim's career names a live object at that point in vanilla. Next: log rc of that page-in and the owner id's
+lot, or defer that leave until the lot is in. The queue keeps its forbid.
+
+**Harness.** SV has no world-builder data (`mark replays world-builder data none in world`): manifest, npcpick, roundtrip, kept /
+spawn, arch-twins and summary requires moved to the BP job (bp already had most; manifest-read, npcpick, roundtrip added), the SV
+forbid keeps `unknown`. alarmcarry: paused through the clock sweeps so recloud-in (synchronous) finds the lot still clouded.
+bp-saveload stays hollow-prone: BP lists 0 deferrable lots (`mark source=save lots=0 vacant=0`, no vacant home); a repro step that
+makes a vacant home is the open fix (no agent command for it yet).

@@ -266,7 +266,7 @@ struct ClLayerState {
     LONGLONG t0, tLoad;
     unsigned __int64 ea0, ea1;
     bool def;  // a save-load deferred row: script context in save-load mode, rows bound in ClLayerPost (docs/370 §10.1)
-    DWORD e0;  // its script context row vector end before the slot
+    DWORD n0;  // rows in its script context row vector before the slot (a count: the push at 0x94FCE0 may reallocate, docs/370 §10.2)
 };
 static bool ClSlFlush(const char* why);  // clouded-sliced-ops.inl: finish the sliced page-in in flight now; false when none (or refused)
 static void ClSlQuitReset();  // clouded-sliced-ops.inl: world quit drops an unread rc

@@ -142,6 +142,15 @@ namespace Ts3Fixes
 
         // ---- census ----
 
+        // docs/370 §190 (1209f alarmcarry: SpiritMaker made a loose Spirit during a night page-in, `grew +1 Spirit`): what the born
+        // census leaves out as no lot content at any end (CbLateObj: §182 late station piece, §183 loose Spirit, §184 footprint Null)
+        // is out of the re-cloud census and pose too, at the page-out and at the page-in alike
+        static bool RcNoContent(ulong o)
+        {
+            IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+            return CbLateObj(p == null ? null : p.Target as GameObject);
+        }
+
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             List<string> lines = new List<string>();
@@ -149,8 +158,9 @@ namespace Ts3Fixes
             for (int i = 0; i < n; i++)
             {
                 ulong o = CloudedIc.LotObject(Lo(id), Hi(id), i);
-                lines.Add(RcLine(o));
                 if (ids != null) ids.Add(o);
+                if (RcNoContent(o)) continue;   // §183 / §184 (docs/370 §190): out of the lines at every end, still in the vector
+                lines.Add(RcLine(o));
             }
             lines.Sort(string.CompareOrdinal);
             return lines;
@@ -299,6 +309,7 @@ namespace Ts3Fixes
                 IScriptProxy p = Simulator.GetProxy(new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i)));
                 GameObject g = p == null ? null : p.Target as GameObject;
                 if (g == null) continue;   // docs/370 §180: a native-only entry (effect) has no pose; the census owns its count
+                if (CbLateObj(g)) continue;   // docs/370 §190: as the census (loose Spirit, footprint Null, late station piece)
                 Vector3 v = g.Position, f = g.ForwardVector;
                 lines.Add(RecloudCore.PoseLine(g.GetType().FullName, v.x, v.y, v.z, f.x, f.z));
             }

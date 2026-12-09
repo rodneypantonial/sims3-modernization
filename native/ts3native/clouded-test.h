@@ -49,6 +49,9 @@ static void TestCloudedSaveLoad() {
     assert(g_tbBindCalls == 3 && g_tbStackN == 1 && g_tbStack[0] == 4);
     assert(g_tbObj[2] == 0x400000 && g_tbObj[4] == 0x400000 && g_tbObj[1] == 0 && g_tbObj[3] == 0);  // failed bind and +0x22 flagged
     g_tbStackN = 0, ClBindRows(rows, 1, false, &ops, out, 8, &nb), assert(g_tbStack[0] == -1);  // 0x11E90F5 off: stack -1
+    // 1209f: rows are counted from begin, never from an end pointer read before the slot (an empty vector is null; a push reallocates)
+    assert(ClRowsIn(0, 0) == 0 && ClRowsIn(0x1000, 0x1000) == 0 && ClRowsIn(0x0B000000, 0x0B000020) == 2);
+    assert(ClRowsIn(0x1000, 0x1008) == 0 && ClRowsIn(0x1010, 0x1000) == 0 && ClRowsIn(0, 0x0B000020) == 0);  // torn, reversed, null begin
     // deferred rows: not born (manifest skips them), Done drops them from the deferred count
     g_clSetN = 1, g_clDefN = 1, g_clSet[0] = l[0], g_clSet[0].defer = CL_SLDEF;
     assert(!(CL_SLDEF & (CL_DEF_STAIRS | CL_DEF_POOL | CL_DEF_PLAT | CL_DEF_LATE | CL_SAME)));  // own bit in the session-only word

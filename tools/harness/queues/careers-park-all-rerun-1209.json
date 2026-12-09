@@ -1296,7 +1296,10 @@
     "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held \\d+": 1,
     "cloudedborn: rhleave (deferred|resolved) sim=": 1,
     "cloudedborn: rhleave hooks types=[1-9]": 1,
-    "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1
+    "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1,
+    "clouded: born manifest-read lots=": 1,
+    "cloudedborn: npcpick lot ": 1,
+    "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
