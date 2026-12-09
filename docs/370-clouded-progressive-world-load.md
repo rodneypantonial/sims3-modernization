@@ -7052,3 +7052,32 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
 
+
+## 162. Rerun round 1209 (chain clouded-cost-1208-rerun, set 1208o): pre-start hold cap, hollow spawngate catch-up, TreeDropDiag vs SlicedPageIn (2026-12-09, `bugfix/rerun-round-1209`, built, NOT RUN)
+
+Jobs of chain clouded-cost-1208-rerun, 01:49Z-04:13Z, all on the 1208o set (asi 4f5c9cd76c86, tuning d643075c2a63).
+- **Pre-start hold (§146) never reached world start** [verified, log + code]: bp-treededupe-b-clouded logged 15
+  `cloudedborn: prestart-held lot=.. held=600 started=False` and EA's world start (`active-lot at world-start`) about 190 lines
+  later; no log on disk ever had `started=True` (68 logs). A pass is one frame and the load frames ran out the 600-pass cap
+  (kWbdMaxPasses) minutes before `WorldBuilderData.StartupComplete`. Fix: with the StartupComplete hook in (`Patch` result kept in
+  `sCbWbHooked`), the check is held until world start, at most `kPreStartHoldMaxUs` (15 min) from its first hold; without the hook
+  the old 600-pass ceiling. `CloudedCore.PreStartHold(preStart, worldStarted, hookIn, held, heldUs)`; 12 unit checks + 6 mutations
+  in the cloudedcensus selftest.
+- **spawngate-repro-sv-1207: catch-up hollow** [verified, log]: the §54.3 re-cloud catch-up ran (`clouded-catchup: lot=0x6C11001C113080A0
+  mechanisms=none dt=1.0h .. path=recloud`), but a venue visit (`recloud in-why .. why=venue queue VisitCommunityLot`) paged the block
+  lot in after 1 sim hour of the 30 s ultra wait, before any spawner alarm was due. Repro now forces the out time: harness op
+  `CloudedBornCheck recloud-age:<hours>` (every re-clouded lot still out counts as out that much longer; memory only, `RecloudCore.AgedOutT`,
+  household lot / no active household skipped, 10 unit checks + 5 mutations in the recloud selftest) right after the `held` check,
+  in place of the ultra wait. Queue: the sliced / recloud-out requires named Central Park `0x7D6F001A00D62480` (ep-venue, kept loaded;
+  the kind pick re-clouds junkyard lots now): any lot.
+- **TreeDropDiag vs SlicedPageIn** [verified, log + code]: since 1208n the ini has `SlicedPageIn=1`, whose page-in patches the
+  placeholder destroy call at `0xC7122A`; TreeDropDiag then logs `SKIP treedrop: placeholder destroy .. not a call to 0x00939420` and
+  `SKIP treedrop: diag version 4 .. sites=253`, while the treedrop queues require `OK .. sites=255` and `SlicedPageIn=1` together
+  (contradictory). The rerun of bp-treededupe runs `SlicedPageIn=0`: full diag, and the sliced A/B for the open page-in tree
+  differs (`0x6C11003475C24E60` missing TreeFirSmall 68/69, `0x6C1100342B1C14A0` missing TreePalmDate 98/99, native 70/69 and 100/99).
+- **Open, not fixed here**: the tree differs above; NRaas "Recover Missing Logs" for de-simmed NPCs (Bennett Obi faded 4x by
+  `clouded-desim`, then reported; §157); spawner-ol `RoutingComponent.DoRoute` ArgumentOutOfRange through BuRouteHook/FvRouteHook
+  (Planchette Spector, Lot.RouteToDoor) and FishHere.LoopFunc NRE (EA inferred, §104 triage); SV rhhh `parked 0` on every run (the
+  repro never puts a household job on a clouded rabbit hole); SV proxy `gohome-check none (gone 4)`; AP static sample worth-only
+  differs (3 lots, census equal, worth +32..+700) and `clouded-ids pending 1`.
+- Queue `clouded-rerun-round-rerun1-1209` (spawngate-repro-sv-1207, bp-treededupe-b-clouded on `ts3fixes.package.rerun-round-1209`).

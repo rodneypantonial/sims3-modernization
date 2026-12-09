@@ -196389,12 +196389,15 @@
         "note": "docs/370 §116/§117: right after the block (before the ultra wait) the block lot is still clouded, never paged in and the blocked spawns left nothing in the world. Not after the ultra wait: EA's null-predicate LotManager.SelectRandomLotForNPCMoveIn (Role, ActiveFireFighter, OccultFrankenstein instantiate a Sim at a random lot of any type) may legitimately pick and page in any lot during sim hours (rerun3: 'recloud in-why ... why=npc move-in lot')"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "reflect_call",
         "args": {
-          "speed": "ultra"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-age:24"
+          ]
         },
-        "waitS": 30,
-        "note": "sim hours pass while the lot is out, so the catch-up has alarms to replay"
+        "mustMatch": "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$",
+        "note": "forced (docs/TESTING.md: force, never wait): every re-clouded lot still out counts as out 24 h longer, so the page-in catch-up replays the spawner alarms (TriggerSpawn). Replaces the 30 s ultra wait: 1208o rerun6 paged the block lot in after 1.0 h by a venue visit, no spawner alarm was due (mechanisms=none)"
       },
       {
         "cmd": "set_speed",
@@ -196461,6 +196464,16 @@
       }
     ],
     "regexCases": {
+      "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$": {
+        "match": [
+          "recloud: aged 2 lots by 24h out 2 household 0 unset 0"
+        ],
+        "noMatch": [
+          "recloud: aged 0 lots by 24h out 0 household 0 unset 0",
+          "recloud: aged 1 lots by 24h out 2 household 1 unset 0",
+          "recloud: age REFUSED bad hours 24x"
+        ]
+      },
       "^cloudedborn: spawngate check hh ok lot=0x[0-9A-F]{16} spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=0 cloudable=0 clouded=0$": {
         "match": [
           "cloudedborn: spawngate check hh ok lot=0x0812000000000123 spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=0 cloudable=0 clouded=0"

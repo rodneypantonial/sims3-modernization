@@ -1916,6 +1916,7 @@ namespace Ts3Fixes
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
+            if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
@@ -2117,6 +2118,29 @@ namespace Ts3Fixes
 
         // CloudedReadSlice: a read-sliced / read-whole line of the recloud-fill lot becomes its poll answer
         static void RcFillReadLine(ulong lot, string line) { if (lot != 0 && lot == sRcFillLot && sRcFillAns == null) sRcFillAns = line; }
+
+        // harness op recloud-age:<hours> (forced repro, docs/370 §54.3): every re-clouded lot still out counts as out <hours> longer,
+        // so its page-in catch-up has the alarms a short run never reaches. Memory only (RcLot.OutT); the catch-up keeps its own
+        // household / unknown-scope exemptions, and a lot the active household lives on is skipped here as well.
+        static string RcAgeOp(string arg)
+        {
+            double h;
+            if (!double.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h) || !(h > 0) || h > RecloudCore.kAgeMaxH)
+                return "recloud: age REFUSED bad hours " + arg;
+            long tph = Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(1f, Sims3.Gameplay.Utilities.TimeUnit.Hours);
+            int aged = 0, hh = 0, unset = 0;
+            foreach (RcLot r in sRcLots.Values)
+            {
+                Lot lot = LotManager.GetLot(r.Id);
+                if (Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold)) { hh++; continue; }
+                if (r.OutT <= 0) { unset++; continue; }
+                r.OutT = RecloudCore.AgedOutT(r.OutT, h, tph);
+                aged++;
+            }
+            string ans = "recloud: aged " + aged + " lots by " + h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "h out " + sRcLots.Count + " household " + hh + " unset " + unset;
+            DiagLine(ans);
+            return ans;
+        }
 
         static bool RcParse(string s, out ulong id)
         {

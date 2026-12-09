@@ -24,6 +24,11 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['recloud-age ages an unset out clock', 'if (outT <= 0 || !(hours > 0)', 'if (!(hours > 0)'],
+  ['recloud-age has no ceiling', ' || hours > kAgeMaxH || ticksPerHour', ' || ticksPerHour'],
+  ['recloud-age can reach tick 0', 'return outT - back >= 1 ? outT - back : 1;', 'return outT - back >= 0 ? outT - back : 0;'],
+  ['recloud-age moves the clock forward', 'long back = (long)(hours * ticksPerHour);', 'long back = -(long)(hours * ticksPerHour);'],
+  ['recloud-age takes NaN hours', '!(hours > 0)', 'hours < 0'],
   ['grown counts kept items', 'keptIds.Contains(v)) continue;', 'false) continue;'],
   ['§114 diff row loses the effect owner', '" id=- pos=- owner=" + line.Substring(2, 16)', '" id=- pos=- owner=" + "-"'],
   ['§114 slice ignores the budget', 'return doneThisTick == 0 || usedUs < budgetUs; }', 'return true; }'],

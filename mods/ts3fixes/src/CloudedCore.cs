@@ -1671,10 +1671,15 @@ namespace Ts3Fixes
         // docs/370 §146: a pre-start page-in (venue arrival during the world load, §92) is checked only after EA's world start
         // (WorldBuilderData.StartupComplete) ran on it: before that the world file's own WorldBuilderDataObject is still in the lot
         // vector with no script proxy, so the data-object wait cannot see it and the count reads N+1/N (r1f bp: 12 lots, passes=5).
-        // Held at most kWbdMaxPasses passes (the hook missing), then checked as before.
-        public static bool PreStartHold(bool preStart, bool worldStarted, int held)
+        // With the StartupComplete hook in, held until world start, at most kPreStartHoldMaxUs from the first hold (crash-guard
+        // ceiling): a pass is one frame, and the load frames ran out the old 600-pass cap minutes before world start (1208o bp
+        // treededupe: all 15 pre-start lots `held=600 started=False`, world start ~190 log lines later). Hook missing: at most
+        // kWbdMaxPasses passes, then checked as before.
+        public const long kPreStartHoldMaxUs = 15L * 60 * 1000 * 1000;
+        public static bool PreStartHold(bool preStart, bool worldStarted, bool hookIn, int held, long heldUs)
         {
-            return preStart && !worldStarted && held < kWbdMaxPasses;
+            if (!preStart || worldStarted) return false;
+            return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;
         }
 
         // docs/370 §53 S3: before EA's save call a normal save waits (one frame per step) while page-in checks are pending, up to

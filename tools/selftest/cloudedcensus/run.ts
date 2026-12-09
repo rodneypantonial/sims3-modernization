@@ -73,11 +73,13 @@ console.log('check waits for data objects after the replay ok');
 // docs/370 §146: a pre-start check is held (before its pass count) until EA's StartupComplete body ran; the flag is set after
 // WbCompleteOrig and cleared at world load and quit
 {
-  const hold = checks.indexOf('CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, k.Held)'), passInc = checks.indexOf('k.Passes++;');
+  const hold = checks.indexOf('CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, sCbWbHooked, k.Held, CbNowUs() - k.HeldT0)'), passInc = checks.indexOf('k.Passes++;');
+  const t0 = checks.indexOf('k.HeldT0 = CbNowUs();');  // the hold clock starts at the first hold, before the hold test reads it
+  const hooked = /sCbWbHooked \|= Patch\(typeof\(Sims3\.Gameplay\.WorldBuilderUtil\.WorldBuilderData\), "StartupComplete", null,/.test(born);
   const wbc = body('public static void WbCompleteHook(');
   const orig = wbc.indexOf('WbCompleteOrig();'), set = wbc.indexOf('sCbWorldStarted = true;');
   const resets = (born.match(/sCbWorldStarted = false;/g) || []).length;
-  if (!(hold >= 0 && hold < passInc) || !(orig >= 0 && orig < set) || resets < 2) { console.log('FAIL pre-start hold: held before the pass count, set after EA world start, reset at load and quit'); process.exit(1); }
+  if (!(t0 >= 0 && t0 < hold && hold < passInc) || !hooked || !(orig >= 0 && orig < set) || resets < 2) { console.log('FAIL pre-start hold: clock at the first hold, held before the pass count, hook result kept, set after EA world start, reset at load and quit'); process.exit(1); }
   console.log('pre-start check waits for EA world start ok');
 }
 
@@ -215,6 +217,13 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/370 §146 pre-start hold (rerun-round-1209): ends at world start, time ceiling with the hook, pass ceiling without
+  ['pre-start hold back on the pass cap', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return held < kWbdMaxPasses;'],
+  ['pre-start hold without a ceiling', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return true;'],
+  ['pre-start hold ignores world start', 'if (!preStart || worldStarted) return false;', 'if (!preStart) return false;'],
+  ['pre-start hold on every page-in', 'if (!preStart || worldStarted) return false;', 'if (worldStarted) return false;'],
+  ['pre-start hold ceiling inclusive', 'heldUs < kPreStartHoldMaxUs', 'heldUs <= kPreStartHoldMaxUs'],
+  ['pre-start hold hook missing holds forever', ': held < kWbdMaxPasses;', ': true;'],
   ['household lag uncapped', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', 'if (lag == kLagHousehold) return true;'],
   ['household lag counted', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', ''],
   ['settle odd tries wait', 'if (tries < 0) return false;', ''],

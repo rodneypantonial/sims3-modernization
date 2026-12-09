@@ -852,10 +852,18 @@ static class CloudedCensusTest
         Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
         Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
         // docs/370 §146: a pre-start page-in check waits for EA's world start (r1f bp: 12 lots objects=N+1/N at passes=5, the world file's data object)
-        Check(CloudedCore.PreStartHold(true, false, 0), "pre-start, world start not run: hold");
-        Check(!CloudedCore.PreStartHold(true, true, 0), "pre-start, world start ran: check");
-        Check(!CloudedCore.PreStartHold(false, false, 0), "normal page-in: never held");
-        Check(!CloudedCore.PreStartHold(true, false, CloudedCore.kWbdMaxPasses), "hook missing: held at most kWbdMaxPasses");
+        Check(CloudedCore.PreStartHold(true, false, true, 0, 0), "pre-start, world start not run: hold");
+        Check(!CloudedCore.PreStartHold(true, true, true, 0, 0), "pre-start, world start ran: check");
+        Check(!CloudedCore.PreStartHold(false, false, true, 0, 0), "normal page-in: never held");
+        Check(!CloudedCore.PreStartHold(false, false, false, 0, 0), "normal page-in, hook missing: never held");
+        // 1208o bp treededupe: the load frames ran out 600 passes before world start (every pre-start lot held=600 started=False)
+        Check(CloudedCore.PreStartHold(true, false, true, CloudedCore.kWbdMaxPasses * 10, 240L * 1000 * 1000), "hook in: passes do not end the hold (4 min world load)");
+        Check(CloudedCore.PreStartHold(true, false, true, 0, CloudedCore.kPreStartHoldMaxUs - 1), "hook in: held up to the time ceiling");
+        Check(!CloudedCore.PreStartHold(true, false, true, 0, CloudedCore.kPreStartHoldMaxUs), "hook in: checked at the time ceiling (crash guard)");
+        Check(CloudedCore.PreStartHold(true, false, false, CloudedCore.kWbdMaxPasses - 1, 0), "hook missing: held below kWbdMaxPasses");
+        Check(!CloudedCore.PreStartHold(true, false, false, CloudedCore.kWbdMaxPasses, 0), "hook missing: held at most kWbdMaxPasses");
+        Check(CloudedCore.PreStartHold(true, false, false, 0, CloudedCore.kPreStartHoldMaxUs * 2),"hook missing: time does not end the hold, passes do");
+        Check(!CloudedCore.PreStartHold(true, true, false, 0, 0), "hook missing but world start ran: check");
         // docs/370 §99: page-in count vs mark = Count+Outside at both ends (bp c1205d2: 168 listed vs 167 native, outside 1 vs 0)
         Check(CloudedCore.PageInCountSame(167, 1, 167, 1), "pagein count: outside on both ends, equal");
         Check(CloudedCore.PageInCountSame(168, 0, 167, 1), "pagein count: pre-start, the outside object now in the lot vector (168 = 167 + 1), same lot");
