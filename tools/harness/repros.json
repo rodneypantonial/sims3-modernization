@@ -263104,5 +263104,104 @@
         }
       }
     ]
+  },
+  {
+    "id": "st-epvenue-vanilla-count",
+    "bug": "docs/370 §60 B4 (1208l ST census): object count of EA venue target 0xAE66004A85972190 after EA PlaceRequiredEPVenues, vanilla (no ts3native / ts3fixes)",
+    "save": "menu",
+    "note": "Vanilla baseline for the clouded st job (objects=815/251 after the B4 page-in): new game on Sunlit Tides.world, Play, count the BigPark target lot. Steps 0-3 = clouded-store-census-st steps 0-3 (no ts3fixes calls).",
+    "expect": "objects on the lot after Play = vanilla count (the venue EA placed); compare with 815 (clouded, old objects beside the venue) and 251 (world file)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunlit Tides.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "12566732130292801936",
+          "samples": 10
+        },
+        "mustMatch": "\"objects\":[0-9]+",
+        "note": "ST BigPark target 0xAE66004A85972190 right after Play (EA venue placed in PlayFlowState.Startup)",
+        "waitS": 30
+      },
+      {
+        "cmd": "lot_objects",
+        "args": {
+          "lot": "12566732130292801936",
+          "samples": 10
+        },
+        "mustMatch": "\"objects\":[0-9]+",
+        "note": "ST BigPark target 0xAE66004A85972190 30 s later (settled)"
+      }
+    ]
   }
 ]

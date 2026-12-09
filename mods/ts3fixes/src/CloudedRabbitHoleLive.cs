@@ -314,7 +314,7 @@ namespace Ts3Fixes
                             {
                                 CareerManager cm = d == null ? null : d.CareerManager;
                                 if (cm == null) continue;
-                                if (RhParkOn() || RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); n++; continue; }   // docs/370 sec. 74 / 157: park, never quit
+                                if (RhParkOn() || RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); n++; continue; }   // docs/370 sec. 74 / 159: park, never quit
                                 Occupation job = cm.Occupation != null && cm.Occupation.CareerLoc == loc ? cm.Occupation : null;
                                 Occupation school = cm.School != null && cm.School.CareerLoc == loc ? cm.School : null;
                                 if (job == null && school == null) continue;

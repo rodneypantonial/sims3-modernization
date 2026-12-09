@@ -474,6 +474,12 @@ namespace Ts3Fixes
             Dictionary<string, int> pinLots = new Dictionary<string, int>(), sole = new Dictionary<string, int>();
             int lines = 0;
             Dictionary<ulong, bool> markSp = CbSpawned();   // §104 R2: spawn sets read once for the mark
+            // docs/370 §60 B4 (ST 1208l BigPark 815/251): EA's PlaceRequiredEPVenues bulldozes and rebuilds its target lots at Play,
+            // after our B4 page-in's native half but before its script init, so 223 old objects stayed beside the new venue. A
+            // new game's candidate targets stay loaded (vanilla); only narrows what we cloud. Unknown targets: old B4 path.
+            List<ulong> epKeep = null; int epKept = 0;
+            try { int rows; int[] vt; if (InWorldSubState.ShouldPlaceRequiredEPVenues()) epKeep = CbEpTargetList("ep venue mark", out rows, out vt); }
+            catch (Exception x) { ShortcutLog("cloudedborn: ep venue mark threw " + x.GetType().Name); }
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
@@ -524,6 +530,7 @@ namespace Ts3Fixes
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
                     if (r != CloudedCore.kCloudable) continue;
+                    if (CloudedCore.EpMarkKeep(epKeep, lot.LotId)) { epKept++; CbDiag("cloudedborn: ep-venue target lot=0x" + lot.LotId.ToString("X16") + " kept loaded (EA rebuilds it at Play)"); continue; }
                     bool vacant = CloudedCore.VacantRow(f, vacantOn);
                     int count = CloudedIc.LotCount(Lo(lot.LotId), Hi(lot.LotId));
                     if (count <= 0) { noCount++; continue; }
@@ -578,6 +585,7 @@ namespace Ts3Fixes
             string ml = "cloudedborn: mark world " + GameUtils.GetCurrentWorld() + " lots " + added + " keep-lots " + sCbSumKeepLots + " proxy-lots " + sCbSumProxy + " vacant-later " + vacantOn + " no-count " + noCount + " ensure-only " + ensureOnly + " refused: " + mix;
             ShortcutLog(ml);
             foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
+            if (epKeep != null) CbDiag("cloudedborn: ep-venue mark world " + GameUtils.GetCurrentWorld() + " targets " + epKeep.Count + " kept-loaded " + epKept);   // separate line: the mark line regexes stay
             CbDiag("cloudedborn: npc-homes world " + GameUtils.GetCurrentWorld() + " marked " + sCbSumNpcHomes + " unloaddesim " + UdOn());   // NPC home rows (CloudedCore.VacantRow)
             FpMarkSum();   // docs/370 §145: the identity capture price of the mark pass
             sCbMarkedWorld = GameUtils.GetCurrentWorld().ToString();
@@ -1523,12 +1531,11 @@ namespace Ts3Fixes
             (int)CommercialLotSubType.kEP2_ConsignmentStore, (int)CommercialLotSubType.kEP2_FireStation, (int)CommercialLotSubType.kEP2_Junkyard,
             (int)CommercialLotSubType.kEP2_Salon, (int)CommercialLotSubType.kEP3_DiveBarCriminal };
         static int sCbEpRuns, sCbEpBorn;   // harness check "venuetype"
-        static void CbEpVenues(string why)
+        // EA's candidate lots (CloudedCore.EpVenueTargets) and its venue types; null = unknown (thrown)
+        static List<ulong> CbEpTargetList(string why, out int rows, out int[] venueTypes)
         {
-            if (CbCount() <= 0) return;
-            sCbEpRuns++;
             List<ulong> targets = null;
-            int rows = 0;
+            rows = 0; venueTypes = new int[0];
             bool own = InWorldSubState.AutoVenuPlacementData.sAutoVenuPlacementData == null;
             try
             {
@@ -1548,13 +1555,21 @@ namespace Ts3Fixes
                     }
                     List<int> world = new List<int>();
                     foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.LotType == LotType.Commercial) world.Add((int)l.CommercialLotSubType); }
-                    rows = types.Count;
-                    targets = CloudedCore.EpVenueTargets(types.ToArray(), lots.ToArray(), world.ToArray(), sEpAlwaysMissing);
-                    if (why == "ep venue placement") CiEpTargets(targets, types.ToArray(), GameStates.IsNewGame, sEpAlwaysMissing);   // ids op: EA rebuilds these lots
+                    rows = types.Count; venueTypes = types.ToArray();
+                    targets = CloudedCore.EpVenueTargets(venueTypes, lots.ToArray(), world.ToArray(), sEpAlwaysMissing);
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); targets = null; }
             finally { if (own) try { InWorldSubState.AutoVenuPlacementData.Shutdown(); } catch (Exception) { } }
+            return targets;
+        }
+        static void CbEpVenues(string why)
+        {
+            if (CbCount() <= 0) return;
+            sCbEpRuns++;
+            int rows; int[] types;
+            List<ulong> targets = CbEpTargetList(why, out rows, out types);
+            if (targets != null && why == "ep venue placement") CiEpTargets(targets, types, GameStates.IsNewGame, sEpAlwaysMissing);   // ids op: EA rebuilds these lots
             if (targets == null) { CbDiag("cloudedborn: " + why + " targets unknown: page all"); CbPageAll(why, false, null); return; }
             int born = 0;
             foreach (ulong id in targets) if (CbIndex(id) >= 0) { born++; CbFirst(LotManager.GetLot(id), why); }

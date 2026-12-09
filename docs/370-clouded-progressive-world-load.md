@@ -3059,6 +3059,37 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   play-flow page-in logs `settled ... lag=household`. Household rule unchanged (nothing on the lot is touched while unknown).
   Selftest cloudedcensus +5 checks, +3 mutants (112/112); cloudinggates 94/94.
 
+### 65.14 EA 1208l census: §65.13 never fired; B4 targets stay loaded on a new game (2026-12-09, bugfix/ea-1208l-store-1209, built, not run)
+
+- A (RV 0x59800024D0497630 `gone 161 new 643`, BB 0x7880003337782DF0 `gone 141 new 595`, set clouded-1208l-ea169-sp): the
+  §65.13 exemption read the live `GameStates.IsNewGame`, which EA's `PlayFlowState.Shutdown` sets false before the end-of-run op
+  [verified, decompiled + both logs]. Fix: `CiEpExempt` takes the flag recorded at B4 only (`CloudedIdentityCore.EpVenueNewGame`);
+  `CiMarkClear` clears `sCiEpBefore` / `sCiEpNew`. Selftest: live false + B4 true exempts, B4 false + live true does not.
+- B (ST BigPark target 0xAE66004A85972190, page-in check `objects=815/251`, 223 of 251 world-file objects beside EA's new venue):
+  our bug [verified order, ts3native.log of the st job]: B4 `CbFirst` ran the native page-in (`born pagein-native ... rc=-21
+  objects=252`) before `ep venue placement ... born=4` and EA's `PlaceRequiredEPVenues`, but the managed half (pairing `path=defer`,
+  replay, script init, the check) ran frames later, after EA's bulldoze + placement. Why the bulldoze missed 223 objects: they were
+  not yet in the lot's object vector (no script init, LotCurrent unset) [inferred, docs/51 §953]. On a save this keeps both layers.
+- Fix (option b, narrows clouding only, no switch): `CbMark` keeps every lot of `CbEpTargetList` (the B4 target list, shared with
+  `CbEpVenues`) loaded when `ShouldPlaceRequiredEPVenues()` holds at the mark (`CloudedCore.EpMarkKeep`, api 20). EA then
+  bulldozes a fully loaded lot, as vanilla. Unknown targets or a non-placing load: marked as before. Lines
+  `cloudedborn: ep-venue target lot=<id> kept loaded` and `cloudedborn: ep-venue mark world <w> targets <n> kept-loaded <n>`.
+  Option a (finish the page-in check before `RequiredOrig`) needs several frames of script init inside `PlayFlowState.Startup`:
+  rejected as riskier. The old save wizard path (`PlaceLotWizardCheck`, player-driven) is unchanged.
+- Vanilla baseline queue `st-epvenue-vanilla-count-1209-ea` (repro `st-epvenue-vanilla-count`, agent `lot_objects`): the vanilla
+  object count of the lot after Play. Not run.
+- Diag only (RH log `cloudedhooks: disagree type=Sims3.Gameplay.Objects.HiddenRoomMarker classlist=TombRoomMarker hooks=none`):
+  `CldPinOf` walked the base class TombRoomMarker and asked only `CldLifted`; at the mark it now also asks
+  `CloudedCore.SpecialLifted` as the hooks do (outside a mark CldPinOf stays the authority). Selftest row + shape mutation.
+- Build: set clouded-1208l-ea169-sp-fix1 = clouded-1208l-ea169-sp with this ts3fixes; queue
+  `world-census-store-1208l-sp-ea-rerun1-1209` (12 jobs incl. the triage agent's dv hs lp ll mh mv st sweeps and the rh sweep) repinned to it.
+- **Joined with the l3 rule at the 1208o fold (merge/clouded-cost-1208o):** one implementation. `CiEpExempt` reads the B4 flag
+  (`CloudedIdentityCore.EpVenueNewGame(sCiEpNew, live)`, the l3 branch read `sCiEpNew` directly: same value) and calls the
+  9-argument `EpVenueExempt` with the always-missing types and `AllGone` (§65.13 l3 part: a lot that already had the venue type
+  counts as EA's rebuild only when none of its ids survived). `CiEpReset` runs at world quit (l3) and from `CiMarkClear` (fix1).
+  `CbEpVenues` uses the shared `CbEpTargetList` and passes `sEpAlwaysMissing`; `CbMark` keeps new-game targets loaded (`EpMarkKeep`).
+  Steam builds from 1208o carry both; EA-only queue and set rows of the fix1 commit stay on the EA branch.
+
 ## 71. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §71.6 built, NOT RUN)
 
 Rodney 2026-12-05 ~11:00 PHT chose option B (urn lots born at world load, the dead Sims' descriptions held and served, links

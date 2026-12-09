@@ -69,6 +69,7 @@ static class CloudedCensusTest
             Check(C(new[] { EA("TombRoomMarker") }).Pins && C(new[] { EA("SeasonalLotMarker") }).Pins && CloudedCore.Decide(tf) == CloudedCore.kTombOrShell, "§59 off: tomb and festival pins, rule 16");
             CloudedCore.SpecialLift = CloudedCore.kSpTombs;
             Check(!C(new[] { EA("TombRoomMarker") }).Pins && !C(new[] { EA("KeystonePanel") }).Pins && !C(new[] { EA("TreasureSpawnPoint") }).Pins, "§59 tombs: tomb pins lifted");
+            Check(CloudedCore.SpecialLifted("TombRoomMarker") && !CloudedCore.SpecialLifted("SeasonalLotMarker"), "§59 tombs: the class list (CldPinOf walk, a HiddenRoomMarker reaches TombRoomMarker) lifts as the hooks");
             Check(C(new[] { EA("SeasonalLotMarker") }).Pins && C(new[] { EA("BuildableShell") }).Pins, "§59 tombs: festival and shell pins stay");
             Check(CloudedCore.ClassifyHooks(new[] { EA("TombRoomMarker") }, new string[0], false, true, true).Pins, "§59 tombs, not the mark: pin stays");
             Check(CloudedCore.Decide(tf) == CloudedCore.kCloudable, "§59 tombs: tomb-only lot leaves rule 16");
@@ -663,7 +664,7 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 19, "api version 19");
+        Check(CloudedCore.kApiVersion == 20, "api version 20");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
                 CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagPaged, CloudedCore.kFlagVenueMask };
@@ -716,6 +717,8 @@ static class CloudedCensusTest
             Check(t != null && t.Count == 2 && t[0] == 0xA && t[1] == 0xC, "ep venue targets: missing type and always-missing park, present type skipped, no id / repeat lot skipped");
             Check(CloudedCore.EpVenueTargets(new int[] { 10 }, new ulong[0], new int[0], new int[0]) == null && CloudedCore.EpVenueTargets(new int[] { 10 }, new ulong[] { 1 }, null, new int[0]) == null, "ep venue targets: bad input gives null (page all)");
             Check(CloudedCore.EpVenueTargets(new int[0], new ulong[0], new int[0], new int[0]).Count == 0, "ep venue targets: no row, no page-in");
+            Check(CloudedCore.EpMarkKeep(new List<ulong> { 0xA, 0xC }, 0xC) && !CloudedCore.EpMarkKeep(new List<ulong> { 0xA }, 0xC), "ep venue mark: a target stays loaded, another lot clouds");
+            Check(!CloudedCore.EpMarkKeep(null, 0xC), "ep venue mark: not a placing load / targets unknown: clouded as before");
         }
 
         // vacant homes later: only a known-vacant residential lot; occupied or unknown occupancy stays must-load

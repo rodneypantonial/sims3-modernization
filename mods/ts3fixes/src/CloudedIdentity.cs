@@ -38,7 +38,7 @@ namespace Ts3Fixes
 
         // docs/389 S3 row 22: the same ids as a set, for the per-destroy test (List.Contains walked up to 2943 ids per destroy)
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
-        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
+        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; CiEpReset(); }
 
         static void CiMark(ulong lot, List<ulong> ids)
         {
@@ -244,8 +244,8 @@ namespace Ts3Fixes
             int[] before;
             Lot l = LotManager.GetLot(id);
             bool target = sCiEpBefore.TryGetValue(id, out before) && l != null;
-            // new game as EA's own gate saw it at B4: PlayFlowState.Shutdown sets IsNewGame=false before the op runs (EA laptop run)
-            if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew, before[0] == 1, before[1],
+            // new game as EA's own gate saw it at B4 (CloudedIdentityCore.EpVenueNewGame): PlayFlowState.Shutdown sets IsNewGame=false before the op runs
+            if (!target || !CloudedIdentityCore.EpVenueExempt(true, CloudedIdentityCore.EpVenueNewGame(sCiEpNew, Sims3.Gameplay.GameStates.IsNewGame), before[0] == 1, before[1],
                 l.LotType == LotType.Commercial, (int)l.CommercialLotSubType, sCiEpSubs, sCiEpAlways, CloudedIdentityCore.AllGone(want, ids))) return false;
             string[] g = CloudedIdentityCore.IdDiff(want, ids, 0).Split(' ');   // "gone N new M"
             CbDiag("ids: ep-venue exempt lot=0x" + id.ToString("X16") + " gone=" + g[1] + " new=" + g[3]);

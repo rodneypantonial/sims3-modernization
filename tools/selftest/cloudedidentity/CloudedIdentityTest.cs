@@ -38,6 +38,8 @@ static class CloudedIdentityTest
             int[] subs = { 22, 40 };
             Check(CloudedIdentityCore.EpVenueExempt(true, true, false, 0, true, 22, subs), "ep venue: target, new game, residential -> venue: exempt");
             Check(CloudedIdentityCore.EpVenueExempt(true, true, true, 5, true, 40, subs), "ep venue: commercial subtype changed to a venue: exempt");
+            Check(CloudedIdentityCore.EpVenueExempt(true, CloudedIdentityCore.EpVenueNewGame(true, false), false, 0, true, 22, subs), "ep venue: B4 new game, live flag false at the ids op (PlayFlowState.Shutdown): exempt");
+            Check(!CloudedIdentityCore.EpVenueNewGame(false, true), "ep venue: no B4 new game, live flag true: not a new game");
             Check(!CloudedIdentityCore.EpVenueExempt(false, true, false, 0, true, 22, subs), "ep venue: not a B4 target: not exempt");
             Check(!CloudedIdentityCore.EpVenueExempt(true, false, false, 0, true, 22, subs), "ep venue: not a new game: not exempt");
             Check(!CloudedIdentityCore.EpVenueExempt(true, true, true, 22, true, 22, subs), "ep venue: lot type unchanged: not exempt");

@@ -358,7 +358,7 @@ namespace Ts3Fixes
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
                 if (CloudedCore.PinClass(t.Name) && (community || !CloudedCore.RoleGiverClass(t.Name)))   // sec. 48 as ClassifyHooks H7: role-giver classes pin community lots only
                 {
-                    if (CldLifted(t.Name)) return null;   // replayed at page-in; a pinned subclass name was met first in the walk
+                    if (CldLifted(t.Name) || (sCldLiftWb >= 0 && CloudedCore.SpecialLifted(t.Name))) return null;   // replayed at page-in; a pinned subclass name was met first in the walk. Mark only: a special kind (HiddenRoomMarker : TombRoomMarker) as the hooks lift it (RH 1208l disagree)
                     key = t.Name; return "world-start fixup class " + t.Name;
                 }
             return null;
