@@ -866,7 +866,7 @@
         "SKIP clouded: born version 1 Born=0 Verbose=0 KeepObjects=0: off (Born=0)"
       ]
     },
-    "^ts3native 0\\.36\\.323-csl1209 ": {
+    "^ts3native 0\\.36\\.329-cc1208q ": {
       "match": [
         "ts3native 0.36.329-cc1208q 2026-12-07 23:50:00"
       ],
@@ -989,7 +989,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.323-csl1209 ": 1,
+        "^ts3native 0\\.36\\.329-cc1208q ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1125,7 +1125,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.323-csl1209 ": 1,
+        "^ts3native 0\\.36\\.329-cc1208q ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

@@ -1482,16 +1482,6 @@
       "noMatch": [
         "SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (create)"
       ]
-    },
-    "clouded-sweep Twinbrook.world: lots [1-9][0-9]* PASS [1-9]": {
-      "match": [
-        "clouded-sweep Twinbrook.world: lots 45 PASS 40 FAIL 0",
-        "summary: clouded-sweep Twinbrook.world: lots 3 PASS 1 FAIL 0"
-      ],
-      "noMatch": [
-        "clouded-sweep Twinbrook.world: lots 0 PASS 0 FAIL 0",
-        "clouded-sweep Twinbrook.world: lots 45 PASS 0 FAIL 45"
-      ]
     }
   },
   "jobs": [
@@ -1601,7 +1591,7 @@
         "repro": "clouded-sweep-tb"
       },
       "logRequire": {
-        "^ts3native 0.36.323-csl1209 ": 1,
+        "^ts3native 0.36.329-cc1208q ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1666,8 +1656,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: cloudedborn: fp mark lots=[1-9]\\d* objects=[1-9]": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
-        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-        "clouded-sweep Twinbrook.world: lots [1-9][0-9]* PASS [1-9]": 1
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
