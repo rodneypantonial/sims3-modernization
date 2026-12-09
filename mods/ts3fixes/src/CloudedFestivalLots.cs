@@ -34,8 +34,18 @@ namespace Ts3Fixes
     // 6103 page-in kick replays, 6104 name / venue reads answered while out, 6105 snapshot misses (must 0).
     public static partial class Fixes
     {
+        const int kFlKickDeferred = 6111, kFlLeadWide = 6112;   // docs/398: kick handed to a one-shot task; window tests that only the speed-widened lead made true
         const int kFlOut = 6100, kFlDue = 6101, kFlAlarms = 6102, kFlKick = 6103, kFlReads = 6104, kFlMiss = 6105;
         const float kFlLeadHours = 1f;   // page-in lead before the opening hour (a page-in takes well under a sim hour)
+
+        // docs/398: the lead scales with the game speed (a page-in takes the same real time, a sim hour passes faster)
+        static float FlLead()
+        {
+            int sp = 1;
+            try { Sims3.SimIFace.Gameflow.GameSpeed g = Sims3.Gameplay.Gameflow.CurrentGameSpeed; sp = g == Sims3.SimIFace.Gameflow.GameSpeed.Double ? 2 : g == Sims3.SimIFace.Gameflow.GameSpeed.Triple ? 3 : g == Sims3.SimIFace.Gameflow.GameSpeed.Skip ? 4 : 1; }
+            catch (Exception) { }
+            return CloudedFestivalCore.Lead(kFlLeadHours, sp);
+        }
 
         sealed class FlSnap { public int Season; public int[] Items; public string Name; public MetaAutonomyVenueType Venue; public float Open, Close; public bool DueLogged; }
         static readonly Dictionary<ulong, FlSnap> sFlSnap = new Dictionary<ulong, FlSnap>();
@@ -118,7 +128,7 @@ namespace Ts3Fixes
                         kick = CloudedFestivalCore.KickPending(season, FlTarget(items, false), items);
                         float open, close;
                         FlHours(lot, lot.GetMetaAutonomyVenueType(), out open, out close);
-                        window = CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, open, close, kFlLeadHours);
+                        window = CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, open, close, FlLead());
                         notice = lot.AlarmManager.GetTimeLeft((AlarmHandle)sFlTnsF.GetValue(m), TimeUnit.Minutes) > 0f;
                         job = Sims3.Gameplay.Careers.Occupation.DoesLotHaveAnyActiveJobs(lot);
                     }
@@ -163,7 +173,7 @@ namespace Ts3Fixes
         {
             FlSnap s;
             if (!FlOn() || !sFlSnap.TryGetValue(lot.LotId, out s)) return lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival;
-            bool window = CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, s.Open, s.Close, kFlLeadHours);
+            bool window = CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, s.Open, s.Close, FlLead());
             bool kick = FlTestNoDue ? false : CloudedFestivalCore.KickPending(s.Season, FlTarget(s.Items, false), s.Items);
             if (FlTestNoDue) window = false;
             bool job = Sims3.Gameplay.Careers.Occupation.DoesLotHaveAnyActiveJobs(lot);   // household scope: never held out by the stress flag
@@ -172,6 +182,7 @@ namespace Ts3Fixes
             {
                 s.DueLogged = true;
                 PatchCounters()[kFlDue]++;
+                if (window && !job && !kick && !CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, s.Open, s.Close, kFlLeadHours)) PatchCounters()[kFlLeadWide]++;   // docs/398: due only through the speed-widened lead
                 CbDiag(string.Format("cloudedborn: festival-due lot=0x{0}{1}{2}{3} hour={4}", lot.LotId.ToString("X16"), job ? " job" : "", window ? " window" : "", kick ? " kick" : "", SimClock.HoursPassedOfDay.ToString("F2")));
             }
             return due;
@@ -207,10 +218,38 @@ namespace Ts3Fixes
                 sFlAlarms.Invoke(m, new object[] { lot, lot });
                 CbDiag("cloudedborn: festival-in lot=0x" + lot.LotId.ToString("X16") + " kick skipped unknown-scope");
             }
-            else { PatchCounters()[kFlKick]++; SmKick(lot, ms); }
+            else
+            {
+                PatchCounters()[kFlKick]++;
+                // docs/398 (I-742-6): EA's SetSeason resets Sims / intersecting objects and regenerates the imposter only in a yielding context
+                if (CloudedFestivalCore.KickRoute(true, Simulator.CheckYieldingContext(false)) == CloudedFestivalCore.kKickNow) SmKick(lot, ms);
+                else { PatchCounters()[kFlKickDeferred]++; Simulator.AddObject(new FlKickTask(lot.LotId)); }
+            }
             CbDiag(string.Format("cloudedborn: festival-in lot=0x{0} replay={1} season={2}/{3} kick={4} missed={5} {6} {7}", lot.LotId.ToString("X16"),
                 CloudedFestivalCore.ReplayName(r), season, s.Season, kick ? 1 : 0, missed ? 1 : 0, vis, eggs));
             return true;
+        }
+
+        // the kick of a page-in replay that ran outside a yielding context: a task's Simulate yields, so SetSeason does its resets
+        // and the imposter regeneration. The lot may have left meanwhile (re-cloud again) or the marker changed: then nothing is kicked
+        // and the next page-in replays it from the logged season again.
+        sealed class FlKickTask : Task
+        {
+            readonly ulong mId;
+            public FlKickTask(ulong id) { mId = id; }
+            public override void Simulate()
+            {
+                try
+                {
+                    Lot lot = LotManager.GetLot(mId);
+                    if (lot == null || GameStates.IsWorldShuttingDown || Household.ActiveHousehold == null) { CbDiag("cloudedborn: festival-kick lot=0x" + mId.ToString("X16") + " deferred dropped"); return; }
+                    SeasonalLotMarker[] ms = lot.GetObjects<SeasonalLotMarker>();
+                    if (ms.Length != 1 || ms[0] == null) { CbDiag("cloudedborn: festival-kick lot=0x" + mId.ToString("X16") + " deferred dropped markers=" + ms.Length); return; }
+                    CbDiag("cloudedborn: festival-kick lot=0x" + mId.ToString("X16") + " deferred yielding=" + (Simulator.CheckYieldingContext(false) ? 1 : 0));
+                    SmKick(lot, ms);
+                }
+                catch (Exception x) { ShortcutLog("cloudedborn: festival deferred kick threw " + x.GetType().Name + ": " + x.Message); }
+            }
         }
 
         // the season sets' world state as the loaded marker keeps it (EA's InitialUpdate / SetSeason end state, without SetSeason's
@@ -330,7 +369,7 @@ namespace Ts3Fixes
             MetaAutonomyVenueType v = lot.GetMetaAutonomyVenueType();
             if (FlReflect()) FlHours(lot, v, out open, out close); else { open = close = -1f; }
             string r = "festival-state: lot=0x" + lid.ToString("X16") + " out=" + (out1 ? 1 : 0) + " markers=" + markers + " season=" + season + " target=" + target
-                + " kick=" + (kick ? 1 : 0) + " venue=" + v + " window=" + (CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, open, close, kFlLeadHours) ? 1 : 0)
+                + " kick=" + (kick ? 1 : 0) + " venue=" + v + " window=" + (CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, open, close, FlLead()) ? 1 : 0)
                 + " snap=" + (snap ? 1 : 0) + " hour=" + SimClock.HoursPassedOfDay.ToString("F2") + " name=" + lot.Name;
             DiagLine(r);
             return r;

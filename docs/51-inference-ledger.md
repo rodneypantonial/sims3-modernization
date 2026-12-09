@@ -9106,3 +9106,13 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 |---|---|---|---|---|---|---|---|
 | V-752-1 | 370 §104.10 | Civic Plaza 14/15 and its round trip 15/14 are one extra subtract: 17 - Fx 1 - kept 1 - hidden 1 at the check, 17 - 1 - 1 at the reload | rerun3-1208 bp-treedrop-b ts3native.log: `before=2`, `kept spawns=1 hidden=1`, `native 17/17 fx 1/1`, ids equal | log arithmetic | numbers add up | another term differs | **verified** |
 | I-752-2 | 370 §104.10 | The hidden entry stored at the page-in was the WeatherStone's VisualEffect (type `2DA18F83`) | 2 native entries before the page-in, one the WeatherStone; effects of the lot listed at its re-cloud | rerun `clouded-bp-treedrop-rerun-1209`: Civic Plaza `kept ... hidden=0` and page-in equal | hidden=0, equal | hidden=1 or still 14/15 | **inferred** |
+
+## 751. Festival follow-ups (2026-12-09, docs/398, static + selftest, no game run)
+
+Same columns as §3. Decompiled Sims3GameplaySystems (game-copy, not committed).
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-751-1 | 398 | `SetSeason` resets Sims / objects (`SetObjectToReset`, two `Simulator.Sleep(0)`) only with `CheckYieldingContext(false)` true; `RegenImposter` / `SetImposterMode` likewise (community lot) | SeasonalLotMarker.cs 812, 853, 965, 1010 | - | - | - | **verified** (settles the premise of I-742-6) |
+| I-751-2 | 398 | A task's `Simulate` runs in a yielding context, so the deferred kick (`FlKickTask`) gets the resets and the imposter regeneration | other `Task` subclasses here call `Simulator.Sleep(0)` in `Simulate` (CbTask) | `festival-kick .. deferred yielding=1` | 1 | `yielding=0` | inferred |
+| I-751-3 | 398 | A page-in takes about the same real time at every game speed, so the lead must scale with the sim-time rate (factor 1/2/3/4 as the ETA) | `CloudedSliced.SpiEtaMs` factor; no measurement of the sim-hour length at Skip | `festival-due .. window` hours at a page-in at speed 3 | opening not yet passed | page-in after the opening | inferred |
