@@ -1,0 +1,4 @@
+{
+  "_doc": "Fixes on branches that are not in the running chain's build yet (docs/378 section 6). triage-pack.ts treats each entry as a known cause fixed in `tip`: a failing check or lot that matches is 'covered-pending' (no agent) until `tip` is in the job's build, then it is UNKNOWN (regression). The merger updates this list at every fold: add on a fix push, delete when the tip is in the pinned build. Entry: id, branch, tip (commit), on ('verdict' = regex on the check text, 'lot' = on the lot log lines), match (regex), optional when (regex on all run facts), note, cases.match (real lines, required), cases.noMatch.",
+  "pending": []
+}
