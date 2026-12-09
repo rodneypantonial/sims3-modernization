@@ -1880,6 +1880,7 @@ namespace Ts3Fixes
             if (op != null && (op.StartsWith("recloud-lottype:") || op.StartsWith("recloud-melt:"))) return SmHarness(op);   // docs/370 sec. 161 (also the vanilla arm, born off)
             if (op == "masterpush-setup") return MrpSetup();   // docs/370 §166.6 harness: stereo + broken wall speaker on a deferrable lot
             if (op != null && op.StartsWith("masterpush:")) return MrpOp(op);   // docs/370 §166 (CloudedMasterPush.cs; also with born off)
+            if (op != null && op.StartsWith("festival-")) return FlHarness(op);   // docs/370 §164
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             // re-cloud on demand (docs/370 §75, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status

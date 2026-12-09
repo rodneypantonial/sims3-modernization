@@ -265557,5 +265557,874 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-festival-sv",
+    "bug": "docs/370 sec. 164: festival lots refused by re-cloud (M4); clouding them needs an exact festival replay at page-in",
+    "fix": "ts3fixes CloudedFestivalLots.cs + CloudedFestivalCore.cs (kCloudedFestivalLots, default off)",
+    "save": "menu",
+    "note": "Fix arm. Forced (stress, labelled): test_env season / clock jumps, recloud-kind:festival, festival-nodue around case 3. Not forced: when the live rule pages the lot in (window / kick). Pass = festival-state sequence equal to the vanilla arm, recloud in census=equal x3, festival-in replay=alarms x2 + replay=kick x1.",
+    "expect": "festival-out x3, festival-due kick + window, festival-in replay=alarms / kick, recloud in census=equal, festival-state lines equal to the vanilla arm",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season fall, clock to 4:00 (passes a 3:00: vanilla's kick on the loaded festival lot; day 0 may show the Construction set)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day: the 8:00 festival notice and the open hours are past (a lot with a pending notice never clouds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+        },
+        "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:festival"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:festival$",
+        "note": "case 1 (census round trip + a festival that starts while clouded): re-cloud the festival lot outside its window",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:out"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:out"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=1 markers=0 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 snap=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
+        },
+        "note": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "winter"
+        },
+        "waitS": 3,
+        "note": "season winter (ForceRequestSeason): the festival that starts at the next 3:00; fix arm: the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+        },
+        "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "new set after the 3:00 kick, as a lot that never left"
+        },
+        "note": "new set after the 3:00 kick, as a lot that never left"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day (notice and open hours past)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:festival"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:festival$",
+        "note": "case 2 (window, mid-festival page-in): re-cloud at 0:00",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 12
+        },
+        "waitS": 3,
+        "note": "clock to 12:00: inside the festival window (fix arm: festival-due ... window pages the lot in at the lead hour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "mid-festival: loaded, window open"
+        },
+        "note": "mid-festival: loaded, window open"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:1"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 1$",
+        "note": "STRESS (labelled): keep the lot out over the next season change and 3:00, the late page-in path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:festival"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:festival$",
+        "note": "case 3 (season change + 3:00 while clouded, late page-in): re-cloud at 0:00",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "spring",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season spring, clock to 4:00 (fix arm: the lot stays out over the 3:00 kick)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:0"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 0$",
+        "note": "live rule back: the kick pending pages the lot in; the page-in replays the missed kick (replay=kick)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "new set after the (replayed) kick"
+        },
+        "note": "new set after the (replayed) kick"
+      }
+    ]
+  },
+  {
+    "id": "clouded-festival-vanilla-sv",
+    "bug": "docs/370 sec. 164: festival lots refused by re-cloud (M4); clouding them needs an exact festival replay at page-in",
+    "fix": "ts3fixes CloudedFestivalLots.cs + CloudedFestivalCore.cs (kCloudedFestivalLots, default off)",
+    "save": "menu",
+    "note": "Vanilla arm (Clouded.Born=0): the same clock / season steps on a loaded festival lot; its festival-state sequence is the reference.",
+    "expect": "festival-state lines (season, target, kick, venue) after each step",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game on Sunset Valley (Clouded.Born=0: nothing clouds; vanilla arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season fall, clock to 4:00 (passes a 3:00: vanilla's kick on the loaded festival lot; day 0 may show the Construction set)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day: the 8:00 festival notice and the open hours are past (a lot with a pending notice never clouds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+        },
+        "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "winter"
+        },
+        "waitS": 3,
+        "note": "season winter (ForceRequestSeason): the festival that starts at the next 3:00; fix arm: the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+        },
+        "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "new set after the 3:00 kick, as a lot that never left"
+        },
+        "note": "new set after the 3:00 kick, as a lot that never left"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day (notice and open hours past)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 12
+        },
+        "waitS": 3,
+        "note": "clock to 12:00: inside the festival window (fix arm: festival-due ... window pages the lot in at the lead hour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "mid-festival: loaded, window open"
+        },
+        "note": "mid-festival: loaded, window open"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "spring",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season spring, clock to 4:00 (fix arm: the lot stays out over the 3:00 kick)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "new set after the (replayed) kick"
+        },
+        "note": "new set after the (replayed) kick"
+      }
+    ]
   }
 ]

@@ -9032,3 +9032,17 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems / Sims3Gameplay
 | I-745-4 | 370 §165 E | A piece whose station import fails (`ImportContent` flag2: a piece imported after the station) can stay on the lot unslotted while the alarm assembles 4 new ones (old + new = duplicates); EA's own serializer, so vanilla's save load does the same. The rule refuses such a lot (lot piece count != slot count), it stays exact | V-745-1 import order not read in native | a `station ... remade=refused` line on a re-cloud row | never seen | seen: exactness fix candidate (§165 E) | open |
 | I-745-5 | 370 §165 D | `Jig.ExportContent` returning false means the save writer skips jigs | the false return; writer not read | read the writer's ExportContent use | - | - | open |
 | I-745-6 | 370 §165 A | A Spirit made before the mark of a born lot is the native-only one seen at the page-in (world-load spawner roll before our hook ran) | `nativeonly=1[class=Spirit src=native]` lines | first rerun: Phoenix lot nativeonly Spirit gone or counted at mark only | - | - | open |
+
+## 742. Festival lots clouding (2026-12-09, docs/370 §164, static + selftest, no game run)
+
+Same columns as §3. Decompiled Sims3GameplaySystems (game-copy, not committed).
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-742-1 | 370 §164 | The 3:00 cleanup kicks a festival marker only through `MagicallyCleanUp`'s `IsKickNeeded` (Sims sent home, `ChangeSeason` after 1 h or 1 min), and returns before it when `Occupation.DoesLotHaveAnyActiveJobs`; a 3:00 with no season change runs no UpdateSeason, alarm or egg step | Lot.cs 7729-7915, LotManager.cs 600-631 | - | - | - | **verified** |
+| V-742-2 | 370 §164 | `IsKickNeeded` has side effects (venue preferences, `kFestivalStarted`, notice alarm at `max(8 - h, 1)` h); `UpdateSeason(false)` with an unchanged season only re-arms the two light alarms at the same hours | SeasonalLotMarker.cs 1037-1133 | - | - | - | **verified** |
+| V-742-3 | 370 §164 | The festival venue type follows the marker season only (no weekday test): a festival runs every day of its season; light hours = venue tuning or 8-23 | Lot.cs 3410-3429, SeasonalLotMarker.cs 257-356 | - | - | - | **verified** |
+| I-742-4 | 370 §164 | A re-cloud page-in may bring off-season festival items back in the world (persist writer + native recreation do not carry `InWorld`) | not read in the native page-in | `festival-in .. vis=..fixed:N` | fixed=0 (the page kept it) | fixed>0 (our restore was needed) | inferred |
+| I-742-5 | 370 §164 | The Lot record's `EggHuntController.mPlacedEggs` points at the page-out instances after a re-cloud page-in (record outside the page, eggs recreated under the same ids) | CloudedBornScript.cs 185 (new instances), EggHuntController.cs 34 | `eggs=n,remapped:m` in spring | remapped>0 | - | inferred |
+| I-742-6 | 370 §164 | The late-page-in kick (`SmKick` in the replay step) may run outside a yielding context, so `SetSeason` skips the resets of Sims / intersecting objects and `RegenImposter` | SeasonalLotMarker.cs 853, 1010 | case 3 of `clouded-festival-sv` | set swapped, no stuck objects | stale imposter / overlapping objects | inferred |
+| I-742-7 | 370 §164 | `SeasonalLotMarker.PostWorldLoad` has no C# caller; it is reached (if at all) through the world initializer list, so V-732-6's "vanilla's world load calls UpdateSeason" needs that list checked | grep of the decompiled code | initializer list resource | listed | not listed (V-732-6 wrong) | inferred |

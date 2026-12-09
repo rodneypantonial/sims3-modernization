@@ -645,7 +645,14 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedBorn.cs', 'ApplyCloudedSeasonMutations();'],
     ['mods/ts3fixes/src/CloudedBorn.cs', 'SpTravelHook(); SmWorldLoaded();'],
     ['mods/ts3fixes/src/CloudedRecloud.cs', 'string fest = RcFestivalRefusal(lot);'],
-    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (!k || RcFestivalRefusal(lot) != null) continue;'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (!k || kind != "festival" && RcFestivalRefusal(lot) != null) continue;'],
+    // docs/370 §164: the refusal goes through FlRefusal (off = the M4 string), the live rule through FlDue, the page-in through FlMarkerReplay
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'static string RcFestivalRefusal(Lot lot) { return FlRefusal(lot); }'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (FlMarkerReplay(lot, ms)) return;'],
+    ['mods/ts3fixes/src/CloudedSpecial.cs', 'CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, id);'],
+    ['mods/ts3fixes/src/CloudedFestivalLots.cs', 'static bool FlOn() { return Instantiator.kCloudedFestivalLots && CbSeasonOn() && AcOn(); }'],
+    ['mods/ts3fixes/src/Instantiator.cs', 'public static bool kCloudedFestivalLots = false;'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'delegate { SmMarkerReplay(lot); }'],
   ];
   for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL season replay: ${f} missing ${n}`); process.exit(1); }

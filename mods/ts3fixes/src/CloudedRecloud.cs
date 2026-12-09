@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset();
+            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -127,7 +127,7 @@ namespace Ts3Fixes
             RcSliceFlushAny("quit");   // docs/370 §114: the row is written; the drop ends as the one-call drop would
             sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
-            AcWorldReset(); MrpWorldReset();
+            AcWorldReset(); MrpWorldReset(); FlWorldReset();
         }
 
         static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
@@ -1161,6 +1161,7 @@ namespace Ts3Fixes
             }
             AcCapture(lot, id, vector);   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
             MrpMark(lot, id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
+            FlCapture(lot, id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
             RcSlice sl = new RcSlice();
             sl.Id = id; sl.Lot = lot; sl.Vector = vector; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
@@ -2207,12 +2208,13 @@ namespace Ts3Fixes
                     if (kind == "rabbithole") k = lot.GetObjects<RabbitHole>().Length > 0;
                     else if (kind == "npccar") k = lot.Household != null && lot.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>().Length > 0;
                     else if (kind == "venue") k = lot.IsCommunityLot && lot.GetObjects<RabbitHole>().Length == 0 && lot.GetObjects<IUrnstone>().Length == 0;
+                    else if (kind == "festival") k = lot.GetObjects<Sims3.Gameplay.Objects.SeasonalLotMarker>().Length == 1 && lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival;   // docs/370 §164 repro
                     else if (kind == "vacant") k = lot.LotType == LotType.Residential && lot.Household == null && lot.GetObjects<GameObject>().Length >= 20;   // docs/370 sec. 161 M18 repro: a furnished vacant home
                     else if (kind == "cemetery") k = lot.GetObjects<Sims3.Gameplay.Objects.Urnstone>().Length > 0;
                     else if (kind == "far") k = HpFarLot(lot);   // hhplan-1209: a far lot nothing holds, for the household route / camera steps
                     else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §78.2: RcUnitRefusal repro
                     else return 0;
-                    if (!k || RcFestivalRefusal(lot) != null) continue;   // docs/370 §161 M4: never the "any" fallback either
+                    if (!k || kind != "festival" && RcFestivalRefusal(lot) != null) continue;   // a festival pick answers its own refusal (RcOut)   // docs/370 §161 M4: never the "any" fallback either
                     if (any == 0) any = lot.LotId;
                     List<ulong> ids = new List<ulong>();
                     RcCensus(lot.LotId, ids);
