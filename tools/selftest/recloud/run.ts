@@ -291,7 +291,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209 drop note: load drop', 'CloudedProxy.cs', 'CkDropNote(pre.OwnerDescription, "load-drop", "CareerManager.OnLoadFixup");', ''],
     ['1209 drop note: only while lots are clouded', 'CloudedProxy.cs', 'if (d == null || CbCount() <= 0) return;', 'if (d == null) return;'],
     ['1209 drop note: parked leave', 'CloudedRhGate.cs', 'CkDropNote(d, "leave-parked",', 'CkDropNoteX(d, "leave-parked",'],
-    ['1209 drop note: unparked leave past the log cap', 'CloudedRhGate.cs', 'CkDropNote(d, "leave-run", who + " by=" + by + " reason " + (Career.LeaveJobReason)reason);\r\n                }', '}'],
+    ['1209 drop note: unparked leave past the log cap', 'CloudedRhGate.cs', 'CkDropNote(d, "leave-run", who + " via " + by + " reason " + (Career.LeaveJobReason)reason);\r\n                }', '}'],
     ['1209 drop note: NPC acquire only (household untouched)', 'CloudedRhGate.cs', 'if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)', 'if (CbCount() > 0 && od != null)'],
     ['1209 drop note: acquire caller walk capped', 'CloudedRhGate.cs', 'if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);', 'RhLjModCaller(out who, out by);'],
   ];
