@@ -196096,12 +196096,15 @@
         "note": "block path: another spawner is moved onto the clouded lot for one attempt, EA's spawn is placed there and the gate destroys it (counter 6021)"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "reflect_call",
         "args": {
-          "speed": "ultra"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-age:24"
+          ]
         },
-        "waitS": 30,
-        "note": "sim hours pass while the lot is out, so the catch-up has alarms to replay"
+        "mustMatch": "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$",
+        "note": "forced (docs/TESTING.md: force, never wait): every re-clouded lot still out counts as out 24 h longer, so the page-in catch-up replays the spawner alarms (TriggerSpawn). Replaces the 30 s ultra wait: 1208o rerun6 paged the block lot in after 1.0 h by a venue visit, no spawner alarm was due (mechanisms=none)"
       },
       {
         "cmd": "set_speed",
@@ -196247,6 +196250,16 @@
         "noMatch": [
           "cloudedborn: roundtrip listed 40 equal 39 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+        ]
+      },
+      "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$": {
+        "match": [
+          "recloud: aged 2 lots by 24h out 2 household 0 unset 0"
+        ],
+        "noMatch": [
+          "recloud: aged 0 lots by 24h out 0 household 0 unset 0",
+          "recloud: aged 1 lots by 24h out 2 household 1 unset 0",
+          "recloud: age REFUSED bad hours 24x"
         ]
       }
     }

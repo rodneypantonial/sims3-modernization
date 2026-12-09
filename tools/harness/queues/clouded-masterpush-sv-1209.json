@@ -493,14 +493,6 @@
         "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 pushed=3 list-fx=0 no-master=0"
       ]
     },
-    "clouded-masterpush: lot=0x[0-9A-F]{16} scope=household": {
-      "match": [
-        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 scope=household pushed=0 check=skipped"
-      ],
-      "noMatch": [
-        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 deferred scope=unknown (no active household yet)"
-      ]
-    },
     "clouded-masterpush: setup lot=0x[0-9A-F]{16} stereo=1 speakers=1 linked=1 broken=1 on=1": {
       "match": [
         "ts3fixes: clouded-masterpush: setup lot=0x6C11001BA64BDAF0 stereo=1 speakers=1 linked=1 broken=1 on=1"
@@ -527,6 +519,16 @@
       ],
       "noMatch": [
         "ts3fixes: clouded-masterpush: setup lot=0x6C11001BA64BDAF0 stereo=1 speakers=1 linked=1 broken=1 on=1"
+      ]
+    },
+    "clouded-masterpush: lot=0x[0-9A-F]{16} scope=(?!household pushed=0 check=skipped$)": {
+      "match": [
+        "ts3fixes: clouded-masterpush: lot=0x5DE50042E8863420 scope=unknown pushed=0"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 scope=household pushed=0 check=skipped",
+        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 deferred scope=unknown (no active household yet)",
+        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 pushed=3 list-fx=0 no-master=0"
       ]
     }
   },
@@ -620,8 +622,8 @@
         "cloudedsaveload: pageone .* (in no|equal no)": 0,
         "clouded-masterpush: check lot=0x[0-9A-F]{16} dependents=\\d+( late=1)? differs": 0,
         "clouded-masterpush: .* threw": 0,
-        "clouded-masterpush: lot=0x[0-9A-F]{16} scope=household": 0,
-        "clouded-masterpush: setup .*speakers=0": 0
+        "clouded-masterpush: setup .*speakers=0": 0,
+        "clouded-masterpush: lot=0x[0-9A-F]{16} scope=(?!household pushed=0 check=skipped$)": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
