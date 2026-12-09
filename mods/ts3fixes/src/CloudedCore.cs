@@ -409,6 +409,14 @@ namespace Ts3Fixes
             return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;
         }
 
+        // §171 feed (Rodney 2026-12-09): the pass's candidates go to the §75 re-cloud one at a time, never as a mark row. Due only
+        // with re-cloud on, a candidate left, no re-cloud op running, the household known (unknown counts as household), live mode
+        // and no save; RcOut still runs RecloudDecide (household, selected Sim, unknown scope refuse) on each candidate.
+        public static bool SecondFeedDue(bool recloudOn, bool candidates, bool jobBusy, bool householdKnown, bool live, bool saving)
+        {
+            return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;
+        }
+
         // §171 read-back (queues read it)
         public static string SecondPassLine(string world, int n, int skippedHh, int skippedHeld, int skippedChanged, int skippedOther, int deferred)
         {

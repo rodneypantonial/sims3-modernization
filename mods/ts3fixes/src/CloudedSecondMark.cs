@@ -26,7 +26,11 @@ namespace Ts3Fixes
         static long sCb2DueAt;
         static List<ulong> sCb2EpKeep;
 
-        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; }
+        // §171 feed: candidates waiting for the §75 re-cloud, and the one whose op runs now (0 = none)
+        static readonly List<ulong> sCb2Feed = new List<ulong>();
+        static ulong sCb2FeedLot;
+
+        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2FeedLot = 0; }
 
         // pass 1, a lot the household rule deferred: travel-home kinds never come back (§167), the rest is read as the mark reads
         static void Cb2Defer(Lot lot, Dictionary<ulong, bool> markSp)
@@ -50,6 +54,7 @@ namespace Ts3Fixes
         // CbStep: due once the household is known and at home in live mode; runs after 2 s of being due (arrival placement settles)
         static void Cb2Step()
         {
+            Cb2FeedStep();
             if (!sCb2Pending) return;
             bool due;
             try
@@ -131,11 +136,52 @@ namespace Ts3Fixes
                     // §171: no pass-2 row reaches the native list; the next world-file load (household unknown) would born it (§167)
                     if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }
                     n++;
-                    CbDiag("cloudedborn: born-second-pass candidate lot=0x" + lot.LotId.ToString("X16") + " objects=" + now.Count + " vacant=" + vacant + " (not written)");
+                    bool feed = RecloudOn();   // §171 feed: the §75 re-cloud pages it out in this load (its own switch, default off)
+                    if (feed) sCb2Feed.Add(lot.LotId);
+                    CbDiag("cloudedborn: born-second-pass candidate lot=0x" + lot.LotId.ToString("X16") + " objects=" + now.Count + " vacant=" + vacant + " (not written" + (feed ? ", fed to re-cloud)" : ")"));
                 }
                 catch (Exception x) { skOther++; ShortcutLog("cloudedborn: second mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
-            CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " written=0");
+            CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " written=0 fed=" + sCb2Feed.Count);
+        }
+
+        // harness "secondpass": the repro waits for done=True (pass ran, feed list empty, no feed op running)
+        static string Cb2Status()
+        {
+            return "secondpass pending=" + sCb2Pending + " feed=" + sCb2Feed.Count + " running=0x" + sCb2FeedLot.ToString("X16")
+                + " done=" + (!sCb2Pending && sCb2Feed.Count == 0 && sCb2FeedLot == 0);
+        }
+
+        // §171 feed step: one candidate per §75 re-cloud op (the harness op path, so RcOut / RecloudDecide / slicing / retries are
+        // the re-cloud's own); the next starts when the op answered. A harness op that runs first is waited for, never replaced.
+        static void Cb2FeedStep()
+        {
+            if (sCb2Feed.Count == 0 && sCb2FeedLot == 0) return;
+            if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
+            if (sCb2FeedLot != 0)
+            {
+                if (sRcJob != null) return;
+                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + (sRcJobAnswer ?? "recloud: out"));
+                sCb2FeedLot = 0;
+                if (sCb2Feed.Count == 0) { CbDiag("cloudedborn: born-second-pass feed done"); return; }
+            }
+            bool due;
+            try
+            {
+                Household hh = Household.ActiveHousehold;
+                due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sCbSaving || SaveInProgress());
+            }
+            catch (Exception) { due = false; }
+            if (!due) return;
+            ulong id = sCb2Feed[0];
+            sCb2Feed.RemoveAt(0);
+            string r = RcHarness("recloud:0x" + id.ToString("X16"));
+            if (r != null && r.StartsWith("recloud: begun")) sCb2FeedLot = id;
+            else
+            {
+                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + id.ToString("X16") + " answer " + r);
+                if (sCb2Feed.Count == 0) CbDiag("cloudedborn: born-second-pass feed done");
+            }
         }
 
         // §171 home gate shell: the facts of CbHomeGate, read with the household known now; unknown on error (stays loaded)

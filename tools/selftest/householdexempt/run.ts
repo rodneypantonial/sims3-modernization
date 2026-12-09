@@ -101,6 +101,8 @@ const SHAPES: [string, string][] = [
   ['CloudedSecondMark.cs', 'uint[] row = Cb2Read(now, pass);'],
   ['CloudedSecondMark.cs', 'int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);'],
   ['CloudedSecondMark.cs', 'if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }'],
+  ['CloudedSecondMark.cs', 'due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sCbSaving || SaveInProgress());'],
+  ['CloudedSecondMark.cs', 'string r = RcHarness("recloud:0x" + id.ToString("X16"));'],
   ['CloudedSecondMark.cs', 'if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }'],
 ];
 const srcN: Record<string, string> = {};
@@ -170,6 +172,9 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'second: pass-2 row honoured before the household is known', 'return rowPass == 1 || householdKnownAtLoad;', 'return true;'],
   ['CloudedCore.cs', 'second: changed lot marked', 'return unchanged ? kCloudable : kChangedSinceMark;', 'return kCloudable;'],
   ['CloudedCore.cs', 'second: due with household unknown', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && sameEpoch && homeSet && live && !saving;'],
+  ['CloudedCore.cs', 'second feed: household unknown', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return recloudOn && candidates && !jobBusy && live && !saving;'],
+  ['CloudedCore.cs', 'second feed: over a running re-cloud op', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return recloudOn && candidates && householdKnown && live && !saving;'],
+  ['CloudedCore.cs', 'second feed: re-cloud off', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return candidates && !jobBusy && householdKnown && live && !saving;'],
   ['CloudedCore.cs', 'second: due on another world epoch', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && householdKnown && homeSet && live && !saving;'],
 ];
 let killed = 0;

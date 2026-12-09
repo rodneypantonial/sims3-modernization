@@ -9012,5 +9012,8 @@ Same columns as §3. Decompiled Sims3GameplaySystems / Sims3GameplayObjects (gam
   home (the household's own move-in is excluded by `kHome` / held). Basis: §167 static read of the new-game flow; `PlaceRequiredEPVenues`
   targets are kept by the pass-1 list. Check: `born-second-pass ... skipped-changed=` on the SV census (0 expected) and the next load's
   page-in compares of the second-pass rows (no `census differs`).
-- [inferred] Native keeps the open mark (`g_clMarkFor`, `g_clMark`) after op 2 until the next op 0, so op 1 + op 2 append [verified in
-  clouded.cpp `ClMarkImpl`: only op 0 clears them; `ClQuit` does not touch them, hence the managed epoch check].
+- (dropped 2026-12-09) Native keeps the open mark after op 2 until the next op 0, so op 1 + op 2 append [verified in clouded.cpp
+  `ClMarkImpl`]. No longer relied on: the pass writes no row (a pass-2 row is never honoured at a world-file load, household unknown).
+- [inferred] A second-pass candidate that `RecloudDecide` accepts at the feed re-clouds and pages back in equal, like any §75 lot:
+  NPC and vacant homes carry no state the §75 page set misses. Check: per fed lot `born-second-pass recloud lot=... answer` names an
+  out, its later page-in has no `census differs` / `page-in differs`, counter 5232 stays 0.

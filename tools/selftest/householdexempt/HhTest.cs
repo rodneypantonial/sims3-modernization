@@ -153,6 +153,13 @@ static class HhTest
         Eq(false, CloudedCore.SecondPassDue(true, true, true, true, false, true, false), "second due: household not at home yet (arrival)");
         Eq(false, CloudedCore.SecondPassDue(true, true, true, true, true, false, false), "second due: not live (CAS / Edit Town / play flow)");
         Eq(false, CloudedCore.SecondPassDue(true, true, true, true, true, true, true), "second due: a save runs");
+        Eq(true, CloudedCore.SecondFeedDue(true, true, false, true, true, false), "second feed: re-cloud on, candidate, idle, household known, live: due");
+        Eq(false, CloudedCore.SecondFeedDue(false, true, false, true, true, false), "second feed: re-cloud off");
+        Eq(false, CloudedCore.SecondFeedDue(true, false, false, true, true, false), "second feed: no candidate left");
+        Eq(false, CloudedCore.SecondFeedDue(true, true, true, true, true, false), "second feed: a re-cloud op runs (harness / save-complete)");
+        Eq(false, CloudedCore.SecondFeedDue(true, true, false, false, true, false), "second feed: household unknown (counts as household)");
+        Eq(false, CloudedCore.SecondFeedDue(true, true, false, true, false, false), "second feed: not live");
+        Eq(false, CloudedCore.SecondFeedDue(true, true, false, true, true, true), "second feed: a save runs");
 
         Console.WriteLine(sFail == 0 ? "householdexempt ok" : "householdexempt FAILED " + sFail);
         return sFail == 0 ? 0 : 1;

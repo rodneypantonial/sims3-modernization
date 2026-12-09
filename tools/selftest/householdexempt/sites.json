@@ -313,5 +313,6 @@
  {"file":"CloudedRecloud.cs","text":"if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold)); // docs/370 Â§167 hard check","cls":"exempt","test":"HhTest HeldGate + mutants (re-cloud hard check)"},
  {"file":"CloudedSecondMark.cs","text":"Household hh = Household.ActiveHousehold;","cls":"harness","test":"docs/370 sec. 171 second pass due check (HhTest SecondPassDue + mutant: household unknown)"},
  {"file":"CloudedSecondMark.cs","text":"Household hh = Household.ActiveHousehold;","cls":"lot","test":"docs/370 sec. 171 second pass: null household logs and marks nothing (shape); home gate HhTest SecondHomeGate + mutants"},
+ {"file":"CloudedSecondMark.cs","text":"Household hh = Household.ActiveHousehold;","cls":"harness","test":"docs/370 sec. 171 feed due check (HhTest SecondFeedDue + mutant: household unknown); RcOut runs RecloudDecide per candidate"},
  {"file":"CloudedSecondMark.cs","text":"if (r == CloudedCore.kHouseholdHeld) { skHeld++; continue; }","cls":"harness","test":"docs/370 sec. 171 read-back counter (born-second-pass skipped-held)"}
 ]
