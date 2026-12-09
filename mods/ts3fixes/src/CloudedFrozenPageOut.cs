@@ -81,7 +81,7 @@ namespace Ts3Fixes
             FpoEtMark(FpoEtGet(model, "mPlacementLot") as Lot);
             object info = source ? FpoEtGet(model, "mPlacementInfo") : null;
             if (info == null) return;
-            PropertyInfo p = info.GetType().GetProperty("LotId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            PropertyInfo p = info.GetType().GetProperty("LotId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);   // swapped-ok: placement info, not MapTag/ShellMapTag
             FieldInfo fl = p == null ? info.GetType().GetField("LotId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) : null;
             object id = p != null ? p.GetValue(info, null) : fl != null ? fl.GetValue(info) : null;
             if (id is ulong) FpoEtMark(LotManager.GetLot((ulong)id));
