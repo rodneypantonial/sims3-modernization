@@ -8055,3 +8055,7 @@ Source: EA `egypt-clouded-sweep-1208l-sp-ea-fix2f` (world-ep-fix2f-all-1209-ea, 
   reads the referrer; then either `SgClear` clears the holder's set / list too (real fix) or the holder is proven harmless.
 Selftest: `tools/selftest/epcensus/run.ts` (shape cases for the flag hand-over, the no-live-read rule with its mutant, the pose skip,
 the holder line). No build: the census lane builds fix2g from this branch.
+
+## 81.3 Sweep: guard refusals retry once, then SKIP (2026-12-09, `bugfix/harness-sweep-refusal-retry-1209`, harness only, selftest PASS, not run)
+
+Decision (Rodney): a correct guard refusal never FAILs a lot. `clouded-sweep.ts`: refusals by design (`refusedSkip`: pinned, a Sim refers, kept household Sims) stay an immediate SKIP. Any other `recloud refused lot=0x..: <reason>` (`refusedTransient`: an object on the lot is in use, a role / situation / service refers to the lot, route cancel or desim in flight, heading Sims) puts the lot at the end of the same sweep; the retry asks only the re-cloud again (the lot is still paged in). Cleared on the retry = normal PASS path; refused again = SKIP `re-cloud refused twice (retried once)`. The reason (ids and counts folded to N) is counted in the summary, appended after the unchanged `lots N PASS p FAIL f SKIP s N/A a not-reached .. budget ..` fields: `... refused: <reason> x k, ...` (no line, no parser change, when nothing was refused). Everything that is not a refusal (stalls, census/pose differs, page-in refused, script errors) still FAILs. [verified: clouded-sweep.ts --self-test, fake world]
