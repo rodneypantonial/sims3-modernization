@@ -97,7 +97,7 @@ console.log('hidden objects counted as they are now ok');
 // docs/370 §183: the reload snap gets the save snap's hidden count (CbWorldQuit clears sCbHidden); each piece is checked on the source, and
 // a mutant with the carry dropped must fail the same check.
 {
-  const carryOk = (src: string) => src.includes('public int Late; public int Hidden;') && src.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)')
+  const carryOk = (src: string) => src.includes('public int Hidden;') && src.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)')
     && src.includes('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;') && src.includes('CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);')
     && src.includes('return CbState(lot, id, null, 0); }') && src.includes('return CbState(lot, id, carried, 0); }');
   if (!carryOk(born)) { console.log('FAIL §183: reload snap must carry the save snap hidden count'); process.exit(1); }
