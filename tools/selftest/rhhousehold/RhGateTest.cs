@@ -143,6 +143,26 @@ static class RhGateTest
         foreach (string rt in new string[] { null, "mscorlib", "System", "System.Xml" }) Check(CloudedRhGateCore.FrameKind(rt) == 0, "runtime frame skipped " + rt);
         foreach (string m in new string[] { "NRaasOverwatch", "NRaasStoryProgression", "NRaasErrorTrap", "Ts3Agent", "Sims3GameplaySystemsX", "nraas" })
             Check(CloudedRhGateCore.FrameKind(m) == 2, "mod assembly " + m);
+        // sec. 158.3: native CallerFrames rows -> columns -> PickCaller (the same rule for the managed StackTrace)
+        {
+            string txt = "Ts3Fixes|CloudedIc|CallerFrames\nTs3Fixes|Fixes|RhLjModCaller\nbroken row\n?|?|?\nSims3GameplaySystems|Career|LeaveJobNow\n"
+                + "NRaasOverwatch|OccupationX|LeaveJob\nmscorlib|List|ForEach\nNRaasOverwatch|Corrections|FixCareer\nSims3GameplaySystems|CareerManager|OnLoadFixup\n";
+            char[] buf = (txt + "junk-not-counted").ToCharArray();
+            string[] a = new string[32], c = new string[32], m = new string[32];
+            int n = CloudedRhGateCore.ParseFrames(buf, txt.Length, a, c, m);
+            Check(n == 8 && a[0] == "Ts3Fixes" && c[0] == "CloudedIc" && m[0] == "CallerFrames" && a[2] == "?" && m[7] == "OnLoadFixup", "frames: 8 rows parsed, the broken one skipped (" + n + ")");
+            string who;
+            Check(CloudedRhGateCore.PickCaller(a, c, m, n, "Ts3Fixes", out who) == 2 && who == "Corrections.FixCareer", "frames: NRaas FixCareer past ours, ?, the leave chain and mscorlib, got " + who);
+            Check(CloudedRhGateCore.PickCaller(a, c, m, 6, "Ts3Fixes", out who) == 0 && who == "?", "frames: no row outside the chain = 0 (fallback), got " + who);
+            a[6] = "Sims3GameplaySystems";
+            Check(CloudedRhGateCore.PickCaller(a, c, m, n, "Ts3Fixes", out who) == 1 && who == "Corrections.FixCareer", "frames: an EA caller = 1");
+            Check(CloudedRhGateCore.PickCaller(a, c, m, n, "Other", out who) == 2 && who == "CloudedIc.CallerFrames", "frames: our assembly by name only");
+            string[] n0 = new string[2];
+            Check(CloudedRhGateCore.ParseFrames(buf, txt.Length, n0, n0, n0) == 2, "frames: stops at the column capacity");
+            Check(CloudedRhGateCore.ParseFrames(buf, 0, a, c, m) == 0 && CloudedRhGateCore.ParseFrames(null, 5, a, c, m) == 0, "frames: empty / null buffer");
+            Check(CloudedRhGateCore.ParseFrames("A|b|c".ToCharArray(), 99, a, c, m) == 1 && m[0] == "c", "frames: a last row without newline, length clamped");
+            Check(CloudedRhGateCore.ParseFrames("|b|c\nA|b\n".ToCharArray(), 9, a, c, m) == 0, "frames: an empty assembly or one '|' is no row");
+        }
         // sec. 158.2: every override found, nothing else
         Type[] fakes = { typeof(FBase), typeof(FMed), typeof(FMod), typeof(FNoOv), typeof(FAbs), typeof(FHide), typeof(FGen<>), typeof(FSig), typeof(FOther), typeof(FSkip), typeof(FProt), typeof(FMid), typeof(FLow), null };
         List<System.Reflection.MethodInfo> ov = CloudedRhGateCore.Overrides(fakes, typeof(FBase), "Leave", new Type[] { typeof(int) }, new Type[] { typeof(FSkip) });

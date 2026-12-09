@@ -177,6 +177,16 @@ const gCoreMutants: [string, string, string][] = [
   ['defer: rerun after a good bind', 'return locValid ? kDsResolved : kDsRerun;', 'return kDsRerun;'],
   ['defer: dropped when the reason holds', 'return locValid ? kDsResolved : kDsRerun;', 'return kDsResolved;'],
   ['frames: EA counted as a mod', 'case "Sims3Metadata": case "Sims3StoreObjects": return 1;', 'case "Sims3Metadata": case "Sims3StoreObjects": return 2;'],
+  ['pick: our assembly counted', 'if (asm[i] == null || asm[i] == "?" || asm[i] == ours) continue;', 'if (asm[i] == null || asm[i] == "?") continue;'],
+  ['pick: unreadable row counted as a mod', 'if (asm[i] == null || asm[i] == "?" || asm[i] == ours) continue;', 'if (asm[i] == null || asm[i] == ours) continue;'],
+  ['pick: leave chain counted', 'if (meth[i] == "LeaveJob" || meth[i] == "LeaveJobNow") continue;', 'if (meth[i] == "LeaveJobNow") continue;'],
+  ['pick: override chain counted', 'if (meth[i] == "LeaveJob" || meth[i] == "LeaveJobNow") continue;', 'if (meth[i] == "LeaveJob") continue;'],
+  ['pick: runtime frame decides', 'if (k == 0) continue;', ''],
+  ['pick: stops at a runtime frame', 'if (k == 0) continue;', 'if (k == 0) return 0;'],
+  ['parse: broken row kept', 'if (a <= 0 || b < 0) continue;', 'if (a < 0) continue;'],
+  ['parse: no capacity stop', 'for (int i = 0; i <= len && n < asm.Length; i++)', 'for (int i = 0; i <= len; i++)'],
+  ['parse: last row dropped', 'for (int i = 0; i <= len && n < asm.Length; i++)', 'for (int i = 0; i < len && n < asm.Length; i++)'],
+  ['parse: length not clamped', 'if (len > buf.Length) len = buf.Length;', ''],
   ['frames: runtime counted', 'if (assembly == null || assembly == "mscorlib" || assembly == "System" || assembly == "System.Xml") return 0;', 'if (assembly == null) return 0;'],
   ['overrides: root included', 't == null || t == root || ', 't == null || '],
   ['overrides: unrelated class', ' || !root.IsAssignableFrom(t) || ', ' || '],
@@ -239,7 +249,17 @@ function gatePins(x: Src): string[] {
   pin(/static void RhLjExit\(List<RhHhLent> l\) \{ if \(sLjDepth > 0\) sLjDepth--; RhHhUnlend\(l\); \}/.test(x.gate), 'exit restores depth and unlends');
   pin((x.gate.match(/sLjDepth--;\s*return kLjSkip;/g) || []).length === 2, 'both skip paths restore the depth');
   // the pre-init caller: a mod's invalid-location leave of a parked career; deferred, never dropped
-  pin(/bool mod = reason == CloudedRhGateCore\.kReasonInvalid && RhLjModCaller\(out who\);/.test(x.gate), 'mod caller read for kJobBecameInvalid');
+  pin(/bool mod = reason == CloudedRhGateCore\.kReasonInvalid && RhLjModCaller\(out who, out by\);/.test(x.gate), 'mod caller read for kJobBecameInvalid');
+  // sec. 158.3: native frames first, the managed StackTrace only when native has no answer; both through PickCaller; by= logged
+  const mc = x.gate.slice(x.gate.indexOf('static bool RhLjModCaller('), x.gate.indexOf('static bool RhLocValid('));
+  const iNat = mc.indexOf('CloudedIc.CallerFrames(buf)'), iSt = mc.indexOf('new System.Diagnostics.StackTrace(');
+  pin(iNat > 0 && iSt > iNat, 'native CallerFrames asked before the managed StackTrace');
+  pin(/if \(k != 0\) \{ by = "native"; return k == 2; \}/.test(mc), 'native decides only with a row outside the chain');
+  pin(/if \(k != 0\) \{ by = "managed"; return k == 2; \}/.test(mc), 'managed fallback decides with a row');
+  pin((mc.match(/CloudedRhGateCore\.PickCaller\(/g) || []).length === 2, 'both paths use the one PickCaller rule');
+  pin(/return false;\s*\/\/ unknown caller: EA's rule/.test(mc), 'no answer from either = EA rule');
+  pin((x.gate.match(/" by=" \+ by/g) || []).length === 3, 'by=native|managed on the three rhleave lines');
+  pin(/public static int CallerFrames\(char\[\] buf\) \{ return Fixes\.CbLive\(\) && buf != null && CloudedNative\.Version\(\) >= 10 \? CloudedNative\.CallerFrames\(buf\) : -1; \}/.test(x.born), 'CallerFrames guarded by CbLive and ic version 10');
   pin(/bool bindNow = mod && GameStates\.IsLiveState && !OnWorker\(\) && RhBindable\(d\);/.test(x.gate), 'resolve binds only on the live sim thread with the building ready');
   pin(/a = CloudedRhGateCore\.LeaveNow\(true, d\.IsValidDescription, reason, mod, bindNow\);/.test(x.gate), 'LeaveNow decides');
   pin(/if \(RhLocValid\(c\)\) \{ sRhLjResolved\+\+;[^\n]*sLjDepth--; return kLjSkip; \}\s*a = CloudedRhGateCore\.kLnDefer;/.test(x.gate), 'resolve skips only with a valid location, else defers');
@@ -253,7 +273,7 @@ function gatePins(x: Src): string[] {
   pin(/if \(g == ObjectGuid\.InvalidObjectGuid\) return false;\s*bool same = /.test(x.gate), 'a new career EA assigns (no owner id) is never held back');
   pin(/if \(!CloudedRhGateCore\.BlockReloc\(true, value == null, same, sRhGating \|\| sRhRebind\)\) return false;/.test(x.gate), 'relocation: our own bind / gate pass');
   pin(/RhLjReset\(\); \}/.test(x.gate) && /sRhLjLeave\.Clear\(\); sRhLjReloc\.Clear\(\); sLjDepth = 0;/.test(x.gate), 'reset clears the deferred calls (statics only, nothing saved)');
-  pin(/if \(m\.Name == "LeaveJob" \|\| m\.Name == "LeaveJobNow"\) continue;/.test(x.gate) && /m\.DeclaringType\.Assembly == ours\) continue;/.test(x.gate), 'caller frame skips our hooks and the EA leave chain');
+  pin(/string ours = typeof\(Fixes\)\.Assembly\.GetName\(\)\.Name;/.test(x.gate) && (x.gate.match(/, ours, out who\)/g) || []).length === 2, 'caller frame skips our hooks (our assembly name to PickCaller on both paths; the chain rule is PickCaller\'s)');
   pin(before(x.gate, 'kEnLevel', 'PromOrig') && before(x.gate, 'kEnLevel', 'DemOrig') && before(x.gate, 'kEnLevel', 'XpOrig'), 'promote / demote / level-up gated before EA');
   pin(before(x.gate, 'kEnHouseholdAdd', 'AddOrig'), 'Household.Add gated before EA');
   pin(/List<RhHhLent> l = RhGate\(d, CloudedRhGateCore\.kEnActiveChange, true\);[\s\S]{0,200}try \{ ActiveOrig\(newHousehold, bForce\); \}/.test(x.gate), 'active household change gated before EA');
@@ -311,7 +331,14 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'park without the pre-init leave hooks', 'sHkGateCreate && sHkGateLjn; }', 'sHkGateCreate; }'],
   ['gate', 'inner frame decides again', 'if (sLjDepth > 0 || d == null) { sLjDepth++;', 'if (d == null) { sLjDepth++;'],
   ['gate', 'depth leak on defer', 'sRhLjDeferred++;', 'sRhLjDeferred++; sLjDepth++;'],
-  ['gate', 'mod caller ignored', 'bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who);', 'bool mod = false; who = "-";'],
+  ['gate', 'mod caller ignored', 'bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who, out by);', 'bool mod = false; who = "-";'],
+  ['gate', 'native frames never asked', 'int len = CloudedIc.CallerFrames(buf);', 'int len = -1;'],
+  ['gate', 'native decides on no row', 'if (k != 0) { by = "native"; return k == 2; }', 'by = "native"; return k == 2;'],
+  ['gate', 'managed fallback dropped', 'if (k != 0) { by = "managed"; return k == 2; }', ''],
+  ['gate', 'managed path own rule', 'int k = CloudedRhGateCore.PickCaller(a, c, m, n, ours, out who);', 'int k = 2;'],
+  ['gate', 'by= not logged (deferred)', '" by=" + by + " scope "', '" scope "'],
+  ['gate', 'by= not logged (relocation)', 'RhOcc(c) + " by " + who + " by=" + by);', 'RhOcc(c) + " by " + who);'],
+  ['born', 'CallerFrames on an older ts3native', 'CloudedNative.Version() >= 10 ? CloudedNative.CallerFrames(buf)', 'CloudedNative.Version() >= 0 ? CloudedNative.CallerFrames(buf)'],
   ['gate', 'resolve off the sim thread', 'bool bindNow = mod && GameStates.IsLiveState && !OnWorker() && RhBindable(d);', 'bool bindNow = mod && RhBindable(d);'],
   ['gate', 'resolve skips without a location', 'if (RhLocValid(c)) { sRhLjResolved++;', 'if (true) { sRhLjResolved++;'],
   ['gate', 'deferred call forgotten', 'sRhLjLeave[c] = reason;', ''],
@@ -324,7 +351,7 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'AssignJob of a parked Sim blocked', 'if (g == ObjectGuid.InvalidObjectGuid) return false;\n            bool same', 'bool same'],
   ['gate', 'own bind blocked','same, sRhGating || sRhRebind)) return false;', 'same, false)) return false;'],
   ['gate', 'reset keeps deferred calls', 'sRhLjLeave.Clear(); sRhLjReloc.Clear(); sLjDepth = 0;', 'sLjDepth = 0;'],
-  ['gate', 'caller is our own hook frame', 'm.DeclaringType.Assembly == ours) continue;', 'false) continue;'],
+  ['gate', 'caller is our own hook frame', 'string ours = typeof(Fixes).Assembly.GetName().Name;', 'string ours = "";'],
   ['gate', 'delete the leave gate', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);', 'List<RhHhLent> l = null;'],
   ['gate', 'delete the household-add gate', 'List<RhHhLent> l = RhGate(simDescription, CloudedRhGateCore.kEnHouseholdAdd,', 'List<RhHhLent> l = RhNo(simDescription, CloudedRhGateCore.kEnHouseholdAdd,'],
   ['gate', 'delete the active-household gate', 'List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnActiveChange, true);', 'List<RhHhLent> l = null;'],

@@ -14,7 +14,12 @@ docs/51 §732-734, §736. Queue `tools/harness/queues/careers-park-all-rerun-120
 - Tests: `tools/selftest/rhhousehold` (RhGateTest + run.ts): gate 3456 combos, leave 160 combos, overrides fake tree; core
   mutants 38/38, game mutants 58/58.
 
-## Not built: native caller identification (asked 2026-12-09)
+## Built since: native caller identification (docs/370 §158.3, ledger §737; part 2 of this handoff, done 2026-12-09)
+
+The text below is the original plan; what was built differs: TS3's Mono has no JIT, so the walk is the interpreter's
+MonoInvocation chain (as modtime.cpp), not a jit-info lookup. EA 1.69 answers -2 (managed fallback).
+
+## Plan as handed off: native caller identification (asked 2026-12-09)
 Today `RhLjModCaller` reads the managed `System.Diagnostics.StackTrace` (first frame outside Ts3Fixes and the EA
 `LeaveJob` / `LeaveJobNow` chain, its assembly name through `CloudedRhGateCore.FrameKind`). It runs only on the rare path (a
 parked, unbound career asked to leave with `kJobBecameInvalid`). The request: identify the calling assembly natively, keep the
@@ -40,4 +45,4 @@ context budget. Run the queue first: if `by` names the right frame in the sv-l1 
 ## Next steps
 1. Run `careers-park-all-rerun-1209.json` after the clouded-cost-1208 chain (correctness; 4 jobs).
 2. Read `rhleave deferred ... by` and `rhleave hooks ... pool-full=0 failed=0` in the results.
-3. Native caller identification as above (separate lane, ts3-static-re for step 1).
+3. Read `by=native` on the sv-l1 lines; EA: verify the §737 offsets on the EA laptop, then lift the -2 guard.

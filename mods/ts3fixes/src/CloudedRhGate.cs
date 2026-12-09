@@ -308,24 +308,38 @@ namespace Ts3Fixes
 
         static void RhLjLog(string l) { if (++sRhLjLogged <= 30) { ShortcutLog(l); DiagLine(l); } }
 
-        // the first caller frame outside the leave chain and our hooks: true = a script mod
-        static bool RhLjModCaller(out string who)
+        // the first caller frame outside the leave chain and our hooks: true = a script mod. docs/370 §158.3: the native frame walk
+        // (CloudedIc.CallerFrames, Steam 1.67) decides first; the managed StackTrace when native has no answer (EA 1.69, older
+        // ts3native, clouding off, no row outside the chain). by = "native" / "managed" / "none" (EA's rule then: gate, then run).
+        static bool RhLjModCaller(out string who, out string by)
         {
-            who = "?";
+            who = "?"; by = "none";
+            string ours = typeof(Fixes).Assembly.GetName().Name;
+            try
+            {
+                char[] buf = new char[4800];   // 32 rows of at most 3 x 48 chars + 3 separators
+                int len = CloudedIc.CallerFrames(buf);
+                if (len > 0)
+                {
+                    string[] a = new string[32], c = new string[32], m = new string[32];
+                    int k = CloudedRhGateCore.PickCaller(a, c, m, CloudedRhGateCore.ParseFrames(buf, len, a, c, m), ours, out who);
+                    if (k != 0) { by = "native"; return k == 2; }
+                }
+            }
+            catch (Exception) { }
             try
             {
                 System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
-                Assembly ours = typeof(Fixes).Assembly;
-                for (int i = 0; i < st.FrameCount; i++)
+                int n = st.FrameCount;
+                string[] a = new string[n], c = new string[n], m = new string[n];
+                for (int i = 0; i < n; i++)
                 {
-                    MethodBase m = st.GetFrame(i).GetMethod();
-                    if (m == null || m.DeclaringType == null || m.DeclaringType.Assembly == ours) continue;
-                    if (m.Name == "LeaveJob" || m.Name == "LeaveJobNow") continue;   // the EA chain (override -> base)
-                    int k = CloudedRhGateCore.FrameKind(m.DeclaringType.Assembly.GetName().Name);
-                    if (k == 0) continue;
-                    who = m.DeclaringType.Name + "." + m.Name;
-                    return k == 2;
+                    MethodBase f = st.GetFrame(i).GetMethod();
+                    if (f == null || f.DeclaringType == null) continue;
+                    a[i] = f.DeclaringType.Assembly.GetName().Name; c[i] = f.DeclaringType.Name; m[i] = f.Name;
                 }
+                int k = CloudedRhGateCore.PickCaller(a, c, m, n, ours, out who);
+                if (k != 0) { by = "managed"; return k == 2; }
             }
             catch (Exception) { }
             return false;   // unknown caller: EA's rule (gate, then run)
@@ -347,11 +361,11 @@ namespace Ts3Fixes
             try
             {
                 bool parked = RhHhParkedOcc(c);
-                string who = "-";
+                string who = "-", by = "-";
                 int a = CloudedRhGateCore.kLnRun;
                 if (parked)
                 {
-                    bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who);
+                    bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who, out by);
                     bool bindNow = mod && GameStates.IsLiveState && !OnWorker() && RhBindable(d);
                     a = CloudedRhGateCore.LeaveNow(true, d.IsValidDescription, reason, mod, bindNow);
                     RhLjPartialCheck(c);
@@ -360,14 +374,14 @@ namespace Ts3Fixes
                 {
                     RhHeld h;
                     if (sRhHeld.TryGetValue(d, out h)) { sRhHeld.Remove(d); RhRebindOne(d, h); }
-                    if (RhLocValid(c)) { sRhLjResolved++; RhLjLog("cloudedborn: rhleave resolved sim=" + d.FullName + " job " + RhOcc(c) + " by " + who); sLjDepth--; return kLjSkip; }
+                    if (RhLocValid(c)) { sRhLjResolved++; RhLjLog("cloudedborn: rhleave resolved sim=" + d.FullName + " job " + RhOcc(c) + " by " + who + " by=" + by); sLjDepth--; return kLjSkip; }
                     a = CloudedRhGateCore.kLnDefer;   // the bind left it without a location: wait for RhLjStep (rerun there)
                 }
                 if (a == CloudedRhGateCore.kLnDefer)
                 {
                     sRhLjLeave[c] = reason;
                     sRhLjDeferred++;
-                    RhLjLog("cloudedborn: rhleave deferred sim=" + d.FullName + " job " + RhOcc(c) + " reason " + (Career.LeaveJobReason)reason + " by " + who + " scope " + RhScope(d));
+                    RhLjLog("cloudedborn: rhleave deferred sim=" + d.FullName + " job " + RhOcc(c) + " reason " + (Career.LeaveJobReason)reason + " by " + who + " by=" + by + " scope " + RhScope(d));
                     sLjDepth--;
                     return kLjSkip;
                 }
@@ -402,8 +416,8 @@ namespace Ts3Fixes
             if (!CloudedRhGateCore.BlockReloc(true, value == null, same, sRhGating || sRhRebind)) return false;
             sRhLjReloc[c] = value;
             sRhLjRelocs++;
-            string who; RhLjModCaller(out who);
-            RhLjLog("cloudedborn: rhleave relocation deferred sim=" + c.OwnerDescription.FullName + " job " + RhOcc(c) + " by " + who);
+            string who, by; RhLjModCaller(out who, out by);
+            RhLjLog("cloudedborn: rhleave relocation deferred sim=" + c.OwnerDescription.FullName + " job " + RhOcc(c) + " by " + who + " by=" + by);
             return true;
         }
 

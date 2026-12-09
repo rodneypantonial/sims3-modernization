@@ -113,5 +113,43 @@ namespace Ts3Fixes
             }
             return 2;
         }
+
+        // docs/370 §158.3: the caller of a leave / relocation from frame rows (innermost first: assembly, class, method), the
+        // same rule for native CallerFrames rows and the managed StackTrace: the first row outside our assembly, the EA leave
+        // chain (LeaveJob / LeaveJobNow), the runtime and unreadable rows ("?"). Its FrameKind (1 EA, 2 mod); 0 = none (who "?").
+        public static int PickCaller(string[] asm, string[] cls, string[] meth, int n, string ours, out string who)
+        {
+            who = "?";
+            for (int i = 0; i < n; i++)
+            {
+                if (asm[i] == null || asm[i] == "?" || asm[i] == ours) continue;
+                if (meth[i] == "LeaveJob" || meth[i] == "LeaveJobNow") continue;
+                int k = FrameKind(asm[i]);
+                if (k == 0) continue;
+                who = cls[i] + "." + meth[i];
+                return k;
+            }
+            return 0;
+        }
+
+        // native CallerFrames text ("<assembly>|<class>|<method>\n" rows) into the columns; a row without both '|' is skipped.
+        // Returns the rows stored (at most asm.Length).
+        public static int ParseFrames(char[] buf, int len, string[] asm, string[] cls, string[] meth)
+        {
+            int n = 0, start = 0;
+            if (buf == null || len <= 0) return 0;
+            if (len > buf.Length) len = buf.Length;
+            for (int i = 0; i <= len && n < asm.Length; i++)
+            {
+                if (i < len && buf[i] != '\n') continue;
+                string row = new string(buf, start, i - start);
+                start = i + 1;
+                int a = row.IndexOf('|'), b = a < 0 ? -1 : row.IndexOf('|', a + 1);
+                if (a <= 0 || b < 0) continue;
+                asm[n] = row.Substring(0, a); cls[n] = row.Substring(a + 1, b - a - 1); meth[n] = row.Substring(b + 1);
+                n++;
+            }
+            return n;
+        }
     }
 }

@@ -4,6 +4,7 @@
 // the older fixed cases alone), so the report says which suite kills it. Windows + MSVC (vswhere), ~25 s per mutant.
 //   node tools/selftest/cloudedcache/native-mutate.ts            all mutants
 //   node tools/selftest/cloudedcache/native-mutate.ts --list     names only
+//   node tools/selftest/cloudedcache/native-mutate.ts --grep <t>  only the mutants whose name contains t
 // Manual (not in selftest-all: needs MSVC and ~5 min).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,6 +34,15 @@ const muts: [string, string, string][] = [
   ['pair index: the last twin wins', 'if (a[x.slot[s]].lot == a[i].lot && a[x.slot[s]].obj == a[i].obj) break;  // the first row wins',
     'if (a[x.slot[s]].lot == a[i].lot && a[x.slot[s]].obj == a[i].obj) { x.slot[s] = i; break; }  // the first row wins'],
   ['pair index probe ignores the lot', '        if (i < 0) return -1;\n        if (a[i].obj == obj && a[i].lot == lot) return i;', '        if (i < 0) return -1;\n        if (a[i].obj == obj) return i;'],
+  // docs/370 §158.3 CallerFrames (the frame walk for the careers gate; --grep "caller frames" runs these alone)
+  ['caller frames: no row cap (a frame cycle)', 'f && rows < CL_CALLER_MAX;', 'f;'],
+  ['caller frames: a row cut at the buffer end', '            if (w + r > cap) break;', '            if (w > cap) break;'],
+  ['caller frames: assembly from the module name (+0x1C)', '(img + 0x18)', '(img + 0x1C)'],
+  ['caller frames: class from the namespace (+0x38)', '(k + 0x34)', '(k + 0x38)'],
+  ['caller frames: a fault answers the rows so far', '    } __except (EXCEPTION_EXECUTE_HANDLER) {\n        return -1;\n    }\n    return w;', '    } __except (EXCEPTION_EXECUTE_HANDLER) {\n        return w;\n    }\n    return w;'],
+  ['caller frames: a NULL name is empty, not "?"', "    if (!n && cap > 0) o[n++] = L'?';\n", ''],
+  ['caller frames: a "|" in a name kept', " && s[n] != '|' ?", ' ?'],
+  ['caller frames: a NULL buffer read', '    if (!buf) return -1;\n    const DWORD idx', '    const DWORD idx'],
 ];
 
 if (process.argv.includes('--list')) { muts.forEach(([n], i) => console.log(`${i} ${n}`)); process.exit(0); }
@@ -53,8 +63,11 @@ writeFileSync(cmd, `@echo off\r\ncall "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat
 const run = (noRandom: boolean) => spawnSync(join(WORK, 'selftest.exe'), ['--clouded'], { stdio: 'ignore', timeout: 180000, env: { ...process.env, ...(noRandom ? { TS3_CL_NO_RANDOM: '1' } : {}) } }).status === 0;
 let killedNew = 0, killedOld = 0, survived = 0;
 const only = process.argv.includes('--only') ? Number(process.argv[process.argv.indexOf('--only') + 1]) : -1;
+const grep = process.argv.includes('--grep') ? process.argv[process.argv.indexOf('--grep') + 1] : '';
+let ran = 0;
 muts.forEach(([n, from, to], i) => {
-  if (only >= 0 && i !== only) return;
+  if ((only >= 0 && i !== only) || (grep && !n.includes(grep))) return;
+  ran++;
   writeFileSync(join(WORK, 'clouded.cpp'), src.replace(from.replace(/\n/g, nl), to.replace(/\n/g, nl)));
   const b = spawnSync('cmd.exe', ['/c', cmd], { stdio: 'ignore', timeout: 600000 });
   if (b.status !== 0) { console.log(`FAIL mutant ${i} "${n}": build failed (see ${join(WORK, 'cl.log')})`); survived++; return; }
@@ -65,5 +78,5 @@ muts.forEach(([n, from, to], i) => {
   console.log(`mutant ${i} ${withRandom ? 'killed' : 'SURVIVED'} (fixed cases alone: ${oldOnly ? 'killed' : 'survived'}): ${n}`);
 });
 if (!survived) rmSync(WORK, { recursive: true, force: true });
-console.log(`native-mutate: ${killedNew}/${muts.length} killed with the random test, ${killedOld}/${muts.length} by the fixed cases alone`);
+console.log(`native-mutate: ${killedNew}/${ran} killed with the random test, ${killedOld}/${ran} by the fixed cases alone`);
 process.exit(survived ? 1 : 0);

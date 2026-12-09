@@ -8930,3 +8930,13 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 | V-736-3 | 370 §158.1 | EA's own `kJobBecameInvalid` callers (boarding school `GoToSchoolInRabbitHole.Cleanup`, university `AcademicCareer`, `Sim` academic) are not location checks: they keep the gate and run | decompiled callers | read | - | - | verified |
 | I-736-4 | 370 §158.1 | Skipping a mod's invalid-location leave until the bind and rerunning it only when the bound career still has no location equals vanilla with the mod (vanilla has the building, so the mod would not have called) | FixCareer's condition; `DeferStep` | `rhgate-leaveinvalid` + sv-l1 reruns: `kept True`, careers `differs 0` | kept True, rerun 0 on SV | a job lost or a rerun with a location | inferred |
 | I-736-5 | 370 §158.1 | Frames from our assembly and the EA leave chain (`LeaveJob` / `LeaveJobNow`) are skipped, so the first remaining frame is the real caller (Mono `StackTrace` reports swapped bodies under the hook class) | `RhLjModCaller` | `rhleave deferred ... by Corrections.FixCareer` in the sv-l1 rerun | caller named | `by` an EA or hook frame | inferred |
+
+## 737. Native caller frames for the careers gate (2026-12-09, docs/370 §158.3, `feature/careers-park-all-1209`, static + selftest, not run)
+
+Same columns as §3.
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-737-1 | 370 §158.3 | Steam 1.67: the managed frames are the mint `MonoInvocation` chain (TLS `[0x11F4160]` -> ThreadContext `+8`, parent `+0`, RuntimeMethod `+4`, MonoMethod at RuntimeMethod `+8`); MonoMethod `+8` class / `+0x18` name, MonoClass `+0` image / `+0x34` name, MonoImage `+0x18` assembly name | docs/130 §1.3, docs/04 F6a, docs/51 I-544-1 (modtime smoke: real assembly names) | sv-l1 rerun | `rhleave deferred ... by Corrections.FixCareer by=native` | `by=managed` / `by=none` on Steam | verified (offsets); live use not run |
+| I-737-2 | 370 §158.3 | EA 1.69 runs the same Mono build: TLS row `0x0124E1F0` (generated table) and the struct offsets equal Steam's | the table row exists; decrypted EA exe not on this machine | EA laptop: Ghidra on the decrypted exe, or an EA run with the -2 guard lifted | offsets match | any differs | inferred (EA asi answers -2, managed fallback) |
+| I-737-3 | 370 §158.3 | A body-swapped EA method shows under its original MonoMethod in the native walk (under the hook class in `StackTrace`, I-736-5); both are skipped when they are the leave chain or ours | how the hooks patch RuntimeMethod (not re-read for this) | sv-l1 rerun: `by` names the same frame on both paths | same | differs | inferred |

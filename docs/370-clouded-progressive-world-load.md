@@ -6813,4 +6813,38 @@ Tests: `Overrides` on a fake tree of 13 types plus an ActiveCareer-like sibling 
 58/58 (scan line dropped, slot running on skip or gate-free, slot missing from its pool, unloadable assembly skipped whole, no
 fail-closed, two overrides on one slot). Queue: `rhgate-hooks` step in both careers repros, `rhleave hooks ... pool-full=0
 failed=0` required and `rhleave (unhooked|partial)` forbidden in all four jobs.
-Native caller identification (mono jit info instead of the managed `StackTrace`): not built, see docs/handoff/careers-park-all-1209.md.
+Native caller identification: §158.3.
+
+### 158.3 Native caller frames for the leave / relocation decision (2026-12-09, built, not run)
+
+`RhLjModCaller` (is this `kJobBecameInvalid` leave or relocation from a mod, e.g. NRaas Overwatch `Corrections.FixCareer`, or from
+EA) now asks ts3native first. TS3's Mono is the 1.2.3 mint interpreter with no JIT (docs/29), so there is no jit-info table and
+no `mono_stack_walk` to call: the managed frames are the interpreter's `MonoInvocation` chain, the walk autledger.cpp
+`AsLgFrames` and modtime.cpp already use [verified, docs/130 §1.3, docs/04 F6a].
+
+- **Native:** icall `CloudedNative::CallerFrames(char[] buf)` (`CL_IC_VERSION` 10, ts3native 0.36.324-crc1209). Reads this
+  thread's interpreter `ThreadContext` from the TEB (TLS index `[0x11F4160]`), walks `+8` current frame, `+0` parent,
+  `+4` RuntimeMethod, RuntimeMethod `+8` MonoMethod, and writes `<assembly>|<class>|<method>` rows, innermost first, at most 32,
+  into the managed array (MonoArray `max_length +8`, elements `+16`). Names: MonoMethod `+8` class, `+0x18` name; MonoClass `+0`
+  image, `+0x34` name; MonoImage `+0x18` assembly name (the modtime.cpp offsets, docs/51 I-544-1 [verified Steam 1.67]). Every
+  read is under SEH; a fault answers -1, a NULL name `?`, `|` in a name `_`, a row that does not fit is left out whole.
+  Registered with the live CloudedNative set (clouding live); the clouding-off stub answers -1.
+- **EA 1.69:** the TLS row (`0x0124E1F0`) is in the generated table but the decrypted EA exe is on the EA laptop only, so the
+  struct offsets cannot be checked here [inferred same Mono build, docs/51 I-737-2]. The EA asi answers -2 (`ts3a_noaddr`)
+  and ts3fixes reads the managed `StackTrace` there. Retail 1.67 walks (same code as Steam), but clouding is off there.
+- **Managed:** `CloudedRhGateCore.ParseFrames` (rows to columns) and `PickCaller` (first row outside our assembly, the EA leave
+  chain `LeaveJob` / `LeaveJobNow`, the runtime and unreadable `?` rows; its `FrameKind`) serve both paths. Native decides when
+  it names a row; else the `StackTrace` (same rule); else EA's rule (gate, then run). The three `rhleave` lines (deferred,
+  resolved, relocation deferred) add `by=native|managed|none`.
+- **Difference to the managed stack [inferred, I-737-3]:** a frame whose body ts3fixes swapped shows under the hook class in
+  `StackTrace` (I-736-5) and under the original method in the native walk. Both are skipped when they are the leave chain or
+  ours; an EA method swapped by an unrelated hook that sits between a mod and the leave now counts as EA (as in vanilla),
+  where the managed stack skipped it as ours.
+- **Lazy frames:** with `[MonoJit] Direct=1` (docs/537, default off, never run) a compiled caller has no frame until its first
+  exit to an EA handler; both walks miss it then.
+- Tests: native selftest (synthetic context, chain, RuntimeMethod, method, class, image: rows, cap cut, cycle stop at 32,
+  fault -1, NULL buffer); `tools/selftest/cloudedcache/native-mutate.ts --grep "caller frames"` 8 mutants; rhhousehold
+  `ParseFrames` / `PickCaller` cases, core mutants 48/48 (+10), game pins and mutants 65/65 (+7: native first, fallback,
+  one rule, by= logged, ic version 10 guard).
+- Queue: `careers-park-all-rerun-1209.json` repinned to `ts3native.asi.careers-park-all-1209-crc` +
+  `ts3fixes.package.careers-park-all-1209-crc`; the sv-l1 jobs require `rhleave deferred ... by=native`.

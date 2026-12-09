@@ -69,9 +69,9 @@ typedef void* ClP;
 // docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207; 5 = PageInSlice + PageInSliced,
 // docs/384 §12.1 / §13 (on saveload-born-cloud-1208 alone: 5 = save-load Defer*/Bound/Census, docs/370 §10.1); 6 = ImposterGate,
 // docs/382 §8, merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only); 7 = DestroyRec + DestroyRecId, docs/384 §4.1 r2k;
-// 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; the save-load ICs
+// 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §158.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 9, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 10, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -2180,6 +2180,55 @@ static int __cdecl ClIcLotObjects(DWORD lo, DWORD hi, void* buf) {
     ClCostLog(false);
     return r;
 }
+// docs/370 §158.3 (ic version >= 10): this thread's interpreter frames, innermost first, as "<assembly>|<class>|<method>\n" rows
+// into out (cap UTF-16 chars, at most CL_CALLER_MAX rows; a row that does not fit is left out whole). ts3fixes' careers gate picks
+// the first row outside its own assembly and the EA leave chain (CloudedRhGateCore.PickCaller). Walk = autledger.cpp AsLgFrames
+// (ThreadContext +8 current MonoInvocation, +0 parent, +4 RuntimeMethod, RuntimeMethod +8 MonoMethod, docs/130 §1.3 [verified]);
+// names = modtime.cpp MdtMethOf (MonoMethod +8 class, +0x18 name; MonoClass +0 image, +0x34 name; MonoImage +0x18 assembly
+// name, docs/51 I-544-1 [verified Steam 1.67]). An unreadable name is "?"; returns the chars written, -1 unreadable chain.
+static const int CL_CALLER_MAX = 32;
+static int ClCallerName(DWORD p, wchar_t* o, int cap) {  // C string at p (cap chars max) into o; '?' when NULL; a fault = the caller's __except
+    int n = 0;
+    const char* s = (const char*)(uintptr_t)p;
+    if (s)
+        for (; n < cap && s[n]; n++) o[n] = s[n] > 0x20 && s[n] < 0x7F && s[n] != '|' ? (wchar_t)s[n] : L'_';
+    if (!n && cap > 0) o[n++] = L'?';
+    return n;
+}
+static int ClCallerFramesOf(const u8* ctx, wchar_t* out, int cap) {
+    int w = 0;
+    __try {
+        int rows = 0;
+        for (const DWORD* f = ctx ? *(const DWORD* const*)(ctx + 8) : NULL; f && rows < CL_CALLER_MAX; f = (const DWORD*)(uintptr_t)f[0], rows++) {
+            const u8* rm = (const u8*)(uintptr_t)f[1];
+            const DWORD m = rm ? *(const DWORD*)(rm + 8) : 0, k = m ? *(const DWORD*)(uintptr_t)(m + 8) : 0, img = k ? *(const DWORD*)(uintptr_t)k : 0;
+            wchar_t row[160];
+            int r = ClCallerName(img ? *(const DWORD*)(uintptr_t)(img + 0x18) : 0, row, 48);
+            row[r++] = L'|', r += ClCallerName(k ? *(const DWORD*)(uintptr_t)(k + 0x34) : 0, row + r, 48);
+            row[r++] = L'|', r += ClCallerName(m ? *(const DWORD*)(uintptr_t)(m + 0x18) : 0, row + r, 48);
+            row[r++] = L'\n';
+            if (w + r > cap) break;
+            memcpy(out + w, row, (size_t)r * sizeof(wchar_t));
+            w += r;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+    return w;
+}
+// CallerFrames(char[] buf) (MonoArray: max_length +8, UTF-16 elements +16): -2 = EA 1.69 (the walk is verified on Steam 1.67
+// only, docs/51 §737: ts3fixes reads StackTrace there), -1 = no interpreter context / unreadable, else the chars written
+static int __cdecl ClIcCallerFrames(void* buf) {
+#ifdef TS3A_TABLE
+    if (ts3a_noaddr) return -2;
+#endif
+    if (!buf) return -1;
+    const DWORD idx = *(const DWORD*)(uintptr_t)TS3A(0x011F4160);  // interpreter ThreadContext TLS index, read from the TEB (no last-error reset)
+    const DWORD* ext = idx < 64 ? NULL : (const DWORD*)(uintptr_t)__readfsdword(0xF94);
+    const u8* ctx = idx < 64 ? (const u8*)(uintptr_t)__readfsdword(0xE10 + idx * 4) : ext && idx < 1088 ? (const u8*)(uintptr_t)ext[idx - 64] : NULL;
+    const LONG cap = *(const LONG*)((const u8*)buf + 8);
+    return ClCallerFramesOf(ctx, (wchar_t*)((u8*)buf + 16), cap < 0 ? 0 : cap);
+}
 static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     if (what == 4) return (k < 0 ? 0 : g_clSet[k].defer) | (g_clDefer ? 0x80000000u : 0);  // §41.7: deferred creators; top bit = gates on
@@ -2687,6 +2736,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::LotJournal", (const void*)ClIcLotJournal}, {"Ts3Fixes.CloudedNative::LotJournalId", (const void*)ClIcLotJournalId},  // docs/389 N2 (ic version >= 9)
         {"Ts3Fixes.CloudedNative::IndexOf", (const void*)ClIcIndexOf}, {"Ts3Fixes.CloudedNative::Gen", (const void*)ClIcGen},  // docs/389 N1 (ic version 8)
         {"Ts3Fixes.CloudedNative::LotObjects", (const void*)ClIcLotObjects},
+        {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §158.3 (ic version >= 10)
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;

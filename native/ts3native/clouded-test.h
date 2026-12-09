@@ -716,6 +716,35 @@ static void TestClouded() {
         ClPairFree(px), assert(!px.slot);
         g_clCloudN = 0, g_clCloudGen++, assert(!ClClouds(7, 0xA1));
     }
+    {  // docs/370 §158.3 CallerFrames: synthetic ThreadContext -> MonoInvocation chain -> RuntimeMethod -> MonoMethod -> class -> image
+        static DWORD img[2][8], kl[3][16], mm[3][8], rm[3][4], fr[4][2], tc[3];
+        static const char* const kAsm[2] = {"Ts3Fixes", "NRaasOverwatch"};
+        static const char* const kCls[3] = {"CloudedIc", "Corrections", "Ca|reer"};
+        static const char* const kMeth[3] = {"CallerFrames", "FixCareer", "LeaveJobNow"};
+        for (int i = 0; i < 2; i++) img[i][6] = (DWORD)(uintptr_t)kAsm[i];  // +0x18 assembly name
+        for (int i = 0; i < 3; i++) {
+            kl[i][0] = (DWORD)(uintptr_t)img[i == 2 ? 1 : i], kl[i][13] = (DWORD)(uintptr_t)kCls[i];  // +0 image, +0x34 name
+            mm[i][2] = (DWORD)(uintptr_t)kl[i], mm[i][6] = (DWORD)(uintptr_t)kMeth[i];               // +8 class, +0x18 name
+            rm[i][2] = (DWORD)(uintptr_t)mm[i];                                                     // RuntimeMethod +8
+        }
+        for (int i = 0; i < 3; i++) fr[i][0] = (DWORD)(uintptr_t)fr[i + 1], fr[i][1] = (DWORD)(uintptr_t)rm[i];
+        fr[3][0] = 0, fr[3][1] = 0;  // outermost: no RuntimeMethod -> "?|?|?"
+        tc[2] = (DWORD)(uintptr_t)fr[0];
+        wchar_t o[256];
+        const wchar_t* want = L"Ts3Fixes|CloudedIc|CallerFrames\nNRaasOverwatch|Corrections|FixCareer\nNRaasOverwatch|Ca_reer|LeaveJobNow\n?|?|?\n";
+        const int wn = (int)wcslen(want);
+        assert(ClCallerFramesOf((const u8*)tc, o, 256) == wn && !memcmp(o, want, wn * sizeof(wchar_t)));
+        assert(ClCallerFramesOf((const u8*)tc, o, 32) == 32 && !memcmp(o, want, 32 * sizeof(wchar_t)));  // row 2 does not fit: rows 0 only (32 chars)
+        assert(ClCallerFramesOf((const u8*)tc, o, 31) == 0 && ClCallerFramesOf(NULL, o, 256) == 0);
+        fr[3][0] = (DWORD)(uintptr_t)fr[0];  // a cycle stops at CL_CALLER_MAX rows
+        static wchar_t big[CL_CALLER_MAX * 160];
+        int nl = 0, bn = ClCallerFramesOf((const u8*)tc, big, CL_CALLER_MAX * 160);
+        for (int i = 0; i < bn; i++) nl += big[i] == L'\n';
+        assert(bn > 0 && nl == CL_CALLER_MAX);
+        fr[3][0] = 0, fr[1][1] = 0x10;  // unreadable RuntimeMethod: -1, never a fault out of the icall
+        assert(ClCallerFramesOf((const u8*)tc, o, 256) == -1);
+        assert(ClIcCallerFrames(NULL) == -1);  // the TLS read needs the game image: only the NULL-buffer refusal runs here
+    }
     printf("clouded: PASS\n");
 #endif
 }
