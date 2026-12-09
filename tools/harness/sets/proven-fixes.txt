@@ -176,3 +176,7 @@
 #   lanewaitspothh
 # cartrip (docs/693), default off at the 2026-12-03 import, not proven: placement proven in game (SV, BP), no CPU gain (docs/693 §5):
 #   cartrip cartriplog
+# basement sweep (docs/728), proven in game s2450 2026-12-06, default off until review: randposbasement sprinklersnowshelter off:
+#   randposbasement sprinklersnowshelter
+# basementgreet (docs/748), proven in game s2532 2026-12-09 (hh variant not run), default off until review:
+#   basementgreet basementgreethh
