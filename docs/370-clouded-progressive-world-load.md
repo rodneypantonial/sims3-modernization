@@ -7052,3 +7052,76 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
 
+Lines: `cloudedborn: wbd-late lot= destroyed= kept= basis=origin|count passes=`; `save-flush ... late=`.
+Selftests (cloudedcensus): exact count with our leftover killed; foreign surplus 163/161 back to 161 and our leftover killed; a
+pre-existing data object kept; origin unknown = §93; NPC-owned foreign out; household-owned foreign counted; unresolved owner counted.
+Expected on rerun: HS Subalpine `wbd-late ... basis=origin destroyed=1`, page-in `census=equal`, ids `unpaired=0`.
+
+## 167. Household rule at the mark: travel homes, unknown household, hard held check (2026-12-09, `bugfix/ea-travel-home-1209` / `bugfix/clouded-travel-home-1209`, built, NOT RUN)
+
+**Blocker (EA EP fix2 census, 2026-12-09).** On the World Adventures worlds the active household's base camp was born. Egypt
+"Al Simhara Base Camp" `0x6C11002A4B3CE340`: the first travel load marked it (the mark runs at world start, `Household.ActiveHousehold`
+null, `CloudedCore.MarkFacts` sets the household facts to no and leaves them to the live rules); on the second trip the arrival
+page-in found EA's arrival objects on the born lot (`born foreign-objects ... objects=4: stays born`, rc -7), then `household-born`
+refused every retry (`pagein-retry-refused ... must-load: active lot`), so the census ended `status left 1` and the sweep `pending 1`.
+China `0xADE5002963814510` and France `0xB1280029A3E73EA0` logged the same `household-born` [verified, ts3native.log of
+world-census-ep-1208l-sp-fix2-ea egypt/china/france].
+
+**Where a travelling household lives (static, decompiled, docs/51 §739).** `LiveModeState.Startup` -> `GameStates.OnArrivalAtVacationWorld`
+-> `TravelUtil.LocateHomeAndPlaceSimsAtVacationWorld`: `ChooseHomeLot` takes the base camp (`kEP1_BaseCamp`, future world
+`kEP11_BaseCampFuture`, both `Lot.IsBaseCampLotType`) or an owned vacation home (`ResidentialLotSubType.kEP1_PlayerOwnable`), then
+`lot.MoveIn`. University: the arrival play flow puts the student in a dorm (`IsDormitoryLot`: dormitory, fraternity, sorority) or an
+apartment (`IsApartmentLot`, `kEP9_Apartment`) as roommate, or `MoveIn` on an empty house; the fallback `MoveIntoUniversityHousehold`
+takes a coed dorm or any residential lot without a household. Return home: no `MoveIn`, the saved home stays. `ActiveHousehold` is
+null until `ForceSelectActor` in `OnArrivalAtVacationWorld`, after the mark [verified].
+
+**Rule (default on: it narrows what is clouded; Steam + EA agreed, top severity).** `CloudedCore.MarkHomeGate`, called by `CbHomeGate`
+after every other mark rule:
+- household unknown at the mark (every new game and travel first visit): a **home-capable** lot (residential, houseboat, or a travel
+  home kind) is not born, it stays loaded (`kHomeUnknownHh`, "home-capable lot, household unknown at the mark");
+- a **travel home kind** (`CbTravelHome`: base camp, dorm, apartment, WA owned vacation home, any residential lot on a non-home world)
+  is never born, even with the household known (a forced mark), as any later travelling household can be put there;
+- household known: its home or property refuses as `kHome`.
+- **Hard check** `CloudedCore.Held` / `HeldGate` (`CldHeld`): a lot holding a household, selected or unknown-scope Sim (`IsPlayerSim`), a
+  `Suitcase` (SU arrival luggage) or a vehicle owned by the household's lot (any household lot while it is unknown) is never born
+  (mark), counts as must-load in the census, refuses a re-cloud (`RcOut`), and pages in live (`CbScan`); a born lot found held logs
+  `cloudedborn: household-held-born lot=... why=...` once (queues forbid it). Unknown counts as held.
+- Read-back after each mark: `cloudedborn: born-deferred-unknown-hh n=<lots kept loaded> held n=<lots refused> household known|unknown`.
+
+Cost: residential lots are no longer born at a new-game mark, so `kCloudedVacant` (vacant homes later) and the §42 NPC-home rows born
+at load are gone; they can still leave by re-cloud once the household is known (§75, live facts). Decision for Rodney: accept, or
+build the deferred second mark pass (mark home-capable lots once the household is known in the same load) [inferred: rows recorded
+after Play would include EA's Play-time placements].
+
+**SU roundtrip compared nothing (`listed 0`).** EA's `OptionsModel` saves with `SaveGame(info, HasTravelData || MovingWorldName != null)`,
+so every save made on a travel world passes `bIsTravelling` true (`save: result 0 travel 1/1`), and `CbSaveSnapAfterFlush` / `ScAfterSave`
+skipped the §82 snapshot. Real world changes save through `SaveTravel` (own hook) while `GameStates.IsTravelling`. `SaveGameHook` now
+uses `CloudedCore.TransitionSave(bIsTravelling, IsTravelling, MovingWorldName != null)` for our side; EA still gets its own argument.
+
+**SU De Anda Hall `missing AdultBicycle parent=BikeRack` (380 / 379).** Not a replay miss: the sweep job's page-in of the same lot was
+equal (379 / 379), the bike keeps its world-file id and later rides off (`churn ... alive 370200504CE85D80@FFFFFFFFFFFFFFFF`); EA's
+`BikeRack.PostWorldLoadFixup` only records slotted bikes, no roll. In the roundtrip job the check waited (`defer=0x107`) and a Sim
+took the bike before `CbFinish` [inferred, docs/51 §739]. Checker fix, scoped by origin: `CbLeftDuringWait` counts a marked object
+(by mark id, kCloudedBornIdentity) that is alive and on no lot as still there (`cloudedborn: left-during-wait lot=... id=... class=...`);
+on another lot, destroyed or unmarked stays a difference.
+
+**China Abandoned Barn `0xADE500295BB04B30` worth only (14812 / 14174).** The extras are our own `CbVacationPreSpawn` draws
+(SeedSpawnerChina, random-equal by design, §63); §104 R2 `CbSpawnOut` took them out of count and census but not worth. It now
+subtracts their `Value` too, as `CbState` does for random objects [inferred: the 638 gap equals the two spawns' value, docs/51 §739].
+
+**`mark-refused` 0x5DE5004E56B11AE0 (2-object residential, SU roundtrip): by design.** Native refuses a mark whose source is a save; the lot
+is only the first in the list. The ask after `load_save` is now skipped for every `!IsNewGame` load (was: travel loads only), so the
+queues' `mark-refused` forbid stays meaningful (`cloudedborn: mark skipped world ... (load of a saved world, no .world source)`).
+
+**Tests.** householdexempt: 22 new cases (MarkHomeGate 8, Held 4, HeldGate 4, TransitionSave 4 + 2 order), 9 new core mutants (deferral
+dropped, base-camp / travel-home exemption dropped, known home dropped, Sim / suitcase / car dropped, held and unknown let through,
+transition save widened) all killed; 7 shell sites in sites.json and 7 wiring shapes (gate call, home-capable facts, travel-world
+test, live / census held gates). Queue: `world-census-ep-fix2d-1209-ea` (EA) and the Steam travel queue (§167 Steam).
+
+**Pre-mortem (closed).** (1) Base camp still born: deferred at the mark, pinned by shape + mutant. (2) Return home to SV/BP/TB/IP/AP/OL:
+the home is residential, so never born after a new-game mark; return has no `MoveIn` [verified]. (3) SU dorm / apartment / empty house
+through the arrival flow: travel home kinds + residential on a travel world. (4) New-game household picked after the mark: every
+residential lot stays loaded; venues the family may own come only by purchase (real-estate page-in, §6 P2). (5) A household car parked
+on a community lot at the mark: held, lot refused (safe). (6) Read-back missing: the line is written after every mark, regexCase in the
+queue. (7) Worth fix on a spawn with no object left: `GetObject` null adds nothing. (8) A forced mark with a known household: travel
+homes still deferred (test case). (9) SU save now snapshots: the §82 path is the normal-save path already proven on home worlds.

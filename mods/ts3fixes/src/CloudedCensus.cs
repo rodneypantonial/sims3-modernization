@@ -166,6 +166,7 @@ namespace Ts3Fixes
                 catch (Exception x) { c[1979]++; f.PinnedObject = "check threw " + x.GetType().Name; }
                 finally { sCldAllPins = false; }
                 int r = CloudedCore.Decide(f);
+                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));   // docs/370 §167 hard check
                 // vacant homes later (Rodney 2026-12-04): what P2 with vacant-later would add, logged beside the P1 answer
                 t.Add(r, r == CloudedCore.kResidential && CloudedCore.Decide(f, true) == CloudedCore.kCloudable, f.Objects, c);
                 CldLog("cloudedcensus lot=0x" + lot.LotId.ToString("X16") + " \"" + lot.Name + "\" community=" + lot.IsCommunityLot

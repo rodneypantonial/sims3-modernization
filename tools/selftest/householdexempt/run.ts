@@ -84,6 +84,14 @@ const SHAPES: [string, string][] = [
   ['UnloadDesim.cs', 'catch (Exception) { onLot = true; resident = heading = false; player = true; }'],
   ['UnloadDesim.cs', 'int a = UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);'],
   ['FarSimT4.cs', 'int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),'],
+  // docs/370 sec. 167: the mark's household gate, its home-capable facts and the live / census / re-cloud hard checks
+  ['CloudedBorn.cs', 'r = CbHomeGate(lot, r, markHh, ref hhDeferred, ref hhHeld);'],
+  ['CloudedBorn.cs', 'bool homeCapable = travelHome || lot.IsResidentialLot || lot.IsHouseboatLot();'],
+  ['CloudedBorn.cs', 'g = CloudedCore.MarkHomeGate(r, hh != null, homeCapable, travelHome, hhLot);'],
+  ['CloudedBorn.cs', 'if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));'],
+  ['CloudedBorn.cs', 'return lot.IsResidentialLot && t != WorldType.Base && t != WorldType.Downtown;'],
+  ['CloudedBorn.cs', 'if (r == CloudedCore.kCloudable) { r = CloudedCore.HeldGate(r, CldHeld(lot, hh)); if (r != CloudedCore.kCloudable) CbHeldBorn(id, r); }'],
+  ['CloudedCensus.cs', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));'],
 ];
 const srcN: Record<string, string> = {};
 for (const [f, s] of SHAPES) if (!(srcN[f] ??= rd(f).replace(/\r\n/g, '\n')).includes(s)) fail(`wiring shape: ${f}: ${s.split('\n')[0]}`);
@@ -132,6 +140,16 @@ const MUTS: [string, string, string, string][] = [
   ['UnloadDesimCore.cs', 'desim: unknown scope dropped', 'if (player || !scopeKnown) return kKeep;', 'if (player) return kKeep;'],
   ['CloudedCore.cs', 'lot: AllReasons household unknown / none dropped (CloudedCore.cs:422)', 'if (f.HouseholdKnown != kYes) { r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact); return r; }', ''],
   ['CloudedCore.cs', 'lot: AllReasons household none / unknown swapped', 'r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact)', 'r.Add(f.HouseholdKnown == kNo ? kUnknownFact : kNoHousehold)'],
+  // docs/370 §167 household rule at the mark and the hard held check
+  ['CloudedCore.cs', 'mark: unknown-household deferral dropped', 'if (travelHome || (!householdKnown && homeCapable)) return kHomeUnknownHh;', 'if (travelHome) return kHomeUnknownHh;'],
+  ['CloudedCore.cs', 'mark: base-camp / travel-home exemption dropped', 'if (travelHome || (!householdKnown && homeCapable)) return kHomeUnknownHh;', 'if (!householdKnown && homeCapable) return kHomeUnknownHh;'],
+  ['CloudedCore.cs', 'mark: known household home dropped', 'if (householdKnown && householdLot) return kHome;', ''],
+  ['CloudedCore.cs', 'held: household Sim dropped', 'return householdSim || suitcase || householdCar ? kYes : kNo;', 'return suitcase || householdCar ? kYes : kNo;'],
+  ['CloudedCore.cs', 'held: owned-object check dropped (suitcase)', 'return householdSim || suitcase || householdCar ? kYes : kNo;', 'return householdSim || householdCar ? kYes : kNo;'],
+  ['CloudedCore.cs', 'held: owned-object check dropped (car)', 'return householdSim || suitcase || householdCar ? kYes : kNo;', 'return householdSim || suitcase ? kYes : kNo;'],
+  ['CloudedCore.cs', 'held gate: held lets through', 'held == kYes ? kHouseholdHeld : kUnknownFact', 'held == kYes ? kCloudable : kUnknownFact'],
+  ['CloudedCore.cs', 'held gate: unknown lets through', 'held == kYes ? kHouseholdHeld : kUnknownFact', 'held == kYes ? kHouseholdHeld : kCloudable'],
+  ['CloudedCore.cs', 'save: any travel-data save counted as transition', 'return saveArg && (changingWorlds || moving);', 'return saveArg;'],
 ];
 let killed = 0;
 MUTS.forEach(([f, name, a, b], i) => {
