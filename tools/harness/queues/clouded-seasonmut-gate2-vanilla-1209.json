@@ -1,7 +1,7 @@
 {
   "note": "docs/370 sec. 161 M18 gate 2, Steam, Apex + bridge, CORRECTNESS, NOT RUN. Reference arm (Clouded.Born=1, M18 off by the test-only op recloud-lottype-m18:off; requires was-out=1 out-now=1 and recloud-lottype-left forbidden >= 1). Rerun of the gate 1 sv job: the repro moves the camera to world view before the re-cloud, waits 3 s past the 1 s flush settle (gate 1 on EA ran the type change inside it: STILL-OUT), checks recloud-status out >= 1, then changes the type. Pair: clouded-seasonmut-gate2-1209.json. PIN before running: fixesPackage game-copy/ts3fixes.package.seasonmut-1209-gate2 does not exist yet; build it at the 1208p fold (ts3fixes with ops recloud-lottype-m18 and recloud-lottype-left), register in builds.json with sha256, repin it; asi, iniBase and agentPackage (clouded-cost-1208n) must also be repinned to the 1208p set. About 15 min.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208p",
   "regexCases": {
     "^ts3fixes: cloudedborn: lot-type page-in lot=0x[0-9A-F]{16} to=Commercial/kMisc_NoVisitors/kResidentialUndefined ok$": {
       "match": [
@@ -93,8 +93,8 @@
     {
       "id": "sv-lottype-vanilla",
       "note": "[seasonmut-m18-1209 gate 2] M18 vanilla arm, Sunset Valley (repro clouded-lottype-vanilla-sv; Clouded.Born=1, M18 off by the test-only op recloud-lottype-m18:off; replaces the Born=0 arm (op refused: native born not live)).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208p",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208p",
       "fixesPackage": "game-copy/ts3fixes.package.seasonmut-1209-gate2",
       "releaseDefaults": true,
       "noiseCheck": false,

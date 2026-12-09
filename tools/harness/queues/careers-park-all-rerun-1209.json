@@ -1,7 +1,7 @@
 {
  "note": "careers-park-all-1209: ONE rerun queue (SV + Bridgeport transfer + the two sv-l1 jobs of the pre-init leave, sec. 159.1) for docs/370 sec. 159 (G1-G5). Correctness; household-untouched via careers equal + desim household-touched forbid; scriptErrorsMax 0. Needs build ts3fixes.package.careers-park-all-1209 staged at game-copy/.",
  "stopQueueOnFail": true,
- "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
+ "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208p",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
    "match": [
