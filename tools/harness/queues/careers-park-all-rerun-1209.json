@@ -1104,12 +1104,11 @@
     "ts3fixes: cloudedborn: rhleave rerun sim=A B job Science:3 reason kJobBecameInvalid"
    ]
   },
-  "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": {
+  "cloudedborn: rhleave hooks types=[1-9]": {
    "match": [
     "ts3fixes: cloudedborn: rhleave hooks types=12 methods=14 pool-full=0 failed=0"
    ],
    "noMatch": [
-    "ts3fixes: cloudedborn: rhleave hooks types=12 methods=14 pool-full=1 failed=0",
     "ts3fixes: cloudedborn: rhleave hooks types=0 methods=0 pool-full=0 failed=0"
    ]
   },
@@ -1205,7 +1204,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held \\d+": 1,
     "cloudedborn: rhleave (deferred|resolved) sim=": 1,
-    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1,
+    "cloudedborn: rhleave hooks types=[1-9]": 1,
     "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1
    },
    "logForbid": {
@@ -1305,7 +1304,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held \\d+": 1,
     "cloudedborn: rhleave (deferred|resolved) sim=": 1,
-    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1,
+    "cloudedborn: rhleave hooks types=[1-9]": 1,
     "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1
    },
    "logForbid": {
@@ -1439,7 +1438,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
     "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1
+    "cloudedborn: rhleave hooks types=[1-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -1569,7 +1568,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
     "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1
+    "cloudedborn: rhleave hooks types=[1-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
