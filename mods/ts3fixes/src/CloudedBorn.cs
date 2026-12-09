@@ -82,6 +82,9 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int IndexOf(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Gen();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotObjects(uint lo, uint hi, ulong[] buf);
+        // docs/395 (ic version >= 10): preload names a lot it is about to page in; native reads and checks a paged row's page file on its
+        // file worker ([Clouded] Offload). 1 posted, 0 not a paged row / one in flight, -1 off
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Prefetch(uint lo, uint hi);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -145,6 +148,7 @@ namespace Ts3Fixes
         public static int IndexOf(uint lo, uint hi) { return Fixes.CbLive() && IcV8() ? CloudedNative.IndexOf(lo, hi) : -1; }
         public static uint Gen() { return Fixes.CbLive() && IcV8() ? CloudedNative.Gen() : 0; }
         public static int LotObjects(uint lo, uint hi, ulong[] buf) { return Fixes.CbLive() && IcV8() && buf != null ? CloudedNative.LotObjects(lo, hi, buf) : -1; }
+        public static int Prefetch(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 10 ? CloudedNative.Prefetch(lo, hi) : -1; }   // docs/395: -1 = off or older ts3native
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).

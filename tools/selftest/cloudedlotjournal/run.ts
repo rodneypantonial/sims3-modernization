@@ -30,7 +30,7 @@ const shape: [string, boolean][] = [
   ['native switch default 0 (ini) and read as == 1', /\r?\nLotJournal=0\r?\n/.test(ini) && /L"LotJournal", 0, ini\) == 1/.test(nat)],
   ['native gate: clouding live + clouded world open', /if \(!g_clLive \|\| !g_clDrWorld \|\| !obj\) return 1;/.test(inl)],
   ['native node returns 1 (the event walk goes on)', /static char __cdecl ClJnCreate[\s\S]*?ClJnPut\(o\[2\], o\[3\]\);\r?\n\s*return 1;/.test(inl)],
-  ['ic version 9 and both icalls registered + stubbed', /CL_IC_VERSION = 9,/.test(nat) && /CloudedNative::LotJournal", \(const void\*\)ClIcLotJournal/.test(nat)
+  ['ic version >= 9 and both icalls registered + stubbed', /CL_IC_VERSION = (9|1[0-9]),/.test(nat) && /CloudedNative::LotJournal", \(const void\*\)ClIcLotJournal/.test(nat)
     && /CloudedNative::LotJournalId", \(const void\*\)ClIcLotJournalId/.test(nat) && /CL_STUB\(LotJournal, -1\), CL_STUB\(LotJournalId, 0\)/.test(stubs)],
   ['managed wrappers gated by CbLive + version 9', /public static int LotJournal\(int op, int arg\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 9 \? CloudedNative\.LotJournal\(op, arg\) : -1; \}/.test(born)],
   ['ring off = today\'s query', /if \(head < 0\) \{ CbWbdNote\(sCbWbdOurs, sCbWbdForeign\); return; \}/.test(glue)],

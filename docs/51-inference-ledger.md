@@ -8983,3 +8983,22 @@ Same columns as §3. Decompiled Sims3GameplaySystems / Sims3GameplayObjects (gam
 | V-953-2 | 370 §65.14 | The ST BigPark page-in's native half ran before EA's `PlaceRequiredEPVenues`, its managed check after it | st 1208l sp ts3native.log: `born pagein-native` before `ep venue placement ... born=4`, `pairing path=defer` and `differs ... 815/251` after | - | - | - | **verified** (log order) |
 | I-953-3 | 370 §65.14 | EA's bulldoze missed 223 paged-in objects because they were not yet script-initialised (not in the lot's object vector) | 28 of 251 went, 223 stayed; EA bulldozes lot objects | `st-epvenue-vanilla-count-1209-ea` (vanilla count) + fix1 st rerun | vanilla count well under 815 and fix1 st roundtrip differs 0 | vanilla count about 815 (EA keeps them too) | **inferred** |
 | I-953-4 | 370 §65.14 | `ShouldPlaceRequiredEPVenues()` already answers yes at the mark (end of WorldBuilderData.StartupComplete) on a new game | gate reads IsNewGame, IsTravelling, PrevInWorldStateId (None before the first sub state) | fix1 st / rv / bb jobs | `ep-venue mark world ... kept-loaded [1-9]` | no such line on a new game | **inferred** |
+
+## 738. Clouded offload: EA's share mode on page opens (2026-12-09, docs/395 §2, `feature/clouded-offload-1209`, static, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-738-1 | 395 §2 | EA's DBPF open of a page file shares read only, so a worker handle (flush or check) held on that page at the page-in could fail EA's open; the page-in therefore drains a pending flush or check of its lot first (`CoPageReady`) | share mode of the EA open not read in the disassembly | read the CreateFileW share argument on the package open path, or run coff-preload-ring-sv: `drain at paged page-in` lines and no page-in failure | page-ins ok | a page-in open failure with Offload=1 | inferred (handled by drain) |
+
+## 739. Clouded offload: deferred flush durability (2026-12-09, docs/395 §2, static, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-739-1 | 395 §2 | Dropping `MOVEFILE_WRITE_THROUGH` and running `FlushFileBuffers` on the worker loses a clouded write only on power loss or an OS crash in that window: ExitProcess and a game crash leave the bytes in the OS cache, which Windows writes later | Win32 cache semantics; the ledger write stays synchronous | none needed for the game path; read-back after a killed game in a save-load job | files intact after kill | a torn or missing store file after a process kill | inferred |
+
+## 740. Clouded offload: what the prefetch buys (2026-12-09, docs/395 §1 #3, static, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-740-1 | 395 §1 | EA's resource read (`GetResource` 0x4B0480) holds the global lock 0xFB2CD0 over ReadFile, decompression and the factory, with no mmap, so EA streaming cannot be called off the sim thread | docs/08 §2.2 disassembly | read | - | - | verified (docs/08) |
+| I-740-1 | 395 §1 #3 | Reading a lot's page file on the worker before its page-in (the check job) leaves the file in the OS cache, so EA's later read of the same page is served from memory | the check reads the whole page; Windows file cache keeps recently read files | counts only (12-08 rule): `check-bytes` and `hits` in `cloudoff summary`; no timing run | hits > 0 on the preload ring job | hits 0 with prefetch > 0 | inferred |

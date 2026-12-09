@@ -160,8 +160,10 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
     g_clLive = live0;
 }
 
+#include "clouded-offload-test.h"  // TestClOffload (docs/395)
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
+    TestClOffload();  // docs/395 [Clouded] Offload
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
     ClLot l[4];
