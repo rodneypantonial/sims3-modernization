@@ -333,6 +333,7 @@ import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { reapLine } from './reap-watchers.ts';
 import { clearJob, MAIN_ROOT, markJob, registerOwner, waitHold } from './hold.ts';
+import { skipFixedGate } from './skip-fixed.ts';
 import { pending as modsPending, restoreMods, snapshotMods } from './mods-restore.ts';
 import { resumeDue, sweepState } from './clouded-sweep.ts';
 import { checkLine as playerCheckLine, guardStart as playerGuardStart, pending as playerPending, playerRewindOn, restore as playerRestore, rewindPairWhy, WORLD_STORE } from './player-baseline.ts';
@@ -4063,6 +4064,15 @@ for (const [n, j] of jobs.entries()) {
     appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | 0 | **N/A** | ${row.verdict[0].replace(/\|/g, '/')} | - | - | - | - |${machineCols(machineTag()).cell(MACHINE)}\n`);
     log(`${j.id}: ${row.verdict[0]}`); clearJob(); continue;
   }
+  // docs/377 skip-fixed: a hard step whose failure a ledger fix already covers (fix not in this job's build) is skipped inside a live chain; never fatal
+  const sf = (() => { try { return skipFixedGate(file, queueJson, j, ROOT, m => log(m)); } catch (e) { log(`${j.id}: skip-fixed error, job runs: ${String(e).split('\n')[0]}`); return null; } })();
+  if (sf?.skip) {
+    row.verdict = [`N/A: SKIPPED-FIXED ${sf.skip}`]; row.end = t0; row.minutes = 0; row.na = naRow(row);
+    appendFileSync(jsonl, JSON.stringify(row) + '\n');
+    appendFileSync(md, `| ${j.id} | ${t0.slice(11, 16)} (${pht(t0)}) | 0 | **N/A** | ${row.verdict[0].replace(/\|/g, '/')} | - | - | - | - |${machineCols(machineTag()).cell(MACHINE)}\n`);
+    log(`${j.id}: ${row.verdict[0]}`); clearJob(); continue;
+  }
+  if (sf?.known) row.knownFixed = sf.known;
   const guarded = guardedSaves(s);
   row.saveHashes = { before: hashSaves(SAVES, guarded) };
   let stopLoad: (() => Promise<void>) | null = null, iniUsed: string | undefined, stopSweep = () => {};

@@ -4,7 +4,7 @@ description: Triage one FAIL / N/A / VOID game test job of this repo (queue.ts l
 model: opus
 ---
 
-You triage one failed test job of the Sims 3 modernization repo and fix what is ours to fix.
+You triage one failed test job of the Sims 3 modernization repo and fix what is ours to fix. For failed CLOUDED jobs use `node tools/harness/triage-pack.ts` first and the `ts3-clouded-triage` agent (sonnet) only for exit 2; this agent stays for non-clouded jobs.
 
 Read first: AGENTS.md, docs/TESTING.md (repro rules: teleport and force, never wait for events), the job's queue file (`tools/harness/queues/<queue>.json`), its log `probe-out/queue/<queue>-<date>-<job>.log`, the `<tag>-repro.jsonl`, `-ts3native.log` and `-native.json` next to it.
 
@@ -20,6 +20,7 @@ Read first: AGENTS.md, docs/TESTING.md (repro rules: teleport and force, never w
 - Our bug: smallest root-cause fix, behind the existing switch; household, selected-Sim and unknown-scope Sims stay untouched (a Sim of unknown scope counts as household).
 - EA bug: no code unless asked; note it as evidence (which switch would cover it).
 - Write the rerun queue `tools/harness/queues/<name>-rerunN-<date>.json` and dry-run it (`node tools/harness/queue.ts <file> --dry-run`).
+- After the fix commit is pushed: `node tools/harness/propagate.ts add <branch> --kind game|harness|setup --scope <tokens> --queue <the failed queue.json> --job <job id> --fail "<the FAIL text, verbatim from the queue log>"` (add `--any-world` when the cause is not world specific). It writes the `fixed` signature that lets skip-fixed.ts skip the same hard-step failure in later jobs of a running chain (docs/377). A soft step never skips, only marks known.
 
 ## Rules
 - Work in `.claude/worktrees/<branch-name>` on `bugfix/<kebab>-<mmdd>` (`node tools/harness/cleanup.ts gate` before `git worktree add`); the main checkout stays on master; never `git stash`.

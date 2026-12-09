@@ -19,6 +19,7 @@ import { reapLine } from './reap-watchers.ts';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
+import { readDeferred } from './skip-fixed.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { GAME_EXE, gameRunning } from './game-exe.ts';
 import { checkLine, guardStart, restore as playerRestore } from './player-baseline.ts';
@@ -62,7 +63,7 @@ const readState = (f: string): State | null => { try { return JSON.parse(readFil
 const writeState = (f: string, s: State) => { writeFileSync(f + '.tmp', JSON.stringify(s, null, 1)); renameSync(f + '.tmp', f); };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 
-export type Deps = { triage?: (q: Q) => string; afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string };
+export type Deps = { afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string; triage?: (q: Q) => string };
 export async function runChain(s: State, d: Deps): Promise<State> {
   for (let n = 0; s.after?.length && d.afterBusy; n++) {
     const why = d.afterBusy(s.after); if (!why) break;
@@ -89,8 +90,8 @@ export async function runChain(s: State, d: Deps): Promise<State> {
     }
     q.status = 'done'; q.end = stamp(); s.child = undefined; d.save(s);
     d.log(`end ${q.queue} exit=${q.exit}`);
-    // no-AI triage of the failed rows (triage-diff.ts, docs/378): the main session reads probe-out/queue/triage-<queue>.md, an agent only for UNKNOWN
-    if (q.exit !== 0 && !q.preflight && d.triage) d.log(`triage ${q.queue}: ${d.triage(q)}`);
+    // docs/378: a FAILed queue (not a preflight FAIL) gets its triage-diff notes + one triage pack per failed job before anyone looks
+    if (q.exit !== 0 && q.exit !== PREFLIGHT_EXIT) { const t = d.triage?.(q) ?? ''; if (t) d.log(`triage ${q.queue}: ${t}`); }
     if (q.exit !== 0 && s.stopOnFail) { d.log(`stop: ${q.queue} failed and --stop-on-fail`); break; }
   }
   s.ended = stamp(); s.child = undefined; d.save(s); d.log('chain done');
@@ -103,18 +104,9 @@ export const summary = (s: State) => {
   return [`chain ${s.name}: ${s.ended ? `ended ${s.ended}` : s.stopped ? `stopped ${s.stopped}` : up ? `running (pid ${s.pid}${s.child ? `, queue pid ${s.child}` : ''})` : 'DEAD (process gone without ending)'}`,
     `current:  ${cur ? `${cur.queue} since ${cur.start}` : '-'}`, `done:     ${done.length}${done.length ? ` ${done.map(q => `${q.queue.replace(/^.*[\\/]/, '').replace(/\.json$/, '')}=${q.exit}`).join(' ')}` : ''}`,
     `left:     ${left.length}${left.length ? ` ${left.map(q => q.queue.replace(/^.*[\\/]/, '').replace(/\.json$/, '')).join(' ')}` : ''}`,
-    ...s.queues.filter(q => q.propagate && /BLOCKED|WARNING|conflict/.test(q.propagate)).map(q => `propagate: ${q.propagate}`)];
+    ...s.queues.filter(q => q.propagate && /BLOCKED|WARNING|conflict/.test(q.propagate)).map(q => `propagate: ${q.propagate}`),
+    ...(n => n ? [`deferred: ${n} job(s) skipped as already fixed (skip-fixed.ts deferred ${s.name})`] : [])(readDeferred(QUEUE_DIR, s.name).jobs.length)];
 };
-
-// newest <queue>-<date>.jsonl in the queue's worktree, rows since the queue started; never throws (a triage error must not stop the chain)
-export function triageHook(q: Q, run: typeof spawnSync = spawnSync): string {
-  const name = q.queue.replace(/^.*[\\/]/, '').replace(/\.json$/, ''), dir = join(q.cwd, 'probe-out', 'queue');
-  const re = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d\\d-\\d\\d\\.jsonl$`);
-  const f = existsSync(dir) ? readdirSync(dir).filter(x => re.test(x)).sort().at(-1) : undefined;
-  if (!f) return `no ${name}-<date>.jsonl in ${dir}`;
-  const r = run(process.execPath, [join(HERE, 'triage-diff.ts'), join(dir, f), '--append', ...(q.start ? ['--since', q.start] : [])], { windowsHide: true, encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] });
-  return r.error ? `triage-diff failed: ${r.error.message}` : `${r.status === 0 ? 'all KNOWN/EXPECTED' : r.status === 2 ? 'UNKNOWN present (agent)' : `error exit ${r.status}`} -> ${join(dir, `triage-${name}.md`)}`;
-}
 
 function killPid(pid: number) { // by PID only, with its children
   try { if (process.platform === 'win32') execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); else process.kill(pid, 'SIGTERM'); return true; } catch { return false; }
@@ -167,6 +159,21 @@ export function propagateHook(q: Q, run = (args: string[], ms: number) => spawnS
   return `WARNING propagate.ts failed (${r.error?.message ?? `exit ${r.status}`}): queue runs on its existing pin${res ? `; ${res}` : ''}`;
 }
 
+// triage-diff --append (probe-out/queue/triage-<queue>.md) then triage-pack.ts for the queue's failed rows since its start; TS3_TRIAGE=0 off.
+// Returns one line: `<job> <class> <pack path>` per pack, or a warning. Never throws: a failed triage must not stop the chain.
+export function triageHook(q: Q, run = (args: string[]) => spawnSync(process.execPath, args, { cwd: ROOT, windowsHide: true, encoding: 'utf8', timeout: 180000, stdio: ['ignore', 'pipe', 'pipe'] })): string {
+  if (process.env.TS3_TRIAGE === '0' || !existsSync(join(HERE, 'triage-pack.ts'))) return '';
+  const name = q.queue.split('/').pop()!.split(String.fromCharCode(92)).pop()!.replace('.json', ''), since = (q.start ?? '').replace(' ', 'T'), keep = process.env.TS3_REPO;
+  try {
+    process.env.TS3_REPO = q.cwd;   // triage-diff finds the queue's results in the queue's own worktree
+    if (existsSync(join(HERE, 'triage-diff.ts'))) run([join(HERE, 'triage-diff.ts'), name, '--since', since, '--append']);
+    const r = run([join(HERE, 'triage-pack.ts'), name, '--root', q.cwd, '--since', since]);
+    const lines = String(r.stdout ?? '').split('\n').map(l => l.trim()).filter(Boolean).map(l => l.replace(/ [0-9]+ B /, ' '));
+    return r.status === 0 || r.status === 2 ? `${r.status === 0 ? 'no agent needed' : 'AGENT for UNKNOWN'}: ${lines.join(' | ')}`.slice(0, 1500) : `WARNING triage-pack.ts exit ${r.status}${r.error ? ' ' + r.error.message : ''}`;
+  } catch (e) { return `WARNING triage failed: ${(e as Error).message}`; }
+  finally { if (keep === undefined) delete process.env.TS3_REPO; else process.env.TS3_REPO = keep; }
+}
+
 // A detached chain has no console, so every child_process call without windowsHide flashes a new console window on Windows.
 // Returns "file:line" for each spawn/exec call in `src` that lacks windowsHide, unless a `// visible: <reason>` comment sits on its first or last line.
 export function lintHide(src: string, file = ''): string[] {
@@ -214,12 +221,14 @@ ${SP}'a', ['b'], {
       runQueue: async (q, onPid) => { onPid(77); return exits.shift()!; } };
     d.preflight = q => (q.queue === pfBad ? 'atlas.log require /x/ matches no format' : '');
     return { d, ev, saves: () => saves, locked: () => locked }; };
+  { const m = mkD([0, 3, 0]), seen: string[] = []; m.d.triage = q => { seen.push(q.queue); return 'j UNKNOWN p.md'; }; await runChain(mkS(false), m.d);
+    assert.deepEqual(seen, ['b.json'], 'triage runs only after a failed queue'); assert.ok(m.ev.includes('triage b.json: j UNKNOWN p.md')); }
+  { const q: Q = { spec: 's', cwd: ROOT, queue: 'tools/harness/queues/x.json', status: 'done', start: '2026-12-09 01:00:00' }, calls: string[][] = [];
+    assert.match(triageHook(q, a => { calls.push(a); return { status: 2, stdout: 'j UNKNOWN 100 B p.md\n' } as any; }), /^AGENT for UNKNOWN: j UNKNOWN p\.md$/);
+    assert.ok(calls[1].includes('x') && calls[1].includes('2026-12-09T01:00:00')); assert.match(triageHook(q, () => ({ status: 1, stdout: '' }) as any), /^WARNING triage-pack\.ts exit 1/); }
   { const m = mkD([0, 3, 0], 2), r = await runChain(mkS(false), m.d);
     assert.deepEqual(r.queues.map(q => q.exit), [0, 3, 0], 'FAIL does not stop the chain'); assert.ok(r.ended && !r.child && !m.locked());
     assert.equal(m.ev.filter(e => e === 'sleep').length, 2, 'waited 2 polls while busy'); assert.ok(m.saves() >= 7); assert.deepEqual(summary(r)[3], 'left:     0'); }
-  { const m = mkD([0, 3, 0]), seen: string[] = []; m.d.triage = q => { seen.push(q.queue); return 'x'; }; await runChain(mkS(false), m.d);
-    assert.deepEqual(seen, ['b.json'], 'triage runs only after a failed queue'); assert.ok(m.ev.includes('triage b.json: x'));
-    assert.match(triageHook({ spec: 'z', cwd: '/no/such/dir', queue: 'q/z.json', status: 'done' }), /^no z-<date>\.jsonl in /, 'triage without results'); }
   { const m = mkD([0, 3, 0]), r = await runChain(mkS(true), m.d);
     assert.deepEqual(r.queues.map(q => q.status), ['done', 'done', 'wait'], '--stop-on-fail stops after the failure'); assert.match(summary(r)[3], /^left:     1 c$/); assert.match(summary(r)[2], /^done:     2 a=0 b=3$/); }
   { pfBad = 'b.json'; const m = mkD([0, 0]), r = await runChain(mkS(false), m.d); pfBad = '';
