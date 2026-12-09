@@ -207160,7 +207160,7 @@
     "bug": "docs/370 §63 holder round 2: weather stone (piano: clouded-holdersr2-1205) on Bridgeport",
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
-    "note": "clouded-born-bp plus per-holder steps after the save-load page-in. c1205c10 (bp-publicroom-lastlots): the post-Play hard 'status left [1-9]' was unreachable (play flow pages every NPC home, must-loads the 7 community lots: left 0 at Play); the Play-to-save steps are now clouded-born-bp's (soft status, re-cloud two vacant lots so the save holds born rows, gate before the save). c1205c13 (docs/370 §94): piano + use-check steps dropped here: Bridgeport has no community lot with a Piano among its marked lots (the 10 GrandPiano lots are residential), so CloudedHolderCheck piano read 'no born community piano' and use-check read the Sim's own social: a test miss, not a holder fault.",
+    "note": "clouded-born-bp plus per-holder steps after the save-load page-in. c1205c10 (bp-publicroom-lastlots): the post-Play hard 'status left [1-9]' was unreachable (play flow pages every NPC home, must-loads the 7 community lots: left 0 at Play); the Play-to-save steps are now clouded-born-bp's (soft status, re-cloud two vacant lots so the save holds born rows, gate before the save). c1205c13 (docs/370 §94): piano + use-check steps dropped here: Bridgeport has no community lot with a Piano among its marked lots (the 10 GrandPiano lots are residential), so CloudedHolderCheck piano read 'no born community piano' and use-check read the Sim's own social: a test miss, not a holder fault. holdersr2-1209: the two camera world steps dropped: on Bridgeport no pose keeps target and eye 250 m from every lot (game re-derives the target, -45 m / -42 m in every run), the step restores the old pose and soft-fails; camera only, no check reads it.",
     "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
@@ -207333,15 +207333,6 @@
         "soft": true,
         "cmd": "camera",
         "args": {
-          "world": true
-        },
-        "waitS": 20,
-        "note": "camera only: world view from high up over the emptiest spot of the town (no lot within 250 m of the camera target) while the born lots are clouded and the fill is held, before the page-in steps; soft, no check reads it"
-      },
-      {
-        "soft": true,
-        "cmd": "camera",
-        "args": {
           "lot": "home"
         },
         "waitS": 1,
@@ -207434,8 +207425,8 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
-        "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
+        "note": "page-in on demand: the re-clouded lot pages back in through the born page-in holdersr2-1209: started 0 pending>=1 deferred 0 = the lot is already paging in another way (bp rerun1-1208: the festival lot's must-load pinned-object page-in, after its flush, was in its settle wait); the next step's RecloudPending 0 and the queue's recloud-in census=equal require prove the page-in"
       },
       {
         "soft": true,
@@ -207516,15 +207507,6 @@
           "maxS": 90
         },
         "note": "re-cloud target B 0xF5900033F6B258B0 (second vacant lot; one born row at the save is enough)"
-      },
-      {
-        "soft": true,
-        "cmd": "camera",
-        "args": {
-          "world": true
-        },
-        "waitS": 20,
-        "note": "camera only: world view again after the re-cloud, before the spawn/page-in steps; soft, no check reads it"
       },
       {
         "soft": true,
@@ -207719,6 +207701,15 @@
         "noMatch": [
           "recloud: begun recloud:0x6C1100337D1DB570",
           "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       }
     }
@@ -207993,8 +207984,8 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
-        "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
+        "note": "page-in on demand: the re-clouded lot pages back in through the born page-in holdersr2-1209: started 0 pending>=1 deferred 0 = the lot is already paging in another way (bp rerun1-1208: the festival lot's must-load pinned-object page-in, after its flush, was in its settle wait); the next step's RecloudPending 0 and the queue's recloud-in census=equal require prove the page-in"
       },
       {
         "soft": true,
@@ -208269,6 +208260,15 @@
         "noMatch": [
           "recloud: begun recloud:0x6C1100337D1DB570",
           "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       }
     }
@@ -208743,7 +208743,7 @@
     "bug": "docs/370 §63 holder round 2: tube elevator on Oasis Landing",
     "fix": "ts3fixes CloudedWorldTypes.cs (kCloudedWorldTypes) + native clouded.cpp row bits (native.clouded-lever3c-1205)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). clouded-lever3c-ol plus per-holder steps after the save-load page-in.",
+    "note": "clouded-lever3c-ol plus per-holder steps after the save-load page-in. holdersr2-1209: the holder steps (tube, use-check, spawner) ran after travel_home in Sunset Valley with every Oasis Landing row filled (FAIL \"no born tube elevator\" / \"no born spawner\" in r1f and rerun1-1208); they now run in Oasis Landing on trip 2 with the fill held, then unhold.",
     "expect": "game 1 trip: cloudedborn status marks>=1 in Oasis Landing; game 2 trip: status left>0, descendant pick served>=0 paged-in=0, arrival pass line, fill to 0, roundtrip differs 0; home world untouched",
     "steps": [
       {
@@ -209079,6 +209079,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "holdersr2-1209: hold the background fill at the trip-2 arrival so born rows stay for the holder steps (rerun1-1208: left 8 at arrival, 0 after the fill); must-loads still run"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "status"
           ]
         },
@@ -209099,10 +209111,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud"
+            "recloud:0x37020057BB38CB80,*"
           ]
         },
-        "mustMatch": "^recloud: begun recloud$",
+        "mustMatch": "^recloud: begun recloud:0x37020057BB38CB80,\\*$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -209120,7 +209132,7 @@
           "everyS": 2,
           "maxS": 90
         },
-        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+        "note": "born row for the holder steps: re-cloud 0x37020057BB38CB80 (TubeElevator x4 at the mark; the lot RecloudDecide accepted in rerun1-1208), else any candidate (*); a refusal names why"
       },
       {
         "soft": true,
@@ -209130,6 +209142,54 @@
         },
         "waitS": 3,
         "note": "camera only: look at the clouded lot 0x37020058F6654360 (fog) before the fill pages it in; soft, no check reads it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
+          "args": [
+            "spawner"
+          ]
+        },
+        "note": "spawner first (pages in the first born row with an ObjectSpawner, CauseEffectSpawner on most Oasis Landing rows): spawner state after page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
+          "args": [
+            "tube"
+          ]
+        },
+        "note": "page in born rows until one holds a TubeElevator (replayed), push Ride for the active Sim; in Oasis Landing while the fill is held (holdersr2-1209)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 40,
+        "note": "let the pushed interaction start"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
+          "args": [
+            "use-check"
+          ]
+        },
+        "note": "the Sim rides the paged-in tube elevator"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "note": "release the fill: the rest of the born rows page in (round trip next)"
       },
       {
         "cmd": "set_speed",
@@ -209212,46 +209272,27 @@
           "maxS": 600
         },
         "note": "home, live mode"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
-          "args": [
-            "tube"
-          ]
-        },
-        "note": "page in one born lot with a TubeElevator (replayed), push Ride for the active Sim"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 40,
-        "note": "let the pushed interaction start"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
-          "args": [
-            "use-check"
-          ]
-        },
-        "note": "the Sim rides the paged-in tube elevator"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHolderCheck",
-          "args": [
-            "spawner"
-          ]
-        },
-        "note": "spawner state after page-in"
       }
-    ]
+    ],
+    "regexCases": {
+      "^recloud: begun recloud:0x37020057BB38CB80,\\*$": {
+        "match": [
+          "recloud: begun recloud:0x37020057BB38CB80,*"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 23"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-holders-ap",
