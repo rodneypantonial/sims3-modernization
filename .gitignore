@@ -77,3 +77,5 @@ native/exitdiag/out/
 
 # tools/selftest/cloudedcache/native-mutate.ts scratch copy of native/ts3native
 native/clmut-work/
+# tools/selftest/cloudwarm/covmut.ts mutant copies (removed after each run)
+native/cwcovmut-*/

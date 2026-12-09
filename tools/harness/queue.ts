@@ -449,11 +449,17 @@ function versionPinMiss(j: { asi?: string; logRequire?: Record<string, number> }
 }
 // A rebuilt fixesPackage without the queue's --on list loads with every required switch off (spawngate-repro-1207b: 0 of 47 kClouded*,
 // so no born mark and every lot "not listed"): every logRequire /settings on: ... kX(, |$)/ needs kX on in the package's builds.json tuning.
-function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, number> }, builds: { name: string; tuning?: Record<string, unknown> }[]): string | undefined {
+// The other way round, a repin that dropped a variant package (bp-clouded-arrive 1209: clouded-cost-1208m-arrive -> clouded-cost-1208n,
+// kCloudedVenues back on, the lever-off premise gone): every logForbid /settings on: ... kX(, |$)/ needs kX off there.
+function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number> }, builds: { name: string; tuning?: Record<string, unknown> }[]): string | undefined {
   const t = builds.find(b => b.name === (j.fixesPackage ?? '').split(/[\\/]/).pop())?.tuning;
   if (!t) return undefined;
-  const off = Object.keys(j.logRequire ?? {}).map(re => /settings on: .*?\b(k\w+)\(, \|\$\)/.exec(re)?.[1]).filter((k): k is string => !!k && (t[k] === undefined || t[k] === false));
-  return off.length ? `fixesPackage ${j.fixesPackage} has ${off.length} logRequire'd switch(es) off in its builds.json tuning: ${off.slice(0, 5).join(', ')}${off.length > 5 ? ', ...' : ''} (rebuild with build-fixes.ts --on)` : undefined;
+  const sw = (m?: Record<string, number>) => Object.keys(m ?? {}).map(re => /settings on: .*?\b(k\w+)\(, \|\$\)/.exec(re)?.[1]).filter((k): k is string => !!k);
+  const off = sw(j.logRequire).filter(k => t[k] === undefined || t[k] === false), on = sw(j.logForbid).filter(k => t[k] === true);
+  const list = (ks: string[]) => `${ks.slice(0, 5).join(', ')}${ks.length > 5 ? ', ...' : ''}`;
+  const miss = [off.length ? `${off.length} logRequire'd switch(es) off in its builds.json tuning: ${list(off)} (rebuild with build-fixes.ts --on)` : '',
+    on.length ? `${on.length} logForbid'den switch(es) on in its builds.json tuning: ${list(on)} (pin the variant built with them off, e.g. <set>-arrive)` : ''].filter(Boolean);
+  return miss.length ? `fixesPackage ${j.fixesPackage} has ${miss.join('; ')}` : undefined;
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
@@ -2109,6 +2115,12 @@ if (values['self-check']) {
     assert.match(tuningPinMiss({ fixesPackage: 'game-copy/ts3fixes.package.a', logRequire: lr('kCloudedNone') }, tpins) ?? '', /kCloudedNone/);
     assert.equal(tuningPinMiss({ fixesPackage: 'game-copy/ts3fixes.package.a', logRequire: lr('kSnapshotCap=0') }, tpins), undefined);  // a =value pattern is not a switch name
     assert.equal(tuningPinMiss({ fixesPackage: 'game-copy/ts3fixes.package.unknown', logRequire: lr('kX') }, tpins), undefined);
+    // logForbid side (bp-clouded-arrive 1209): a forbidden switch on in the pinned tuning is a miss; off or unknown is fine
+    const lf = (k: string) => ({ [`^ts3fixes: settings on: (.*, )?${k}(, |$)`]: 0 });
+    assert.match(tuningPinMiss({ fixesPackage: 'game-copy/ts3fixes.package.a', logForbid: lf('kCloudedBorn') }, tpins) ?? '', /1 logForbid'den switch\(es\) on in its builds.json tuning: kCloudedBorn/);
+    assert.equal(tuningPinMiss({ fixesPackage: 'game-copy/ts3fixes.package.a', logForbid: lf('kCloudedVacant') }, tpins), undefined);
+    assert.equal(tuningPinMiss({ fixesPackage: 'game-copy/ts3fixes.package.a', logForbid: lf('kCloudedNone') }, tpins), undefined);
+    assert.match(tuningPinMiss({ fixesPackage: 'game-copy/ts3fixes.package.a', logRequire: lr('kCloudedVacant'), logForbid: lf('kCloudedBorn') }, tpins) ?? '', /kCloudedVacant .*; 1 logForbid'den .*kCloudedBorn/);
     assert.throws(() => rc({ '^save #\\d+ ok': { match: ['save #1 ok'], noMatch: ['x'] }, y: { match: ['y'], noMatch: ['x'] } }), /no logRequire/);
   }
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', routingFailFast: { ms: 300, scope: 'all' }, run: { profile: { minutes: 5, ab: 'unseenfb' } } }]), /scope "all" on an --ab/);
