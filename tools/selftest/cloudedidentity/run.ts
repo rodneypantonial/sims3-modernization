@@ -18,7 +18,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
 const glue = src('CloudedIdentity.cs'), born = src('CloudedBorn.cs'), hb = src('CloudedHouseboats.cs'), inst = src('Instantiator.cs'), bu = src('CloudedBornUrn.cs');
 const need: [string, string, string][] = [
-  [inst, 'public static bool kCloudedStableIds = false;', 'switch default off'],
+  [inst, 'public static bool kCloudedStableIds = true;', 'switch default on'],
   [glue, 'Instantiator.kCloudedStableIds', 'switch gate'],
   [glue, 'if (!CiOn()) return null;', 'off: page-out unchanged'],
   [glue, 'if (IsPlayerDesc(d)) return "household or unknown Sim works here";', 'household / selected / unknown never released'],
@@ -37,7 +37,7 @@ const need: [string, string, string][] = [
   [born, 'CiPageIn(lot, id, st.Ids, st.Classes, "pagein");', 'ids checked at page-in'],
   [born, 'CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");', 'ids checked in the round trip'],
   [born, 's.Ids.Add(g.ObjectId.Value);', 'ids counted as the check counts objects'],
-  [inst, 'public static bool kCloudedBornUrns = false;', 'born urns switch default off'],
+  [inst, 'public static bool kCloudedBornUrns = true;', 'born urns switch default on'],
   [bu, 'static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns; }', 'born urns need stable ids'],
   [bu, 'u.DeadSimsDescription = null;                         // the script tick', 'description detached before the destroy'],
   [bu, 'if (wb != null && wb.ClaimedGrave.Value == p.Guid)', 'claimed grave never parked'],
@@ -48,7 +48,7 @@ const need: [string, string, string][] = [
   [src('CloudedCore.cs'), 'case "Urnstone": case "urnstone": return UrnLift;', 'type pin kept when off'],
   [src('CloudedIdentityUrn.cs'), 'BuReattach();', 'page-in transplant'],
   [src('DisposeSpread.cs'), 'BuSaveAttach();', 'save carries parked urns'],
-  [inst, 'public static bool kCloudedBornScriptState = false;', 'born script switch default off'],
+  [inst, 'public static bool kCloudedBornScriptState = true;', 'born script switch default on'],
   [src('CloudedBornScript.cs'), 'static bool BsOn() { return CbLive() && Instantiator.kCloudedBornScriptState; }', 'born script gate'],
   [src('CloudedBornScript.cs'), 'g is Sims3.Gameplay.Actors.Sim', 'Sims never held'],
   [src('CloudedBornScript.cs'), '!Sims3.Gameplay.GameStates.IsNewGame) {', 'hold only for a world-file load'],

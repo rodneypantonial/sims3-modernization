@@ -99,7 +99,7 @@ console.log('hidden objects counted as they are now ok');
 // docs/370 §188: the reload snap gets the save snap's hidden count (CbWorldQuit clears sCbHidden); each piece is checked on the source, and
 // a mutant with the carry dropped must fail the same check.
 {
-  const carryOk = (src: string) => src.includes('public int Hidden;') && src.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)')
+  const carryOk = (src: string) => src.includes('public int Late, Hidden;') && src.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)')
     && src.includes('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;') && src.includes('CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);')
     && src.includes('return CbState(lot, id, null, 0); }') && src.includes('return CbState(lot, id, carried, 0); }');
   if (!carryOk(born)) { console.log('FAIL §188: reload snap must carry the save snap hidden count'); process.exit(1); }
@@ -642,12 +642,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');
 }
-// docs/clouded-mutations-seasons: kCloudedSeasonReplay default off and wired (re-cloud day replay M16, festival lights M3)
+// docs/clouded-mutations-seasons: kCloudedSeasonReplay default on and wired (re-cloud day replay M16, festival lights M3)
 {
   const rd = (f: string) => readFileSync(join(ROOT, f), 'utf8');
   const need: [string, string][] = [
-    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedSeasonReplay = false;'],
-    ['tools/setup/build-fixes.ts', '<kCloudedSeasonReplay value="False" />'],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedSeasonReplay = true;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedSeasonReplay value="True" />'],
     ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (why == null && lot != null) CbSeasonRecloud(lot, k.Id, r.OutT);'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'CbFestivalLights(lot);'],
     ['mods/ts3fixes/src/CloudedSeasonReplay.cs', 'Instantiator.kCloudedSeasonReplay && ShortcutOn("cloudedborn")'],
@@ -669,7 +669,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),'],
     ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, id);'],
     ['mods/ts3fixes/src/CloudedFestivalLots.cs', 'static bool FlOn() { return Instantiator.kCloudedFestivalLots && CbSeasonOn() && AcOn(); }'],
-    ['mods/ts3fixes/src/Instantiator.cs', 'public static bool kCloudedFestivalLots = false;'],
+    ['mods/ts3fixes/src/Instantiator.cs', 'public static bool kCloudedFestivalLots = true;'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'delegate { SmMarkerReplay(lot); }'],
   ];
   for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL season replay: ${f} missing ${n}`); process.exit(1); }

@@ -25,7 +25,7 @@ const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 if (!run(sa, '')) process.exit(1);
 
 const shape: [string, boolean][] = [
-  ['switch default off', /\[Tunable\] public static bool kCloudedSaveComplete = false;/.test(inst) && bf.includes('<kCloudedSaveComplete value="False" />')],
+  ['switch default on', /\[Tunable\] public static bool kCloudedSaveComplete = true;/.test(inst) && bf.includes('<kCloudedSaveComplete value="True" />')],
   ['gate: cloudedborn + kCloudedSaveComplete', /static bool ScOn\(\) \{ return ShortcutOn\("cloudedborn"\) && Instantiator\.kCloudedSaveComplete; \}/.test(sa)],
   ['game save: page in before the flush and EA, re-cloud queue after', /List<ulong> sc = ScPageInAll\(\);[^]{0,120}CbSaveFlush\(travel\);[^]{0,120}uint r = SaveGameOrig\(info, bIsTravelling\);\s+ScAfterSave\(sc, travel, r, ms\);/.test(born)],
   ['travel save: page in at once, no re-cloud', /SaveTravelHook\(\) \{[^}]*ScPageInAll\(\); CbSaveFlush\(true\);[^}]*ScAfterSave\(sc, true, r, ms\);/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],

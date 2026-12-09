@@ -69,9 +69,9 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const f: string[] = [];
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
   const fp = s['CloudedFrozenPageOut.cs'], rc = s['CloudedRecloud.cs'], vn = s['CloudedVenues.cs'], fh = s['FarHold.cs'], inst = s['Instantiator.cs'];
-  // switch: default off, in the tuning XML, needs kCloudedRecloud's switch
-  need(inst.includes('[Tunable] public static bool kCloudedFrozenPageOut = false;'), 'switch must default off');
-  need(xml.includes('<kCloudedFrozenPageOut value="False" />'), 'switch missing from TUNING_XML (False)');
+  // switch: default on, in the tuning XML, needs kCloudedRecloud's switch
+  need(inst.includes('[Tunable] public static bool kCloudedFrozenPageOut = true;'), 'switch must default on');
+  need(xml.includes('<kCloudedFrozenPageOut value="True" />'), 'switch missing from TUNING_XML (True)');
   need(fp.includes('static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }'), 'FpoOn: switch + RecloudOn');
   // Hook A: the frozen lot's manager is read before the farhold switch gate
   const hk = fh.indexOf('if (sFpoId != 0 && FpoSkip(this)) return;'), gate = fh.indexOf('if (FarHoldCore.Lots != 0 && (sFhOn || sFhShadow) && FhSkip(this)) return;');
@@ -273,7 +273,7 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'cap gate removed', 'if (fw != null) { RcSliceFlush(s.Id, fw); return; }', ''],
     ['CloudedRecloud.cs', 'slice throw keeps the freeze', 'sRcDamaged = true; FpoRelease(s.Id); r = "recloud: FAIL slice threw ', 'sRcDamaged = true; r = "recloud: FAIL slice threw '],
     ['CloudedRecloud.cs', 'world reset keeps the freeze', 'FpoReset(); sRcLots.Clear();', 'sRcLots.Clear();'],
-    ['Instantiator.cs', 'switch default on', 'kCloudedFrozenPageOut = false;', 'kCloudedFrozenPageOut = true;'],
+    ['Instantiator.cs', 'switch default off', 'kCloudedFrozenPageOut = true;', 'kCloudedFrozenPageOut = false;'],
     ['CloudedRecloud.cs', 'census guard dropped', 'if (!FrozenPageOutCore.SameIds(vector, now))', 'if (false)'],
     ['CloudedRecloud.cs', 'RcStep never drives F', 'r = inF ? FpoFDrive() : RcRun(op);', 'r = RcRun(op);'],
     ['CloudedRecloud.cs', 'job dropped while F pends', 'if (sRcSlice == null && sFpoIt == null) sRcJob = null;', 'if (sRcSlice == null) sRcJob = null;'],
@@ -329,8 +329,8 @@ if (MUTATE) {
     const m = { ...srcs, [file]: srcs[file].replace(a, b) };
     if (pins(m, xml).length === 0) fail('wiring mutant survived: ' + n); else { caught++; console.log('mutant caught: ' + n); }
   }
-  const xm = pins(srcs, xml.replace('<kCloudedFrozenPageOut value="False" />', '<kCloudedFrozenPageOut value="True" />')); total++;
-  if (xm.length === 0) fail('mutant survived: XML default on'); else { caught++; console.log('mutant caught: XML default on'); }
+  const xm = pins(srcs, xml.replace('<kCloudedFrozenPageOut value="True" />', '<kCloudedFrozenPageOut value="False" />')); total++;
+  if (xm.length === 0) fail('mutant survived: XML default off'); else { caught++; console.log('mutant caught: XML default off'); }
   console.log(`mutants: ${caught}/${total} caught`);
 }
 if (bad) process.exit(1);

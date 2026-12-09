@@ -67,7 +67,7 @@ const shape: [string, boolean][] = [
   ['FS-7 restore on a clouded lot pages in (must 0)', /UhRestoreCheck\(s\);/.test(fp)],
   ['take: near (inside R_far + gap) refused, both rule callers', /Ft4CareerOk\(d\), !TownieUnseen\(s, null\), !UhHoldStays\(s\)\);/.test(ft)
     && /UD\.HoldStays\(FsDistCm\(s\.Position\), sFs\.C\.FarRadiusCm, kFt4GapCm\)/.test(ft)],
-  ['switch defaults off', /public static bool kUnloadDesimFar = false;/.test(inst)],
+  ['switch defaults on', /public static bool kUnloadDesimFar = true;/.test(inst)],
   // docs/370 §42.4 reinstate at load
   ['reinstate armed after the load snapshot via ArmOn (stub switch, save load, home world incl. travel return)', /CbLoadSnapTake\(\); \} catch \(Exception\) \{ \}[^\n]*\n\s*try \{ UdReinstateArm\(\); \}/.test(born) && /sUdRsPending = UnloadDesimCore\.ArmOn\(UdOn\(\), GameStates\.IsNewGame, GameUtils\.IsOnVacation\(\) \|\| GameUtils\.IsUniversityWorld\(\) \|\| GameUtils\.IsFutureWorld\(\)\)/.test(ud)],
   ['reinstate waits for world start + active household', /sUdRsPending && sCbWorldStarted && Household\.ActiveHousehold != null/.test(ud)],

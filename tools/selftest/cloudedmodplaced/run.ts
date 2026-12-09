@@ -20,9 +20,9 @@ let bad = 0;
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 const src = (f: string) => readFileSync(join(SRC, f), 'latin1');
 
-// switch: default off, needs cloudedborn, in the tuning XML
-if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedModPlaced = false;')) fail('kCloudedModPlaced must exist, default off');
-if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedModPlaced value="False" />')) fail('kCloudedModPlaced must be in the tuning XML, False');
+// switch: default on, needs cloudedborn, in the tuning XML
+if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedModPlaced = true;')) fail('kCloudedModPlaced must exist, default on');
+if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedModPlaced value="True" />')) fail('kCloudedModPlaced must be in the tuning XML, True');
 const mp = src('CloudedModPlaced.cs');
 if (!mp.includes('static bool MpOn() { return Instantiator.kCloudedModPlaced && ShortcutOn("cloudedborn"); }')) fail('MpOn must need the switch and cloudedborn');
 if (!mp.includes('if (!MpOn() || lot == null) return;')) fail('MpQueue must do nothing when off');
