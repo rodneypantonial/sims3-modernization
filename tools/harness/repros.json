@@ -204532,6 +204532,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0",
+        "note": "pre-re-cloud careers (1208o: differs 42 read only after the re-cloud): splits a born-load drop from a re-cloud one; careers load-drop / leave-run lines in ts3native.log name the path"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud"
           ]
         },

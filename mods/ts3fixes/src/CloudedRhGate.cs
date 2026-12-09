@@ -356,6 +356,7 @@ namespace Ts3Fixes
                     a = CloudedRhGateCore.LeaveNow(true, d.IsValidDescription, reason, mod, bindNow);
                     RhLjPartialCheck(c);
                 }
+                else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who); CkDropLog("leave-run", c, who + " reason " + (Career.LeaveJobReason)reason); }   // diag: an unparked leave while lots are clouded
                 if (a == CloudedRhGateCore.kLnResolve)
                 {
                     RhHeld h;
@@ -566,6 +567,7 @@ namespace Ts3Fixes
                     OccupationNames n = (OccupationNames)Enum.Parse(typeof(OccupationNames), op.Substring(7));
                     AcquireOccupationParameters ap = new AcquireOccupationParameters(n, false, false);
                     ap.ForceAutomaticChange = true;   // no leave-old-job dialog for the selectable Sim
+                    CkNotePicks(sCbPickSeen);   // the job it leaves: its EA boss / coworker picks stay out of the careers compare
                     bool ok = who.CareerManager.AcquireOccupation(ap);
                     Occupation o = who.CareerManager.Occupation;
                     ulong lot = o != null && o.IsActive ? o.ActiveCareerLotID : 0;
@@ -597,6 +599,7 @@ namespace Ts3Fixes
             CareerManager cm = d.CareerManager;
             Occupation old = sRhHeld[d].Job ?? cm.Occupation;
             string before = RhOcc(old), r;
+            CkNotePicks(sCbPickSeen);   // the job it changes: its EA boss / coworker picks stay out of the careers compare
             try
             {
                 if (kase == "switch" || kase == "transfer")

@@ -191,13 +191,14 @@ for (const [name, from, to] of gCoreMutants) {
 }
 
 // game code: text pins (the game DLLs are not loadable here); each game mutant must break at least one pin
-type Src = { hh: string; live: string; proxy: string; gate: string; recloud: string; born: string };
+type Src = { hh: string; live: string; proxy: string; gate: string; recloud: string; born: string; away: string };
 const lf = (t: string) => t.replace(/\r\n/g, '\n');
 const srcNow: Src = {
   hh: lf(hh), live: lf(live), proxy: lf(proxy),
   gate: lf(readFileSync(join(SRC, 'CloudedRhGate.cs'), 'utf8')),
   recloud: lf(readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8')),
   born: lf(readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8')),
+  away: lf(readFileSync(join(SRC, 'CloudedRhAway.cs'), 'utf8')),
 };
 const before = (code: string, entry: string, orig: string) =>
   new RegExp('List<RhHhLent> \\w+ = RhGate\\([^;]*CloudedRhGateCore\\.' + entry + '[^;]*\\);[^\\n]*\\n\\s*(\\{[^\\n]*\\n\\s*)?try \\{ (return )?' + orig + '\\(').test(code);
@@ -276,6 +277,22 @@ function gatePins(x: Src): string[] {
   pin(/if \(o == null \|\| !o\.IsActive\) continue;\s*ulong id = o\.ActiveCareerLotID;/.test(x.gate), 'active-career lot read from EA (household + instantiated)');
   // follow-up 1: household active-career lots stay in under every switch config (no switch gate before the scan)
   pin(/static void AcScanBegin\(\)\s*\{\s*sAcLots\.Clear\(\);\s*try\s*\{/.test(x.gate), 'active-career pin runs whenever clouding is on (no switch gate)');
+  // careers census (1208o sv-l1-prosports: EA's boss pick of a job the household left differs between games): picks seen at any
+  // census or before a harness job change stay out of the compare; only bosses / coworkers of the active household's jobs count
+  const has = (code: string, ...parts: string[]) => { let at = 0; for (const p of parts) { at = code.indexOf(p, at); if (at < 0) return false; at += p.length; } return true; };
+  pin(x.proxy.includes(' || sCbPickSeen.ContainsKey(kv.Key)) picks++;'), 'careers compare skips picks seen earlier');
+  pin(x.proxy.includes('CkNotePicks(pick);\n            CkNotePicks(sCbPickSeen);'), 'every census notes the household picks');
+  pin(has(x.proxy, 'static void CkNotePicks(', 'Household hh = Household.ActiveHousehold;', 'if (o.Boss != null) into[CkKey(o.Boss)] = true;', 'static string CkKey('), 'picks = active household job bosses / coworkers only');
+  { const a = x.proxy.indexOf('static void CkNotePicks('), b = x.proxy.indexOf('static string CkKey(');
+    pin(a > 0 && b > a && x.proxy.slice(a, b).split('into[').length === 3, 'picks add the boss and coworkers, nothing else (household Sims stay strict)'); }
+  pin(has(x.away, 'CkNotePicks(sCbPickSeen);', 'bool ok = s.AcquireOccupation(p);'), 'prosports-join notes the left job picks first');
+  pin(has(x.gate, 'CkNotePicks(sCbPickSeen);', 'bool ok = who.CareerManager.AcquireOccupation(ap);'), 'rhjoin notes the left job picks first');
+  pin(has(x.gate, 'string before = RhOcc(old), r;\n            CkNotePicks(sCbPickSeen);', 'bool ok = cm.AcquireOccupation(ap);'), 'rhgate notes the changed job picks first');
+  // careers drop diag: logs EA's silent drop and an unparked leave, never reads Career.Locations (its hook pages lots in)
+  pin(has(x.proxy, 'Occupation pre = CbCount() > 0 ? cm.Occupation : null;', 'try { FixOrig(); }', 'if (pre != null && cm.Occupation == null) CkDropLog("load-drop"'), 'load-drop logged around the fixup');
+  { const a = x.proxy.indexOf('static void CkDropLog('), b = x.proxy.indexOf('static string CkWhere(');
+    pin(a > 0 && b > a && !x.proxy.slice(a, b).includes('.Locations'), 'drop diag reads no Career.Locations'); }
+  pin(x.gate.includes('else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who); CkDropLog("leave-run"'), 'unparked leave logged while clouded');
   return bad;
 }
 const gNow = gatePins(srcNow);
@@ -331,6 +348,15 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'active-career pin behind the hold switch', 'sAcLots.Clear();', 'sAcLots.Clear();\n            if (!Instantiator.kCloudedRabbitHoleHold) return;'],
   ['gate', 'active-career pin behind the household switch', 'sAcLots.Clear();', 'sAcLots.Clear();\n            if (!RhHhOn()) return;'],
   ['born', 'active-career pin dropped', 'if (r == CloudedCore.kCloudable) r = AcMust(id);', ''],
+  ['proxy', 'compare forgets earlier picks', ' || sCbPickSeen.ContainsKey(kv.Key)) picks++;', ') picks++;'],
+  ['proxy', 'census stops noting picks', 'CkNotePicks(pick);\n            CkNotePicks(sCbPickSeen);', 'CkNotePicks(pick);'],
+  ['proxy', 'picks include household Sims', 'Household hh = Household.ActiveHousehold;', 'Household hh = Household.ActiveHousehold; into[CkKey(hh.AllSimDescriptions[0])] = true;'],
+  ['away', 'join notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it leaves', '//'],
+  ['gate', 'rhjoin notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it leaves', '//'],
+  ['gate', 'rhgate notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it changes', '//'],
+  ['proxy', 'drop diag reads Career.Locations', ' + " by " + by;   // no Career Locations', ' + " by " + by + c.Locations.Count;   //'],
+  ['proxy', 'load-drop not logged', 'if (pre != null && cm.Occupation == null) CkDropLog', 'if (false) CkDropLog'],
+  ['gate', 'unparked leave not logged', 'else if (CbCount() > 0 && sCkDropLogged < 60)', 'else if (false)'],
   ['live', 'parked NPC storms at creation', ' || sRhHhParked.ContainsKey(kv.Key)) { string hw', ') { string hw'],
 ];
 let gGameKilled = 0;
