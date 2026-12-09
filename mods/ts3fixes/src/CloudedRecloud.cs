@@ -1966,6 +1966,7 @@ namespace Ts3Fixes
             if (op == "recloud-move") return RcMove();
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
             if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
+            if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
@@ -2042,6 +2043,7 @@ namespace Ts3Fixes
             string r = null;
             try
             {
+                if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);   // docs/399 S4 harness: F ended in one step, the arrival goes before the first slice
                 string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now
                 if (fw != null) { RcSliceFlush(s.Id, fw); return; }
                 if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }

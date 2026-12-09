@@ -39,24 +39,30 @@ const reEnd = /^recloud: frozen (cancel|done) lot=0x[0-9A-F]{16} step=[\w-]+ ms=
 const reMaxSlice = /max-slice-ms=(\d|1[0-5])\.\d( |$)/;
 const rePath = /^recloud: frozen path=(clean|dirty) lot=0x[0-9A-F]{16}$/;
 const reFail = /FAIL frozen-check/;
+const reGame = /^recloud: FAIL frozen-check\+? lot=0x[0-9A-F]{16}( census=\d+ dropped=\d+)? game-destroyed\+?=\[[0-9A-F]{16}(,[0-9A-F]{16})*\]$/;
+const reArrive = /^recloud: farrive who=(npc|household) phase=(F|D) lot=0x[0-9A-F]{16} queued=[01] gate=[\w -]+$/;
+const reArriveF = /^recloud: farrive who=household phase=F lot=0x[0-9A-F]{16} queued=1 gate=/;
 const cases: [RegExp, string, boolean][] = [
   [reCheck, lines[0], true], [reCheck, lines[1], false], [reCheck, 'recloud: frozen-check lot=0x7D6F001A00D62480 census=5 dropped=4 ok', false],
   [reCheck, 'recloud: frozen-check lot=0x7D6F001A00D62480 census=5 dropped=5', false],
   [reFail, lines[1], true], [reFail, lines[0], false],
   [reEnd, lines[4], true], [reEnd, lines[5], true], [reEnd, 'recloud: frozen done lot=0x7D6F001A00D62480 step=drop ms=1', false], [reEnd, lines[0], false],
   [reMaxSlice, lines[4], true], [reMaxSlice, 'recloud: frozen done lot=0x7D6F001A00D62480 step=drop ms=1.0 max-slice-ms=16.0', false], [reMaxSlice, 'max-slice-ms=9.9', true], [reMaxSlice, 'max-slice-ms=19.0', false],
+  [reGame, lines[lines.length - 3], true], [reGame, lines[1], false], [reGame, "recloud: FAIL frozen-check lot=0x7D6F001A00D62480 census=5 dropped=5 game-destroyed=[]", false], [reGame, "recloud: FAIL frozen-check lot=0x7D6F001A00D62480 census=5 dropped=5 game-destroyed=[0000000000000101] x", false],
+  [reArrive, lines[lines.length - 1], true], [reArrive, "recloud: farrive who=sim phase=F lot=0x7D6F001A00D62480 queued=1 gate=x", false], [reArrive, "recloud: farrive who=npc phase=E lot=0x7D6F001A00D62480 queued=1 gate=x", false],
+  [reArriveF, lines[lines.length - 1], true], [reArriveF, "recloud: farrive who=household phase=D lot=0x7D6F001A00D62480 queued=1 gate=x", false], [reArriveF, "recloud: farrive who=npc phase=F lot=0x7D6F001A00D62480 queued=1 gate=x", false],
   [rePath, lines[6], true], [rePath, 'recloud: frozen path=wet lot=0x7D6F001A00D62480', false],
 ];
 for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`regex ${re} on "${l}" should be ${want}`);
-const qf = join(ROOT, 'tools', 'harness', 'queues', 'clouded-frozen-pageout-s3-1209.json');
-if (!existsSync(qf)) fail('queue clouded-frozen-pageout-s3-1209 missing');
+const qf = join(ROOT, 'tools', 'harness', 'queues', 'clouded-frozen-pageout-s4-1210.json');
+if (!existsSync(qf)) fail('queue clouded-frozen-pageout-s4-1210 missing');
 else {
   const q = JSON.parse(readFileSync(qf, 'utf8'));
   const emitted = [...lines, 'recloud: frozen refuse lot=0x7D6F001A00D62480 queue'];
   for (const j of q.jobs as { id: string; logRequire?: Record<string, number>; logForbid?: Record<string, number> }[]) {
     if (!(j.logRequire ?? {})['^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)']) fail(`queue ${j.id}: settings read-back of kCloudedFrozenPageOut missing`);
     if (j.logForbid?.['FAIL frozen-check'] !== 0) fail(`queue ${j.id}: FAIL frozen-check must be forbidden`);
-    for (const k of Object.keys(j.logRequire ?? {}).filter((k) => /frozen/.test(k) && !/settings on/.test(k))) {
+    for (const k of Object.keys(j.logRequire ?? {}).filter((k) => /frozen|farrive/.test(k) && !/settings on/.test(k))) {
       const re = new RegExp(k.replace(/^\^ts3fixes: /, '^'));
       if (!emitted.some((l) => re.test(l))) fail(`queue ${j.id}: ${k} matches no line the code writes`);
     }
@@ -99,10 +105,10 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(rc.includes('sRcDamaged = true; FpoRelease(id); r = "recloud: FAIL slice flush threw ') && rc.includes('sRcDamaged = true; FpoRelease(s.Id); r = "recloud: FAIL slice threw '), 'a throwing slice releases the freeze');
   need(rc.includes('FpoReset(); sRcLots.Clear();'), 'world reset ends the freeze');
   need(fp.slice(fp.indexOf('static void FpoRelease(ulong id, bool dropped)'), fp.indexOf('static void FpoCancel(')).includes('UpdateAlarmTime((AlarmHandle)h, minutes, TimeUnit.Minutes)') && /static void FpoRelease\(ulong id, bool dropped\)\s*\{\s*if \(!FpoFrozen\(id\)\) return;/.test(fp), 'release shifts the lot timers by the frozen time');
-  need(/FpoEnd\(RcSlice s, int left\)[\s\S]*?EndCheck\(id, census, remain\)[\s\S]*?FpoRelease\(id, true\)/.test(fp), 'FpoEnd: end check then release');
+  need(/FpoEnd\(RcSlice s, int left\)[\s\S]*?EndCheck\(id, census, remain, game\)[\s\S]*?FpoRelease\(id, true\)/.test(fp), 'FpoEnd: end check then release');
   // counters stay inside the reserved block 6113-6124
   const offs = [...fp.matchAll(/\[kFpo \+ ([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/\d+/g)].map((d) => +d[0]));
-  need(fp.includes('const int kFpo = 6125;') && offs.length >= 8 && offs.every((n) => n <= 27), 'counters inside 6125-6152');
+  need(fp.includes('const int kFpo = 6125;') && offs.length >= 8 && offs.every((n) => n <= 31), 'counters inside 6125-6156');
   // ---- S2 ----
   const fo = s['FarObj.cs'], sg = s['CloudedSpawnGate.cs'];
   const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('// ---- sliced drop (docs/370'));
@@ -144,6 +150,17 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(ar.includes('RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id)') && tg.includes('RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id)'), 'S3: CaState / TgState see a frozen lot as Unloading');
   need(/static bool FpoArriveCancel\(Lot lot, Sim sim\)\s*\{\s*if \(lot == null \|\| !FpoInF\(lot\.LotId\) \|\| !IsPlayerSim\(sim\)\) return false;/.test(fp) && tg.indexOf('FpoArriveCancel(lot, sim)') > tg.indexOf('static int TgHold(') && tg.indexOf('FpoArriveCancel(lot, sim)') < tg.indexOf('TpGateCore.Holds(st) || !Simulator'), 'S3: only a household / selected / unknown-scope Sim ends F from the teleport gate, before it would wait');
   need(ar.includes('if (FpoInF(lot.LotId)) PatchCounters()[kFpo + 25]++;') && ar.indexOf('kFpo + 25') < ar.indexOf('RcSliceFlushLot(lot, "arrive")'), 'S3: arrival at a lot in F is counted and flushed (F ends) as for any lot being clouded');
+  // ---- S4 ----
+  const fe = fp.slice(fp.indexOf('static bool FpoEnd(RcSlice s, int left)'), fp.indexOf('static string FpoDropGate('));
+  const r0 = 'sFpoRing0 = CloudedIc.DestroyRec(0, 0);';
+  need(fp.includes(r0) && fp.indexOf(r0) > fp.indexOf('sFpoId = id; sFpoTicks = SimClock.CurrentTicks;') && fp.indexOf(r0) < fp.indexOf('c[kFpo]++;'), 'S4: the ring head is taken at the freeze');
+  need(/List<ulong> game = FpoGameDestroyed\(id, census\);[\s\S]*?EndCheck\(id, census, remain, game\);[\s\S]*?c\[kFpo \+ 28\] \+= game\.Count;[\s\S]*?FpoRelease\(id, true\)/.test(fe), 'S4: FpoEnd reads the game destroys, feeds the end check, counts, then releases');
+  need(/static List<ulong> FpoGameDestroyed\(ulong id, List<ulong> census\)\s*\{\s*if \(sFpoRing0 < 0\) return null;[\s\S]*?RecloudCore\.RingIntact\(sFpoRing0, head, CloudedIc\.DestroyRec\(3, 0\)\) && FrozenPageOutCore\.GameCensus\(sFpoRing0, head, sRcRecFlag, sRcRecId, census, found\)\) return found;[\s\S]*?kFpo \+ 29\]\+\+;[\s\S]*?return null;/.test(fp), 'S4: game destroys from the freeze head, an overran ring is counted and not a FAIL');
+  need(fcw.indexOf('if (sFpoArriveWho != 0 && FrozenPageOutCore.ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);') > 0 && fcw.indexOf('FpoArriveRun(true)') < fcw.indexOf('if (sFpoCancelWhy != null) return sFpoCancelWhy;'), 'S4: the arrival runs between two F steps, before the cancel read');
+  need(rc.includes('if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);') && rc.indexOf('FpoArriveRun(false)') < rc.indexOf('string fw = FpoDropGate(s);') && rc.includes('if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));'), 'S4: farrive op dispatch + D fallback before the first slice');
+  const ao = fp.slice(fp.indexOf('static string FpoArriveOp('));
+  need(ao.indexOf('if (!FpoOn()) return') > 0 && ao.indexOf('if (!FpoOn()) return') < ao.indexOf('RcHarnessOp("recloud:') && /who == FrozenPageOutCore\.kArriveHousehold \? Sim\.ActiveActor : TgPickNpc\(id\)/.test(ao) && ao.includes('TgHold(sim, lot, "farrive")') && ao.includes('kFpo + (inF ? 30 : 31)'), 'S4: the op needs the switch, picks the Sim by kind, asks the arrival gate, counts F / D');
+  need(/static void FpoRelease\(ulong id, bool dropped\)\s*\{\s*if \(!FpoFrozen\(id\)\) return;\s*if \(sFpoArriveWho != 0\) \{[^\n]*not fired[^\n]*sFpoArriveWho = 0; \}/.test(fp) && fp.includes('sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0;'), 'S4: a pending arrival is cleared at the release and the world reset');
   need(!/\bFunc<|\bAction</.test(core + fp), 'no Func / Action in game code (no System.Core in the game runtime)');
   need(!/^using Sims3/m.test(core), 'the core has no game types');
   return f;
@@ -246,6 +263,27 @@ if (MUTATE) {
     ['global hold 1 hour', 'kGlobalHoldTicks = 86400000L', 'kGlobalHoldTicks = 3600000L'],
     ['npc reader ignores the freeze', 'return clouded || frozen;', 'return clouded;'],
     ['npc reader only frozen', 'return clouded || frozen;', 'return frozen;'],
+    ['game destroy ignored', 'if (f == 0 && c.ContainsKey(id) && !found.Contains(id)) found.Add(id);', 'if (false) found.Add(id);'],
+    ['ours counted as game', 'if (f == 0 && c.ContainsKey(id)', 'if (f >= 0 && c.ContainsKey(id)'],
+    ['non-census counted as game', 'if (f == 0 && c.ContainsKey(id) && !found.Contains(id))', 'if (f == 0 && !found.Contains(id))'],
+    ['game id found twice', 'c.ContainsKey(id) && !found.Contains(id)', 'c.ContainsKey(id)'],
+    ['gone record ignored', 'if (f < 0 || id == 0) return false;', 'if (id == 0) return false;'],
+    ['id 0 record ignored', 'if (f < 0 || id == 0) return false;', 'if (f < 0) return false;'],
+    ['ring window one too long', 'for (int q = from; q < head; q++)', 'for (int q = from; q <= head; q++)'],
+    ['ring window starts one late', 'for (int q = from; q < head; q++)', 'for (int q = from + 1; q < head; q++)'],
+    ['game destroy is not a FAIL', 'r.Ok = r.Missing.Count == 0 && r.Extra.Count == 0 && r.Game.Count == 0;', 'r.Ok = r.Missing.Count == 0 && r.Extra.Count == 0;'],
+    ['game list takes non-census ids', 'if (c.ContainsKey(id) && !r.Game.Contains(id)) r.Game.Add(id);', 'if (!r.Game.Contains(id)) r.Game.Add(id);'],
+    ['game list repeats an id', 'if (c.ContainsKey(id) && !r.Game.Contains(id)) r.Game.Add(id);', 'if (c.ContainsKey(id)) r.Game.Add(id);'],
+    ['game line starts as a continuation', 'Split(used ? cont : first, cont, "game-destroyed", r.Game)', 'Split(cont, cont, "game-destroyed", r.Game)'],
+    ['game line never written', 'if (r.Game.Count > 0) r.Lines.AddRange(', 'if (false) r.Lines.AddRange('],
+    ['extra line reuses the first line', 'Split(used ? cont : first, cont, "extra", r.Extra)', 'Split(first, cont, "extra", r.Extra)'],
+    ['arrive at step 0', 'kArriveAfterSteps = 1;', 'kArriveAfterSteps = 0;'],
+    ['arrive after 3 steps', 'kArriveAfterSteps = 1;', 'kArriveAfterSteps = 3;'],
+    ['arrive when nothing pending', 'return pending && stepsRun >= kArriveAfterSteps;', 'return stepsRun >= kArriveAfterSteps;'],
+    ['arrive kinds swapped', 'a == "npc" ? kArriveNpc : a == "household" ? kArriveHousehold', 'a == "npc" ? kArriveHousehold : a == "household" ? kArriveNpc'],
+    ['arrive unknown kind is an NPC', ': kArriveNone; }', ': kArriveNpc; }'],
+    ['arrive line phase swapped', '(inF ? "F" : "D")', '(inF ? "D" : "F")'],
+    ['arrive line without the gate', '" gate=" + gate;', '" gate=x";'],
   ];
   let caught = 0, total = 0;
   for (const [n, a, b] of cm) {
@@ -322,6 +360,20 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'npc reader plain HpClouded', 'return FrozenPageOutCore.NpcClouded(cl, fr);', 'return cl;'],
     ['FarObj.cs', 'reactions never skipped', '{ if (FpoReactSkip((Lot)(object)this)) return;', '{'],
     ['CloudedSpawnGate.cs', 'spawn gate ignores the freeze', 'HpCloudedNpc(lot)', 'HpClouded(lot)'],
+    ['CloudedFrozenPageOut.cs', 'S4 ring head not taken', 'sFpoRing0 = CloudedIc.DestroyRec(0, 0);   //', 'sFpoRing0 = -1;   //'],
+    ['CloudedFrozenPageOut.cs', 'S4 end check ignores game destroys', 'EndCheck(id, census, remain, game);', 'EndCheck(id, census, remain, null);'],
+    ['CloudedFrozenPageOut.cs', 'S4 game FAIL not counted', 'c[kFpo + 28] += game.Count;', ''],
+    ['CloudedFrozenPageOut.cs', 'S4 overran ring is a FAIL', 'PatchCounters()[kFpo + 29]++;\n            DiagLine("recloud: frozen-check lot=0x" + id.ToString("X16") + " ring overran from=" + sFpoRing0 + " head=" + head + " (game destroys not checked)");\n            return null;', 'PatchCounters()[kFpo + 29]++;\n            return new List<ulong> { id };'],
+    ['CloudedFrozenPageOut.cs', 'S4 ring window not intact-checked', 'RecloudCore.RingIntact(sFpoRing0, head, CloudedIc.DestroyRec(3, 0)) && ', ''],
+    ['CloudedFrozenPageOut.cs', 'S4 game scan from now not the freeze', 'GameCensus(sFpoRing0, head,', 'GameCensus(head, head,'],
+    ['CloudedFrozenPageOut.cs', 'S4 arrival before the first step only', 'ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);', 'ArriveDue(true, sFpoArriveSteps++ + 1)) FpoArriveRun(true);'],
+    ['CloudedFrozenPageOut.cs', 'S4 arrival after the cancel read', 'if (sFpoArriveWho != 0 && FrozenPageOutCore.ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);', ''],
+    ['CloudedFrozenPageOut.cs', 'S4 farrive without the switch', 'if (!FpoOn()) return "recloud: REFUSED farrive', 'if (false) return "recloud: REFUSED farrive'],
+    ['CloudedFrozenPageOut.cs', 'S4 household arrival picks an NPC', 'who == FrozenPageOutCore.kArriveHousehold ? Sim.ActiveActor : TgPickNpc(id)', 'TgPickNpc(id)'],
+    ['CloudedFrozenPageOut.cs', 'S4 arrival gate not asked', 'string gate = TpGateCore.Name(TgHold(sim, lot, "farrive"));', 'string gate = "none";'],
+    ['CloudedFrozenPageOut.cs', 'S4 pending arrival kept after the release', 'if (sFpoArriveWho != 0) { DiagLine("recloud: farrive lot=0x" + id.ToString("X16") + " not fired (the op ended first)"); sFpoArriveWho = 0; }', ''],
+    ['CloudedRecloud.cs', 'S4 no D fallback', 'if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);', ''],
+    ['CloudedRecloud.cs', 'S4 op not dispatched', 'if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));', ''],
   ];
   for (const [file, n, a, b] of wm) {
     total++;

@@ -3,7 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
@@ -46,8 +48,10 @@ namespace Ts3Fixes
 
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; }   // world reset / quit: the world ends, no shift needed
 
+        // S4 state: the destroy-ring head at the freeze (-1 = ring off), the pending arrive-during-F harness arrival (0 none) and the F steps seen since
+        static int sFpoRing0 = -1, sFpoArriveWho, sFpoArriveSteps;
         // S2 state: the F iterator of the one frozen op in F (RcOutIter), its answer cell, the hold of the Global timers
         static IEnumerator<bool> sFpoIt; static string[] sFpoAns; static ulong sFpoItId; static bool sFpoRunning; static string sFpoCancelWhy;
         static readonly List<object> sFpoHeld = new List<object>(); static int sFpoHeldState;   // 0 none, 1 held (+kGlobalHoldTicks), 2 released for the drop
@@ -94,6 +98,7 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null || FarLotExempt(lot)) return false;   // household / selected / unknown scope or no lot: RcOut's own gates answer
             sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
+            sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
             c[kFpo]++;
             DiagLine(FrozenPageOutCore.PathLine(id));
             return true;
@@ -104,6 +109,7 @@ namespace Ts3Fixes
         static void FpoRelease(ulong id, bool dropped)
         {
             if (!FpoFrozen(id)) return;
+            if (sFpoArriveWho != 0) { DiagLine("recloud: farrive lot=0x" + id.ToString("X16") + " not fired (the op ended first)"); sFpoArriveWho = 0; }
             long dt = FrozenPageOutCore.ShiftTicks(SimClock.CurrentTicks, sFpoTicks);
             sFpoId = 0;
             FpoGlobalEnd(dt, dropped);
@@ -148,7 +154,9 @@ namespace Ts3Fixes
             List<ulong> remain = new List<ulong>();
             uint lo = Lo(id), hi = Hi(id);
             for (int i = 0; i < left; i++) remain.Add(CloudedIc.LotObject(lo, hi, i));
-            FrozenPageOutCore.EndResult er = FrozenPageOutCore.EndCheck(id, census, remain);
+            List<ulong> game = FpoGameDestroyed(id, census);   // S4: null = ring off or overran (said in the log), not checked
+            FrozenPageOutCore.EndResult er = FrozenPageOutCore.EndCheck(id, census, remain, game);
+            if (game != null) c[kFpo + 28] += game.Count;
             foreach (string l in er.Lines) DiagLine(l);
             c[kFpo + (er.Ok ? 11 : 10)]++;
             double ms = (CbNowUs() - sFpoUs) / 1000.0;
@@ -158,6 +166,19 @@ namespace Ts3Fixes
             else c[kFpo + (why == "household" || why.StartsWith("pagein") ? 3 : why == "frozen-timeout" ? 5 : 4)]++;
             DiagLine(FrozenPageOutCore.EndLine(why != null, id, "drop", ms, s.MaxSliceUs / 1000.0, why));
             return !er.Ok;
+        }
+
+        // S4 (docs/399 sec. 5): census ids the GAME destroyed (destroy-ring flag 0) since the freeze. null = not checked: ring off (older ts3native) or
+        // the records since the freeze are gone (counted 6154, one line)
+        static List<ulong> FpoGameDestroyed(ulong id, List<ulong> census)
+        {
+            if (sFpoRing0 < 0) return null;
+            int head = CloudedIc.DestroyRec(0, 0);
+            List<ulong> found = new List<ulong>();
+            if (head >= 0 && RecloudCore.RingIntact(sFpoRing0, head, CloudedIc.DestroyRec(3, 0)) && FrozenPageOutCore.GameCensus(sFpoRing0, head, sRcRecFlag, sRcRecId, census, found)) return found;
+            PatchCounters()[kFpo + 29]++;
+            DiagLine("recloud: frozen-check lot=0x" + id.ToString("X16") + " ring overran from=" + sFpoRing0 + " head=" + head + " (game destroys not checked)");
+            return null;
         }
 
         // RcSliceStep, before a slice: flush the rest of the drop when the cap ran out or the lot became household scope
@@ -224,6 +245,7 @@ namespace Ts3Fixes
         // read before every F step: why the freeze must end now (null = go on)
         static string FpoFCancelWhy()
         {
+            if (sFpoArriveWho != 0 && FrozenPageOutCore.ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);   // S4 harness: the arrival happens between two F steps
             if (sFpoCancelWhy != null) return sFpoCancelWhy;
             Lot lot = LotManager.GetLot(sFpoItId);
             if (lot == null || lot.HasBeenDestroyed) return "lot-gone";
@@ -424,6 +446,36 @@ namespace Ts3Fixes
             PatchCounters()[kFpo + 26]++;
             FpoFCancel(lot.LotId, "household");
             return true;
+        }
+
+        // S4 harness op recloud-farrive:<npc|household>[:<lot>|*] (CloudedBornCheck): re-clouds the lot like recloud:<lot> and, between two F steps
+        // (or, when F ended in one step, before the first drop slice), sends one Sim to it: a Sim of that kind is asked to visit the lot (queue
+        // insert) and the arrival gate is asked directly (TgHold: a household, selected or unknown-scope Sim ends F, an NPC is held as Unloading).
+        // Test code only: it picks the Sim by kind on purpose, it never exempts or changes a Sim. Off unless the op is called. Counters 6155 (F), 6156 (D).
+        static string FpoArriveOp(string arg)
+        {
+            string[] p = arg.Split(':');
+            int who = FrozenPageOutCore.ArriveWho(p[0]);
+            if (who == FrozenPageOutCore.kArriveNone) return "recloud: REFUSED farrive sim kind " + p[0] + " (npc | household)";
+            if (!FpoOn()) return "recloud: REFUSED farrive needs kCloudedFrozenPageOut and kCloudedRecloud";
+            string r = RcHarnessOp("recloud:" + (p.Length > 1 && p[1].Length > 0 ? p[1] : "*"));
+            if (r != null && r.StartsWith("recloud: begun")) { sFpoArriveWho = who; sFpoArriveSteps = 0; }
+            return r;
+        }
+
+        static void FpoArriveRun(bool inF)
+        {
+            int who = sFpoArriveWho; sFpoArriveWho = 0;
+            ulong id = inF ? sFpoItId : sRcSlice != null ? sRcSlice.Id : 0;
+            Lot lot = id == 0 ? null : LotManager.GetLot(id);
+            Sim sim = lot == null ? null : who == FrozenPageOutCore.kArriveHousehold ? Sim.ActiveActor : TgPickNpc(id);
+            if (sim == null) { DiagLine("recloud: farrive REFUSED no " + (who == FrozenPageOutCore.kArriveHousehold ? "household" : "npc") + " sim or lot (id 0x" + id.ToString("X16") + ")"); return; }
+            bool queued = false;
+            try { queued = sim.InteractionQueue.Add(VisitCommunityLot.Singleton.CreateInstance(lot, sim, new InteractionPriority(InteractionPriorityLevel.High), true, true)); }
+            catch (Exception x) { DiagLine("recloud: farrive queue threw " + x.GetType().Name); }
+            string gate = TpGateCore.Name(TgHold(sim, lot, "farrive"));
+            PatchCounters()[kFpo + (inF ? 30 : 31)]++;
+            DiagLine(FrozenPageOutCore.ArriveLine(who, inF, id, queued, gate));
         }
     }
 }

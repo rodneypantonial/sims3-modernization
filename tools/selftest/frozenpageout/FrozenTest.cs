@@ -150,6 +150,50 @@ static class FrozenTest
         Check(FrozenPageOutCore.UsersWait(3) == "frozen: 3 user Sims in flight (retry)" && FrozenPageOutCore.UsersWait(1).Contains(" in flight"), "user wait line retries through ' in flight'");
         Check(!FrozenPageOutCore.HouseholdUser("Stove").Contains(" in flight") && FrozenPageOutCore.HouseholdUser("Stove") == "frozen: household user on Stove", "a household user is a plain refusal (the lot waits for the next pass)");
         Check(FrozenPageOutCore.ExcludedObj("CowPlant") == "frozen: reset excluded CowPlant (in use)" && FrozenPageOutCore.StillBusy("Stove") == "frozen: reset left Stove in use" && FrozenPageOutCore.Grew(5, 6) == "frozen: reset grew the lot 5 -> 6", "reset refusal lines name the object / counts");
+        // ---- S4: game-destroyed census ids, continuation lines, the arrive-during-F op ----
+        {
+            ulong lot = 0x7D6F001A00D62480UL;
+            // ring: records 10..16, flag 0 = the game's, 1 = ours; ids 0x100.. are the census
+            int[] fl = { 1, 0, 1, 0, 0, 1 }; ulong[] rid = { 0x100, 0x101, 0x102, 0x777, 0x101, 0x103 };
+            List<ulong> got = new List<ulong>();
+            bool okRing = FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return fl[q - 10]; }, delegate (int q) { return rid[q - 10]; }, Ids(5, 0x100), got);
+            Check(okRing && got.Count == 1 && got[0] == 0x101, "game destroy of a census id found once (a repeat, ours and non-census records skipped)");
+            got.Clear();
+            Check(FrozenPageOutCore.GameCensus(10, 10, delegate (int q) { return 0; }, delegate (int q) { return 0x100UL; }, Ids(5, 0x100), got) && got.Count == 0, "an empty window finds nothing");
+            Check(!FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return q == 12 ? -1 : 0; }, delegate (int q) { return 0x100UL; }, Ids(5, 0x100), got), "a gone record = false (ring overran)");
+            Check(!FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return 0; }, delegate (int q) { return q == 14 ? 0UL : 0x100UL; }, Ids(5, 0x100), new List<ulong>()), "a record with id 0 = false");
+            got.Clear();
+            FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return 1; }, delegate (int q) { return 0x100UL + (ulong)(q - 10); }, Ids(5, 0x100), got);
+            Check(got.Count == 0, "our own records of census ids are never the game's");
+            // end check with game destroys
+            FrozenPageOutCore.EndResult g1 = FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), new List<ulong> { 0x101 });
+            Check(!g1.Ok && g1.Game.Count == 1 && g1.Missing.Count == 0 && g1.Extra.Count == 0 && g1.Dropped == 5 && g1.Lines.Count == 1, "a game-destroyed census id alone is a FAIL");
+            Check(g1.Lines[0] == "recloud: FAIL frozen-check lot=0x7D6F001A00D62480 census=5 dropped=5 game-destroyed=[0000000000000101]", "game-destroyed line text: " + g1.Lines[0]);
+            Console.WriteLine("LINE " + g1.Lines[0]);
+            Check(FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), new List<ulong>()).Ok && FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), null).Ok, "no game destroys / not checked: ok");
+            Check(FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), new List<ulong> { 0x999 }).Ok, "a game destroy of a non-census id (a reset cascade, a vanished outside object) is not this check's");
+            FrozenPageOutCore.EndResult g2 = FrozenPageOutCore.EndCheck(lot, Ids(3, 0x100), new List<ulong> { 0x100, 0x999 }, new List<ulong> { 0x101, 0x101 });
+            Check(g2.Lines.Count == 3 && g2.Game.Count == 1 && g2.Lines[0].Contains("missing=[") && g2.Lines[1].StartsWith("recloud: FAIL frozen-check+ ") && g2.Lines[1].Contains("extra=[") && g2.Lines[2].StartsWith("recloud: FAIL frozen-check+ ") && g2.Lines[2].Contains("game-destroyed=["), "missing, extra and game: three lines, two continuations (a repeated id once)");
+            Console.WriteLine("LINE " + g2.Lines[2]);
+            FrozenPageOutCore.EndResult g3 = FrozenPageOutCore.EndCheck(lot, Ids(200, 0x1000), new List<ulong>(), Ids(200, 0x1000));
+            int gFound = 0; bool gUnder = g3.Lines.Count > 3;
+            foreach (string l in g3.Lines)
+            {
+                int p = l.IndexOf("=[");
+                if (l.Length > FrozenPageOutCore.kLineMax || p < 0 || !l.EndsWith("]") || !l.StartsWith("recloud: FAIL frozen-check")) { gUnder = false; continue; }
+                foreach (string id in l.Substring(p + 2, l.Length - p - 3).Split(',')) { if (id.Length == 16) gFound++; else gUnder = false; }
+            }
+            Check(gUnder && gFound == 200 && g3.Lines[1].Contains("game-destroyed+=["), "200 game-destroyed ids: several lines under 480, ids whole, continuations name game-destroyed+");
+            Check(g3.Lines[0].StartsWith("recloud: FAIL frozen-check lot=") && !g3.Lines[0].StartsWith("recloud: FAIL frozen-check+"), "the first line is not a continuation");
+            // the arrive-during-F op
+            Check(FrozenPageOutCore.ArriveWho("npc") == FrozenPageOutCore.kArriveNpc && FrozenPageOutCore.ArriveWho("household") == FrozenPageOutCore.kArriveHousehold && FrozenPageOutCore.ArriveWho("sim") == FrozenPageOutCore.kArriveNone && FrozenPageOutCore.ArriveWho("") == FrozenPageOutCore.kArriveNone, "arrive kinds");
+            Check(!FrozenPageOutCore.ArriveDue(true, 0) && FrozenPageOutCore.ArriveDue(true, 1) && FrozenPageOutCore.ArriveDue(true, 5) && !FrozenPageOutCore.ArriveDue(false, 5), "the arrival fires once F has run a step, never when nothing is pending");
+            string al = FrozenPageOutCore.ArriveLine(FrozenPageOutCore.kArriveHousehold, true, lot, true, "unloading");
+            Check(al == "recloud: farrive who=household phase=F lot=0x7D6F001A00D62480 queued=1 gate=unloading", "arrive line (household, F): " + al);
+            Check(FrozenPageOutCore.ArriveLine(FrozenPageOutCore.kArriveNpc, false, lot, false, "loaded") == "recloud: farrive who=npc phase=D lot=0x7D6F001A00D62480 queued=0 gate=loaded", "arrive line (npc, D)");
+            Console.WriteLine("LINE " + FrozenPageOutCore.ArriveLine(FrozenPageOutCore.kArriveNpc, true, lot, true, "unloading"));
+            Console.WriteLine("LINE " + al);
+        }
         if (sFail == 0) Console.WriteLine("frozenpageout core ok");
         return sFail == 0 ? 0 : 1;
     }
