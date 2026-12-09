@@ -147,6 +147,13 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   const seen = (id: string) => !!prev && (prev.done.has(hexOf(id)) || prev.open === hexOf(id));
   const only = onlyFilter(clouded, a.onlyLots);
   if (a.onlyLots) d.out(`sweep onlyLots: ${a.onlyLots.length} listed, ${only.lots.length} clouded at start${only.missing.length ? `, not clouded: ${only.missing.join(',')}` : ''}`);
+  // onlyLots not clouded at start were hollow (tb-static-sample-1208: Play pages the NPC homes in, 0 of 3 listed lots clouded, 0 swept): a listed lot that is
+  // in the world and paged in joins the sweep and skips its first page-in (step 1); the re-cloud and the way back in judge it as for any lot
+  const pagedIn = new Set<string>();
+  if (a.onlyLots) for (const m of only.missing) {
+    const l = lots.result.find((x: { id: unknown }) => hexOf(String(x.id)) === hexOf(m));
+    if (l) { only.lots.push({ id: String(l.id), hh: l.household, name: nameCount.get(String(l.name)) === 1 ? l.name : undefined }); pagedIn.add(String(l.id)); }
+  }
   const todo = only.lots.filter(l => !seen(l.id)).slice(0, a.maxLots ?? only.lots.length);
   const resumed = !prev ? '' : prev.open ? 'resumed after crash' : `resumed after ${prev.resume ? 'a failed rewind' : 'a stop'}`;
   d.out(`sweep ${world}: ${lots.result.length} lots, ${clouded.length} clouded at start${prev ? `, ${clouded.length - todo.length} done before (${resumed})` : ''}${todo.length < clouded.length && !prev ? `, first ${todo.length} swept (maxLots or onlyLots)` : ''}, active household ${activeHh ?? 'unknown'}`);
@@ -220,7 +227,8 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       const simsOf = async (): Promise<SimRow[] | null> => { if (!a.simCheck || !lot.name) return null; const r = await d.ag('sims_activity'); return r.ok && Array.isArray(r.result) ? r.result : null; };
       const simsBefore = await simsOf();
       await lane('clouded');
-      // 1 page in (born census against the world file)
+      // 1 page in (born census against the world file); a listed lot already paged in at start skips it
+      if (!pagedIn.has(lot.id)) {
       const pi = await call(`recloud-in:${hex}`);
       if (!pi.ok || !/started 1/.test(text(pi))) {
         const hh = d.logSince(from).includes(`household-born lot=0x${hex}`);
@@ -233,6 +241,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       const l1 = await waitLine(from, log => pageInLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
       if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}`);
       if (!pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
+      }
       await lane('in');
       // 2 re-cloud (fromB: any "recloud in" line of this lot after here is its way back in, the sweep's ask or play's)
       const fromB = d.logEnd(), b = await call(`recloud:${hex}`);
