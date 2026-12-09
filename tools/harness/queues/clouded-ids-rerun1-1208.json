@@ -266,6 +266,15 @@
       "noMatch": [
         "SKIP clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap): call at 0x0093968B is not a call to 0x007CFC00, nothing written"
       ]
+    },
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": {
+      "match": [
+        "ts3fixes: recloud in lot=0xF59000345CBEAA20 census=equal objects=619/619 same=0 kept=0/0 tokens=25114 byref=0 ms=351.3 passes=61 pose=differs state=differs fields=6036"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in-why lot=0xF59000345CBEAA20 why=must-load: pinned object (after flush)",
+        "ts3fixes: recloud in lot=0x08F30052956C2AA0 census=differs objects=497/501 same=0 kept=0/0 tokens=0 byref=0 ms=415.1 passes=61 pose=differs state=equal fields=4859"
+      ]
     }
   },
   "jobs": [
@@ -301,7 +310,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
-        "^OK   clouded: id reserve .*: 3 call sites$": 1
+        "^OK   clouded: id reserve .*: 3 call sites$": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 1
       },
       "logForbid": {
         "census=differs": 0,
@@ -364,7 +374,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
-        "^OK   clouded: id reserve .*: 3 call sites$": 1
+        "^OK   clouded: id reserve .*: 3 call sites$": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 1
       },
       "logForbid": {
         "census=differs": 0,

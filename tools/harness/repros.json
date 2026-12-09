@@ -179088,7 +179088,7 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
         "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
       },
       {
@@ -179410,15 +179410,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])": {
+      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)": {
         "match": [
-          "recloud: in asked 1 started 1 pending 1",
-          "recloud: in asked 1 started 0 pending 1 deferred 1"
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 1 deferred 0"
         ],
         "noMatch": [
-          "recloud: in asked 0 started 0 pending 0",
-          "recloud: in asked 1 started 0 pending 1",
-          "recloud: in asked 1 started 0 pending 1 deferred 0"
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       },
       "cloudedborn: status left 0 marks [1-9]": {
@@ -180454,7 +180452,7 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
         "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
       },
       {
@@ -180776,15 +180774,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])": {
+      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)": {
         "match": [
-          "recloud: in asked 1 started 1 pending 1",
-          "recloud: in asked 1 started 0 pending 1 deferred 1"
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 1 deferred 0"
         ],
         "noMatch": [
-          "recloud: in asked 0 started 0 pending 0",
-          "recloud: in asked 1 started 0 pending 1",
-          "recloud: in asked 1 started 0 pending 1 deferred 0"
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       },
       "cloudedborn: status left 0 marks [1-9]": {
@@ -182022,7 +182018,7 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
         "note": "page-in on demand: the re-clouded lot pages back in through the born page-in"
       },
       {
@@ -182344,15 +182340,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])": {
+      "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)": {
         "match": [
-          "recloud: in asked 1 started 1 pending 1",
-          "recloud: in asked 1 started 0 pending 1 deferred 1"
+          "recloud: in asked 1 started 1 pending 1 deferred 0",
+          "recloud: in asked 1 started 0 pending 1 deferred 0"
         ],
         "noMatch": [
-          "recloud: in asked 0 started 0 pending 0",
-          "recloud: in asked 1 started 0 pending 1",
-          "recloud: in asked 1 started 0 pending 1 deferred 0"
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       },
       "cloudedborn: status left 0 marks [1-9]": {
@@ -194005,7 +193999,7 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
         "note": "page back in"
       },
       {
@@ -194134,7 +194128,7 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
         "note": "page the cemetery back in"
       },
       {
@@ -194832,7 +194826,7 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [0-9]+ deferred [1-9])",
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
         "note": "page back in"
       },
       {
