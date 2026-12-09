@@ -190237,6 +190237,14 @@
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "paused through the clock jumps up to the recloud-in ask (synchronous CbPageIn): 1209f paged the lot in naturally during the unpaused sweeps (`clouded: in lot=... from its page` before recloud-in, `asked 0 started 0`)"
+      },
+      {
         "cmd": "test_env",
         "args": {
           "hour": 4

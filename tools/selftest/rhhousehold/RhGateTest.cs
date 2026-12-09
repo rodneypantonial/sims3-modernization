@@ -174,6 +174,16 @@ static class RhGateTest
         Check(CloudedRhGateCore.Overrides(new Type[] { typeof(FMed) }, typeof(FMed), "Leave", new Type[] { typeof(int) }, null).Count == 0, "overrides: the root's own declaration is not a slot");
         List<System.Reflection.MethodInfo> ovu = CloudedRhGateCore.Overrides(new Type[] { typeof(FTop), typeof(FRoot), typeof(FSibling), typeof(FKid) }, typeof(FRoot), "Up", new Type[] { typeof(int) }, null);
         Check(ovu.Count == 1 && ovu[0].DeclaringType == typeof(FKid), "overrides: an ancestor's virtual counts only in the root's subtree (ActiveCareer is no Career)");
+        // §191: partial only for an own, unhooked declaration between the type and the root (1209f: Culinary had none)
+        Type[] i1 = { typeof(int) };
+        List<Type> hk = new List<Type> { typeof(FMed) };
+        Check(CloudedRhGateCore.UnhookedOwn(typeof(FNoOv), typeof(FBase), "Leave", i1, hk) == null, "unhookedown: inherits a hooked override");
+        Check(CloudedRhGateCore.UnhookedOwn(typeof(FMod), typeof(FBase), "Leave", i1, hk) == typeof(FMod), "unhookedown: its own unhooked override");
+        Check(CloudedRhGateCore.UnhookedOwn(typeof(FNoOv), typeof(FBase), "Leave", i1, new List<Type>()) == typeof(FMed), "unhookedown: an unhooked ancestor override");
+        Check(CloudedRhGateCore.UnhookedOwn(typeof(FBase), typeof(FBase), "Leave", i1, new List<Type>()) == null, "unhookedown: the root's own body is no override");
+        Check(CloudedRhGateCore.UnhookedOwn(typeof(FOther), typeof(FBase), "Leave", i1, new List<Type>()) == null, "unhookedown: outside the root's subtree");
+        Check(CloudedRhGateCore.UnhookedOwn(typeof(FProt), typeof(FBase), "LeaveP", i1, new List<Type>()) == typeof(FProt), "unhookedown: a protected override (EA's LeaveJobNow)");
+        Check(CloudedRhGateCore.UnhookedOwn(typeof(FSig), typeof(FBase), "Leave", i1, new List<Type>()) == null, "unhookedown: another signature is no override");
         Console.WriteLine("rhleave overrides: " + got.Count + " of 13 fake types (EA override, mod subclass), protected 1, root 0" + (gs == "FMed,FMod" ? ", ok" : ", FAIL"));
         Console.WriteLine("rhleave core: " + lCombos + " combos, LeaveNow returns " + lHit + "/" + CloudedRhGateCore.kLeavePaths + ", DeferStep outcomes " + dsHit
             + "/4, BlockReloc 16 rows, FrameKind 3/3" + (sFails == lf0 ? ", ok" : ", " + (sFails - lf0) + " FAIL"));

@@ -618,10 +618,10 @@
   },
   "^ts3native 0.36.329-cc1208q ": {
    "match": [
-    "ts3native 0.36.329-cc1208q (built Dec  8 2026) loaded"
+    "ts3native 0.36.329-cc1208q (Steam 1.67)"
    ],
    "noMatch": [
-    "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+    "ts3native 0.36.322-cc1208k (Steam 1.67)"
    ]
   },
   "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": {
@@ -1131,14 +1131,6 @@
     "ts3fixes: cloudedborn: rhleave relocation deferred sim=A B job Political:6 by Corrections.FixCareer by=native",
     "ts3fixes: cloudedborn: rhleave deferred sim=A B job Political:6 reason kJobBecameInvalid by Corrections.FixCareer scope 2"
    ]
-  },
-  "^ts3native 0.36.329-cc1208q ": {
-   "match": [
-    "ts3native 0.36.329-cc1208q (Steam 1.67)"
-   ],
-   "noMatch": [
-    "ts3native 0.36.322-cc1208k (Steam 1.67)"
-   ]
   }
  },
  "jobs": [
@@ -1305,7 +1297,10 @@
     "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held \\d+": 1,
     "cloudedborn: rhleave (deferred|resolved) sim=": 1,
     "cloudedborn: rhleave hooks types=[1-9]": 1,
-    "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1
+    "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1,
+    "clouded: born manifest-read lots=": 1,
+    "cloudedborn: npcpick lot ": 1,
+    "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1
    },
    "logForbid": {
     "clouded: native fault": 0,

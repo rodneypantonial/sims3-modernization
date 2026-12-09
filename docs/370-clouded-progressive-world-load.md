@@ -8190,3 +8190,26 @@ re-cloud's equal and grown checks.
 **Fix.** `RcCensus` and `RcPose` skip `CbLateObj` objects in their lines, at the page-out and the page-in alike (symmetric); the id
 vector (`ids`, kept items, references, state capture) still lists them. Household lots are never re-clouded. Selftest: epcensus shapes
 (the skip after the vector add, the pose skip, RcNoContent is CbLateObj), each with its source mutant.
+
+## 191. 1209f careers-park-all on SV: `rhleave partial` false positives, Urnstone leave, SV-impossible requires (2026-12-10, same branch)
+
+**rhleave partial [verified, reflection on Sims3GameplaySystems 1.67].** Culinary, Political, Science, Military : Career and
+PTBookstoreClerk / PTGroceryStoreClerk : PartTimeJob : Career declare no LeaveJobNow; SchoolElementary : School neither (School is
+hooked). XpBasedCareer declares none either (it is no Career), so the triage guess "XpBasedCareer-declared LeaveJobNow" is refuted.
+RhLjPartialCheck trusted `GetMethod(...).DeclaringType`, which for an inherited protected override is runtime-dependent (LeaveJobNow is
+first declared in Occupation, Career overrides it). Fix: `CloudedRhGateCore.UnhookedOwn` walks the type chain up to Career with
+DeclaredOnly and names the first own, unhooked declaration; none = the hooked Career / School body runs. The line now carries `own=`.
+Selftest: 7 cases on stand-in types, 4 core mutants.
+
+**rhhh read before init from Urnstone.WorldBuilderDeathProcessSim [inferred, not fixed].** Opal Suarley (school) and Joel Astroman
+(job), world-builder dead Sims with no household (unknown scope, parked as household by rule), leave their occupations in
+CareerManager.LeaveAllJobs at the world-builder death pass; the gate's page-in ran (`rhlive page-in lots=4 why=household leave job`)
+but `GameObject.GetObject(owner)` found no rabbit hole, so the lend used a stand-in location with no Owner. Open: whether the owner id
+of a world-builder-dead Sim's career names a live object at that point in vanilla. Next: log rc of that page-in and the owner id's
+lot, or defer that leave until the lot is in. The queue keeps its forbid.
+
+**Harness.** SV has no world-builder data (`mark replays world-builder data none in world`): manifest, npcpick, roundtrip, kept /
+spawn, arch-twins and summary requires moved to the BP job (bp already had most; manifest-read, npcpick, roundtrip added), the SV
+forbid keeps `unknown`. alarmcarry: paused through the clock sweeps so recloud-in (synchronous) finds the lot still clouded.
+bp-saveload stays hollow-prone: BP lists 0 deferrable lots (`mark source=save lots=0 vacant=0`, no vacant home); a repro step that
+makes a vacant home is the open fix (no agent command for it yet).
