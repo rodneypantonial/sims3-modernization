@@ -357,6 +357,62 @@ calls `FpMark` for every listed lot, so a save-load lot's page-in check runs the
 (kCloudedBornIdentity on in the correctness arms, off in `-pc`; nothing when off). A restaged lot replaces its held fingerprint.
 Queue `clouded-saveload-1208-clouded-1208s2` reads back version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity and SaveLoad=1.
 
+### 10.3 The page-in source of a save-loaded lot (2026-12-09, branch `feature/clouded-saveload-source-1209`, NOT RUN)
+
+**Bug (EA laptop 12-09, verified on Steam):** clouding never engaged on a world loaded from a save. A save load gives every lot
+World/MemoryDB (Steam vt `0x00FFD5F8`, EA `0x01048B50`), which has no path, so `ClSource` refused it: `born open .. why [.. 5 ..]`,
+`born mark-refused .. source=0 .world=0 src vt 0x00FFD5F8`, `DeferStage(0)` -2, `CslStage` returned silently, no
+`cloudedsaveload: mark source=save` line. §10.2 had assumed the lot package was a DBPF with the `.nhd` path.
+
+**Scope on Steam (log scan of every probe-out root, 19531 logs):** no Steam job ever ran `SaveLoad=1` (0 read-backs), so the
+save-load feature was never tested on Steam; 25 logs show the MemoryDB vtable on save loads (CbRoundTrip reloads, holdersr2,
+lever1c, l1-venue, npchome, timeportal-lastlots, spawner-ol, treedrop/treededupe reloads, player-baseline-smoke). Every one of
+those reloads loaded all lots (why 4) and none claimed save-load clouding, so **no past PASS is hollow because of this**; their
+reload checks (round trip equal after a save) stay valid. The queue `clouded-saveload-1208-cost1208` in chain clouded-cost-1208
+would FAIL on Steam (no deferral); rerun it as `clouded-saveload-source-1209`. EA `rv-saveload-1208l-ea-sp` (all zeros) is this bug
+plus the missing household (below).
+
+**What EA does [verified, docs/51 §735]:** `0xAB14B0` opens the save's `.nhd` as DBPF `0xFB2600` (ctor `0x4A8F70` with the path,
+slot +0x04, slot +0x18 (1, 3, 0)), `0xAACF60` copies every record into the world's MemoryDB, LoadWorld loads the lots from it, then
+EA deletes every record and closes the `.nhd`. The MemoryDB is empty after the load.
+
+**Design choice (Rodney's exactness rule: what pages in equals what the save held):**
+
+| Option | Exact | Verdict |
+|---|---|---|
+| A: the `.nhd` EA read, recorded at its open, page-in reads it (snapshot copy) | yes: the same file EA copied | **chosen** |
+| B: read the lot from the in-memory DB | would be, but EA empties it after LoadWorld; keeping it means copying the lots' records ourselves before the delete loop (a new code hook at `0xAABE58`, no EA mapping, RAM for every deferred lot) | rejected |
+| C: base `.world` + save delta | no: saved lots are whole records, objects bind by save index (V-660-5); a born lot from the `.world` loses the player's changes | rejected |
+
+**Built (native 0.36.323-csl1209, all behind `[Clouded] SaveLoad=1`, default 0):**
+- **Recorder:** the DBPF vtable `0x00FB2600` slot +0x18 (open) is swapped (read back) for `ClPkgOpenHook`; a read-only open (mode 1)
+  of a `.nhd` while no world is up records path + package (`clouded: saveload source open <path> (read, no world up)`). No new code
+  address: the vtable has its EA 1.69 row. If the slot does not point into TS3W.exe, SaveLoad stands down (`SKIP clouded: saveload
+  source recorder ..`).
+- **ClSource:** a MemoryDB lot takes the recorded `.nhd` inside the lot load only while that package is still open with the same
+  path (the file EA is copying from), and latches it as this world's source; the stage at a save uses the latch (key only). The
+  latch and record clear at world quit.
+- **Snapshot:** at the defer match (`DeferMatch`, EndLoadObjects) the `.nhd` is copied to `lw\clouded\saveload-source.nhd` when its
+  size + time still equal the load's pin before and after the copy; page-ins read the copy (`clouded: saveload source snapshot ok
+  size=..`). A save, travel save or Save As can then rewrite the working copy without touching the page-in source. A failed copy keeps
+  the pinned original (a changed file refuses -4). Removed at world quit. Nothing goes into the save.
+- **Mark:** the world-file mark on a save load now logs `born mark-skip .. source=save` instead of `mark-refused` (by design).
+- **ts3fixes:** `CslStage` logs a refused source (`cloudedsaveload: mark refused source rc ..`) instead of returning silently; harness
+  op `saveload-pageone` pages one deferred lot in on demand (not through a save) and compares it to the census of the save.
+- **EA parity:** row `0x00FFD5F8 -> 0x01048B50` (live EA log + .rdata, `docs/data/ea169-overrides.csv`); retail row 0 (clouded is
+  compiled out on retail).
+
+**Selftest + mutation:** `TestClouded` covers the take rule, no record = 5, outside the load only the latch, the open `.nhd` decides
+and latches, a closed or re-pathed package = 5, the `.world` lot unchanged, snapshot refused on a changed pin, taken on a match,
+not on a mismatch or with nothing deferred, dropped at quit, the deferred page-in opens the copy (`ClPageFrom`). Mutation run (native selftest per mutant): 11 of 11 mutants killed (take rule x2, open-now path compare, latch only in load, MemoryDB branch, ClWhy load flag, snapshot pin, snapshot switches the source, match gate, drop deletes, page-in reads the copy); unmutated baseline passes. The managed parts (CslStage refusal line, `saveload-pageone`) are covered by the queue only.
+
+**Repros:** `clouded-saveload-rv` switches to the largest playable household first (`switch_household @other`): Baseline-Rivervue has
+no active household, so `household deferred 0 of [1-9]` could never pass and the stage treated the town as unknown scope. New
+`clouded-saveload-bp` (Bridgeport copy of sv). sv / bp / rv gain `saveload-pageone` (one lot in on demand equals the saved census)
+before the save that pages the rest in. **Queue** `clouded-saveload-source-1209` (correctness, NOT RUN): sv-saveload, bp-saveload,
+rv-saveload (N/A without `Saves/Baseline-Rivervue.sims3`); reads back the version, the recorder line, one source open, snapshot ok,
+mark source=save, defer-match yes, hold, bind, pageone equal, round trip differs 0, household deferred 0.
+
 ## 11. Before clouded ships in Modernization (default off, then on)
 
 | Missing | Effort (wall clock with agents; runs separate) |

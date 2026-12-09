@@ -782,8 +782,27 @@ static DWORD ClScriptCtx(const u8* set) {
 // (path +0x24/+0x28) and PackedStream 0x00FFD790 (path +0x1C/+0x20; a new game reads the .world through it, V-660-8). ClOpen
 // reopens the path as 0xFB2600: the .world file is a DBPF on disk.
 static DWORD ClPathAt(DWORD vt) { return vt == CL_PSTREAM_VT ? 0x1C : 0x24; }  // counted UTF-16 path begin (end at +4)
-static bool ClSource(DWORD lot, wchar_t* out) {
-    const DWORD pkg = CL_RD(lot + 0x3A8);
+static bool ClPkgPath(DWORD pkg, wchar_t* out);
+// ---- save-load source (docs/370 §10.3) ----
+// A save load gives every lot World/MemoryDB (vt 0x00FFD5F8, "ResourceSystem/MemoryDB/RecordMap" at vt +0x50, no path: slot +0x28
+// answers "(in-memory database)"): 0xAB14B0 opens the save's .nhd as DBPF 0xFB2600 (ctor 0x4A8F70 with the path, slot +0x04, slot
+// +0x18 (1, 3, 0)), 0xAACF60 copies every record into the MemoryDB (0x7D8F00 at 0xAABD90), LoadWorld loads the lots from it, then
+// EA deletes every record (0xAABE5D..0xAABE9E) and closes the .nhd (0xAB1642) [verified, Steam]. So the page-in source is that
+// .nhd file: recorded at its open through the DBPF vtable slot +0x18 (no new code address: the vtable has its EA 1.69 row), taken
+// only while the load holds it open (the exact file EA read), and latched for this world (the stage at a save needs its key only).
+static const DWORD CL_MEMDB_VT = TS3A(0x00FFD5F8);
+static wchar_t g_clNhd[MAX_PATH], g_clNhdWorld[MAX_PATH];  // last .nhd opened read-only with no world up; this world's save source
+static DWORD g_clNhdPkg;                                   // its package while open (the load's own DBPF)
+static LONG g_clNhdSeen;
+// pure (selftest): a read-only open (EA's save load passes 1, a write 2) while no world is loaded
+static bool ClNhdTake(DWORD mode, bool worldLoaded) { return mode == 1 && !worldLoaded; }
+static bool ClNhdSource(wchar_t* out, bool load) {
+    wchar_t now[MAX_PATH];
+    if (load && g_clNhd[0] && ClPkgPath(g_clNhdPkg, now) && !_wcsicmp(now, g_clNhd)) wcscpy_s(g_clNhdWorld, g_clNhd);
+    if (!g_clNhdWorld[0]) return false;
+    return wcscpy_s(out, MAX_PATH, g_clNhdWorld) == 0;
+}
+static bool ClPkgPath(DWORD pkg, wchar_t* out) {
     if (!pkg || !Readable((const void*)(uintptr_t)pkg, 0x30)) return false;
     const DWORD vt = CL_RD(pkg);
     if (vt != CL_PKG_VT && vt != CL_PKG_VT2 && vt != CL_PSTREAM_VT) return false;
@@ -793,6 +812,12 @@ static bool ClSource(DWORD lot, wchar_t* out) {
     memcpy(out, (const void*)(uintptr_t)b, n * 2), out[n] = 0;
     while (n && !out[n - 1]) n--;  // a counted string may hold its terminator
     return out[0] != 0;
+}
+// load: called inside the lot load (ClWhy), where a MemoryDB lot may take the .nhd its load holds open
+static bool ClSource(DWORD lot, wchar_t* out, bool load = false) {
+    const DWORD pkg = CL_RD(lot + 0x3A8);
+    if (pkg && Readable((const void*)(uintptr_t)pkg, 4) && CL_RD(pkg) == CL_MEMDB_VT) return ClNhdSource(out, load);
+    return ClPkgPath(pkg, out);
 }
 static DWORD ClPkgVt(DWORD lot) {  // log only
     const DWORD pk = lot ? CL_RD(lot + 0x3A8) : 0;
@@ -1004,6 +1029,7 @@ static bool g_clArmed;  // ts3fixes armed its EndLoadObjects hold (DeferStage op
 static ClLot g_clDefList[CL_MAX];                     // the defer list of this world key (rows staged by ts3fixes at a save)
 static int g_clDefListN, g_clDefN;                    // list rows; CL_SLDEF rows in g_clSet
 static wchar_t g_clDefFor[MAX_PATH], g_clDefSrc[MAX_PATH];
+static wchar_t g_clDefFrom[MAX_PATH];  // docs/370 §10.3: the file a deferred page-in reads (g_clDefSrc, or its snapshot after the defer match)
 static ClU64 g_clDefSize, g_clDefTime, g_clDefGuid, g_clDefTicks;
 static bool ClNhdFile(const wchar_t* p) {
     const size_t n = wcslen(p);
@@ -1117,7 +1143,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
     const DWORD sc = set && Readable((const void*)(uintptr_t)set, 0x40) ? ClScriptCtx((const u8*)(uintptr_t)set) : 0;
     const bool saveLoad = sc && CL_RB(sc + 0x42);  // BeginLoadObjects ran (type slot +4 0x9501F0 sets it): a save load
     if (!sc || (saveLoad && !(g_clSaveLoad && g_clArmed)) || (!saveLoad && (CL_RB(sc + 0x40) || CL_RB(sc + 0x41)))) return 4;
-    if (!ClSource(lot, src)) return g_clSrcVt = ClPkgVt(lot), 5;
+    if (!ClSource(lot, src, true)) return g_clSrcVt = ClPkgVt(lot), 5;
     if (saveLoad) {
         *id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
         ClReadDefer(src);
@@ -1173,7 +1199,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     }
     if (defer) {
         if (!g_clDefN) {
-            wcscpy_s(g_clDefSrc, src);
+            wcscpy_s(g_clDefSrc, src), wcscpy_s(g_clDefFrom, src);
             if (!ClStat(src, &g_clDefSize, &g_clDefTime)) g_clDefSize = g_clDefTime = 0;
         }
         g_clSet[g_clSetN] = g_clDefList[ClFind(g_clDefList, g_clDefListN, id)];
@@ -1485,6 +1511,8 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
+// docs/370 §10.3: a deferred row reads g_clDefFrom (the .nhd snapshot once taken), a born row the world file of the set
+static const wchar_t* ClPageFrom(bool def) { return def ? g_clDefFrom : g_clSrc; }
 static void ClImpPageIn(DWORD lot, ClU64 id);  // docs/382 §8 [Clouded] ImposterVeto
 static void ClImpDone(ClU64 id, bool clouded);
 static void ClImpQuit();
@@ -1504,7 +1532,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
     if (CL_RB(wm + 0x45)) return -3;  // a save is being written
     const bool refill = !def && (g_clSet[k].flags & CL_REFILL) != 0, paged = !def && (g_clSet[k].flags & CL_PAGED) != 0;
-    const wchar_t* from = def ? g_clDefSrc : g_clSrc;
+    const wchar_t* from = ClPageFrom(def);
     wchar_t page[MAX_PATH];
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
     if (g_clCostOn) memset(g_clCost, 0, sizeof g_clCost);
@@ -1997,6 +2025,7 @@ static int ClOpenImpl() {
         plan == 1 ? " world file changed: refill from the current file" : "", ClRel(f));
     return g_clSetN;
 }
+static void ClSnapDrop();  // docs/370 §10.3
 static int ClQuitImpl() {
     ClSlFlush("quit");  // docs/384 §13
     ClSlQuitReset();
@@ -2010,7 +2039,9 @@ static int ClQuitImpl() {
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
     ClLmDrop();
     g_clB7N = 0;
-    g_clDefN = 0, g_clDefSrc[0] = 0, g_clDefFor[0] = 0, g_clStageN = -1, g_clBoundN = 0, g_clInLoad = false;
+    ClSnapDrop();
+    g_clDefN = 0, g_clDefSrc[0] = 0, g_clDefFrom[0] = 0, g_clDefFor[0] = 0, g_clStageN = -1, g_clBoundN = 0, g_clInLoad = false;
+    g_clNhd[0] = 0, g_clNhdWorld[0] = 0, g_clNhdPkg = 0;  // docs/370 §10.3: the next world records its own source
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
@@ -2028,7 +2059,9 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         const DWORD lot = ClFindLot(id);
         const int ok = lot && ClSource(lot, g_clMarkFor);
         const bool world = ok && ClWorldFile(g_clMarkFor);
-        if (!world) Log("clouded: born mark-refused lot=0x%016I64X found=%d source=%d .world=%d src vt 0x%08X (only a first-visit .world load is marked)", id, lot ? 1 : 0, ok ? 1 : 0, world ? 1 : 0, ClPkgVt(lot));
+        if (ok && ClNhdFile(g_clMarkFor))  // docs/370 §10.3: a save load is never world-file marked; its list is staged at its next save
+            Log("clouded: born mark-skip lot=0x%016I64X source=save (.nhd): a save load's defer list is staged at its next save (docs/370 §10.2)", id);
+        else if (!world) Log("clouded: born mark-refused lot=0x%016I64X found=%d source=%d .world=%d src vt 0x%08X (only a first-visit .world load is marked)", id, lot ? 1 : 0, ok ? 1 : 0, world ? 1 : 0, ClPkgVt(lot));
         if (!world) g_clMarkFor[0] = 0;
         return world ? 0 : -1;
     }
@@ -2581,8 +2614,29 @@ static int __cdecl ClIcDeferStage(int op, DWORD lo, DWORD hi, DWORD count, DWORD
 }
 // 1 = the defer list the load used names this game and clock time; 0 = not (ts3fixes then pages every deferred lot in at once)
 static int ClDeferMatchPure(ClU64 lg, ClU64 lt, ClU64 g, ClU64 t) { return lg && lg == g && lt == t ? 1 : 0; }
+// docs/370 §10.3: the deferred lots read the save's .nhd later; a save, a travel save or Save As rewrites that file. So at the
+// match the file is copied to lw\clouded\saveload-source.nhd, kept only when the original's size + time still equal the load's pin
+// before and after the copy (the copy is the file EA read); page-ins read the copy. A failed copy keeps the original (its pin
+// refuses a changed file: -4). Removed at world quit.
+static wchar_t g_clSnap[MAX_PATH];
+static bool ClSnapPath(wchar_t* out) { return ClRoot() && _snwprintf_s(out, MAX_PATH, _TRUNCATE, L"%ssaveload-source.nhd", g_clRoot) > 0; }
+static void ClSnapDrop() {
+    if (g_clSnap[0]) DeleteFileW(g_clSnap), g_clSnap[0] = 0;
+}
+static void ClSnapTake() {
+    wchar_t to[MAX_PATH] = {};
+    ClU64 s0 = 0, t0 = 0, s1 = 0, t1 = 0, cs = 0, ct = 0;
+    const LONGLONG q = ClQpc();
+    const bool pin = ClStat(g_clDefSrc, &s0, &t0) && s0 == g_clDefSize && t0 == g_clDefTime;
+    const bool ok = pin && ClSnapPath(to) && CopyFileW(g_clDefSrc, to, FALSE) && ClStat(g_clDefSrc, &s1, &t1) && s1 == s0 && t1 == t0 && ClStat(to, &cs, &ct) && cs == s0;
+    if (ok) wcscpy_s(g_clSnap, to), wcscpy_s(g_clDefFrom, to), g_clDefSize = cs, g_clDefTime = ct;
+    else if (pin && to[0]) DeleteFileW(to);
+    Log("clouded: saveload source snapshot %s size=%I64u us=%lu %S%s", ok ? "ok" : "FAILED", s0, ClUs(ClQpc() - q), ClRel(g_clDefSrc),
+        ok ? "" : pin ? " (copy failed: page-ins read the original, pinned)" : " (the .nhd changed since the load: page-ins refuse -4)");
+}
 static int __cdecl ClIcDeferMatch(DWORD gLo, DWORD gHi, DWORD tLo, DWORD tHi) {
     const int m = ClDeferMatchPure(g_clDefGuid, g_clDefTicks, ClU(gLo, gHi), ClU(tLo, tHi));
+    if (m && g_clDefN && !g_clSnap[0] && ClNhdFile(g_clDefSrc)) ClSnapTake();
     // docs/51 I-712-4 (clock restored by EndLoadObjects) is open: both sides logged, a mismatch names which part differs
     Log("clouded: saveload defer-match %s list guid=%016I64x ticks=%016I64x load guid=%016I64x ticks=%016I64x deferred=%d", m ? "yes" : "NO",
         g_clDefGuid, g_clDefTicks, ClU(gLo, gHi), ClU(tLo, tHi), g_clDefN);
@@ -2703,6 +2757,36 @@ static u8 ClReadyMsg() {
     return g_clLive && g_clIcOk ? 1 : 0;
 }
 
+// docs/370 §10.3: DBPF 0xFB2600 vtable slot +0x18 (open: thiscall (mode, flags, 0), ret 0xC, bool in al). Any thread may open a
+// package; only a read-only .nhd open with no world loaded is recorded (the save load's, on the main thread).
+typedef DWORD(__fastcall* ClPkgOpenFn)(ClP, ClP, DWORD, DWORD, DWORD);
+static ClPkgOpenFn g_clPkgOpen;
+static void ClNhdSeen(DWORD pkg, DWORD mode) {
+    const DWORD wm = ClWorld();
+    const bool up = wm && Readable((const void*)(uintptr_t)wm, 0xB4) && CL_RB(wm + 0x41);
+    wchar_t p[MAX_PATH];
+    if (!ClNhdTake(mode, up) || !ClPkgPath(pkg, p) || !ClNhdFile(p)) return;
+    wcscpy_s(g_clNhd, p), g_clNhdPkg = pkg;
+    if (InterlockedIncrement(&g_clNhdSeen) <= 64) Log("clouded: saveload source open %S (read, no world up): the page-in source of this load's deferred lots", ClRel(p));
+}
+static DWORD __fastcall ClPkgOpenHook(ClP pkg, ClP edx, DWORD mode, DWORD flags, DWORD x) {
+    const DWORD r = g_clPkgOpen(pkg, edx, mode, flags, x);
+    if (r & 0xFF) {
+        __try {
+            ClNhdSeen((DWORD)(uintptr_t)pkg, mode);
+        } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
+        }
+    }
+    return r;
+}
+static const char* ClNhdApply() {
+    const DWORD slot = CL_PKG_VT + 0x18, orig = Readable((const void*)(uintptr_t)slot, 4) ? CL_RD(slot) : 0;
+    HMODULE m = NULL;
+    if (orig) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(uintptr_t)orig, &m);
+    if (!orig || m != GetModuleHandleW(NULL)) return "DBPF open slot does not point into TS3W.exe (another module's hook)";
+    g_clPkgOpen = (ClPkgOpenFn)(uintptr_t)orig;  // before the swap: another thread may call the hook at once
+    return ClSwap(slot, orig, (DWORD)(uintptr_t)ClPkgOpenHook);
+}
 static bool ApplyClouded(const wchar_t* ini) {
     const int on = (int)GetPrivateProfileIntW(L"Clouded", L"Born", 0, ini);
     g_clVerbose = GetPrivateProfileIntW(L"Clouded", L"Verbose", 0, ini) ? 1 : 0;
@@ -2734,6 +2818,11 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clImpOn) Log("OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped for clouded lots not paged in; household, active, destination, edit modes exempt)");
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     g_clSaveLoad = g_clLive && GetPrivateProfileIntW(L"Clouded", L"SaveLoad", 0, ini) == 1 ? 1 : 0;  // docs/370 §10.1, needs Born live; default 0
+    if (g_clSaveLoad) {  // docs/370 §10.3: without the .nhd recorder a save load has no source, so SaveLoad stands down whole
+        const char* sw = ClNhdApply();
+        if (sw) g_clSaveLoad = 0;
+        Log("%s clouded: saveload source recorder (DBPF vtable 0x00FB2600 slot +0x18 -> .nhd open): %s", sw ? "SKIP" : "OK  ", sw ? sw : "read back ok");
+    }
     Log("%s clouded: born version %d Born=%d SaveLoad=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clSaveLoad, g_clVerbose, g_clKeepOn ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;

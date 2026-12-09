@@ -374,6 +374,45 @@ static void TestClouded() {
         *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
         assert(ClWorldFile(L"x.WORLD") && !ClWorldFile(L".world") && !ClWorldFile(L"a.world.nhd"));
     }
+    {  // docs/370 §10.3: a save load's lot package is World/MemoryDB (no path); the source is the .nhd the load holds open
+        static u8 open[0x40];
+        static wchar_t nhd[] = L"C:\\U\\Saves\\Game.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd";
+        wchar_t root0[MAX_PATH], tmp[MAX_PATH], nsrc[MAX_PATH];  // lists and snapshots in a temp root, never the player's folder
+        wcscpy_s(root0, g_clRoot), GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clsl-test\\"), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+        *(DWORD*)open = CL_PKG_VT, *(DWORD*)(open + 0x24) = (DWORD)(uintptr_t)nhd, *(DWORD*)(open + 0x28) = (DWORD)(uintptr_t)(nhd + wcslen(nhd));
+        assert(ClNhdTake(1, false) && !ClNhdTake(2, false) && !ClNhdTake(1, true) && !ClNhdTake(3, false));  // read-only, no world up
+        g_clSaveLoad = 1, g_clArmed = true, ctx[0x42] = 1, *(DWORD*)pkg = CL_MEMDB_VT;
+        g_clNhd[0] = 0, g_clNhdWorld[0] = 0, g_clNhdPkg = 0, g_clSrcVt = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 5 && ClPkgVt(L) == CL_MEMDB_VT);  // nothing recorded: no source (EA laptop 12-09)
+        wcscpy_s(g_clNhd, nhd), g_clNhdPkg = (DWORD)(uintptr_t)open;
+        assert(!ClSource(L, s2) && !g_clNhdWorld[0]);  // outside the load (a stage) only the latch counts: none yet
+        g_clDefFor[0] = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 6 && !wcscmp(s2, nhd) && !wcscmp(g_clNhdWorld, nhd));  // the open .nhd: decided (not listed), latched
+        assert(ClSource(L, s2) && !wcscmp(s2, nhd));  // the stage at a save: the latch (the .nhd is closed by then)
+        *(DWORD*)open = 0x1234, g_clNhdWorld[0] = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 5);  // the recorded package is no longer the open .nhd: no source
+        *(DWORD*)open = CL_PKG_VT, *(DWORD*)(open + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(open + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 5);  // the package now holds another path: not the recorded file
+        *(DWORD*)pkg = CL_PKG_VT, g_clSaveLoad = 0, g_clArmed = false, ctx[0x42] = 0, g_clNhd[0] = 0, g_clNhdPkg = 0, g_clDefFor[0] = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && !wcscmp(s2, path));  // a .world lot: unchanged
+        // the snapshot at the defer match: a copy of the file the load read, only while its size + time equal the load's pin
+        _snwprintf_s(nsrc, MAX_PATH, _TRUNCATE, L"%sW_0x0123456789abcdef.nhd", tmp);
+        static const char body[] = "DBPF test body";
+        assert(ClWriteAll(nsrc, body, sizeof body));
+        wcscpy_s(g_clDefSrc, nsrc), wcscpy_s(g_clDefFrom, nsrc), assert(ClStat(nsrc, &g_clDefSize, &g_clDefTime));
+        g_clDefSize++, ClSnapTake(), assert(!g_clSnap[0] && !wcscmp(g_clDefFrom, nsrc)), g_clDefSize--;  // the .nhd changed: no copy, original pinned
+        g_clDefN = 1, g_clDefGuid = 7, g_clDefTicks = 9;
+        assert(ClIcDeferMatch(7, 0, 9, 0) == 1 && g_clSnap[0] && !wcscmp(g_clDefFrom, g_clSnap));  // match: page-ins read the copy
+        assert(ClPageFrom(true) == g_clDefFrom && ClPageFrom(false) == g_clSrc);  // a deferred page-in opens the copy, a born one the world file
+        ClU64 cs = 0, ct = 0;
+        assert(ClStat(g_clSnap, &cs, &ct) && cs == sizeof body && g_clDefSize == cs && g_clDefTime == ct);
+        wchar_t snap[MAX_PATH];
+        wcscpy_s(snap, g_clSnap), ClSnapDrop(), assert(!g_clSnap[0] && GetFileAttributesW(snap) == INVALID_FILE_ATTRIBUTES);
+        wcscpy_s(g_clDefFrom, nsrc), assert(ClIcDeferMatch(7, 0, 8, 0) == 0 && !g_clSnap[0]);  // no match: no copy (load-now reads the live reader)
+        g_clDefN = 0, assert(ClIcDeferMatch(7, 0, 9, 0) == 1 && !g_clSnap[0]);              // nothing deferred: no copy
+        DeleteFileW(nsrc), g_clDefSrc[0] = 0, g_clDefFrom[0] = 0, g_clDefGuid = g_clDefTicks = 0, g_clDefSize = g_clDefTime = 0;
+        wcscpy_s(g_clRoot, root0);
+    }
     *(DWORD*)(lot + 0x48) = 8, assert(ClWhy(W, L, S, &id, s2, &dfr) == 6), *(DWORD*)(lot + 0x48) = 0x4F3A21;
     *(DWORD*)lot = CL_LOT_VT + 4, assert(ClWhy(W, L, S, &id, s2, &dfr) == 2), *(DWORD*)lot = CL_LOT_VT;
     *(DWORD*)(lot + 0x408) = 0, assert(ClWhy(W, L, S, &id, s2, &dfr) == 10);  // residential, row not flagged vacant
