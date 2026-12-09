@@ -324,10 +324,10 @@ function gatePins(x: Src): string[] {
   pin(has(x.gate, 'CkNotePicks(sCbPickSeen);', 'bool ok = who.CareerManager.AcquireOccupation(ap);'), 'rhjoin notes the left job picks first');
   pin(has(x.gate, 'string before = RhOcc(old), r;\n            CkNotePicks(sCbPickSeen);', 'bool ok = cm.AcquireOccupation(ap);'), 'rhgate notes the changed job picks first');
   // careers drop diag: logs EA's silent drop and an unparked leave, never reads Career.Locations (its hook pages lots in)
-  pin(has(x.proxy, 'Occupation pre = CbCount() > 0 ? cm.Occupation : null;', 'try { FixOrig(); }', 'if (pre != null && cm.Occupation == null) CkDropLog("load-drop"'), 'load-drop logged around the fixup');
+  pin(has(x.proxy, 'Occupation pre = CbCount() > 0 ? cm.Occupation : null;', 'try { FixOrig(); }', 'if (pre != null && cm.Occupation == null) { CkDropNote(pre.OwnerDescription, "load-drop", "CareerManager.OnLoadFixup"); CkDropLog("load-drop"'), 'load-drop logged around the fixup');
   { const a = x.proxy.indexOf('static void CkDropLog('), b = x.proxy.indexOf('static string CkWhere(');
     pin(a > 0 && b > a && !x.proxy.slice(a, b).includes('.Locations'), 'drop diag reads no Career.Locations'); }
-  pin(x.gate.includes('else if (CbCount() > 0 && CkDropRoom("leave-run")) { RhLjModCaller(out who, out by); CkDropLog("leave-run"'), 'unparked leave logged while clouded');
+  pin(x.gate.includes('if (CkDropRoom("leave-run")) { RhLjModCaller(out who, out by); CkDropLog("leave-run"'), 'unparked leave logged while clouded');
   // 1209 log gaps: own cap per kind (60 each), leave of an unbound job of a school-parked Sim, why a career was not masked at load
   pin(has(x.proxy, 'static bool CkDropTake(string kind)', 'if (n >= 60) return false;', 'static void CkDropLog('), 'one 60-line cap per kind');
   pin(x.proxy.includes('if (!CkDropTake(kind)) return;') && x.proxy.includes('if (!CkDropTake("load-nomask")) return;'), 'load-nomask and the drop kinds keep their own caps');
@@ -342,7 +342,7 @@ function gatePins(x: Src): string[] {
 const gNow = gatePins(srcNow);
 for (const b of gNow) { fails++; console.log('FAIL gate pin: ' + b); }
 const gGameMutants: [keyof Src, string, string, string][] = [
-  ['gate', 'delete the acquire gate', 'List<RhHhLent> l = RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false);', 'List<RhHhLent> l = null;'],
+  ['gate', 'delete the acquire gate', 'List<RhHhLent> l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);', 'List<RhHhLent> l = null;'],
   ['hh', 'Career.LeaveJobNow lends only again', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhHhParkedOcc((Career)(object)this) ? RhHhLend(((Career)(object)this).OwnerDescription, "leave job") : null;'],
   ['hh', 'School.LeaveJobNow skip ignored', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1'],
   ['gate', 'LeaveJobNow overrides not scanned', 'ok &= RhLjHookAll(types, typeof(Career), "LeaveJobNow"', 'ok &= true || RhLjHookAll(types, typeof(Career), "LeaveJobNow"'],
@@ -386,7 +386,7 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['hh', 'delete the assign-job gate', 'RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignJob, false)', 'null'],
   ['hh', 'delete the desc-school gate', 'List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);', 'List<RhHhLent> l = null;'],
   ['gate', 'rebind after the EA body (leave)', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);   // sec. 159.1: the gate inside\n                if (l == kLjSkip) return;\n                try { LeaveOrig(showTNS, reason); } finally { RhLjExit(l); }', 'LeaveOrig(showTNS, reason);\n                RhLjExit(RhLjEnter((Career)(object)this, (int)reason, "leave job", true));'],
-  ['gate', 'rebind after the EA body (acquire)', 'List<RhHhLent> l = RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false);\n                try { return AcqOrig(p); } finally { RhHhUnlend(l); }', 'bool r = AcqOrig(p); RhHhUnlend(RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false)); return r;'],
+  ['gate', 'rebind after the EA body (acquire)', 'List<RhHhLent> l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);\n                try { return AcqOrig(p); } finally { RhHhUnlend(l); }', 'bool r = AcqOrig(p); RhHhUnlend(RhGate(od, CloudedRhGateCore.kEnAcquire, false)); return r;'],
   ['gate', 'creation gate before FixHook', 'CreateOrig();\n                Sim s = (Sim)(object)this;\n                RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));', 'Sim s = (Sim)(object)this;\n                RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));\n                CreateOrig();'],
   ['hh', 'invert the scope test (household rule)', 'if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return "rabbit hole bound job";', 'if (!RhHhOn() && RhScope(d) != CloudedRhLiveCore.kHousehold) return "rabbit hole bound job";'],
   ['hh', 'invert the scope test (re-cloud park)', 'if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return false;', 'if (!RhHhOn() && RhScope(d) != CloudedRhLiveCore.kHousehold) return false;'],
@@ -413,8 +413,8 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'rhjoin notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it leaves', '//'],
   ['gate', 'rhgate notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it changes', '//'],
   ['proxy', 'drop diag reads Career.Locations', ' + " by " + by;   // no Career Locations', ' + " by " + by + c.Locations.Count;   //'],
-  ['proxy', 'load-drop not logged', 'if (pre != null && cm.Occupation == null) CkDropLog', 'if (false) CkDropLog'],
-  ['gate', 'unparked leave not logged', 'else if (CbCount() > 0 && CkDropRoom("leave-run"))', 'else if (false)'],
+  ['proxy', 'load-drop not logged', 'CkDropLog("load-drop", pre,', 'if (false) CkDropLog("load-drop", pre,'],
+  ['gate', 'unparked leave not logged', 'if (CkDropRoom("leave-run")) { RhLjModCaller', 'if (false) { RhLjModCaller'],
   ['gate', 'leave-unbound not logged', 'hk.Job != c && hk.School != c', 'false'],
   ['proxy', 'load-nomask shares the load-drop cap', 'CkDropTake("load-nomask")', 'CkDropTake("load-drop")'],
   ['live', 'parked NPC storms at creation', ' || sRhHhParked.ContainsKey(kv.Key)) { string hw', ') { string hw'],

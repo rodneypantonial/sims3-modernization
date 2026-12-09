@@ -230,6 +230,7 @@ namespace Ts3Fixes
         // (bp-clouded-proxy c1207r1f: equal 0 missing 67 regen 88). Lot ids come from the .world and stay. Others keep the id key.
         static Dictionary<string, string> sCbCareerBase, sCbCareerBaseRes;
         static Dictionary<string, bool> sCbCareerBasePick;   // no HashSet: System.Core is not referenced
+        static Dictionary<string, string[]> sCbCareerBaseParts;   // job and school text apart (the random-pick rule reads them; "-/-" text cannot be split: owners hold '/')
         // every boss / coworker the household's jobs had at any census or before a harness job change (process lifetime): EA's
         // Career.SetBoss promotes the pick to kMinimumBossLevel 5 (Career.cs SetBoss) and ChooseBossFromSet / AddCoworker hand an
         // unemployed NPC the job, so a pick of a job the household left before the census still differs between the two games
@@ -247,6 +248,21 @@ namespace Ts3Fixes
                 if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) into[CkKey(c)] = true;
             }
         }
+        // the random-pick rule (RecloudCore.RandomCareerPick, 1209): an NPC's school level or performance career from none. Household,
+        // selected and unknown scope (RhScope) never: a row with no live description, no baseline parts or no scope read is no pick.
+        static bool CkRandomPick(string key, string nowText, Dictionary<string, SimDescription> nowDesc, Dictionary<string, string[]> parts)
+        {
+            try
+            {
+                SimDescription d; string[] was, now;
+                if (sCbCareerBaseParts == null || !nowDesc.TryGetValue(key, out d) || d == null || !sCbCareerBaseParts.TryGetValue(key, out was) || !parts.TryGetValue(key, out now)) return false;
+                bool hh = RhScope(d) == CloudedRhLiveCore.kHousehold || (d.Household != null && d.Household == Household.ActiveHousehold);
+                if (!RecloudCore.RandomCareerPick(hh, was[0], was[1], now[0], now[1])) return false;
+                DiagLine("cloudedborn: careers random-pick key=" + key + " " + d.FullName + " job " + was[0] + " -> " + now[0] + " school " + was[1] + " -> " + now[1] + CkSrc(key));
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
         static string CkKey(SimDescription d)
         {
             Household h = d.Household;
@@ -257,6 +273,7 @@ namespace Ts3Fixes
             Dictionary<string, string> now = new Dictionary<string, string>(), res = new Dictionary<string, string>();
             Dictionary<string, bool> pick = new Dictionary<string, bool>();
             Dictionary<string, SimDescription> nowDesc = new Dictionary<string, SimDescription>();
+            Dictionary<string, string[]> parts = new Dictionary<string, string[]>();
             foreach (Household h in Household.sHouseholdList)
                 if (h != null) foreach (SimDescription d in h.AllSimDescriptions)
                         if (d != null && d.CareerManager != null)
@@ -264,6 +281,7 @@ namespace Ts3Fixes
                             string k = CkKey(d);
                             now[k] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
                             nowDesc[k] = d;
+                            parts[k] = new string[] { RhOcc(d.CareerManager.Occupation), RhOcc(d.CareerManager.School) };
                             if (h.LotHome != null) res[k] = d.FullName;
                         }
             CkNotePicks(pick);
@@ -271,13 +289,13 @@ namespace Ts3Fixes
             string held = " held " + sRhHeld.Count;
             if (store)
             {
-                sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick;
+                sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick; sCbCareerBaseParts = parts;
                 string st = "cloudedborn: careers stored " + now.Count + held + " residents " + res.Count + " picks " + pick.Count;
                 DiagLine(st);   // rerun-tail-1209: queues logRequire this line in ts3native.log; it was only the step answer
                 return st;
             }
             if (sCbCareerBase == null) return "cloudedborn: careers REFUSED no baseline";
-            int eq = 0, diff = 0, missing = 0, jobs = 0, regen = 0, picks = 0;
+            int eq = 0, diff = 0, missing = 0, jobs = 0, regen = 0, picks = 0, rpicks = 0;
             string first = null;
             foreach (KeyValuePair<string, string> kv in sCbCareerBase)
             {
@@ -287,16 +305,17 @@ namespace Ts3Fixes
                     if (!sCbCareerBaseRes.TryGetValue(kv.Key, out nm)) { regen++; continue; }
                     missing++;
                     if (first == null) first = " first " + kv.Key + " missing";
-                    if (missing + diff <= 60) DiagLine("cloudedborn: careers row gone key=" + kv.Key + " was " + kv.Value + CkWhere(nm));
+                    if (missing + diff <= 60) DiagLine("cloudedborn: careers row gone key=" + kv.Key + " was " + kv.Value + CkWhere(nm) + CkSrc(kv.Key));
                     continue;
                 }
                 if (kv.Value != "-/-") jobs++;
                 if (v == kv.Value) eq++;
                 else if (sCbCareerBasePick.ContainsKey(kv.Key) || pick.ContainsKey(kv.Key) || sCbPickSeen.ContainsKey(kv.Key)) picks++;
+                else if (CkRandomPick(kv.Key, v, nowDesc, parts)) { picks++; rpicks++; }
                 else
                 {
                     diff++;
-                    if (missing + diff <= 60) DiagLine("cloudedborn: careers row changed key=" + kv.Key + " " + kv.Value + " -> " + v);
+                    if (missing + diff <= 60) DiagLine("cloudedborn: careers row changed key=" + kv.Key + " " + kv.Value + " -> " + v + CkSrc(kv.Key));
                     if (first == null)
                     {   // name + household flag: tells a household loss from an NPC one in the log line itself
                         SimDescription fd; nowDesc.TryGetValue(kv.Key, out fd);
@@ -306,6 +325,7 @@ namespace Ts3Fixes
                 }
             }
             string l = "cloudedborn: careers equal " + eq + " differs " + diff + " missing " + missing + " jobs " + jobs + held + " regen " + regen + " picks " + picks + (first ?? "");
+            if (rpicks > 0) DiagLine("cloudedborn: careers random-picks accepted " + rpicks + " of " + picks + " picks");
             DiagLine(l);
             return l;
         }
@@ -313,6 +333,22 @@ namespace Ts3Fixes
         // was not parked while lots are clouded, its building and whether that building's lot is out. DiagLine: ts3native.log.
         // one cap per kind (60 each): a flood of one kind (leave-run) no longer hides another (load-drop)
         static readonly Dictionary<string, int> sCkDropLogged = new Dictionary<string, int>();
+        // triage 1209 (bp-clouded-rhhh differs 41, sv l1 prosports; the drop source of an NPC job was unknown): the LAST source that touched a
+        // Sim's job while lots are clouded, never capped (the 60-line caps above hide a flood), stack-free: kind, caller (the first frame
+        // outside the leave chain), phase. The careers compare prints it on every changed / missing / random-pick row (CkSrc).
+        static readonly Dictionary<string, string> sCkDropBy = new Dictionary<string, string>();
+        static int sCkAcqWalks;
+        static string CkPhase() { return (sRhLocAwaySim ? "npc-job-search " : "") + (GameStates.IsLiveState ? "live" : "load") + " born=" + CbCount(); }
+        static void CkDropNote(SimDescription d, string kind, string by)
+        {
+            if (d == null || CbCount() <= 0) return;
+            try { sCkDropBy[CkKey(d)] = kind + " by=" + by + " phase=" + CkPhase(); } catch (Exception) { }
+        }
+        static string CkSrc(string key)
+        {
+            string s;
+            return " src=" + (sCkDropBy.TryGetValue(key, out s) ? s : "none-hooked");
+        }
         static bool CkDropRoom(string kind) { int n; sCkDropLogged.TryGetValue(kind, out n); return n < 60; }
         static bool CkDropTake(string kind) { int n; sCkDropLogged.TryGetValue(kind, out n); if (n >= 60) return false; sCkDropLogged[kind] = n + 1; return true; }
         static void CkDropLog(string kind, Occupation o, string by)
@@ -412,7 +448,7 @@ namespace Ts3Fixes
                 Occupation pre = CbCount() > 0 ? cm.Occupation : null;   // diag: a job EA's fixup drops silently (mJob = null)
                 try { FixOrig(); }
                 finally { if (masked != null) RhHhUnmask(cm, masked); }
-                if (pre != null && cm.Occupation == null) CkDropLog("load-drop", pre, "CareerManager.OnLoadFixup");
+                if (pre != null && cm.Occupation == null) { CkDropNote(pre.OwnerDescription, "load-drop", "CareerManager.OnLoadFixup"); CkDropLog("load-drop", pre, "CareerManager.OnLoadFixup"); }
                 if (d == null) return;
                 // held: the manager stays without the job until the rebind (no reader sees a half-fixed career)
                 RhHeld h;

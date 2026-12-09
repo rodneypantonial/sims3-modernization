@@ -294,6 +294,8 @@
  { "file":"CloudedRabbitHoleLive.cs","text":"if (RhParkOn() || RhScope(d) != CloudedRhLiveCore.kUnseen) { RhHhDetach(d, loc); n++; continue; } // docs/370 sec. 74 / 159: park, never quit","cls":"exempt","test":"rhhousehold pin: re-cloud parks workers (household refused first by RhRecloudRefusal)" },
  { "file":"CloudedRhGate.cs","text":"bool need = CloudedRhGateCore.Need(entry, RhScope(d), targetIsPlayer, entry == CloudedRhGateCore.kEnCreation && RhGateWindowDue(h));","cls":"exempt","test":"rhhousehold rhgate (sec. 159) core Need: household creation always pages in and binds" },
  { "file":"CloudedRhGate.cs","text":"Household act = Household.ActiveHousehold;","cls":"read","test":"pin (read for the next decision)" },
+ { "file":"CloudedRhGate.cs","text":"if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)","cls":"exempt","test":"pin + recloud wiring 1209 (log note only, household / selected / unknown scope skip it; no behaviour change)" },
+ { "file":"CloudedProxy.cs","text":"bool hh = RhScope(d) == CloudedRhLiveCore.kHousehold || (d.Household != null && d.Household == Household.ActiveHousehold);","cls":"exempt","test":"recloud RandomCareerPick(household) cases + wiring 1209: household, selected, unknown scope never a random pick" },
  { "file":"CloudedRhGate.cs","text":"Household act = Household.ActiveHousehold;","cls":"read","test":"pin (read for the next decision)" },
  { "file":"CloudedRhGate.cs","text":"Household act = Household.ActiveHousehold;","cls":"read","test":"pin (read for the next decision)" },
  { "file":"CloudedRhGate.cs","text":"Household act = Household.ActiveHousehold;","cls":"read","test":"pin (read for the next decision)" },

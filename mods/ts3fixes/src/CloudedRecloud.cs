@@ -34,6 +34,9 @@ namespace Ts3Fixes
     {
         public static int sRead, sUnresolved, sByRef;
         public static string sFirstUnresolved;
+        // l3 1209: kind counts of every unresolved token and the first 8 in full (the page-in line adds their census class)
+        public static readonly int[] sUnresKind = new int[10];
+        public static readonly List<object[]> sUnresFirst = new List<object[]>();
 
         public void Write(object obj, object objectGroup, FastStreamWriter writer, IPersistWriter persistWriter)
         {
@@ -54,6 +57,11 @@ namespace Ts3Fixes
             try { o = Fixes.RcResolve(kind, id, type, field, key); } catch (Exception) { }
             sRead++;
             if (o == null && sUnresolved++ == 0) sFirstUnresolved = kind + ":" + id.ToString("X16") + ":" + type + "." + field + ":" + key;
+            if (o == null)
+            {
+                sUnresKind[kind >= 0 && kind < sUnresKind.Length ? kind : 0]++;
+                if (sUnresFirst.Count < 8) sUnresFirst.Add(new object[] { kind, id, type, field, key });
+            }
             return o;
         }
 
@@ -116,7 +124,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -1320,9 +1328,13 @@ namespace Ts3Fixes
         static void RcSliceFlushAny(string why) { if (sRcSlice != null) RcSliceFlush(sRcSlice.Id, why); }
 
         // the end of the out, after the last slice: drop-born effects, the left / outside / kept checks, the row's bookkeeping
-        static string RcSliceEnd(RcSlice s)
+        static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }
+
+        // defer: the static-holder scan resumes in RcStep slices after the end (RcSliceStep only; the one-call and flush ends scan at once)
+        static string RcSliceEnd(RcSlice s, bool defer)
         {
             int[] c = PatchCounters();
+            long m0 = CbNowUs();
             ulong id = s.Id;
             uint lo = Lo(id), hi = Hi(id);
             List<ulong> vector = s.Vector;
@@ -1330,9 +1342,12 @@ namespace Ts3Fixes
             bool same = s.Same;
             long e0 = CbNowUs();
             if (s.Seq >= 0 && !RcRingRead(s)) { s.Seq = -1; s.RingLost++; }   // docs/384 §4.1 r2k: the last slice's records
+            long m1 = CbNowUs();
             RcDropBorn(id, vector);   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
             int left = CloudedIc.LotCount(lo, hi);
-            CiStaticAfterDrop(s.Lot, vector);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
+            long m2 = CbNowUs();
+            CiStaticAfterDrop(s.Lot, vector, defer);   // docs/370 §65.11: statics still holding a dropped object (logged, pinned)
+            long m3 = CbNowUs();
             List<string> outNames = new List<string>();   // which outside objects the drop took (class), for the FAIL line
             int unexplained = 0;   // docs/384 §4.1 r2k: dead, not in the baseline, no record at all (counted against the drop)
             if (sRcTokObject != null)
@@ -1345,6 +1360,7 @@ namespace Ts3Fixes
                     outNames.Add(g.GetType().Name);
                     if (RecloudCore.RingUnexplained(ours, baseline, s.Seq < 0, s.Game != null && s.Game.ContainsKey(kv.Key))) unexplained++;
                 }
+            long m4 = CbNowUs();
             int outByDrop = outNames.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
@@ -1354,6 +1370,7 @@ namespace Ts3Fixes
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
             long endUs = CbNowUs() - e0;   // the end checks are one more step of their own
+            DiagLine(RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, defer && sCiScan != null, (m4 - m3) / 1000.0, (CbNowUs() - m4) / 1000.0));   // triage 1209: what a long end tick was spent on
             s.Ticks++; s.BusyUs += endUs; if (endUs > s.MaxTickUs) s.MaxTickUs = endUs;
             if (s.RingOn) DiagLine("recloud: destroy-ring lot=0x" + id.ToString("X16") + " overflow=" + s.RingLost + " records=" + s.RingN + " max-step=" + s.RingMaxStep + " max-absorb-us=" + s.MaxAbsorbUs + " ours=" + s.Ours.Count + " game=" + s.Game.Count + " unexplained=" + unexplained);
             DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.MaxSliceUs / 1000.0, s.MaxAbsorbUs / 1000.0, s.Cancel));
@@ -1435,11 +1452,40 @@ namespace Ts3Fixes
         static void RcBeforePageIn(ulong id)
         {
             RcMarshaler.sRead = RcMarshaler.sUnresolved = RcMarshaler.sByRef = 0; RcMarshaler.sFirstUnresolved = null;
+            Array.Clear(RcMarshaler.sUnresKind, 0, RcMarshaler.sUnresKind.Length); RcMarshaler.sUnresFirst.Clear();
             if (!RcNative()) return;
             try { if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id)))) PatchCounters()[kRcRead]++; } catch (Exception) { }
         }
 
         static bool RcIsOut(ulong id) { return sRcLots.ContainsKey(id); }
+
+        // l3 1209 (`unresolved=598` object tokens on one lot, cause unknown): the kinds and the first 8 with the class a census still names
+        // for the id (a lot that is out holds it as id:class; born baselines too). Log only; the page-in verdict is unchanged.
+        static void RcUnresolvedLog(ulong lot)
+        {
+            try
+            {
+                DiagLine("recloud: unresolved-kinds lot=0x" + lot.ToString("X16") + " " + RecloudCore.UnresolvedKinds(RcMarshaler.sUnresKind));
+                int i = 0;
+                foreach (object[] u in RcMarshaler.sUnresFirst)
+                {
+                    ulong id = (ulong)u[1];
+                    DiagLine(RecloudCore.UnresolvedLine(lot, ++i, (int)u[0], id, (string)u[2], (string)u[3], (string)u[4], RcCensusOf(id)));
+                }
+            }
+            catch (Exception x) { DiagLine("recloud: unresolved log threw " + x.GetType().Name); }
+        }
+
+        // the id:class census line of any lot that is out or has a born baseline, with the lot; null = none names it
+        static string RcCensusOf(ulong id)
+        {
+            string pre = id.ToString("X16") + ":";
+            foreach (KeyValuePair<ulong, RcLot> kv in sRcLots)
+                if (kv.Value.Census != null) foreach (string ln in kv.Value.Census) if (ln.StartsWith(pre, StringComparison.Ordinal)) return "out-lot=0x" + kv.Key.ToString("X16") + " " + ln;
+            foreach (KeyValuePair<ulong, List<string>> kv in sRcBorn)
+                foreach (string ln in kv.Value) if (ln.StartsWith(pre, StringComparison.Ordinal)) return "born-lot=0x" + kv.Key.ToString("X16") + " " + ln;
+            return null;
+        }
 
         // CbFinish for a re-clouded lot (after script init): reattach the kept objects, then the census at re-cloud against now
         static void RcFinish(CbCheck k, Lot lot)
@@ -1487,7 +1533,7 @@ namespace Ts3Fixes
             string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + nowRaw.Count + "/" + r.Census.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
                 + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs") + RsStateIn(r.State, k.Id);
-            if (RcMarshaler.sUnresolved != 0) l += " unresolved=" + RcMarshaler.sUnresolved + " first " + RcMarshaler.sFirstUnresolved;
+            if (RcMarshaler.sUnresolved != 0) { l += " unresolved=" + RcMarshaler.sUnresolved + " first " + RcMarshaler.sFirstUnresolved; RcUnresolvedLog(k.Id); }
             if (!poseEq) l += RcPoseDiff(r.Pose, poseNow);
             if (nulled != 0 || changed != 0) l += " nulled=" + nulled + " changed=" + changed + " repaired=" + repaired + " [" + nulledBy + "]";
             if (dangling != 0) l += " Dangling=" + dangling;
@@ -2000,7 +2046,7 @@ namespace Ts3Fixes
                 if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }
                 sRcSlice = null;
                 RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's
-                r = RcSliceEnd(s);
+                r = RcSliceEnd(s, true);
             }
             catch (Exception x) { sRcSlice = null; sRcDamaged = true; r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
