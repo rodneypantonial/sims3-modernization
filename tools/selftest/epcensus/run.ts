@@ -129,6 +129,8 @@ MUTS.forEach(([name, a, b], i) => {
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
 type Shape = [string, string, RegExp];
 const SHAPES: Shape[] = [
+  ['CloudedRecloud.cs', '190: re-cloud census lines leave out no-content objects, vector kept', /if \(ids != null\) ids\.Add\(o\);\r?\n\s*if \(RcNoContent\(o\)\) continue;[^\n]*\r?\n\s*lines\.Add\(RcLine\(o\)\);/],
+  ['CloudedRecloud.cs', '190: RcNoContent is the born rule', /return CbLateObj\(p == null \? null : p\.Target as GameObject\);/],
   ['CloudedBorn.cs', 'A/D: CbRandomObj takes the transient rule', /SwStock\(g\) \|\| CbTransientObj\(g\) \|\| CbLateObj\(g\); \}/],
   ['CloudedBorn.cs', 'A: native-only spirit out of the key list after NativeOnlyOut', /NativeOnlyOut\(kt\)\) \{ s\.Fx\+\+; continue; \}\r?\n\s*if \(CbTransientNative\(o\.Value\)\) continue;/],
   ['CloudedBorn.cs', 'A/D: origin records cleared at world quit', /MpReset\(\);[^\n]*\r?\n\s*sCbTransient\.Clear\(\);/],
@@ -140,7 +142,7 @@ const SHAPES: Shape[] = [
   ['CloudedSpecial.cs', '180: replay reads the replay\'s own row flags', /static void CbTreasureReplay\(Lot lot, uint rowFlags\)/],
   ['CloudedSpecial.cs', '180: special replay hands them on', /CbTreasureReplay\(lot, flags\); \}\);/],
   ['CloudedReplay.cs', '180: world-start replay passes its flags to the special replay', /CbSpecialReplay\(lot, flags, ref fail\);/],
-  ['CloudedRecloud.cs', '180: pose skips native-only entries (no proxy target)', /if \(g == null\) continue;[^\n]*\r?\n\s*Vector3 v = g\.Position, f = g\.ForwardVector;/],
+  ['CloudedRecloud.cs', '180 + 190: pose skips native-only entries, then no-content objects', /if \(g == null\) continue;[^\n]*\r?\n\s*if \(CbLateObj\(g\)\) continue;[^\n]*\r?\n\s*Vector3 v = g\.Position, f = g\.ForwardVector;/],
   ['CloudedSpawnGate.cs', '182: the EA-cleared spawners hand their set to the unspawn list', /foreach \(object k in set\.Keys\) \{ GameObject mg = k as GameObject; if \(mg != null\) gone\.Add\(mg\); \}\r?\n\s*CbInvoke0\(s, clear\);/],
   ['CloudedSpawnGate.cs', '182: destroyed drop-list spawns join the unspawn list', /g\.Destroy\(\); n\+\+; gone\.Add\(g\);/],
   ['CloudedSpawnGate.cs', '182: destroyed one-shots join the unspawn list', /SgDestroy\(g\); m\+\+; gone\.Add\(g\);/],
