@@ -1564,6 +1564,17 @@ namespace Ts3Fixes
             return Math.Min(atPageIn, n);
         }
 
+        // bp-treedrop 1209 (Civic Plaza 0xF5900032D8AD2250 14/15, round trip 15/14, diff none): the hidden ids at a page-in are the
+        // lot vector entries script does not see (§22) less the ones the check already takes out by another rule: an effect
+        // (NativeOnlyOut, §104 R1: a WeatherStone's VisualEffect) or a Sim (NativeLessSims). Counted in both, it left the count twice.
+        public static Dictionary<ulong, bool> HiddenIds(ulong[] v, int n, Dictionary<ulong, bool> seen, Dictionary<ulong, bool> ruled)
+        {
+            Dictionary<ulong, bool> r = new Dictionary<ulong, bool>();
+            for (int i = 0; i < n && v != null && i < v.Length; i++)
+                if (!seen.ContainsKey(v[i]) && !ruled.ContainsKey(v[i])) r[v[i]] = true;
+            return r;
+        }
+
         // docs/370 §86: EA's world-start initializer LotManager.CleanupObjectsNotOnLot, one object of a paged-in lot (the initializer
         // ran before the lot was in). Branch order as EA's: an inventory item is put out of the world (kOowStow; a held umbrella
         // stays); a parented object keeps (chair / plant fixup, kOowParented); out of the world: an IDeletedIfOutOfWorldOnLoad

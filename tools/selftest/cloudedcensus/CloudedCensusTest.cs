@@ -1307,6 +1307,17 @@ static class CloudedCensusTest
             Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0xAAUL }, 2) == 1, "hidden left: present hidden object subtracted");
             Check(CloudedCore.HiddenLeft(1, null, new ulong[] { 0x1UL }, 1) == 1 && CloudedCore.HiddenLeft(0, hid, new ulong[] { 0xAAUL }, 1) == 0, "hidden left: no ids = count bound as before; none hidden = 0");
             Check(CloudedCore.CountNow(351, 0, 1, 0, CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL }, 1), 337) == 350, "hidden left: ip Los Libros check reads vanilla 350");
+            // bp-treedrop 1209 Civic Plaza: WeatherStone 0x10 kept + its effect 0x11 before the page-in; the effect leaves as Fx, never as hidden too
+            Dictionary<ulong, bool> wsSeen = new Dictionary<ulong, bool> { { 0x10UL, true } }, wsFx = new Dictionary<ulong, bool> { { 0x11UL, true } };
+            ulong[] wsVec = { 0x10UL, 0x11UL };
+            Dictionary<ulong, bool> wsHid = CloudedCore.HiddenIds(wsVec, 2, wsSeen, wsFx);
+            Check(wsHid.Count == 0, "hidden ids: effect ruled out, spawn seen: none hidden");
+            ulong[] wsNow = new ulong[17]; for (int i = 0; i < 17; i++) wsNow[i] = 0x100UL + (ulong)i; wsNow[0] = 0x10UL; wsNow[1] = 0x11UL;
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(Math.Min(1, wsHid.Count), wsHid, wsNow, 17), 15) == 15, "hidden ids: Civic Plaza reads the mark's 15 (was 14: effect out twice)");
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(1, CloudedCore.HiddenIds(wsVec, 2, wsSeen, new Dictionary<ulong, bool>()), wsNow, 17), 15) == 14, "hidden ids: without the rule the effect leaves twice (the 1208o bug)");
+            Dictionary<ulong, bool> wsReal = CloudedCore.HiddenIds(new ulong[] { 0x10UL, 0x11UL, 0x12UL, 0x13UL }, 3, wsSeen, wsFx);
+            Check(wsReal.Count == 1 && wsReal.ContainsKey(0x12UL), "hidden ids: a real hidden entry stays, bound by n (0x13 past n)");
+            Check(CloudedCore.HiddenIds(null, 3, wsSeen, wsFx).Count == 0 && CloudedCore.HiddenIds(wsVec, 5, wsSeen, wsFx).Count == 0, "hidden ids: null vector / n past the array read nothing extra");
             Check(CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: books in the global manager on both sides, native 278/278 equal (c1205c7)");
             Check(!CloudedCore.RoundTripSame(326, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: inv-home missed 48 books (still in the vector, global test false) differs");
         }

@@ -5412,6 +5412,31 @@ read in the decompiled assemblies (local only). Sections 94, 98, 99.1 and 102 ar
    giver only on a community lot (§48, EA's `FillRoleGiverObjects`); `CldPinOf` pinned any `IRoleGiver`. It now applies the same
    community-lot test (an OL home's synthesizer is not a pin either way).
 
+### 104.10 Effect counted out twice: hidden at the page-in and Fx at the check (bp-treedrop 1209, `bugfix/clouded-bp-treedrop-1209`)
+
+`clouded-bp-treedrop-ab-rerun3-1208` bp-treedrop-b (build 1208o): Civic Plaza `0xF5900032D8AD2250` page-in `differs objects=14/15`,
+`diff none`, census `6a3c76f8` both ends, identity diff equal (`fp at=pagein objects=15 mark-objects=15`); the save round trip then read
+`save objects 15/14 ... native 17/17 fx 1/1 diff none`, objdiff by id `none`. The only uncovered failure of the run on 1208p.
+
+1. **Count arithmetic** [verified, log]: before the page-in the born lot held 2 native entries (`born before-objects before=2`): the
+   kept WeatherStone spawn (`kept ... spawns=1 hidden=1 classes WeatherStone`) and one more entry script does not see, which
+   `CbClearEnsure` stored as hidden (`hidden = n - ensure - ponds - spawns` = 1). At the check, `CbStateMk` takes every effect
+   (`NativeOnlyOut`, §104 R1) out as Fx and then the hidden ids still in the vector (`HiddenLeft`, lever1c 1209): 17 - Fx 1 - kept 1
+   - hidden 1 = 14 against the mark's 15. The save snapshot (`save-snap`, before the re-cloud of this lot) kept 14; the reload, where
+   the hidden table is cleared, reads 17 - 1 - 1 = 15. Both FAIL lines are this one subtract.
+2. **The hidden entry was the WeatherStone's VisualEffect** [inferred, docs/51 §752]: the hidden ids are not logged; `fx 1/1` at
+   both ends and the re-cloud's native-only list of the lot (two `2da18f83` effects) fit; its two `319e4f1d` no-script entries are world-file layer objects (in both the mark and the reload).
+3. **Not the sliced page-out / no freeze needed** [verified, log order]: both compares are the born path (page-in check after
+   `save-complete`, round trip via the save). The re-cloud of this lot (sliced, 2 ticks) ran after `save-snap` and the page-in
+   check, and the reload reads the saved lot, so no object was made or moved between slices; ids are equal at both ends.
+4. **Fix**: `CbClearEnsure` builds the hidden ids by identity and leaves out the entries the check already takes out by another
+   rule: effects (`NativeOnlyOut`, Fx) and Sims in the vector (`NativeLessSims`); `hidden` is bounded by what is left
+   (`CloudedCore.HiddenIds`). `sCbHidden` feeds the re-cloud check too (CloudedRecloud), so both read the same number. Count only:
+   no object, Sim or save changes; behind `kCloudedBorn` as before. Selftest `cloudedcensus` "hidden ids" cases (Civic Plaza reads 15,
+   the old rule 14).
+5. The second differing lot of that run, Buena Vista Resort `0x6C11003475C24E60` TreeFirSmall 68/69 (EA's save-time tree merge while
+   the check waited), is §120 at a page-in, fixed in 306d72858 (in 1208p). Rerun: `clouded-bp-treedrop-rerun-1209`.
+
 ## 105. Transient lot objects: which ones clouding may clear before the mark and block while clouded (2026-12-07, static RE, no game run)
 Question (Rodney): beyond insects and gems (memory clouded-spawns-gate, §104, `kCloudedSpawnGate` on `bugfix/ol-fxjig-1207`), which object
 kinds are "inconsequential" and come back on their own, so a cloud path can clear them before the mark and block them while the lot is

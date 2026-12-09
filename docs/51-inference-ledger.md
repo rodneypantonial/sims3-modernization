@@ -9099,3 +9099,10 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 | V-743-4 | 370 §169 | The 1208 rhquery-off arm ran with `kCloudedRabbitHoleDeferredQuery` on | its log's settings line | grep | on | off | **verified** |
 | I-743-5 | 370 §169 | A combo child rabbit hole exists while its parent is born, and its `CareerLocation` is not in `Career.Locations`, so EA's load fixup drops the job (P1) | census rows `@FFFF../-20000`, bornscript held combos, Career.cs:2679-2705 | load-drop line `owner=.. in` on the next run | in, lot FFFF | none / gone | **inferred** |
 | I-743-6 | 370 §169 | Born-lot BP jobs carry owner id `Invalid` in the new-game data (BP households imported per game) | new SimDescriptionIds per BP game (§77), no park line | load-drop / leave-run `owner=none` | none | gone (mask missed) | **inferred** |
+
+## 752. Born page-in: effect counted out as hidden and as Fx (2026-12-09, docs/370 §104.10, built, not run)
+
+| ID | Doc | Claim | Evidence | Test | Confirms | Refutes | Status |
+|---|---|---|---|---|---|---|---|
+| V-752-1 | 370 §104.10 | Civic Plaza 14/15 and its round trip 15/14 are one extra subtract: 17 - Fx 1 - kept 1 - hidden 1 at the check, 17 - 1 - 1 at the reload | rerun3-1208 bp-treedrop-b ts3native.log: `before=2`, `kept spawns=1 hidden=1`, `native 17/17 fx 1/1`, ids equal | log arithmetic | numbers add up | another term differs | **verified** |
+| I-752-2 | 370 §104.10 | The hidden entry stored at the page-in was the WeatherStone's VisualEffect (type `2DA18F83`) | 2 native entries before the page-in, one the WeatherStone; effects of the lot listed at its re-cloud | rerun `clouded-bp-treedrop-rerun-1209`: Civic Plaza `kept ... hidden=0` and page-in equal | hidden=0, equal | hidden=1 or still 14/15 | **inferred** |

@@ -1035,12 +1035,21 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> hidIds = null;   // lever1c 1209: the hidden ones by id (CloudedCore.HiddenLeft), read before the layer loads
             if (hidden > 0)
             {
-                hidIds = new Dictionary<ulong, bool>();
-                Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+                Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>(), ruled = new Dictionary<ulong, bool>();
                 foreach (GameObject g in p) seen[g.ObjectId.Value] = true;
                 foreach (GameObject g in sp) seen[g.ObjectId.Value] = true;
                 int hn; ulong[] hv = CbLotIds(id, out hn);
-                for (int i = 0; i < hn; i++) if (!seen.ContainsKey(hv[i])) hidIds[hv[i]] = true;
+                for (int i = 0; i < hn; i++)
+                {
+                    if (seen.ContainsKey(hv[i])) continue;
+                    ObjectGuid o = new ObjectGuid(hv[i]);
+                    uint kt = 0;
+                    try { kt = World.ObjectGetProductKey(o).TypeId; } catch (Exception) { }
+                    // the check's own rules for these (CbStateMk): effects leave as Fx, vector Sims through NativeLessSims
+                    if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;
+                }
+                hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);
+                hidden = Math.Min(hidden, hidIds.Count);
             }
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             if (rc == 0 || rc == -21) { CbKeptNote(id, spKept, hidden); if (hidIds != null) sCbHiddenIds[id] = hidIds; else sCbHiddenIds.Remove(id); }

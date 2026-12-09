@@ -618,6 +618,9 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein")'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
     [born, 'CbStateMk(lot, k.Id, null, null).Count'], [ident, 'CbStateMk(lot, lot.LotId, sp ?? (sp = CbSpawned()), null)'],
     [born, 'sCbMarkNoScript[lot.LotId] = st.NoScript;'], [hb, 'sCbMarkNoScript[id] = r.St.NoScript;'], [born, 'if (sCbMarkNoScript.TryGetValue(id, out mns)) CloudedCore.AddNoScript(ma, mns);'],
+    // §104.10 (bp-treedrop 1209): the hidden ids at a born page-in leave out effects and vector Sims (taken out as Fx / NativeLessSims)
+    [born, 'hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);'], [born, 'hidden = Math.Min(hidden, hidIds.Count);'],
+    [born, 'if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;'],
     [born, 'CloudedCore.AddNoScript(l, s.NoScript);'], [cwt, 'foreach (ObjectSpawner s in Queries.GetObjects<ObjectSpawner>())'], [cwt, 'spawned.ContainsKey(g.ObjectId.Value)) continue;'],
   ];
   for (const [s, n] of need) if (!s.includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
