@@ -77,13 +77,13 @@ function rules(s: Src, tuning: string): string[] {
   if (!s.inst.includes('[Tunable] public static bool kSpeakerReloadFix = false;')) e.push('kSpeakerReloadFix must exist, default off');
   if (!tuning.includes('<kSpeakerReloadFix value="False" />')) e.push('kSpeakerReloadFix missing from TUNING_XML');
   if (!s.inst.includes('try { Fixes.SpeakerReloadWorldLoad(); } catch (Exception) { }')) e.push('SpeakerReloadWorldLoad must run at World.OnWorldLoadFinished');
-  const srl = between(s.sr, 'internal static void SpeakerReloadWorldLoad()', 'static void SrlLaterStep()');
-  if (srl.indexOf('if (!Instantiator.kSpeakerReloadFix) return;') < 0 || srl.indexOf('if (!Instantiator.kSpeakerReloadFix) return;') > srl.indexOf('SrlRun(')) e.push('speaker reload: switch gate before any push');
+  const srl = between(s.sr, 'internal static void SpeakerReloadWorldLoad()', 'int[] c = PatchCounters();');
+  const gate = srl.indexOf('if (!Instantiator.kSpeakerReloadFix) return;'), pu = srl.indexOf('MrpPushLot(lot, lot.LotId, ref pushed, ref listFx, ref noMaster);');
+  if (gate < 0 || pu < 0 || gate > pu) e.push('speaker reload: switch gate before any push');
   if (s.sr.includes('cloudedborn') || s.sr.includes('MrpOn()')) e.push('speaker reload must not need clouding');
-  const run = between(s.sr, 'static void SrlRun(List<Lot> lots, bool late)', 'int[] c = PatchCounters();');
-  const sc = run.indexOf('int scope = MrpScope(lot);'), hh = run.indexOf('if (scope == CloudedMasterPushCore.kScopeHousehold) { household++; continue; }'), lt = run.indexOf('if (scope == CloudedMasterPushCore.kScopeLater) {'), pu = run.indexOf('MrpPushLot(lot, lot.LotId, ref pushed, ref listFx, ref noMaster);');
-  if (!(sc >= 0 && hh > sc && lt > sc && pu > hh && pu > lt)) e.push('speaker reload: household / selected skipped and unknown scope deferred before the push');
-  if (!between(s.sr, 'static void SrlLaterStep()', 'static void SrlRun(').includes('if (Household.ActiveHousehold == null) return;')) e.push('speaker reload: deferred lots wait for an active household');
+  // exact EA bug fix (docs/370 §170.2): household lots included, so no scope refusal and no deferral may come back
+  if (s.sr.includes('MrpScope(') || s.sr.includes('kScopeHousehold') || s.sr.includes('kScopeLater')) e.push('speaker reload: no household / unknown-scope skip (exact EA bug fix)');
+  if (!srl.includes('if (lot.Household != null) household++;')) e.push('speaker reload: household lots counted (6103)');
   if (!s.mp.includes('MrpPushLot(lot, id, ref pushed, ref listFx, ref noMaster);')) e.push('page-in re-push and reload share MrpPushLot');
   return e;
 }
@@ -106,9 +106,8 @@ const wiringMutants: [string, Src, string][] = [
   ['srl-not-hooked', { ...real, inst: real.inst.replace('try { Fixes.SpeakerReloadWorldLoad(); } catch (Exception) { }', '') }, tuning],
   ['srl-gate-removed', { ...real, sr: real.sr.replace('if (!Instantiator.kSpeakerReloadFix) return;', '') }, tuning],
   ['srl-needs-clouding', { ...real, sr: real.sr.replace('if (!Instantiator.kSpeakerReloadFix) return;', 'if (!Instantiator.kSpeakerReloadFix || !ShortcutOn("cloudedborn")) return;') }, tuning],
-  ['srl-household-pushed', { ...real, sr: real.sr.replace('if (scope == CloudedMasterPushCore.kScopeHousehold) { household++; continue; }', '') }, tuning],
-  ['srl-unknown-pushed', { ...real, sr: real.sr.replace('if (scope == CloudedMasterPushCore.kScopeLater) {', 'if (false) {') }, tuning],
-  ['srl-later-no-wait', { ...real, sr: real.sr.replace('if (Household.ActiveHousehold == null) return;', '') }, tuning],
+  ['srl-household-skipped', { ...real, sr: real.sr.replace('int p0 = pushed, l0 = listFx;', 'if (MrpScope(lot) == CloudedMasterPushCore.kScopeHousehold) continue; int p0 = pushed, l0 = listFx;') }, tuning],
+  ['srl-household-uncounted', { ...real, sr: real.sr.replace('if (lot.Household != null) household++;', '') }, tuning],
   ['srl-own-push', { ...real, mp: real.mp.replace('MrpPushLot(lot, id, ref pushed, ref listFx, ref noMaster);', '') }, tuning],
 ];
 for (const [tag, s, t] of wiringMutants) { if (rules(s, t).length === 0) fail(`wiring mutant ${tag} survived`); else console.log(`PASS wiring mutant ${tag} killed`); }

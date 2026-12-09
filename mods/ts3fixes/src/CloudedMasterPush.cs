@@ -204,7 +204,7 @@ namespace Ts3Fixes
         }
 
         // EA's master-change push replayed for every wall speaker of the lot (SpeakerReplay); shared by the page-in re-push and the
-        // plain save-load fix (kSpeakerReloadFix, SpeakerReload.cs). The caller has checked the scope.
+        // plain save-load fix (kSpeakerReloadFix, SpeakerReload.cs). The caller decides the scope (MrpRun: household refused; reload: all lots).
         static void MrpPushLot(Lot lot, ulong id, ref int pushed, ref int listFx, ref int noMaster)
         {
             foreach (GameObject g in lot.GetObjects<WallMountedSpeaker>())   // the only IPeripheralStereoSpeaker (§166.1); a typed query, no lot walk
