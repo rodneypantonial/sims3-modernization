@@ -1057,6 +1057,9 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " not found";
             if (CbIndex(id) >= 0) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is clouded already";
+            // docs/370 §169: never page out a lot whose page-in check is still queued (parked or not): the check would judge an
+            // empty lot (alarmcarry fix2 1209: objects=0/45). Every re-cloud op (harness, pick, list, unit, save-all) ends here.
+            if (sCbChecks.Exists(ck => ck.Id == id)) { c[kRcRefused]++; string pl = "recloud refused lot=0x" + id.ToString("X16") + ": page-in check in flight (retry)"; DiagLine(pl); return "recloud: " + pl; }
             string spi = SpiRecloudRefusal(id);   // docs/384 §4: loading, preload ring or 120 s dwell
             if (spi != null) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " " + spi;
             if (PlHeld(id)) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is held by the preload ring (docs/384 sec. 4)";
