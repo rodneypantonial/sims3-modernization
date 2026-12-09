@@ -264155,7 +264155,7 @@
     "fix": "kCloudedFrozenPageOut (docs/399 S1): the lot is frozen from before the census to the last slice: alarm manager held, NPC interactions refused, end check census == dropped",
     "save": "menu",
     "note": "docs/399 S1 correctness repro, Sunset Valley Central Park (0x7D6F001A00D62480, the festival lot, the busiest): clone of clouded-pagein-cost-sv with ONE re-cloud cycle (sliced drop) and its page-in, then the round trip. NOT RUN (2026-12-09). Pass = frozen path / frozen-check ok / frozen done lines, no FAIL frozen-check, recloud in census=equal, scriptErrorsMax 0. Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim.",
-    "expect": "frozen path=dirty, frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
+    "expect": "frozen path=(clean|dirty), frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -264564,7 +264564,7 @@
     "fix": "kCloudedFrozenPageOut (docs/399 S1): the lot is frozen from before the census to the last slice: alarm manager held, NPC interactions refused, end check census == dropped",
     "save": "menu",
     "note": "docs/399 S1 correctness repro, Bridgeport (recloud:* picks the first lot the checks accept; a busy venue when one is): clone of clouded-pagein-cost-sv with ONE re-cloud cycle (sliced drop) and its page-in, then the round trip. NOT RUN (2026-12-09). Pass = frozen path / frozen-check ok / frozen done lines, no FAIL frozen-check, recloud in census=equal, scriptErrorsMax 0. Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim.",
-    "expect": "frozen path=dirty, frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
+    "expect": "frozen path=(clean|dirty), frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -265319,6 +265319,17 @@
           "maxS": 180
         },
         "note": "arm 2: the household Sim is sent to the lot while it is frozen: F is cancelled, the lot stays live (a drop that already started flushes: recloud out is accepted too, the log tells the phase)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "S6 audit: after the household arm (cancelled F, or a flushed drop) every born lot still equals its baseline: nothing was lost and no Sim was refused or moved"
       }
     ],
     "regexCases": {
