@@ -17,7 +17,7 @@ import { basename, dirname, join } from 'node:path';
 const ROOT = join(import.meta.dirname, '..', '..');
 const mainRoot = (() => { try { return dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 15000 }).trim()); } catch { return ROOT; } })();
 
-export type Build = { name: string; kind?: string; version?: string };
+export type Build = { name: string; kind?: string; version?: string; tuning?: Record<string, unknown> };
 const KEYS: Record<string, string> = { asi: 'native.asi', iniBase: 'native.ini', fixesPackage: 'fixes.package', fixesBuild: 'fixes.package', agentPackage: 'agent.package' };
 const VAL = /^((?:game-copy\/)?ts3(?:native\.asi|native\.ini|fixes\.package|agent\.package)\.)(.+)$/;
 const reEsc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -28,6 +28,19 @@ const tag = (v: string) => { const m = VAL.exec(v); return m ? m[2] : undefined;
 export const globRe = (g: string) => new RegExp('^' + g.replace(/\.json$/, '').split('*').map(p => p.split('?').map(reEsc).join('.')).join('.*') + '$');
 
 type Plan = { pairs: [string, string][]; oldTags: string[]; notes: string[] };
+// A fixes package is often a tuning variant of its set (<set>-arrive: kCloudedVenues + kCloudedVenueRouteHook off for the lever-off
+// arrive job). Repinning it to the plain <set> silently drops the job's premise (bp-clouded-arrive 1209 ran with the lever on), so the
+// new name is the <set> or <set>-* fixes package whose builds.json tuning differs from the old one in the fewest switches (tie: the
+// shorter name, so the plain <set> first). An old package without a tuning record keeps the plain <set>.
+const tuneDiff = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k] ?? false) !== JSON.stringify(b[k] ?? false)).length;
+export function fixesTarget(oldName: string, set: string, byName: Map<string, Build>): string {
+  const base = `ts3fixes.package.${set}`, old = byName.get(oldName)?.tuning;
+  if (!old) return base;
+  const cands = [...byName.values()].filter(b => b.tuning && (b.name === base || b.name.startsWith(base + '-')));
+  return cands.map(b => ({ n: b.name, d: tuneDiff(old, b.tuning!) }))
+    .sort((x, y) => x.d - y.d || x.n.length - y.n.length || x.n.localeCompare(y.n))[0]?.n ?? base;
+}
 // what one unit (job object or the queue's non-job keys) changes: [old, new] string pairs on JSON text fragments
 function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, skipTags: Set<string>) {
   const walk = (o: any) => {
@@ -37,8 +50,10 @@ function unitPairs(u: any, set: string, byName: Map<string, Build>, plan: Plan, 
         const m = VAL.exec(v);
         if (!m || !v.replace(/^game-copy\//, '').startsWith(`ts3${KEYS[k]}.`)) continue;
         if (!byName.has(`ts3${KEYS[k]}.${set}`)) { plan.notes.push(`${k}: no ts3${KEYS[k]}.${set}`); continue; }
-        if (m[2] === set) continue;
-        plan.pairs.push([JSON.stringify(v), JSON.stringify(m[1] + set)]);
+        const to = KEYS[k] === 'fixes.package' ? fixesTarget(`ts3fixes.package.${m[2]}`, set, byName).slice('ts3fixes.package.'.length) : set;
+        if (m[2] === to) continue;
+        if (to !== set) plan.notes.push(`${k}: variant ${to} (tuning closest to ${m[2]})`);
+        plan.pairs.push([JSON.stringify(v), JSON.stringify(m[1] + to)]);
         if (k === 'asi') { skipTags.add(m[2]); plan.oldTags.push(m[2]); }
       } else if (v && typeof v === 'object') walk(v);
     }
@@ -200,6 +215,20 @@ function selfTest() {
     writeFileSync(join(t, 'probe-out/queue/q4-x-2026-11-29.jsonl'), '{"job":"a"}\n');
     assert.ok(started('q1', [t])); assert.equal(started('q2', [t]), undefined); assert.ok(started('q3', [t])); assert.equal(started('q4', [t]), undefined);
   } finally { rmSync(t, { recursive: true, force: true }); }
+  // a tuning variant keeps its variant (bp-clouded-arrive 1209: old1-arrive -> new1-arrive, not new1); a plain package stays plain;
+  // an old package without tuning, or no variant in the new set, gets the plain set
+  const tb: Build[] = [...builds, { name: 'ts3fixes.package.old1', tuning: { kA: true, kV: true, kN: 0 } }, { name: 'ts3fixes.package.old1-arrive', tuning: { kA: true, kV: false, kN: 0 } },
+    { name: 'ts3fixes.package.new1', tuning: { kA: true, kV: true, kN: 0, kNew: true } }, { name: 'ts3fixes.package.new1-arrive', tuning: { kA: true, kV: false, kN: 0, kNew: true } },
+    { name: 'ts3fixes.package.new1-pc', tuning: { kA: true, kV: true, kN: 5, kNew: true } }, { name: 'ts3fixes.package.new12', tuning: { kA: true, kV: false, kN: 0 } },
+    { name: 'ts3fixes.package.new1-copy', tuning: { kA: true, kV: true, kN: 0, kNew: true } }]; // a tie: the plain set wins
+  const tm = new Map(tb.map(b => [b.name, b]));
+  assert.equal(fixesTarget('ts3fixes.package.old1-arrive', 'new1', tm), 'ts3fixes.package.new1-arrive');
+  assert.equal(fixesTarget('ts3fixes.package.old1', 'new1', tm), 'ts3fixes.package.new1');
+  assert.equal(fixesTarget('ts3fixes.package.unknown-x', 'new1', tm), 'ts3fixes.package.new1');
+  assert.equal(fixesTarget('ts3fixes.package.old1-arrive', 'new2', tm), 'ts3fixes.package.new2'); // new12 is another set, not a variant
+  r = repinText(q([job('a', { fixesPackage: 'game-copy/ts3fixes.package.old1-arrive' }), job('b')]), 'new1', tb); j = JSON.parse(r.text!);
+  assert.equal(j.jobs[0].fixesPackage, 'game-copy/ts3fixes.package.new1-arrive'); assert.equal(j.jobs[1].fixesPackage, 'game-copy/ts3fixes.package.new1');
+  assert.match(r.why, /fixesPackage: variant new1-arrive/);
   console.log('repin self-test: ok');
 }
 
