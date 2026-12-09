@@ -66,9 +66,9 @@
         "ts3fixes: settings on: kCloudedAlarmCarryX, kCastFill"
       ]
     },
-    "^ts3native 0.36.326-cc1208p ": {
+    "^ts3native 0.36.328-cc1208p ": {
       "match": [
-        "ts3native 0.36.326-cc1208p (built Dec  8 2026) loaded"
+        "ts3native 0.36.328-cc1208p (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -401,7 +401,7 @@
         "repro": "clouded-alarmcarry-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.326-cc1208p ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,

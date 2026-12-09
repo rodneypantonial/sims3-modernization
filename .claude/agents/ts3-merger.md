@@ -21,6 +21,7 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 
 ## Repin queues
 - Copy each queue to `*-<set>.json` pinned to the set. Also update every version read-back (`^ts3native 0\.36\.NNN-<tag> `) and its `regexCases`: `match` lines carry the set's version, `noMatch` lines another build's. Dry-run every queue (`node tools/harness/queue.ts <file> --dry-run`); a regexCases error is a FAIL of your work.
+- Triage catalog at every fold (docs/378 §6): add each folded or next-set branch to `docs/data/triage-pending-fixes.json` (id, branch, tip, verdict regex, real failing check lines as cases) and the known-cause entries (`docs/data/triage-known-causes.json`, fix = tip) for the failures the fold covers; drop pending entries whose tip is in the pinned build at the next fold. `node tools/harness/triage-diff.ts --self-check` and `triage-pack.ts --self-check` must pass.
 
 ## Chain
 - Game jobs run on Apex latest + RTX Remix bridge only (Bin state `apex` via tools/turbo-compat.ts snapshot -> state -> restore); no plain-DXVK arms (Rodney 2026-11-15).

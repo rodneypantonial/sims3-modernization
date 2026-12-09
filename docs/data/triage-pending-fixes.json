@@ -1,4 +1,115 @@
 {
   "_doc": "Fixes on branches that are not in the running chain's build yet (docs/378 section 6). triage-pack.ts treats each entry as a known cause fixed in `tip`: a failing check or lot that matches is 'covered-pending' (no agent) until `tip` is in the job's build, then it is UNKNOWN (regression). The merger updates this list at every fold: add on a fix push, delete when the tip is in the pinned build. Entry: id, branch, tip (commit), on ('verdict' = regex on the check text, 'lot' = on the lot log lines), match (regex), optional when (regex on all run facts), note, cases.match (real lines, required), cases.noMatch.",
-  "pending": []
+  "pending": [
+    {
+      "id": "ghost-lost-deadrel",
+      "branch": "bugfix/ghost-lost-1209",
+      "tip": "2a55ce065",
+      "on": "verdict",
+      "match": "clouded-ids: deadrel dead \\d+ new \\d+ equal \\d+ differs 0 disposed 0 lost 0 urns \\d+ ghost \\d+ ghost-lost [1-9]",
+      "note": "1208p fold: deadrel ghost-lost > 0: urn ghosts counted lost after the round trip (ghost-lost fix)",
+      "cases": {
+        "match": [
+          "FAIL: repro step reflect_call answer does not match /clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 /: clouded-ids: deadrel dead 29 new 0 equal 29 differs 0 disposed 0 lost 0 urns 28 ghost 28 ghost-lost 1 hash E28A96DE",
+          "FAIL: repro step reflect_call answer does not match /clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 /: clouded-ids: deadrel dead 5 new 0 equal 5 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 1 hash 6F9C6401",
+          "FAIL: repro step reflect_call answer does not match /clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 /: clouded-ids: deadrel dead 29 new 0 equal 29 differs 0 disposed 0 lost 0 urns 24 ghost 24 ghost-lost 5 hash E28A96DE"
+        ],
+        "noMatch": [
+          "FAIL: repro step reflect_call answer does not match /cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0/: cloudedborn: careers equal 19 differs 41 missing 0 jobs 59 held 0 regen 88 picks 7 first F5900033BA9E8C10 Katelyn Missoni Katelyn Missoni PTDaySpaReceptionist:1@FFFFFFFFFFFFFFFF/-20000,-20000/- -> -/-"
+        ]
+      }
+    },
+    {
+      "id": "careers-level-drift",
+      "branch": "bugfix/careers-1208o-1209",
+      "tip": "4fb9cbb3a",
+      "on": "verdict",
+      "match": "cloudedborn: careers equal \\d+ differs [1-9]\\d* missing 0 jobs \\d+ held 0 .*?(\\w+):(\\d+)@([0-9A-F]{16})/\\S* -> \\1:(?!\\2@)\\d+@\\3/",
+      "note": "1208p fold: careers differs: same career + workplace, level changed across the round trip (ProSports / Business level drift, careers-1208o fix)",
+      "cases": {
+        "match": [
+          "FAIL: repro step reflect_call answer does not match /cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0/: cloudedborn: careers equal 99 differs 2 missing 0 jobs 63 held 0 regen 36 picks 5 first 6C11001C941BF980 Iqbal Alvi Iqbal Alvi Business:5@6C11001DA75281F0/1046,952/- -> Business:3@6C11001DA75281F0/1046,952/-"
+        ],
+        "noMatch": [
+          "FAIL: repro step reflect_call answer does not match /cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0/: cloudedborn: careers equal 19 differs 41 missing 0 jobs 59 held 0 regen 88 picks 7 first F5900033BA9E8C10 Katelyn Missoni Katelyn Missoni PTDaySpaReceptionist:1@FFFFFFFFFFFFFFFF/-20000,-20000/- -> -/-"
+        ]
+      }
+    },
+    {
+      "id": "rerun-open-gohome-none",
+      "branch": "bugfix/rerun-open-1209",
+      "tip": "10507bba0",
+      "on": "verdict",
+      "match": "answer does not match /clouded-desim: gohome-check sim=\\.\\* paged=True instantiated=True/: clouded-desim: gohome-check none \\(gone \\d+\\)",
+      "note": "1208p fold: desimhome gohome-check none: no paged NPC to send home on SV (rerun-open repro fix)",
+      "cases": {
+        "match": [
+          "SOFT FAIL step 21 reflect_call: FAIL: repro step reflect_call answer does not match /clouded-desim: gohome-check sim=.* paged=True instantiated=True/: clouded-desim: gohome-check none (gone 4)",
+          "SOFT FAIL step 21 reflect_call: FAIL: repro step reflect_call answer does not match /clouded-desim: gohome-check sim=.* paged=True instantiated=True/: clouded-desim: gohome-check none (gone 0)"
+        ],
+        "noMatch": []
+      }
+    },
+    {
+      "id": "rerun-round-treedrop-diag4",
+      "branch": "bugfix/rerun-round-1209",
+      "tip": "26dca836f",
+      "on": "verdict",
+      "match": "^events not fired: log /\\^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 / 0 lines",
+      "note": "1208p fold: treedrop diag v4 never read back (SKIP treedrop): BP treededupe repro ran before the diag was armed (rerun-round fix)",
+      "cases": {
+        "match": [
+          "events not fired: log /^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 / 0 lines (want >= 1)",
+          "events not fired: log /^OK   treedrop: diag version 4 TreeDropDiag=1 sites=255 / 0 lines (want >= 1)"
+        ],
+        "noMatch": [
+          "events not fired: log /^OK   treedrop: diag version 1 TreeDropDiag=1 sites=7 / 0 lines (want >= 1)"
+        ]
+      }
+    },
+    {
+      "id": "rerun-tail-saveload-stem",
+      "branch": "bugfix/rerun-tail-1209",
+      "tip": "0914372e8",
+      "on": "verdict",
+      "match": "answer does not match /cloudedborn: status left \\[1-9\\]\\[0-9\\]\\* \\.\\* deferred \\[1-9\\]\\[0-9\\]\\* holds \\[1-9\\]/: cloudedborn: status left 0 .* deferred 0 holds 0",
+      "note": "1208p fold: save-load defer list never read: ClStemKey kept the 8-hex working-copy suffix (rerun-tail native fix)",
+      "cases": {
+        "match": [
+          "FAIL: repro step reflect_call answer does not match /cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]/: cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": []
+      }
+    },
+    {
+      "id": "rerun-tail-preload-hollow",
+      "branch": "bugfix/rerun-tail-1209",
+      "tip": "0914372e8",
+      "on": "verdict",
+      "match": "^FAIL: hollow repro: the ring never paged the armed lot in",
+      "note": "1208p fold: preload ring hollow: armed lot gated, never paged in (rerun-tail CloudedPreload walk + hidden carry)",
+      "cases": {
+        "match": [
+          "FAIL: hollow repro: the ring never paged the armed lot in (10 min after unpause); reflect_call until [{\"path\":\"\",\"matches\":\" done=[1-9]\"}] not met in 600 s: \"clouded-preload: status on=True cap=30 members=0 requested=0 queued=0 req=0 done=0 cancel=0 gated=5 capped=0\""
+        ],
+        "noMatch": []
+      }
+    },
+    {
+      "id": "rerun-tail-s9-pending",
+      "branch": "bugfix/rerun-tail-1209",
+      "tip": "0914372e8",
+      "on": "verdict",
+      "match": "answer does not match /cloudedborn: roundtrip listed .*: cloudedborn: roundtrip listed \\d+ equal \\d+ differs 0 pending [1-9]",
+      "note": "1208p fold: spawner-s9 round trip pending 1 (rerun-tail hidden carry)",
+      "cases": {
+        "match": [
+          "FAIL: repro step reflect_call answer does not match /cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0/: cloudedborn: roundtrip listed 66 equal 65 differs 0 pending 1 ruled 0 via save 0 pagein 65 row 0"
+        ],
+        "noMatch": [
+          "SOFT FAIL step 30 reflect_call: FAIL: repro step reflect_call answer does not match /cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0/: cloudedborn: roundtrip listed 66 equal 65 differs 1 pending 0 ruled 0 via save 66 pagein 0 row 0 [0x6C11001BCDB06290 save objects 445/446 census 948f03b7/826498be inv 86/86]"
+        ]
+      }
+    }
+  ]
 }

@@ -1175,9 +1175,9 @@
         "ts3fixes: cloudedborn: holder spawner FAIL x"
       ]
     },
-    "^ts3native 0.36.326-cc1208p ": {
+    "^ts3native 0.36.328-cc1208p ": {
       "match": [
-        "ts3native 0.36.326-cc1208p (built Dec  8 2026) loaded"
+        "ts3native 0.36.328-cc1208p (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1437,7 +1437,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
-        "^ts3native 0.36.326-cc1208p ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: clouded-household: pagein lot=0x[0-9A-F]{16} why=route (?!unreadable$)": 1,
         "^ts3fixes: clouded-household: pagein lot=0x[0-9A-F]{16} why=camera eye$": 1,

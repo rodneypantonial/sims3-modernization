@@ -675,9 +675,9 @@
         "ts3fixes: pagein-cost lot=0x37020057BB38CB80 objects=726 path=recloud open=1.20 script-read=48.10 create=120.55 drain=33.02 init-frames=3 init-ms=95.40 checks=12.30 finish=40.10 census=22.00 catchup=5.50 tail=0.80 frame-max=61.20 over16=4 total=410.20 f0=24.10 init-work=88.00 names-scene=3.10 ea-script=170.20 checks-max=6.10 passes=4 pagein=210.00 act=9.80 act-n=700"
       ]
     },
-    "^ts3native 0.36.326-cc1208p ": {
+    "^ts3native 0.36.328-cc1208p ": {
       "match": [
-        "ts3native 0.36.326-cc1208p (built Dec  8 2026) loaded"
+        "ts3native 0.36.328-cc1208p (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -836,7 +836,7 @@
         "repro": "clouded-preload-ring-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.326-cc1208p ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "clouded-preload: cap 30 \\(ini\\)": 1,
         "clouded-preload: start lot=0x[0-9A-F]{16} why=(hh|dest|cam) eta-s=[0-9.]+ d-m=[0-9]+": 1,

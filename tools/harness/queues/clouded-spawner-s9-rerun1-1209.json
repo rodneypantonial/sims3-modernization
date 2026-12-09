@@ -39,7 +39,7 @@
         "repro": "clouded-spawner-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.326-cc1208p ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

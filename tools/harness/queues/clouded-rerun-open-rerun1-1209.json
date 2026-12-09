@@ -780,9 +780,9 @@
         "ts3fixes: settings on: kCloudedRecloudUnitsX"
       ]
     },
-    "^ts3native 0.36.326-cc1208p ": {
+    "^ts3native 0.36.328-cc1208p ": {
       "match": [
-        "ts3native 0.36.326-cc1208p (built Dec  8 2026) loaded"
+        "ts3native 0.36.328-cc1208p (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1316,7 +1316,7 @@
         "repro": "clouded-spawner-ol"
       },
       "logRequire": {
-        "^ts3native 0.36.326-cc1208p ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1609,7 +1609,7 @@
         "repro": "clouded-static-sample-ap"
       },
       "logRequire": {
-        "^ts3native 0.36.326-cc1208p ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1730,7 +1730,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0.36.326-cc1208p ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^OK   treedrop: v3 tree merge \\(0x95EFB6 in 0x95EC10\\) hooked; bind skip \\(0x94EFEE\\) hooked$": 1,
         "^treedrop: merge #\\d+ lot=0xF59000345CBEA780 kept=0x2859003729D21E70 removed=0x2859003729D21E80 key=": 1,
         "^treedrop: merge #\\d+ lot=0xF5900033449658C0 kept=0x285900372A34A9B0 removed=0x285900372A34AA10 key=": 1,
