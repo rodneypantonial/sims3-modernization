@@ -1576,7 +1576,7 @@
         "cloudedborn: careers equal 19 differs 42 missing 0 jobs 59 held 0 regen 88 picks 6 first F5900033BA9E8C10 Katelyn Missoni Katelyn Missoni PTDaySpaReceptionist:1@FFFFFFFFFFFFFFFF/-20000,-20000/- -> -/-"
       ]
     },
-    "cloudedborn: careers load-nomask sim=.* job=S+ reason=(no-owner-id|owner-exists|no-park|ps-mask-throws|location-unregistered) owner=S+ lot=0x[0-9A-F]{16} born=d+$": {
+    "cloudedborn: careers load-nomask sim=.* job=\\S+ reason=(no-owner-id|owner-exists|no-park|ps-mask-throws|location-unregistered) owner=\\S+ lot=0x[0-9A-F]{16} born=\\d+$": {
       "match": [
         "[t] cloudedborn: careers load-nomask sim=Iqbal Alvi job=1234:5 reason=owner-exists owner=2A0001 lot=0x0000000000000000 born=3",
         "cloudedborn: careers load-nomask sim=A B job=0xAB:1 reason=location-unregistered owner=none lot=0xF59000329F015050 born=12"
@@ -1774,7 +1774,7 @@
         "cloudedborn: rhlive page-in lots=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "cloudedborn: careers load-nomask sim=.* job=S+ reason=(no-owner-id|owner-exists|no-park|ps-mask-throws|location-unregistered) owner=S+ lot=0x[0-9A-F]{16} born=d+$": 1
+        "cloudedborn: careers load-nomask sim=.* job=\\S+ reason=(no-owner-id|owner-exists|no-park|ps-mask-throws|location-unregistered) owner=\\S+ lot=0x[0-9A-F]{16} born=\\d+$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
