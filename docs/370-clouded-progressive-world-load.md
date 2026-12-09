@@ -6852,3 +6852,117 @@ Jobs `sv-l1-prosports-1207`, `sv-l1-rhquery-1207`, `sv-l1-venue-1207` of `cloude
   re-cloud de-sim walked him off (`clouded-desim: walkoff sim=Jared Frio .. result=destroyed unseen`), Overwatch's
   RecoverMissingSims rebuilt him: docs/386 G2 (lane L2 farmodrecover, paused). The venue job allows a bare-name line; G2 stays open.
 - Rerun: `clouded-l1-rerun1-1209` (venue only); prosports and rhquery wait for the careers lane.
+
+## 159. Park-all careers: occupation gate, owner record, active-career pin, re-cloud gate (2026-12-09, `feature/careers-park-all-1209`, built, not run)
+
+Static analysis 12-09 (Rodney: no smallest fixes, every path): careers keep working while their workplace lot is clouded, except
+five gaps of the old hold (a job / school taken OUT of the CareerManager while its rabbit hole is out, rebound in `RhTick`):
+
+| Gap | What went wrong | Fix |
+|---|---|---|
+| G1 | A held Sim (household with kCloudedRabbitHoleHousehold off, selectable ProSports, a career with more than one building, every unseen NPC) that takes a new job / school while held: `RhTick` put the held one back only into an empty slot, else logged `rebind dropped`. EA's `AcquireOccupation` calls `mJob.LeaveJob(kTransfered)` and sends `TransferCareerEvent` only when `mJob != null`, `AssignJob` files the old job in `QuitCareers` only when it is there, `AssignSchool` leaves the old school only when it is there [verified, ledger §733]: no quit record, no pension, no event. Same for `SimDescription.AssignSchool` at age-up. | park for every scope + occupation gate |
+| G2 | A held NPC who becomes household (marriage, move-in, adoption, household switch, selection) is jobless until the next scan. | gate on `Household.Add` (into the player household) and on `PlumbBob.CheckForChangeInActiveHousehold` |
+| G3 | A held NPC who is instantiated (walk-on, T4 rebuild, far wake) is jobless for frames and, as an instantiated Sim, made its rows must-load (a page-in per creation: storm risk under T4). `Sim.OnCreation` runs `CareerManager.OnLoadFixup` itself [verified, ledger §732]. | park (job stays in the manager) + gate after `Sim.OnCreation`; parked NPCs (any scope) follow the facts rule (commute window, at work, commuting, on demand), so a creation outside the window pages nothing in |
+| G4 | Active careers (`XpBasedCareer`: Firefighter, PrivateEye, Stylist, Daycare, GhostHunter, Lifeguard, InteriorDesigner, Film) are never held or parked: they have no `mCareerLocOwnerGuid`; they read `ActiveCareerLotID` = the nearest commercial lot of their `RequiredLotType` [verified, ledger §734]. | the scan pins the `ActiveCareerLotID` lot of every household and instantiated Sim (`AcMust`) |
+| G5 | A future re-cloud wiring without `RhRecloudRefusal` + `RhRecloudDetach` lets `CareerLocation.Dispose -> RepairLocation -> LeaveJob(kDebug)` quit every worker of the building. | one function `RhRecloudGate(lot)` (refusal, then detach), called by `RcOut` after its page set, before the catalogue release and any destroy; `RhRecloudDetach` is private with that one caller (selftest pin) |
+
+**Park for every scope.** `RhHhMaskAll` (FixHook, `CloudedProxy.cs`) masks the owner id of every career whose building is out,
+any scope, while EA's `CareerManager.OnLoadFixup` runs (work alarms, carpool, events), then restores it: the career stays in the
+manager unbound with its id; the 73 parked-reader guards of §74 (91 census rows, 76 guards) key on the parked state, not on the
+scope. `RhParkOn() = kCloudedRabbitHoleHold && sRhHhReadersOk && RhGateOk()`: the reader guards and the gate hooks now install
+with the hold switch alone (`ApplyCloudedRabbitHoleHousehold`); a guard or gate hook that did not install leaves the old hold
+(fail closed). Still held (no parked record possible): a selectable ProSports with `kCloudedRhHhProSports` off or masked inside
+`ScheduleGameDayCarpool` (reads `CareerLoc.Owner` directly), and a career whose owner id is in no mark record and in no single
+out row; the gate puts those back into the manager before any change (`RhUnhold`, then EA's full fixup at the rebind).
+
+**Owner record.** `sRhParkLot` (career -> lot of its building) replaces the bit match of `RhHhLotOf`: written at park from the
+mark's rabbit-hole record of the owner id (`RhRecLot`, `CloudedIc.RhRec`) or at `RhHhDetach` from the lot the building stands on;
+read first by the carpool guard, the gate page-in and the rebind. The bit-unique match stays the last fallback. The one-building
+limit of the re-cloud park (`c.Locations.Count == 1`) is gone.
+
+**Must-load rule.** `RhLiveMust`: household scope with kCloudedRabbitHoleHousehold off = must-load (old rule); every other parked
+Sim (household with the switch on, instantiated or unseen NPC) uses `CloudedRhHouseholdCore.MustLoad` (readers ok, at work /
+inside, commuting, on demand, schedule known, commute window). Unseen NPCs had the same window before (`RhOccDue`); instantiated
+NPCs are no longer must-load just for existing (G3).
+
+**Occupation gate** (`CloudedRhGate.cs`, rules `CloudedRhGateCore`). Entries: `CareerManager.AcquireOccupation`, `AssignJob`,
+`AssignSchool`, `SimDescription.AssignSchool(bool)`, `Career.LeaveJob` (quit, fire, retire, transfer, death), `Career.PromoteIfShould`,
+`Career.DemoteSim`, `XpBasedCareer.LevelUp`, `Household.Add(SimDescription)`, `PlumbBob.CheckForChangeInActiveHousehold`: before
+EA's body; `Sim.OnCreation`: after it (wake -> FixHook -> gate). Per Sim:
+
+| State | Live, sim thread, not re-entered | Worker thread, re-entry, not live |
+|---|---|---|
+| none / bound | vanilla, nothing | vanilla, nothing |
+| parked | page-in (owner lot), then bind (EA's bind step) when the building's `CareerLocation` exists, else lend it for the call | yield: stays parked (guards cover the call) |
+| held | back into the manager (parked, `Unheld`: EA's full fixup at its rebind), then as parked | yield: stays held; `RhTick` rebinds |
+
+No page-in when the entry does not need the career: `Household.Add` into a household the player does not control (story
+progression), creation of an NPC outside its commute window. Household / selected / unknown scope: every entry pages in and binds
+before EA's body, so EA reads the bound career (results equal vanilla). `AssignJob` / `AssignSchool` also lend, without a page-in,
+the parked careers the Sim is boss or coworker of (`RhHhLendPeers`), so EA's coworker compare sees vanilla's answer (an out
+building never equals a loaded one); the old "lend every parked career, with page-in" (`RhHhLendFor`) is gone (it would page in
+every parked NPC's building now). A slot EA filled while a career was held is logged `cloudedborn: rhgate missed` (queue forbid).
+
+**Switches and defaults.** No new switch; no default changes (all rabbit-hole switches stay off in the C# defaults and in
+build-fixes' tuning XML). Behaviour change under the existing switches: with `kCloudedRabbitHoleHold` on, the reader guards and
+gate hooks install even with `kCloudedRabbitHoleHousehold` off, and NPC careers park instead of being held; household lots stay
+must-load without the household switch, as before. The active-career pin runs whenever clouding is on (every config, no switch gate: household and instantiated Sims always find their active-career lot loaded; a pin only loads
+more). No mod data in saves: the parked career is EA's object with EA's owner id; the record maps are script statics.
+
+**Harness ops** (`CloudedBornCheck`): `rhgate` (parked per scope, held, gate counters, `ok`, `park`), `rhgate-<switch|transfer|quit|fire|retire|ageup|marry|t4>[:hh|npc]`
+(one EA entry on a Sim whose career waits), `rhjoin:<OccupationNames>` (a household adult takes that career, active lot and
+whether it is out), `rhactive` (pinned active-career lots, out count).
+
+**Tests.** `tools/selftest/rhhousehold`: `RhGateTest.cs` runs the gate over state x scope x entry x live / worker / re-entry /
+window / target (3456 combos), Gate returns 6/6 and Need branches 5/5 covered, Finish 2/2; core mutants 15/15 killed; game-code
+pins (every entry gated before EA, creation after, hooks installed, park needs every hook, yield, unhold never overwrites,
+scope tests, every-scope mask, mask add / remove, owner record, RhRecloudGate and its one caller, active-career pin, and that pin has no switch gate) and 29/29
+game-code mutants killed (delete a gate call, invert a scope test, rebind after the EA body, drop the mask add / remove, skip the
+owner record, remove the refusal or its call, put the active-career pin behind the hold or household switch, ...). Existing rhhousehold 29/29, rhlive 11/11, rhquery 20/20, farsim PASS.
+
+**Repro / queue** `careers-park-all-sv` in `tools/harness/queues/careers-park-all-rerun-1209.json` (ONE rerun queue, correctness,
+Sunset Valley, NOT RUN): game 1 control careers, game 2 born; careers equal; `rhgate` (NPCs parked, ok, park); switch npc / hh,
+quit, fire, retire, transfer (SV has one building per career: no target allowed), age-up school, NPC married into the household,
+T4 instantiation of a waiting worker; Firefighter and PrivateEye active lots in (`rhactive out 0`); Military and ProSports joins;
+rabbit-hole re-cloud refused; one sim-day; `rhgate missed 0`. Forbids: `rabbit-hole rebind .* dropped=[1-9]`, `rhgate threw|missed`.
+Second job `bp-careers-park-all` (repro `careers-park-all-bp`, Bridgeport, careers with more than one building): careers equal,
+`rhgate`, transfer must read `acquired True` (`rhgate-transfer` picks a waiting Sim whose career has another loaded building,
+`RhGateTarget`), switch, age-up, T4, rabbit-hole re-cloud refused, 10 min ultra, `missed 0`, no Sim lost a job.
+Open: a re-cloud wiring that lifts the
+rabbit-hole object pin (then `RhRecloudRowBits` must mark the row, else the parked jobs read "no out row may host it").
+
+### 159.1 Pre-init leave and relocation (NRaas Overwatch delayed-load cleanup; 2026-12-09, built, not run)
+
+**Bug [verified in sv-l1 1208n logs + NRaas source, read only].** A household Sim lost Political:6 and 5 NPCs lost Science / Grocery
+jobs; all were parked, none held. Overwatch's load cleanup (`CleanupCareers.OnDelayedWorldLoadFinished` ->
+`Corrections.FixCareer`) reads `CareerLoc == null` on a parked career, finds no closer building and calls
+`LeaveJobNow(kJobBecameInvalid)` directly. `LeaveJobNow` is not a gate entry; the Career-level lend came inside EA's body with the
+building not created yet (`rhhh read before init ... why=leave job`), so EA left the job. FixCareer can also move the job to the
+closest loaded building of the career (`CareerLoc` setter, then `Workers.Add`): on Bridgeport that silently relocates a parked job.
+
+**Fix.** Every outermost leave frame decides once before EA's body (`RhLjEnter`, `CloudedRhGateCore.LeaveNow`): `Career.LeaveJob`,
+`Career.LeaveJobNow`, `School.LeaveJobNow`, the EA overrides that work after `base.LeaveJobNow` (Business, Criminal, Education,
+FortuneTellerCareer, Journalism, LawEnforcement, Medical, ProSports, SportsAgentCareer: one hook class each) and `Film.LeaveJob`;
+inner frames of the chain only lend (depth counter). For a parked career:
+- a mod caller (first frame outside our hooks and the EA leave chain is not an EA assembly, `FrameKind`) with `kJobBecameInvalid`
+  (the "no location" reason): resolve = bind now when the building is ready on the live sim thread, then skip the call when the
+  location is valid (the reason is gone); else defer = skip and keep the call with its reason;
+- every other leave (EA's own `kJobBecameInvalid` callers, boarding school and university, included): the gate (page in, bind or
+  lend), then EA as before;
+- a description being disposed: run now (lend).
+A `CareerLoc` setter on a parked career to another building, outside our bind / gate / rebind, is held back the same way (only a career with its owner id: a new career EA assigns has none)
+(`BlockReloc`). `RhLjStep` (every `RhTick`) settles each deferred call once its career is no longer parked (`DeferStep`): bound with a
+location = resolved (a held-back relocation's stray `Workers` entry is removed); bound without one = rerun (the most-derived
+`LeaveJobNow` with the kept reason, or the relocation); Sim gone or job changed = obsolete. Never dropped; nothing saved (script
+statics). The new hooks are required for park (`RhGateOk`, fail closed). Mod career types with their own unhooked `LeaveJobNow`
+override still run their part before our frame (logged once, `rhleave partial type=`).
+
+**Tests.** `RhGateTest`: LeaveNow 160 combos, returns 5/5; DeferStep outcomes 4/4; BlockReloc 16 rows; FrameKind EA / runtime /
+mod. Core mutants 32/32 (17 new), game mutants 51/51 (22 new: an outermost hook missing or running on skip, depth leak, mod caller
+ignored, resolve off thread or without a location, deferred call forgotten, step never runs or reruns while parked, rerun without
+its reason, own bind or a new AssignJob career blocked, reset keeps calls, ...). Harness ops `rhgate-leaveinvalid[:hh|npc]` (FixCareer's leave from a
+non-EA frame: `kept True`) and `rhgate-reloc` (FixCareer's relocation: `unmoved True`); `rhgate` adds
+`leave deferred / resolved / rerun / obsolete / reloc / pending / partial`. Queue `careers-park-all-rerun-1209.json` adds the steps
+to both repros and the two sv-l1 jobs (`sv-l1-prosports-careers`, `sv-l1-rhquery-careers` on repro `clouded-rhquery-sv-parkall`,
+its hold-design `held 0` counts relaxed), forbidding `rhleave threw` and `rhhh read before init ... why=leave job|school`.
+Ledger docs/51 §736.
