@@ -65,14 +65,16 @@ namespace Ts3Fixes
         public const int kCloudable = 0, kUnknownFact = 1, kWorldLot = 2, kNoHousehold = 3, kActive = 4, kHome = 5,
             kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
             kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
-            kScriptRefers = 19, kUntaggedVenue = 20, kSelectedNear = 21, kObjectsInUse = 22, kOpenInteractions = 23, kPendingRoutes = 24, kReasonCount = 25;
+            kScriptRefers = 19, kUntaggedVenue = 20, kSelectedNear = 21, kObjectsInUse = 22, kOpenInteractions = 23, kPendingRoutes = 24,
+            kHomeUnknownHh = 25, kHouseholdHeld = 26, kReasonCount = 27;   // docs/370 §167
 
         static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
             "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
             "a Sim refers to the lot", "future world", "residential (story progression needs it)", "a household lives here",
             "purchasable venue type", "tomb room or apartment shell", "pinned object", "no objects",
             "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)", "near the selected Sim", "an object on the lot is in use",
-            "an interaction targets the lot or its objects", "a route ends on or crosses the lot" };
+            "an interaction targets the lot or its objects", "a route ends on or crosses the lot",
+            "home-capable lot, household unknown at the mark", "household Sims or household-owned objects on the lot" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -335,6 +337,41 @@ namespace Ts3Fixes
         // B4 at the mark: a lot in this new game's EpVenueTargets list is not clouded (EA bulldozes + rebuilds it at Play). null = not
         // a placing load or targets unknown: clouded as before.
         public static bool EpMarkKeep(List<ulong> targets, ulong lot) { return targets != null && targets.Contains(lot); }
+
+        // docs/370 §167 (household rule, after Decide): the mark runs while the active household is unknown (new game before Play,
+        // travel before arrival), and unknown counts as household. A lot that could become that household's home (homeCapable:
+        // residential, houseboat, base camp, dorm, any travel-home kind) is not born, it stays loaded; travelHome (base camp,
+        // dorm, travel-world home kinds) is never born, as any later travelling household may be put there. Known household: its
+        // home or property refuses as rule kHome. Counted as born-deferred-unknown-hh.
+        public static int MarkHomeGate(int r, bool householdKnown, bool homeCapable, bool travelHome, bool householdLot)
+        {
+            if (r != kCloudable) return r;
+            if (travelHome || (!householdKnown && homeCapable)) return kHomeUnknownHh;
+            if (householdKnown && householdLot) return kHome;
+            return kCloudable;
+        }
+
+        // §167: a SaveGame call is a travel-transition save only while worlds change (GameStates.IsTravelling) or a world move is
+        // pending; EA's bIsTravelling is HasTravelData (OptionsModel), true for any save on a travel world
+        public static bool TransitionSave(bool saveArg, bool changingWorlds, bool moving) { return saveArg && (changingWorlds || moving); }
+
+        // §167 read-back of the mark (queues read it): lots kept loaded by the household rule, lots refused by the hard check
+        public static string MarkHomeLine(int deferred, int held, bool hhKnown)
+        {
+            return "cloudedborn: born-deferred-unknown-hh n=" + deferred + " held n=" + held + " household " + (hhKnown ? "known" : "unknown");
+        }
+
+        // §167 held facts (shell CldHeld): a household / selected / unknown-scope Sim on the lot, a Suitcase (SU arrival luggage), a
+        // vehicle owned by the active household's lot (any household lot while it is unknown)
+        public static int Held(bool householdSim, bool suitcase, bool householdCar) { return householdSim || suitcase || householdCar ? kYes : kNo; }
+
+        // docs/370 §167 hard check: a lot holding household Sims or household-owned objects (held kYes) is never born or clouded,
+        // whatever the other rules say; unknown counts as household (refuses).
+        public static int HeldGate(int r, int held)
+        {
+            if (r != kCloudable) return r;
+            return held == kNo ? kCloudable : held == kYes ? kHouseholdHeld : kUnknownFact;
+        }
 
         public static int Decide(LotFacts f) { return Decide(f, false); }
 

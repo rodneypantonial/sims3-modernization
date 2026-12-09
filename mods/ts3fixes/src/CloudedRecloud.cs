@@ -1074,6 +1074,7 @@ namespace Ts3Fixes
                 CloudedCore.LotFacts rf = RcFacts(lot, vector);
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
+                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold));   // docs/370 §167 hard check
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
                 else if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
