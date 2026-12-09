@@ -86,6 +86,22 @@ namespace Ts3Fixes
             else m.Invoke(o, null);
         }
 
+        // §182 / §183 / §184: objects that are no lot content at any end (census only; no Sim is touched, household lots are never born)
+        static readonly Dictionary<ulong, bool> sCbStationLate = new Dictionary<ulong, bool>();   // station ids marked assembly-pending with no piece
+        static bool CbLateObj(GameObject g)
+        {
+            if (g == null) return false;
+            if (g is Sims3.Gameplay.Objects.Spawners.Spirit) return CloudedEpCensusCore.LooseSpiritOut(true, g.Parent != null);
+            if (g is Sims3.Gameplay.Core.Null)
+            {
+                bool key = false;
+                try { key = World.ObjectGetProductKey(g.ObjectId).InstanceId == 0x37F; } catch (Exception) { }
+                return CloudedEpCensusCore.FootprintOut(true, key, (g.GetHiddenFlags() & HiddenFlags.Model) != 0, g.Parent != null);
+            }
+            MultiGameObjectBase b = g.Parent as MultiGameObjectBase;
+            return b != null && CloudedEpCensusCore.StationPieceOut(g is MultiGameObjectPiece, true, sCbStationLate.ContainsKey(b.ObjectId.Value));
+        }
+
         // B: ids of the lot's objects (before / after the treasure roll)
         static List<ulong> CbLotObjIds(Lot lot)
         {
@@ -112,6 +128,7 @@ namespace Ts3Fixes
                     s.MarkPending = (bool)sCbMgPending.GetValue(b);
                     s.MarkPieces.AddRange(s.Contained.FindAll(delegate (ulong v) { return v != 0; }));
                     s.Slots.Clear(); s.Contained.Clear();
+                    if (s.MarkPending && s.MarkPieces.Count == 0) sCbStationLate[s.Id] = true; else sCbStationLate.Remove(s.Id);   // §182
                     if (l == null) l = new List<CloudedEpCensusCore.Station>();
                     l.Add(s);
                 }

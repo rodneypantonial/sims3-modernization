@@ -46,6 +46,8 @@ const CONDS: [string, string][] = [
   ['if (lotPiecesNow != slots) return null;', 'if (Cov.B("e.dup", lotPiecesNow != slots)) return null;'],
   ['if (!d.ContainsKey(ids[i]))', 'if (Cov.B("e.keep", !d.ContainsKey(ids[i])))'],
   ['return isSpirit && !parented;', 'return Cov.B("s169.spirit", isSpirit) && Cov.B("s169.parent", !parented);'],
+  ['return isPiece && parentIsStation && stationLate;', 'return Cov.B("s170.piece", isPiece) && Cov.B("s170.station", parentIsStation) && Cov.B("s170.late", stationLate);'],
+  ['return isNull && dynSlotKey && hiddenModel && !parented;', 'return Cov.B("s172.null", isNull) && Cov.B("s172.key", dynSlotKey) && Cov.B("s172.hidden", hiddenModel) && Cov.B("s172.parent", !parented);'],
   ['return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;', 'return Cov.B("b2.has", hasTreasure) && Cov.B("b2.adv", !adventure) && Cov.B("b2.travel", travelDone) && Cov.B("b2.born", (rowFlags & kRowPaged) == 0) && Cov.B("b2.new", !inMark);'],
 ];
 let inst = core0;
@@ -102,6 +104,13 @@ const MUTS: [string, string, string][] = [
   ['3: one-sided subtract (mark keeps Sim content)', 'return raw - simHeldVec;', 'return raw;'],
   ['169: parented Spirit out too', 'return isSpirit && !parented;', 'return isSpirit;'],
   ['169: any unlisted object out', 'return isSpirit && !parented;', 'return !parented;'],
+  ['173: any station piece out', 'return isPiece && parentIsStation && stationLate;', 'return isPiece && parentIsStation;'],
+  ['173: any piece out', 'return isPiece && parentIsStation && stationLate;', 'return isPiece && stationLate;'],
+  ['174: parented Spirit out', 'return UnlistedSpiritOut(isSpirit, parented);', 'return isSpirit;'],
+  ['174: any unparented object out', 'return UnlistedSpiritOut(isSpirit, parented);', 'return !parented;'],
+  ['175: any Null out', 'return isNull && dynSlotKey && hiddenModel && !parented;', 'return isNull && hiddenModel && !parented;'],
+  ['175: visible footprint out', 'return isNull && dynSlotKey && hiddenModel && !parented;', 'return isNull && dynSlotKey && !parented;'],
+  ['175: parented footprint out', 'return isNull && dynSlotKey && hiddenModel && !parented;', 'return isNull && dynSlotKey && hiddenModel;'],
   ['3: subtract doubled', 'return raw - simHeldVec;', 'return raw - 2 * simHeldVec;'],
 ];
 let killed = 0;
@@ -116,7 +125,7 @@ MUTS.forEach(([name, a, b], i) => {
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
 type Shape = [string, string, RegExp];
 const SHAPES: Shape[] = [
-  ['CloudedBorn.cs', 'A/D: CbRandomObj takes the transient rule', /SwStock\(g\) \|\| CbTransientObj\(g\); \}/],
+  ['CloudedBorn.cs', 'A/D: CbRandomObj takes the transient rule', /SwStock\(g\) \|\| CbTransientObj\(g\) \|\| CbLateObj\(g\); \}/],
   ['CloudedBorn.cs', 'A: native-only spirit out of the key list after NativeOnlyOut', /NativeOnlyOut\(kt\)\) \{ s\.Fx\+\+; continue; \}\r?\n\s*if \(CbTransientNative\(o\.Value\)\) continue;/],
   ['CloudedBorn.cs', 'A/D: origin records cleared at world quit', /MpReset\(\);[^\n]*\r?\n\s*sCbTransient\.Clear\(\);/],
   ['CloudedBorn.cs', 'A/D: hooks applied', /ApplyCloudedEpCensus\(\);/],
@@ -136,6 +145,13 @@ const SHAPES: Shape[] = [
   ['CloudedSpecial.cs', '169: replay keeps the chest panel the roll made', /CbTreasureKeepPoints\(sp, lot\.LotId, rowFlags, false\) \+ CbTreasureKeepChests\(lot\.GetObjects<TreasureChest>\(\), lot\.LotId, rowFlags, false\)/],
   ['CloudedSpecial.cs', '169: check keeps chest panels', /CbTreasureKeepChests\(cs, id, rowFlags, true\)/],
   ['CloudedSpecial.cs', '169: the panel is slot 0 content, same rule as the points', /GetContainedObject\(Slot\.ContainmentSlot_0\) as TreasureChestKeystonePanel;\r?\n[^\n]*TreasureKeep\(t != null && !t\.HasBeenDestroyed, false, sSpTravelDone, rowFlags, t == null \|\| CiInMark\(lotId, t\.ObjectId\.Value\)\)/],
+  ['CloudedEpCensus.cs', '173: late station recorded at the mark (pending, no piece)', /if \(s\.MarkPending && s\.MarkPieces\.Count == 0\) sCbStationLate\[s\.Id\] = true; else sCbStationLate\.Remove\(s\.Id\);/],
+  ['CloudedEpCensus.cs', '173: piece rule reads class, station parent and the late set', /StationPieceOut\(g is MultiGameObjectPiece, true, sCbStationLate\.ContainsKey\(b\.ObjectId\.Value\)\)/],
+  ['CloudedIdentity.cs', '173: late stations cleared with the mark', /sCbStations\.Clear\(\); sCbStationLate\.Clear\(\);/],
+  ['CloudedEpCensus.cs', '174: Spirit rule on every Spirit by parent', /LooseSpiritOut\(true, g\.Parent != null\)/],
+  ['CloudedEpCensus.cs', '175: footprint rule reads Null, key 0x37F, hidden model, parent', /FootprintOut\(true, key, \(g\.GetHiddenFlags\(\) & HiddenFlags\.Model\) != 0, g\.Parent != null\)/],
+  ['CloudedBorn.cs', '173-175: late objects counted in the shared state', /if \(CbLateObj\(g\)\) s\.Late\+\+; \}/],
+  ['CloudedWorldTypes.cs', '173-175: parts line carries late=', /" late=" \+ st\.Late \+/],
   ['CloudedIdentity.cs', '4: new ids carry class names', /return CloudedIdentityCore\.AliveGone\(want, ids, sCiWhere\) \+ CiNewClasses\(want, ids\);/],
   ['CloudedSpecial.cs', 'C: SpCall binds', /try \{ CbInvoke0\(o, m\); return true; \}/],
   ['CloudedBorn.cs', 'E: stations recorded at the mark', /CiMark\(lot\.LotId, st\.Ids\); CbStationsMark\(lot\);/],
