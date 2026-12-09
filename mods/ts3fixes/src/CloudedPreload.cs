@@ -30,6 +30,7 @@ namespace Ts3Fixes
         const int kPlReq = 6041, kPlDone = 6042, kPlCancel = 6043, kPlGated = 6044, kPlCapped = 6045;
         static bool PlOn() { return Instantiator.kCloudedPreload && !sPlHarnessOff && ShortcutOn("cloudedborn") && CbLive(); }
         static bool sPlHarnessOff;   // harness "off" / "on" only: a repro that re-clouds a lot next to the household (pagein-cost-sv)
+        static bool sPlPrefetchOff;  // docs/395: native answered -1 (offload off or older ts3native), fixed for the process
 
         sealed class PlLot { public ulong Id; public int State; public long ReqAt, LoadedAt; }
         static readonly Dictionary<ulong, PlLot> sPlLots = new Dictionary<ulong, PlLot>();
@@ -161,6 +162,11 @@ namespace Ts3Fixes
                 ids.Add(id); whys.Add(camFirst ? "cam" : why); dists.Add(camFirst ? dC : dA);
                 etas.Add(camFirst ? PreloadCore.EtaS(dC - PreloadCore.kCamExtraM, kCldFarM, 0) : PreloadCore.EtaS(dA, kCldFarM, extra));
             }
+            // docs/395 [Clouded] Offload prefetch: every lot that joins or waits on the cap gets its page file read and checked on
+            // native's file worker before its page-in (paged rows only, once per generation; -1 = native offload off: never asked
+            // again). Posted before the requests below, so the read starts before the page-in it serves.
+            for (int k = 0; k < ids.Count && !sPlPrefetchOff; k++)
+                if (CloudedIc.Prefetch(Lo(ids[k]), Hi(ids[k])) < 0) sPlPrefetchOff = true;
             List<int> admit = PreloadCore.Admit(etas, sPlLots.Count, cap);
             Dictionary<int, bool> took = new Dictionary<int, bool>();
             foreach (int k in admit)

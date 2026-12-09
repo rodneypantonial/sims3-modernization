@@ -29,6 +29,7 @@ static const ClStubIc kClStubs[] = {  // value -1 also answers ListRow's ~0u (no
     CL_STUB(LotJournal, -1), CL_STUB(LotJournalId, 0),  // docs/389 N2 (ic version 9): -1 = [Clouded] LotJournal off
     CL_STUB(IndexOf, -1),    CL_STUB(Gen, 0),          CL_STUB(LotObjects, -1),  // docs/389 N1 (ic version 8)
     CL_STUB(CallerFrames, -1),  // docs/370 §159.3 (ic version 10): -1 = no answer, ts3fixes reads StackTrace
+    CL_STUB(Prefetch, -1),  // docs/395 (ic version 11): -1 = [Clouded] Offload / OffloadPrefetch off
 };
 #undef CL_STUB
 static const void* ClStubFn(int v) {

@@ -7230,10 +7230,10 @@ every wall speaker of the lot whose `StereoMaster` is live (`CloudedMasterPushCo
 - Every pushed speaker first drops dead entries (destroyed speakers) from the master's list (R2, if a page-out did not Dispose).
 
 Household / selected / unknown scope (`CloudedMasterPushCore.Scope`): the active household's lot and a lot of the selected Sim's
-household are never re-pushed and not checked (they are never paged either; counter 1955, line `scope=household pushed=0
+household are never re-pushed and not checked (they are never paged either; counter 6109, line `scope=household pushed=0
 check=skipped`). A lot with a household while there is no active household yet (unknown scope counts as household: a pre-Play
 page-in) waits: line `deferred scope=unknown`, re-pushed and checked once the scope is known (`MrpLaterStep` in `CbStep`, lines with
-`late=1`; a late difference logs `check ... differs` and counts 1956 but cannot fail the census verdict already written). A lot
+`late=1`; a late difference logs `check ... differs` and counts 6110 but cannot fail the census verdict already written). A lot
 without a household (community, vacant) goes at once.
 Ship rule: default off like every clouded switch; it belongs ON in every clouded set (exactness), the set builds turn it on.
 
@@ -7247,7 +7247,7 @@ re-push on the page-out rows are expected as EA's push leaves them (`CloudedMast
 while on, whole and the master plays, on the master's list), because a save-loaded game starts with EA's own reload loss (R1) and the re-push repairs it.
 A difference adds 1 to `k.ReplayFail`: the page-in's census fails (`census=differs`, `recloud in ... census=differs`), so the
 existing round-trip and sweep repros catch it. Line `clouded-masterpush: check lot=0x.. dependents=N equal|differs [-row; +row]`.
-Counters 1952 pushed, 1953 effect half only, 1954 no master, 1955 scope refused, 1956 check differs (registry `fixes-1952`).
+Counters 6106 pushed, 6107 effect half only, 6108 no master, 6109 scope refused, 6110 check differs (registry `fixes-6106`; 1952-1956 before the 1208p fold).
 
 Harness op (`CloudedBornCheck`, also with born off): `masterpush:<hex lot>` (or `masterpush:setup`, the lot of `masterpush-setup`,
 §166.6) -> `clouded-masterpush: rows lot= n= fxm= [Class fx= mfx= master= on= bc= mon= ml=; ...]` (raw keys).
@@ -7298,7 +7298,7 @@ Harness op (`CloudedBornCheck`, also with born off): `masterpush:<hex lot>` (or 
   6. EA already re-pushed (reference changed by a pending rank alarm): `AddPeripheralStereoSpeaker` is idempotent for the list, the
      effect is recreated with the same key; the check compares states, not counts.
   7. No stereo with linked speakers on the lot: SS lot 0x5DE50042E9F4D110 has 3 speakers under a StereoCheap (1208l census);
-     a speaker without a live master is skipped and counted (1954), its row keeps master=0 on both sides.
+     a speaker without a live master is skipped and counted (6108), its row keeps master=0 on both sides.
   8. Household lot picked: household lots are never born or re-clouded; a household scope page-in logs `scope=household ...
      check=skipped` (forbidden in the queues, so it is seen).
   9. Rank alarm still pending at the check (master=0 at the page-in): the 1208l defect itself shows the saved reference was equal
@@ -7322,7 +7322,7 @@ broken speaker stays listed, has the master's effect and no broadcaster; a repai
 (reflected `mAdditionalSpeakers`; every `IStereo` is a `Stereo`, V-746-8): add when absent, `SetupEffects(SpeakerVfxName)`. Its third
 statement (broadcaster + `StartMusic`) is exactly what `OnBroken` undoes, so it is left out. Before any push, destroyed entries are
 dropped from the list. The check row gains `ml=` and `Expect` demands `ml=1` under a master, so a skipped re-add fails the census.
-Same scope exemptions (household / selected never, unknown waits). Counter 1953 now counts these re-adds (line `list-fx=N`, was
+Same scope exemptions (household / selected never, unknown waits). Counter 6107 now counts these re-adds (line `list-fx=N`, was
 `fx-only=N`).
 
 **Tests**: selftest `cloudedmasterpush`: the 32-combination model now tracks the list for every case (no broken exception); a model

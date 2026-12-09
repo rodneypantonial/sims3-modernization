@@ -9057,3 +9057,24 @@ Same columns as §3. Decompiled Sims3GameplaySystems (game-copy, not committed).
 | I-741-4 | 396 §5 | Real compiled size is ~1.7 KB per warm body (1228 rows ~2.1 MB), so CloudWarmKB=2048 may refuse the last bodies (the queue arms use 3072, Rodney 12-09) | 2026-11-15 pass: 5741 bodies in 8926 KB = 1.55 KB; warm bodies are larger on average (IL bound 50675 KB is an upper bound) | `sv-cwarm-m1-1209` jitwarm line `code N of 2048 KB` and `CloudWarm KB used up` count | used <= 2048 with refused 0 | refused > 0 | inferred |
 | I-741-5 | 396 §3 | Compiling a drained warm body at a JitTick boundary is safe: no compiled code runs between ticks and the body's words flip there like every other patch | monojit.cpp JitSetPatched / YB comment (patch at tick boundaries) | `sv-cwarm-m2-1209` (verifier) | no MISMATCH / fault | MISMATCH or fault on a warm body | inferred |
 | P-741-6 | 396 §6 | Parked: a forced pre-transform of every warm body at world load (would compile bodies not yet called); needs a transform context outside a transform (RE) | - | - | - | - | parked |
+
+## 738. Clouded offload: EA's share mode on page opens (2026-12-09, docs/395 §2, `feature/clouded-offload-1209`, static, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-738-1 | 395 §2 | EA's DBPF open of a page file shares read only, so a worker handle (flush or check) held on that page at the page-in could fail EA's open; the page-in therefore drains a pending flush or check of its lot first (`CoPageReady`) | share mode of the EA open not read in the disassembly | read the CreateFileW share argument on the package open path, or run coff-preload-ring-sv: `drain at paged page-in` lines and no page-in failure | page-ins ok | a page-in open failure with Offload=1 | inferred (handled by drain) |
+
+## 739. Clouded offload: deferred flush durability (2026-12-09, docs/395 §2, static, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-739-1 | 395 §2 | Dropping `MOVEFILE_WRITE_THROUGH` and running `FlushFileBuffers` on the worker loses a clouded write only on power loss or an OS crash in that window: ExitProcess and a game crash leave the bytes in the OS cache, which Windows writes later | Win32 cache semantics; the ledger write stays synchronous | none needed for the game path; read-back after a killed game in a save-load job | files intact after kill | a torn or missing store file after a process kill | inferred |
+
+## 740. Clouded offload: what the prefetch buys (2026-12-09, docs/395 §1 #3, static, not run)
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-740-1 | 395 §1 | EA's resource read (`GetResource` 0x4B0480) holds the global lock 0xFB2CD0 over ReadFile, decompression and the factory, with no mmap, so EA streaming cannot be called off the sim thread | docs/08 §2.2 disassembly | read | - | - | verified (docs/08) |
+| I-740-1 | 395 §1 #3 | Reading a lot's page file on the worker before its page-in (the check job) leaves the file in the OS cache, so EA's later read of the same page is served from memory | the check reads the whole page; Windows file cache keeps recently read files | counts only (12-08 rule): `check-bytes` and `hits` in `cloudoff summary`; no timing run | hits > 0 on the preload ring job | hits 0 with prefetch > 0 | inferred |
+| I-740-2 | 395 §7.2 | Flush, prune and check results are not needed by the sim thread for seconds after their post, so moving them saves their time; only the save-load snapshot (first deferred page-in) and must-load checks right after a load can force a drain (moved wait) | post and use sites in clouded.cpp; play cadence of page-outs / saves | `cloudoff waits` per drain kind and `cloudoff net ... verdict=` on the clouded-offload-1209 jobs | verdict=saving, waits only under pagein / quit / save | verdict=moved-waits, or rewrite / pageout waits | inferred |
+| I-740-3 | 395 §8.3 | A preload-ring prediction comes seconds to tens of seconds before its page-in, and a page read + CRC takes ms at background I/O priority, so nearly every predicted check finishes first (hit) | ring radius >= 250 m, walk / drive speeds, page sizes 0.1-5 MB | `cloudoff readpool ... hit= late= miss=` on coff-readpool-preload-ring-sv | hit > late | late >= hit | inferred |

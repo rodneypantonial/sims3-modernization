@@ -31,7 +31,7 @@ namespace Ts3Fixes
     // yet (unknown scope, a pre-Play page-in) waits: re-pushed and checked once the scope is known (MrpLaterStep, CbStep). Memory only, nothing in a save. Counters 1952-1956.
     public static partial class Fixes
     {
-        const int kMrpPushed = 1952, kMrpListFx = 1953, kMrpNoMaster = 1954, kMrpScope = 1955, kMrpDiffers = 1956;
+        const int kMrpPushed = 6106, kMrpListFx = 6107, kMrpNoMaster = 6108, kMrpScope = 6109, kMrpDiffers = 6110;   // registry fixes-6106 (1208p fold; was 1952-1956, which overlapped cloudedborn)
 
         // born marks live as the mark's own class lists (cleared at the next mark pass, FpClear; game 1 marks, game 2 pages in);
         // re-cloud marks live for the world session; Later = page-ins whose scope was unknown (re-pushed once there is an active household)
