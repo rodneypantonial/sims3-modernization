@@ -7052,3 +7052,39 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
 
+
+## 162. EP census fixes from the EA fix2 runs: spawner Spirit, tomb treasure, swapped-method replay calls, social jigs (2026-12-09, `bugfix/clouded-ep-census-1209`, built, NOT RUN)
+
+Source: EA laptop fix2 census + sweep runs (`world-census-ep-1208l-sp-fix2-ea-*`). No new switch: census rules under `cloudedborn`
+(default off); the hooks only record ids and run EA's body unchanged. Household / selected-Sim / unknown-scope rules unchanged
+(nothing here acts on a Sim). Rules: `CloudedEpCensusCore.cs` (pure); shells: `CloudedEpCensus.cs`, `CloudedBorn.cs`, `CloudedSpecial.cs`.
+
+- **A Spirit** (`0xB128002B61C89DB0 116/115 diff extra Spirit`, `0xADE50029CF5C2340 nativeonly=1[class=Spirit src=native]`, worth 62771/62808).
+  EA's `SpiritMaker.MakeSpiritFromSpawner` (Insect / RockGemMetal / Seed spawners; 10 % day, 25 % night) places a Spirit on the
+  spawner's lot; it then only moves within that lot (`MoveToNewLocation(this, LotCurrent)`) [verified, decompiled]. A Spirit is
+  persisted (alarm `AlwaysPersisted`, `ExportContent`) [verified], so the class alone never exempts: hooks on `MakeSpiritFromSpawner`
+  and `MakeSpirit` (4 args) record the ids made inside the spawner call this session (`sCbTransient`, cleared at world quit).
+  Recorded Spirits are random objects (`CbRandomObj`: out of count, census, worth, fingerprint); a native-only recorded one stays
+  out of the native key list (count unchanged). A Spirit from the save, a career or an interaction counts.
+- **B tomb treasure** (Egypt `0x6C11002A4B3CE350 253/230`, France `0xB128002ADF784A80`). Vanilla rolls on `GameStates.TravelComplete`
+  (`TreasureSpawnPoint.OnTravelComplete`: `SpawnTreasure` returns at once when `mSpawnedTreasure != null`, then
+  `SetupEventListening`) [verified, decompiled]: the born page-in replay is that first roll. But `CbWorldStartReplay` also runs for
+  re-cloud rows (`kFlagPaged`), whose page is EA's own per-lot serializer (§75.1): the replay re-rolled a looted chest
+  (`ResetTreasureChestSettings`) and refilled an emptied spawn point. **Exactness bug, fixed:** `TreasureRollDue` = TravelComplete
+  seen, lift on, born row only; the page already carries the tomb state (no extra carry). The born roll's new objects
+  (before/after id diff) go to `CbKeepLate` (kept beside the layer as §17 spawns).
+- **C `SetupEventListening: TargetException`** (Egypt 24, France 13 lines). Ours [verified]: `tspawninvdup` swaps
+  `TreasureSpawnPoint.SetupEventListening` and the swap moves the method's class word to the hook class, so `MethodInfo.Invoke`
+  refuses the spawner (the known pattern, `CloudedTomb.cs`, `CloudedCatchUp.cs`). Effect: the born replay skipped EA's second
+  `SetupEventListening` (vanilla: one more subscription, the EA duplicate tspawninvdup removes). Fix for every site of the pattern:
+  `CbInvoke0` binds a no-argument void instance method (`Bind`), anything else keeps `Invoke`; used by `SpCall`, the spawner alarm /
+  stereo / VelvetRopes / chest reset / tomb info / fires / spawn-gate clear calls. The selftest fails on any instance no-argument
+  `Invoke` left in those files.
+- **D social jigs** (`Varg's Tavern 0x5DE5004979805760 extra SocialJigOnePerson`). `Jig.ExportContent` returns false (never saved)
+  [verified, decompiled]; still origin-gated: a `SocialJig.OnStartup` after EA's world start records the id; recorded jigs are
+  random objects as A. A jig started during the world load counts.
+- **E SU station** (`0x29BC0050C0AD99A0 extra LeverOfDoom,MagneticPulseArray,MindMelderModule,PadTieNode unpaired=4`): **not built**
+  (handoff `docs/handoff/ep-census-1209.md`).
+
+Readiness (A-D): `tools/selftest/epcensus/run.ts` on real log lines: branch coverage 24/24 condition outcomes; core mutants 15/15
+killed (incl. origin removed, re-roll allowed); shape mutants 10/10 killed. Pre-mortem and queue dry-runs: in the handoff until E lands.

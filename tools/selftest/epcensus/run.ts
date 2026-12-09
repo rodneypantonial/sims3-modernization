@@ -1,0 +1,106 @@
+// Offline self-check of the EP census fixes (mods/ts3fixes/src/CloudedEpCensusCore.cs, docs/370 §162): core tests on real
+// log lines, branch coverage (every condition outcome seen), core mutants (each must FAIL) and source-shape checks of the
+// shells (each with a source mutant it must catch). Windows (.NET Framework csc).
+//   node tools/selftest/epcensus/run.ts
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest', 'epcensus');
+mkdirSync(out, { recursive: true });
+const TEST = join(import.meta.dirname, 'EpCensusTest.cs');
+const core0 = readFileSync(join(SRC, 'CloudedEpCensusCore.cs'), 'utf8');
+let bad = 0;
+const fail = (m: string) => { console.log(`FAIL ${m}`); bad++; };
+
+function run(tag: string, core: string, extra: string[] = []): boolean | 'nocompile' {
+  const cs = join(out, `core-${tag}.cs`), exe = join(out, `t-${tag}.exe`);
+  writeFileSync(cs, core);
+  try { execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, TEST, cs, ...extra], { stdio: 'pipe' }); } catch { return 'nocompile'; }
+  try { execFileSync(exe, [], { stdio: tag === 'base' ? 'inherit' : 'pipe' }); return true; } catch { return false; }
+}
+
+if (run('base', core0) !== true) { console.log('FAIL epcensus core tests'); process.exit(1); }
+
+// branch coverage: every condition of the rules wrapped, each must be seen true and false
+const COV = `namespace Ts3Fixes { public static class Cov { static readonly System.Collections.Generic.Dictionary<string, int> s = new System.Collections.Generic.Dictionary<string, int>();
+  static Cov() { System.AppDomain.CurrentDomain.ProcessExit += delegate { var l = new System.Collections.Generic.List<string>(); foreach (var e in s) l.Add(e.Key); System.IO.File.WriteAllLines(System.Environment.GetEnvironmentVariable("EPCOV"), l.ToArray()); }; }
+  public static bool B(string id, bool v) { s[id + (v ? ":T" : ":F")] = 1; return v; } } }`;
+const CONDS: [string, string][] = [
+  ['origin == kOriginSpawnerSpirit && isSpirit', 'Cov.B("a.origin", origin == kOriginSpawnerSpirit) && Cov.B("a.spirit", isSpirit)'],
+  ['origin == kOriginSocialJig && isSocialJig', 'Cov.B("d.origin", origin == kOriginSocialJig) && Cov.B("d.jig", isSocialJig)'],
+  ['return travelDone && lifted && (rowFlags & kRowPaged) == 0;', 'return Cov.B("b.travel", travelDone) && Cov.B("b.lift", lifted) && Cov.B("b.born", (rowFlags & kRowPaged) == 0);'],
+  ['if (!had.ContainsKey(v))', 'if (Cov.B("b.new", !had.ContainsKey(v)))'],
+  ['return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return Cov.B("c.inst", !isStatic) && Cov.B("c.void", returnsVoid) && Cov.B("c.noarg", paramCount == 0) && Cov.B("c.target", hasTarget);'],
+];
+let inst = core0;
+for (const [a, b] of CONDS) { if (inst.split(a).length !== 2) { fail(`coverage anchor: ${a}`); continue; } inst = inst.replace(a, b); }
+const covCs = join(out, 'cov.cs'), covOut = join(out, 'cov.txt');
+writeFileSync(covCs, COV);
+if (existsSync(covOut)) rmSync(covOut);
+process.env.EPCOV = covOut;
+if (run('cov', inst, [covCs]) !== true) fail('instrumented tests');
+const seen = existsSync(covOut) ? new Set(readFileSync(covOut, 'utf8').split(/\r?\n/).filter(Boolean)) : new Set<string>();
+const ids = [...inst.matchAll(/Cov\.B\("([^"]+)"/g)].map((m) => m[1]);
+let hit = 0;
+for (const id of ids) for (const v of ['T', 'F']) { if (seen.has(`${id}:${v}`)) hit++; else fail(`branch not covered: ${id}:${v}`); }
+console.log(`epcensus branch coverage: ${hit}/${ids.length * 2} condition outcomes`);
+
+// core mutants: [name, exact text, replacement]; each must FAIL the tests
+const MUTS: [string, string, string][] = [
+  ['A: origin check removed (class alone)', 'origin == kOriginSpawnerSpirit && isSpirit', 'isSpirit'],
+  ['A: class check removed (origin alone)', 'origin == kOriginSpawnerSpirit && isSpirit', 'origin == kOriginSpawnerSpirit'],
+  ['D: origin check removed (class alone)', 'origin == kOriginSocialJig && isSocialJig', 'isSocialJig'],
+  ['D: class check removed', 'origin == kOriginSocialJig && isSocialJig', 'origin == kOriginSocialJig'],
+  ['A/D: or of origins', '(origin == kOriginSpawnerSpirit && isSpirit) || (origin == kOriginSocialJig && isSocialJig)', '(origin != kOriginNone) && (isSpirit || isSocialJig)'],
+  ['B: re-roll allowed on re-cloud', 'return travelDone && lifted && (rowFlags & kRowPaged) == 0;', 'return travelDone && lifted;'],
+  ['B: travel ignored', 'return travelDone && lifted && (rowFlags & kRowPaged) == 0;', 'return lifted && (rowFlags & kRowPaged) == 0;'],
+  ['B: lift ignored', 'return travelDone && lifted && (rowFlags & kRowPaged) == 0;', 'return travelDone && (rowFlags & kRowPaged) == 0;'],
+  ['B: wrong paged bit', 'kRowPaged = 0x00800000u', 'kRowPaged = 0x00000008u'],
+  ['B: made keeps duplicates', 'if (!had.ContainsKey(v)) { had[v] = true; r.Add(v); }', 'if (!had.ContainsKey(v)) { r.Add(v); }'],
+  ['B: made lists lot content', 'if (!had.ContainsKey(v))', 'if (true)'],
+  ['C: static binds', 'return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return returnsVoid && paramCount == 0 && hasTarget;'],
+  ['C: valued binds', 'return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return !isStatic && paramCount == 0 && hasTarget;'],
+  ['C: arguments bind', 'return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return !isStatic && returnsVoid && hasTarget;'],
+  ['C: no target binds', 'return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return !isStatic && returnsVoid && paramCount == 0;'],
+];
+let killed = 0;
+MUTS.forEach(([name, a, b], i) => {
+  if (core0.split(a).length !== 2) { fail(`mutation anchor not unique or missing: ${name}`); return; }
+  const ok = run(`m${i}`, core0.replace(a, b));
+  if (ok === 'nocompile') { fail(`mutant does not compile: ${name}`); return; }
+  if (ok) fail(`SURVIVED mutation: ${name}`); else killed++;
+});
+
+// source shape: the shells call the rules where the census reads (each with a source mutant that must be caught)
+const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
+type Shape = [string, string, RegExp];
+const SHAPES: Shape[] = [
+  ['CloudedBorn.cs', 'A/D: CbRandomObj takes the transient rule', /SwStock\(g\) \|\| CbTransientObj\(g\); \}/],
+  ['CloudedBorn.cs', 'A: native-only spirit out of the key list after NativeOnlyOut', /NativeOnlyOut\(kt\)\) \{ s\.Fx\+\+; continue; \}\r?\n\s*if \(CbTransientNative\(o\.Value\)\) continue;/],
+  ['CloudedBorn.cs', 'A/D: origin records cleared at world quit', /MpReset\(\);[^\n]*\r?\n\s*sCbTransient\.Clear\(\);/],
+  ['CloudedBorn.cs', 'A/D: hooks applied', /ApplyCloudedEpCensus\(\);/],
+  ['CloudedEpCensus.cs', 'A: spirit recorded only inside MakeSpiritFromSpawner', /r && spirit != null && sCbSpiritSpawner > 0\) CbTransientAdd\(spirit\.ObjectId\.Value, CloudedEpCensusCore\.kOriginSpawnerSpirit\)/],
+  ['CloudedEpCensus.cs', 'D: jig recorded only after world start', /if \(sCbWorldStarted\) CbTransientAdd\(ObjectId\.Value, CloudedEpCensusCore\.kOriginSocialJig\)/],
+  ['CloudedEpCensus.cs', 'A/D: rule reads class and origin', /TransientOut\(o, g is Sims3\.Gameplay\.Objects\.Spawners\.Spirit, g is SocialJig\)/],
+  ['CloudedSpecial.cs', 'B: roll guarded by the row flags', /TreasureRollDue\(sSpTravelDone, [^\n]*CloudedIc\.Expect\(Lo\(lot\.LotId\), Hi\(lot\.LotId\), 3\)\)\) return;/],
+  ['CloudedSpecial.cs', 'B: made objects kept', /CloudedEpCensusCore\.Made\(before, CbLotObjIds\(lot\)\)\)[^\n]*CbKeepLate\(g\)/],
+  ['CloudedSpecial.cs', 'C: SpCall binds', /try \{ CbInvoke0\(o, m\); return true; \}/],
+];
+let shapeKilled = 0;
+for (const [f, name, re] of SHAPES) {
+  const t = rd(f);
+  if (!re.test(t)) { fail(`shape: ${name}`); continue; }
+  const mutated = t.replace(re, '/*dropped*/');
+  if (re.test(mutated)) fail(`shape mutant survived: ${name}`); else shapeKilled++;
+}
+// C, all sites: no instance no-argument MethodInfo.Invoke left in the clouded replay shells (a swap would throw TargetException)
+for (const f of ['CloudedSpecial.cs', 'CloudedReplay.cs', 'CloudedTomb.cs', 'CloudedWorldTypes.cs', 'CloudedSpawnGate.cs']) {
+  const hits = rd(f).split('\n').filter((l) => /\b(?:alarm|vr|reset|fires|clear|stop|start|auto|m)\.Invoke\((?!null)[^,]+, null\)/.test(l) || /\)\.Invoke\(lot\.TombRoomManager, null\)/.test(l));
+  if (hits.length) fail(`C: ${f} still invokes an instance method by reflection: ${hits[0].trim().slice(0, 120)}`);
+}
+console.log(`epcensus mutations: killed ${killed}/${MUTS.length} core, ${shapeKilled}/${SHAPES.length} shape`);
+if (bad) process.exit(1);
+console.log('epcensus ok');
