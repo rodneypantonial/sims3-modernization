@@ -2088,6 +2088,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
+    if (op == 11) return ClHbvLive(id, count | (ClU64)census << 32);  // docs/370 §172: a unit re-cloud's live capture (no mark needed)
     if (!g_clMarkFor[0]) return -1;
     if (op == 10) return ClHbvMark(id, count | (ClU64)census << 32);  // docs/394 §14: hull = count (lo), census (hi)
     if (op == 6) {  // §56: object (count = lo, census = hi) of lot id clouds on a keep lot
@@ -2823,7 +2824,9 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"DestroyRecord", 0, ini) == 1) ClDrApply();  // docs/384 §4.1 r2k: default 0
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"LotJournal", 0, ini) == 1)  // docs/389 N2: default 0, no detour
         g_clJnOn = true, Log("OK   clouded: lot journal LotJournal=1 (object event 4 node via 0x936BC0, armed by ts3fixes, ring %d creates)", (int)CL_JN_CAP);
-    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"HouseboatVisual", 0, ini) == 1)  // docs/394 §14: default 0
+    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"HouseboatVisual", 0, ini) == 1 && !ClHbvRowsMapped())  // docs/370 §172
+        Log("SKIP clouded: houseboat visual HouseboatVisual=1 has unresolved address rows on this exe build (stays off)");
+    else if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"HouseboatVisual", 0, ini) == 1)  // docs/394 §14: default 0
         g_clHbvOn = PatchCalls("clouded: houseboat visual HouseboatVisual=1 (attach call 0xAEA20F -> 0xAE3CD0 + docked clouded boat: EA link + hull model)", kClHbvSite, 1);
     if (g_clImpOn) Log("OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped for clouded lots not paged in; household, active, destination, edit modes exempt)");
     ts3native_clouded.enabled = g_clLive ? 1 : 0;

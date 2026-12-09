@@ -20,12 +20,13 @@ namespace Ts3Fixes
     // vanilla. After the port lot pages in, the fresh hull (it reads its own mHouseboatLotId back) re-parents the lot through
     // EA's Lot.ParentToHouseboat (the world-builder fixup a page row does not replay).
     // Household: a houseboat of the household or unknown scope, any household Sim on any houseboat, or an unknown active household
-    // refuses (CloudedHouseboatsCore.Candidate via HbHouseholdSails); both members also pass RecloudDecide and every RcOut check.
+    // refuses (CloudedHouseboatsCore.Candidate via HbHouseholdSails), as do a household port lot and a departure due within the
+    // page-in lead (docs/370 §172); both members also pass RecloudDecide and every RcOut check.
     // Counters [6000] units out, [6001] units refused, [6002] hull re-parents.
     public static partial class Fixes
     {
         const int kRcUnitOuts = 6000, kRcUnitRefused = 6001, kRcUnitRebinds = 6002;
-        static bool RcUnitsOn() { return RecloudOn() && ShortcutOn("cloudedrecloudunits"); }
+        static bool RcUnitsOn() { return RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats; }   // docs/370 §172: units only with houseboat clouding on
 
         // the unit op in flight: these two lots pass RcUnitRefusal (the houseboat lot also the houseboat rule)
         static ulong sRcUnitHb, sRcUnitPort;
@@ -58,7 +59,7 @@ namespace Ts3Fixes
                 bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));   // unknown scope counts as household
                 bool busy = hull.InUse || hull.GetDriver() != null;
                 int w = CloudedHouseboatsCore.Candidate(HbHouseholdSails(), g != null, true, hullHh, hull.IsDocked, hull.LotCurrent == dock,
-                    hb != null && hb.GetHouseboat() == hull, busy, 0, twoHulls);
+                    hb != null && hb.GetHouseboat() == hull, busy, 0, twoHulls, HbPortHousehold(dock), HbDepartSoon(hull, HbHelmQueued()));   // docs/370 §172
                 return w == CloudedHouseboatsCore.kCandidate ? null : CloudedHouseboatsCore.Why(w);
             }
             catch (Exception x) { return "gate threw " + x.GetType().Name + " (unknown scope)"; }
@@ -133,6 +134,9 @@ namespace Ts3Fixes
             {
                 if (!hbOut)
                 {
+                    // docs/370 §172: [Clouded] HouseboatVisual shows this docked boat while the unit is out (native op 11, live list
+                    // only; off or unmapped: -1, nothing kept)
+                    HbLog("cloudedhouseboats: visual capture live unit=" + unit + " lot=0x" + hbId.ToString("X16") + " rc=" + CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0));
                     string a = RcOut(hbId);
                     if (!RcIsOut(hbId)) { if (!a.Contains(" in flight")) c[kRcUnitRefused]++; return a; }   // nothing out: a plain refusal or a retry
                     if (CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)

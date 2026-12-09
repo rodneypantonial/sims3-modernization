@@ -499,7 +499,7 @@ namespace Ts3Fixes
                     if (VnOn() && f.UntaggedVenue == CloudedCore.kYes) { venueType = CbCountedVenueType(lot); if (venueType > 0) f.UntaggedVenue = CloudedCore.kNo; else venueType = 0; }
                     int r = CloudedCore.Decide(f, vacantOn, VnOn());
                     int hbUnit = HbUnitAtMark(lot.LotId);
-                    if (hbUnit > 0) r = HbMember(lot, f, vacantOn, r);   // docs/370 §44: the unit's houseboat-lot lift, NPC homes via UnloadDesim
+                    if (hbUnit > 0) r = HbMember(lot, f, vacantOn, r, false);   // docs/370 §44 / §172: the unit's houseboat-lot lift; NPC homes as static ones (DesimClear above)
                     // docs/370 sec. 56 kCloudedKeepObjects: a lot pinned only by kept kinds is born with them loaded. Sims on or bound
                     // for it page it in (SimRefers / SimsOn), never de-simmed: the desim lift is dropped for these lots.
                     List<ObjectGuid> cloudIds = null;

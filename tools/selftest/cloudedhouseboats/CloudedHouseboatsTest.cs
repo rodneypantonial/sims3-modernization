@@ -66,6 +66,29 @@ static class CloudedHouseboatsTest
         Check(C2(true, true, true, false, true, true, true, false, 0, true) == CloudedHouseboatsCore.kHouseholdSails, "household sails before conflict");
         Check(C2(false, true, true, false, true, true, true, false, 0, false) == CloudedHouseboatsCore.kCandidate, "no conflict: candidate");
 
+        // docs/370 §172: household port lot and departure gate (12-arg Candidate; the 10-arg one passes false, false)
+        Func<bool, bool, int> C3 = (port, depart) => CloudedHouseboatsCore.Candidate(false, true, true, false, true, true, true, false, 0, false, port, depart);
+        Check(C3(false, false) == CloudedHouseboatsCore.kCandidate, "no household port, no departure: candidate");
+        Check(C3(true, false) == CloudedHouseboatsCore.kPortHousehold, "household (or unknown) port lot never");
+        Check(C3(false, true) == CloudedHouseboatsCore.kDepartSoon, "departure due: stays loaded");
+        Check(CloudedHouseboatsCore.Candidate(false, true, false, false, false, false, false, false, 0, false, false, true) == CloudedHouseboatsCore.kCandidate, "empty dock: no hull, no departure");
+        Check(CloudedHouseboatsCore.Candidate(false, true, true, true, true, true, true, false, 0, false, true, true) == CloudedHouseboatsCore.kHouseholdBoat, "household boat before port and departure");
+        Check(CloudedHouseboatsCore.Candidate(false, true, true, false, true, true, true, false, 0, true, true, false) == CloudedHouseboatsCore.kPortHousehold, "household port before the conflict");
+        Check(CloudedHouseboatsCore.Candidate(false, true, true, false, true, true, true, true, 0, false, false, true) == CloudedHouseboatsCore.kHullBusy, "busy before departure");
+        Check(CloudedHouseboatsCore.Candidate(false, true, true, false, true, true, true, false, 15, false, false, true) == CloudedHouseboatsCore.kDepartSoon, "departure before units full");
+        Check(CloudedHouseboatsCore.Candidate(false, true, true, false, false, true, true, false, 0, false, false, true) == CloudedHouseboatsCore.kHullNotDocked, "sailing reads as not docked first");
+        Check(CloudedHouseboatsCore.Why(99) == "why 99" && CloudedHouseboatsCore.Why(CloudedHouseboatsCore.kPortHousehold) == "household port lot" && CloudedHouseboatsCore.Why(CloudedHouseboatsCore.kDepartSoon).StartsWith("departure"), "why texts");
+        // DepartSoon(helmQueued, alarmKnown, alarmArmed, minutes, npcHousehold)
+        double L = CloudedHouseboatsCore.kDepartLeadMinutes;
+        Check(CloudedHouseboatsCore.DepartSoon(false, true, true, L, true), "alarm due at the lead: departing");
+        Check(!CloudedHouseboatsCore.DepartSoon(false, true, true, L + 1, true), "alarm past the lead: not departing");
+        Check(CloudedHouseboatsCore.DepartSoon(false, true, true, 0, true), "alarm due now (or not found): departing");
+        Check(!CloudedHouseboatsCore.DepartSoon(false, true, false, 0, true), "no alarm armed: not departing");
+        Check(!CloudedHouseboatsCore.DepartSoon(false, true, true, 10, false), "vacant boat: EA never moves it");
+        Check(CloudedHouseboatsCore.DepartSoon(true, true, false, 0, false), "helm interaction queued: departing");
+        Check(CloudedHouseboatsCore.DepartSoon(false, false, false, 9999, false), "unreadable alarm: departing");
+        Check(L == 150, "lead = one page-in lead (CloudedCore.kRoleLeadMinutes)");
+
         Console.WriteLine(fails == 0 ? "cloudedhouseboats ok" : fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

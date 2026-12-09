@@ -26,6 +26,14 @@ static const DWORD CL_HBV_SCENE_ADD = TS3A(0x006E84B0), CL_HBV_SCENE_REM = TS3A(
 static const DWORD CL_HBV_MODEL_CTOR = TS3A(0x006F5B40), CL_HBV_MODEL_KEY = TS3A(0x006F4860), CL_HBV_MODEL_FLAG = TS3A(0x006F4840);
 static const DWORD CL_HBV_RESMGR = TS3A(0x004AFD20), CL_HBV_SOM = TS3A(0x006FDE10), CL_HBV_SOM_FIND = TS3A(0x006FE3B0);
 static const DWORD CL_HBV_NAME_LINK = TS3A(0x01068D7C), CL_HBV_NAME_OBJ = TS3A(0x01068D58), CL_HBV_MODEL_VT = TS3A(0x00FF97F8);
+// an exe build whose table leaves any row 0 (unresolved) never installs the visual (docs/370 §172)
+static bool ClHbvRowsMapped() {
+    const DWORD r[] = { CL_HBV_SITE, CL_HBV_ATTACH, CL_HBV_ALLOC, CL_HBV_LINK_CTOR, CL_HBV_C_CTOR, CL_HBV_LINK_SET, CL_HBV_RAWPTR,
+        CL_HBV_COMPTR, CL_HBV_GROUP_LINK, CL_HBV_SCENE_ADD, CL_HBV_SCENE_REM, CL_HBV_SCENE, CL_HBV_MODEL_CTOR, CL_HBV_MODEL_KEY,
+        CL_HBV_MODEL_FLAG, CL_HBV_RESMGR, CL_HBV_SOM, CL_HBV_SOM_FIND, CL_HBV_NAME_LINK, CL_HBV_NAME_OBJ, CL_HBV_MODEL_VT };
+    for (DWORD a : r) if (!a) return false;
+    return true;
+}
 enum { CL_HBV_MAX = 16 };
 struct ClHbv { ClU64 lot, hull; DWORD key[4]; DWORD hm[16], cm[16]; DWORD obj; u8 state; };  // state 0 none, 1 shown, 2 refused (logged)
 static ClHbv g_clMarkHbv[CL_HBV_MAX];
@@ -74,14 +82,11 @@ static int ClParseHbv(const char* p, size_t n, ClHbv* out, int cap) {
     return k;
 }
 
-// Mark op 10 (sim thread, inside a mark): capture the live hull's key and pose for houseboat lot `lot`. <0 = not captured.
-static int ClHbvMark(ClU64 lot, ClU64 hull) {
-    if (!g_clHbvOn) return -1;
-    if (g_clMarkHbvN >= CL_HBV_MAX) return -2;
+// capture the live hull's key and pose for houseboat lot `lot` into h. <0 = not captured.
+static int ClHbvCapture(ClHbv& h, ClU64 lot, ClU64 hull, const char* when) {
     const DWORD som = ((DWORD(__cdecl*)())(uintptr_t)CL_HBV_SOM)();
     const DWORD o = som ? CL_T2(CL_HBV_SOM_FIND, som, (DWORD)hull, (DWORD)(hull >> 32)) : 0;
     if (!o || !Readable((const void*)(uintptr_t)o, 0x248) || CL_RD(o) != CL_HBV_MODEL_VT) return -3;
-    ClHbv& h = g_clMarkHbv[g_clMarkHbvN];
     h = ClHbv{}, h.lot = lot, h.hull = hull;
     memcpy(h.key, (const void*)(uintptr_t)(o + 0x238), sizeof h.key);
     memcpy(h.hm, (const void*)(uintptr_t)(o + 0x80), sizeof h.hm);
@@ -90,8 +95,28 @@ static int ClHbvMark(ClU64 lot, ClU64 hull) {
     const DWORD c = r && Readable((const void*)(uintptr_t)r, 0x3D8) ? CL_RD(r + 0x2A4) : 0;
     if (c && Readable((const void*)(uintptr_t)c, 0xC0)) memcpy(h.cm, (const void*)(uintptr_t)(c + 0x80), sizeof h.cm);
     if (!h.key[0] && !h.key[1]) return -4;
-    Log("clouded: hbvis mark lot=0x%016I64X hull=0x%016I64X key %08lX:%08lX:%08lX%08lX deck %s", lot, hull, h.key[2], h.key[3], h.key[1], h.key[0], c ? "link" : "hull");
-    return ++g_clMarkHbvN;
+    Log("clouded: hbvis %s lot=0x%016I64X hull=0x%016I64X key %08lX:%08lX:%08lX%08lX deck %s", when, lot, hull, h.key[2], h.key[3], h.key[1], h.key[0], c ? "link" : "hull");
+    return 0;
+}
+// Mark op 10 (sim thread, inside a mark): the born list's record (written to the skip list).
+static int ClHbvMark(ClU64 lot, ClU64 hull) {
+    if (!g_clHbvOn) return -1;
+    if (g_clMarkHbvN >= CL_HBV_MAX) return -2;
+    const int rc = ClHbvCapture(g_clMarkHbv[g_clMarkHbvN], lot, hull, "mark");
+    return rc < 0 ? rc : ++g_clMarkHbvN;
+}
+// Op 11 (writer: sim thread via CloudedIc.Mark; reader: ClHbvStep on the render update thread; docs/370 §172): a unit re-cloud captures its docked hull before the page-out, straight into the live list
+// (never the skip list or a save). The entry is written before the count grows, so the main thread never reads a half record;
+// a lot already listed keeps its entry (the main thread owns its state). <0 = not captured.
+static int ClHbvLive(ClU64 lot, ClU64 hull) {
+    if (!g_clHbvOn) return -1;
+    const LONG n = g_clHbvN;
+    for (LONG i = 0; i < n; i++) if (g_clHbv[i].lot == lot) return g_clHbv[i].hull == hull ? (int)i + 1 : -5;
+    if (n >= CL_HBV_MAX) return -2;
+    const int rc = ClHbvCapture(g_clHbv[n], lot, hull, "live");
+    if (rc < 0) return rc;
+    InterlockedExchange(&g_clHbvN, n + 1);
+    return (int)n + 1;
 }
 static void ClHbvRead(const char* p, size_t n) {  // sim thread, ClReadList (the world load)
     InterlockedExchange(&g_clHbvN, 0);
