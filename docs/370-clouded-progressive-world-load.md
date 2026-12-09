@@ -7794,3 +7794,11 @@ Change (diag and log text only, the result of `StationRemade` is unchanged, no n
 - [inferred] The pending rule can only fire on a refusal that `StationRemade` raised for another reason (slots/contained length differ); if the refusal was the slots check with pieces at the mark, the diag shows `why=pieces` and the rule does not apply. The rerun decides.
 
 Checks: `tools/selftest/epcensus` (7 new cases, 4 new mutants; 51/51 core mutants), set `clouded-1208l-ea169-sp-fix2h-ac` (fix2g-ac + this change), queue `world-su-station-fix2h-1209-ea` (su sweep + alarmcarry + recloudpend).
+
+## 184. Station check refused a late-assembled station (2026-12-10, `bugfix/ea-station-late-1210` EA, `bugfix/clouded-station-pending-1209` Steam, built EA, NOT RUN)
+
+Source: `su-clouded-sweep` on fix2h, `clouded-ids: station lot=0x29BC0050C0AD99A0 stations=1 pieces=0 remade=refused why=other markPieces=0 markPending=1`; page-in `random=4 late=4`. The sweep rows read `census=equal`; the job FAILed only on the forbidden-log rule `remade=refused`.
+- [verified, source] The station was pending with 0 pieces at the mark, so its pieces are late (§173): `CbRandomObj` keeps them out of `s.Ids`, hence out of the now-ids and out of the `pieces` count (0). EA has assembled the station by the check (4 slots).
+- [verified, source] `StationRemade` therefore refused at the slot loop (`!now.ContainsKey(v)`), not at `lotPiecesNow != slots` (first reading); `StationWhy` said "other" because `Slots.Count != 0`.
+- Fix (compare-only diag check, no switch, no Sim touched): `CbStationsNow` lists the slot ids `CbLateObj` keeps out of the census; `StationRemade(..., late)` accepts a slot missing from the now-ids only if it is in that list, subtracts those from the piece-count equality, and does not count them as remade ids. The `before` check (pending, 0 pieces, none gone) still gates the station. A missing slot that is not late, no late list, not pending, or pieces at the mark: refused as before. `StationWhy` gets "assembled" (pending at the mark, slots now).
+Checks: `tools/selftest/epcensus` (7 new cases incl. missing-not-late refused, 7 new mutants, coverage 94/94), set `clouded-1208l-ea169-sp-fix2k-on` (fix2j-on + this, same switches), queue `world-su-station-fix2k-1210-ea`.
