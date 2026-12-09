@@ -748,6 +748,9 @@ def ensure_selected_flags(path, flags=None):
 
 AUDIO_OFF = {**{k: '0' for k in ('voicelevel', 'soundfxlevel', 'ambientlevel', 'musiclevel')},
              **{k: '1' for k in ('voicemute', 'soundfxmute', 'ambientmute', 'musicmute')}}
+# EA laptop profile had enableintrotutorial = 1: a new Sunset Valley game ran the intro tutorial and travel_university refused
+# ("the intro tutorial is running", su-clouded-census-1208l-sp-ea 2026-12-09); every unattended launch starts with it off
+UNATTENDED_OPTS = {**AUDIO_OFF, 'enableintrotutorial': '0'}
 
 
 def set_ini_keys(text, want):
@@ -773,14 +776,14 @@ def ensure_audio_off(path):
         print(f'[ts3probe] WARN: {path} missing (first start writes it): audio not set for this launch', flush=True)
         return
     old = path.read_bytes().decode('latin-1')  # bytes: keep the game's CRLF
-    new = set_ini_keys(old, AUDIO_OFF)
+    new = set_ini_keys(old, UNATTENDED_OPTS)
     if new != old:
         path.write_bytes(new.encode('latin-1'))
-    got = ini_values(path.read_bytes().decode('latin-1'), list(AUDIO_OFF) + ['resolution', 'lastdevice'])
-    bad = {k: got[k] for k in AUDIO_OFF if got[k] != AUDIO_OFF[k]}
+    got = ini_values(path.read_bytes().decode('latin-1'), list(UNATTENDED_OPTS) + ['resolution', 'lastdevice'])
+    bad = {k: got[k] for k in UNATTENDED_OPTS if got[k] != UNATTENDED_OPTS[k]}
     if bad:
         raise SystemExit(f'[ts3probe] Options.ini audio read-back failed: {bad}; launch refused')
-    print(f"[ts3probe] Options.ini audio off ({'set' if new != old else 'already'}, read back ok); resolution {got['resolution']}, "
+    print(f"[ts3probe] Options.ini audio off, intro tutorial off ({'set' if new != old else 'already'}, read back ok); resolution {got['resolution']}, "
           f"lastdevice {got['lastdevice']}", flush=True)
 
 
@@ -908,6 +911,8 @@ def main():
         out = set_ini_keys(ini, AUDIO_OFF)
         assert ini_values(out, list(AUDIO_OFF) + ['focusmute']) == {**AUDIO_OFF, 'focusmute': '1'} and out.count('musiclevel') == 1
         assert set_ini_keys(out, AUDIO_OFF) == out
+        tut = set_ini_keys('enableintrotutorial = 1\r\nenabletutorial = 1\r\n', UNATTENDED_OPTS)
+        assert ini_values(tut, ['enableintrotutorial', 'enabletutorial']) == {'enableintrotutorial': '0', 'enabletutorial': '1'}
         assert all(STATE_CMD.match(c) for c in ('travel_vacation', 'load_save', 'play_household', 'cas_open', 'main_menu', 'switch_household'))
         assert not any(STATE_CMD.match(c) for c in ('auto_dialog', 'autopilot', 'time', 'game_state', 'pending_dialogs', 'do_interaction'))
         assert [console_holder(*a) for a in ((2, 2), (2, 1), (2, 0xFFFFFFFF))] == ['our session', 'another user', 'nobody']
