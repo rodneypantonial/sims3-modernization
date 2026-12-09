@@ -8079,3 +8079,153 @@ Source: `su-clouded-sweep` on fix2h, `clouded-ids: station lot=0x29BC0050C0AD99A
 - [verified, source] `StationRemade` therefore refused at the slot loop (`!now.ContainsKey(v)`), not at `lotPiecesNow != slots` (first reading); `StationWhy` said "other" because `Slots.Count != 0`.
 - Fix (compare-only diag check, no switch, no Sim touched): `CbStationsNow` lists the slot ids `CbLateObj` keeps out of the census; `StationRemade(..., late)` accepts a slot missing from the now-ids only if it is in that list, subtracts those from the piece-count equality, and does not count them as remade ids. The `before` check (pending, 0 pieces, none gone) still gates the station. A missing slot that is not late, no late list, not pending, or pieces at the mark: refused as before. `StationWhy` gets "assembled" (pending at the mark, slots now).
 Checks: `tools/selftest/epcensus` (7 new cases incl. missing-not-late refused, 7 new mutants, coverage 94/94), set `clouded-1208l-ea169-sp-fix2k-on` (fix2j-on + this, same switches), queue `world-su-station-fix2k-1210-ea`.
+
+## 186. Re-cloud sweep fix2g: spawner set keeps destroyed spawns, coin count re-rolled at import (2026-12-10, `bugfix/ea-spawner-staleref-1209` EA, `bugfix/clouded-spawner-staleref-1209` Steam, built EA, NOT RUN)
+
+Source: `egypt-clouded-sweep-1208l-sp-ea-fix2g` (rerun 12-09: 7 lots, PASS 3, FAIL 2, SKIP 2; the §180 pose fix works, `pose=equal`).
+1. **Dangling (lot 0xF5900029A6EC4130: `DigSite`, `InsectJig`, 2 cleared; lot 0xF590002AA5C9BB80: `DigSite`, 1 cleared): our bug, cause pinned to the spawn gate, mechanism inferred.**
+   - [verified, log] The holder is `Dictionary<IGameObject, ObjectSpawner+SpawnedObjectData>` (a spawner's `mObjectSet`); each lot's Dangling count equals its `spawngate cleared N ... via=recloud` count, lots with N=0 read none.
+   - [verified, decompile] EA removes a spawn from its spawner only in `RemoveObjectFromSpawner` (called from the `ObjectDisposed` handler and the inventory event); `DeleteOldestUntakenObject` and `ClearSpawnedObjects` just call `Destroy`.
+   - [inferred] `Destroy` only removes the proxy (`Simulator.DestroyObject`); `Dispose`, and with it `ObjectDisposed`, runs later: `ClearSpawnedObjects` destroys while enumerating `mObjectSet`, which would throw if the entry left the set at once. So at the re-cloud page write (400 ms after `SgClear`) and in the page-in Dangling walk the spawner still lists the destroyed spawn. This corrects the §106 comment ("Destroy fires ObjectDisposed -> RemoveObjectFromSpawner" read as synchronous, docs/76 inference).
+   - Fix (`CloudedSpawnGate.SgUnspawn`, no new switch, part of `cloudedspawngate`): every spawn `SgClear` destroyed (EA-cleared spawner members, the drop list, class B one-shots) is taken out of every spawner set that still lists it through EA's own `RemoveObjectFromSpawner(GameObject, bool updateSpawnAlarms=true)` by reflection, right after the destroys and before the mark / page write. Never edits the dictionary. An entry already gone is a no-op in EA's method, so the later `ObjectDisposed` is harmless. Household / selected-Sim / unknown-scope: only objects that already passed `SgClearable` (no household Sim on the reference list, not in use, no parent, not in an inventory) reach the list, so nothing new is touched. Log: `cloudedborn: spawngate unspawned N err E lot=0x...` after each clear (err -1 = EA method not found; nothing removed). Errors count in [6022].
+   - [inferred] If a rerun still shows Dangling with `unspawned` > 0, the holder is not `mObjectSet` of a lot-known spawner (SgSpawners enumeration) and the line's `err` / the holder chain says where.
+2. **`AncientCoinPile.mCointCount x1` (lot 0xF590002AA5C9BB80): random at import, pinned.** [verified, decompile] the pile exports only `mIsOnSpawner` and its size; `ImportContent` sets `CurrentTuningSize`, whose setter runs `UpdateTuningAndVisualState`, which rolls `new Random().Next(min, max)` into `mCointCount` again. So every page-in (and a vanilla save and load) re-rolls it; no replay touches the pile (the lot's tomb replay said `made=0`, §180's flag fix holds, census equal). Not restored from the mark: vanilla re-rolls on load too, so a restore would differ from vanilla. `RecloudCore.RerolledAtImport` makes `StateDiff` skip exactly `AncientCoinPile.mCointCount`; any other pile field still counts. The same field read `x2` on lot 0xF5900029D8C915A0 in this log (line `recloud in ... state=differs ... x2`), now skipped too.
+Checks: `tools/selftest/recloud` (3 cases, 2 mutants), `tools/selftest/epcensus` (6 shape cases + direct-edit check, each with a source mutant), `tools/selftest/cloudedspawngate` (line shape). Set `clouded-1208l-ea169-sp-fix2i-ac` (fix2h-ac + this), queue `world-egypt-spawnref-fix2i-1209-ea` (Egypt sweep + roundtrip). Unbounded worlds: the unspawn pass is per cleared lot over the spawner list the clear already enumerates, so it scales with spawners and cleared spawns, not world size.
+
+## 187. Second born-mark pass once the household is known (2026-12-09, `feature/clouded-second-mark-1209` / `feature/ea-second-mark-1209`, built, NOT RUN)
+
+**Why.** §167 keeps every home-capable lot loaded while the household is unknown at the new-game mark, so the vacant-home and NPC-home
+rows (§42, `kCloudedVacant`) are gone until a re-cloud. This pass finds them again in the same load and hands them to the §75
+re-cloud (Rodney 2026-12-09); it writes no mark row.
+
+**Switch.** `kCloudedSecondMark` (Instantiator tuning, default ON since 12-10 (Rodney: all clouding switches ON by default; diagnostics, A/B arms and HouseholdToo stay off)). Needs cloudedborn live. The feed also
+needs `kCloudedRecloud` (its own switch, default off); without it the pass is a census only.
+
+**Design (`CloudedSecondMark.cs`).**
+- Pass 1 (`CbMark`): a lot the §167 rule defers (`kHomeUnknownHh`), not in a houseboat unit and not a travel-home kind (`CbTravelHome`),
+  is read now (`CbStateMk`, count / census / worth, stamped pass 1) into `sCb2Defer`. End of pass 1: armed only when the household
+  was unknown at the mark, the list is non-empty and the world is not a future world; log `born-second-pass armed world ... deferred= pending=`.
+- Due (`CloudedCore.SecondPassDue`, polled in `CbStep`): switch on, armed, same world epoch and world as the mark, `ActiveHousehold`
+  known **and** `LotHome` set (Play done / arrival placed), live mode (not CAS, Build/Buy, Edit Town, play flow, travelling), no save
+  running; then 2 s more of the same (arrival placement settles). Runs once per load.
+- Per deferred lot, the first mark's rules: `CldFacts` (household null, as the mark), `MarkFacts`, `CldScriptFact`, desim lift, counted
+  venue type, `Decide`; then `CloudedCore.SecondHomeGate` (household unknown or travel-home kind: stays deferred; household home or
+  property: `kHome`; held or held-unknown (`CldHeld`: household / selected / unknown-scope Sim, Suitcase, household car): refused);
+  then EP venue targets of pass 1, native count, world-content-only as pass 1; then the row gate `CloudedCore.SecondRowGate`: the
+  row is the lot read **in this pass** (`Cb2Read(st, 2)`; a pass-1 read refuses), the lot has no born / re-cloud row now
+  (`PagedState == -1`), and its read before the spawn gate equals the pass-1 read (`SameRead`, else `kChangedSinceMark`, logged
+  `born-second-pass changed lot=... mark c/census/worth now c/census/worth`). So every row is what a world-file load gives.
+- **No row is written** (WIP decision 2026-12-09, then Rodney): a mark row is born at the next load of the world file (new game,
+  first travel visit), and that load always runs with the household unknown, so a row cleared with the household known could never
+  be honoured there (`CloudedCore.RowHonouredAtLoad(2, false)` is false, mutant-pinned). Counter 6003 is not bumped by the pass.
+- **Feed** (`Cb2FeedStep`, polled in `CbStep` before the pass): each candidate, in pass order, becomes one §75 re-cloud op
+  (`RcHarness("recloud:0x<id>")`, the harness op path, so `RcOut` runs `RecloudDecide` again on live facts: household, selected Sim,
+  unknown scope, Sims on / routing to / referring to the lot, objects in use refuse; slicing, NPC de-sim retries and the page file
+  are the re-cloud's own). `CloudedCore.SecondFeedDue`: re-cloud on, a candidate left, no re-cloud op running (a harness or
+  save-complete op is waited for, never replaced), household known, live mode, no save. The next candidate starts once the op answered.
+  A world change drops the list. Re-clouded lots page in before every save (§67, D3), so nothing reaches the save.
+- Household scope: lot-level, as every re-cloud (`RecloudDecide`, §75.4) and the §187 home / held gates. `Fixes.HouseholdExempt` is not
+  used: it is Sim-scope and lifted by `[Experimental] HouseholdToo`, which never applies to a destroy + recreate path.
+- Plain lots only: houseboat units, keep lots (§56), reader proxies (§52) and future worlds stay loaded.
+- Read-back: `cloudedborn: born-second-pass candidate lot=0x<id> objects= vacant= (not written[, fed to re-cloud])` per candidate,
+  `cloudedborn: born-second-pass world <w> n=<candidates> skipped-hh= skipped-held= skipped-changed= skipped-other= deferred= written=0 fed=<k>`,
+  then per fed lot `cloudedborn: born-second-pass recloud lot=0x<id> answer <re-cloud answer>` and `born-second-pass feed done`.
+
+**Races (static).**
+1. The player picks another family / Edit Town before Play: the pass waits for live mode with a home set; lots the player changed in
+   Edit Town read differently from pass 1 and are skipped (`skipped-changed`). After the pass the household may change (move in,
+   family switch): a re-clouded lot pages in through the §75 page-in paths (Lot.MoveIn, approach, must-load) like any re-cloud. The
+   next load of the world file borns nothing of this pass (no row).
+2. Lots paged out between Play and the pass (re-cloud §75): `PagedState != -1`, skipped. Lots visited: a Sim left or took objects ->
+   read differs -> skipped; household Sims / suitcase / car still there -> held.
+3. Saves: the pass adds no row, so the §82 snapshot is unchanged by it. A save while a fed lot is out pages it in first (§67); a save
+   while a feed op runs waits (`SecondFeedDue` saving, `RecloudCore.StepRuns`).
+4. Travel: the epoch / world check stops a pass after a world change (native's open mark would belong to the old world). On travel
+   worlds every residential lot is a travel-home kind, so the pass marks houseboats at most (Egypt census expects n=0).
+5. Household unknown at the pass (should not be due): logs n=0, every deferred lot counted skipped-hh.
+
+**Tests.** householdexempt: 33 cases (SecondHomeGate 7, SecondRowGate 4, SameRead 4, SecondPassDue 8, RowHonouredAtLoad 3, SecondFeedDue 7),
+13 core mutants killed (the 9 above plus pass-2 row honoured before the household is known, feed with household unknown, feed over a
+running re-cloud op, feed with re-cloud off), wiring shapes for the pass, the persistence refusal, the feed gate and the feed op, 4 sites.
+Branch coverage: every return and every condition outcome of the six core functions has a case.
+
+**Pre-mortem (closed).** (1) A household home born: `kHome` + held gate, mutant-pinned. (2) Owned objects on a born lot: held gate,
+mutant-pinned; the §167 page-in `household-held-born` forbid still fires live. (3) Row from pass 1: pass stamp + `SecondRowGate`,
+mutant-pinned. (4) Edit Town / visited lot differs from the world file: `SameRead` skip. (5) Pass 1 dropped by the rewrite: op 0 not
+asked, native keeps the rows; the census counts all rows (queue requires the rows > pass-1 lots). (6) A second pass on the wrong world:
+epoch + world name. (7) Pass never runs (homeless household): logs nothing past `armed`; queues require the `born-second-pass world` line.
+(8) Exception mid-lot: lot stays loaded, counted skipped-other. (9) Pass-2 row born at a later new game: never written,
+`RowHonouredAtLoad` + mutant. (10) Feed re-clouds a household lot: `RecloudDecide` per candidate on live facts + `SecondFeedDue`
+household mutant; the queue keeps the §167 forbids (`household-born`, `household-held-born`) and requires each feed answer line. (11) Feed steals a harness op: `jobBusy`
+mutant; the feed waits. (12) Feed op stuck: the re-cloud's own 60 s retry ceiling answers, then the next candidate.
+
+[inferred, docs/51 §761] NPC homes read the same at Play as at world start (no EA Play-time placement on non-household homes);
+the census `skipped-changed` count and the next load's page-in compares prove or refute it.
+
+## 188. Round trip on fix2g: the reload snap lost the page-in's hidden count (2026-12-10, `bugfix/ea-spawner-staleref-1209` EA, `bugfix/clouded-spawner-staleref-1209` Steam, built EA, NOT RUN)
+
+Source: `china-clouded-roundtrip` on fix2g, lot 0xADE5002A7211E140: objects 20/19 (save snap 19, load snap 20; compare only, nothing lost).
+- [verified, log] A script-less WeatherStone spawn (product 319e4f1d:08000000:000000000098997c) is hidden at the page-in (`kept spawns=1 hidden=1`), so the save snap subtracts `sCbHidden` and reads 19.
+- [verified, source] `CbWorldQuit` clears `sCbHidden`, so the reload snap (built after the load, with only the kept ids carried, §91) reads hidden 0 and counts the spawn: 20.
+- Fix (`CloudedBorn.cs`, no switch, part of the existing round trip): `CbLotState.Hidden` records the hidden count used by the snap; `CbState(lot, id, carried, carriedHidden)` takes `max(hidden, carriedHidden)`; the reload snap passes the save snap's `Hidden`. `HiddenNow` still clamps to min(hidden, native - visible), so a hidden object that is really gone does not push the count below the lot. The 1-arg and 2-arg overloads pass 0.
+Checks: `tools/selftest/cloudedcensus` (CountNow 20/19 hidden 1 = 19 and hidden 0 = 20; wiring check with 2 source mutants; 1 core mutant), set `clouded-1208l-ea169-sp-fix2j-on` (fix2i-on + this, same switches), queue `world-egypt-china-fix2j-1210-ea` (Egypt sweep and roundtrip, China and France roundtrip).
+
+## 189. Save-load deferred page-in bound no rows: Mailbox and TrashcanOutside twins (2026-12-10, `bugfix/clouded-1209f-fixes-1210`, built, not run)
+
+**Symptom (1209f, clouded-saveload-source-1209 sv-saveload).** The save defer worked (`saveload defer-match yes ... deferred=11`,
+`cloudedsaveload: hold lots 11 objects 112`), but all 11 deferred lots paged in `census=differs objects=4/2`; objdiff: two
+`class=NoScript src=native flags=no-target` objects with the saved ids (keys `...0373` Colonial_Mailbox, `...03F3` Outdoor_Trashcan)
+next to two script `Mailbox` / `TrashcanOutside` with fresh ids. Every deferred lot logged `clouded: saveload in lot=... bound 0 of 0
+save indexes`; this was the first live run that deferred any lot (no earlier log has the line).
+
+**Cause [verified, capstone 1.67].** The bind in `ClLayerPost` read the rows the slot queued as `[end before the slot, end now)` of the
+script context's row vector (`+0x18` begin, `+0x1C` end, `+0x20` capacity, 16-byte rows). The queue push `0x94FCE0` is a
+`std::vector::push_back`: when `end == capacity` it grows through `0x6D3810`, which moves the buffer. The page-in's I/O set is fresh, so
+its vector starts empty [inferred: null pointers, the 0x9375A0 factory builds a new type object per set]: the saved `end` was 0, the delta
+an absolute address, the size guard (`< 0x10000` rows) read n = 0, nothing was bound. The saved objects' script halves stayed held, the
+native objects loaded as NoScript, and CbFinish's `EnsureLotObjects` (no script Mailbox / trash can on the lot) made the twins. Not an
+EA re-spawn of world-builder defaults and not our replay: EnsureLotObjects only filled a lot whose own objects had no script peer.
+
+**Fix.** Native counts rows from `begin` (`ClRowsIn(begin, end)`): rows before the slot are a count (`ClLayerState.n0`), the rows bound
+are `[begin + n0 * 16, end)` read after the slot, and the end is reset to that start (rows consumed). Household lots are never deferred
+(CloudedCore.Decide), so nothing changes for them. Selftest: `ClRowsIn` cases (empty, null begin, torn, reversed, two rows).
+Expected in the rerun: `saveload in lot=... bound [1-9]\d* of`, `census=ok` on the deferred lots, no `EnsureLotObjects` create line
+after a deferred page-in.
+
+## 190. Re-cloud census and pose: the born no-content rule (2026-12-10, same branch, built, not run)
+
+**Symptom (1209f, clouded-alarmcarry-1209 sv).** `recloud: FAIL page-in created objects lot=0x0908001D21C2C960 grew +1 Spirit`,
+`recloud in ... census=differs objects=70/69 ... pose-now [Sims3.Gameplay.Objects.Spawners.Spirit@...] ... extra [...:Spirit]`: the
+page-in ran at night (test_env hour 4) and SpiritMaker made a loose Spirit on the lot.
+
+**Cause [verified, source].** The born census leaves objects that are no lot content at any end out (`CbLateObj`: §182 late station
+piece, §183 loose Spirit, §184 DynamicSlot footprint Null); 1208r's §183 `LooseSpiritOut` covers only the born census
+(`CbRandomObj`). The re-cloud census (`RcCensus`) and pose (`RcPose`) listed every vector object, so the same Spirit failed the
+re-cloud's equal and grown checks.
+
+**Fix.** `RcCensus` and `RcPose` skip `CbLateObj` objects in their lines, at the page-out and the page-in alike (symmetric); the id
+vector (`ids`, kept items, references, state capture) still lists them. Household lots are never re-clouded. Selftest: epcensus shapes
+(the skip after the vector add, the pose skip, RcNoContent is CbLateObj), each with its source mutant.
+
+## 191. 1209f careers-park-all on SV: `rhleave partial` false positives, Urnstone leave, SV-impossible requires (2026-12-10, same branch)
+
+**rhleave partial [verified, reflection on Sims3GameplaySystems 1.67].** Culinary, Political, Science, Military : Career and
+PTBookstoreClerk / PTGroceryStoreClerk : PartTimeJob : Career declare no LeaveJobNow; SchoolElementary : School neither (School is
+hooked). XpBasedCareer declares none either (it is no Career), so the triage guess "XpBasedCareer-declared LeaveJobNow" is refuted.
+RhLjPartialCheck trusted `GetMethod(...).DeclaringType`, which for an inherited protected override is runtime-dependent (LeaveJobNow is
+first declared in Occupation, Career overrides it). Fix: `CloudedRhGateCore.UnhookedOwn` walks the type chain up to Career with
+DeclaredOnly and names the first own, unhooked declaration; none = the hooked Career / School body runs. The line now carries `own=`.
+Selftest: 7 cases on stand-in types, 4 core mutants.
+
+**rhhh read before init from Urnstone.WorldBuilderDeathProcessSim [inferred, not fixed].** Opal Suarley (school) and Joel Astroman
+(job), world-builder dead Sims with no household (unknown scope, parked as household by rule), leave their occupations in
+CareerManager.LeaveAllJobs at the world-builder death pass; the gate's page-in ran (`rhlive page-in lots=4 why=household leave job`)
+but `GameObject.GetObject(owner)` found no rabbit hole, so the lend used a stand-in location with no Owner. Open: whether the owner id
+of a world-builder-dead Sim's career names a live object at that point in vanilla. Next: log rc of that page-in and the owner id's
+lot, or defer that leave until the lot is in. The queue keeps its forbid.
+
+**Harness.** SV has no world-builder data (`mark replays world-builder data none in world`): manifest, npcpick, roundtrip, kept /
+spawn, arch-twins and summary requires moved to the BP job (bp already had most; manifest-read, npcpick, roundtrip added), the SV
+forbid keeps `unknown`. alarmcarry: paused through the clock sweeps so recloud-in (synchronous) finds the lot still clouded.
+bp-saveload stays hollow-prone: BP lists 0 deferrable lots (`mark source=save lots=0 vacant=0`, no vacant home); a repro step that
+makes a vacant home is the open fix (no agent command for it yet).
