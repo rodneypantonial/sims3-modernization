@@ -7052,3 +7052,84 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
 
+## 162. Master re-push: dependents that copy a master's state only when the master changes (2026-12-09, `bugfix/clouded-master-repush-1209`, built, NOT RUN)
+
+Found on EA Starlight Shores (`ss-clouded-census-1208l-sp-ea`, census round trip, lot `0x5DE50042E9F4D110`, "grew +3 <no script>x3"):
+after the page-in, 3 `WallMountedSpeaker` music effects came back as the speaker's own default `ep6SpeakerWallMounted_main`
+(key 2A7BABD3), not the lot stereo's (`StereoCheap`) `stereoCheapContemporaryFx` (80475205). Players hear and see the wrong
+speaker effect after a page-in, and our page-ins are far more common than reloads, so it is fixed for exactness (decided by both
+sessions).
+
+### 162.1 Relations (static, decompiled Steam 1.67; table `docs/data/clouded-master-relations.tsv`, ledger docs/51 §737)
+
+16 relations found, 2 affected, 14 not affected.
+
+| id | master -> dependent | verdict | proof (file:method) |
+|---|---|---|---|
+| R1 | Stereo (lot rank 0) -> WallMountedSpeaker effect + broadcaster | **affected** (page-in with master kept, re-cloud, and vanilla save/reload) | `GameObject.Init` runs OnLoad, PlaceObjectOnLot (`InternalOnSetLotCurrent`), then OnStartup; `WallMountedSpeaker.OnStartup` sets `SetupEffects(speakerVfxName)` (default) last; the `StereoMaster` setter pushes (`Stereo.AddPeripheralStereoSpeaker`) only when the reference changes; the saved reference is equal; the master's saved rank means `Stereo.RankStereosInLot` does not run on a load [V-737-1] |
+| R2 | Stereo `mAdditionalSpeakers` <- WallMountedSpeaker membership | **affected** only when the master is kept and the speaker re-created [I-737-3] | `WallMountedSpeaker.Dispose` -> setter null -> `RemovePeripheralStereoSpeaker`; the only adder is `AddPeripheralStereoSpeaker` |
+| R3 | peer WallMountedSpeaker (same room) on/off | not affected | `InternalOnSetRoomAndLevel` re-reads the peers at placement |
+| R4 | Stereo rank on a lot | not affected | rank persisted; re-ranked on a lot change |
+| R5 | ShowStage -> show slaves (gobo lights, effects machine, crowd) | not affected | slaves pull from the stage on use; show-venue lots pinned (K4) |
+| R6 | PartyStatue peers | not affected (pull on use); a vanilla self bug (light / broadcaster not restarted on load) noted, not ours |
+| R7 | room / house light colour -> LightGameObject | not affected | the values are copied into each light and persisted; no master reference |
+| R8 | Lot arm / disarm -> BurglarAlarm | not affected | the alarm reads the lot at use |
+| R9 | shared fridge inventory -> Fridge | not affected | query at use |
+| R10 | SeasonalLotMarker -> festival sets | not affected | festival lots pinned / re-cloud refused (§161 M4) |
+| R11 | HolidayHouseLights -> roof lights | not affected | engine state on the lot itself, not paged [inferred] |
+| R12 | HoloDiscManager -> HoloDisc | not affected | lookup on use |
+| R13 | BabyMonitor peers | not affected | query based |
+| R14 | elevator / tube elevator groups | not affected | portals rebuilt from lot queries |
+| R15 | tomb triggers (floor switch, logic gate, dive well) | not affected | lookup on demand |
+| R16 | DanceFloor, Sprinkler, GardenStation, TV, MovieScreen | not affected | own alarms / own startup |
+
+EA 1.69: only the method names and the effect string were confirmed in the EA assemblies (not decompiled); the bodies are taken as
+the same [I-737-5].
+
+### 162.2 Fix: `kCloudedMasterPush` (ts3fixes, default off, needs cloudedborn; `CloudedMasterPush.cs`, `CloudedMasterPushCore.cs`)
+
+`CbFinish` (born and re-cloud page-in), after EA's post-load step and before the census, replays EA's own master-change push for
+every wall speaker of the lot whose `StereoMaster` is live (`CloudedMasterPushCore.SpeakerReplay`):
+- `kAdd`: `Stereo.AddPeripheralStereoSpeaker(speaker)` (EA's call: back on the master's list, `SetupEffects(SpeakerVfxName)`, a
+  broadcaster + `StartMusic` when the speaker has none and the master plays), when its broadcaster branch cannot fire or fires for a
+  speaker that is on and whole;
+- `kAddDrop`: an off speaker under a playing master: the same call, then `TurnOff`'s own cleanup of the broadcaster it made;
+- `kFxOnly`: a broken speaker under a playing master: only `SetupEffects(<master's SpeakerVfxName>)` (the whole call would make a
+  second repair effect). Shortcut: such a speaker does not go back onto a kept master's list (R2).
+
+Household / selected / unknown scope (`CloudedMasterPushCore.Scope`): the active household's lot and a lot of the selected Sim's
+household are never re-pushed and not checked (they are never paged either; counter 1955, line `scope=household pushed=0
+check=skipped`). A lot with a household while there is no active household yet (unknown scope counts as household: a pre-Play
+page-in) waits: line `deferred scope=unknown`, re-pushed and checked once the scope is known (`MrpLaterStep` in `CbStep`, lines with
+`late=1`; a late difference logs `check ... differs` and counts 1956 but cannot fail the census verdict already written). A lot
+without a household (community, vacant) goes at once.
+Ship rule: default off like every clouded switch; it belongs ON in every clouded set (exactness), the set builds turn it on.
+
+### 162.3 Check (always with cloudedborn, switch or not)
+
+At the born mark (`FpMark`, every mark site; kept like the mark's class lists until the next mark pass, so game 1 marks and game 2
+pages in) and the re-cloud page-out (`RcOut`, after `AcCapture`; kept for the world session) the lot's speaker rows are kept
+(memory only): `WallMountedSpeaker fxm= on= broken= bc= master= mon= mbroken=` (fxm = its music effect has the master's own speaker
+effect key, read from `Stereo.mVfxHandleMusicLeftSpeaker` [I-737-4]). At the page-in, after the re-push, the rows again; with the
+re-push on the page-out rows are expected as EA's push leaves them (`CloudedMasterPushCore.Expect`: master's effect, broadcaster only
+while on, whole and the master plays), because a save-loaded game starts with EA's own reload loss (R1) and the re-push repairs it.
+A difference adds 1 to `k.ReplayFail`: the page-in's census fails (`census=differs`, `recloud in ... census=differs`), so the
+existing round-trip and sweep repros catch it. Line `clouded-masterpush: check lot=0x.. dependents=N equal|differs [-row; +row]`.
+Counters 1952 pushed, 1953 effect half only, 1954 no master, 1955 scope refused, 1956 check differs (registry `fixes-1952`).
+
+Harness op (`CloudedBornCheck`, also with born off): `masterpush:<hex lot>` -> `clouded-masterpush: rows lot= n= fxm= [Class fx= mfx=
+master= on= bc= mon=; ...]` (raw keys).
+
+### 162.4 Tests, builds, queues
+
+- Selftest `tools/selftest/cloudedmasterpush/run.ts`: 32 combinations (speaker on / broken, master on / broken, live or save-loaded
+  start) through mark -> page-in -> replay -> check; 8 core mutants (no re-push, whole call always, effect half always, no drop, blind
+  check, row without the effect, Expect forgiving everything, Expect off) and 6 wiring mutants (re-push call removed, check not in the
+  census, mark removed, scope removed, Expect always, default on) all killed. `householdexempt` sites listed.
+- Builds: Steam `ts3fixes.package.clouded-cost-1208o-mrp` (= 1208o tunings + `kCloudedMasterPush`); EA port
+  `bugfix/ea-master-repush-1209`, set `clouded-1208l-ea169-sp-fix3` = fix2 + this (ts3fixes only).
+- Queues (NOT RUN): EA `ss-census-masterpush-fix3-1209-ea` (SS census on fix3; requires `clouded-masterpush: lot=0x5DE50042E9F4D110
+  pushed=[1-9]` and no `check .* differs`), EA `masterpush-vanilla-reload-ss-1209-ea` (info only: vanilla save / reload of the lot,
+  repro `masterpush-vanilla-reload-ss-ea`; answers I-737-2).
+- Open: R2 for broken speakers (shortcut above); EA 1.69 bodies (I-737-5); whether EA's rank alarm can still be pending at the check
+  on a born page-in from the world file (I-737-6: the check would read master=0 and fail; read the census FAILs for it first).

@@ -261211,6 +261211,161 @@
     ]
   },
   {
+    "id": "masterpush-vanilla-reload-ss-ea",
+    "bug": "docs/370 §162: after a clouded page-in 3 WallMountedSpeaker music effects on EA Starlight Shores lot 0x5DE50042E9F4D110 came back as the speaker default ep6SpeakerWallMounted_main (2A7BABD3), not the master StereoCheap's stereoCheapContemporaryFx (80475205). INFO ONLY: does vanilla EA lose the effect over a plain save and reload too (static answer: yes, docs/51 §737 V-737-1)?",
+    "save": "menu",
+    "note": "vanilla arm (clouded off, kCloudedMasterPush off): new game on Starlight Shores, Play, 60 s at normal speed (the stereo rank alarm), speaker rows of the lot (op masterpush:<lot>, raw keys: fx = speaker music effect, mfx = its master's own speaker effect), save, reload the save in the same session, rows again. Read: fx == mfx before the save; after the reload fx 2A7BABD3 = EA loses it itself (I-737-2 confirmed); fx == mfx = EA keeps it (then §162's Expect rule is wrong for save-loaded games).",
+    "expect": "both rows lines present; compare fx / mfx / bc by hand (info only, no pass rule on the values)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Starlight Shores.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game on Starlight Shores"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "let the stereo rank alarm (Stereo.RankStereosInLot, Global 0 s) push the master's effect"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "masterpush:0x5DE50042E9F4D110"
+          ]
+        },
+        "mustMatch": "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=[1-9]",
+        "soft": true,
+        "note": "before the save: speaker rows (expect fx == mfx)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MasterPush-SS"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "MasterPush-SS.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "MasterPush-SS.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save in the same session (EA in-game load path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "any later EA fix-up alarm gets its chance"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "masterpush:0x5DE50042E9F4D110"
+          ]
+        },
+        "mustMatch": "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=[1-9]",
+        "soft": true,
+        "note": "after the reload: speaker rows (fx 2A7BABD3 = EA's own reload loss)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
