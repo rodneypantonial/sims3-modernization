@@ -70,6 +70,22 @@ static class EpCensusTest
         Check(!CloudedEpCensusCore.UnlistedSpiritOut(true, true), "169: a parented Spirit still counts");
         Check(!CloudedEpCensusCore.UnlistedSpiritOut(false, false), "169: another unlisted object still counts");
 
+        // §173: SU station pieces (0x29BC0050C0AD99A0: mark 9 / worth 2720, page-in 13 / 6720 with the 4 slot children of the pending station)
+        Check(CloudedEpCensusCore.StationPieceOut(true, true, true), "173: a piece of a station marked assembly-pending is no lot content");
+        Check(!CloudedEpCensusCore.StationPieceOut(true, true, false), "173: a piece of a station marked assembled still counts");
+        Check(!CloudedEpCensusCore.StationPieceOut(false, true, true), "173: a non-piece child of the station still counts");
+        Check(!CloudedEpCensusCore.StationPieceOut(true, false, true), "173: a piece not parented to a station still counts");
+        // §174: save-basis round trip, Egypt 0xF5900029D8C915A0 124/123 and China 0xADE500295BB04B30 62/61 (extra Spirit, parent none)
+        Check(CloudedEpCensusCore.LooseSpiritOut(true, false), "174: a listed unparented Spirit is no lot content");
+        Check(!CloudedEpCensusCore.LooseSpiritOut(true, true), "174: a parented Spirit still counts");
+        Check(!CloudedEpCensusCore.LooseSpiritOut(false, false), "174: another unparented object still counts");
+        // §175: MF 0x5DE50049F4EC9F50 229/227, extra Nullx2 named DynamicSlot (key ...037F), hidden
+        Check(CloudedEpCensusCore.FootprintOut(true, true, true, false), "175: a hidden unparented DynamicSlot Null is no lot content");
+        Check(!CloudedEpCensusCore.FootprintOut(false, true, true, false), "175: a non-Null with the key still counts");
+        Check(!CloudedEpCensusCore.FootprintOut(true, false, true, false), "175: a prop Null (other key) still counts");
+        Check(!CloudedEpCensusCore.FootprintOut(true, true, false, false), "175: a visible DynamicSlot still counts");
+        Check(!CloudedEpCensusCore.FootprintOut(true, true, true, true), "175: a parented DynamicSlot still counts");
+
         // C: no-arg void instance calls bind; static, valued, argument or target-less calls keep Invoke
         Check(CloudedEpCensusCore.BindCall(false, true, 0, true), "C: SetupEventListening binds");
         Check(!CloudedEpCensusCore.BindCall(true, true, 0, true), "C: static keeps Invoke");

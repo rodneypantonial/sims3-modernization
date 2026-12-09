@@ -699,7 +699,7 @@ namespace Ts3Fixes
         // Harvest by coin flip, so two vanilla loads differ (rerun8 -21 lots: one Ingredient fewer, worth 10 / 30 lower).
         // A mushroom SoilAutoPlant's plant is random too: EA's DoCreatePlantFromSeed picks MedatorName, +"1" or +"2" at random,
         // and the variants have different script classes (truffles: HarvestPlant / HarvestPlantFrostable; r1f mf-bornurn 12-08).
-        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant || CbAutoShroom(g) || SwStock(g) || CbTransientObj(g); }   // §165 A/D: spawner Spirit, social jig (origin-recorded only)   // docs/380 S21: pedestal stock
+        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant || CbAutoShroom(g) || SwStock(g) || CbTransientObj(g) || CbLateObj(g); }   // §173-175 late station piece, loose Spirit, footprint; §165 A/D: spawner Spirit, social jig (origin-recorded only)   // docs/380 S21: pedestal stock
         static bool CbAutoShroom(GameObject g)
         {
             Sims3.Gameplay.Objects.Gardening.Plant p = g as Sims3.Gameplay.Objects.Gardening.Plant;
@@ -717,7 +717,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Foreign, Raw; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Late; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Foreign, Raw; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -748,7 +748,7 @@ namespace Ts3Fixes
                     visible++;
                     // script spawns kept beside the layer (docs/370 §17) are not lot content: out of count, census and worth
                     if (keepSet != null && keepSet.ContainsKey(g.ObjectId)) { kept++; keptValue += g.Value; }
-                    else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; }
+                    else if (CbRandomObj(g)) { s.Rand++; randValue += g.Value; if (CbLateObj(g)) s.Late++; }
                     else
                     {
                         int held = CbHeldKind(g);

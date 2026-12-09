@@ -8945,3 +8945,14 @@ Same columns as §3. Decompiled `TreasureSpawnPoint` read; the rest from ts3nati
 | I-742-2 | 370 §168 | `World.GetLotWorth` includes Sim content in the lot vector | the W gap goes with the N gap on the same lots | EA fix2e census | `simheld-worth` at the mark = the W gap | worth equal while simheld-worth > 0 | **provisional** |
 | I-742-3 | 370 §168 | China 0xADE500295BB04B30 worth +37 is the replay's chest / treasure-component reset changing contents value | count + census equal; replay `chests=3 treasure=3 spawn=0` on that lot only | EA fix2e China census | parts line worth gap only on replay-reset lots | worth gap on a lot without a reset | **provisional** |
 | I-742-4 | 370 §168 | 0xF5900029235C4D10's DiveWellFragment came from EA's `TreasureSpawnPoint.OnTravelComplete` (lot paged in before TravelComplete, replay not due) | no replay line; parent TableEndTomb slot; a spawn-point class | EA fix2e Egypt census | `tomb treasure check lot=0xF5900029235C4D10 ... kept=1` and the lot equal | still extra with a skip line `travel=1` | **provisional** |
+
+## 955. EP census fix2g (2026-12-09, docs/370 §173-175, `bugfix/ea-ep-census3-1209`, static + EA fix2f logs, not run)
+
+Same columns as §3.
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-955-1 | 370 §173 | A `MultiGameObjectBase` station assembles its slot pieces in a 0-minute alarm after `OnStartup` (`mAssemblyRequired`), `GroupScienceStation` lists 4 pieces | decompiled MultiGameObjectBase, GroupScienceStation | - | - | - | **verified** |
+| I-955-2 | 370 §173 | SU 0x29BC0050C0AD99A0 9 vs 13 is exactly the 4 pieces made after the mark | mark 9 ids, `station ... pieces=4 remade=4`, objdiff parents = the station, worth gap 4000 | EA fix2g SU census | `differs` absent, `parts ... late=4` | a `differs` with other extras | **provisional** |
+| I-955-3 | 370 §174 | The save-basis Spirit extra (Egypt 124/123, China 62/61) is a spawner Spirit EA made after the reload and listed, while the save had it unlisted | both lots `kind=extra class=Spirit owner=-`, native +0/+1, Egypt `unlisted=2` at the mark; China worth gap 37 = Spirit v=37 | EA fix2g Egypt / China roundtrip | `roundtrip listed N equal N` | a Spirit diff with `parent` set | **provisional** |
+| I-955-4 | 370 §175 | MF 0x5DE50049F4EC9F50 Nullx2 are hidden DynamicSlot route footprints made by Sim activity during the page-in window (creator not named) | key 0x37F + name `****DynamicSlot`, same pos, worth equal, `missing=0`, decompiled creators | EA fix2g MF roundtrip | page-in equal, `parts ... late=2` | `missing` rows or a visible Null extra | **provisional** |

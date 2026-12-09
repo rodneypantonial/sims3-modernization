@@ -49,6 +49,27 @@ namespace Ts3Fixes
             return isSpirit && !parented;
         }
 
+        // §173: a station's slot child (SU GroupScienceStation pieces) that EA's 0-minute assembly alarm made after the mark
+        // (mark: assembly pending, no piece yet) is no lot content at any end of that station. Pieces of a station marked assembled stay counted.
+        public static bool StationPieceOut(bool isPiece, bool parentIsStation, bool stationLate)
+        {
+            return isPiece && parentIsStation && stationLate;
+        }
+
+        // §174: an unparented Spirit is no lot content at any end, listed or not (a save-basis round trip: the save had the Spirit
+        // unlisted (§169), the reload lists a new one, 124/123). A parented Spirit still counts.
+        public static bool LooseSpiritOut(bool isSpirit, bool parented)
+        {
+            return UnlistedSpiritOut(isSpirit, parented);
+        }
+
+        // §175: a hidden, unparented "DynamicSlot" Null (EA's route / discourage footprint made by Sim activity: social groups,
+        // regions, sim jigs) is no lot content. Any other Null, a visible one or a parented one still counts.
+        public static bool FootprintOut(bool isNull, bool dynSlotKey, bool hiddenModel, bool parented)
+        {
+            return isNull && dynSlotKey && hiddenModel && !parented;
+        }
+
         // §168 3: Sim content in the lot's vector (§84, out of census and classes) leaves the count at every end alike
         public static int LotCount(int raw, int simHeldVec)
         {
