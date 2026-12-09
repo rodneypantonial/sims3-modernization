@@ -253,7 +253,7 @@ namespace Ts3Fixes
                 CbReplayEpB(lot);
             });
             CbOwnablesReplay(lot, ref fail);
-            CbSpecialReplay(lot, ref fail);   // docs/370 sec. 70
+            CbSpecialReplay(lot, flags, ref fail);   // docs/370 sec. 70
             CiCost("replay", lot, 0, 0, CbNowUs() - t0);
             return fail;
         }

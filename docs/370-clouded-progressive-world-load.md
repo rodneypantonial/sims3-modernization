@@ -6906,3 +6906,30 @@ mtime of the same blobs, not a gap). Verdict: our bug (census), 4 lots [verified
   I-742-2 stays unproven; worth rule unchanged.
 Set `clouded-1208l-ea169-sp-fix2f` (ts3fixes only; asi / ini / agent = fix2d bytes). Rerun check: no `differs` line, `roundtrip ...
 differs 0`, `tomb treasure replay ... made=` counts the panel, `tomb treasure check ... chests=`.
+
+## 180. Re-cloud sweep FAILs on fix2f: tomb re-roll, pose of native-only entries, Dangling spawns (2026-12-09, `bugfix/ea-recloud-dangling-1209`, source only, NOT BUILT, NOT RUN)
+
+Source: EA `egypt-clouded-sweep-1208l-sp-ea-fix2f` (world-ep-fix2f-all-1209-ea, 13:06 build 1dadd842d), Al Simhara. Three failing lots:
+- **`0xF5900029D8C915A0` (Pyramid of the Wind): the forbidden `tomb treasure replay ... spawn=2 made=0`; our bug, pinned.** The lot's
+  replay ran twice: born page-in `made=2` and the re-cloud page-in `tomb treasure replay ... chests=4 treasure=9 spawn=2 made=0`, with
+  no `tomb treasure skip` line. In the same re-cloud replay `vacation pre-spawn` did not run (its guard reads the replay's `flags`
+  paged bit), so the replay's flags had the bit while `CbTreasureReplay` read the live native row (`CloudedIc.Expect(..., 3)`), where it
+  was clear: `TreasureRollDue` said "born row" and EA's ResetTreasure / SpawnTreasure rolled a re-cloud row again. Effect seen in the
+  same check: `state=differs ... AncientCoinPile.mCointCount x2` (re-rolled coin counts), census equal. The row bit read is [inferred
+  from the two guards disagreeing in one log; not read directly]. Fix: `CbSpecialReplay` / `CbTreasureReplay` take the replay's own
+  `flags` (as vacation pre-spawn). The born-row check `CbTreasureCheck` keeps its live read (born rows only).
+- **`0xF5900029A6EC4130` (Ship's Oasis): `pose=differs pose-was [?@0.00,0.00,0.00/0.00,0.00] pose-now []` plus `Dangling=2`.** The `?`
+  line is an entry of the native vector with no script target (RcPose gave `PoseLine(null)`): the lot has native-only effects
+  (`recloud native-only` lines, `fx=22`) and the vector count of such entries differed by one between page-out and page-in, with equal
+  census (effects are counted there by owner + effect). A no-target entry has no position or forward to compare, so `RcPose` now skips
+  it; its count stays the census's business [inferred: the log does not name the entry; the line is always `?@0,0,0/0,0`].
+- **Dangling (this lot 2: `DigSite`, `InsectJig`; `0xF590002BBF2FB520` 1: `MinorPetTurtle`): real stale references of our spawn gate, kept
+  as FAIL.** Pattern [verified from the log]: every re-cloud in the sweep with `spawngate cleared N ... via=recloud` N>0 reads
+  `Dangling=N` with spawn classes (this lot cleared 2, the other 1), every lot with cleared 0 reads none (4 lots). Earlier cases
+  (§140 `BarbequeValue`, `DresserDesigner`, the festival `MinorPetTurtle`) are spawn classes too. `RcDangling` walks the fields
+  of the lot's objects (not "outside refs to lot objects"): a live script object (not yet pinned: a spawner's set or a child list) still
+  holds a spawn that `SgClear` destroyed one by one (`g.Destroy()` in its drop loop, set not cleared). Not hidden, no filter. The
+  Dangling line now names the holder chain: `Dangling <class> destroyed=<0|1> held-by <Type> <- <Type> ...` (first 5). The rerun
+  reads the referrer; then either `SgClear` clears the holder's set / list too (real fix) or the holder is proven harmless.
+Selftest: `tools/selftest/epcensus/run.ts` (shape cases for the flag hand-over, the no-live-read rule with its mutant, the pose skip,
+the holder line). No build: the census lane builds fix2g from this branch.

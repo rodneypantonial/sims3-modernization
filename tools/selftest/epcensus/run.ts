@@ -123,7 +123,12 @@ const SHAPES: Shape[] = [
   ['CloudedEpCensus.cs', 'A: spirit recorded only inside MakeSpiritFromSpawner', /r && spirit != null && sCbSpiritSpawner > 0\) CbTransientAdd\(spirit\.ObjectId\.Value, CloudedEpCensusCore\.kOriginSpawnerSpirit\)/],
   ['CloudedEpCensus.cs', 'D: jig recorded only after world start', /if \(sCbWorldStarted\) CbTransientAdd\(ObjectId\.Value, CloudedEpCensusCore\.kOriginSocialJig\)/],
   ['CloudedEpCensus.cs', 'A/D: rule reads class and origin', /TransientOut\(o, g is Sims3\.Gameplay\.Objects\.Spawners\.Spirit, g is SocialJig\)/],
-  ['CloudedSpecial.cs', 'B: roll guarded by the row flags', /uint rowFlags = CloudedIc\.Expect\(Lo\(lot\.LotId\), Hi\(lot\.LotId\), 3\);\r?\n[^\n]*\r?\n\s*if \(!CloudedEpCensusCore\.TreasureRollDue\(sSpTravelDone, lifted, rowFlags\)\)/],
+  ['CloudedSpecial.cs', 'B: roll guarded by the row flags', /bool lifted = [^\n]*\r?\n\s*if \(!CloudedEpCensusCore\.TreasureRollDue\(sSpTravelDone, lifted, rowFlags\)\)/],
+  ['CloudedSpecial.cs', '180: replay reads the replay\'s own row flags', /static void CbTreasureReplay\(Lot lot, uint rowFlags\)/],
+  ['CloudedSpecial.cs', '180: special replay hands them on', /CbTreasureReplay\(lot, flags\); \}\);/],
+  ['CloudedReplay.cs', '180: world-start replay passes its flags to the special replay', /CbSpecialReplay\(lot, flags, ref fail\);/],
+  ['CloudedRecloud.cs', '180: pose skips native-only entries (no proxy target)', /if \(g == null\) continue;[^\n]*\r?\n\s*Vector3 v = g\.Position, f = g\.ForwardVector;/],
+  ['CloudedRecloud.cs', '180: Dangling line names the holder chain', /held-by " \+ RcHolders\(via, g\)/],
   ['CloudedSpecial.cs', 'B: made objects kept', /CloudedEpCensusCore\.Made\(before, CbLotObjIds\(lot\)\)\)[^\n]*CbKeepLate\(g, lot\.LotId, false\)/],
   ['CloudedSpecial.cs', 'B2: replay keeps each point\'s own treasure', /int made = CbTreasureKeepPoints\(sp, lot\.LotId, rowFlags, false\) \+ /],
   ['CloudedSpecial.cs', 'B2: the rule reads the point, adventure flag, travel, row and mark ids', /CloudedEpCensusCore\.TreasureKeep\(t != null && !t\.HasBeenDestroyed, p\.IsAdventureTreasure, sSpTravelDone, rowFlags, t == null \|\| CiInMark\(lotId, t\.ObjectId\.Value\)\)/],
@@ -154,6 +159,15 @@ for (const [f, name, re] of SHAPES) {
 for (const f of ['CloudedSpecial.cs', 'CloudedReplay.cs', 'CloudedTomb.cs', 'CloudedWorldTypes.cs', 'CloudedSpawnGate.cs']) {
   const hits = rd(f).split('\n').filter((l) => /\b(?:alarm|vr|reset|fires|clear|stop|start|auto|m)\.Invoke\((?!null)[^,]+, null\)/.test(l) || /\)\.Invoke\(lot\.TombRoomManager, null\)/.test(l));
   if (hits.length) fail(`C: ${f} still invokes an instance method by reflection: ${hits[0].trim().slice(0, 120)}`);
+}
+// §180: the treasure replay never reads the live native row word (a re-cloud page-in lost the paged bit there and rolled twice)
+{
+  const body = /static void CbTreasureReplay\([\s\S]*?\r?\n        \}\r?\n/.exec(rd('CloudedSpecial.cs'));
+  if (!body) fail('180: CbTreasureReplay not found');
+  else {
+    if (/CloudedIc\.Expect/.test(body[0])) fail('180: CbTreasureReplay reads the live row flags again');
+    else if (!/CloudedIc\.Expect/.test(body[0] + '\nuint rowFlags = CloudedIc.Expect(1, 2, 3);')) fail('180: live-flag check cannot see its mutant');
+  }
 }
 // §168 3: no page-in-only subtraction of the in-vector Sim content (the shared CbState does it at every end)
 if (/count -= st\.SimHeldVec/.test(rd('CloudedBorn.cs'))) fail('3: one-sided page-in subtract of SimHeldVec is back');

@@ -130,13 +130,13 @@ namespace Ts3Fixes
         }
 
         // page-in: EA's SeasonalLotMarker.PostWorldLoad body per marker of this lot
-        static void CbSpecialReplay(Lot lot, ref int fail)
+        static void CbSpecialReplay(Lot lot, uint flags, ref int fail)
         {
             ulong id = lot.LotId;
             CbReplayStep(id, "special state", ref fail, delegate { CbSpecialState(lot, "pagein"); });
             CbReplayStep(id, "seasonal marker", ref fail, delegate { foreach (SeasonalLotMarker m in lot.GetObjects<SeasonalLotMarker>()) if (m != null) m.UpdateSeason(false); });
             CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });
-            CbReplayStep(id, "tomb treasure", ref fail, delegate { CbTreasureReplay(lot); });
+            CbReplayStep(id, "tomb treasure", ref fail, delegate { CbTreasureReplay(lot, flags); });
         }
 
         // ---- docs/370 §70.7 tomb treasure rolls (kCloudedTombTreasure, random-equal, Rodney 2026-12-05) ------------------------------
@@ -159,10 +159,11 @@ namespace Ts3Fixes
             // §165 C: SetupEventListening is swapped (tspawninvdup); MethodInfo.Invoke threw TargetException there
             try { CbInvoke0(o, m); return true; } catch (Exception e) { CbDiag("cloudedborn: tomb treasure replay threw " + t.Name + "." + name + ": " + e.GetType().Name); return false; }
         }
-        static void CbTreasureReplay(Lot lot)
+        static void CbTreasureReplay(Lot lot, uint rowFlags)
         {
             // §165 B: born rows only; a re-cloud page brings the tomb back as saved (looted stays looted, no second roll)
-            uint rowFlags = CloudedIc.Expect(Lo(lot.LotId), Hi(lot.LotId), 3);
+            // docs/370 §180: the replay's own row flags (as vacation pre-spawn), not the live native row: a re-cloud page-in read the live word
+            // without the paged bit and rolled the tomb a second time (D8C915A0: made=0, AncientCoinPile.mCointCount x2)
             bool lifted = (CloudedCore.SpecialLift & CloudedCore.kSpTreasure) != 0;
             if (!CloudedEpCensusCore.TreasureRollDue(sSpTravelDone, lifted, rowFlags))
             {
