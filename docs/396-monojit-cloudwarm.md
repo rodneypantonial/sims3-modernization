@@ -62,6 +62,8 @@ Ours by area (name match, approximate: most of ours live in the `Fixes` partial 
 
 **Decision (Rodney 12-09): budget raised for the CloudWarm arms**: `CodeKB=14336`, `CloudWarmKB=3072`, `CloudWarmSlots=1352` (1228 rows + 10%); arms without CloudWarm keep the 1208o `CodeKB=12288`. The switch defaults (CloudWarmKB 2048, CloudWarmSlots 1536) are unchanged; turning CloudWarm on means setting these three keys too. General bodies keep 14336 - 3072 = 11264 KB (was 12288) and 8192 - 1352 = 6840 slots: the 2026-11-15 pass needed 8926 KB / 5741 methods, so the default load fits; a heavy core-mod setup (kit k2: 8059 methods) would see `method table full (CloudWarm)` until warm bodies use their slots, a known limit (raise MaxMethods for such setups). Address space: **+2048 KB contiguous, reserved and committed** (one `VirtualAlloc(MEM_COMMIT | MEM_RESERVE)` in `JitAlloc`; the data part depends on MaxMethods only, unchanged); physical RAM only for pages written. Budget row in docs/66 §8. The queue reads both back: the docs/527 OK line `code region 14336 KB (CodeKB), 8192 methods (MaxMethods)` (12288 in the off arm) and the CloudWarm OK line `CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352`.
 
+**Fold 1208p (12-09):** the CloudWarm arms also set `MaxMethods=9544` (decided; `CloudWarmSlots` stays under MaxMethods/4); queue `clouded-jit-warm-1209` reads it back on the `OK   mono jit (docs/527)` line (`9544 methods (MaxMethods)`), the no-CloudWarm arm keeps 8192.
+
 ## 6. Parked
 
 - Forced pre-transform of every warm body at world load (compile before the first call): needs a transform context outside a transform; RE (P-741-6).
