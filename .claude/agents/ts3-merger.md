@@ -21,6 +21,7 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 
 ## Repin queues
 - Copy each queue to `*-<set>.json` pinned to the set. Also update every version read-back (`^ts3native 0\.36\.NNN-<tag> `) and its `regexCases`: `match` lines carry the set's version, `noMatch` lines another build's. Dry-run every queue (`node tools/harness/queue.ts <file> --dry-run`); a regexCases error is a FAIL of your work.
+- Jobs a running chain skipped as already fixed (`N/A: SKIPPED-FIXED`): `node tools/harness/skip-fixed.ts deferred <chain>` prints their `<worktree>:<queue>?--only=a,b` specs; repin them like the rest and put them in the next chain (docs/377).
 - Triage catalog at every fold (docs/378 §6): add each folded or next-set branch to `docs/data/triage-pending-fixes.json` (id, branch, tip, verdict regex, real failing check lines as cases) and the known-cause entries (`docs/data/triage-known-causes.json`, fix = tip) for the failures the fold covers; drop pending entries whose tip is in the pinned build at the next fold. `node tools/harness/triage-diff.ts --self-check` and `triage-pack.ts --self-check` must pass.
 
 ## Chain

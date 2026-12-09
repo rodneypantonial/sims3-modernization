@@ -20,6 +20,7 @@ Read first: AGENTS.md, docs/TESTING.md (repro rules: teleport and force, never w
 - Our bug: smallest root-cause fix, behind the existing switch; household, selected-Sim and unknown-scope Sims stay untouched (a Sim of unknown scope counts as household).
 - EA bug: no code unless asked; note it as evidence (which switch would cover it).
 - Write the rerun queue `tools/harness/queues/<name>-rerunN-<date>.json` and dry-run it (`node tools/harness/queue.ts <file> --dry-run`).
+- After the fix commit is pushed: `node tools/harness/propagate.ts add <branch> --kind game|harness|setup --scope <tokens> --queue <the failed queue.json> --job <job id> --fail "<the FAIL text, verbatim from the queue log>"` (add `--any-world` when the cause is not world specific). It writes the `fixed` signature that lets skip-fixed.ts skip the same hard-step failure in later jobs of a running chain (docs/377). A soft step never skips, only marks known.
 
 ## Rules
 - Work in `.claude/worktrees/<branch-name>` on `bugfix/<kebab>-<mmdd>` (`node tools/harness/cleanup.ts gate` before `git worktree add`); the main checkout stays on master; never `git stash`.

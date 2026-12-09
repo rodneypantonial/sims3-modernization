@@ -19,6 +19,7 @@ import { reapLine } from './reap-watchers.ts';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
+import { readDeferred } from './skip-fixed.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { GAME_EXE, gameRunning } from './game-exe.ts';
 import { checkLine, guardStart, restore as playerRestore } from './player-baseline.ts';
@@ -103,9 +104,9 @@ export const summary = (s: State) => {
   return [`chain ${s.name}: ${s.ended ? `ended ${s.ended}` : s.stopped ? `stopped ${s.stopped}` : up ? `running (pid ${s.pid}${s.child ? `, queue pid ${s.child}` : ''})` : 'DEAD (process gone without ending)'}`,
     `current:  ${cur ? `${cur.queue} since ${cur.start}` : '-'}`, `done:     ${done.length}${done.length ? ` ${done.map(q => `${q.queue.replace(/^.*[\\/]/, '').replace(/\.json$/, '')}=${q.exit}`).join(' ')}` : ''}`,
     `left:     ${left.length}${left.length ? ` ${left.map(q => q.queue.replace(/^.*[\\/]/, '').replace(/\.json$/, '')).join(' ')}` : ''}`,
-    ...s.queues.filter(q => q.propagate && /BLOCKED|WARNING|conflict/.test(q.propagate)).map(q => `propagate: ${q.propagate}`)];
+    ...s.queues.filter(q => q.propagate && /BLOCKED|WARNING|conflict/.test(q.propagate)).map(q => `propagate: ${q.propagate}`),
+    ...(n => n ? [`deferred: ${n} job(s) skipped as already fixed (skip-fixed.ts deferred ${s.name})`] : [])(readDeferred(QUEUE_DIR, s.name).jobs.length)];
 };
-
 
 function killPid(pid: number) { // by PID only, with its children
   try { if (process.platform === 'win32') execFileSync('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore', timeout: 15000 }); else process.kill(pid, 'SIGTERM'); return true; } catch { return false; }
