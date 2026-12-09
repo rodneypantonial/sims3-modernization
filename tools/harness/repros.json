@@ -221336,7 +221336,7 @@
     "bug": "docs/376 §11.11: household plan (route-through, camera fly-over, active home, memory gate, GC-10 wish forget, GC-12 NPC car)",
     "fix": "ts3fixes kCloudedHouseholdPlan (CloudedHousehold*.cs) + ts3native [Compaction] op 0x20000",
     "save": "menu",
-    "note": "Mark game, born game + fill, then route through a re-clouded cemetery, camera over a re-clouded NPC home, home refuses, go home, gate tight, NPC car lot re-clouded. 1206: the venue re-cloud paged itself back in on Sim arrival and the second pick was the route lot again, so hhcam found no far clouded lot (sv-clouded-hhplan-c1205c).",
+    "note": "Mark game, born game + fill, then route through a re-clouded cemetery, camera over a re-clouded NPC home, home refuses, go home, gate tight, NPC car lot re-clouded. 1206: the venue re-cloud paged itself back in on Sim arrival and the second pick was the route lot again, so hhcam found no far clouded lot (sv-clouded-hhplan-c1205c). hhplan-1209: fill held after the fill; two far lots re-clouded (no household, no rabbit hole, far from the household and camera); hhroute / hhcam pick only a lot the last live scan found cloudable with no other rule (quiet), the route goal is on land at terrain height, the camera eye 200 m off with the target 60 m further.",
     "expect": "every mustMatch; route and camera lots page in; the home never clouds; 0 script errors; no household-touched line",
     "regexCases": {
       "clouded-household: status forgot [0-9]+ npccars [0-9]+ npcs [0-9]+ generated-live [0-9]+ tight 1": {
@@ -221381,6 +221381,59 @@
         "noMatch": [
           "recloud: recloud out lot=0x090800218A79BDF0 objects=0 census=0xBB23BA78 same=0",
           "recloud: refused lot=0x090800218A79BDF0: route cancel in flight 16 (retry)"
+        ]
+      },
+      "clouded-household: hhroute lot=0x[0-9A-F]{16} dist=[0-9]+ queued=1 goal=-?[0-9]+,-?[0-9]+,-?[0-9]+$": {
+        "match": [
+          "clouded-household: hhroute lot=0x7D6F001A00D62480 dist=299 queued=1 goal=1012,41,1210",
+          "clouded-household: hhroute lot=0x7D6F001A00D62480 dist=299 queued=1 goal=-12,0,-5"
+        ],
+        "noMatch": [
+          "clouded-household: hhroute lot=0x7D6F001A00D62480 dist=299 queued=1",
+          "clouded-household: hhroute lot=0x7D6F001A00D62480 dist=299 queued=0 goal=1012,41,1210",
+          "clouded-household: hhroute lot=0x7D6F001A00D62480 no land goal past the lot (tried 9)",
+          "clouded-household: hhroute no quiet far clouded lot (far 3)"
+        ]
+      },
+      "^recloud: begun recloud-kind:far$": {
+        "match": [
+          "recloud: begun recloud-kind:far"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:farx",
+          "recloud: begun recloud-kind:cemetery"
+        ]
+      },
+      "^cloudedborn: hold left [0-9]+$": {
+        "match": [
+          "cloudedborn: hold left 0"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 0 was held"
+        ]
+      },
+      "^cloudedborn: unhold left [0-9]+ was held$": {
+        "match": [
+          "cloudedborn: unhold left 0 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 0 was free"
+        ]
+      },
+      "clouded-household: expect route lot=0x[0-9A-F]{16} in=1": {
+        "match": [
+          "clouded-household: expect route lot=0x7D6F001A00D62480 in=1 routing=1 segs=4 crossing=1"
+        ],
+        "noMatch": [
+          "clouded-household: expect route lot=0x7D6F001A00D62480 in=0 routing=0 segs=0 crossing=0"
+        ]
+      },
+      "clouded-household: expect cam lot=0x[0-9A-F]{16} in=1": {
+        "match": [
+          "clouded-household: expect cam lot=0x6C11001C82372890 in=1 eye=200 target=260"
+        ],
+        "noMatch": [
+          "clouded-household: expect cam lot=0x6C11001C82372890 in=0 eye=200 target=260"
         ]
       }
     },
@@ -221571,6 +221624,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
+        "note": "hhplan-1209: no background fill from here (as the meteor repro, 258fa4d72): a re-clouded target lot stays out until the household route or camera pages it in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.HouseholdPlanCheck",
           "args": [
             "gate loose"
@@ -221606,7 +221670,75 @@
           "maxS": 120,
           "hollow": "no cemetery lot re-clouded (the last answer names the refusal)"
         },
-        "note": "a cemetery (no arrival page-in, unlike a venue) re-clouded: the far lot the household route crosses"
+        "note": "a cemetery (no arrival page-in, unlike a venue) re-clouded: the far lot the household route crosses (hhplan-1209: soft, the far lots below are the route / camera targets; 1208 it was Central Park, paged straight back in)",
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:far"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:far$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no far lot re-clouded (the last answer names the refusal)"
+        },
+        "note": "hhplan-1209: far lot 1: no household, no rabbit hole, every household Sim and the camera target > 310 m away, so no must-load holds it (1208 sv-clouded-hhplan: the cemetery pick was Central Park, paged straight back in by its festival pin)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:far"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:far$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no far lot re-clouded (the last answer names the refusal)"
+        },
+        "note": "hhplan-1209: far lot 2: no household, no rabbit hole, every household Sim and the camera target > 310 m away, so no must-load holds it (1208 sv-clouded-hhplan: the cemetery pick was Central Park, paged straight back in by its festival pin)",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "hhplan-1209 settle: live scans (1 s) judge the re-clouded lots, so hhroute picks only a lot the last scan found cloudable with no other rule holding it"
       },
       {
         "cmd": "reflect_call",
@@ -221616,8 +221748,8 @@
             "hhroute"
           ]
         },
-        "mustMatch": "clouded-household: hhroute lot=0x[0-9A-F]{16} dist=[0-9]+ queued=1",
-        "note": "EA Go Here for the selected Sim to the point mirrored past the nearest far clouded lot: the route crosses it"
+        "mustMatch": "clouded-household: hhroute lot=0x[0-9A-F]{16} dist=[0-9]+ queued=1 goal=-?[0-9]+,-?[0-9]+,-?[0-9]+$",
+        "note": "EA Go Here for the selected Sim to a land point past the nearest quiet far clouded lot (terrain height, world lot, not the sea; the straight segment crosses the lot). Before hhplan-1209 the goal was mirrored with its height, EA planning failed (FailedBecauseNoPathToDestination) and the Sim never routed in any hhplan run"
       },
       {
         "cmd": "set_speed",
@@ -221635,7 +221767,7 @@
           ]
         },
         "mustMatch": "clouded-household: expect route lot=0x[0-9A-F]{16} in=1",
-        "note": "the crossed lot paged in (why=route) before the Sim reaches it",
+        "note": "the crossed lot paged in (why=route) before the Sim reaches it; the answer adds routing= segs= crossing= (triage: was the household route read and does it cross the lot)",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -221682,7 +221814,16 @@
           "maxS": 120,
           "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)"
         },
-        "note": "an NPC home re-clouded (docs/370 §42 D10; Play pages every NPC home in, 6b53d70d2): a second far clouded lot for the camera, not the route lot"
+        "note": "an NPC home re-clouded (docs/370 §42 D10; Play pages every NPC home in, 6b53d70d2): a second far clouded lot for the camera, not the route lot (hhplan-1209: soft, hhcam takes any quiet far clouded lot; 1208 this NPC home was paged in by an NPC GoToLot 35 s in)",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "hhplan-1209 settle: live scans (1 s) judge the re-clouded lots, so hhcam picks only a lot the last scan found cloudable with no other rule holding it"
       },
       {
         "cmd": "reflect_call",
@@ -221693,7 +221834,7 @@
           ]
         },
         "mustMatch": "clouded-household: hhcam lot=0x[0-9A-F]{16} dist=[0-9]+",
-        "note": "camera eye 40 m above another far clouded lot, target 400 m away"
+        "note": "camera eye 200 m from another quiet far clouded lot (< kCldFarM 250), target 60 m further (> 250): only the eye rule (why=camera eye) can page it. Before hhplan-1209 the eye was 40 m above with the target 400 m away"
       },
       {
         "cmd": "reflect_call",
@@ -221704,7 +221845,7 @@
           ]
         },
         "mustMatch": "clouded-household: expect cam lot=0x[0-9A-F]{16} in=1",
-        "note": "camera fly-over pages the lot in (why=camera eye)",
+        "note": "camera fly-over pages the lot in (why=camera eye); the answer adds eye= target= (CldDist, m) read back from the camera",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -221861,6 +222002,17 @@
         },
         "mustMatch": "clouded-household: status forgot [0-9]+ npccars [0-9]+ npcs [0-9]+ generated-live [0-9]+ tight [01]",
         "note": "final counters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left [0-9]+ was held$",
+        "note": "hhplan-1209: end the fill hold"
       }
     ]
   },
