@@ -1,7 +1,7 @@
 {
   "note": "Steam, correctness, NOT RUN: docs/370 §166 master re-push. No Steam world file holds a wall speaker (static coverage 1208, docs/370 §166.6), so the job places one: new game Sunset Valley, op masterpush-setup puts a StereoCheap and one broken EP6 wall speaker on the first lot the save-load stage would defer (never a household lot), then save-load born clouding pages it out and in. HOLLOW at once when the setup places no linked speaker (speakers=0 / linked=0). Run from bugfix/clouded-master-repush-1209 after the running chains end.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208q",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -383,9 +383,9 @@
         "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
       ]
     },
-    "^ts3native 0.36.329-cc1208q ": {
+    "^ts3native 0.36.330-cc1208r ": {
       "match": [
-        "ts3native 0.36.329-cc1208q (Steam 1.67) loaded"
+        "ts3native 0.36.330-cc1208r (Steam 1.67) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.322-cc1208k (Steam 1.67) loaded"
@@ -536,9 +536,9 @@
     {
       "id": "sv-saveload-masterpush",
       "note": "[clouded-masterpush-sv-1209] sv-saveload with the placed master / dependent setup on ts3fixes clouded-cost-1208o-s2-mrp2 (= -s2 + kCloudedMasterPush, docs/370 §166 incl. the broken speaker's re-add §166.6). Pass adds: setup stereo=1 speakers=1 linked=1 broken=1 on=1, the broken speaker re-added (list-fx=1), every speaker check equal, no threw, no scope refusal.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -574,7 +574,7 @@
         "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-        "^ts3native 0.36.329-cc1208q ": 1,
+        "^ts3native 0.36.330-cc1208r ": 1,
         "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,

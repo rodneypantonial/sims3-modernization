@@ -1,7 +1,7 @@
 {
   "note": "clouded-hbdock-ip-1209 (docs/370 §174, branch feature/clouded-houseboats-docked-1209): correctness queue, NOT in any chain; IP docked houseboat units with kCloudedHouseboats on. Dry-run clean; runs on Rodney's go.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208q",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
