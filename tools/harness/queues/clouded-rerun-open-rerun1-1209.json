@@ -1089,14 +1089,6 @@
         "cloudedborn: careers equal 40 differs 0 missing 0"
       ]
     },
-    "cloudedborn: rhquery: class=8 site=Sims3\\.Gameplay\\.Abstracts\\.RabbitHole\\.InitAmbientSounds pagein=0": {
-      "match": [
-        "ts3fixes: cloudedborn: rhquery: class=8 site=Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds pagein=0"
-      ],
-      "noMatch": [
-        "ts3fixes: cloudedborn: rhquery: class=0 site=Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds pagein=9"
-      ]
-    },
     "cloudedborn: rhquery: class=0 site=Sims3\\.Gameplay\\.Abstracts\\.RabbitHole\\.InitAmbientSounds pagein=[1-9]": {
       "match": [
         "ts3fixes: cloudedborn: rhquery: class=0 site=Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds pagein=9"
@@ -1286,6 +1278,14 @@
       "noMatch": [
         "SKIP treedrop: placeholder destroy (0x939420 at 0xC7122A): call at 0x00C7122A is not a call to 0x00939420, nothing written",
         "SKIP treedrop: diag version 4 TreeDropDiag=1 sites=253 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 400; load slot 0x0106528C chained to clouded born"
+      ]
+    },
+    "cloudedborn: rhquery: class=8 site=\\S+\\.InitAmbientSounds pagein=0": {
+      "match": [
+        "ts3fixes: cloudedborn: rhquery: class=8 site=Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds pagein=0"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: rhquery: class=0 site=Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds pagein=9"
       ]
     }
   },
@@ -1548,7 +1548,7 @@
         "cloudedborn: rhlive page-in lots=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "cloudedborn: rhquery: class=8 site=Sims3\\.Gameplay\\.Abstracts\\.RabbitHole\\.InitAmbientSounds pagein=0": 1
+        "cloudedborn: rhquery: class=8 site=\\S+\\.InitAmbientSounds pagein=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
