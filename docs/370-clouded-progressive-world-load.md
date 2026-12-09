@@ -6676,3 +6676,12 @@ its log / day-replay hooks.
   (fix arm) and `clouded-seasonmut-gate-vanilla-1209-ea` (Clouded.Born=0 reference; needs no `TS3_AGENT_PACKAGE`, the queue pins the agent).
   Pass bar is exactness: no STILL-OUT (6091 = 0), forbidden-left=0, census=equal at page-in, no differs / ids lines, scriptErrorsMax 0;
   ensure-delta compared with the vanilla arm by hand.
+- **Gate 1 (2026-12-09 05:52 / 05:58, EA): both arms FAIL, repro design (no M18 code fault).** Fix arm: the `vacant` pick sat near the
+  camera, its sliced drop was flushed by a must-load page-in and the type change ran in the same second, inside
+  `RecloudCore.kFlushSettleUs` (1 s): `pagein-after-flush ... deferred`, `lot-type page-in ... STILL-OUT (EA reads an empty lot)`, answer
+  `was-out=1 out-now=1 objects-before=-1`. Reference arm: `cloudedborn: REFUSED native born not live` (the op sat behind the Born check).
+- **Gate 2 (`bugfix/ea-seasonmut-gate2-1209`, set `clouded-1208l-ea169-sp-fix1-sm2`, NOT RUN).** Repros: camera world view before the
+  re-cloud, 3 s settle, `recloud-status out >= 1` check, new op `recloud-lottype-left` (pages the lot in, counts the forbidden objects).
+  Reference arm = Born=1 with the test-only op `recloud-lottype-m18:off` (static flag, default on, no tunable: shipped behaviour
+  unchanged): EA reads the home empty (`was-out=1 out-now=1`), `left` must show forbidden >= 1; fix arm `left` forbidden=0. Queues
+  `clouded-seasonmut-gate2-1209-ea` / `clouded-seasonmut-gate2-vanilla-1209-ea`. Same change on Steam: `bugfix/clouded-seasonmut-m18-1209`.
