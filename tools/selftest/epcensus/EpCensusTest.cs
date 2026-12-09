@@ -156,6 +156,20 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station>(), 0, null).Count == 0, "E: no station, no pieces: nothing");
         Check(CloudedEpCensusCore.StationRemade(mk, now, null, suUn, null) == null, "E: pieces without a station refused");
 
+        // station diag: why a station check refused
+        Func<ulong, bool, int, CloudedEpCensusCore.Station> sw = delegate (ulong sid, bool pend, int nm)
+        {
+            CloudedEpCensusCore.Station x = st(pend, nm == 0 ? new List<ulong>() : oldP, new List<ulong>()); x.Id = sid; return x;
+        };
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, true, 0) }) == "pending", "E: why pending (pre-assembly at both ends)");
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, false, 0) }) == "other", "E: why other (not pending at the mark)");
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, true, 4) }) == "pieces", "E: why pieces (pieces at the mark)");
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST + 1, true, 0) }) == "id", "E: why id (station not in the mark ids) never pending");
+        Check(CloudedEpCensusCore.StationWhy(mk, new List<ulong>(), new List<CloudedEpCensusCore.Station> { sw(ST, true, 0) }) == "id", "E: why id (station not in now ids) never pending");
+        CloudedEpCensusCore.Station bad2 = sw(ST, true, 0); bad2.Slots = new List<ulong> { nu[0] };
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { bad2 }) == "len", "E: why len");
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, true, 0), sw(ST, true, 4) }) == "pieces", "E: why pieces wins over pending");
+
         Console.WriteLine(sFails == 0 ? "epcensus core ok" : "epcensus core FAILED " + sFails);
         return sFails == 0 ? 0 : 1;
     }
