@@ -8083,3 +8083,73 @@ Source: `egypt-clouded-sweep-1208l-sp-ea-fix2g` (rerun 12-09: 7 lots, PASS 3, FA
    - [inferred] If a rerun still shows Dangling with `unspawned` > 0, the holder is not `mObjectSet` of a lot-known spawner (SgSpawners enumeration) and the line's `err` / the holder chain says where.
 2. **`AncientCoinPile.mCointCount x1` (lot 0xF590002AA5C9BB80): random at import, pinned.** [verified, decompile] the pile exports only `mIsOnSpawner` and its size; `ImportContent` sets `CurrentTuningSize`, whose setter runs `UpdateTuningAndVisualState`, which rolls `new Random().Next(min, max)` into `mCointCount` again. So every page-in (and a vanilla save and load) re-rolls it; no replay touches the pile (the lot's tomb replay said `made=0`, §180's flag fix holds, census equal). Not restored from the mark: vanilla re-rolls on load too, so a restore would differ from vanilla. `RecloudCore.RerolledAtImport` makes `StateDiff` skip exactly `AncientCoinPile.mCointCount`; any other pile field still counts. The same field read `x2` on lot 0xF5900029D8C915A0 in this log (line `recloud in ... state=differs ... x2`), now skipped too.
 Checks: `tools/selftest/recloud` (3 cases, 2 mutants), `tools/selftest/epcensus` (6 shape cases + direct-edit check, each with a source mutant), `tools/selftest/cloudedspawngate` (line shape). Set `clouded-1208l-ea169-sp-fix2i-ac` (fix2h-ac + this), queue `world-egypt-spawnref-fix2i-1209-ea` (Egypt sweep + roundtrip). Unbounded worlds: the unspawn pass is per cleared lot over the spawner list the clear already enumerates, so it scales with spawners and cleared spawns, not world size.
+
+## 187. Second born-mark pass once the household is known (2026-12-09, `feature/clouded-second-mark-1209` / `feature/ea-second-mark-1209`, built, NOT RUN)
+
+**Why.** §167 keeps every home-capable lot loaded while the household is unknown at the new-game mark, so the vacant-home and NPC-home
+rows (§42, `kCloudedVacant`) are gone until a re-cloud. This pass finds them again in the same load and hands them to the §75
+re-cloud (Rodney 2026-12-09); it writes no mark row.
+
+**Switch.** `kCloudedSecondMark` (Instantiator tuning, default ON since 12-10 (Rodney: all clouding switches ON by default; diagnostics, A/B arms and HouseholdToo stay off)). Needs cloudedborn live. The feed also
+needs `kCloudedRecloud` (its own switch, default off); without it the pass is a census only.
+
+**Design (`CloudedSecondMark.cs`).**
+- Pass 1 (`CbMark`): a lot the §167 rule defers (`kHomeUnknownHh`), not in a houseboat unit and not a travel-home kind (`CbTravelHome`),
+  is read now (`CbStateMk`, count / census / worth, stamped pass 1) into `sCb2Defer`. End of pass 1: armed only when the household
+  was unknown at the mark, the list is non-empty and the world is not a future world; log `born-second-pass armed world ... deferred= pending=`.
+- Due (`CloudedCore.SecondPassDue`, polled in `CbStep`): switch on, armed, same world epoch and world as the mark, `ActiveHousehold`
+  known **and** `LotHome` set (Play done / arrival placed), live mode (not CAS, Build/Buy, Edit Town, play flow, travelling), no save
+  running; then 2 s more of the same (arrival placement settles). Runs once per load.
+- Per deferred lot, the first mark's rules: `CldFacts` (household null, as the mark), `MarkFacts`, `CldScriptFact`, desim lift, counted
+  venue type, `Decide`; then `CloudedCore.SecondHomeGate` (household unknown or travel-home kind: stays deferred; household home or
+  property: `kHome`; held or held-unknown (`CldHeld`: household / selected / unknown-scope Sim, Suitcase, household car): refused);
+  then EP venue targets of pass 1, native count, world-content-only as pass 1; then the row gate `CloudedCore.SecondRowGate`: the
+  row is the lot read **in this pass** (`Cb2Read(st, 2)`; a pass-1 read refuses), the lot has no born / re-cloud row now
+  (`PagedState == -1`), and its read before the spawn gate equals the pass-1 read (`SameRead`, else `kChangedSinceMark`, logged
+  `born-second-pass changed lot=... mark c/census/worth now c/census/worth`). So every row is what a world-file load gives.
+- **No row is written** (WIP decision 2026-12-09, then Rodney): a mark row is born at the next load of the world file (new game,
+  first travel visit), and that load always runs with the household unknown, so a row cleared with the household known could never
+  be honoured there (`CloudedCore.RowHonouredAtLoad(2, false)` is false, mutant-pinned). Counter 6003 is not bumped by the pass.
+- **Feed** (`Cb2FeedStep`, polled in `CbStep` before the pass): each candidate, in pass order, becomes one §75 re-cloud op
+  (`RcHarness("recloud:0x<id>")`, the harness op path, so `RcOut` runs `RecloudDecide` again on live facts: household, selected Sim,
+  unknown scope, Sims on / routing to / referring to the lot, objects in use refuse; slicing, NPC de-sim retries and the page file
+  are the re-cloud's own). `CloudedCore.SecondFeedDue`: re-cloud on, a candidate left, no re-cloud op running (a harness or
+  save-complete op is waited for, never replaced), household known, live mode, no save. The next candidate starts once the op answered.
+  A world change drops the list. Re-clouded lots page in before every save (§67, D3), so nothing reaches the save.
+- Household scope: lot-level, as every re-cloud (`RecloudDecide`, §75.4) and the §187 home / held gates. `Fixes.HouseholdExempt` is not
+  used: it is Sim-scope and lifted by `[Experimental] HouseholdToo`, which never applies to a destroy + recreate path.
+- Plain lots only: houseboat units, keep lots (§56), reader proxies (§52) and future worlds stay loaded.
+- Read-back: `cloudedborn: born-second-pass candidate lot=0x<id> objects= vacant= (not written[, fed to re-cloud])` per candidate,
+  `cloudedborn: born-second-pass world <w> n=<candidates> skipped-hh= skipped-held= skipped-changed= skipped-other= deferred= written=0 fed=<k>`,
+  then per fed lot `cloudedborn: born-second-pass recloud lot=0x<id> answer <re-cloud answer>` and `born-second-pass feed done`.
+
+**Races (static).**
+1. The player picks another family / Edit Town before Play: the pass waits for live mode with a home set; lots the player changed in
+   Edit Town read differently from pass 1 and are skipped (`skipped-changed`). After the pass the household may change (move in,
+   family switch): a re-clouded lot pages in through the §75 page-in paths (Lot.MoveIn, approach, must-load) like any re-cloud. The
+   next load of the world file borns nothing of this pass (no row).
+2. Lots paged out between Play and the pass (re-cloud §75): `PagedState != -1`, skipped. Lots visited: a Sim left or took objects ->
+   read differs -> skipped; household Sims / suitcase / car still there -> held.
+3. Saves: the pass adds no row, so the §82 snapshot is unchanged by it. A save while a fed lot is out pages it in first (§67); a save
+   while a feed op runs waits (`SecondFeedDue` saving, `RecloudCore.StepRuns`).
+4. Travel: the epoch / world check stops a pass after a world change (native's open mark would belong to the old world). On travel
+   worlds every residential lot is a travel-home kind, so the pass marks houseboats at most (Egypt census expects n=0).
+5. Household unknown at the pass (should not be due): logs n=0, every deferred lot counted skipped-hh.
+
+**Tests.** householdexempt: 33 cases (SecondHomeGate 7, SecondRowGate 4, SameRead 4, SecondPassDue 8, RowHonouredAtLoad 3, SecondFeedDue 7),
+13 core mutants killed (the 9 above plus pass-2 row honoured before the household is known, feed with household unknown, feed over a
+running re-cloud op, feed with re-cloud off), wiring shapes for the pass, the persistence refusal, the feed gate and the feed op, 4 sites.
+Branch coverage: every return and every condition outcome of the six core functions has a case.
+
+**Pre-mortem (closed).** (1) A household home born: `kHome` + held gate, mutant-pinned. (2) Owned objects on a born lot: held gate,
+mutant-pinned; the §167 page-in `household-held-born` forbid still fires live. (3) Row from pass 1: pass stamp + `SecondRowGate`,
+mutant-pinned. (4) Edit Town / visited lot differs from the world file: `SameRead` skip. (5) Pass 1 dropped by the rewrite: op 0 not
+asked, native keeps the rows; the census counts all rows (queue requires the rows > pass-1 lots). (6) A second pass on the wrong world:
+epoch + world name. (7) Pass never runs (homeless household): logs nothing past `armed`; queues require the `born-second-pass world` line.
+(8) Exception mid-lot: lot stays loaded, counted skipped-other. (9) Pass-2 row born at a later new game: never written,
+`RowHonouredAtLoad` + mutant. (10) Feed re-clouds a household lot: `RecloudDecide` per candidate on live facts + `SecondFeedDue`
+household mutant; the queue keeps the §167 forbids (`household-born`, `household-held-born`) and requires each feed answer line. (11) Feed steals a harness op: `jobBusy`
+mutant; the feed waits. (12) Feed op stuck: the re-cloud's own 60 s retry ceiling answers, then the next candidate.
+
+[inferred, docs/51 §761] NPC homes read the same at Play as at world start (no EA Play-time placement on non-household homes);
+the census `skipped-changed` count and the next load's page-in compares prove or refute it.

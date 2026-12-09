@@ -449,6 +449,7 @@ namespace Ts3Fixes
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
             sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
+            Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
@@ -538,6 +539,7 @@ namespace Ts3Fixes
                         }
                     }
                     r = CbHomeGate(lot, r, markHh, ref hhDeferred, ref hhHeld);   // docs/370 §167 household rule
+                    if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);   // §187: read now, offered again once the household is known
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
@@ -598,6 +600,7 @@ namespace Ts3Fixes
             ShortcutLog(ml);
             foreach (string p in CloudedCore.DiagPieces(ml, CloudedCore.kDiagMax)) DiagLine(p);
             CbDiag(CloudedCore.MarkHomeLine(hhDeferred, hhHeld, markHh != null));   // §167 census/queue read-back
+            Cb2Arm(markHh != null, epKeep);   // §187
             if (epKeep != null) CbDiag("cloudedborn: ep-venue mark world " + GameUtils.GetCurrentWorld() + " targets " + epKeep.Count + " kept-loaded " + epKept);   // separate line: the mark line regexes stay
             CbDiag("cloudedborn: npc-homes world " + GameUtils.GetCurrentWorld() + " marked " + sCbSumNpcHomes + " unloaddesim " + UdOn());   // NPC home rows (CloudedCore.VacantRow)
             FpMarkSum();   // docs/370 §145: the identity capture price of the mark pass
@@ -1893,6 +1896,7 @@ namespace Ts3Fixes
             UdTick();   // docs/370 §42 walk-offs in flight
             MpStep();   // docs/376 §11.12 GC-11 mod placed-in-lot replay (off unless kCloudedModPlaced)
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
+            Cb2Step();   // docs/370 §187 second mark pass once the household is known (off unless kCloudedSecondMark)
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
             CaStep();   // docs/391 MP-1 cloudedarrive: far takes and deferred page-ins of arrivals on clouded lots
@@ -2003,6 +2007,7 @@ namespace Ts3Fixes
             if (op == "rhhh" || op == "rhhhreaders" || op == "commute" || op == "commute-base") return RhHhCheck(op);   // docs/370 sec. 74 (CloudedRabbitHoleHousehold.cs)
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
             if (op == "rhgate" || op == "rhactive" || op.StartsWith("rhgate-") || op.StartsWith("rhjoin:")) return RhGateCheck(op);   // docs/370 sec. 159 (CloudedRhGate.cs)
+            if (op == "secondpass") return Cb2Status();   // docs/370 sec. 187 (CloudedSecondMark.cs)
             if (op == "maptagstats") return MtStats();   // docs/370 sec. 62 (CloudedMapTag.cs)
             if (op == "maptagprobe") return MtProbe();
             if (op == "maptagreset" || op == "maptagpos" || op == "maptagpos-base") return MtCheck(op);
