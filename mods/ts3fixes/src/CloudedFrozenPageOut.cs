@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Utilities;
@@ -47,11 +48,11 @@ namespace Ts3Fixes
         static int sFpoLines;
 
         // ---- S5: dirty mark (docs/399 sec. 8.1), memory only, never saved, sticky until a world reset ----
-        static readonly HashSet<ulong> sFpoDirty = new HashSet<ulong>();
+        static readonly Dictionary<ulong, bool> sFpoDirty = new Dictionary<ulong, bool>();   // no HashSet: System.Core is not in the game runtime
         static void FpoMarkDirty(Lot lot, int counter)
         {
             if (lot == null || !Instantiator.kCloudedFrozenPageOut) return;
-            if (sFpoDirty.Add(lot.LotId)) PatchCounters()[kFpo + counter]++;
+            if (!sFpoDirty.ContainsKey(lot.LotId)) { sFpoDirty[lot.LotId] = true; PatchCounters()[kFpo + counter]++; }
         }
         // Sim.InternalOnSetLotCurrent (VnSim.SetLotHook): a household / selected / unknown-scope Sim now on this lot
         static void FpoDirtyArrive(Sim sim, Lot lot) { if (Instantiator.kCloudedFrozenPageOut && sim != null && FrozenPageOutCore.MarksDirty(IsPlayerSim(sim))) FpoMarkDirty(lot, 32); }
@@ -68,7 +69,7 @@ namespace Ts3Fixes
         {
             bool frozen = FpoFrozen(id);
             if (!frozen) return unchanged;
-            bool marked = sFpoDirty.Contains(id);
+            bool marked = sFpoDirty.ContainsKey(id);
             bool same = FrozenPageOutCore.SameFlag(true, marked, unchanged);
             int[] c = PatchCounters();
             if (same) c[kFpo + 35]++; else if (unchanged) c[kFpo + 36]++;
@@ -500,7 +501,7 @@ namespace Ts3Fixes
             if (!RcParse(arg, out id)) return "recloud: REFUSED bad lot id";
             Lot lot = LotManager.GetLot(id);
             if (lot == null) return "recloud: REFUSED dirty lot=0x" + id.ToString("X16") + " not found";
-            if (!sFpoDirty.Add(id)) return "recloud: dirty already lot=0x" + id.ToString("X16");
+            if (sFpoDirty.ContainsKey(id)) return "recloud: dirty already lot=0x" + id.ToString("X16"); sFpoDirty[id] = true;
             return "recloud: dirty marked lot=0x" + id.ToString("X16") + " dirty=" + sFpoDirty.Count;
         }
 

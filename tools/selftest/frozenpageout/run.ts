@@ -164,7 +164,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   // ---- S5 ----
   const fsm = fp.slice(fp.indexOf('static bool FpoSame('), fp.indexOf('static bool FpoOn()'));
   need(rc.includes('bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'S5: the write stage takes its same flag from FpoSame');
-  need(fsm.includes('FrozenPageOutCore.SameFlag(true, marked, unchanged)') && fsm.includes('sFpoDirty.Contains(id)') && fsm.includes('if (!frozen) return unchanged;') && fsm.includes('DiagLine(FrozenPageOutCore.PathLine(id, same))'), 'S5: FpoSame: not frozen = today, frozen = census equal and not marked, logs the path');
+  need(fsm.includes('FrozenPageOutCore.SameFlag(true, marked, unchanged)') && fsm.includes('sFpoDirty.ContainsKey(id)') && fsm.includes('if (!frozen) return unchanged;') && fsm.includes('DiagLine(FrozenPageOutCore.PathLine(id, same))'), 'S5: FpoSame: not frozen = today, frozen = census equal and not marked, logs the path');
   need(!fp.slice(fp.indexOf('static bool FpoBegin('), fp.indexOf('static void FpoRelease(ulong id) {')).includes('PathLine'), 'S5: the path line is the final one at the write stage, not a guess at the freeze');
   need(!/sFpoDirty\.Remove|sFpoDirty = (?!new)/.test(fp + rc), 'S5: the dirty mark is sticky (cleared only by a world reset / quit)');
   need(fp.includes('static void FpoReset() { sFpoDirty.Clear();') && rc.includes('sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear();'), 'S5: world load and quit clear the marks with the born baselines');
