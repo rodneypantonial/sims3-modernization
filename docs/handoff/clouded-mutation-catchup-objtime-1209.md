@@ -38,7 +38,7 @@ Rebased; tip in the report.
 
 ## Step 3: done (2026-12-09)
 
-`kCloudedAlarmCarryAll` (default off, needs `kCloudedAlarmCarry`), study §2.1 / §4.2, docs/370 §157. Build
+`kCloudedAlarmCarryAll` (default off, needs `kCloudedAlarmCarry`), study §2.1 / §4.2, docs/370 §160. Build
 `ts3fixes.clouded-alarmcarry-all-1209`; queue `clouded-alarmcarry-all-1209.json` (Steam SV, NOT ARMED, dry-run clean). The EA port
 (step 2) should take the step 3 commit too once it is merged, or the merger rebuilds the EA package with both switches.
 

@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-createdetect-1205-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden). clouded-createdetect-1205: docs/370 §49 root creation detector, DIAGNOSTIC run to find creators (not a pass/fail on creates). SV + BP + IP, collect-all; native.clouded-createdetect-1205 + ts3fixes.clouded-createdetect-1205 (--on kCloudedBorn,kCloudedVacant,kCloudedCreateDetect). Each job: game 1 marks the skip list, game 2 loads born with the background fill held, 20 min at speed 3, quit. Read: every ts3fixes: clouded-create: line + lw/clouded/clouded-create-seen.txt. Soft gate: the three summary lines. NOT RUN, correctness only, needs a free machine.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -214,9 +214,9 @@
     {
       "id": "sv-clouded-createdetect",
       "note": "[clouded-cost-1208 copy of clouded-createdetect-1205-clouded-1207r1f] docs/370 §49 root creation detector, DIAGNOSTIC (collect-all): game 1 marks, game 2 loads born with the fill held, then 20 min at speed 3. Every clouded-create line is data (class, creator, path); the soft gate is the summary line (world-load end, 10 min, quit), not 0 creates. Census differs lines after a detector page-in are expected (the created object sits beside the layer) and are listed, not forbidden. Household: born lots are never household (mark refuses them; household-born forbidden).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -267,9 +267,9 @@
     {
       "id": "bp-clouded-createdetect",
       "note": "[clouded-cost-1208 copy of clouded-createdetect-1205-clouded-1207r1f] docs/370 §49 root creation detector, DIAGNOSTIC (collect-all): game 1 marks, game 2 loads born with the fill held, then 20 min at speed 3. Every clouded-create line is data (class, creator, path); the soft gate is the summary line (world-load end, 10 min, quit), not 0 creates. Census differs lines after a detector page-in are expected (the created object sits beside the layer) and are listed, not forbidden. Household: born lots are never household (mark refuses them; household-born forbidden).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -323,9 +323,9 @@
     {
       "id": "ip-clouded-createdetect",
       "note": "[clouded-cost-1208 copy of clouded-createdetect-1205-clouded-1207r1f] docs/370 §49 root creation detector, DIAGNOSTIC (collect-all): game 1 marks, game 2 loads born with the fill held, then 20 min at speed 3. Every clouded-create line is data (class, creator, path); the soft gate is the summary line (world-load end, 10 min, quit), not 0 creates. Census differs lines after a detector page-in are expected (the created object sits beside the layer) and are listed, not forbidden. Household: born lots are never household (mark refuses them; household-born forbidden).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

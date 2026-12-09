@@ -66,15 +66,22 @@ namespace Ts3Fixes
         public const int kTakeOk = 0, kRefScope = 1, kRefExcl = 2, kRefAgeCareer = 3, kRefSeen = 4, kRefBoth = 5;
         static readonly string[] sRef = { "ok", "scope", "excl", "age-career", "seen", "stub-owns" };
         public static string RefName(int r) { return r >= 0 && r < sRef.Length ? sRef[r] : "refuse " + r; }
-        public static int TakeRule(bool scopeOther, bool stubOwns, int excl, bool ageOk, bool careerOk, bool seen)
+        // near: inside R_far + gap of a viewer. FS-16's frame poll (FarSimT4Core.MustWake KNear) rebuilds a hold within R_far at
+        // once, so a near take came straight back and the lot never paged out (bp-clouded-desimfar 1208n: 49 takes of one Sim,
+        // inflight 1 at the end). Counted as seen: the stub fades it (unseen) or walks it off (seen).
+        public static int TakeRule(bool scopeOther, bool stubOwns, int excl, bool ageOk, bool careerOk, bool seen, bool near)
         {
             if (!scopeOther) return kRefScope;
             if (stubOwns) return kRefBoth;   // one Sim is far-Sim's or the stub's, never both
             if (excl != 0) return kRefExcl;
             if (!ageOk || !careerOk) return kRefAgeCareer;
             if (seen) return kRefSeen;
+            if (near) return kRefSeen;
             return kTakeOk;
         }
+
+        // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
+        public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }
 
         // a pending take, polled once a frame: gone = far (held, no placeholder); past the take window = back to the stub
         public const double kTakeWindowMin = 3;   // sim-minutes (docs/385 §5); EA's fade alarm destroys after one
@@ -84,6 +91,62 @@ namespace Ts3Fixes
             if (!alive) return kPendHeld;
             return simMin >= kTakeWindowMin ? kPendStub : kPendWait;
         }
+
+        // docs/370 §42.4 reinstate at load: a save made while the stub had NPC residents de-instantiated reloads them with no
+        // Sim. Per resident of a household with a home lot: kRsYes = make it at home (EA's path). Order: has a Sim (nothing to
+        // do), household / selected / unknown scope (EA's), home clouded (far / de-simmed by design), away (boarding school,
+        // free vacation, passport, placeholder), dead or invalid, odd (role, genie, imaginary friend).
+        public const int kRsYes = 0, kRsHasSim = 1, kRsScope = 2, kRsClouded = 3, kRsAway = 4, kRsDead = 5, kRsOdd = 6;
+        static readonly string[] sRs = { "yes", "has-sim", "scope", "clouded", "away", "dead", "odd" };
+        public static string RsName(int r) { return r >= 0 && r < sRs.Length ? sRs[r] : "rs " + r; }
+        public static int Reinstate(bool hasSim, bool player, bool homeClouded, bool away, bool dead, bool odd)
+        {
+            if (hasSim) return kRsHasSim;
+            if (player) return kRsScope;
+            if (homeClouded) return kRsClouded;
+            if (away) return kRsAway;
+            if (dead) return kRsDead;
+            if (odd) return kRsOdd;
+            return kRsYes;
+        }
+
+        // docs/386 G2 (rerun-open-1209): NRaas RecoverMissingSimTask.Allowed (Overwatch's RecoverMissingSims alarm, ErrorTrap's
+        // CheckRecovery 1 sim-minute after a load) rebuilds a resident with no Sim ON its home lot; on a clouded home that is a
+        // Sim on a terrain-only lot. Refused only while the stub is on, for an NPC (scope Other; unknown = household) with no Sim
+        // whose home is clouded or whom far-Sim holds (FS-16 record). Anything else: the mod's own answer.
+        public static bool RecoverRefused(bool stubOn, bool hasSim, bool player, bool homeClouded, bool farHeld)
+        {
+            if (!stubOn || hasSim || player) return false;
+            return homeClouded || farHeld;
+        }
+
+        // harness desimhome forcing (rerun-open-1209, sv-clouded-proxy 1209 "gohome-check none (gone 4)"): no de-instantiated
+        // resident's home was still out, so the check is forced: that resident's loaded home is re-clouded first. kHfYes only for an
+        // NPC with no Sim whose home exists, is loaded, and was not tried this world.
+        public const int kHfYes = 0, kHfHasSim = 1, kHfScope = 2, kHfNoHome = 3, kHfOut = 4, kHfTried = 5;
+        public static int HomeForce(bool hasSim, bool player, bool hasHome, bool homeOut, bool tried)
+        {
+            if (hasSim) return kHfHasSim;
+            if (player) return kHfScope;
+            if (!hasHome) return kHfNoHome;
+            if (homeOut) return kHfOut;
+            if (tried) return kHfTried;
+            return kHfYes;
+        }
+
+        // armed: the stub on, a save load (a new game has no de-sims) in the home world (a travel load back home counts; a
+        // vacation / university / future world never)
+        public static bool ArmOn(bool stubOn, bool newGame, bool awayWorld) { return stubOn && !newGame && !awayWorld; }
+
+        // after one make (tries = 1 at the pass, 2 at the retry): made = done; failed = retry once on the next frame, then give up
+        public const int kRtDone = 0, kRtRetry = 1, kRtGiveUp = 2;
+        public const int kRsMaxTries = 2;
+        public static int AfterTry(bool made, int tries)
+        {
+            if (made) return kRtDone;
+            return tries < kRsMaxTries ? kRtRetry : kRtGiveUp;
+        }
+        public static string TryTail(int next) { return next == kRtRetry ? " failed (retry next frame)" : next == kRtGiveUp ? " failed (after retry)" : ""; }
 
         // reason code for FarSurface.TakeForUnload (1 born, 2 recloud, 3 street, 4 tile)
         public static int ReasonCode(string reason)

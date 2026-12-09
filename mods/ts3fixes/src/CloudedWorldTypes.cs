@@ -151,13 +151,18 @@ namespace Ts3Fixes
         }
 
         // §104 R2: at the mark and at every check against it, the spawn-set objects leave count, class census and level list by id
-        // (the spawner itself stays; a spawn out of every set is its own class and still differs). Worth stays as is (§99.1: the lot
-        // worth read equal with them there).
+        // (the spawner itself stays; a spawn out of every set is its own class and still differs). Worth: their values leave it too
+        // (docs/370 §167: China Abandoned Barn, the replayed SeedSpawnerChina draws differed only in worth, 14812 / 14174), as
+        // CbState already does for random objects.
         static void CbSpawnOut(CbLotState st, Dictionary<ulong, bool> spawned)
         {
+            int value = 0;
+            if (spawned != null) foreach (ulong i in st.Ids)
+                    if (spawned.ContainsKey(i)) { try { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(i)); if (g != null) value += g.Value; } catch (Exception) { } }
             int n = CloudedCore.SpawnOut(st.Ids, st.Classes, st.Lv, spawned);
             if (n == 0) return;
             st.Spawn += n; st.Count -= n; st.Census = CloudedCore.ClassCensus(st.Classes);
+            st.Worth = (uint)((int)st.Worth - value);
         }
         // CbState for a compare against the mark row: R2 applied, R1 / R2 counts logged when any left out
         static CbLotState CbStateMk(Lot lot, ulong id, Dictionary<ulong, bool> spawned, string via)
@@ -289,7 +294,7 @@ namespace Ts3Fixes
                         { r.RemoveFromWorld(); r.Destroy(); }
                     step = "fires";
                     MethodInfo fires = typeof(Lot).GetMethod("RemoveAllFires", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-                    fires.Invoke(lot, null);
+                    CbInvoke0(lot, fires);   // §165 C
                 }
                 step = "CleanUpForMoving";
                 lot.CleanUpForMoving();

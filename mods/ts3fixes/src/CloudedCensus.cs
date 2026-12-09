@@ -166,6 +166,7 @@ namespace Ts3Fixes
                 catch (Exception x) { c[1979]++; f.PinnedObject = "check threw " + x.GetType().Name; }
                 finally { sCldAllPins = false; }
                 int r = CloudedCore.Decide(f);
+                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));   // docs/370 §167 hard check
                 // vacant homes later (Rodney 2026-12-04): what P2 with vacant-later would add, logged beside the P1 answer
                 t.Add(r, r == CloudedCore.kResidential && CloudedCore.Decide(f, true) == CloudedCore.kCloudable, f.Objects, c);
                 CldLog("cloudedcensus lot=0x" + lot.LotId.ToString("X16") + " \"" + lot.Name + "\" community=" + lot.IsCommunityLot
@@ -358,7 +359,7 @@ namespace Ts3Fixes
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType)
                 if (CloudedCore.PinClass(t.Name) && (community || !CloudedCore.RoleGiverClass(t.Name)))   // sec. 48 as ClassifyHooks H7: role-giver classes pin community lots only
                 {
-                    if (CldLifted(t.Name)) return null;   // replayed at page-in; a pinned subclass name was met first in the walk
+                    if (CldLifted(t.Name) || (sCldLiftWb >= 0 && CloudedCore.SpecialLifted(t.Name))) return null;   // replayed at page-in; a pinned subclass name was met first in the walk. Mark only: a special kind (HiddenRoomMarker : TombRoomMarker) as the hooks lift it (RH 1208l disagree)
                     key = t.Name; return "world-start fixup class " + t.Name;
                 }
             return null;

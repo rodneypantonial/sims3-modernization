@@ -38,7 +38,7 @@ namespace Ts3Fixes
 
         // docs/389 S3 row 22: the same ids as a set, for the per-destroy test (List.Contains walked up to 2943 ids per destroy)
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
-        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; }
+        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCbStations.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; CiEpReset(); }
 
         static void CiMark(ulong lot, List<ulong> ids)
         {
@@ -213,7 +213,11 @@ namespace Ts3Fixes
             sCiMark.TryGetValue(id, out want); sCbMarkClasses.TryGetValue(id, out markCls);
             if (!CloudedIdentityCore.PairReady(want, markCls, ids, classes)) return false;
             int kept, remade; List<string> rc = new List<string>();
-            int un = CloudedIdentityCore.Pair(want, markCls, ids, classes, out kept, out remade, rc);
+            List<ulong> pw = want, pi = ids; List<string> pwc = markCls, pic = classes;
+            List<ulong> sDrop = new List<ulong>(), sNew = CbStationsNow(id, want, ids, sDrop);   // §165 E: EA's station assembly
+            if (sNew != null && sNew.Count > 0) { CloudedEpCensusCore.Without(want, markCls, sDrop, out pw, out pwc); CloudedEpCensusCore.Without(ids, classes, sNew, out pi, out pic); }
+            int un = CloudedIdentityCore.Pair(pw, pwc, pi, pic, out kept, out remade, rc);
+            if (sNew != null && sNew.Count > 0) { remade += sNew.Count; rc.Add("station-pieces"); }
             if (un == 0) sCiEqual++; else sCiDiffer++;
             CbDiag("clouded-ids: first lot=0x" + id.ToString("X16") + " when=" + when + " kept=" + kept + " remade=" + remade + " unpaired=" + un + (rc.Count > 0 ? " remade-classes " + string.Join(",", rc.ToArray()) : ""));
             sCiRef[id] = new List<ulong>(ids);
@@ -225,8 +229,12 @@ namespace Ts3Fixes
         static Dictionary<ulong, int[]> sCiEpBefore = new Dictionary<ulong, int[]>();
         static int[] sCiEpSubs = new int[0];
         static bool sCiEpNew;
-        static void CiEpTargets(List<ulong> targets, int[] venueSubs, bool newGame)
+        static int[] sCiEpAlways = new int[0];
+        // world quit: the next load records its own targets (a save load after a new game must not inherit them)
+        static void CiEpReset() { sCiEpBefore = new Dictionary<ulong, int[]>(); sCiEpSubs = new int[0]; sCiEpAlways = new int[0]; sCiEpNew = false; }
+        static void CiEpTargets(List<ulong> targets, int[] venueSubs, bool newGame, int[] alwaysMissing)
         {
+            sCiEpAlways = alwaysMissing ?? new int[0];
             Dictionary<ulong, int[]> b = new Dictionary<ulong, int[]>();
             foreach (ulong id in targets)
             {
@@ -240,8 +248,9 @@ namespace Ts3Fixes
             int[] before;
             Lot l = LotManager.GetLot(id);
             bool target = sCiEpBefore.TryGetValue(id, out before) && l != null;
-            if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew && Sims3.Gameplay.GameStates.IsNewGame, before[0] == 1, before[1],
-                l.LotType == LotType.Commercial, (int)l.CommercialLotSubType, sCiEpSubs)) return false;
+            // new game as EA's own gate saw it at B4 (CloudedIdentityCore.EpVenueNewGame): PlayFlowState.Shutdown sets IsNewGame=false before the op runs
+            if (!target || !CloudedIdentityCore.EpVenueExempt(true, CloudedIdentityCore.EpVenueNewGame(sCiEpNew, Sims3.Gameplay.GameStates.IsNewGame), before[0] == 1, before[1],
+                l.LotType == LotType.Commercial, (int)l.CommercialLotSubType, sCiEpSubs, sCiEpAlways, CloudedIdentityCore.AllGone(want, ids))) return false;
             string[] g = CloudedIdentityCore.IdDiff(want, ids, 0).Split(' ');   // "gone N new M"
             CbDiag("ids: ep-venue exempt lot=0x" + id.ToString("X16") + " gone=" + g[1] + " new=" + g[3]);
             return true;

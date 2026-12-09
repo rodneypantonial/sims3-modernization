@@ -357,6 +357,62 @@ calls `FpMark` for every listed lot, so a save-load lot's page-in check runs the
 (kCloudedBornIdentity on in the correctness arms, off in `-pc`; nothing when off). A restaged lot replaces its held fingerprint.
 Queue `clouded-saveload-1208-clouded-1208s2` reads back version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity and SaveLoad=1.
 
+### 10.3 The page-in source of a save-loaded lot (2026-12-09, branch `feature/clouded-saveload-source-1209`, NOT RUN)
+
+**Bug (EA laptop 12-09, verified on Steam):** clouding never engaged on a world loaded from a save. A save load gives every lot
+World/MemoryDB (Steam vt `0x00FFD5F8`, EA `0x01048B50`), which has no path, so `ClSource` refused it: `born open .. why [.. 5 ..]`,
+`born mark-refused .. source=0 .world=0 src vt 0x00FFD5F8`, `DeferStage(0)` -2, `CslStage` returned silently, no
+`cloudedsaveload: mark source=save` line. §10.2 had assumed the lot package was a DBPF with the `.nhd` path.
+
+**Scope on Steam (log scan of every probe-out root, 19531 logs):** no Steam job ever ran `SaveLoad=1` (0 read-backs), so the
+save-load feature was never tested on Steam; 25 logs show the MemoryDB vtable on save loads (CbRoundTrip reloads, holdersr2,
+lever1c, l1-venue, npchome, timeportal-lastlots, spawner-ol, treedrop/treededupe reloads, player-baseline-smoke). Every one of
+those reloads loaded all lots (why 4) and none claimed save-load clouding, so **no past PASS is hollow because of this**; their
+reload checks (round trip equal after a save) stay valid. The queue `clouded-saveload-1208-cost1208` in chain clouded-cost-1208
+would FAIL on Steam (no deferral); rerun it as `clouded-saveload-source-1209`. EA `rv-saveload-1208l-ea-sp` (all zeros) is this bug
+plus the missing household (below).
+
+**What EA does [verified, docs/51 §735]:** `0xAB14B0` opens the save's `.nhd` as DBPF `0xFB2600` (ctor `0x4A8F70` with the path,
+slot +0x04, slot +0x18 (1, 3, 0)), `0xAACF60` copies every record into the world's MemoryDB, LoadWorld loads the lots from it, then
+EA deletes every record and closes the `.nhd`. The MemoryDB is empty after the load.
+
+**Design choice (Rodney's exactness rule: what pages in equals what the save held):**
+
+| Option | Exact | Verdict |
+|---|---|---|
+| A: the `.nhd` EA read, recorded at its open, page-in reads it (snapshot copy) | yes: the same file EA copied | **chosen** |
+| B: read the lot from the in-memory DB | would be, but EA empties it after LoadWorld; keeping it means copying the lots' records ourselves before the delete loop (a new code hook at `0xAABE58`, no EA mapping, RAM for every deferred lot) | rejected |
+| C: base `.world` + save delta | no: saved lots are whole records, objects bind by save index (V-660-5); a born lot from the `.world` loses the player's changes | rejected |
+
+**Built (native 0.36.323-csl1209, all behind `[Clouded] SaveLoad=1`, default 0):**
+- **Recorder:** the DBPF vtable `0x00FB2600` slot +0x18 (open) is swapped (read back) for `ClPkgOpenHook`; a read-only open (mode 1)
+  of a `.nhd` while no world is up records path + package (`clouded: saveload source open <path> (read, no world up)`). No new code
+  address: the vtable has its EA 1.69 row. If the slot does not point into TS3W.exe, SaveLoad stands down (`SKIP clouded: saveload
+  source recorder ..`).
+- **ClSource:** a MemoryDB lot takes the recorded `.nhd` inside the lot load only while that package is still open with the same
+  path (the file EA is copying from), and latches it as this world's source; the stage at a save uses the latch (key only). The
+  latch and record clear at world quit.
+- **Snapshot:** at the defer match (`DeferMatch`, EndLoadObjects) the `.nhd` is copied to `lw\clouded\saveload-source.nhd` when its
+  size + time still equal the load's pin before and after the copy; page-ins read the copy (`clouded: saveload source snapshot ok
+  size=..`). A save, travel save or Save As can then rewrite the working copy without touching the page-in source. A failed copy keeps
+  the pinned original (a changed file refuses -4). Removed at world quit. Nothing goes into the save.
+- **Mark:** the world-file mark on a save load now logs `born mark-skip .. source=save` instead of `mark-refused` (by design).
+- **ts3fixes:** `CslStage` logs a refused source (`cloudedsaveload: mark refused source rc ..`) instead of returning silently; harness
+  op `saveload-pageone` pages one deferred lot in on demand (not through a save) and compares it to the census of the save.
+- **EA parity:** row `0x00FFD5F8 -> 0x01048B50` (live EA log + .rdata, `docs/data/ea169-overrides.csv`); retail row 0 (clouded is
+  compiled out on retail).
+
+**Selftest + mutation:** `TestClouded` covers the take rule, no record = 5, outside the load only the latch, the open `.nhd` decides
+and latches, a closed or re-pathed package = 5, the `.world` lot unchanged, snapshot refused on a changed pin, taken on a match,
+not on a mismatch or with nothing deferred, dropped at quit, the deferred page-in opens the copy (`ClPageFrom`). Mutation run (native selftest per mutant): 11 of 11 mutants killed (take rule x2, open-now path compare, latch only in load, MemoryDB branch, ClWhy load flag, snapshot pin, snapshot switches the source, match gate, drop deletes, page-in reads the copy); unmutated baseline passes. The managed parts (CslStage refusal line, `saveload-pageone`) are covered by the queue only.
+
+**Repros:** `clouded-saveload-rv` switches to the largest playable household first (`switch_household @other`): Baseline-Rivervue has
+no active household, so `household deferred 0 of [1-9]` could never pass and the stage treated the town as unknown scope. New
+`clouded-saveload-bp` (Bridgeport copy of sv). sv / bp / rv gain `saveload-pageone` (one lot in on demand equals the saved census)
+before the save that pages the rest in. **Queue** `clouded-saveload-source-1209` (correctness, NOT RUN): sv-saveload, bp-saveload,
+rv-saveload (N/A without `Saves/Baseline-Rivervue.sims3`); reads back the version, the recorder line, one source open, snapshot ok,
+mark source=save, defer-match yes, hold, bind, pageone equal, round trip differs 0, household deferred 0.
+
 ## 11. Before clouded ships in Modernization (default off, then on)
 
 | Missing | Effort (wall clock with agents; runs separate) |
@@ -2900,7 +2956,10 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   full native selftest ok), managed rebuilt with the ops below (sha256 5c93b62c77de), both at ec9c3e117. Queue dry-run clean.
 - Harness ops: `deadrel[:<hex desc id>]` (read-only): each dead Sim in a lot urn or held by §65.9, relationships (other id + LTR) and
   family tree (spouse / parent / child / sibling ids) hashed order-free (`CloudedIdentityCore.RelHash`); first answer per id = the
-  reference, later answers `equal / differs / disposed (IsValidDescription false) / lost`, ghost alarms on live urns (`ghost-lost`).
+  reference, later answers `equal / differs / disposed (IsValidDescription false) / lost`, ghost alarms on live urns plus held urns (`ghost-lost`;
+  1209 fix: an urn held by a re-cloud page-out, a born park or a born-script hold keeps its alarm as `HadAlarm` and gets it back at
+  page-in, so `urns` / `ghost` count it, `CiHeldUrnAlarms`, `CloudedIdentityCore.GhostLost`; before, every cemetery re-cloud read
+  `ghost-lost 1` per held urn with an alarm). The born `urns` op counts the same held alarms.
   `recloud-kind:<rabbithole|npccar|venue|cemetery>`: a loaded non-born non-household lot of that kind that the re-cloud checks accept,
   else the first of the kind (the answer names the refusal). Rabbit-hole lots stay pinned in re-cloud (`pinned: rabbit hole`):
   their ids are checked through the born page-in and the reload only. Selftest `cloudedidentity`: 4 new checks, 2 new mutations (18/18).
@@ -2986,6 +3045,53 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   `ids: ep-venue exempt lot=<id> gone=<n> new=<n>`. Page-in and round-trip checks stay exact; household / selected / unknown-scope
   rules unchanged (the venue lot holds no household). Selftest cloudedidentity: 7 checks (exempt; not exempt without target, new game,
   type change, commercial, venue subtype), 2 glue rows.
+- **2026-12-09 l3 1208n (sv/bp-clouded-l3, clouded-l3-1207-cost1208) [verified, log]: the exemption never fired on Steam either.**
+  `clouded-ids: differs lot=0x7D6F001A00D62480 when=op gone 129 new 669` (SV Central Park) and `lot=0xF59000345CBEAA20 when=op
+  gone 39 new 577` (BP Bridgeport Acres); both `marked-venue sub=kBigPark`, paged in `why=ep venue placement` census=equal, then
+  EA re-placed the park. Two gaps: (1) parks are in `sEpAlwaysMissing` (EA never counts them present), so EA re-places a lot that
+  already is a BigPark; the rule's "type changed" clause refused it; (2) the op read `GameStates.IsNewGame`, which
+  `PlayFlowState.Shutdown` sets false before the op (EA laptop finding). Fix (bugfix/l3-ids-1209): new game is read at B4 only
+  (`sCiEpNew`, EA's own gate); the B4 targets are dropped at world quit (`CiEpReset`, no stale targets on a later load); a same-type
+  lot is exempt only when its subtype is always-missing AND no reference id survived (`CloudedIdentityCore.AllGone`, EA's
+  bulldoze). Selftest cloudedidentity: +7 checks, +3 glue rows, +6 mutants (57/57 killed).
+  Same bp job, forbidden `pagein-forced-retry lot=0xF5900033BA9E8A30 failed=1 why=play flow` (Floodgate Apartments; in every BP
+  job of set 1208n, 20 logs) [verified log; branch inferred]: EA's `Lot.MoveOut` at world load runs `CbLotHook` "move-out" while
+  the active household is unknown; `CbClearEnsure` returned the silent `lot.Household != null && !hhKnown` -7 with no lag, so it
+  counted a failure and the play flow pass paged it in as a forced retry (census=equal). Now that refusal is a settle lag
+  (`CloudedCore.kLagHousehold`, up to `kSettleHouseholdMaxTries` 600 uncounted tries, then the counted ceiling as before): the
+  play-flow page-in logs `settled ... lag=household`. Household rule unchanged (nothing on the lot is touched while unknown).
+  Selftest cloudedcensus +5 checks, +3 mutants (112/112); cloudinggates 94/94.
+
+### 65.14 EA 1208l census: §65.13 never fired; B4 targets stay loaded on a new game (2026-12-09, bugfix/ea-1208l-store-1209, built, not run)
+
+- A (RV 0x59800024D0497630 `gone 161 new 643`, BB 0x7880003337782DF0 `gone 141 new 595`, set clouded-1208l-ea169-sp): the
+  §65.13 exemption read the live `GameStates.IsNewGame`, which EA's `PlayFlowState.Shutdown` sets false before the end-of-run op
+  [verified, decompiled + both logs]. Fix: `CiEpExempt` takes the flag recorded at B4 only (`CloudedIdentityCore.EpVenueNewGame`);
+  `CiMarkClear` clears `sCiEpBefore` / `sCiEpNew`. Selftest: live false + B4 true exempts, B4 false + live true does not.
+- B (ST BigPark target 0xAE66004A85972190, page-in check `objects=815/251`, 223 of 251 world-file objects beside EA's new venue):
+  our bug [verified order, ts3native.log of the st job]: B4 `CbFirst` ran the native page-in (`born pagein-native ... rc=-21
+  objects=252`) before `ep venue placement ... born=4` and EA's `PlaceRequiredEPVenues`, but the managed half (pairing `path=defer`,
+  replay, script init, the check) ran frames later, after EA's bulldoze + placement. Why the bulldoze missed 223 objects: they were
+  not yet in the lot's object vector (no script init, LotCurrent unset) [inferred, docs/51 §953]. On a save this keeps both layers.
+- Fix (option b, narrows clouding only, no switch): `CbMark` keeps every lot of `CbEpTargetList` (the B4 target list, shared with
+  `CbEpVenues`) loaded when `ShouldPlaceRequiredEPVenues()` holds at the mark (`CloudedCore.EpMarkKeep`, api 20). EA then
+  bulldozes a fully loaded lot, as vanilla. Unknown targets or a non-placing load: marked as before. Lines
+  `cloudedborn: ep-venue target lot=<id> kept loaded` and `cloudedborn: ep-venue mark world <w> targets <n> kept-loaded <n>`.
+  Option a (finish the page-in check before `RequiredOrig`) needs several frames of script init inside `PlayFlowState.Startup`:
+  rejected as riskier. The old save wizard path (`PlaceLotWizardCheck`, player-driven) is unchanged.
+- Vanilla baseline queue `st-epvenue-vanilla-count-1209-ea` (repro `st-epvenue-vanilla-count`, agent `lot_objects`): the vanilla
+  object count of the lot after Play. Not run.
+- Diag only (RH log `cloudedhooks: disagree type=Sims3.Gameplay.Objects.HiddenRoomMarker classlist=TombRoomMarker hooks=none`):
+  `CldPinOf` walked the base class TombRoomMarker and asked only `CldLifted`; at the mark it now also asks
+  `CloudedCore.SpecialLifted` as the hooks do (outside a mark CldPinOf stays the authority). Selftest row + shape mutation.
+- Build: set clouded-1208l-ea169-sp-fix1 = clouded-1208l-ea169-sp with this ts3fixes; queue
+  `world-census-store-1208l-sp-ea-rerun1-1209` (12 jobs incl. the triage agent's dv hs lp ll mh mv st sweeps and the rh sweep) repinned to it.
+- **Joined with the l3 rule at the 1208o fold (merge/clouded-cost-1208o):** one implementation. `CiEpExempt` reads the B4 flag
+  (`CloudedIdentityCore.EpVenueNewGame(sCiEpNew, live)`, the l3 branch read `sCiEpNew` directly: same value) and calls the
+  9-argument `EpVenueExempt` with the always-missing types and `AllGone` (§65.13 l3 part: a lot that already had the venue type
+  counts as EA's rebuild only when none of its ids survived). `CiEpReset` runs at world quit (l3) and from `CiMarkClear` (fix1).
+  `CbEpVenues` uses the shared `CbEpTargetList` and passes `sEpAlwaysMissing`; `CbMark` keeps new-game targets loaded (`EpMarkKeep`).
+  Steam builds from 1208o carry both; EA-only queue and set rows of the fix1 commit stay on the EA branch.
 
 ## 71. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §71.6 built, NOT RUN)
 
@@ -3608,6 +3714,51 @@ refuse); `RecloudOut` calls `ClearArea(lot, "recloud", false)` (household, selec
 up to 60 s). Build `ts3fixes.recloud-rc1j-1204` (`--on kCloudedBorn,kCloudedVacant,kCloudedRecloud,kCloudedDesimStub`), queue
 `recloud-rc1j-1204` (rc1i + read-back, `household-touched` forbidden, soft steps `recloud-npc`, `desimstate`, `desimhome`). NOT ARMED.
 [inferred, docs/51 on the gap F branch] a non-household Sim routing near the lot to a terrain point still refuses (`PendingRoutes`, transient).
+
+### 42.4 Reinstate de-simmed NPC residents at load (2026-12-09, `feature/desim-reinstate-1209`, built, NOT RUN)
+
+Gap: a save made while the stub had NPC residents de-instantiated (EA `GameObject.FadeOut` -> `Sim.Destroy` keeps the
+SimDescription in its household, `CreatedSim` null) reloads them with no Sim until EA needs one. With NRaas Overwatch its
+`RecoverMissingSims` rebuilds them (BP job `bp-clouded-holdersr2`, 20:36Z, script error 27CE019B); without NRaas they stay missing
+from their home. Decided (rules "clean up our damage on load", "do as recommended"): reinstate them at load.
+- **When:** armed at the end of EA's `WorldBuilderData.StartupComplete` (after EA's post-world initializers and the round trip's
+  load snapshot `CbLoadSnapTake`) when `UnloadDesimCore.ArmOn`: stub on, a save load (not a new game), home world. A travel load
+  back home counts (2026-12-09, "comprehensive fixes cover every path"): CbStep waits out `IsTravelling`, so the pass runs after
+  EA's own travel-return instantiation (`GameStates` returning Sims, `InstantiateOffScreen(LotHome)` + `MakeSimGoHome`). Never in
+  a vacation, university or future world. Runs once at the first CbStep with `sCbWorldStarted`, an active household and live
+  state. Before any sim time, so before Overwatch's alarm.
+- **Who (`UnloadDesimCore.Reinstate`, order):** every SimDescription of every household with a home lot whose `CreatedSim` is null;
+  skipped: household / selected / unknown scope (`IsPlayerDesc`, EA's), home clouded (`CbIndex >= 0`: far / de-simmed by design),
+  away (boarding school, free vacation `ParentsLeavingTownSituation.IsSimOnFreeVacation`, passport away / travelling flags, a
+  `Sim.Placeholder` of it on the home lot), dead (not a playable ghost) or invalid description, odd (role, genie, imaginary
+  friend). An unreadable description counts as scope (skipped).
+- **How [verified, decompiled]:** EA's resident-at-home path `Household.PrepareToBecomeActiveHousehold`:
+  `SimDescription.Instantiate(LotHome.EntryPoint())`; an apartment resident (`VirtualLotHome` set) `Instantiate(Lot)`, EA's
+  NPC-door placement. Our instantiate hooks (D4 PosHook, BeforeEnter) see a loaded home and do nothing extra. Exclusions read in
+  EA's SimDescription / Household and compared with NRaas Overwatch `RecoverMissingSimTask.Allowed` (read and cited only, never copied).
+- **[inferred, docs/51 §731]** vanilla leaves no NPC resident of a loaded home without a Sim outside those exclusions, so every
+  resident made here is one our stub (or another mod) removed.
+- **Retry (bounded, `UnloadDesimCore.AfterTry`, max 2 tries):** a make that returns no Sim is decided again on the next frame
+  (EA may have made it meanwhile, or it left scope: `not-needed`) and made once more; a second failure is logged and dropped.
+- **Log:** `desim: reinstate sim=<name> lot=0x<id> why=load` (tail ` failed (retry next frame)`, or ` retry` + ` failed (after
+  retry)` at the second try; UdLog cap 200), one `desim: reinstate count made=N failed=N travel-return=<bool> scope=N clouded=N
+  away=N dead=N odd=N` line, and after a retry `desim: reinstate retry made=N failed=N not-needed=N` (ts3fixes log + ts3native.log).
+- **Switch:** the stub's own (`kCloudedDesimStub` = shortcut `unloaddesim`, with `cloudedborn`), default off. Nothing in the save.
+- **Selftest:** `unloaddesim` (Reinstate order, ArmOn, AfterTry / TryTail cases; source shape: arm after the snapshot via ArmOn,
+  world-start + active household wait, IsPlayerDesc / CbIndex, EA path, bounded re-decided retry, log lines, per-world reset);
+  `householdexempt` pins both scope sites. Coverage and mutation (`node tools/selftest/unloaddesim/covmut.ts`): reinstate rules
+  28/28 condition outcomes (14 conditions), tree chain 20/20 (10 conditions); mutants: reinstate rules 15/15 killed (`run.ts
+  --mutate`), tree chain 10/11 killed, the survivor (`break` -> `continue` in the hop search) is equivalent (it only spends the
+  bounded hops). The live glue in UnloadDesim.cs (household walk, EA calls, retry list) needs the game: shape checks only.
+- **Proof:** no new job. The BP `bp-clouded-holdersr2` rerun on a set with this build should show the count line with `made` > 0 and no
+  Overwatch Recover Missing for de-simmed Sims.
+- Build `ts3fixes.package.desim-reinstate-1209b` (1208n tunings key by key; supersedes `-1209`, which had no travel-return or retry).
+
+Tree merge chain (§120 census rule): `CloudedCore.TreeMergeLeftOut` now follows a kept twin that a later `treedrop: merge` of the
+same lot removed in turn (R -> K -> K2) to the first tree alive after the reload; that tree is the twin, and every saved id of the
+chain that is missing counts as left out, so the count matches. A chain with no live end, a hop on another lot, or a loop stays a
+diff. Selftest cloudedcensus: chain left out with count equal, no live end, other-lot hop, loop, a removed id not in the save.
+
 
 ## 67. Save-complete: every out lot pages in before a save, re-clouds after (2026-12-05, built, not run)
 
@@ -6679,7 +6830,233 @@ Jobs `bp/ip/sv-clouded-lever1c` of `clouded-r1f-batch2-rerun1-1208` (chain cloud
   after the unhold, before the `recloud-in` net: PASS = `read-sliced` with slices >= 1 or an `n/a` (info); `read-whole` for that lot
   fails the step. Harness op only; no switch, no player-visible change.
 
-## 157. Re-cloud alarm carry, full coverage: Global, owner-less, DeleteOnReset, component and helper targets (2026-12-09, `feature/clouded-mutation-catchup-objtime-1209`, built, NOT RUN)
+## 157. holdersr2: hollow holder steps, camera world on Bridgeport, recloud-in race, stale requires (2026-12-09, `bugfix/holdersr2-1209`, repro + queue only, NOT RUN)
+
+Jobs `bp/ol-clouded-holdersr2` of `clouded-r1f-batch2-rerun1-1208` (chain clouded-cost-1208, 20:29Z / 20:37Z, set 1208m).
+- **BP step 10 / 20 `camera {"world":true}`** [verified, log]: `no pose kept the target and eye 250 m from every lot (last target -45 m)`
+  in both tries, as in the r1f run: on Bridgeport the game re-derives a target inside a lot for all 16 poses; the handler puts the old
+  pose back. Camera only, no check reads it, and no cascade: the re-cloud refusals that followed name Sim positions, not the camera
+  (`recloud refused lot=0x6C1100337D1DB570: near a household Sim`, then the `*` fallback re-clouded `0xF59000345CBEAA20`). Both world
+  steps are dropped from `clouded-holders-bp`.
+- **BP step 16 `recloud: in asked 1 started 0 pending 1 deferred 0`** [verified log, settle wait inferred]: the fallback lot (Bridgeport
+  Acres, festival due: `cloudedborn: special due .. kind=festival`) had its sliced re-cloud flushed by its own must-load
+  (`flushed-by=pagein-must-load:-pinned-object`); that page-in was already under way (after-flush entry taken, settle wait, no line) when
+  the step asked, so `CbPageIn` returned false without a deferral. It finished on its own: `recloud in-why .. why=must-load: pinned object
+  (after flush)`, `recloud in lot=0xF59000345CBEAA20 census=equal objects=619/619`, `RecloudPending` 0 five seconds later. Not a fault:
+  the step now accepts `started 0 pending [1-9].. deferred [0-9]+` (holders-bp and -nocam), and the queue requires the
+  `recloud in lot=.. census=equal` line as the proof (8 of 41 recloud-in answers in the logs on disk have this shape).
+- **OL holder steps** [verified, log + repro]: `tube` / `use-check` / `spawner` ran after `travel_home` (Sunset Valley, no tube elevator)
+  and after the fill (every Oasis Landing row paged in): `holder tube FAIL no born tube elevator`, `use-check FAIL ..Computer+WorkFromHome`,
+  `spawner FAIL no born spawner`, the same in r1f. They now run on trip 2 in Oasis Landing with the fill held (`hold` after the arrival,
+  re-cloud of `0x37020057BB38CB80` (TubeElevator x4 at the mark) or any candidate, spawner first, then tube, use-check, `unhold`).
+  `CbHolderFind` pages rows in until one holds the type, so the spawner check (CauseEffectSpawner on most rows) goes first.
+- **Requires**: `manifest-written` / `manifest-read` dropped on all four holdersr2 jobs (§156: save-complete pages every born lot in,
+  native writes no manifest); bp/ap require `clouded-savecomplete: .. save=game:0 left=0` instead (ol and egypt have no game save:
+  nothing replaces it). bp drops `holder piano ok` / `holder use-check ok` (steps dropped in c1205c13); ol drops `spawn lot=` (its repro
+  has no spawn step).
+- **Not fixed, open**:
+  - BP round trip `differs 2` [inferred]: Civic Plaza `0xF5900032D8AD2250` objects 15/14, census equal, objdiff none, unpaired 1
+    (the harness WeatherStone spawn lot); Butterfly Esplanade `0x6C1100342B1C14A0` missing `MinorPetBirdLarge` (EA stray, §156 covers it
+    in 1208n), `TreePalmDate`, `WorldBuilderData` (`scriptgone native=no proxy=no`).
+  - BP script error `27CE019B` (NRaas ErrorTrap "Recover Missing Logs": Diana Jones, Matilda Smart, Matty Crewe, Harry Marks, Jett
+    Atkins, Lady Cook) at the reload: all six were faded by `clouded-desim` before the save. Ours until proven (de-sim stub vs
+    Overwatch's Recover Missing Sims at load); needs a triage of its own.
+  - AP: the only HorseJump lot `0x08F3003F5F1156E0` is refused at the mark (`pins: world builder data,HorseJump`), so `holder
+    horsejump` cannot pass on AP as the repro stands; AP's holder steps run after the fill too (left 0).
+- Queue `clouded-holdersr2-rerun1-1209` (bp + ol, pinned to 1208n, which holds §156). Dry-run only.
+
+## 158. l1 SV triage: parked jobs dropped by Overwatch's load cleanup, stale manifest requires on every save-complete queue (2026-12-09, `bugfix/l1-sv-1209`, queues only)
+
+Jobs `sv-l1-prosports-1207`, `sv-l1-rhquery-1207`, `sv-l1-venue-1207` of `clouded-l1-1207-cost1208` (chain clouded-cost-1208,
+22:01Z-22:22Z, set 1208n `736211c29`, agent package `clouded-cost-1208n`).
+- **careers differs (prosports 6, rhquery 1)** [verified, log]: every differing Sim was parked (`rhhh park sim=..`) in the born
+  game, none held (`held 0`, `rabbit-hole rebind jobs=62 bound=62 dropped=0` is the held set). NRaas Overwatch's load cleanup
+  then drops the parked job: `rhhh read before init sim=Vita Alto why=leave job by Fixes.RhHhLend < RhHhCareerHook.LeaveJobNow <
+  Corrections.FixCareer < CleanupCareers.OnDelayedWorldLoadFinished < Common.OnDelayedLoadFinished` (the rabbit hole object does
+  not exist yet, so the lend has no building and EA's LeaveJobNow runs). Rows: Judy Bunch Science:6, Gobias Koffi Science:4,
+  Susan Wainwright Science:5, Boyd Wainwright Science:4 (science lab), Gus Hart PTGroceryStoreClerk:1 (NPCs), Vita Alto
+  Political:6 (City Hall, **household**), each `-> -/-` (job, level, location and schedule gone). Not one of G1-G5 by name, but
+  inside the `feature/careers-park-all-1209` LeaveJob gate: forwarded there, no careers code here.
+- **manifest-written / manifest-read** [verified, log + code]: stale as in §156 (`clouded-savecomplete: lots=2 .. save=game:0
+  left=0`, `manifests 0`). Dropped from every job whose ts3fixes package has kCloudedSaveComplete on (a package any job reads the
+  switch back from: tunables are built into the package): 447 jobs in 141 queues; 118 jobs on older packages keep them. The venue
+  job requires the save-complete `left=0` line instead (not added in bulk: the line is written only when lots > 0 and after the
+  re-clouds end).
+- **1 new ScriptError (venue)** [verified, log]: NRaas ErrorTrap `-- Recover Missing Logs -- Jared Frio` after the save-load; our
+  re-cloud de-sim walked him off (`clouded-desim: walkoff sim=Jared Frio .. result=destroyed unseen`), Overwatch's
+  RecoverMissingSims rebuilt him: docs/386 G2 (lane L2 farmodrecover, paused). The venue job allows a bare-name line; G2 stays open.
+- Rerun: `clouded-l1-rerun1-1209` (venue only); prosports and rhquery wait for the careers lane.
+
+## 159. Park-all careers: occupation gate, owner record, active-career pin, re-cloud gate (2026-12-09, `feature/careers-park-all-1209`, built, not run)
+
+Static analysis 12-09 (Rodney: no smallest fixes, every path): careers keep working while their workplace lot is clouded, except
+five gaps of the old hold (a job / school taken OUT of the CareerManager while its rabbit hole is out, rebound in `RhTick`):
+
+| Gap | What went wrong | Fix |
+|---|---|---|
+| G1 | A held Sim (household with kCloudedRabbitHoleHousehold off, selectable ProSports, a career with more than one building, every unseen NPC) that takes a new job / school while held: `RhTick` put the held one back only into an empty slot, else logged `rebind dropped`. EA's `AcquireOccupation` calls `mJob.LeaveJob(kTransfered)` and sends `TransferCareerEvent` only when `mJob != null`, `AssignJob` files the old job in `QuitCareers` only when it is there, `AssignSchool` leaves the old school only when it is there [verified, ledger §733]: no quit record, no pension, no event. Same for `SimDescription.AssignSchool` at age-up. | park for every scope + occupation gate |
+| G2 | A held NPC who becomes household (marriage, move-in, adoption, household switch, selection) is jobless until the next scan. | gate on `Household.Add` (into the player household) and on `PlumbBob.CheckForChangeInActiveHousehold` |
+| G3 | A held NPC who is instantiated (walk-on, T4 rebuild, far wake) is jobless for frames and, as an instantiated Sim, made its rows must-load (a page-in per creation: storm risk under T4). `Sim.OnCreation` runs `CareerManager.OnLoadFixup` itself [verified, ledger §732]. | park (job stays in the manager) + gate after `Sim.OnCreation`; parked NPCs (any scope) follow the facts rule (commute window, at work, commuting, on demand), so a creation outside the window pages nothing in |
+| G4 | Active careers (`XpBasedCareer`: Firefighter, PrivateEye, Stylist, Daycare, GhostHunter, Lifeguard, InteriorDesigner, Film) are never held or parked: they have no `mCareerLocOwnerGuid`; they read `ActiveCareerLotID` = the nearest commercial lot of their `RequiredLotType` [verified, ledger §734]. | the scan pins the `ActiveCareerLotID` lot of every household and instantiated Sim (`AcMust`) |
+| G5 | A future re-cloud wiring without `RhRecloudRefusal` + `RhRecloudDetach` lets `CareerLocation.Dispose -> RepairLocation -> LeaveJob(kDebug)` quit every worker of the building. | one function `RhRecloudGate(lot)` (refusal, then detach), called by `RcOut` after its page set, before the catalogue release and any destroy; `RhRecloudDetach` is private with that one caller (selftest pin) |
+
+**Park for every scope.** `RhHhMaskAll` (FixHook, `CloudedProxy.cs`) masks the owner id of every career whose building is out,
+any scope, while EA's `CareerManager.OnLoadFixup` runs (work alarms, carpool, events), then restores it: the career stays in the
+manager unbound with its id; the 73 parked-reader guards of §74 (91 census rows, 76 guards) key on the parked state, not on the
+scope. `RhParkOn() = kCloudedRabbitHoleHold && sRhHhReadersOk && RhGateOk()`: the reader guards and the gate hooks now install
+with the hold switch alone (`ApplyCloudedRabbitHoleHousehold`); a guard or gate hook that did not install leaves the old hold
+(fail closed). Still held (no parked record possible): a selectable ProSports with `kCloudedRhHhProSports` off or masked inside
+`ScheduleGameDayCarpool` (reads `CareerLoc.Owner` directly), and a career whose owner id is in no mark record and in no single
+out row; the gate puts those back into the manager before any change (`RhUnhold`, then EA's full fixup at the rebind).
+
+**Owner record.** `sRhParkLot` (career -> lot of its building) replaces the bit match of `RhHhLotOf`: written at park from the
+mark's rabbit-hole record of the owner id (`RhRecLot`, `CloudedIc.RhRec`) or at `RhHhDetach` from the lot the building stands on;
+read first by the carpool guard, the gate page-in and the rebind. The bit-unique match stays the last fallback. The one-building
+limit of the re-cloud park (`c.Locations.Count == 1`) is gone.
+
+**Must-load rule.** `RhLiveMust`: household scope with kCloudedRabbitHoleHousehold off = must-load (old rule); every other parked
+Sim (household with the switch on, instantiated or unseen NPC) uses `CloudedRhHouseholdCore.MustLoad` (readers ok, at work /
+inside, commuting, on demand, schedule known, commute window). Unseen NPCs had the same window before (`RhOccDue`); instantiated
+NPCs are no longer must-load just for existing (G3).
+
+**Occupation gate** (`CloudedRhGate.cs`, rules `CloudedRhGateCore`). Entries: `CareerManager.AcquireOccupation`, `AssignJob`,
+`AssignSchool`, `SimDescription.AssignSchool(bool)`, `Career.LeaveJob` (quit, fire, retire, transfer, death), `Career.PromoteIfShould`,
+`Career.DemoteSim`, `XpBasedCareer.LevelUp`, `Household.Add(SimDescription)`, `PlumbBob.CheckForChangeInActiveHousehold`: before
+EA's body; `Sim.OnCreation`: after it (wake -> FixHook -> gate). Per Sim:
+
+| State | Live, sim thread, not re-entered | Worker thread, re-entry, not live |
+|---|---|---|
+| none / bound | vanilla, nothing | vanilla, nothing |
+| parked | page-in (owner lot), then bind (EA's bind step) when the building's `CareerLocation` exists, else lend it for the call | yield: stays parked (guards cover the call) |
+| held | back into the manager (parked, `Unheld`: EA's full fixup at its rebind), then as parked | yield: stays held; `RhTick` rebinds |
+
+No page-in when the entry does not need the career: `Household.Add` into a household the player does not control (story
+progression), creation of an NPC outside its commute window. Household / selected / unknown scope: every entry pages in and binds
+before EA's body, so EA reads the bound career (results equal vanilla). `AssignJob` / `AssignSchool` also lend, without a page-in,
+the parked careers the Sim is boss or coworker of (`RhHhLendPeers`), so EA's coworker compare sees vanilla's answer (an out
+building never equals a loaded one); the old "lend every parked career, with page-in" (`RhHhLendFor`) is gone (it would page in
+every parked NPC's building now). A slot EA filled while a career was held is logged `cloudedborn: rhgate missed` (queue forbid).
+
+**Switches and defaults.** No new switch; no default changes (all rabbit-hole switches stay off in the C# defaults and in
+build-fixes' tuning XML). Behaviour change under the existing switches: with `kCloudedRabbitHoleHold` on, the reader guards and
+gate hooks install even with `kCloudedRabbitHoleHousehold` off, and NPC careers park instead of being held; household lots stay
+must-load without the household switch, as before. The active-career pin runs whenever clouding is on (every config, no switch gate: household and instantiated Sims always find their active-career lot loaded; a pin only loads
+more). No mod data in saves: the parked career is EA's object with EA's owner id; the record maps are script statics.
+
+**Harness ops** (`CloudedBornCheck`): `rhgate` (parked per scope, held, gate counters, `ok`, `park`), `rhgate-<switch|transfer|quit|fire|retire|ageup|marry|t4>[:hh|npc]`
+(one EA entry on a Sim whose career waits), `rhjoin:<OccupationNames>` (a household adult takes that career, active lot and
+whether it is out), `rhactive` (pinned active-career lots, out count).
+
+**Tests.** `tools/selftest/rhhousehold`: `RhGateTest.cs` runs the gate over state x scope x entry x live / worker / re-entry /
+window / target (3456 combos), Gate returns 6/6 and Need branches 5/5 covered, Finish 2/2; core mutants 15/15 killed; game-code
+pins (every entry gated before EA, creation after, hooks installed, park needs every hook, yield, unhold never overwrites,
+scope tests, every-scope mask, mask add / remove, owner record, RhRecloudGate and its one caller, active-career pin, and that pin has no switch gate) and 29/29
+game-code mutants killed (delete a gate call, invert a scope test, rebind after the EA body, drop the mask add / remove, skip the
+owner record, remove the refusal or its call, put the active-career pin behind the hold or household switch, ...). Existing rhhousehold 29/29, rhlive 11/11, rhquery 20/20, farsim PASS.
+
+**Repro / queue** `careers-park-all-sv` in `tools/harness/queues/careers-park-all-rerun-1209.json` (ONE rerun queue, correctness,
+Sunset Valley, NOT RUN): game 1 control careers, game 2 born; careers equal; `rhgate` (NPCs parked, ok, park); switch npc / hh,
+quit, fire, retire, transfer (SV has one building per career: no target allowed), age-up school, NPC married into the household,
+T4 instantiation of a waiting worker; Firefighter and PrivateEye active lots in (`rhactive out 0`); Military and ProSports joins;
+rabbit-hole re-cloud refused; one sim-day; `rhgate missed 0`. Forbids: `rabbit-hole rebind .* dropped=[1-9]`, `rhgate threw|missed`.
+Second job `bp-careers-park-all` (repro `careers-park-all-bp`, Bridgeport, careers with more than one building): careers equal,
+`rhgate`, transfer must read `acquired True` (`rhgate-transfer` picks a waiting Sim whose career has another loaded building,
+`RhGateTarget`), switch, age-up, T4, rabbit-hole re-cloud refused, 10 min ultra, `missed 0`, no Sim lost a job.
+Open: a re-cloud wiring that lifts the
+rabbit-hole object pin (then `RhRecloudRowBits` must mark the row, else the parked jobs read "no out row may host it").
+
+### 159.1 Pre-init leave and relocation (NRaas Overwatch delayed-load cleanup; 2026-12-09, built, not run)
+
+**Bug [verified in sv-l1 1208n logs + NRaas source, read only].** A household Sim lost Political:6 and 5 NPCs lost Science / Grocery
+jobs; all were parked, none held. Overwatch's load cleanup (`CleanupCareers.OnDelayedWorldLoadFinished` ->
+`Corrections.FixCareer`) reads `CareerLoc == null` on a parked career, finds no closer building and calls
+`LeaveJobNow(kJobBecameInvalid)` directly. `LeaveJobNow` is not a gate entry; the Career-level lend came inside EA's body with the
+building not created yet (`rhhh read before init ... why=leave job`), so EA left the job. FixCareer can also move the job to the
+closest loaded building of the career (`CareerLoc` setter, then `Workers.Add`): on Bridgeport that silently relocates a parked job.
+
+**Fix.** Every outermost leave frame decides once before EA's body (`RhLjEnter`, `CloudedRhGateCore.LeaveNow`): `Career.LeaveJob`,
+`Career.LeaveJobNow`, `School.LeaveJobNow`, the EA overrides that work after `base.LeaveJobNow` (Business, Criminal, Education,
+FortuneTellerCareer, Journalism, LawEnforcement, Medical, ProSports, SportsAgentCareer: one hook class each) and `Film.LeaveJob`;
+inner frames of the chain only lend (depth counter). For a parked career:
+- a mod caller (first frame outside our hooks and the EA leave chain is not an EA assembly, `FrameKind`) with `kJobBecameInvalid`
+  (the "no location" reason): resolve = bind now when the building is ready on the live sim thread, then skip the call when the
+  location is valid (the reason is gone); else defer = skip and keep the call with its reason;
+- every other leave (EA's own `kJobBecameInvalid` callers, boarding school and university, included): the gate (page in, bind or
+  lend), then EA as before;
+- a description being disposed: run now (lend).
+A `CareerLoc` setter on a parked career to another building, outside our bind / gate / rebind, is held back the same way (only a career with its owner id: a new career EA assigns has none)
+(`BlockReloc`). `RhLjStep` (every `RhTick`) settles each deferred call once its career is no longer parked (`DeferStep`): bound with a
+location = resolved (a held-back relocation's stray `Workers` entry is removed); bound without one = rerun (the most-derived
+`LeaveJobNow` with the kept reason, or the relocation); Sim gone or job changed = obsolete. Never dropped; nothing saved (script
+statics). The new hooks are required for park (`RhGateOk`, fail closed). Mod career types with their own unhooked `LeaveJobNow`
+override still run their part before our frame (logged once, `rhleave partial type=`).
+
+**Tests.** `RhGateTest`: LeaveNow 160 combos, returns 5/5; DeferStep outcomes 4/4; BlockReloc 16 rows; FrameKind EA / runtime /
+mod. Core mutants 32/32 (17 new), game mutants 51/51 (22 new: an outermost hook missing or running on skip, depth leak, mod caller
+ignored, resolve off thread or without a location, deferred call forgotten, step never runs or reruns while parked, rerun without
+its reason, own bind or a new AssignJob career blocked, reset keeps calls, ...). Harness ops `rhgate-leaveinvalid[:hh|npc]` (FixCareer's leave from a
+non-EA frame: `kept True`) and `rhgate-reloc` (FixCareer's relocation: `unmoved True`); `rhgate` adds
+`leave deferred / resolved / rerun / obsolete / reloc / pending / partial`. Queue `careers-park-all-rerun-1209.json` adds the steps
+to both repros and the two sv-l1 jobs (`sv-l1-prosports-careers`, `sv-l1-rhquery-careers` on repro `clouded-rhquery-sv-parkall`,
+its hold-design `held 0` counts relaxed), forbidding `rhleave threw` and `rhhh read before init ... why=leave job|school`.
+Ledger docs/51 §736.
+
+### 159.2 Every override hooked at load (EA and mods; 2026-12-09, built, not run)
+
+§159.1 hooked 9 EA `LeaveJobNow` overrides by hand; a mod career type with its own override ran its part before our frame
+(`rhleave partial`). Now `RhLjInstall` scans every type of every loaded script assembly (a partly loadable assembly through
+`ReflectionTypeLoadException.Types`) once at install and hooks every override (`CloudedRhGateCore.Overrides`: declared in a
+closed, concrete subclass of the root, an override of the root's virtual or an ancestor's, not a `new` chain below it) of the
+gated virtual entries: `Career.LeaveJobNow` (School keeps its named hook), `Career.LeaveJob`, `Career.PromoteIfShould`,
+`Career.DemoteSim`, `XpBasedCareer.LevelUp`. Each override gets its own pool slot (`CloudedRhGateSlots.cs`, generated: Ljn 64,
+Lj 16, Prom 16, Dem 16, Lvl 16; Patch needs one stub per swap), whose body decides (leave entries: `RhLjEnter`) or gates
+(`RhGate`, level entries) before the override's original body. The other gated entries (`AcquireOccupation`, `AssignJob`,
+`AssignSchool`, `SimDescription.AssignSchool`, `Household.Add`, active-household change, `Sim.OnCreation`) sit on types career
+classes do not subclass, so their named hooks already run first. Log: `rhleave hooked type= method= slot= ea|mod` per override and
+`rhleave hooks types= methods= pool-full= failed=`. An EA override left without a slot disables park (fail closed); a mod one
+logs `rhleave unhooked` and keeps the `rhleave partial` ceiling. Harness stand-in: `Fixes.RhHarnessModCareer : Medical`
+overrides `LeaveJobNow` (never instantiated); op `rhgate-hooks` reports the counts and `harness True` when the scan hooked it.
+Tests: `Overrides` on a fake tree of 13 types plus an ActiveCareer-like sibling (EA override and its mod subclass found; hiding,
+`new`-virtual chain, abstract, open generic, other signature, skipped, unrelated sibling not); core mutants 38/38, game mutants
+58/58 (scan line dropped, slot running on skip or gate-free, slot missing from its pool, unloadable assembly skipped whole, no
+fail-closed, two overrides on one slot). Queue: `rhgate-hooks` step in both careers repros, `rhleave hooks ... pool-full=0
+failed=0` required and `rhleave (unhooked|partial)` forbidden in all four jobs.
+Native caller identification: §159.3.
+
+### 159.3 Native caller frames for the leave / relocation decision (2026-12-09, built, not run)
+
+`RhLjModCaller` (is this `kJobBecameInvalid` leave or relocation from a mod, e.g. NRaas Overwatch `Corrections.FixCareer`, or from
+EA) now asks ts3native first. TS3's Mono is the 1.2.3 mint interpreter with no JIT (docs/29), so there is no jit-info table and
+no `mono_stack_walk` to call: the managed frames are the interpreter's `MonoInvocation` chain, the walk autledger.cpp
+`AsLgFrames` and modtime.cpp already use [verified, docs/130 §1.3, docs/04 F6a].
+
+- **Native:** icall `CloudedNative::CallerFrames(char[] buf)` (`CL_IC_VERSION` 10, ts3native 0.36.324-crc1209). Reads this
+  thread's interpreter `ThreadContext` from the TEB (TLS index `[0x11F4160]`), walks `+8` current frame, `+0` parent,
+  `+4` RuntimeMethod, RuntimeMethod `+8` MonoMethod, and writes `<assembly>|<class>|<method>` rows, innermost first, at most 32,
+  into the managed array (MonoArray `max_length +8`, elements `+16`). Names: MonoMethod `+8` class, `+0x18` name; MonoClass `+0`
+  image, `+0x34` name; MonoImage `+0x18` assembly name (the modtime.cpp offsets, docs/51 I-544-1 [verified Steam 1.67]). Every
+  read is under SEH; a fault answers -1, a NULL name `?`, `|` in a name `_`, a row that does not fit is left out whole.
+  Registered with the live CloudedNative set (clouding live); the clouding-off stub answers -1.
+- **EA 1.69:** the TLS row (`0x0124E1F0`) is in the generated table but the decrypted EA exe is on the EA laptop only, so the
+  struct offsets cannot be checked here [inferred same Mono build, docs/51 I-737-2]. The EA asi answers -2 (`ts3a_noaddr`)
+  and ts3fixes reads the managed `StackTrace` there. Retail 1.67 walks (same code as Steam), but clouding is off there.
+- **Managed:** `CloudedRhGateCore.ParseFrames` (rows to columns) and `PickCaller` (first row outside our assembly, the EA leave
+  chain `LeaveJob` / `LeaveJobNow`, the runtime and unreadable `?` rows; its `FrameKind`) serve both paths. Native decides when
+  it names a row; else the `StackTrace` (same rule); else EA's rule (gate, then run). The three `rhleave` lines (deferred,
+  resolved, relocation deferred) add `by=native|managed|none`.
+- **Difference to the managed stack [inferred, I-737-3]:** a frame whose body ts3fixes swapped shows under the hook class in
+  `StackTrace` (I-736-5) and under the original method in the native walk. Both are skipped when they are the leave chain or
+  ours; an EA method swapped by an unrelated hook that sits between a mod and the leave now counts as EA (as in vanilla),
+  where the managed stack skipped it as ours.
+- **Lazy frames:** with `[MonoJit] Direct=1` (docs/537, default off, never run) a compiled caller has no frame until its first
+  exit to an EA handler; both walks miss it then.
+- Tests: native selftest (synthetic context, chain, RuntimeMethod, method, class, image: rows, cap cut, cycle stop at 32,
+  fault -1, NULL buffer); `tools/selftest/cloudedcache/native-mutate.ts --grep "caller frames"` 8 mutants; rhhousehold
+  `ParseFrames` / `PickCaller` cases, core mutants 48/48 (+10), game pins and mutants 65/65 (+7: native first, fallback,
+  one rule, by= logged, ic version 10 guard).
+- Queue: `careers-park-all-rerun-1209.json` repinned to `ts3native.asi.careers-park-all-1209-crc` +
+  `ts3fixes.package.careers-park-all-1209-crc`; the sv-l1 jobs require `rhleave deferred ... by=native`.
+## 160. Re-cloud alarm carry, full coverage: Global, owner-less, DeleteOnReset, component and helper targets (2026-12-09, `feature/clouded-mutation-catchup-objtime-1209`, built, NOT RUN)
 
 Losing alarms at re-cloud is an exactness defect (coordinator, 12-09): a save keeps them, so a re-cloud must too. Detail and site
 table: `docs/clouded-mutations-objtime.md` §2.1 and §4.2.
@@ -6731,3 +7108,580 @@ Readiness:
   pending checks per re-cloud attempt.
 - Inference: the pick's check ends inside the 60 s retry window (fix2 had it still queued after the fixed 20 s wait): docs/51
   I-OBJT-6, checked by the job's `recloud retries=` line and the out line.
+
+## 161. Season, festival and lot-type mutations on paged-out lots (lane A) (2026-12-09, `feature/clouded-mutation-catchup-seasons-1209`, built, NOT RUN)
+
+Study and site table: `docs/clouded-mutations-seasons.md` (ids M1-M18). Code: `CloudedSeasonMutations.cs`, `CloudedSeasonReplay.cs`.
+Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
+
+- **M18 (exactness, always on with cloudedborn, no own switch)**: EA's lot type change (`EditTownModel.ChangeLotTypeHelper`; every
+  path: Edit Town, resort conversion and purchase, build-mode resort / no-visitors) looks up the objects the new type forbids with
+  `lot.GetObjects` and deletes them. A paged-out lot has none: the Edit Town prompt was skipped and the objects came back at page-in
+  (save-visible damage we caused). A pre-hook on the helper pages the lot in first (`CbFirst`, as the move-in and real-estate
+  readers): EA then sees the lot as vanilla does. Why no switch: it only restores the vanilla state (lot loaded) before EA reads it,
+  as §60 B4 does for EA's venue placement. Line `cloudedborn: lot-type page-in lot=.. to=<type/sub/res> ok|STILL-OUT`;
+  6090 page-ins, 6091 still out (must 0).
+- **M4 (always on, only narrows re-cloud)**: `RcObjectsRefusal` refuses a festival lot (a `SeasonalLotMarker` on it, or the
+  `kEP8_Festival` sub type): `recloud refused lot=..: festival (markers=n sub=..)`. With Seasons on a marker always holds a season set
+  (docs/51 V-732-5), so "festival active or scheduled" = marker present. No state is cached. The pickers (`RcPick`, `RcPickKind`
+  incl. its "any" fallback) skip such lots, the candidate list's refused-lot skip covers explicit ids, and `clouded-sweep.ts`
+  reports the refusal as SKIP (`festivalRefused`). Counter 6092. This closes M1, M2, M3, M5 and M17 for re-cloud.
+- **`kCloudedSeasonReplay` (default off, needs cloudedborn)**, from a memory-only log of `kSeasonTransition` and
+  `kWorldFreezingOrMelting` events (this session; nothing in the save): born festival page-in replays a missed 3:00 kick
+  (`IsKickNeeded`, then `UpdateSeason`, then `ChangeSeason`'s egg-hunt step without its Sim part; M2 / M5);
+  `EggHuntController.RefreshEggs` pages its lot in first (M5); the page-in season step (`CbDayReplay`, born and re-cloud) fades
+  wildflowers after a Winter transition (M6), rots leaf piles (M8), sets face-paint parts (M13, one random draw: random-equal), replays
+  each missed freeze / melt event in order on snowmen and igloos (M12) and calls `World.LotSnowUpdate` (M10). Line
+  `cloudedborn: season-step lot=.. seasons= winter= melts= wildflowers= leafpiles= melt-objs= booths= snow= path=born|recloud`;
+  the active household's lot and an unknown scope are skipped and logged. Plus the earlier M16 re-cloud day replay and M3 lights.
+- **Harness ops** (`CloudedBornCheck`, born live; the Born=0 arm got `REFUSED native born not live` on EA gate 1): `recloud-lottype:<hex|out|vacant>:<CommercialLotSubType>` (EA's
+  `ChangeLotType`; answers `was-out out-now forbidden-left objects-before forbidden-before objects-after ensure-delta`),
+  `recloud-melt:<amount>`; `recloud-kind:vacant` (a furnished vacant home).
+- **Queues (written, NOT RUN)**: `clouded-seasonmut-gate-1209` (M18 exactness gate, to be chained: SV fix + vanilla arm, EA Aurora
+  Skies fix + vanilla arm; pass = forbidden-left 0, page-in ok, census equal, ensure-delta equal across arms by hand) and
+  `clouded-seasonmut-catchup-1209` (catch-up, not chained). Repros `clouded-lottype-sv|-vanilla-sv|-as|-vanilla-as`,
+  `clouded-seasonmut-sv|-as`.
+- **Gate 1 on EA (2026-12-09, `clouded-seasonmut-gate-1209-ea`): both arms FAIL on repro design, no M18 code fault.** Fix arm: the vacant
+  pick sat near the camera, its drop was flushed by a must-load page-in and the type change ran inside `RecloudCore.kFlushSettleUs`
+  (STILL-OUT). Fix (`bugfix/clouded-seasonmut-m18-1209`): repros move the camera to world view before the re-cloud, wait 3 s, check
+  `recloud-status out >= 1`; new op `recloud-lottype-left` pages the lot in and counts forbidden objects (fix arm 0). Reference arms
+  (`-vanilla-sv|-as`) now run Born=1 with the test-only op `recloud-lottype-m18:off` (static flag, default on, no tunable): EA reads
+  the home empty (`was-out=1 out-now=1`), `left` must show forbidden >= 1.
+- Coverage: 18 of 18 sites covered or shown self-healing: always on M4, M18; switch M2, M3, M5, M6, M8, M10, M12, M13, M16; already
+  covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
+  self-heal M9 (I-732-9), M11, M14, M15.
+
+
+## 162. Rerun round 1209 (chain clouded-cost-1208-rerun, set 1208o): pre-start hold cap, hollow spawngate catch-up, TreeDropDiag vs SlicedPageIn (2026-12-09, `bugfix/rerun-round-1209`, built, NOT RUN)
+
+Jobs of chain clouded-cost-1208-rerun, 01:49Z-04:13Z, all on the 1208o set (asi 4f5c9cd76c86, tuning d643075c2a63).
+- **Pre-start hold (§146) never reached world start** [verified, log + code]: bp-treededupe-b-clouded logged 15
+  `cloudedborn: prestart-held lot=.. held=600 started=False` and EA's world start (`active-lot at world-start`) about 190 lines
+  later; no log on disk ever had `started=True` (68 logs). A pass is one frame and the load frames ran out the 600-pass cap
+  (kWbdMaxPasses) minutes before `WorldBuilderData.StartupComplete`. Fix: with the StartupComplete hook in (`Patch` result kept in
+  `sCbWbHooked`), the check is held until world start, at most `kPreStartHoldMaxUs` (15 min) from its first hold; without the hook
+  the old 600-pass ceiling. `CloudedCore.PreStartHold(preStart, worldStarted, hookIn, held, heldUs)`; 12 unit checks + 6 mutations
+  in the cloudedcensus selftest.
+- **spawngate-repro-sv-1207: catch-up hollow** [verified, log]: the §54.3 re-cloud catch-up ran (`clouded-catchup: lot=0x6C11001C113080A0
+  mechanisms=none dt=1.0h .. path=recloud`), but a venue visit (`recloud in-why .. why=venue queue VisitCommunityLot`) paged the block
+  lot in after 1 sim hour of the 30 s ultra wait, before any spawner alarm was due. Repro now forces the out time: harness op
+  `CloudedBornCheck recloud-age:<hours>` (every re-clouded lot still out counts as out that much longer; memory only, `RecloudCore.AgedOutT`,
+  household lot / no active household skipped, 10 unit checks + 5 mutations in the recloud selftest) right after the `held` check,
+  in place of the ultra wait. Queue: the sliced / recloud-out requires named Central Park `0x7D6F001A00D62480` (ep-venue, kept loaded;
+  the kind pick re-clouds junkyard lots now): any lot.
+- **TreeDropDiag vs SlicedPageIn** [verified, log + code]: since 1208n the ini has `SlicedPageIn=1`, whose page-in patches the
+  placeholder destroy call at `0xC7122A`; TreeDropDiag then logs `SKIP treedrop: placeholder destroy .. not a call to 0x00939420` and
+  `SKIP treedrop: diag version 4 .. sites=253`, while the treedrop queues require `OK .. sites=255` and `SlicedPageIn=1` together
+  (contradictory). The rerun of bp-treededupe runs `SlicedPageIn=0`: full diag, and the sliced A/B for the open page-in tree
+  differs (`0x6C11003475C24E60` missing TreeFirSmall 68/69, `0x6C1100342B1C14A0` missing TreePalmDate 98/99, native 70/69 and 100/99).
+- **Open, not fixed here**: the tree differs above; NRaas "Recover Missing Logs" for de-simmed NPCs (Bennett Obi faded 4x by
+  `clouded-desim`, then reported; §157); spawner-ol `RoutingComponent.DoRoute` ArgumentOutOfRange through BuRouteHook/FvRouteHook
+  (Planchette Spector, Lot.RouteToDoor) and FishHere.LoopFunc NRE (EA inferred, §104 triage); SV rhhh `parked 0` on every run (the
+  repro never puts a household job on a clouded rabbit hole); SV proxy `gohome-check none (gone 4)`; AP static sample worth-only
+  differs (3 lots, census equal, worth +32..+700) and `clouded-ids pending 1`.
+- Queue `clouded-rerun-round-rerun1-1209` (spawngate-repro-sv-1207, bp-treededupe-b-clouded on `ts3fixes.package.rerun-round-1209`).
+## 168. Late data-object kill by origin; foreign-owned objects out of the census (2026-12-09, `bugfix/ea-hs-ids-1209`, built, NOT RUN)
+
+Two sweeps left a world-builder data object (`WorldBuilderDataObject`) of our page-in on a replayed lot:
+- **HS 1208l sp rerun1, Subalpine Square `0xE56F003C8BC39180` (park).** `wbd-pending left=1 passes=600 objects=163/161`, worth
+  147524 / 143024. Two objects of NPC homes (`0x7E4F003E7332A060` from Naturally Simplistic, `0x7E4F003E74488BB0` from Perfect Family
+  Home) had moved onto the park (`clouded-ids: churn ... alive <id>@E56F003C8BC39180`). Both homes are marked `pins=resident vehicle`, and
+  the 4500 worth surplus fits two parked vehicles [inferred, docs/51 §744 I-744-1]. §93's `CbWbdLateKill` killed only when the lot's
+  surplus over its mark was exactly its data objects (162 != 161), so the leftover stayed; the end-of-run ids op then read `unpaired=3`.
+- **BP 1208k/l (Steam, bp-clouded-holdersr2), Butterfly Esplanade.** `wbd-pending left=1 objects=99/99`: no surplus, so §93 refused and
+  the data object was saved.
+
+Fix (no switch: narrows the §93 kill to a rule that is exact in both cases, inside `kCloudedBorn`):
+1. **Kill by origin.** `CbPageIn` records the data objects in the world when the page-in starts (`CbCheck.WbdPre`; a sliced page-in at
+   its slice start, `sCbWbdPreAt`). At the ceiling `CbWbdLateKill` destroys every live data object on the lot that is not in that set
+   and not a §141 re-cloud keep (`sCbWbdKept`), whatever the count (`CloudedCore.WbdLateKill`). A data object that was in the world
+   before the page-in is never touched. Origin unknown (no start set): the §93 count rule as before. A re-cloud page row
+   (`!WbdReplayDue`) never kills (§141 keeps its data objects). The active household's lot, or any household lot while the active
+   household is unknown outside Play Flow, stays untouched (§99).
+2. **Save guard.** A save can come between the replay and the ceiling (BP case). `CbSaveFlush` now runs the origin kill on every
+   replayed check before the write (origin known only; a pre-start lot only after EA's world start, §146); the `save-flush` line gets
+   `late=`.
+3. **Foreign-owned objects out of every count.** `CbState` (mark, page-in check, round trip, save stage, ids) leaves out an object whose
+   EA owner lot (`GameObject.GetOwnerLot()`, field `mOwnerLot`, set once at the first lot by `UpdateOwnerLot`, persisted [verified,
+   decompiled GameObject]) is another lot: out of count (when in the lot's vector), census, worth and the ids list, kept in the world,
+   as §143 does for a visiting Sim's phone (`CloudedCore.ForeignOwnedOut`). Strict (counted) when the owner lot is unknown, the same
+   lot, or its household is the active one (or any household while the active one is unknown outside Play Flow).
+
+Lines: `cloudedborn: wbd-late lot= destroyed= kept= basis=origin|count passes=`; `save-flush ... late=`.
+Selftests (cloudedcensus): exact count with our leftover killed; foreign surplus 163/161 back to 161 and our leftover killed; a
+pre-existing data object kept; origin unknown = §93; NPC-owned foreign out; household-owned foreign counted; unresolved owner counted.
+Expected on rerun: HS Subalpine `wbd-late ... basis=origin destroyed=1`, page-in `census=equal`, ids `unpaired=0`.
+## 163. Rerun round 1208o open items (2026-12-09, `bugfix/rerun-open-1209`, build `rerun-open-1209a`, not run yet)
+
+Queue `tools/harness/queues/clouded-rerun-open-rerun1-1209.json`. Static evidence from the 1208o job logs; every new rule has offline checks and mutations (selftests recloud, unloaddesim, rhquery, compatresolve, cloudedcensus).
+
+| Item | Cause | Fix |
+|---|---|---|
+| spawner-ol "Recover Missing Logs" (G2, §157) | [verified, log] plain `recloud` re-picked on every "desim in flight" retry, alternating two homes: Bennett Obi faded 4x, neither home re-clouded; then NRaas Overwatch/ErrorTrap `RecoverMissingSimTask` rebuilt residents of a clouded home | `RecloudCore.PickKept`: bare `recloud`, `recloud-npc`, `recloud-kind:` keep their pick across retries. `RecoverAllowed` CompatResolve kind (Overwatch + ErrorTrap `RecoverMissingSimTask.Allowed`): refused only for a de-simmed NPC (no Sim, not household/unknown scope) whose home is clouded or far-held (`UnloadDesimCore.RecoverRefused`, unloaddesim switch); log `clouded-desim: recover-refused` |
+| spawner-ol DoRoute ArgumentOutOfRange, FishHere NRE | [inferred] EA world-switch races: `mRouteActions[0]` (IL 0x247, simler90 copy) emptied while `PushHoverboardPostureIfNecessary` waits; FishHere `mCurrentStateMachine` null at world quit. No frame or field write of ours | none; known-EA entry only after a second hit |
+| sv-clouded-proxy `gohome-check none (gone 4)` | [verified, log] Sekemoto home refused "desim in flight 3" then dropped by the re-pick; Bessie Clavell home paged in by GoHome | pick kept (above); harness `desimhome` re-clouds a gone NPC's loaded home once (`UnloadDesimCore.HomeForce`), repro polls `gohome-check` |
+| sv-clouded-proxy world-builder require | SV has no world-builder data: `none in world` is normal | queue requires `(yes\|none in world)`, forbids only `unknown` |
+| sv-clouded-rhhh hollow (`parked 0`) on every SV run | [verified, log] EA `RabbitHole.InitAmbientSounds` (rhquery class=0 pagein=9) paged in every household job lot at load | site registered `kAway` with an exact not-there answer even without kCloudedRhAway (`CloudedRhQueryCore.ExactNotThere/NotThere`): sounds start only for a rabbit hole with a selectable Sim inside [verified, decompiled]; an active-household Sim on an out lot (or unreadable) keeps the page-in |
+| ap-static-sample `pending 1` | [verified] the lot step 12 re-clouded stays out in the sample | repro: `recloud-in` then idsrefs polls to `pending 0` |
+| ap-static-sample worth-only differs (3 lots) | [inferred] pre-start venue-arrival page-ins checked before StartupComplete | prestart hold of `bugfix/rerun-round-1209` (§162) |
+| BP TreeFirSmall 68/69, TreePalmDate | [verified, log 0239] the save-complete page-in check compares the post-save lot with the pre-save mark after EA's save-time merge (§120) | `CbPageInTreeMerged` in CbFinish: a merged tree whose twin is alive counts as its twin (`left-out ... at=pagein`); mark ids kept in `sCbMarkIds` |
+| bp-treedrop stale requires | arch-twins `wbd=`, apartment-replay, diag `sites=255` (placeholder-destroy site skips with SlicedPageIn=1) | rerun job requires `sites=25[35]`, forbids other SKIPs only |
+## 166. Master re-push: dependents that copy a master's state only when the master changes (2026-12-09, `bugfix/clouded-master-repush-1209`, built, NOT RUN)
+
+Found on EA Starlight Shores (`ss-clouded-census-1208l-sp-ea`, census round trip, lot `0x5DE50042E9F4D110`, "grew +3 <no script>x3"):
+after the page-in, 3 `WallMountedSpeaker` music effects came back as the speaker's own default `ep6SpeakerWallMounted_main`
+(key 2A7BABD3), not the lot stereo's (`StereoCheap`) `stereoCheapContemporaryFx` (80475205). Players hear and see the wrong
+speaker effect after a page-in, and our page-ins are far more common than reloads, so it is fixed for exactness (decided by both
+sessions).
+
+### 166.1 Relations (static, decompiled Steam 1.67; table `docs/data/clouded-master-relations.tsv`, ledger docs/51 §746)
+
+16 relations found, 2 affected, 14 not affected.
+
+| id | master -> dependent | verdict | proof (file:method) |
+|---|---|---|---|
+| R1 | Stereo (lot rank 0) -> WallMountedSpeaker effect + broadcaster | **affected** (page-in with master kept, re-cloud, and vanilla save/reload) | `GameObject.Init` runs OnLoad, PlaceObjectOnLot (`InternalOnSetLotCurrent`), then OnStartup; `WallMountedSpeaker.OnStartup` sets `SetupEffects(speakerVfxName)` (default) last; the `StereoMaster` setter pushes (`Stereo.AddPeripheralStereoSpeaker`) only when the reference changes; the saved reference is equal; the master's saved rank means `Stereo.RankStereosInLot` does not run on a load [V-746-1] |
+| R2 | Stereo `mAdditionalSpeakers` <- WallMountedSpeaker membership | **affected** only when the master is kept and the speaker re-created [I-746-3] | `WallMountedSpeaker.Dispose` -> setter null -> `RemovePeripheralStereoSpeaker`; the only adder is `AddPeripheralStereoSpeaker` |
+| R3 | peer WallMountedSpeaker (same room) on/off | not affected | `InternalOnSetRoomAndLevel` re-reads the peers at placement |
+| R4 | Stereo rank on a lot | not affected | rank persisted; re-ranked on a lot change |
+| R5 | ShowStage -> show slaves (gobo lights, effects machine, crowd) | not affected | slaves pull from the stage on use; show-venue lots pinned (K4) |
+| R6 | PartyStatue peers | not affected (pull on use); a vanilla self bug (light / broadcaster not restarted on load) noted, not ours |
+| R7 | room / house light colour -> LightGameObject | not affected | the values are copied into each light and persisted; no master reference |
+| R8 | Lot arm / disarm -> BurglarAlarm | not affected | the alarm reads the lot at use |
+| R9 | shared fridge inventory -> Fridge | not affected | query at use |
+| R10 | SeasonalLotMarker -> festival sets | not affected | festival lots pinned / re-cloud refused (§161 M4) |
+| R11 | HolidayHouseLights -> roof lights | not affected | engine state on the lot itself, not paged [inferred] |
+| R12 | HoloDiscManager -> HoloDisc | not affected | lookup on use |
+| R13 | BabyMonitor peers | not affected | query based |
+| R14 | elevator / tube elevator groups | not affected | portals rebuilt from lot queries |
+| R15 | tomb triggers (floor switch, logic gate, dive well) | not affected | lookup on demand |
+| R16 | DanceFloor, Sprinkler, GardenStation, TV, MovieScreen | not affected | own alarms / own startup |
+
+EA 1.69: only the method names and the effect string were confirmed in the EA assemblies (not decompiled); the bodies are taken as
+the same [I-746-5].
+
+### 166.2 Fix: `kCloudedMasterPush` (ts3fixes, default off, needs cloudedborn; `CloudedMasterPush.cs`, `CloudedMasterPushCore.cs`)
+
+`CbFinish` (born and re-cloud page-in), after EA's post-load step and before the census, replays EA's own master-change push for
+every wall speaker of the lot whose `StereoMaster` is live (`CloudedMasterPushCore.SpeakerReplay`):
+- `kAdd`: `Stereo.AddPeripheralStereoSpeaker(speaker)` (EA's call: back on the master's list, `SetupEffects(SpeakerVfxName)`, a
+  broadcaster + `StartMusic` when the speaker has none and the master plays), when its broadcaster branch cannot fire or fires for a
+  speaker that is on and whole;
+- `kAddDrop`: an off speaker under a playing master: the same call, then `TurnOff`'s own cleanup of the broadcaster it made;
+- `kListFx`: a broken speaker under a playing master: the call's first two steps, back onto the master's list (when absent) and
+  `SetupEffects(<master's SpeakerVfxName>)`, not its broadcaster + `StartMusic` step (that would make a broadcaster and a second
+  repair effect). This is EA's own state of a broken speaker, kept through a break and a repair (§166.6).
+- Every pushed speaker first drops dead entries (destroyed speakers) from the master's list (R2, if a page-out did not Dispose).
+
+Household / selected / unknown scope (`CloudedMasterPushCore.Scope`): the active household's lot and a lot of the selected Sim's
+household are never re-pushed and not checked (they are never paged either; counter 6109, line `scope=household pushed=0
+check=skipped`). A lot with a household while there is no active household yet (unknown scope counts as household: a pre-Play
+page-in) waits: line `deferred scope=unknown`, re-pushed and checked once the scope is known (`MrpLaterStep` in `CbStep`, lines with
+`late=1`; a late difference logs `check ... differs` and counts 6110 but cannot fail the census verdict already written). A lot
+without a household (community, vacant) goes at once.
+Ship rule: default off like every clouded switch; it belongs ON in every clouded set (exactness), the set builds turn it on.
+
+### 166.3 Check (always with cloudedborn, switch or not)
+
+At the born mark (`FpMark`, every mark site; kept like the mark's class lists until the next mark pass, so game 1 marks and game 2
+pages in) and the re-cloud page-out (`RcOut`, after `AcCapture`; kept for the world session) the lot's speaker rows are kept
+(memory only): `WallMountedSpeaker fxm= on= broken= bc= master= mon= mbroken= ml=` (fxm = its music effect has the master's own speaker
+effect key, read from `Stereo.mVfxHandleMusicLeftSpeaker` [I-746-4]; ml = on the master's `mAdditionalSpeakers`, since §166.6). At the page-in, after the re-push, the rows again; with the
+re-push on the page-out rows are expected as EA's push leaves them (`CloudedMasterPushCore.Expect`: master's effect, broadcaster only
+while on, whole and the master plays, on the master's list), because a save-loaded game starts with EA's own reload loss (R1) and the re-push repairs it.
+A difference adds 1 to `k.ReplayFail`: the page-in's census fails (`census=differs`, `recloud in ... census=differs`), so the
+existing round-trip and sweep repros catch it. Line `clouded-masterpush: check lot=0x.. dependents=N equal|differs [-row; +row]`.
+Counters 6106 pushed, 6107 effect half only, 6108 no master, 6109 scope refused, 6110 check differs (registry `fixes-6106`; 1952-1956 before the 1208p fold).
+
+Harness op (`CloudedBornCheck`, also with born off): `masterpush:<hex lot>` (or `masterpush:setup`, the lot of `masterpush-setup`,
+§166.6) -> `clouded-masterpush: rows lot= n= fxm= [Class fx= mfx= master= on= bc= mon= ml=; ...]` (raw keys).
+
+### 166.4 Tests, builds, queues
+
+- Selftest `tools/selftest/cloudedmasterpush/run.ts`: 32 combinations (speaker on / broken, master on / broken, live or save-loaded
+  start) through mark -> page-in -> replay -> check; 8 core mutants (no re-push, whole call always, effect half always, no drop, blind
+  check, row without the effect, Expect forgiving everything, Expect off) and 6 wiring mutants (re-push call removed, check not in the
+  census, mark removed, scope removed, Expect always, default on) all killed. `householdexempt` sites listed.
+- Builds: Steam `ts3fixes.package.clouded-cost-1208o-mrp` and `-s2-mrp` (= 1208o / 1208o-s2 tunings + `kCloudedMasterPush`; build
+  `node tools/setup/build-fixes.ts --on <base on-list>,kCloudedMasterPush`); EA port
+  `bugfix/ea-master-repush-1209`, set `clouded-1208l-ea169-sp-fix3` = fix2 + this (ts3fixes only).
+- Queues (NOT RUN): Steam `clouded-masterpush-rv-1209` (replaced by `clouded-masterpush-sv-1209`, §166.6; was: Rivervue save-load born clouding on `-s2-mrp`: every check equal, >= 1
+  check line); EA `ss-census-masterpush-fix3-1209-ea` (SS census on fix3; requires `clouded-masterpush: lot=0x5DE50042E9F4D110
+  pushed=[1-9]` and no `check .* differs`), EA `masterpush-vanilla-reload-ss-1209-ea` (info only: vanilla save / reload of the lot,
+  repro `masterpush-vanilla-reload-ss-ea`; answers I-746-2).
+- Open (R2 for broken speakers closed in §166.6): EA 1.69 bodies (I-746-5); whether EA's rank alarm can still be pending at the check
+  on a born page-in from the world file (I-746-6: the check would read master=0 and fail; read the census FAILs for it first).
+
+### 166.5 First-run readiness (offline, 2026-12-09)
+
+- **Branch coverage**: core (`CloudedMasterPushCore`) 16 of 16 decision outcomes seen by the selftest (8 decisions x true / false:
+  no master, whole call, broken, broadcaster rule, household scope, later scope, row shape, diff sign; `run.ts` instruments them).
+  The game half (`CloudedMasterPush.cs`: push loop, later step, op) is not executed offline; 9 static wiring rules pin its order and
+  guards (re-push before the census in CbFinish, mark at every born mark site and at RcOut after the detach, born marks kept across a
+  world load, re-cloud marks dropped at one, later step in CbStep, scope inputs, Expect only with the switch on, default off).
+- **Mutants**: 21 made, 21 killed (12 core: no re-push, whole call always, effect half always, no broadcaster drop, blind check, row
+  without the effect, Expect forgiving all, Expect off, household scope let through, unknown scope let through, unknown scope
+  everywhere, broadcaster rule without the master; 9 wiring: re-push call removed, check not in the census, born mark removed,
+  re-cloud mark removed, born marks wiped at a world load, later step removed, scope removed, Expect always, default on).
+  householdexempt 42 / 42 with the new scope sites listed.
+- **Static**: Steam and EA 1.69 builds compile; `refs-resolve-check` 0 unresolved against both assembly sets; the reflected members
+  (`mMusicVfxHandle`, `mVfxHandleMusicLeftSpeaker`, `SpeakerVfxName`, `AddPeripheralStereoSpeaker`) are present in both
+  `Sims3GameplayObjects.dll`; builds.json: Steam `-mrp` / `-s2-mrp` and EA fix3 tunings key by key = their base + `kCloudedMasterPush`
+  only, the EA `-vanilla` package has no clouded switch on. Queue dry-runs: EA `ss-census-masterpush-fix3-1209-ea` preflight ok
+  (57 ok, 1 inherited warn: the cost-fill require is a joined string, as in fix2), EA `masterpush-vanilla-reload-ss-1209-ea` preflight
+  ok (4 ok); Steam `clouded-masterpush-rv-1209` fails here only on the 1208o asi / ini / agent pins, which live on the Steam machine
+  (this is the EA laptop); its regexCases match the lines the code writes.
+- **Pre-mortem** (each closed):
+  1. Born marks lost at the game 2 world load (the census marks in game 1): found offline, fixed (born marks cleared with the mark
+     pass, `FpClear`, not at a world load; wiring mutant `born-marks-wiped-at-load`).
+  2. A pre-Play page-in has no active household (unknown scope): would have refused and then failed the raw check; now a lot without a
+     household goes at once, one with a household waits for `MrpLaterStep` (`late=1` lines; the queue regexes accept `( late=1)?`).
+  3. Op missing in a build: the vanilla arm's package is built from the same commit and pinned by tuning digest; refs check ok.
+  4. Wrong pins / version read-back: EA pins dry-run ok; `kCloudedMasterPush` settings-on require with regexCases.
+  5. Regex never matching: every new require / forbid has regexCases copied from the code's `DiagLine` text.
+  6. EA already re-pushed (reference changed by a pending rank alarm): `AddPeripheralStereoSpeaker` is idempotent for the list, the
+     effect is recreated with the same key; the check compares states, not counts.
+  7. No stereo with linked speakers on the lot: SS lot 0x5DE50042E9F4D110 has 3 speakers under a StereoCheap (1208l census);
+     a speaker without a live master is skipped and counted (6108), its row keeps master=0 on both sides.
+  8. Household lot picked: household lots are never born or re-clouded; a household scope page-in logs `scope=household ...
+     check=skipped` (forbidden in the queues, so it is seen).
+  9. Rank alarm still pending at the check (master=0 at the page-in): the 1208l defect itself shows the saved reference was equal
+     (otherwise EA's setter would have pushed), so the reference is in the record [I-746-6].
+  10. Save-loaded worlds start with EA's reload loss: the check expects the pushed state with the switch on (`Expect`); with the
+      switch off it compares raw rows (vanilla equal). Steam RV queue is the arm that exercises it.
+  11. (superseded by §166.6: the Steam job places its own speaker and stops hollow at once without one) Rivervue: hollow if no deferred lot holds a speaker (57 speakers, 11 paging lots across SS + RV in the static coverage): the
+      required check line names it; read a missing `check ... equal` as hollow, not as a fix failure.
+  12. Vanilla arm save name: `save_game` name `MasterPush-SS`, `load_save` waits for `MasterPush-SS.sims3` in live mode (600 s).
+
+### 166.6 Broken speaker back on the list; Steam job on a placed setup (2026-12-09, follow-up, built, NOT RUN)
+
+**EA's repair path** (static, decompiled 1.67, V-746-7): breaking and repairing never touch the master's list.
+`WallMountedSpeaker.SpeakerRepairable.OnBroken` (WallMountedSpeaker.cs:416-430): `StopMusic`, `StartMusic` when on (the repair effect),
+broadcaster disposed. `OnRepaired` (:432-442): `StopMusic`, then when on under a whole playing master `StartMusic` +
+`Stereo.SetPeripheralBroadcaster`. The list (`Stereo.mAdditionalSpeakers`) is written only by `AddPeripheralStereoSpeaker` /
+`RemovePeripheralStereoSpeaker` (Stereo.cs:4394-4420), reached from the `StereoMaster` setter and `Dispose`. So in a never-paged game a
+broken speaker stays listed, has the master's effect and no broadcaster; a repair then starts it through the list-independent
+`OnRepaired`, and the master's own `TurnOn` / `StartMusic` / `CanDisturbRoom` loops reach it through the list.
+**Replay** (the shortcut of §166.2 closed): `kListFx` runs `AddPeripheralStereoSpeaker`'s first two statements on the master's own list
+(reflected `mAdditionalSpeakers`; every `IStereo` is a `Stereo`, V-746-8): add when absent, `SetupEffects(SpeakerVfxName)`. Its third
+statement (broadcaster + `StartMusic`) is exactly what `OnBroken` undoes, so it is left out. Before any push, destroyed entries are
+dropped from the list. The check row gains `ml=` and `Expect` demands `ml=1` under a master, so a skipped re-add fails the census.
+Same scope exemptions (household / selected never, unknown waits). Counter 6107 now counts these re-adds (line `list-fx=N`, was
+`fx-only=N`).
+
+**Tests**: selftest `cloudedmasterpush`: the 32-combination model now tracks the list for every case (no broken exception); a model
+mutant `skip-readd` (the broken speaker's list step left out) and core mutants `broken-as-drop`, `row-drops-list`,
+`expect-forgives-list`, `always-list-fx`, plus wiring mutants `readd-skipped` (the list add removed from the game half) and
+`check-ignores-list` must fail, and do.
+
+**Steam job**: static coverage 1208 and a script-stream scan of SV / BP / TB / IP / AP / OL (2026-12-09): no wall speaker in any Steam
+world file (Starlight Shores 11 and the Rivervue save 57 only); stereos exist only on occupied homes (SV 6, TB 5), which the
+save-load stage never defers. `build_layout` builds only on the active household's home lot with the player's Build tools, which a
+live game cannot use on an NPC lot, so the setup is a harness op instead: `masterpush-setup` (paused, before the census save) picks the
+first lot the save-load stage would defer (CslStage's rule: community, no household, not owned, `Decide` cloudable, not the active
+lot, scope ok), places EA's own objects there: StereoCheap (base OBJD 0x49B), ranked by EA's `RankStereosInLot` (its 0 s alarm body,
+run at once), `TurnOn()`; one EP6 wall speaker (OBJD 0x98D149 group 0x58000000), linked by its own placement push; then
+`Repairable.BreakObject()`. One speaker only: a same-room peer that is on turns a re-created speaker on at placement, which gives a
+broken one a broadcaster (I-746-9). Line `clouded-masterpush: setup lot=0x.. stereo=1 speakers=1 linked=1 broken=1 on=1`.
+Repro `clouded-masterpush-sv` (= `clouded-saveload-sv` + the setup and a rows step; both steps `mustMatch` + `hollow`: speakers=0 or
+linked=0 stops the job at once as a hollow repro). Queue `clouded-masterpush-sv-1209` (replaces `clouded-masterpush-rv-1209`, which
+needed the Rivervue save): requires the setup line, `list-fx=[1-9]`, `check ... equal`; forbids `setup .*speakers=0`, `differs`,
+`threw`, household scope; regexCases for each. Builds `-mrp2` (below).
+The off speaker case (`kAddDrop`) is not exercised live (a mixed on / off pair in one room is re-derived by EA at placement, R3).
+
+### 166.7 Readiness of the §166.6 change (offline, 2026-12-09)
+
+- **Branch coverage**: core 16 of 16 decision outcomes (8 decisions x true / false; the broken decision now picks `kListFx`). Game half
+  not run offline; 11 static wiring rules (the 9 of §166.5 plus: the broken branch does the list add and `SetupEffects`, the check row
+  carries `MrpListed`).
+- **Mutants**: 27 made, 27 killed: core 15 (the 12 of §166.5 with `always-fx-only` now `always-list-fx`, plus `broken-as-drop`,
+  `row-drops-list`, `expect-forgives-list`), model 1 (`skip-readd`: the broken speaker's list step left out of the replay model),
+  wiring 11 (the 9 of §166.5 plus `readd-skipped`, `check-ignores-list`). householdexempt 42 / 42, two harness sites listed (the
+  `masterpush-setup` pick: community, no household, not the active lot).
+- **Static**: Steam build compiles, `refs-resolve-check` 0 unresolved against Steam 1.67 (new reflected members `Stereo.mAdditionalSpeakers`,
+  `Stereo.RankStereosInLot`); the EA port (`bugfix/ea-master-repush-1209`, set `clouded-1208l-ea169-sp-fix3b` = fix3 + this, queue
+  `ss-census-masterpush-fix3b-1209-ea`) checks them against 1.69. Builds `ts3fixes.package.clouded-cost-1208o-mrp2` and
+  `-s2-mrp2` at efbe75e92: tunings key by key equal to `-mrp` / `-s2-mrp` (the tuning digest differs: XML text, not values).
+  Queue `clouded-masterpush-sv-1209` dry-run: parse and regexCases ok (setup line, `list-fx=[1-9]`, `setup .*speakers=0` forbid,
+  each with match / noMatch), preflight fails here only on the 1208o asi / ini / agent pins, which live on the Steam machine; the
+  `-s2-mrp2` pin resolves. Repro mustMatch lines tested against the op's own line text (hit and miss each).
+- **Pre-mortem** (changed code):
+  1. `mAdditionalSpeakers` unreadable (renamed field): `MrpList` null -> the broken speaker counts `no-master`, its row reads ml=0, the
+     check differs: a visible FAIL, never a silent pass; refs check finds the field in both assembly sets.
+  2. Double entry: the add is guarded by `Contains`, as EA's own.
+  3. The dead-entry drop removing a live speaker: only `HasBeenDestroyed` entries; it runs at CbFinish, never inside an EA loop over the list.
+  4. Setup places nothing (EP6 missing on the Steam install, wall-object placement refused, no deferrable lot): `speakers=0` -> the
+     step's `hollow` stops the job at once; queue forbid `setup .*speakers=0` as the second net.
+  5. Speaker not linked (rank not done): EA's `RankStereosInLot` runs inside the op before the speaker is placed; `linked=0` -> hollow.
+  6. Same-room peer re-deriving on / off at the page-in (R3, I-746-9): one speaker only.
+  7. Setup lot refused later by the stage (a Sim walks on, camera): all paused from the setup to the save; a missing check line fails
+     the require (FAIL with the setup line naming the lot, read it as a setup miss, not a fix failure).
+  8. Household lot picked: impossible by the pick (community, `Household == null`, not the active lot, `MrpScope` ok); scope lines forbidden.
+  9. A playing stereo on a deferred lot is new to the SV saveload census: a `census=differs` there is a census finding to triage
+     (stereo effect records are `remade` in static coverage), not a re-push verdict.
+  10. EA queue lines renamed (`fx-only` -> `list-fx`): only noMatch / sample text used the old word; no require keyed on it.
+## 165. EP census fixes from the EA fix2 runs: spawner Spirit, tomb treasure, swapped-method replay calls, social jigs (2026-12-09, `bugfix/clouded-ep-census-1209`, built, NOT RUN)
+
+Source: EA laptop fix2 census + sweep runs (`world-census-ep-1208l-sp-fix2-ea-*`). No new switch: census rules under `cloudedborn`
+(default off); the hooks only record ids and run EA's body unchanged. Household / selected-Sim / unknown-scope rules unchanged
+(nothing here acts on a Sim). Rules: `CloudedEpCensusCore.cs` (pure); shells: `CloudedEpCensus.cs`, `CloudedBorn.cs`, `CloudedSpecial.cs`.
+
+- **A Spirit** (`0xB128002B61C89DB0 116/115 diff extra Spirit`, `0xADE50029CF5C2340 nativeonly=1[class=Spirit src=native]`, worth 62771/62808).
+  EA's `SpiritMaker.MakeSpiritFromSpawner` (Insect / RockGemMetal / Seed spawners; 10 % day, 25 % night) places a Spirit on the
+  spawner's lot; it then only moves within that lot (`MoveToNewLocation(this, LotCurrent)`) [verified, decompiled]. A Spirit is
+  persisted (alarm `AlwaysPersisted`, `ExportContent`) [verified], so the class alone never exempts: hooks on `MakeSpiritFromSpawner`
+  and `MakeSpirit` (4 args) record the ids made inside the spawner call this session (`sCbTransient`, cleared at world quit).
+  Recorded Spirits are random objects (`CbRandomObj`: out of count, census, worth, fingerprint); a native-only recorded one stays
+  out of the native key list (count unchanged). A Spirit from the save, a career or an interaction counts.
+- **B tomb treasure** (Egypt `0x6C11002A4B3CE350 253/230`, France `0xB128002ADF784A80`). Vanilla rolls on `GameStates.TravelComplete`
+  (`TreasureSpawnPoint.OnTravelComplete`: `SpawnTreasure` returns at once when `mSpawnedTreasure != null`, then
+  `SetupEventListening`) [verified, decompiled]: the born page-in replay is that first roll. But `CbWorldStartReplay` also runs for
+  re-cloud rows (`kFlagPaged`), whose page is EA's own per-lot serializer (§75.1): the replay re-rolled a looted chest
+  (`ResetTreasureChestSettings`) and refilled an emptied spawn point. **Exactness bug, fixed:** `TreasureRollDue` = TravelComplete
+  seen, lift on, born row only; the page already carries the tomb state (no extra carry). The born roll's new objects
+  (before/after id diff) go to `CbKeepLate` (kept beside the layer as §17 spawns).
+- **C `SetupEventListening: TargetException`** (Egypt 24, France 13 lines). Ours [verified]: `tspawninvdup` swaps
+  `TreasureSpawnPoint.SetupEventListening` and the swap moves the method's class word to the hook class, so `MethodInfo.Invoke`
+  refuses the spawner (the known pattern, `CloudedTomb.cs`, `CloudedCatchUp.cs`). Effect: the born replay skipped EA's second
+  `SetupEventListening` (vanilla: one more subscription, the EA duplicate tspawninvdup removes). Fix for every site of the pattern:
+  `CbInvoke0` binds a no-argument void instance method (`Bind`), anything else keeps `Invoke`; used by `SpCall`, the spawner alarm /
+  stereo / VelvetRopes / chest reset / tomb info / fires / spawn-gate clear calls. The selftest fails on any instance no-argument
+  `Invoke` left in those files.
+- **D social jigs** (`Varg's Tavern 0x5DE5004979805760 extra SocialJigOnePerson`). `Jig.ExportContent` returns false (never saved)
+  [verified, decompiled]; still origin-gated: a `SocialJig.OnStartup` after EA's world start records the id; recorded jigs are
+  random objects as A. A jig started during the world load counts.
+- **E SU station** (`0x29BC0050C0AD99A0`, `clouded-ids: first ... when=op kept=9 remade=0 unpaired=4`, extra `LeverOfDoom,
+  MagneticPulseArray,MindMelderModule,PadTieNode`). EA's `MultiGameObjectBase.OnStartup` adds a 0-minute `ForceAssemblyIfNeeded`
+  alarm; `GroupScienceStation.AddAttachedPieces` lists exactly these 4 pieces [verified, decompiled; V-745-1/2]. The born mark runs
+  before that alarm, so the mark has the station without pieces [inferred, I-745-3]. **Duplicates, static:** `AssembleObject`
+  creates a piece only for an empty slot and calls `AddAttachedPieces` only for an empty list, so slotted old pieces are reused,
+  never doubled; the only old + new path is `ImportContent` failing on one piece id (destroys the known ones, clears the list) while
+  an unfound piece still loads later [inferred, I-745-4]. Not a clouding change (EA's serializer), so no exactness fix; the rule
+  refuses that lot. **Rule** (`CloudedEpCensusCore.StationRemade`, ids check only, first comparison against the mark): per marked
+  station (`CbStationsMark`: `mAssemblyRequired` and slot contents at the mark) the station id is in mark and now; every slot's
+  `InstantiatedObjectId` is the object in that slot, distinct, on the lot; piece count = the mark's (ids differ: remade) or the mark
+  was before EA's assembly (0 pieces, pending); all `MultiGameObjectPiece`s of the lot = the slot total (no orphan / duplicate). A station not assembled yet at the compare (no slots, none at the mark) adds nothing.
+  Pass: those new ids count as remade (`remade-classes ... station-pieces`), the replaced mark pieces leave the pairing. Else the
+  lot stays exact. Line `clouded-ids: station lot= stations= pieces= remade=<n>|refused`. Later checks stay exact against this
+  first page-in.
+
+Readiness (A-E): `tools/selftest/epcensus/run.ts` on real log lines (incl. the SU `first ... kept=9 unpaired=4` line): branch
+coverage 60/60 condition outcomes; core mutants 30/30 killed (E: duplicate parts allowed, count check dropped, pending ignored,
+station identity / gone, links, one piece in two slots, slot piece off the lot, kept pieces counted remade, ...); shape mutants
+14/14 killed. selftest-all 0 FAIL (cloudedidentity / cloudedcensusflags glue anchors kept), native selftest ok.
+Pre-mortem for the first rerun (each closed):
+(a) a hook refused at Patch: `ts3fixes.applied` lists CbSpiritHooks 2 / CbJigHook 1 (CheckLiveMap); missing = A/D still differ,
+    read it before the census lines; (b) a Spirit spawned at world load before the hook: counts at the mark only (I-745-6);
+(c) a Spirit / jig from the save in a reload session has no record: counts (fail-closed, by design); (d) roll objects inside a
+chest inventory have no LotCurrent: not kept, check `made=` on the replay line; (e) numbering: §162-164 Steam side, §166
+master-repush, this is §165; (f) known gap, not fixed: a born lot paged in on a save reload (no TravelComplete this session) is
+never rolled, vanilla's save holds the arrival roll; (g) E: the census objdiff (count / census) may still list the 4 pieces if the
+mark count missed them: the rule covers the ids pairing only, read the SU objdiff line; (h) E refused on a re-cloud row
+(`station ... remade=refused`): the ImportContent orphan path (I-745-4) = candidate exactness fix, not a census rule; (i) a lot
+with a station marked but `GetObject` failing at compare: null = exact compare (fail-closed).
+## 164. Festival lots cloud outside their festival window (2026-12-09, `feature/clouded-festival-1209`, built, NOT RUN)
+
+Rodney 12-09: festival lots cloud like any other lot outside the festival window; the page-in replays the festival exactly
+(start, running, end, a page-in mid-festival, a season change while out). Code: `CloudedFestivalLots.cs` (glue, hooks, harness),
+`CloudedFestivalCore.cs` (game-free rules), `SmMarkerReplay` / `SmKick` split in `CloudedSeasonMutations.cs`. Ledger docs/51 §742.
+Counters 6100-6105 (registry `fixes-6100`).
+
+**Switch `kCloudedFestivalLots`** (default off; needs cloudedborn + `kCloudedSeasonReplay` + `kCloudedAlarmCarry`). Off: unchanged
+(§161 M4 refuses every festival lot; a born festival lot pages in at once, §70). On:
+
+| step | rule | EA basis |
+|---|---|---|
+| re-cloud refusal (replaces M4) | refuse a festival lot (marker or `kEP8_Festival`) when: a fact read threw; two markers; an active-household job is set up on it (`Occupation.DoesLotHaveAnyActiveJobs`: EA's 3:00 skips that lot's cleanup and kick); inside its window (marker light hours: venue tuning or 8-23, with 1 h lead before the opening); a kick pending (`IsKickNeeded`'s own test: season target differs and either set holds items); the 8:00 festival notice alarm pending; the sub type without a marker; an unknown marker season | Lot.cs 7729-7852, SeasonalLotMarker.cs 333-356, 1079-1133 [verified, V-742-1..3] |
+| while out | page-out snapshot (memory only): marker season, set sizes, `Lot.Name` and `GetMetaAutonomyVenueType` as EA computed them, the light hours. Hooks on `Lot.get_Name` / `Lot.GetMetaAutonomyVenueType` answer from it while the lot is out (EA reads the marker live and would answer the raw name / `ConstructionFestival`: map tags, D&P venue checks, venue preferences, `IsOpenVenue`) | Lot.cs 1378, 3410 [verified] |
+| live rule (`CbSpecialMust`) | a lot with a snapshot is due when a household job appears, its window opens (lead 1 h) or a kick becomes pending (the season changed: it pages in before vanilla's 3:00 so EA kicks a loaded lot itself); without a snapshot (born) the §70 rule stays (due at once) | |
+| page-in (`SmMarkerReplay`) | season sets put back to the loaded marker's world state (shown set in the world with floor cutout, every other non-Common set out of the world; script-less ids by hidden flags; `fixed=` counts objects the page-in had changed); the egg hunt's `mPlacedEggs` pointed at the recreated eggs (same ids); then: no kick pending, or a kick pending with no 3:00 yet = only EA's `UpdateAlarms` (vanilla still shows the old set and kicks at its 3:00); a 3:00 passed since the logged season change (late page-in) = §161's kick replay (`IsKickNeeded`, `UpdateSeason`, egg step); unknown scope = alarms only, logged | SeasonalLotMarker.cs 405-432, 809-1015; EggHuntController.cs 34-96 |
+
+Lines: `cloudedborn: festival-out lot= season= venue= open= close=`, `festival-due lot= [job] [window] [kick] hour=`,
+`festival-in lot= replay=alarms|kick season=<now>/<snapshot> kick= missed= vis=shown:,hidden:,fixed: eggs=..`,
+`festival-in lot= MISS` (must 0), `festival-in .. kick skipped unknown-scope`. Counters: 6100 festival re-clouds, 6101 page-ins due,
+6102 alarms-only replays, 6103 kick replays, 6104 name / venue reads answered while out, 6105 misses (snapshot without one marker,
+lost eggs; must 0).
+
+Exactness notes: the festival objects' own persisted alarms (SpringDanceFloor's 8:00 winner pick, whose `OnStartup` skips a stale
+handle; the marker's light and notice alarms) come back only through the alarm carry, hence the dependency; DeleteOnReset contest
+alarms only exist while Sims play, and a lot with Sims never clouds. Face-paint booth parts after a season change while out: §161
+M13 (random-equal). Known deviations, late page-in only (stress path; the live rule pages in before 3:00): the kick's
+`kFestivalStarted` / venue-preference push happen at the page-in, and EA's notice alarm is `max(8 - h, 1)` hours from the page-in
+hour h (equal to vanilla's 8:00 when h <= 7); the kick runs in the page-in replay's context (SetSeason's resets and imposter regen
+need a yielding context, I-742-6).
+
+Household / selected / unknown: re-cloud already refuses household, active, selected-near and unknown-scope lots (RecloudDecide); a
+festival lot is a community lot; an active-household job holds the lot loaded; the hooks only answer what a loaded lot answers; no
+Sim is touched (EA's own kick events go to the active household, as vanilla's 3:00).
+
+Harness: `recloud-kind:festival` (a loaded one-marker festival lot), `festival-state:<hex|out|any>` (out, markers, marker season,
+EA's target, kick pending, venue, window, snapshot, hour, name: what EA's readers see now), `festival-nodue:<0|1>` (stress: the
+live rule ignores window and kick). Repros `clouded-festival-sv` (fix arm: 3 cases) and `clouded-festival-vanilla-sv` (Born=0,
+same steps on a loaded lot). Queue `clouded-festival-1209` (CORRECTNESS, dry-run clean, NOT chained).
+
+Quality before the first live run: selftest `tools/selftest/festivalcloud` 64/64; `covmut.ts` condition coverage 86/86 outcomes
+(43 conditions) and 38/38 hand mutants killed (no survivor); glue (reflection, hooks) is game-only, covered by the queue lines.
+Builds: `ts3fixes.package.clouded-festival-1209` (1208o tunings key by key, switch off) and `-on` (+ `kCloudedSeasonReplay`,
+`kCloudedAlarmCarry`, `kCloudedAlarmCarryAll`, `kCloudedFestivalLots`). Not checked: EA 1.69 (no decompiled 1.69 copy; the hooked
+methods are plain Lot methods, mapped by name at patch time, a miss logs "not patched").
+
+Pre-mortem of the first live run (each closed or turned into a visible line):
+1. No festival lot in Sunset Valley: EA places the festival grounds on the first Seasons load (§60 B4; 12-07 runs saw "SV Central Park festival up"); the `festival-state:any` poll is hollow with its reason otherwise.
+2. Re-cloud refused by the notice alarm after a 3:00 kick: every re-cloud step runs at 0:00 (after the 8:00 notice and the close hour); the poll answer names the refusal.
+3. Festival hours unknown (EP8 Venues XML not in game-copy, default 8-23): `festival-out ... open= close=` logs them; a window open at 0:00 refuses the steps (hollow, named).
+4. Day 0 of a season shows the Construction set: no season numbers pinned; kick flags and the cross-arm festival-state sequence are the measure.
+5. ForceRequestSeason lands late: the state polls wait up to 180 s for the kick flag.
+6. Snapshot capture throws: caught, logged `festival-out ... MISS` (forbidden), the lot keeps the §70 rule (pages in at once).
+7. Hooks not patched (name change on EA 1.69 / patch clash): forbidden `get_Name|GetMetaAutonomyVenueType ... not patched|PATCHED TWICE`; swap-stack table rows added (both can yield: stub remap kept).
+8. Off-season items back in the world after page-in: restored by `FlVisibility`, counted in `vis=..fixed:`; census lines compare id:class only.
+9. Stale egg list: remapped, `lost:` forbidden > 0.
+10. Household scope: RecloudDecide refuses household / active / selected / unknown lots (forbidden refusal lines); a household job holds the lot; `householdexempt` lists the one new scope site.
+11. Dry-run: 0 FAIL; 6 WARN "run-time joined, not checkable" on the festival-out / due / in lines (format strings with `{n}` values), the regexCases cover them.
+
+## 167. Household rule at the mark: travel homes, unknown household, hard held check (2026-12-09, `bugfix/ea-travel-home-1209` / `bugfix/clouded-travel-home-1209`, built, NOT RUN)
+
+**Blocker (EA EP fix2 census, 2026-12-09).** On the World Adventures worlds the active household's base camp was born. Egypt
+"Al Simhara Base Camp" `0x6C11002A4B3CE340`: the first travel load marked it (the mark runs at world start, `Household.ActiveHousehold`
+null, `CloudedCore.MarkFacts` sets the household facts to no and leaves them to the live rules); on the second trip the arrival
+page-in found EA's arrival objects on the born lot (`born foreign-objects ... objects=4: stays born`, rc -7), then `household-born`
+refused every retry (`pagein-retry-refused ... must-load: active lot`), so the census ended `status left 1` and the sweep `pending 1`.
+China `0xADE5002963814510` and France `0xB1280029A3E73EA0` logged the same `household-born` [verified, ts3native.log of
+world-census-ep-1208l-sp-fix2-ea egypt/china/france].
+
+**Where a travelling household lives (static, decompiled, docs/51 §748).** `LiveModeState.Startup` -> `GameStates.OnArrivalAtVacationWorld`
+-> `TravelUtil.LocateHomeAndPlaceSimsAtVacationWorld`: `ChooseHomeLot` takes the base camp (`kEP1_BaseCamp`, future world
+`kEP11_BaseCampFuture`, both `Lot.IsBaseCampLotType`) or an owned vacation home (`ResidentialLotSubType.kEP1_PlayerOwnable`), then
+`lot.MoveIn`. University: the arrival play flow puts the student in a dorm (`IsDormitoryLot`: dormitory, fraternity, sorority) or an
+apartment (`IsApartmentLot`, `kEP9_Apartment`) as roommate, or `MoveIn` on an empty house; the fallback `MoveIntoUniversityHousehold`
+takes a coed dorm or any residential lot without a household. Return home: no `MoveIn`, the saved home stays. `ActiveHousehold` is
+null until `ForceSelectActor` in `OnArrivalAtVacationWorld`, after the mark [verified].
+
+**Rule (default on: it narrows what is clouded; Steam + EA agreed, top severity).** `CloudedCore.MarkHomeGate`, called by `CbHomeGate`
+after every other mark rule:
+- household unknown at the mark (every new game and travel first visit): a **home-capable** lot (residential, houseboat, or a travel
+  home kind) is not born, it stays loaded (`kHomeUnknownHh`, "home-capable lot, household unknown at the mark");
+- a **travel home kind** (`CbTravelHome`: base camp, dorm, apartment, WA owned vacation home, any residential lot on a non-home world)
+  is never born, even with the household known (a forced mark), as any later travelling household can be put there;
+- household known: its home or property refuses as `kHome`.
+- **Hard check** `CloudedCore.Held` / `HeldGate` (`CldHeld`): a lot holding a household, selected or unknown-scope Sim (`IsPlayerSim`), a
+  `Suitcase` (SU arrival luggage) or a vehicle owned by the household's lot (any household lot while it is unknown) is never born
+  (mark), counts as must-load in the census, refuses a re-cloud (`RcOut`), and pages in live (`CbScan`); a born lot found held logs
+  `cloudedborn: household-held-born lot=... why=...` once (queues forbid it). Unknown counts as held.
+- Read-back after each mark: `cloudedborn: born-deferred-unknown-hh n=<lots kept loaded> held n=<lots refused> household known|unknown`.
+
+Cost: residential lots are no longer born at a new-game mark, so `kCloudedVacant` (vacant homes later) and the §42 NPC-home rows born
+at load are gone; they can still leave by re-cloud once the household is known (§75, live facts). Decision for Rodney: accept, or
+build the deferred second mark pass (mark home-capable lots once the household is known in the same load) [inferred: rows recorded
+after Play would include EA's Play-time placements].
+
+**SU roundtrip compared nothing (`listed 0`).** EA's `OptionsModel` saves with `SaveGame(info, HasTravelData || MovingWorldName != null)`,
+so every save made on a travel world passes `bIsTravelling` true (`save: result 0 travel 1/1`), and `CbSaveSnapAfterFlush` / `ScAfterSave`
+skipped the §82 snapshot. Real world changes save through `SaveTravel` (own hook) while `GameStates.IsTravelling`. `SaveGameHook` now
+uses `CloudedCore.TransitionSave(bIsTravelling, IsTravelling, MovingWorldName != null)` for our side; EA still gets its own argument.
+
+**SU De Anda Hall `missing AdultBicycle parent=BikeRack` (380 / 379).** Not a replay miss: the sweep job's page-in of the same lot was
+equal (379 / 379), the bike keeps its world-file id and later rides off (`churn ... alive 370200504CE85D80@FFFFFFFFFFFFFFFF`); EA's
+`BikeRack.PostWorldLoadFixup` only records slotted bikes, no roll. In the roundtrip job the check waited (`defer=0x107`) and a Sim
+took the bike before `CbFinish` [inferred, docs/51 §748]. Checker fix, scoped by origin: `CbLeftDuringWait` counts a marked object
+(by mark id, kCloudedBornIdentity) that is alive and on no lot as still there (`cloudedborn: left-during-wait lot=... id=... class=...`);
+on another lot, destroyed or unmarked stays a difference.
+
+**China Abandoned Barn `0xADE500295BB04B30` worth only (14812 / 14174).** The extras are our own `CbVacationPreSpawn` draws
+(SeedSpawnerChina, random-equal by design, §63); §104 R2 `CbSpawnOut` took them out of count and census but not worth. It now
+subtracts their `Value` too, as `CbState` does for random objects [inferred: the 638 gap equals the two spawns' value, docs/51 §748].
+
+**`mark-refused` 0x5DE5004E56B11AE0 (2-object residential, SU roundtrip): by design.** Native refuses a mark whose source is a save; the lot
+is only the first in the list. The ask after `load_save` is now skipped for every `!IsNewGame` load (was: travel loads only), so the
+queues' `mark-refused` forbid stays meaningful (`cloudedborn: mark skipped world ... (load of a saved world, no .world source)`).
+
+**Tests.** householdexempt: 22 new cases (MarkHomeGate 8, Held 4, HeldGate 4, TransitionSave 4 + 2 order), 9 new core mutants (deferral
+dropped, base-camp / travel-home exemption dropped, known home dropped, Sim / suitcase / car dropped, held and unknown let through,
+transition save widened) all killed; 7 shell sites in sites.json and 7 wiring shapes (gate call, home-capable facts, travel-world
+test, live / census held gates). Queue: `world-census-ep-fix2d-1209-ea` (EA) and the Steam travel queue (§167 Steam).
+
+**Pre-mortem (closed).** (1) Base camp still born: deferred at the mark, pinned by shape + mutant. (2) Return home to SV/BP/TB/IP/AP/OL:
+the home is residential, so never born after a new-game mark; return has no `MoveIn` [verified]. (3) SU dorm / apartment / empty house
+through the arrival flow: travel home kinds + residential on a travel world. (4) New-game household picked after the mark: every
+residential lot stays loaded; venues the family may own come only by purchase (real-estate page-in, §6 P2). (5) A household car parked
+on a community lot at the mark: held, lot refused (safe). (6) Read-back missing: the line is written after every mark, regexCase in the
+queue. (7) Worth fix on a spawn with no object left: `GetObject` null adds nothing. (8) A forced mark with a known household: travel
+homes still deferred (test case). (9) SU save now snapshots: the §82 path is the normal-save path already proven on home worlds.
+## 169. Bridgeport born game: 41-46 NPC jobs end `-> -/-`, no park / hold / rhleave line (2026-12-09, static + logs, cause NOT proven, no code change)
+
+Every BP clouded job since 12-08 (`bp-clouded-rhhh` 1208o 04:13Z: `careers equal 19 differs 42`; rhhh-steps, rhhh-save, proxy,
+rhquery-on / -off 1208: differs 41-46) loses NPC jobs of residents of clouded homes. Static pass over the 1208o log
+(`probe-out/queue/clouded-rhhh-rerun1-1208-cost1208-2026-12-09-bp-clouded-rhhh-0413-ts3native.log`, worktree merge-clouded-cost-1208),
+EA's decompiled Careers code, the NRaas source (read only) and our hooks. Ledger docs/51 §743.
+
+**What the logs prove** [verified, log]:
+- The 42 rows: 26 jobs bound in the control game to a rabbit hole on a born lot (Medical, Film, PTFilm, ProSports, Criminal,
+  Science, Culinary at the diner, PTGroceryStoreClerk) and 16 bound to a combo child (`@FFFFFFFFFFFFFFFF/-20000,-20000`: the owner
+  is the hidden sub rabbit hole of `ComboCityhallPoliceMilitary` / `ComboBookstoreDaySpa` / `ComboBusinessRestaurant`, whose parent
+  stands on a born lot: Political, LawEnforcement, Military, Journalism, Culinary, Business, PTDaySpa*, PTBookstoreClerk). Every
+  row is `-> -/-` or keeps only its school: the job is null at the census (`RhOcc` prints `-` only for a null occupation).
+- No BP clouded log of 12-08 / 12-09 (18 logs) has one `rhhh park ... job=True`, `rabbit-hole hold ... job=True` or `rhhh no park`
+  line; every park / hold is a school (1208o: 12 parks, `rebind jobs=12 bound=12 dropped=0`). On SV the same code parks jobs (§158).
+  So at `RhHook.FixHook` (CareerManager.OnLoadFixup) no BP job reached the mask (`RhHhMaskAll`, CloudedRabbitHoleHousehold.cs:76-96)
+  or the old take (`RhTake`, CloudedProxy.cs:149-157): each had owner id `InvalidObjectGuid`, an owner object that exists
+  (`GameObject.GetObject(g) != null`), or no job any more. Not ProSports' no-park rule either: that one falls to `RhTake`, which
+  logs a hold.
+- Overwatch's `CleanupCareers.OnDelayedWorldLoadFinished` deferred 12 school leaves (`rhleave deferred ... by Corrections.FixCareer`)
+  and no job leave. It calls `FixCareer(sim.Occupation)` before `FixCareer(School)` for the same Sim (NRaas
+  `NRaasOverwatch/OverwatchSpace/Loadup/CleanupCareers.cs:41-45`); Hannah Smyth (PTFilm) and Lisa King (PTBookstoreClerk) had their
+  school deferred, so they were parked, and an unbound job of theirs would have been deferred the same way. Their jobs were
+  already gone (or bound, then dropped later by a silent path) before that cleanup.
+- The rhquery-off arm of 1208 is hollow: its log reads `kCloudedRabbitHoleDeferredQuery` on (fixed in f726afe15). The 45 differs
+  there do not rule rhquery out.
+
+**Paths that can null a non-household job while its building is out** [verified, decompiled; line numbers are the local
+game-copy decompile]:
+
+| # | Path | Fires when | BP | Logged by 4fb9cbb3a |
+|---|---|---|---|---|
+| P1 | EA `CareerManager.OnLoadFixup` (`CareerManager.cs:1073-1079`): `mJob.Cleanup(); mJob = null` when `Career.OnLoadFixup` returns false | owner id set, no `Career.Locations` entry owns it, `Locations.Count == 0` (`Career.cs:2679-2705`); or static career / tones / `CareerEventManager.OnLoadFixup` fail | yes if the mask is skipped: combo child owner present (its `CareerLocation` registers only when the parent on the born lot starts up: `bornscript: held classes ComboBookstoreDaySpa ComboCityhallPoliceMilitary ComboBusinessRestaurant`) [inferred] | `careers load-drop` (owner none / in / gone, lot, out) |
+| P2 | EA `Career.RepairLocation` -> `LeaveJob(kDebug)` (`Career.cs:2754-2786`) | `CareerLoc == null`, boss unbound, every location of the career out. Callers: `Household.ImportContent` (`Household.cs:1118-1121`, right after `OnLoadFixup`), `CareerManager.FixUpCareersAndCareerLocations` (build/buy exit, edit-town commercial placement), `CareerLocation` dispose | an unbound job (owner none) of a household import or after a build/buy exit | `careers leave-run` only when the Sim is not parked; a Sim parked for its school goes through the gate silently (gap G-a) |
+| P3 | NRaas `Corrections.FixCareer` -> `LeaveJobNow(kJobBecameInvalid)` (`NRaas/Helpers/Corrections.cs:56-137`) | `CareerLoc == null` and `FindClosestCareerLocation` null: every location of the career out | an unbound non-parked job | `careers leave-run ... by Corrections.FixCareer`; parked: `rhleave deferred` (§159.1) |
+| P4 | EA `Sim.OnCreation` -> `CareerManager.OnLoadFixup` (docs/51 §732) | a resident instantiated later (walk-on, T4) runs P1 again; FixHook masks only when `CbRhOut()` | yes for any NPC created while its job lot is out and the mask is skipped | `careers load-drop` (same hook) |
+| P5 | our de-sim / far-Sim (`UnloadDesim*.cs`, `Far*.cs`) | none: no career write in these files (grep: no `LeaveJob`, `mJob`, `CareerLoc =`); `LeaveJobDispose` (Fixes.cs:865) runs EA's deferred leave only for a description being disposed | ruled out for career loss [verified, code] | `careers leave-run` would show it |
+| P6 | census (`CbCareersCheck`, CloudedProxy.cs) | reads `CareerManager.Occupation` at the compare; a part-time job does not end at shift end, and full-time careers drop too | ruled out [verified, code + rows] | - |
+
+**Cause, ranked.** Not proven. P5 and P6 are out. For the 16 combo rows P1 is the only path that fits every line: the owner
+object (combo child, world lot) exists, so nothing masks it, and `Career.Locations` has no entry for it [inferred: the child
+registration point is not read yet]. For the 26 born-lot rows the facts leave two shapes: (i) the job had owner id `Invalid` in
+the new-game Bridgeport data (BP hands every Sim a new `SimDescriptionId` per new game, §77, so its households may come from an
+import path that runs P1 + P2 back to back), then P2 or P3 drops it; (ii) the owner object exists after all. Overwatch (P3) is
+ruled out for the parked-school Sims only.
+
+**Do the 4fb9cbb3a lines discriminate?** Mostly. `careers load-drop` names P1 / P4 with the owner state (none = shape i, in =
+combo or shape ii, gone = mask missed); `careers leave-run ... by <frame>` names P2 (`Career.RepairLocation` / an EA frame) or P3
+(`Corrections.FixCareer`). Gaps:
+- G-a: a leave of a parked Sim's other, unbound job (P2 / P3 on Hannah Smyth's PTFilm) takes the gate branch and runs EA's body
+  with no line. Fix: log `careers leave-gate` when `RhLjEnter` returns `kLnGate` / run for a career that is not the parked one.
+- G-b: one cap of 60 for load-drop and leave-run together (`sCkDropLogged`); leave-run also fires for ordinary NPC job changes
+  while any lot is clouded, so a long run may cap before the census. Fix: separate caps, or log leave-run only for a career with
+  `CareerLoc == null` or an owner on an out lot.
+- G-c: no line says why a job was not masked at load. Fix: in `RhHhMaskAll`, log `careers nomask sim job owner=none|in` for a job
+  skipped while rows are out (cap 60).
+With G-a..c the next run names the path for every one of the 42.
+
+**Fix design, every path (for after the discriminating run; not built).** One rule: a non-household job whose every location
+is out (or whose owner cannot be resolved while any rabbit-hole row is out) is never left or nulled for a missing location; it
+waits, and EA's own binding runs when a location of its career exists.
+1. P1 / P4, owner present but unregistered (combo child): `RhHhMaskAll` also masks a career whose owner object exists but owns no
+   entry of `Career.Locations` (child of a held combo); owner record = the parent combo's lot (mark record of the parent id, read
+   from the child's `RabbitHoleProxy` / combo link). Bind at the parent's page-in through EA's step (§159 `RhHhBind`).
+2. P1, owner id `Invalid` with every location out: keep EA's flag (`Career.OnLoadFixup` returns true for an unbound career: no
+   change needed) and add the career to a new "unbound-waiting" set (no owner record: lot = any lot holding a location of that
+   career, `CloudedRhLiveCore.MayHost` bits).
+3. P2: gate `Career.RepairLocation` for an unbound-waiting or parked career: skip while every location is out (vanilla would have
+   found one), run EA's `RepairLocation` at the first page-in of a host lot (its least-workers / boss choice; random-equal
+   accepted, memory "Random-equal accepted").
+4. P3: the §159.1 defer rule extends from parked careers to unbound-waiting ones (mod caller, `kJobBecameInvalid`); settle =
+   EA `RepairLocation` once a location exists, else keep.
+5. Household / selected / unknown scope: unchanged (their lots are must-load; a household job never waits).
+6. Tests: rhhousehold pins for each new mask / gate site and a mutant per site; repro `careers-bp-drop` (BP born game: careers
+   equal, `nomask 0`, `load-drop 0`, `leave-run 0` for born-lot careers).
+Effort: build ~1-2 h agent time after the run names the paths; one BP job (~25 min) to prove.
+
+**Next run.** `careers-1208o-rerun1-1209` (pinned to 653a45ef1) carries load-drop and leave-run; add G-a..c first (package
+rebuild + repin) if the rerun has not started, else read load-drop / leave-run and decide shape (i) / (ii) from the owner field.

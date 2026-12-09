@@ -91,7 +91,7 @@ export async function runChain(s: State, d: Deps): Promise<State> {
     q.status = 'done'; q.end = stamp(); s.child = undefined; d.save(s);
     d.log(`end ${q.queue} exit=${q.exit}`);
     // docs/378: a FAILed queue (not a preflight FAIL) gets its triage-diff notes + one triage pack per failed job before anyone looks
-    if (q.exit !== 0 && q.exit !== PREFLIGHT_EXIT) { const t = d.triage?.(q) ?? ''; if (t) d.log(`triage ${q.queue}: ${t}`); }
+    if (q.exit !== 0 && q.exit !== PREFLIGHT_EXIT && !q.preflight) { const t = d.triage?.(q) ?? ''; if (t) d.log(`triage ${q.queue}: ${t}`); }
     if (q.exit !== 0 && s.stopOnFail) { d.log(`stop: ${q.queue} failed and --stop-on-fail`); break; }
   }
   s.ended = stamp(); s.child = undefined; d.save(s); d.log('chain done');

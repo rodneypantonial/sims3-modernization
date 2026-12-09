@@ -21,7 +21,7 @@ import { productNames, type Product } from '../product-names.ts';
 export type Cause = { id: string; on: 'verdict' | 'lot'; verdict: 'known' | 'expected' | 'collateral' | 'byLots'; fix?: string[]; class: string;
   match: string; when?: string; lots?: 'rt' | 'differs'; cases?: { match?: string[]; noMatch?: string[]; when?: string[] } };
 const REPO = resolve(import.meta.dirname, '..', '..');
-const CATALOG = join(REPO, 'docs', 'data', 'triage-known-causes.json');
+const CATALOG = process.env.TS3_TRIAGE_CATALOG || join(REPO, 'docs', 'data', 'triage-known-causes.json');   // env: self-check fixtures
 export const loadCatalog = (f = CATALOG): Cause[] => JSON.parse(readFileSync(f, 'utf8')).causes;
 
 // ---- facts

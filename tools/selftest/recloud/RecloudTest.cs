@@ -155,6 +155,17 @@ static class RecloudTest
 
     static int Main()
     {
+        // ---- recloud-age harness op (spawngate-repro-sv-1207: catch-up dt 1.0h, no spawner alarm due) ----
+        Chk(RecloudCore.AgedOutT(1000000, 24, 10000) == 760000, "aged 24 h: out clock 24 h earlier");
+        Chk(RecloudCore.AgedOutT(1000000, 0.5, 10000) == 995000, "aged half an hour");
+        Chk(RecloudCore.AgedOutT(0, 24, 10000) == 0, "out clock unset: unchanged (CxRecloud skips it)");
+        Chk(RecloudCore.AgedOutT(1000000, 0, 10000) == 1000000, "0 h: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, -3, 10000) == 1000000, "negative hours: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, double.NaN, 10000) == 1000000, "NaN hours: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, RecloudCore.kAgeMaxH, 1) == 1000000 - 240, "the ceiling itself is allowed");
+        Chk(RecloudCore.AgedOutT(1000000, RecloudCore.kAgeMaxH + 1, 1) == 1000000, "over the ceiling: unchanged");
+        Chk(RecloudCore.AgedOutT(50, 24, 10000) == 1, "never before tick 1 (0 would read as unset)");
+        Chk(RecloudCore.AgedOutT(1000000, 24, 0) == 1000000, "no tick rate: unchanged");
         // ---- page-set rule ----
         World w = Lot();
         Dictionary<ulong, RecloudCore.PageNode> nodes = w.Nodes();
@@ -427,6 +438,13 @@ static class RecloudTest
         Chk(RecloudCore.RetryGapUs(0) == RecloudCore.kRetryGapMinUs, "first retry after the minimum gap, not the next frame");
         Chk(RecloudCore.RetryGapUs(4000000L) == 500000L, "gap grows with the wait (4 s waited: 0.5 s)");
         Chk(RecloudCore.RetryGapUs(59000000L) == RecloudCore.kRetryGapMaxUs, "gap capped at 1 s (a Sim gone is seen within 1 s)");
+        // rerun-open-1209: picking ops keep their pick across retries; explicit lists and units do not pick
+        Chk(RecloudCore.PickKept("recloud"), "bare recloud keeps its pick (olfxjig 1209: Bennett Obi faded 4x)");
+        Chk(RecloudCore.PickKept("recloud-npc"), "recloud-npc keeps its pick (bp-tpgate-refuse 1208k)");
+        Chk(RecloudCore.PickKept("recloud-kind:junkyard"), "recloud-kind keeps its pick");
+        Chk(!RecloudCore.PickKept("recloud:0x0000000000000001"), "an explicit list is not a pick");
+        Chk(!RecloudCore.PickKept("recloud-unit"), "a unit op is not a pick");
+        Chk(!RecloudCore.PickKept(null), "no op: nothing kept");
         // §11.9: routes across a re-cloud lot
         Chk(RecloudCore.RouteStep(true, true, false, 0) == RecloudCore.kRtRefuse && RecloudCore.RouteStep(true, false, true, 9000000L) == RecloudCore.kRtRefuse,
             "household / unknown-scope route: refuses, even long after (never cancelled)");

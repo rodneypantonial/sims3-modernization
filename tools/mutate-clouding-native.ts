@@ -20,7 +20,7 @@ writeFileSync(cmd, ['@echo off', `call "${join(vs, 'VC', 'Auxiliary', 'Build', '
   `${P('selftest.exe')} --clouded >${P('run.log')} 2>&1 || exit /b 1`].join(String.fromCharCode(13, 10)) + String.fromCharCode(13, 10));
 const build = (): 'pass' | 'killed' | 'invalid' => { try { execFileSync('taskkill', ['/F', '/IM', 'selftest.exe'], { stdio: 'ignore' }); } catch {} /* a hung mutant (killed with its cmd parent only) would lock selftest.exe and fail every later link */ try { execFileSync('cmd.exe', ['/c', cmd], { stdio: 'pipe', timeout: 120000, windowsHide: true }); return 'pass'; } catch (e: any) { return e.status === 2 || e.code === 'ETIMEDOUT' ? 'invalid' : 'killed'; } };
 console.log('baseline:', build());
-const files = ['clouded.cpp', 'clouded-recskip.inl', 'clouded-recskip-ops.inl', 'clouded-sliced.inl', 'clouded-sliced-ops.inl', 'clouded-destroyrec.inl', 'clouded-stubs.inl'].filter(f => !v.only || new RegExp(v.only).test(f));
+const files = ['clouded.cpp', 'clouded-recskip.inl', 'clouded-recskip-ops.inl', 'clouded-sliced.inl', 'clouded-sliced-ops.inl', 'clouded-destroyrec.inl', 'clouded-stubs.inl', 'clouded-offload.inl'].filter(f => !v.only || new RegExp(v.only).test(f));
 const res: any[] = [];
 for (const f of files) {
   const p = join(dir, f), orig = readFileSync(p, 'utf8'), eol = orig.includes('\r\n') ? '\r\n' : '\n', lines = orig.split(/\r?\n/);

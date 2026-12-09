@@ -73,11 +73,13 @@ console.log('check waits for data objects after the replay ok');
 // docs/370 §146: a pre-start check is held (before its pass count) until EA's StartupComplete body ran; the flag is set after
 // WbCompleteOrig and cleared at world load and quit
 {
-  const hold = checks.indexOf('CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, k.Held)'), passInc = checks.indexOf('k.Passes++;');
+  const hold = checks.indexOf('CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, sCbWbHooked, k.Held, CbNowUs() - k.HeldT0)'), passInc = checks.indexOf('k.Passes++;');
+  const t0 = checks.indexOf('k.HeldT0 = CbNowUs();');  // the hold clock starts at the first hold, before the hold test reads it
+  const hooked = /sCbWbHooked \|= Patch\(typeof\(Sims3\.Gameplay\.WorldBuilderUtil\.WorldBuilderData\), "StartupComplete", null,/.test(born);
   const wbc = body('public static void WbCompleteHook(');
   const orig = wbc.indexOf('WbCompleteOrig();'), set = wbc.indexOf('sCbWorldStarted = true;');
   const resets = (born.match(/sCbWorldStarted = false;/g) || []).length;
-  if (!(hold >= 0 && hold < passInc) || !(orig >= 0 && orig < set) || resets < 2) { console.log('FAIL pre-start hold: held before the pass count, set after EA world start, reset at load and quit'); process.exit(1); }
+  if (!(t0 >= 0 && t0 < hold && hold < passInc) || !hooked || !(orig >= 0 && orig < set) || resets < 2) { console.log('FAIL pre-start hold: clock at the first hold, held before the pass count, hook result kept, set after EA world start, reset at load and quit'); process.exit(1); }
   console.log('pre-start check waits for EA world start ok');
 }
 
@@ -157,6 +159,20 @@ if (!trip.includes('if (count == uint.MaxValue && !(sCbReloaded && sCbLoadSnap.C
 if (!born.includes('static bool CbNotDone(ulong id) { return CbIndex(id) >= 0 || sCbChecks.Exists(c => c.Id == id); }') || !trip.includes('if (CbNotDone(lot.LotId)) { pending++; continue; }')
   || !born.includes('return n < 0 ? n : n + (sCbFreezeChecks ? 0 : sCbChecks.Count);')) { console.log('FAIL CbRoundTrip: a lot with a queued page-in check must count pending (CbNotDone) and CloudedBornLeft must wait for it'); process.exit(1); }
 console.log('round trip names differing classes ok');
+// rerun-open-1209 (BP 1208 TreeFirSmall 68/69, TreePalmDate): the page-in check applies EA's save-time SpeedTree merge (docs/370 §120)
+// the same way the round trip does: a merged tree whose twin is alive counts as its twin, against the mark's ids (sCbMarkIds, set at
+// both marks, cleared with the mark classes)
+{
+  const fin = born.slice(born.indexOf('static void CbFinish('), born.indexOf('static void CbFinish(') + 6000);
+  const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
+  const hbs = fs2('CloudedHouseboats.cs');
+  if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }
+  if (!pim.includes('if (j < 0) continue;') || !pim.includes('st.Count++') || !pim.includes('if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);') || !pim.includes('" at=pagein"')) { console.log('FAIL CbPageInTreeMerged: twin alive only, count + census recomputed, logged at=pagein'); process.exit(1); }
+  if (!born.includes('sCbMarkIds[lot.LotId] = st.Ids;') || !hbs.includes('sCbMarkIds[id] = r.St.Ids;') || !/sCbMarkClasses\.Clear\(\);[^\n]*sCbMarkIds\.Clear\(\);|sCbMarkIds\.Clear\(\);[^\n]*sCbMarkClasses\.Clear\(\);/.test(born)) { console.log('FAIL sCbMarkIds: set at both marks, cleared with sCbMarkClasses'); process.exit(1); }
+  console.log('page-in tree merge ok');
+}
+function fs2(n: string) { return readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8'); }
+
 
 // docs/370 §37: every clouded diag line goes out whole (split pieces, never cut at 470), the level diff rides on the differs and
 // roundtrip-diff lines, and the round trip ends with the summary line.
@@ -178,7 +194,7 @@ console.log('architecture twin world-builder data re-keyed before the drop ok');
 if (/lot\.Household != null\) return dropped;/.test(dropFn)) { console.log('FAIL CbDropArchTwins skips household move-in lots (duplicate Stairs stay)'); process.exit(1); }
 // clouded-integ-1205b: NPC homes (born under unloaddesim) page in once the active household is known; unknown state refuses unlogged
 if (!clear.includes('"cloudedborn: household-born lot=0x"') || !/if \(!CloudedCore\.BornHouseholdPageIn\(lot\.Household != null, hhKnown, lot\.Household == ah, lot == LotManager\.ActiveLot\)\) \{[^\n]*return -7; \}/.test(clear)
-    || !clear.includes('if (lot.Household != null && !hhKnown) return -7;')) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
+    || !clear.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
 console.log('household move-in twin drop and household-born log ok');
 
 // docs/370 §41: the mark decides pins by hooks (CldHookPin), the page-in kinds (REC / ENG / ENSURE) come from the classifier.
@@ -215,6 +231,16 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/370 §146 pre-start hold (rerun-round-1209): ends at world start, time ceiling with the hook, pass ceiling without
+  ['pre-start hold back on the pass cap', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return held < kWbdMaxPasses;'],
+  ['pre-start hold without a ceiling', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return true;'],
+  ['pre-start hold ignores world start', 'if (!preStart || worldStarted) return false;', 'if (!preStart) return false;'],
+  ['pre-start hold on every page-in', 'if (!preStart || worldStarted) return false;', 'if (worldStarted) return false;'],
+  ['pre-start hold ceiling inclusive', 'heldUs < kPreStartHoldMaxUs', 'heldUs <= kPreStartHoldMaxUs'],
+  ['pre-start hold hook missing holds forever', ': held < kWbdMaxPasses;', ': true;'],
+  ['household lag uncapped', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', 'if (lag == kLagHousehold) return true;'],
+  ['household lag counted', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', ''],
+  ['settle odd tries wait', 'if (tries < 0) return false;', ''],
   ['apt slots ignore the NPC door / elevator gate', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom;'],
   ['apt slots need both NPC door and elevator', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom && npcDoor && elevator;'],
   ['apt slots on community lots', 'return residential && publicRoom && (npcDoor || elevator);', 'return publicRoom && (npcDoor || elevator);'],
@@ -314,7 +340,7 @@ const mutants: [string, string, string][] = [
   ['§84 carried object counted as lot content', 'if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;', 'if (inInventory && ownerIsSim) return kHeldSim;'],
   ['§85 global-manager item counted as in the vector', 'return manager != 0 && manager != global; }', 'return manager != global; }'],
   ['§85 every held item counted as in the vector', 'return manager != 0 && manager != global; }', 'return true; }'],
-  ['§58 settle without cap','&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
+  ['§58 settle without cap','&& tries < kSettleMaxTries;', ';'],
   // killed only by RandomEquivalence (seeded reference test). Left out as unable to change an answer: IdentityDiff's `b[j].Id != 0`
   // and `a[i].Id != 0` id-pairing guards each alone (the other guard still keeps id 0 out of the id match).
   ['leveldiff tokens not sorted', 'r.Sort(delegate(KeyValuePair<string, int> x, KeyValuePair<string, int> y) { return string.CompareOrdinal(x.Key, y.Key); });', ''],
@@ -334,7 +360,7 @@ let killed = 0;
   const clear2 = body('static int CbClearEnsure(');
   const settle = pageIn.indexOf('CloudedCore.SettleWait('), counted = pageIn.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !pageIn.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !pageIn.includes('"cloudedborn: pagein-forced-retry lot=0x"')
-    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }') || !clear2.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) {
     console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
   }
   console.log('first-try lag settles uncounted ok');
@@ -396,7 +422,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // line. Mutation: SettleWait without the cap (a real foreign lot would never reach the counted path) must FAIL the test above.
 {
   const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
-  const from = '&& tries >= 0 && tries < kSettleMaxTries;', to = '&& tries >= 0;';
+  const from = '&& tries < kSettleMaxTries;', to = ';';
   if (!core.includes(from)) { console.log('FAIL settle mutation anchor missing (SettleWait cap)'); process.exit(1); }
   const msrc = join(out, 'cloudedcensus-mut-settle.cs'), mexe = join(out, 'cloudedcensus-mut-settle.exe');
   writeFileSync(msrc, core.replace(from, to));
@@ -408,7 +434,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
-    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }') || !clear2.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) {
     console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
   }
   console.log('settle mutation (no cap): FAIL as expected; first-try lag settles uncounted ok');
@@ -434,7 +460,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     if (!ws || /\btry\b|catch \(|step = "/.test(ws) || !ws.includes('return fail;')) bad.push('CbWorldStartReplay: one shared try (steps not isolated)');
     const own = fn(s.replay, 'static void CbOwnablesReplay('), sp = fn(s.special, 'static void CbSpecialReplay(');
     if (/step = "|\btry\b/.test(own) || (own.match(/CbReplayStep\(id, /g) || []).length !== 3) bad.push('CbOwnablesReplay: Vehicle / BikeRack / Crib not isolated');
-    if (/step = "|\btry\b/.test(sp) || (sp.match(/CbReplayStep\(id, /g) || []).length !== 4) bad.push('CbSpecialReplay: sub-steps not isolated');
+    if (/step = "|\btry\b/.test(sp) || (sp.match(/CbReplayStep\(id, /g) || []).length !== 5) bad.push('CbSpecialReplay: sub-steps not isolated (5 with festival lights)');
     if ((s.born.match(/k\.ReplayFail = CbWorldStartReplay\(lot, k\.Flags\);/g) || []).length !== 2) bad.push('callers: replay failures not kept on the check');
     if (!s.born.includes('bool ok = k.ReplayFail == 0 && (refill ||')) bad.push('CbFinish: a failed replay step must fail the census');
     if (!s.rc.includes('bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(')) bad.push('RcFinish: a failed replay step must fail the re-cloud census');
@@ -598,4 +624,37 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
   if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');
+}
+// docs/clouded-mutations-seasons: kCloudedSeasonReplay default off and wired (re-cloud day replay M16, festival lights M3)
+{
+  const rd = (f: string) => readFileSync(join(ROOT, f), 'utf8');
+  const need: [string, string][] = [
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedSeasonReplay = false;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedSeasonReplay value="False" />'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (why == null && lot != null) CbSeasonRecloud(lot, k.Id, r.OutT);'],
+    ['mods/ts3fixes/src/CloudedSpecial.cs', 'CbFestivalLights(lot);'],
+    ['mods/ts3fixes/src/CloudedSeasonReplay.cs', 'Instantiator.kCloudedSeasonReplay && ShortcutOn("cloudedborn")'],
+    ['mods/ts3fixes/src/CloudedSeasonReplay.cs', 'Household.ActiveHousehold == null || lot.Household != null && lot.Household == Household.ActiveHousehold'],
+    ['mods/ts3fixes/src/CloudedDayReplay.cs', 'long t0 = since >= 0 ? since : CbBornSince(tph);'],
+    // docs/370 §161: M18 + M4 always on with cloudedborn, the rest behind kCloudedSeasonReplay
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'Patch(sSmEditTown, "ChangeLotTypeHelper", typeof(CbLotTypeHook), "HelperHook", "HelperOrig");'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (!CbSeasonOn()) return null;'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (Household.ActiveHousehold == null) return "unknown-scope";'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (CbSeasonOn() && h.EggHuntLot != null && CbIndex(h.EggHuntLot.LotId) >= 0)'],
+    ['mods/ts3fixes/src/CloudedBorn.cs', 'ApplyCloudedSeasonMutations();'],
+    ['mods/ts3fixes/src/CloudedBorn.cs', 'SpTravelHook(); SmWorldLoaded();'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'string fest = RcFestivalRefusal(lot);'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (!k || kind != "festival" && RcFestivalRefusal(lot) != null) continue;'],
+    // docs/370 §164: the refusal goes through FlRefusal (off = the M4 string), the live rule through FlDue, the page-in through FlMarkerReplay
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'static string RcFestivalRefusal(Lot lot) { return FlRefusal(lot); }'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (FlMarkerReplay(lot, ms)) return;'],
+    ['mods/ts3fixes/src/CloudedSpecial.cs', 'CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, id);'],
+    ['mods/ts3fixes/src/CloudedFestivalLots.cs', 'static bool FlOn() { return Instantiator.kCloudedFestivalLots && CbSeasonOn() && AcOn(); }'],
+    ['mods/ts3fixes/src/Instantiator.cs', 'public static bool kCloudedFestivalLots = false;'],
+    ['mods/ts3fixes/src/CloudedSpecial.cs', 'delegate { SmMarkerReplay(lot); }'],
+  ];
+  for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL season replay: ${f} missing ${n}`); process.exit(1); }
+  console.log('season replay wiring ok');
 }

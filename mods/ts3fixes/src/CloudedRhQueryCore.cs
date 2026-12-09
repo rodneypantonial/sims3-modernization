@@ -26,6 +26,16 @@ namespace Ts3Fixes
             if (cls == kAway) return true;
             return cls == kUnknown && IsModSite(site);
         }
+        // rerun-open-1209 (sv-clouded-rhhh 1209 hollow: "rhquery: class=0 site=...RabbitHole.InitAmbientSounds pagein=9" paged in
+        // every household job lot at load): EA sites whose not-there answer is exact without kCloudedRhAway. InitAmbientSounds starts
+        // the sounds only of a rabbit hole with a selectable Sim inside [verified, decompiled RabbitHole.cs InitAmbientSounds]; an out lot
+        // holds no Sim. hhOnOut (an active-household Sim whose current lot is out, or unreadable) keeps the page-in.
+        public static bool ExactNotThere(string site) { return site == "Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds"; }
+        public static bool NotThere(int cls, string site, bool awayOn, bool hhOnOut)
+        {
+            if (cls == kAway && ExactNotThere(site)) return !hhOnOut;
+            return awayOn && Away(cls, site);
+        }
         public static bool IsModSite(string site)
         {
             if (site == null || site.Length == 0 || site[0] == '?') return false;

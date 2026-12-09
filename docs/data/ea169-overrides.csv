@@ -265,3 +265,4 @@ steam,ea,label,evidence
 0x011E90F4,0x01243194,vtable/data (clouded),"3 ref(s) at matching instructions in matched functions (e.g. 0x94EFD5 -> 0x94F6F5), one value"
 0x011E90F5,0x01243195,vtable/data (clouded),"1 ref(s) at matching instructions in matched functions (e.g. 0x94EFF4 -> 0x94F714), one value"
 0x011ECBC8,0x01246C58,vtable/data (clouded-sliced),"8 ref(s) at matching instructions in matched functions (e.g. 0xC5FB60 -> 0xC5EF70), one value"
+0x00FFD5F8,0x01048B50,vtable/data (clouded save-load source: World/MemoryDB),"EA laptop live log rv-saveload-1208l-ea-sp: src vt 0x01048B50 on every save-loaded lot; EA .rdata at vt+0x50 holds the same ResourceSystem/MemoryDB/RecordMap string and slots 2/5/6/10/18 sit +0xDC0 from Steams (static, docs/370 §10.3)"

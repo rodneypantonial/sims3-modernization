@@ -139,7 +139,7 @@ namespace Ts3Fixes
                     }
                     MethodInfo clear = s.GetType().GetMethod("ClearSpawnedObjects", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
                     if (!CloudedSpawnGateCore.ClearWhole(all, clear != null)) { kept += sn; keptHh += mh; continue; }
-                    clear.Invoke(s, null);
+                    CbInvoke0(s, clear);
                     n += sn;
                 }
                 // fresh after an EA clear: the spawns of the child spawners it destroyed stay in no set, R2b still lists them

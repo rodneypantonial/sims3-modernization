@@ -306,8 +306,7 @@ namespace Ts3Fixes
                 if (all.TryGetValue(u.DeadSimsDescription.SimDescriptionId, out prev) && prev != u.DeadSimsDescription) dupDesc++;
                 all[u.DeadSimsDescription.SimDescriptionId] = u.DeadSimsDescription;
             }
-            foreach (BuPark p in sBuParked.Values) if (p.HadAlarm) alarms++;   // removed while parked, restored at page-in
-            alarms += BsHeldUrnAlarms();   // §64.5: held urns' ghost alarms, parked until the bind
+            int heldUrns; alarms += CiHeldUrnAlarms(out heldUrns);   // parked (§71.4), script-held (§64.5) and re-cloud-held (§65.7) urns: restored at page-in
             foreach (SimDescription d in sCiHeld.Values) if (d != null && !all.ContainsKey(d.SimDescriptionId)) all[d.SimDescriptionId] = d;
             List<ulong> keys = new List<ulong>(all.Keys); keys.Sort();
             List<ulong> h = new List<ulong>();

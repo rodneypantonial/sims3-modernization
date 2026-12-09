@@ -24,6 +24,12 @@ static void TestCloudedSaveLoad() {
     ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley.nhd", a, sizeof a), ClStemKey(L"D:\\g\\Sunset Valley.world", b, sizeof b);
     assert(!strcmp(a, "Sunset_Valley") && !strcmp(a, b));
     ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd", a, sizeof a), assert(!strcmp(a, b));
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x0859db3c.nhd", a, sizeof a), assert(!strcmp(a, b));  // 1208o sv-saveload: 8 hex
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x7.nhd", a, sizeof a), assert(!strcmp(a, b));
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x0859db43ad4b8f2e1.nhd", a, sizeof a), assert(strcmp(a, b) != 0);  // 17 hex: not a copy suffix
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x.nhd", a, sizeof a), assert(strcmp(a, b) != 0);                   // no digits
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x08g9.nhd", a, sizeof a), assert(strcmp(a, b) != 0);               // not hex
+    ClStemKey(L"C:\\u\\x\\Sunset Valley0x0859db3c.nhd", a, sizeof a), assert(strcmp(a, b) != 0);            // no underscore
     static char buf[2048];
     ClLot l[3] = {{0x4F3A21, 12, 0xABCD, 7, 0}, {0x99, 3, 1, 0, CL_VACANT | CL_PAGED}};  // only the vacant bit is written
     const int k = ClDeferFormat(buf, sizeof buf, 0x1122334455667788ull, 0x42, l, 2);
@@ -160,8 +166,10 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
     g_clLive = live0;
 }
 
+#include "clouded-offload-test.h"  // TestClOffload (docs/395)
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
+    TestClOffload();  // docs/395 [Clouded] Offload
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
     ClLot l[4];
@@ -373,6 +381,45 @@ static void TestClouded() {
         assert(ClWhy(W, L, S, &id, s2, &dfr) == 11);
         *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
         assert(ClWorldFile(L"x.WORLD") && !ClWorldFile(L".world") && !ClWorldFile(L"a.world.nhd"));
+    }
+    {  // docs/370 §10.3: a save load's lot package is World/MemoryDB (no path); the source is the .nhd the load holds open
+        static u8 open[0x40];
+        static wchar_t nhd[] = L"C:\\U\\Saves\\Game.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd";
+        wchar_t root0[MAX_PATH], tmp[MAX_PATH], nsrc[MAX_PATH];  // lists and snapshots in a temp root, never the player's folder
+        wcscpy_s(root0, g_clRoot), GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clsl-test\\"), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+        *(DWORD*)open = CL_PKG_VT, *(DWORD*)(open + 0x24) = (DWORD)(uintptr_t)nhd, *(DWORD*)(open + 0x28) = (DWORD)(uintptr_t)(nhd + wcslen(nhd));
+        assert(ClNhdTake(1, false) && !ClNhdTake(2, false) && !ClNhdTake(1, true) && !ClNhdTake(3, false));  // read-only, no world up
+        g_clSaveLoad = 1, g_clArmed = true, ctx[0x42] = 1, *(DWORD*)pkg = CL_MEMDB_VT;
+        g_clNhd[0] = 0, g_clNhdWorld[0] = 0, g_clNhdPkg = 0, g_clSrcVt = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 5 && ClPkgVt(L) == CL_MEMDB_VT);  // nothing recorded: no source (EA laptop 12-09)
+        wcscpy_s(g_clNhd, nhd), g_clNhdPkg = (DWORD)(uintptr_t)open;
+        assert(!ClSource(L, s2) && !g_clNhdWorld[0]);  // outside the load (a stage) only the latch counts: none yet
+        g_clDefFor[0] = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 6 && !wcscmp(s2, nhd) && !wcscmp(g_clNhdWorld, nhd));  // the open .nhd: decided (not listed), latched
+        assert(ClSource(L, s2) && !wcscmp(s2, nhd));  // the stage at a save: the latch (the .nhd is closed by then)
+        *(DWORD*)open = 0x1234, g_clNhdWorld[0] = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 5);  // the recorded package is no longer the open .nhd: no source
+        *(DWORD*)open = CL_PKG_VT, *(DWORD*)(open + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(open + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 5);  // the package now holds another path: not the recorded file
+        *(DWORD*)pkg = CL_PKG_VT, g_clSaveLoad = 0, g_clArmed = false, ctx[0x42] = 0, g_clNhd[0] = 0, g_clNhdPkg = 0, g_clDefFor[0] = 0;
+        assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && !wcscmp(s2, path));  // a .world lot: unchanged
+        // the snapshot at the defer match: a copy of the file the load read, only while its size + time equal the load's pin
+        _snwprintf_s(nsrc, MAX_PATH, _TRUNCATE, L"%sW_0x0123456789abcdef.nhd", tmp);
+        static const char body[] = "DBPF test body";
+        assert(ClWriteAll(nsrc, body, sizeof body));
+        wcscpy_s(g_clDefSrc, nsrc), wcscpy_s(g_clDefFrom, nsrc), assert(ClStat(nsrc, &g_clDefSize, &g_clDefTime));
+        g_clDefSize++, ClSnapTake(), assert(!g_clSnap[0] && !wcscmp(g_clDefFrom, nsrc)), g_clDefSize--;  // the .nhd changed: no copy, original pinned
+        g_clDefN = 1, g_clDefGuid = 7, g_clDefTicks = 9;
+        assert(ClIcDeferMatch(7, 0, 9, 0) == 1 && g_clSnap[0] && !wcscmp(g_clDefFrom, g_clSnap));  // match: page-ins read the copy
+        assert(ClPageFrom(true) == g_clDefFrom && ClPageFrom(false) == g_clSrc);  // a deferred page-in opens the copy, a born one the world file
+        ClU64 cs = 0, ct = 0;
+        assert(ClStat(g_clSnap, &cs, &ct) && cs == sizeof body && g_clDefSize == cs && g_clDefTime == ct);
+        wchar_t snap[MAX_PATH];
+        wcscpy_s(snap, g_clSnap), ClSnapDrop(), assert(!g_clSnap[0] && GetFileAttributesW(snap) == INVALID_FILE_ATTRIBUTES);
+        wcscpy_s(g_clDefFrom, nsrc), assert(ClIcDeferMatch(7, 0, 8, 0) == 0 && !g_clSnap[0]);  // no match: no copy (load-now reads the live reader)
+        g_clDefN = 0, assert(ClIcDeferMatch(7, 0, 9, 0) == 1 && !g_clSnap[0]);              // nothing deferred: no copy
+        DeleteFileW(nsrc), g_clDefSrc[0] = 0, g_clDefFrom[0] = 0, g_clDefGuid = g_clDefTicks = 0, g_clDefSize = g_clDefTime = 0;
+        wcscpy_s(g_clRoot, root0);
     }
     *(DWORD*)(lot + 0x48) = 8, assert(ClWhy(W, L, S, &id, s2, &dfr) == 6), *(DWORD*)(lot + 0x48) = 0x4F3A21;
     *(DWORD*)lot = CL_LOT_VT + 4, assert(ClWhy(W, L, S, &id, s2, &dfr) == 2), *(DWORD*)lot = CL_LOT_VT;
@@ -715,6 +762,43 @@ static void TestClouded() {
         assert(ClPairFind(px, pr, 3, 2, pr[4].lot, pr[4].obj) == -1 && ClPairFind(px, pr, 0, 3, 0, 0) == -1);
         ClPairFree(px), assert(!px.slot);
         g_clCloudN = 0, g_clCloudGen++, assert(!ClClouds(7, 0xA1));
+    }
+    {  // docs/370 §159.3 CallerFrames: synthetic ThreadContext -> MonoInvocation chain -> RuntimeMethod -> MonoMethod -> class -> image
+        static DWORD img[2][8], kl[3][16], mm[3][8], rm[3][4], fr[4][2], tc[3];
+        static const char* const kAsm[2] = {"Ts3Fixes", "NRaasOverwatch"};
+        static const char* const kCls[3] = {"CloudedIc", "Corrections", "Ca|reer"};
+        static const char* const kMeth[3] = {"CallerFrames", "FixCareer", "LeaveJobNow"};
+        for (int i = 0; i < 2; i++) img[i][6] = (DWORD)(uintptr_t)kAsm[i];  // +0x18 assembly name
+        for (int i = 0; i < 3; i++) {
+            kl[i][0] = (DWORD)(uintptr_t)img[i == 2 ? 1 : i], kl[i][13] = (DWORD)(uintptr_t)kCls[i];  // +0 image, +0x34 name
+            mm[i][2] = (DWORD)(uintptr_t)kl[i], mm[i][6] = (DWORD)(uintptr_t)kMeth[i];               // +8 class, +0x18 name
+            rm[i][2] = (DWORD)(uintptr_t)mm[i];                                                     // RuntimeMethod +8
+        }
+        for (int i = 0; i < 3; i++) fr[i][0] = (DWORD)(uintptr_t)fr[i + 1], fr[i][1] = (DWORD)(uintptr_t)rm[i];
+        fr[3][0] = 0, fr[3][1] = 0;  // outermost: no RuntimeMethod -> "?|?|?"
+        tc[2] = (DWORD)(uintptr_t)fr[0];
+        wchar_t o[256];
+        const wchar_t* want = L"Ts3Fixes|CloudedIc|CallerFrames\nNRaasOverwatch|Corrections|FixCareer\nNRaasOverwatch|Ca_reer|LeaveJobNow\n?|?|?\n";
+        const int wn = (int)wcslen(want);
+        assert(ClCallerFramesOf((const u8*)tc, o, 256) == wn && !memcmp(o, want, wn * sizeof(wchar_t)));
+        assert(ClCallerFramesOf((const u8*)tc, o, 32) == 32 && !memcmp(o, want, 32 * sizeof(wchar_t)));  // row 2 does not fit: rows 0 only (32 chars)
+        assert(ClCallerFramesOf((const u8*)tc, o, 31) == 0 && ClCallerFramesOf(NULL, o, 256) == 0);
+        fr[3][0] = (DWORD)(uintptr_t)fr[0];  // a cycle stops at CL_CALLER_MAX rows
+        static wchar_t big[CL_CALLER_MAX * 160];
+        int nl = 0, bn = ClCallerFramesOf((const u8*)tc, big, CL_CALLER_MAX * 160);
+        for (int i = 0; i < bn; i++) nl += big[i] == L'\n';
+        assert(bn > 0 && nl == CL_CALLER_MAX);
+        fr[3][0] = 0, fr[1][1] = 0x10;  // unreadable RuntimeMethod: -1, never a fault out of the icall
+        assert(ClCallerFramesOf((const u8*)tc, o, 256) == -1);
+        assert(ClIcCallerFrames(NULL) == -1);  // the TLS read needs the game image: only the NULL-buffer refusal runs here
+        // EA 1.69 mapping gate (docs/51 V-737-4): the invoke entry's `mov eax,[TLS index]` at +6, Steam and EA bytes
+        static const u8 kSteam[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0xA1, 0x60, 0x41, 0x1F, 0x01};
+        static const u8 kEa[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0xA1, 0xF0, 0xE1, 0x24, 0x01};
+        static const u8 kHooked[11] = {0xE9, 0x11, 0x22, 0x33, 0x44, 0x90, 0xA1, 0xF0, 0xE1, 0x24, 0x01};  // 6-byte entry hook
+        static const u8 kOther[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0x8B, 0x0D, 0xF0, 0xE1, 0x24};
+        assert(ClCallerGateOk(kSteam, 0x011F4160) && ClCallerGateOk(kEa, 0x0124E1F0) && ClCallerGateOk(kHooked, 0x0124E1F0));
+        assert(!ClCallerGateOk(kEa, 0x011F4160) && !ClCallerGateOk(kSteam, 0x0124E1F0) && !ClCallerGateOk(kOther, 0x0124E1F0));
+        assert(!ClCallerGateOk(NULL, 0x0124E1F0));
     }
     printf("clouded: PASS\n");
 #endif
