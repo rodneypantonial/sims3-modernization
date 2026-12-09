@@ -213,7 +213,7 @@ namespace Ts3Fixes
                         if (RcUnitGate(h.LotCurrent, out g2, out h2, out hb2) != null || h2 != h || CbIndex(hb.LotId) >= 0) continue;
                         if (sHbMoveAlarm == null || cb == null) return "cloudedhouseboats: depart-soon FAIL EA alarm members not found";
                         h.RemoveAlarm((AlarmHandle)sHbMoveAlarm.GetValue(h));
-                        AlarmHandle a = h.AddAlarm(min, TimeUnit.Minutes, (AlarmTimerCallback)Delegate.CreateDelegate(typeof(AlarmTimerCallback), h, cb), "Npc move port alarm", AlarmType.NeverPersisted);
+                        AlarmHandle a = h.AddAlarm(min, TimeUnit.Minutes, (AlarmTimerCallback)Fixes.Bind(typeof(AlarmTimerCallback), h, cb), "Npc move port alarm", AlarmType.NeverPersisted);
                         sHbMoveAlarm.SetValue(h, a);
                         string port = "0x" + h.LotCurrent.LotId.ToString("X16");
                         // the unit re-cloud of this very boat must refuse now (the departure gate); off: the op's own refusal

@@ -969,13 +969,10 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00ADAE50, 0x00AD9F50},
     {0x00ADD2C0, 0x00ADC3E0},
     {0x00ADD860, 0x00ADC980},
-<<<<<<< HEAD
     {0x00AE00A0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
-    {0x00AE6080, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
-=======
     {0x00AE3CD0, 0x00AE2C60},  // docs/394 §14 T0 RE, bytes checked
+    {0x00AE6080, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00AEA20F, 0x00AE862F},  // docs/394 §14 T0 RE, bytes checked
->>>>>>> feature/houseboat-docked-visual-1208
     {0x00B02360, 0x00B009F0},
     {0x00B0E3C6, 0x00000000},
     {0x00B11A95, 0x00B10295},
@@ -1087,12 +1084,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C88D80, 0x00C88CD0},
     {0x00C88FD0, 0x00C88F20},
     {0x00C8EC50, 0x00C8EBB0},
-<<<<<<< HEAD
     {0x00CDBDAC, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
-    {0x00D27FA3, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
-=======
     {0x00CF3C70, 0x00566590},  // docs/394 §14 T0 RE, bytes checked
->>>>>>> feature/houseboat-docked-visual-1208
+    {0x00D27FA3, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x00D442B0, 0x00D444F0},
     {0x00D4B150, 0x00D4B3A0},
     {0x00D4B159, 0x00D4B3A9},
@@ -1896,11 +1890,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-<<<<<<< HEAD
 constexpr int ts3addr_count = 1852;
-=======
-constexpr int ts3addr_count = 1758;
->>>>>>> feature/houseboat-docked-visual-1208
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)

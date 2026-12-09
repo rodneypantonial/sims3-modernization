@@ -992,13 +992,10 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00ADAE50, 0x00ADA4F0},
     {0x00ADD2C0, 0x00ADC9D0},
     {0x00ADD860, 0x00ADCF70},
-<<<<<<< HEAD
     {0x00AE00A0, 0x00ADF850},
-    {0x00AE6080, 0x00AE5480},
-=======
     {0x00AE3CD0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00AE6080, 0x00AE5480},
     {0x00AEA20F, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
->>>>>>> feature/houseboat-docked-visual-1208
     {0x00B02360, 0x00B009C0},
     {0x00B0E3C6, 0x00000000},
     {0x00B11A95, 0x00000000},
@@ -1110,12 +1107,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C88D80, 0x00C88540},
     {0x00C88FD0, 0x00C88790},
     {0x00C8EC50, 0x00C8E4A0},
-<<<<<<< HEAD
     {0x00CDBDAC, 0x00CDB4EC},
-    {0x00D27FA3, 0x00D27D93},
-=======
     {0x00CF3C70, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
->>>>>>> feature/houseboat-docked-visual-1208
+    {0x00D27FA3, 0x00D27D93},
     {0x00D442B0, 0x00D442C0},
     {0x00D4B150, 0x005C5250},
     {0x00D4B159, 0x005C5259},
@@ -1985,8 +1979,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-<<<<<<< HEAD
 constexpr int ts3addr_count = 1854;
-=======
-constexpr int ts3addr_count = 1744;
->>>>>>> feature/houseboat-docked-visual-1208
