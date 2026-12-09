@@ -7052,7 +7052,7 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
 
-## 162. Master re-push: dependents that copy a master's state only when the master changes (2026-12-09, `bugfix/clouded-master-repush-1209`, built, NOT RUN)
+## 166. Master re-push: dependents that copy a master's state only when the master changes (2026-12-09, `bugfix/clouded-master-repush-1209`, built, NOT RUN)
 
 Found on EA Starlight Shores (`ss-clouded-census-1208l-sp-ea`, census round trip, lot `0x5DE50042E9F4D110`, "grew +3 <no script>x3"):
 after the page-in, 3 `WallMountedSpeaker` music effects came back as the speaker's own default `ep6SpeakerWallMounted_main`
@@ -7060,7 +7060,7 @@ after the page-in, 3 `WallMountedSpeaker` music effects came back as the speaker
 speaker effect after a page-in, and our page-ins are far more common than reloads, so it is fixed for exactness (decided by both
 sessions).
 
-### 162.1 Relations (static, decompiled Steam 1.67; table `docs/data/clouded-master-relations.tsv`, ledger docs/51 §737)
+### 166.1 Relations (static, decompiled Steam 1.67; table `docs/data/clouded-master-relations.tsv`, ledger docs/51 §737)
 
 16 relations found, 2 affected, 14 not affected.
 
@@ -7086,7 +7086,7 @@ sessions).
 EA 1.69: only the method names and the effect string were confirmed in the EA assemblies (not decompiled); the bodies are taken as
 the same [I-737-5].
 
-### 162.2 Fix: `kCloudedMasterPush` (ts3fixes, default off, needs cloudedborn; `CloudedMasterPush.cs`, `CloudedMasterPushCore.cs`)
+### 166.2 Fix: `kCloudedMasterPush` (ts3fixes, default off, needs cloudedborn; `CloudedMasterPush.cs`, `CloudedMasterPushCore.cs`)
 
 `CbFinish` (born and re-cloud page-in), after EA's post-load step and before the census, replays EA's own master-change push for
 every wall speaker of the lot whose `StereoMaster` is live (`CloudedMasterPushCore.SpeakerReplay`):
@@ -7105,7 +7105,7 @@ page-in) waits: line `deferred scope=unknown`, re-pushed and checked once the sc
 without a household (community, vacant) goes at once.
 Ship rule: default off like every clouded switch; it belongs ON in every clouded set (exactness), the set builds turn it on.
 
-### 162.3 Check (always with cloudedborn, switch or not)
+### 166.3 Check (always with cloudedborn, switch or not)
 
 At the born mark (`FpMark`, every mark site; kept like the mark's class lists until the next mark pass, so game 1 marks and game 2
 pages in) and the re-cloud page-out (`RcOut`, after `AcCapture`; kept for the world session) the lot's speaker rows are kept
@@ -7120,16 +7120,59 @@ Counters 1952 pushed, 1953 effect half only, 1954 no master, 1955 scope refused,
 Harness op (`CloudedBornCheck`, also with born off): `masterpush:<hex lot>` -> `clouded-masterpush: rows lot= n= fxm= [Class fx= mfx=
 master= on= bc= mon=; ...]` (raw keys).
 
-### 162.4 Tests, builds, queues
+### 166.4 Tests, builds, queues
 
 - Selftest `tools/selftest/cloudedmasterpush/run.ts`: 32 combinations (speaker on / broken, master on / broken, live or save-loaded
   start) through mark -> page-in -> replay -> check; 8 core mutants (no re-push, whole call always, effect half always, no drop, blind
   check, row without the effect, Expect forgiving everything, Expect off) and 6 wiring mutants (re-push call removed, check not in the
   census, mark removed, scope removed, Expect always, default on) all killed. `householdexempt` sites listed.
-- Builds: Steam `ts3fixes.package.clouded-cost-1208o-mrp` (= 1208o tunings + `kCloudedMasterPush`); EA port
+- Builds: Steam `ts3fixes.package.clouded-cost-1208o-mrp` and `-s2-mrp` (= 1208o / 1208o-s2 tunings + `kCloudedMasterPush`; build
+  `node tools/setup/build-fixes.ts --on <base on-list>,kCloudedMasterPush`); EA port
   `bugfix/ea-master-repush-1209`, set `clouded-1208l-ea169-sp-fix3` = fix2 + this (ts3fixes only).
-- Queues (NOT RUN): EA `ss-census-masterpush-fix3-1209-ea` (SS census on fix3; requires `clouded-masterpush: lot=0x5DE50042E9F4D110
+- Queues (NOT RUN): Steam `clouded-masterpush-rv-1209` (Rivervue save-load born clouding on `-s2-mrp`: every check equal, >= 1
+  check line); EA `ss-census-masterpush-fix3-1209-ea` (SS census on fix3; requires `clouded-masterpush: lot=0x5DE50042E9F4D110
   pushed=[1-9]` and no `check .* differs`), EA `masterpush-vanilla-reload-ss-1209-ea` (info only: vanilla save / reload of the lot,
   repro `masterpush-vanilla-reload-ss-ea`; answers I-737-2).
 - Open: R2 for broken speakers (shortcut above); EA 1.69 bodies (I-737-5); whether EA's rank alarm can still be pending at the check
   on a born page-in from the world file (I-737-6: the check would read master=0 and fail; read the census FAILs for it first).
+
+### 166.5 First-run readiness (offline, 2026-12-09)
+
+- **Branch coverage**: core (`CloudedMasterPushCore`) 16 of 16 decision outcomes seen by the selftest (8 decisions x true / false:
+  no master, whole call, broken, broadcaster rule, household scope, later scope, row shape, diff sign; `run.ts` instruments them).
+  The game half (`CloudedMasterPush.cs`: push loop, later step, op) is not executed offline; 9 static wiring rules pin its order and
+  guards (re-push before the census in CbFinish, mark at every born mark site and at RcOut after the detach, born marks kept across a
+  world load, re-cloud marks dropped at one, later step in CbStep, scope inputs, Expect only with the switch on, default off).
+- **Mutants**: 21 made, 21 killed (12 core: no re-push, whole call always, effect half always, no broadcaster drop, blind check, row
+  without the effect, Expect forgiving all, Expect off, household scope let through, unknown scope let through, unknown scope
+  everywhere, broadcaster rule without the master; 9 wiring: re-push call removed, check not in the census, born mark removed,
+  re-cloud mark removed, born marks wiped at a world load, later step removed, scope removed, Expect always, default on).
+  householdexempt 42 / 42 with the new scope sites listed.
+- **Static**: Steam and EA 1.69 builds compile; `refs-resolve-check` 0 unresolved against both assembly sets; the reflected members
+  (`mMusicVfxHandle`, `mVfxHandleMusicLeftSpeaker`, `SpeakerVfxName`, `AddPeripheralStereoSpeaker`) are present in both
+  `Sims3GameplayObjects.dll`; builds.json: Steam `-mrp` / `-s2-mrp` and EA fix3 tunings key by key = their base + `kCloudedMasterPush`
+  only, the EA `-vanilla` package has no clouded switch on. Queue dry-runs: EA `ss-census-masterpush-fix3-1209-ea` preflight ok
+  (57 ok, 1 inherited warn: the cost-fill require is a joined string, as in fix2), EA `masterpush-vanilla-reload-ss-1209-ea` preflight
+  ok (4 ok); Steam `clouded-masterpush-rv-1209` fails here only on the 1208o asi / ini / agent pins, which live on the Steam machine
+  (this is the EA laptop); its regexCases match the lines the code writes.
+- **Pre-mortem** (each closed):
+  1. Born marks lost at the game 2 world load (the census marks in game 1): found offline, fixed (born marks cleared with the mark
+     pass, `FpClear`, not at a world load; wiring mutant `born-marks-wiped-at-load`).
+  2. A pre-Play page-in has no active household (unknown scope): would have refused and then failed the raw check; now a lot without a
+     household goes at once, one with a household waits for `MrpLaterStep` (`late=1` lines; the queue regexes accept `( late=1)?`).
+  3. Op missing in a build: the vanilla arm's package is built from the same commit and pinned by tuning digest; refs check ok.
+  4. Wrong pins / version read-back: EA pins dry-run ok; `kCloudedMasterPush` settings-on require with regexCases.
+  5. Regex never matching: every new require / forbid has regexCases copied from the code's `DiagLine` text.
+  6. EA already re-pushed (reference changed by a pending rank alarm): `AddPeripheralStereoSpeaker` is idempotent for the list, the
+     effect is recreated with the same key; the check compares states, not counts.
+  7. No stereo with linked speakers on the lot: SS lot 0x5DE50042E9F4D110 has 3 speakers under a StereoCheap (1208l census);
+     a speaker without a live master is skipped and counted (1954), its row keeps master=0 on both sides.
+  8. Household lot picked: household lots are never born or re-clouded; a household scope page-in logs `scope=household ...
+     check=skipped` (forbidden in the queues, so it is seen).
+  9. Rank alarm still pending at the check (master=0 at the page-in): the 1208l defect itself shows the saved reference was equal
+     (otherwise EA's setter would have pushed), so the reference is in the record [I-737-6].
+  10. Save-loaded worlds start with EA's reload loss: the check expects the pushed state with the switch on (`Expect`); with the
+      switch off it compares raw rows (vanilla equal). Steam RV queue is the arm that exercises it.
+  11. Rivervue: hollow if no deferred lot holds a speaker (57 speakers, 11 paging lots across SS + RV in the static coverage): the
+      required check line names it; read a missing `check ... equal` as hollow, not as a fix failure.
+  12. Vanilla arm save name: `save_game` name `MasterPush-SS`, `load_save` waits for `MasterPush-SS.sims3` in live mode (600 s).

@@ -1,4 +1,4 @@
-// Offline self-check of the clouded master re-push (mods/ts3fixes/src/CloudedMasterPush*.cs, docs/370 §162): the core cases,
+// Offline self-check of the clouded master re-push (mods/ts3fixes/src/CloudedMasterPush*.cs, docs/370 §166): the core cases,
 // core mutants that must fail them, and the wiring rules of the game half (plus mutants of the wiring that the rules must catch).
 // Windows (.NET Framework csc).   node tools/selftest/cloudedmasterpush/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
@@ -62,8 +62,8 @@ function rules(s: Src, tuning: string): string[] {
   const mp = fin.indexOf('k.ReplayFail += MrpPageIn(lot, id);'), post = fin.indexOf('CbVenueReplay(lot, id);'), rcp = fin.indexOf('if (RcIsOut(id))'), st = fin.indexOf('CbStateMk(lot, id, null, "pagein")');
   if (!(mp > 0 && post > 0 && post < mp && mp < rcp && mp < st)) e.push("CbFinish: MrpPageIn after EA's post-load step, before the re-cloud check and the born census");
   if (!between(s.fp, 'static void FpMark(Lot lot, ulong id, Dictionary<ulong, bool> spawned)', 'if (!FpOn()) return;').includes('MrpMark(lot, id, false);')) e.push('FpMark: MrpMark before the identity switch (every born mark site)');
-  const ac = s.rc.indexOf('AcCapture(lot, id, vector);'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSlice sl = new RcSlice();');
-  if (!(ac > 0 && mk > ac && mk < drop)) e.push('RcOut: MrpMark once the row is written, before the drop');
+  const det = s.rc.indexOf('try { detached = RcDetach(kept); }'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSlice sl = new RcSlice();');
+  if (!(det > 0 && mk > det && mk < drop)) e.push('RcOut: MrpMark once the row is written (after the detach), before the drop');
   if ((s.rc.match(/MrpWorldReset\(\);/g) ?? []).length < 2) e.push('world load / quit must drop the marks');
   return e;
 }

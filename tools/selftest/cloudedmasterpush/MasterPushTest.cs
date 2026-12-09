@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Ts3Fixes;
 
-// Offline cases of CloudedMasterPushCore (docs/370 §162). A model of EA's wall speaker / stereo push: every (speaker on, broken,
+// Offline cases of CloudedMasterPushCore (docs/370 §166). A model of EA's wall speaker / stereo push: every (speaker on, broken,
 // master on, broken) combination, from a live state (world-file load: the rank pushed) and from a save-loaded state (EA's reload
 // loss: default effect, no broadcaster), goes through mark -> page-in (default effect, broadcaster gone, master reference equal)
 // -> replay -> check. Prints PASS/FAIL lines; exit 1 on any FAIL. run.ts also builds mutants of the core that must fail here.

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    // docs/370 §162: pure rules of the master re-push (no game types; tools/selftest/cloudedmasterpush runs them offline).
+    // docs/370 §166: pure rules of the master re-push (no game types; tools/selftest/cloudedmasterpush runs them offline).
     public static class CloudedMasterPushCore
     {
         public const int kSkipNoMaster = 0, kAdd = 1, kFxOnly = 2, kAddDrop = 3;
@@ -15,7 +15,7 @@ namespace Ts3Fixes
         //     (EA: TurnOff disposes it; the speaker stays on the master's list).
         //   kFxOnly: a broken speaker under a playing master: only the effect half (SetupEffects). The whole call would run StartMusic,
         //     which makes a second repair effect beside the one the speaker has. shortcut: the speaker does not go back onto a kept
-        //     master's list (docs/370 §162.1 R2, disturbance / turn-on loops), upgrade if a run shows a broken speaker on a paged lot.
+        //     master's list (docs/370 §166.1 R2, disturbance / turn-on loops), upgrade if a run shows a broken speaker on a paged lot.
         public static int SpeakerReplay(bool hasMaster, bool masterGone, bool spOn, bool spBroken, bool spHasBc, bool masterOn, bool masterBroken)
         {
             if (!hasMaster || masterGone) return kSkipNoMaster;
@@ -49,7 +49,7 @@ namespace Ts3Fixes
 
         // With the re-push on, a row from the mark / page-out is expected back as EA's push leaves it: the master's effect and the
         // broadcaster rule. A save-loaded game starts with EA's own reload loss (default effect, no broadcaster: the saved master
-        // reference is equal, so its setter never pushes, docs/370 §162.1 R1); the re-push repairs that, which is not a difference.
+        // reference is equal, so its setter never pushes, docs/370 §166.1 R1); the re-push repairs that, which is not a difference.
         public static string Expect(string row)
         {
             string[] f = row.Split(' ');

@@ -1436,7 +1436,7 @@ namespace Ts3Fixes
                       CbVenueReplay(lot, id); }
                 catch (Exception x) { DiagLine("cloudedborn: recompute lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
-            // docs/370 §162: EA's master-change push again for dependents whose master reference came back equal (kCloudedMasterPush),
+            // docs/370 §166: EA's master-change push again for dependents whose master reference came back equal (kCloudedMasterPush),
             // then their state against the mark / page-out; a difference fails this page-in's census (born and re-cloud both read ReplayFail)
             try { k.ReplayFail += MrpPageIn(lot, id); } catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); k.ReplayFail++; }
             long pf1 = CbNowUs();
@@ -1686,7 +1686,7 @@ namespace Ts3Fixes
             int n = CbCount();
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
-            MrpLaterStep();   // docs/370 §162: unknown-scope page-ins re-pushed once there is an active household
+            MrpLaterStep();   // docs/370 §166: unknown-scope page-ins re-pushed once there is an active household
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job
             BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
@@ -1819,7 +1819,7 @@ namespace Ts3Fixes
             if (op == "prosports-join-result") return RhAwayProSportsJoinResult();
             if (op == "rhqstats") return RhqStats();   // docs/370 sec. 69 (CloudedRhQuery.cs)   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             if (op != null && (op.StartsWith("recloud-lottype:") || op.StartsWith("recloud-melt:"))) return SmHarness(op);   // docs/370 sec. 161 (also the vanilla arm, born off)
-            if (op != null && op.StartsWith("masterpush:")) return MrpOp(op);   // docs/370 §162 (CloudedMasterPush.cs; also with born off)
+            if (op != null && op.StartsWith("masterpush:")) return MrpOp(op);   // docs/370 §166 (CloudedMasterPush.cs; also with born off)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             // re-cloud on demand (docs/370 §75, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status

@@ -115,7 +115,7 @@ namespace Ts3Fixes
         // at the mark, after the lot's row is written
         static void FpMark(Lot lot, ulong id, Dictionary<ulong, bool> spawned)
         {
-            MrpMark(lot, id, false);   // docs/370 §162: the dependent rows ride every born mark site (always with cloudedborn, before the identity switch)
+            MrpMark(lot, id, false);   // docs/370 §166: the dependent rows ride every born mark site (always with cloudedborn, before the identity switch)
             if (!FpOn()) return;
             long t0 = CbNowUs();
             List<CloudedCore.FpRec> l = null;

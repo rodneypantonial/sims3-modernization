@@ -261212,9 +261212,9 @@
   },
   {
     "id": "masterpush-vanilla-reload-ss-ea",
-    "bug": "docs/370 §162: after a clouded page-in 3 WallMountedSpeaker music effects on EA Starlight Shores lot 0x5DE50042E9F4D110 came back as the speaker default ep6SpeakerWallMounted_main (2A7BABD3), not the master StereoCheap's stereoCheapContemporaryFx (80475205). INFO ONLY: does vanilla EA lose the effect over a plain save and reload too (static answer: yes, docs/51 §737 V-737-1)?",
+    "bug": "docs/370 §166: after a clouded page-in 3 WallMountedSpeaker music effects on EA Starlight Shores lot 0x5DE50042E9F4D110 came back as the speaker default ep6SpeakerWallMounted_main (2A7BABD3), not the master StereoCheap's stereoCheapContemporaryFx (80475205). INFO ONLY: does vanilla EA lose the effect over a plain save and reload too (static answer: yes, docs/51 §737 V-737-1)?",
     "save": "menu",
-    "note": "vanilla arm (clouded off, kCloudedMasterPush off): new game on Starlight Shores, Play, 60 s at normal speed (the stereo rank alarm), speaker rows of the lot (op masterpush:<lot>, raw keys: fx = speaker music effect, mfx = its master's own speaker effect), save, reload the save in the same session, rows again. Read: fx == mfx before the save; after the reload fx 2A7BABD3 = EA loses it itself (I-737-2 confirmed); fx == mfx = EA keeps it (then §162's Expect rule is wrong for save-loaded games).",
+    "note": "vanilla arm (clouded off, kCloudedMasterPush off): new game on Starlight Shores, Play, 60 s at normal speed (the stereo rank alarm), speaker rows of the lot (op masterpush:<lot>, raw keys: fx = speaker music effect, mfx = its master's own speaker effect), save, reload the save in the same session, rows again. Read: fx == mfx before the save; after the reload fx 2A7BABD3 = EA loses it itself (I-737-2 confirmed); fx == mfx = EA keeps it (then §166's Expect rule is wrong for save-loaded games).",
     "expect": "both rows lines present; compare fx / mfx / bc by hand (info only, no pass rule on the values)",
     "steps": [
       {

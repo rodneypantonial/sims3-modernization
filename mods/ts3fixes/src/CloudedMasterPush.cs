@@ -12,12 +12,12 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 §162: master re-push after a page-in. A wall speaker (IPeripheralStereoSpeaker) sets its own default effect in
+    // docs/370 §166: master re-push after a page-in. A wall speaker (IPeripheralStereoSpeaker) sets its own default effect in
     // OnStartup and takes the lot stereo's effect only through Stereo.AddPeripheralStereoSpeaker, which its StereoMaster setter
     // calls only when the master reference changes [verified, decompiled WallMountedSpeaker.StereoMaster / OnStartup /
     // InternalOnSetLotCurrent, Stereo.RankStereosInLot]. A page-in that leaves the reference equal never pushes: EA Starlight Shores
     // lot 0x5DE50042E9F4D110 came back with 3 speakers on ep6SpeakerWallMounted_main (2A7BABD3) instead of the stereo's
-    // stereoCheapContemporaryFx (80475205). The other master / dependent relations: docs/370 §162.1 (none else affected).
+    // stereoCheapContemporaryFx (80475205). The other master / dependent relations: docs/370 §166.1 (none else affected).
     //   Fix (kCloudedMasterPush, default off, needs cloudedborn): CbFinish, after EA's post-load step and before the census, replays
     //   EA's own push per dependent (CloudedMasterPushCore.SpeakerReplay picks the whole call or its effect half).
     //   Check (always with cloudedborn, switch or not): the dependent rows (master's effect or not, on, broken, broadcaster, master
@@ -73,7 +73,7 @@ namespace Ts3Fixes
         static List<string> MrpRows(Lot lot)
         {
             List<string> r = new List<string>();
-            foreach (GameObject g in lot.GetObjects<WallMountedSpeaker>())   // the only IPeripheralStereoSpeaker (§162.1); a typed query, no lot walk
+            foreach (GameObject g in lot.GetObjects<WallMountedSpeaker>())   // the only IPeripheralStereoSpeaker (§166.1); a typed query, no lot walk
             {
                 IPeripheralStereoSpeaker sp = g as IPeripheralStereoSpeaker;
                 if (sp == null || g.HasBeenDestroyed) continue;
@@ -154,7 +154,7 @@ namespace Ts3Fixes
                     DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " deferred scope=unknown (no active household yet)");
                     return 0;
                 }
-                foreach (GameObject g in lot.GetObjects<WallMountedSpeaker>())   // the only IPeripheralStereoSpeaker (§162.1); a typed query, no lot walk
+                foreach (GameObject g in lot.GetObjects<WallMountedSpeaker>())   // the only IPeripheralStereoSpeaker (§166.1); a typed query, no lot walk
                 {
                     IPeripheralStereoSpeaker sp = g as IPeripheralStereoSpeaker;
                     if (sp == null || g.HasBeenDestroyed) continue;
