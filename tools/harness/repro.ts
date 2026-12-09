@@ -237,17 +237,17 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c, get(res.result, c.path)));
     let last: any = null, met = true;
     const seenModal: { title?: string; since?: number } = {};
-    const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     let unknownLogged = false;
+    const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
+      const why = await guard();
+      if (why) await fail(`${stamp()} FAIL: ${why}`);
       // refusal classes (repro-loop.ts REFUSALS): permanent fails at once with the reason, unknown is logged once and polled on
       if (last && last.ok === false && last.error) {
         const rc = classifyRefusal(String(last.error));
         if (rc.cls === 'permanent' && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until refused (${rc.why}): ${String(last.error).slice(0, 300)}`)) { met = false; break; }
         if (rc.cls === 'unknown' && !unknownLogged) { unknownLogged = true; console.log(`${stamp()}   until refused-unknown: ${String(last.error).slice(0, 300)}`); }
       }
-      const why = await guard();
-      if (why) await fail(`${stamp()} FAIL: ${why}`);
       // a dialog that stays up fails the wait in ~60 s with its title, not after maxS (c13 sv-smoke: World.OnWorldLoadFailed, 900 s)
       const stuck = s.cmd === 'load_world' || u.modalMaxS ? modalStuck(seenModal, last?.result, Date.now(), u.modalMaxS ?? MODAL_MAX_S) : '';
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }

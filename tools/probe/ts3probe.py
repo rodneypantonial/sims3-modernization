@@ -784,7 +784,10 @@ def save_options_orig(path, text, state=OPTIONS_STATE):
         print(f'[ts3probe] Options.ini originals already recorded in {state.name} (an earlier run did not restore): kept', flush=True)
         return
     state.parent.mkdir(parents=True, exist_ok=True)
-    state.write_text(json.dumps({'path': str(path), 'orig': ini_values(text, list(UNATTENDED_OPTS))}), encoding='utf-8')
+    orig = ini_values(text, list(UNATTENDED_OPTS))
+    if orig == UNATTENDED_OPTS:  # a past run without a record left our values: the true player values are unknowable, restore is a no-op
+        print('[ts3probe] WARN options-orig: originals equal forced values (a past run did not restore); the player values are unknown, check Options.ini by hand', flush=True)
+    state.write_text(json.dumps({'path': str(path), 'orig': orig}), encoding='utf-8')
 
 
 def restore_options(path=None, state=OPTIONS_STATE):
@@ -986,6 +989,16 @@ def main():
             assert json.loads(st.read_text())['orig']['musicmute'] == '0'
             assert restore_options(ini, st) and ini.read_bytes().decode() == orig
             assert not restore_options(ini, st)  # nothing recorded: no-op
+            # crash survival: a record from a crashed run exists while the file holds our values; the next run keeps it and restores the player's values
+            ini.write_bytes(orig.encode()); unattended()  # crashed run: forced values in the file, record kept
+            kept = st.read_text(); unattended()  # next run: record must be byte-identical, not overwritten with the forced values
+            assert st.read_text() == kept and ini_values(ini.read_bytes().decode(), ['musicmute']) == {'musicmute': '1'}
+            assert restore_options(ini, st) and ini.read_bytes().decode() == orig
+            # originals equal the forced values (past run without a record): recorded as is, restore changes nothing
+            ini.write_bytes(set_ini_keys(orig, UNATTENDED_OPTS).encode()); forced = ini.read_bytes()
+            save_options_orig(ini, forced.decode('latin-1'), st)
+            assert json.loads(st.read_text())['orig'] == UNATTENDED_OPTS
+            assert restore_options(ini, st) and ini.read_bytes() == forced
         print('self-check ok')
         return
     if args.cmd == 'restore-options':
