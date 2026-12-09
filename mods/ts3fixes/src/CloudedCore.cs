@@ -394,6 +394,12 @@ namespace Ts3Fixes
             return unchanged ? kCloudable : kChangedSinceMark;
         }
 
+        // §171 persistence: a row in the native mark list is born at the next load of the world file, and that load (new game,
+        // first travel visit) runs with the household unknown. Pass-1 rows passed §167 with it unknown; a pass-2 row was cleared
+        // only with the household known, so it may be honoured only where the household is known at load: never at a world-file
+        // load. The pass therefore writes no row (CbSecondMark asks with false); unknown counts as household.
+        public static bool RowHonouredAtLoad(int rowPass, bool householdKnownAtLoad) { return rowPass == 1 || householdKnownAtLoad; }
+
         public static bool SameRead(uint count1, uint census1, uint worth1, uint count2, uint census2, uint worth2) { return count1 == count2 && census1 == census2 && worth1 == worth2; }
 
         // §171 when the pass runs: switch on, a first mark of this world epoch left deferred lots, household known and at home

@@ -124,30 +124,18 @@ namespace Ts3Fixes
                     bool loaded = CloudedIc.PagedState(Lo(lot.LotId), Hi(lot.LotId)) == -1;   // no born / re-cloud row in this load
                     CbLotState now = CbStateMk(lot, lot.LotId, markSp, "second-base");   // compared as pass 1 read it (before the spawn gate)
                     bool same = CloudedCore.SameRead(d.Value[0], d.Value[1], d.Value[2], (uint)now.Count, now.Census, now.Worth);
-                    SgClear(lot, markSp, "born");   // docs/370 §106, as pass 1
-                    CbLotState st = CbStateMk(lot, lot.LotId, markSp, "second");   // the row: this lot read in this pass
-                    uint[] row = Cb2Read(st, pass);
+                    uint[] row = Cb2Read(now, pass);
                     int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);
                     if (g == CloudedCore.kChangedSinceMark) { skChanged++; CbDiag("cloudedborn: born-second-pass changed lot=0x" + lot.LotId.ToString("X16") + " mark " + d.Value[0] + "/" + d.Value[1].ToString("X8") + "/" + d.Value[2] + " now " + now.Count + "/" + now.Census.ToString("X8") + "/" + now.Worth); continue; }
                     if (g != CloudedCore.kCloudable) { skOther++; continue; }
-                    uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift);
-                    uint rowExt = CwtRow(false, lot.LotId) | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);
-                    if (!CbShellExt(lot, ref rowExt)) { skOther++; continue; }
-                    if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), row[0], row[1], row[2], rowFlags) <= 0) { skOther++; continue; }
-                    if (rowExt != 0) CloudedIc.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
-                    CbSpecialMarkKeys(lot.LotId);
-                    CbSpecialState(lot, "mark");
+                    // §171: no pass-2 row reaches the native list; the next world-file load (household unknown) would born it (§167)
+                    if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }
                     n++;
-                    if (vacant && f.Occupied == CloudedCore.kYes) sCbSumNpcHomes++;
-                    sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; CiMark(lot.LotId, st.Ids);
-                    FpMark(lot, lot.LotId, markSp);
-                    CbDiag("cloudedborn: born-second-pass marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " vacant=" + vacant + " classes " + CloudedCore.ClassList(st.Classes));
+                    CbDiag("cloudedborn: born-second-pass candidate lot=0x" + lot.LotId.ToString("X16") + " objects=" + now.Count + " vacant=" + vacant + " (not written)");
                 }
                 catch (Exception x) { skOther++; ShortcutLog("cloudedborn: second mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
-            int w = n > 0 ? CloudedIc.Mark(2, 0, 0, 0, 0, 0, 0) : 0;   // the whole list again: pass 1 rows + these
-            if (n > 0 && w >= 0) PatchCounters()[6003]++;
-            CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " write=" + w);
+            CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " written=0");
         }
 
         // §171 home gate shell: the facts of CbHomeGate, read with the household known now; unknown on error (stays loaded)

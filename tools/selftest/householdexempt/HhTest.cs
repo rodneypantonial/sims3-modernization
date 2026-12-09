@@ -138,6 +138,9 @@ static class HhTest
         Eq(CloudedCore.kUnknownFact, CloudedCore.SecondRowGate(1, 2, true, true), "second row: a read of the first mark: refused");
         Eq(CloudedCore.kUnknownFact, CloudedCore.SecondRowGate(2, 2, false, true), "second row: lot born / re-clouded now: refused");
         Eq(CloudedCore.kChangedSinceMark, CloudedCore.SecondRowGate(2, 2, true, false), "second row: lot changed since the first mark: refused");
+        Eq(false, CloudedCore.RowHonouredAtLoad(2, false), "second persist: pass-2 row at a load with the household unknown: not honoured");
+        Eq(true, CloudedCore.RowHonouredAtLoad(1, false), "second persist: pass-1 row (cleared with the household unknown): honoured");
+        Eq(true, CloudedCore.RowHonouredAtLoad(2, true), "second persist: pass-2 row only with the household known at load");
         Eq(true, CloudedCore.SameRead(5, 7, 9, 5, 7, 9), "second read: equal");
         Eq(false, CloudedCore.SameRead(5, 7, 9, 6, 7, 9), "second read: count differs");
         Eq(false, CloudedCore.SameRead(5, 7, 9, 5, 8, 9), "second read: census differs");

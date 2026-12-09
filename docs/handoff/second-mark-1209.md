@@ -10,6 +10,17 @@ game-copy junction inside: unlink it before any removal). Target fold: 1208q. No
 - householdexempt: 23 cases, 60/60 mutants (9 new), 35 shapes, 3 new sites. `build-fixes.ts` compiles (Steam refs).
 - docs/370 §171, docs/51 §741 (reserved via registry), PLAN entry.
 
+## WIP 2026-12-09 (usage cut): pass-2-row risk closed in code, NOT yet selftested
+- Decision: pass-2 rows are never persisted (no `CloudedIc.Mark` from the second pass). Why: every world-file load runs with the
+  household unknown, so a stamped pass-2 row could never be honoured at load; honouring it later in the load needs an in-load
+  page-out (§75 re-cloud or a new "re-born from the world file" path), which is Rodney's call. The pass is now a census:
+  `born-second-pass candidate lot=... (not written)` and `born-second-pass world ... n=<candidates> ... written=0`.
+- Core `CloudedCore.RowHonouredAtLoad(rowPass, householdKnownAtLoad)`, 3 HhTest cases, mutant "pass-2 row honoured before the
+  household is known" (`return true;`), shape pin replaces the old `Mark(1)` shape. Counter 6003 no longer bumped by pass 2.
+- Not done: householdexempt / selftest-all run, managed compile, docs/370 §171 text (still says rows are written: rewrite Design,
+  Races 1/3, pre-mortem line "(9) pass-2 row born at a later new game: never written, RowHonouredAtLoad + mutant"), docs/51 §741,
+  PLAN, then the list below (queue regexes: `written=0`, n = candidates; forbid `born-second-pass marked`).
+
 ## Left (in order)
 1. Steam build: `node tools/setup/build-fixes.ts --tag clouded-second-mark-1209 --on <the 52 non-default keys of
    ts3fixes.package.clouded-travel-home-1209 (builds.json "tuning")>,kCloudedSecondMark`; register

@@ -98,9 +98,9 @@ const SHAPES: [string, string][] = [
   ['CloudedSecondMark.cs', 'r = Cb2HomeGate(lot, r, hh);'],
   ['CloudedSecondMark.cs', 'return CloudedCore.SecondHomeGate(r, true, CbTravelHome(lot), hhLot, CldHeld(lot, hh));'],
   ['CloudedSecondMark.cs', 'bool hhLot = lot.Household == hh || hh.LotHome == lot;'],
-  ['CloudedSecondMark.cs', 'uint[] row = Cb2Read(st, pass);'],
+  ['CloudedSecondMark.cs', 'uint[] row = Cb2Read(now, pass);'],
   ['CloudedSecondMark.cs', 'int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);'],
-  ['CloudedSecondMark.cs', 'if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), row[0], row[1], row[2], rowFlags) <= 0) { skOther++; continue; }'],
+  ['CloudedSecondMark.cs', 'if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }'],
   ['CloudedSecondMark.cs', 'if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }'],
 ];
 const srcN: Record<string, string> = {};
@@ -167,6 +167,7 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'second: unknown household lets through', 'if (!householdKnown || travelHome) return kHomeUnknownHh;', 'if (travelHome) return kHomeUnknownHh;'],
   ['CloudedCore.cs', 'second: travel home marked', 'if (!householdKnown || travelHome) return kHomeUnknownHh;', 'if (!householdKnown) return kHomeUnknownHh;'],
   ['CloudedCore.cs', 'second: row snapshot taken at the first mark', 'if (rowPass != pass || !loaded) return kUnknownFact;', 'if (!loaded) return kUnknownFact;'],
+  ['CloudedCore.cs', 'second: pass-2 row honoured before the household is known', 'return rowPass == 1 || householdKnownAtLoad;', 'return true;'],
   ['CloudedCore.cs', 'second: changed lot marked', 'return unchanged ? kCloudable : kChangedSinceMark;', 'return kCloudable;'],
   ['CloudedCore.cs', 'second: due with household unknown', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && sameEpoch && homeSet && live && !saving;'],
   ['CloudedCore.cs', 'second: due on another world epoch', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && householdKnown && homeSet && live && !saving;'],
