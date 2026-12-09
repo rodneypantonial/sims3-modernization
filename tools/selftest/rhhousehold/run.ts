@@ -26,8 +26,8 @@ const proxy = readFileSync(join(SRC, 'CloudedProxy.cs'), 'utf8');
 const fixes = readFileSync(join(SRC, 'Fixes.cs'), 'latin1');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
-must(/kCloudedRabbitHoleHousehold = false;/.test(inst), 'switch defaults off');
-must(/<kCloudedRabbitHoleHousehold value="False" \/>/.test(bf), 'tuning xml lists the switch off');
+must(/kCloudedRabbitHoleHousehold = true;/.test(inst), 'switch defaults ON (1208r all-on set)');
+must(/<kCloudedRabbitHoleHousehold value="True" \/>/.test(bf), 'tuning xml lists the switch on');
 must(/static bool RhHhOn\(\) \{ return RhLiveOn\(\) && Instantiator\.kCloudedRabbitHoleHousehold; \}/.test(hh), 'needs rh-live');
 must(/ApplyCloudedRabbitHoleHousehold\(\);/.test(fixes), 'ApplyCloudedRabbitHoleHousehold called');
 // scope: only household / selected / unknown-scope occupations park; NPCs keep the rh-live rule
@@ -46,7 +46,7 @@ must(/sRhHhMasking\[c\] = g;/.test(hh) && /sRhOwner\.SetValue\(m\.C, m\.G\); sRh
 must(/if \(RhHhParkedOcc\(c\) \|\| sRhHhMasking\.ContainsKey\(c\)\)[^\n]*\n\s*\{\s*ulong id = RhHhLotOf\(c\);/.test(hh), 'carpool end lot comes from the row for a masked career (no NRE in the load fixup)');
 must(/static void RhHhReset\(\) \{ sRhHhMasking\.Clear\(\);/.test(hh), 'mask set cleared on reset');
 must(/c is ProSports && c\.OwnerDescription != null \? c\.OwnerDescription\.CreatedSim : null;\s*return s != null && s\.IsSelectable;/.test(hh), 'selectable ProSports is not masked (game-day carpool reads CareerLoc.Owner directly)');
-must(/static bool RhHhPsOn\(\) \{ return RhHhOn\(\) && Instantiator\.kCloudedRhHhProSports; \}/.test(hh) && /kCloudedRhHhProSports = false;/.test(inst) && /<kCloudedRhHhProSports value="False" \/>/.test(bf), 'ProSports switch defaults off, needs the household switch');
+must(/static bool RhHhPsOn\(\) \{ return RhHhOn\(\) && Instantiator\.kCloudedRhHhProSports; \}/.test(hh) && /kCloudedRhHhProSports = true;/.test(inst) && /<kCloudedRhHhProSports value="True" \/>/.test(bf), 'ProSports switch defaults ON, needs the household switch');
 must(/if \(c is ProSports && RhHhPsWindow\(\)\) f\.InWindow\+\+;/.test(hh), 'ProSports game-day window keeps the stadium in');
 must(/RhHhPsOn\(\) && RhHhParkedOcc\(c\) \? RhHhPsLend\(c, "game-day carpool"\)/.test(hh) && /RhHhPsLend\(c, "game end"\)/.test(hh) && /RhHhPsLend\(c, "start game"\)/.test(hh), 'ProSports readers lent only when parked');
 must(/try \{ EndOrig\(\); \} finally \{ RhHhUnlend\(l\); \}/.test(hh), 'ProSports lend always undone');
