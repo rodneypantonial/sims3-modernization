@@ -234,6 +234,15 @@ namespace Ts3Fixes
             return left > 0 ? left : 0;
         }
 
+        // harness deadrel census: ghost alarms that went missing against the reference. A held urn (paged out, born-parked or
+        // born-script held) keeps its alarm as HadAlarm and gets it back at page-in (UrnAlarmAtIn), so it counts as present
+        // (1209: SV/BP cemetery re-cloud read "ghost-lost 1" for the urn it had just held). reference < 0 (none yet) gives 0.
+        public static int GhostLost(int reference, int liveAlarms, int heldAlarms)
+        {
+            int lost = reference - liveAlarms - heldAlarms;
+            return lost > 0 ? lost : 0;
+        }
+
         // A dead description in an urn is of known, non-player scope only when it has no household and no live Sim; any other
         // shape falls back to the player check (unknown = household).
         public static bool DeadDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)

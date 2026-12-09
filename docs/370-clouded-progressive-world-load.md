@@ -2956,7 +2956,10 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   full native selftest ok), managed rebuilt with the ops below (sha256 5c93b62c77de), both at ec9c3e117. Queue dry-run clean.
 - Harness ops: `deadrel[:<hex desc id>]` (read-only): each dead Sim in a lot urn or held by §65.9, relationships (other id + LTR) and
   family tree (spouse / parent / child / sibling ids) hashed order-free (`CloudedIdentityCore.RelHash`); first answer per id = the
-  reference, later answers `equal / differs / disposed (IsValidDescription false) / lost`, ghost alarms on live urns (`ghost-lost`).
+  reference, later answers `equal / differs / disposed (IsValidDescription false) / lost`, ghost alarms on live urns plus held urns (`ghost-lost`;
+  1209 fix: an urn held by a re-cloud page-out, a born park or a born-script hold keeps its alarm as `HadAlarm` and gets it back at
+  page-in, so `urns` / `ghost` count it, `CiHeldUrnAlarms`, `CloudedIdentityCore.GhostLost`; before, every cemetery re-cloud read
+  `ghost-lost 1` per held urn with an alarm). The born `urns` op counts the same held alarms.
   `recloud-kind:<rabbithole|npccar|venue|cemetery>`: a loaded non-born non-household lot of that kind that the re-cloud checks accept,
   else the first of the kind (the answer names the refusal). Rabbit-hole lots stay pinned in re-cloud (`pinned: rabbit hole`):
   their ids are checked through the born page-in and the reload only. Selftest `cloudedidentity`: 4 new checks, 2 new mutations (18/18).

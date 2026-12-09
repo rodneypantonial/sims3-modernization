@@ -93,7 +93,12 @@ let bad = 0;
 need.push([src('CloudedIdentityUrn.cs'), 'UdOn(), CiRelPlayer(d));', '§135 re-cloud urn passes the player relation'],
   [bu, 'UdOn(), CiRelPlayer(d));', '§135 born urn passes the player relation'],
   [src('CloudedIdentityUrn.cs'), '"DoesUrnstoneExistForSimDescriptionId", new Type[] { typeof(ulong) }, typeof(CiFindHook), "UrnExistsHook", "UrnExistsOrig"', '§135 urn-exists served from the held set'],
-  [src('CloudedIdentityUrn.cs'), 'if (active ? CiPlayer(o) : o.Household != null || o.CreatedSim != null) return true;', '§135 unknown active household counts any housed Sim']);
+  [src('CloudedIdentityUrn.cs'), 'if (active ? CiPlayer(o) : o.Household != null || o.CreatedSim != null) return true;', '§135 unknown active household counts any housed Sim'],
+  [src('CloudedIdentityUrn.cs'), 'int heldUrns, heldAlarms = CiHeldUrnAlarms(out heldUrns);', 'deadrel counts held urns + their ghost alarms (1209 ghost-lost)'],
+  [src('CloudedIdentityUrn.cs'), 'CloudedIdentityCore.GhostLost(sCiGhostRef, ghosts - heldAlarms, heldAlarms)', 'deadrel ghost-lost through the tested core'],
+  [src('CloudedIdentityUrn.cs'), 'foreach (List<CiUrn> l in sCiUrns.Values) foreach (CiUrn e in l) { urns++; if (e.HadAlarm) alarms++; }', 're-cloud-held urn alarms counted'],
+  [src('CloudedIdentityUrn.cs'), 'return alarms + BsHeldUrnAlarms();', 'born-script held urn alarms counted'],
+  [bu, 'alarms += CiHeldUrnAlarms(out heldUrns);', 'born urns op counts the same held alarms']);
 // docs/389 S3 (r1f): per-type caches and sets, same answers
 const cen = src('CloudedCensus.cs');
 need.push(
@@ -181,6 +186,8 @@ const mutants: [string, string, string][] = [
   ['AllGone kept id ignored', 'foreach (ulong v in want) if (s.ContainsKey(v)) return false;', ''],
   ['AllGone empty want exempt', 'if (want == null || want.Count == 0) return false;', 'if (want == null) return false;'],
   ['S3 delegate fields walked', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return false &&'],
+  ['deadrel held alarms ignored', 'int lost = reference - liveAlarms - heldAlarms;', 'int lost = reference - liveAlarms;'],
+  ['deadrel lost goes negative', 'return lost > 0 ? lost : 0;', 'return lost;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
