@@ -1080,6 +1080,21 @@ namespace Ts3Fixes
             List<string> pose = RcPose(id);
             Dictionary<string, string> fieldRefs = RcRefs(vector);
             if (stepped) { FpoGlobalHold(vector); yield return true; }   // F step 3: the census is known, the Global timers of its objects are held
+            if (stepped)
+            {
+                // F step 6 (docs/399 S3, between the census and the facts): transient objects are reset (users cancelled first, one yield per object)
+                string[] rw = new string[1]; int[] rn = new int[1];
+                IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);
+                while (rs.MoveNext()) yield return true;
+                if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held
+                if (rw[0] != null)
+                {
+                    c[kRcRefused]++;
+                    string rl0 = "recloud refused lot=0x" + id.ToString("X16") + ": " + rw[0];
+                    DiagLine(rl0);
+                    ans[0] = "recloud: " + rl0; yield break;
+                }
+            }
             string why = null;
             RcStage("facts objects=" + vector.Count);
             try
@@ -1189,6 +1204,7 @@ namespace Ts3Fixes
                 { ans[0] = "recloud: FAIL detach"; yield break; }
             }
             AcCapture(lot, id, vector);   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
+            if (stepped) FpoGlobalRehold(id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
             MrpMark(lot, id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
             FlCapture(lot, id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
             RcSlice sl = new RcSlice();

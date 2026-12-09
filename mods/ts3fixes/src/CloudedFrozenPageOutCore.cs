@@ -129,6 +129,43 @@ namespace Ts3Fixes
         // readers keep HpClouded (the native row only), a lot in F is not clouded for them (docs/399 sec. 6.4)
         public static bool NpcClouded(bool clouded, bool frozen) { return clouded || frozen; }
 
+
+        // ---- S3: the reset step (docs/399 sec. 3, 13) ----
+        // what the reset step does with one user Sim of a lot object (docs/399 sec. 3.2): household / selected / unknown scope refuses the
+        // whole pass (never reset, never cancelled); an NPC gets EA's cancel first, then waits (unseen kUnseenWaitUs, seen up to the 2 s
+        // ceiling kSeenCeilingUs, then EA's fade); only an unseen NPC still using the object after its wait is reset with the object
+        public const int kUsRefuse = 0, kUsCancel = 1, kUsWait = 2, kUsFade = 3, kUsReset = 4;
+        public const long kUnseenWaitUs = 1000000L, kSeenCeilingUs = 2000000L;
+        public static int UserStep(bool playerScope, bool seen, bool cancelled, long sinceCancelUs)
+        {
+            if (playerScope) return kUsRefuse;
+            if (!cancelled) return kUsCancel;
+            if (seen) return sinceCancelUs >= kSeenCeilingUs ? kUsFade : kUsWait;
+            return sinceCancelUs >= kUnseenWaitUs ? kUsReset : kUsWait;
+        }
+
+        // transient = in use, a user / reference / routing-reference Sim, a held slot (docs/399 sec. 3.3); only these are reset
+        public static bool Transient(bool inUse, int users, int refs, int routing) { return inUse || users > 0 || refs > 0 || routing > 0; }
+
+        // classes whose reset writes saved fields or re-arms alarms (CowPlant re-arms hunger alarms and revives a dead plant): never reset, an
+        // excluded transient object refuses the pass. Matched against the class and every base class name.
+        public static readonly string[] kResetNever = { "CowPlant", "BabyDragon", "MarineLifeBase", "MinorPet" };
+        public static bool ResetExcluded(IEnumerable<string> typeAndBaseNames)
+        {
+            foreach (string n in typeAndBaseNames) if (Array.IndexOf(kResetNever, n) >= 0) return true;
+            return false;
+        }
+
+        // after the reset the lot may hold no more objects than before (a reset never creates, a destroying one lowers the count)
+        public static bool PostCount(int before, int after) { return after <= before; }
+
+        // the reset step's refusal lines: "frozen: <what>" ends in " in flight (retry)" when a wait is open (the job reruns), else a refusal
+        public static string UsersWait(int n) { return "frozen: " + n + " user Sims in flight (retry)"; }
+        public static string HouseholdUser(string cls) { return "frozen: household user on " + cls; }
+        public static string ExcludedObj(string cls) { return "frozen: reset excluded " + cls + " (in use)"; }
+        public static string StillBusy(string cls) { return "frozen: reset left " + cls + " in use"; }
+        public static string Grew(int before, int after) { return "frozen: reset grew the lot " + before + " -> " + after; }
+
         public static string PathLine(ulong lot) { return "recloud: frozen path=dirty lot=0x" + lot.ToString("X16"); }   // S1: every lot takes the exact path (clean path = S5)
     }
 }

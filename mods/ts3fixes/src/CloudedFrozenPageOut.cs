@@ -247,29 +247,31 @@ namespace Ts3Fixes
         // AlarmManager.UpdateAlarmTime) so none fires while the lot waits; owner-less timers and Sims' stay
         static void FpoGlobalHold(List<ulong> vector)
         {
-            if (!FpoFrozen(sFpoItId) || sFpoHeldState != 0 || AlarmManager.Global == null || !AcReflect()) return;
+            if (!FpoFrozen(sFpoItId) || sFpoHeldState == 2 || AlarmManager.Global == null || !AcReflect()) return;
             try
             {
                 Dictionary<ulong, bool> set = new Dictionary<ulong, bool>();
                 foreach (ulong o in vector) set[o] = true;
                 IDictionary timers = sCxTimers.GetValue(AlarmManager.Global) as IDictionary;
                 if (timers == null) return;
+                List<object> add = new List<object>();   // S3: called again after the reset step; a handle already held is not pushed twice
                 foreach (DictionaryEntry e in timers)
                 {
                     IList ts = e.Value as IList;
-                    if (ts == null) continue;
+                    if (ts == null || sFpoHeld.Contains(e.Key)) continue;
                     foreach (object t in ts)
                     {
                         GameObject owner = sCxOwner.GetValue(t) as GameObject;
                         if (owner == null || owner is Sim || ((byte)sCxData.GetValue(t) & 0x20) != 0 || !set.ContainsKey(owner.ObjectId.Value)) continue;
-                        sFpoHeld.Add(e.Key); break;
+                        add.Add(e.Key); break;
                     }
                 }
-                if (sFpoHeld.Count == 0) return;
+                if (add.Count == 0) return;
                 float minutes = SimClock.ConvertFromTicks(FrozenPageOutCore.kGlobalHoldTicks, TimeUnit.Minutes);
-                foreach (object h in sFpoHeld) AlarmManager.Global.UpdateAlarmTime((AlarmHandle)h, minutes, TimeUnit.Minutes);
+                foreach (object h in add) AlarmManager.Global.UpdateAlarmTime((AlarmHandle)h, minutes, TimeUnit.Minutes);
+                sFpoHeld.AddRange(add);
                 sFpoHeldState = 1;
-                PatchCounters()[kFpo + 15] += sFpoHeld.Count;
+                PatchCounters()[kFpo + 15] += add.Count;
             }
             catch (Exception x) { DiagLine("recloud: frozen lot=0x" + sFpoItId.ToString("X16") + " global hold threw " + x.GetType().Name); }
         }
@@ -289,17 +291,137 @@ namespace Ts3Fixes
             catch (Exception x) { DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " global release threw " + x.GetType().Name); sFpoHeldState = 2; }
         }
 
+        // S3: after AcCapture the hold goes on to the end of the drop (the drop destroys the objects with their timers; a kept object resumes at FpoGlobalEnd)
+        static void FpoGlobalRehold(ulong id)
+        {
+            if (sFpoHeldState != 2 || !FpoFrozen(id)) return;
+            try { FpoGlobalShift(FrozenPageOutCore.kGlobalHoldTicks); sFpoHeldState = 1; PatchCounters()[kFpo + 24] += sFpoHeld.Count; }
+            catch (Exception x) { DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " global rehold threw " + x.GetType().Name); }
+        }
+
         // FpoRelease: a cancel gives the Global timers hold-plus-frozen-time back (state 1) or the frozen time (state 2); the end of the drop only forgets them
         static void FpoGlobalEnd(long dt, bool dropped)
         {
             try
             {
                 if (sFpoHeldState == 1 && !dropped) { FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false)); PatchCounters()[kFpo + 16] += sFpoHeld.Count; }
-                else if (sFpoHeldState == 1) FpoGlobalShift(-FrozenPageOutCore.kGlobalHoldTicks);   // a drop that ended with the hold still on: never leave a timer pushed out
+                else if (sFpoHeldState == 1) FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false));   // S3: the hold ran to the drop end: a survivor resumes with the time left it had at the freeze
                 else if (sFpoHeldState == 2 && !dropped) FpoGlobalShift(dt);
             }
             catch (Exception x) { DiagLine("recloud: frozen global end threw " + x.GetType().Name); }
             sFpoHeld.Clear(); sFpoHeldState = 0;
+        }
+
+        // ---- S3: the reset step (docs/399 sec. 3 and 13) ----
+
+        static bool FpoInF(ulong id) { return sFpoIt != null && sFpoItId == id; }
+
+        static List<string> FpoTypeNames(object o)
+        {
+            List<string> n = new List<string>();
+            for (Type t = o.GetType(); t != null; t = t.BaseType) n.Add(t.Name);
+            return n;
+        }
+
+        // the Sims a lot object lists: using it, referencing it, routing to it (a null or destroyed entry is no user)
+        static List<Sim> FpoUsers(GameObject g)
+        {
+            List<Sim> u = new List<Sim>();
+            foreach (Sim s in g.ActorsUsingMe) if (s != null && !s.HasBeenDestroyed && !u.Contains(s)) u.Add(s);
+            foreach (Sim s in g.ReferenceList) if (s != null && !s.HasBeenDestroyed && !u.Contains(s)) u.Add(s);
+            if (g.RoutingReferenceList != null) foreach (Sim s in g.RoutingReferenceList) if (s != null && !s.HasBeenDestroyed && !u.Contains(s)) u.Add(s);
+            return u;
+        }
+
+        static bool FpoBusy(GameObject g)
+        {
+            return FrozenPageOutCore.Transient(g.InUse, g.ActorsUsingMe.Count, g.ReferenceList.Count, g.RoutingReferenceList == null ? 0 : g.RoutingReferenceList.Count);
+        }
+
+        // one scan of the census: null = the objects to reset are in todo; else the refusal. Household, selected and unknown-scope users refuse
+        // the whole pass before anything is cancelled; NPC users are cancelled, waited for, faded (seen) or kicked by the reset (unseen)
+        static string FpoResetScan(Lot lot, List<ulong> vector, List<GameObject> todo)
+        {
+            int[] c = PatchCounters();
+            List<GameObject> busy = new List<GameObject>();
+            foreach (ulong id in vector)
+            {
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(id));
+                GameObject g = p == null ? null : p.Target as GameObject;
+                if (g == null || g is Sim || g.HasBeenDestroyed || !FpoBusy(g)) continue;
+                foreach (Sim u in FpoUsers(g)) if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }   // household / selected / unknown scope: no reset, no cancel
+                busy.Add(g);
+            }
+            int wait = 0;
+            List<GameObject> go = new List<GameObject>();
+            foreach (GameObject g in busy)
+            {
+                bool ready = true;
+                foreach (Sim u in FpoUsers(g))
+                {
+                    long t; bool cancelled = sRcRouteCancel.TryGetValue(u, out t);
+                    int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0);
+                    if (st == FrozenPageOutCore.kUsReset) { c[kFpo + 23]++; continue; }
+                    ready = false; wait++;
+                    if (st == FrozenPageOutCore.kUsCancel)
+                    {
+                        bool ok = false;
+                        try { if (u.InteractionQueue != null) { u.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                        sRcRouteCancel[u] = CbNowUs(); c[kFpo + 21]++;
+                        DiagLine("recloud frozen user-cancel lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(u) + " scope=npc cancel=" + (ok ? "ea" : "none"));
+                    }
+                    else if (st == FrozenPageOutCore.kUsFade && !sRcRouteFaded.ContainsKey(u))
+                    {
+                        sRcRouteFaded[u] = true;
+                        DiagLine("recloud frozen user-fade lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(u) + " scope=npc (2 s ceiling)");
+                        UdFade(u);
+                    }
+                }
+                if (ready) go.Add(g);
+            }
+            if (wait > 0) return FrozenPageOutCore.UsersWait(wait);
+            foreach (GameObject g in go)
+            {
+                if (FrozenPageOutCore.ResetExcluded(FpoTypeNames(g))) { c[kFpo + 22]++; return FrozenPageOutCore.ExcludedObj(g.GetType().Name); }
+                todo.Add(g);
+            }
+            return null;
+        }
+
+        // F step 6: one yield after the scan (its own yield point), one per reset object; why[0] = a refusal, nReset[0] = objects reset
+        static IEnumerator<bool> FpoResetIter(Lot lot, List<ulong> vector, string[] why, int[] nReset)
+        {
+            int[] c = PatchCounters();
+            c[kFpo + 27]++;
+            List<GameObject> todo = new List<GameObject>();
+            string refuse;
+            try { refuse = FpoResetScan(lot, vector, todo); }
+            catch (Exception x) { refuse = "frozen: reset scan threw " + x.GetType().Name + " (unknown scope)"; }
+            yield return true;
+            if (refuse != null) { why[0] = refuse; yield break; }
+            ulong id = lot.LotId;
+            int before = CloudedIc.LotCount(Lo(id), Hi(id));
+            foreach (GameObject g in todo)
+            {
+                if (g.HasBeenDestroyed) continue;
+                try { g.SetObjectToReset(); nReset[0]++; c[kFpo + 20]++; }   // synchronous (GameObject.DoRootReset); its Sims reset at their next tick
+                catch (Exception x) { why[0] = "frozen: reset threw " + x.GetType().Name + " on " + g.GetType().Name; yield break; }
+                yield return true;
+            }
+            foreach (GameObject g in todo) if (!g.HasBeenDestroyed && FpoBusy(g)) { why[0] = FrozenPageOutCore.StillBusy(g.GetType().Name); c[kFpo + 22]++; yield break; }
+            int after = CloudedIc.LotCount(Lo(id), Hi(id));
+            if (!FrozenPageOutCore.PostCount(before, after)) { why[0] = FrozenPageOutCore.Grew(before, after); c[kFpo + 22]++; }
+            if (nReset[0] > 0) DiagLine("recloud frozen reset lot=0x" + id.ToString("X16") + " objects=" + nReset[0] + " count " + before + " -> " + after);
+        }
+
+        // CaArrive / TgHold: a household, selected or unknown-scope Sim comes to a lot that is still in F: the freeze ends, the lot stays live
+        // (an NPC is held as for any lot being clouded: Unloading). True = F was cancelled.
+        static bool FpoArriveCancel(Lot lot, Sim sim)
+        {
+            if (lot == null || !FpoInF(lot.LotId) || !IsPlayerSim(sim)) return false;
+            PatchCounters()[kFpo + 26]++;
+            FpoFCancel(lot.LotId, "household");
+            return true;
         }
     }
 }
