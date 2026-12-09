@@ -1,0 +1,366 @@
+# 399. Frozen page-out: freeze a lot from census to last destroy, keep the drop sliced (2026-12-09, design; S1 built 12-09, not run)
+
+Rodney 12-09: before a re-cloud page-out, freeze the lot so nothing on it changes between the census and the last destroy, and
+keep the page-out sliced (docs/370 §114, `RecloudCore.kSliceBudgetUs` = 10 ms) so it causes no hitch. This doc designs that.
+
+Inputs: docs/370 §114 (sliced drop), §54.3 (re-cloud catch-up), §42.3 (D10 de-sim), §107 / §53.1 (save writer and loader);
+docs/384 §2 and §6 (page-in freeze, save / quit / CAS rules); docs/346 §3 (FarHold Hook A); docs/clouded-mutations-objtime.md §4
+(alarm carry). Code read on branch `merge/clouded-cost-1208p` (the live clouded build line; master does not have `RcSlicing` yet).
+Decompiled scripts: Steam 1.67 copies under `game-copy/decompiled` (local only). Tags: [verified] = read in our code, the
+decompiled scripts or the disassembly; [inferred] = not proven. Ledger: docs/51 §753. Nothing is built or run.
+
+## 0. Verdict
+
+- Feasible with almost no new hooks. The freeze reuses FarHold Hook A on `AlarmManager.Simulate` (lot alarms), the existing
+  `Lot.UpdateReactions` hook (broadcasters), `HpClouded` (spawn gate, NPC route-around) and `VnQueue.InsertHook` /
+  `VnInst.RunHook` (no new interactions). It adds one new state, `RcFrozen(id)`.
+- The freeze has a big side gain. Today the steps before the drop (census, facts, pageset, seed, native write) run in one sim step
+  of ~1.1-1.8 s on big lots (§114 point 2, "not sliced yet") [verified, doc + log]. They cannot be sliced today because the lot can
+  change between slices. A frozen lot cannot change, so census, facts, the object reset and the pageset can be sliced at 10 ms.
+  What stays in one step is the native seed + `OutWrite` cycle (~0.9 s). It needs a native write in parts (§6.3).
+- EA's per-object reset is usable, but it is not neutral (§3): it **resets every Sim** that uses or references the object, and
+  for some kinds it changes saved state (CowPlant comes back alive). So reset only objects that hold a transient state, and never
+  one with a household, selected or unknown-scope user.
+- Clean lots skip capture, seed and page: their row points at the world file (§8). A clean base taken from the player's last save
+  is **not** feasible as a lot-alone read: the native lot layer is per lot, but the script state lives in the save-wide script
+  stream (§8.3).
+
+## 1. Today's page-out, and where it is not frozen
+
+`RcOut(id, sliced)` (`CloudedRecloud.cs:1051-1179` on `merge/clouded-cost-1208p`) [verified]:
+
+1. Gates: switch, native live, no save, live mode, not clouded already, not in the preload ring.
+2. `RcCensus` + `RcPose` + `RcRefs`. Then `RcFacts` -> `RecloudDecide` -> `HeldGate(CldHeld)`.
+3. De-sim: `ClearArea(lot, "recloud")` (`UnloadDesim.cs:72`). Then "desim in flight (retry)" while a Sim instance is still on
+   the lot. Then `RcRouteClear` (household routers refuse; NPC routes are cancelled or faded within the 2 s ceiling), then
+   `RcObjectsRefusal` (`:594`): it refuses on `g.InUse`, on an object held by a Sim, or on one in a Sim's inventory.
+4. `SgClear`, and the census again when spawns were cleared. Then `RcPageSet`, `RhRecloudGate`, `CiOutGate`.
+5. Native: `OutBegin` -> `RcSeed` -> `OutWrite`, all in the same call.
+6. `RcDetach`, `AcCapture` (`CloudedAlarmCarry.cs:177`), `MrpMark`, `FlCapture`. Then the drop: in one call, or `sRcSlice` and
+   `RcSliceTick` slices from `RcStep`.
+
+Gaps [verified unless marked]:
+
+- G1. From step 2 to step 5 there are no slices: one long sim step. The lot cannot change, but the step is the hitch.
+- G2. During the sliced drop (step 6) nothing holds the lot.
+  - Its `AlarmManager` keeps running: `Lot.Simulate` (`Lot.cs:8309`) calls `mAlarmManager.Simulate()` on every pass, outside
+    `ShouldSimulate`.
+  - `UpdateReactions` (`Lot.cs:8424`) keeps running its broadcasters.
+  - Threaded objects and object tasks keep ticking.
+  - An NPC interaction on the lot today flushes the drop (`RcSliceFlushLot` in `VnQueue` / `VnInst`). It is not refused.
+  - A game destroy of a lot object between slices is absorbed as "outside dead" (`RcSliceAbsorb`). It is not a FAIL.
+- G3. `RcObjectsRefusal` refuses any in-use object. An off-lot NPC at a lot's fishing spot or telescope keeps the lot loaded
+  until it stops by itself.
+- G4. `AcCapture` runs after `OutWrite`, at the drop's start. The time left of each alarm is read from "now", so a slow pre-write
+  step shifts nothing yet. Once the pre-write steps are sliced, alarms must be held from the census on, or their time left drifts
+  (§4).
+
+## 2. States
+
+`Live -> Freezing(F: steps sliced) -> Writing(W: native cycle, one step) -> Dropping(D: §114 slices) -> Out`.
+Cancel is possible in F (fully reversible, §7) and in W through `OutAbort`. After `OutWrite` (D) the op only ends one way: the
+rest is flushed and the lot pages in again when needed (today's §114 rule).
+
+One lot at a time, as today: `sRcSlice` / `sRcJob` are single.
+
+### 2.1 What freezes (F and W and D)
+
+| Tick source | Freeze | Reuse |
+|---|---|---|
+| Lot alarms (`Lot.Simulate` -> `AlarmManager.Simulate`, `AlarmManager.cs:543`) | Hook A skips the frozen lot's manager | `FhAlarmHook.SimHook` (`FarHold.cs:55-65`, patch at `:41`) [verified]. New owner tag `OwnerRC = 4` in `FarHoldCore`; `RcFrozen(id)` is read before the farhold switch gate, so it works with `farhold` off |
+| Lot broadcasters (`Lot.UpdateReactions`) | skip for the frozen lot | the existing patch `FoLotHook.ReactHook` (`FarObj.cs:108`) or `WpLotHook` (`WakePark.cs:79`) [verified]: add `RcFrozen` to the one that wins the patch, never a third patch on the same method (open check O6) |
+| Global alarms anchored on lot objects | removed with time left, restored on cancel | `AcScan(AlarmManager.Global, ...)` set of `kCloudedAlarmCarryAll`; urn pattern `HadAlarm` (`CloudedBornUrn.cs:158-159`) [verified] |
+| New interactions on lot objects | NPC: insert refused (counter). Household, selected, unknown scope: vanilla insert, and the freeze is cancelled (F) or flushed (D) | `VnQueue.InsertHook`, `VnInst.RunHook` (`CloudedVenues.cs:212-226`), the same check docs/384 §2.3 adds for `CbLoading` |
+| Spawns into the lot | spawn gate | `HpClouded` (`CloudedHousehold.cs:269`) gets `\|\| RcFrozen(id)` |
+| NPC routes into the lot | route-around | `HpClouded` (NPC only; §6.4) |
+| Threaded objects (`MarineLifeBase`, `MinorPet`, `BirdCage`: `ScriptExecuteType.Threaded`) and object tasks (`Simulator.AddObject` in 43 object files) | not held. The reset step (§3) restarts their state; the end check (§5) catches any change | [verified counts, scan of decompiled scripts] |
+| Seasons, services, situations, story progression creating or moving objects on the lot | spawn gate + clouded-create detector `CdVector`; anything left shows in the end check | [inferred: the scan of world systems is not complete, O3] |
+| Native effects, animation | visual only, no census change | [inferred] |
+
+The lot is not hidden in F (docs/384 §2.2 hides half-created objects; here every object is whole, and a cancelled freeze must look
+untouched). The imposter goes on at `OutBegin`, as today.
+
+## 3. Object reset (F, after de-sim, before the census)
+
+### 3.1 Which API [verified, decompiled Steam 1.67]
+
+- `GameObject.SetObjectToReset()` (`GameObject.cs:3962`) -> `DoRootReset` (`:3972`). For a non-Sim object `IsSimulating` is
+  false (`:2477`). The object goes into `ResetInformation`'s pending set and `DoReset` runs **synchronously** in the same call.
+- `DoReset` (`:3991-4050`):
+  1. Each component's `OnReset`.
+  2. `mLotCurrent.AlarmManager.OnReset(this)` (`AlarmManager.cs:627`): clears the object's timers marked `DeletedOnReset`.
+  3. `ResetParentingHierarchy(breakConnections: false)`: the slotted children and the parent are reset too.
+  4. Every Sim in `mActorsUsingMe` is reset. Every Sim in `mReferenceList` gets `PurgeInteractions(this)` and is then reset.
+     Every Sim in `mRoutingReferenceList` is reset.
+  5. `SimLine.DoReset`, `StopAllAnimation`, `RemoveOneShotFunctionOnReset`, then the parent's `OnChildReset`.
+- A Sim's reset is deferred: `ResetInformation.AddObjectToReset` (`:1658`) calls `Sim.SetObjectToReset(info)`
+  (`Sim.cs:54620`) -> `ScriptProxy.SetObjectToReset` (`ScriptProxy.cs:286`) -> native `ScriptProxy_SetResetState(kResetRequested)`.
+  It runs at the Sim's next tick.
+- `ScriptProxy.SetObjectToReset` on an object (the native reset request) is the other path. It is deferred, and what native does
+  with a threaded object's task is not read (O2). Use the managed `GameObject.SetObjectToReset()`: it is synchronous, so it fits
+  one slice.
+
+### 3.2 Off-lot users
+
+**Yes, the reset kicks them: it resets the Sim** (step 4), wherever the Sim stands [verified]. So the reset is never the first
+tool for users:
+
+1. Before the reset, list the users of each lot object: `mActorsUsingMe`, `mReferenceList`, `mRoutingReferenceList`, plus a
+   parent or child that has users. Use `UdPlayer` / `Fixes.HouseholdExempt` for the scope.
+2. Any household, selected or unknown-scope Sim in that list: the lot waits (refusal `frozen: household user`, retry next pass).
+   No reset and no cancel.
+3. An NPC user off the lot: `InteractionQueue.CancelAllInteractions` (the `RcRouteClear` pattern), then wait. An unseen NPC gets at
+   most 1 s. A seen NPC gets the 2 s ceiling, then `UdFade`.
+4. If an NPC is still in a list after that, the reset resets it (EA's own failsafe). This is allowed only for an unseen NPC. For a
+   seen NPC the pass refuses and tries again.
+
+### 3.3 Which objects to reset
+
+Reset only **transient** objects, never all of them. A transient object is one of these: `InUse`, a non-empty user or reference
+list, a `SimLine`, a held reservation (parking space, slot), or a running object task. Reasons [verified, scan of 307
+`DoReset` / `OnReset` overrides in the decompiled scripts]:
+
+- 43 overrides destroy objects. Mostly contained props: `Stove.cs:795` destroys its contained objects, and so do the grill,
+  microwave, glass, DJ table and others. `TrashPile.cs:1173` destroys itself when it is a potty bag.
+- 0 overrides create objects (by regex: no `CreateObject` in a reset body).
+- 5 re-arm alarms. `CowPlant.cs:674` re-arms its hunger alarms and sets `mAlive = true`, `mHasEaten = false`: a reset brings a
+  dead cow plant back. That is a saved-state change, so resetting every object would break "dirty = exact".
+
+Order: **reset first, then the census.** An object a reset destroys is then not in the census, so "destroyed set == census set"
+still holds (§5). The reset may destroy one object per slice. Its children are reset by the hierarchy walk (step 3), not
+destroyed. Exclusion list (`kRcResetNever`): `CowPlant`, `BabyDragon`, `MarineLifeBase`, `MinorPet` and every class whose reset
+writes saved fields. The list is built offline from the override scan (tool step, §9). An excluded transient object refuses the
+pass, as `RcObjectsRefusal`'s "in use" does today.
+
+After the reset, the post-reset check asks for: no `InUse`, empty user lists, no new object on the lot (the `CdVector` count), and
+the object count lower or equal. Any failure means a refusal that names the object.
+
+## 4. Alarm hold (from the census until the last slice)
+
+- Lot manager: Hook A skips the whole manager while `RcFrozen` (§2.1). Nothing is removed, so a cancel needs no re-add: the
+  timers stay in `mTimers` with their absolute due time. The freeze also stops the clock for them, so a cancel shifts each
+  timer of the manager by the frozen time `dt` (`UpdateAlarmTime`, the `CxCatchUp` reflection set). The lot then resumes with the
+  same time left it had at the freeze [inferred: shift = exact time-left restore; O4 checks `AddAlarmDay` timers keep their
+  hour-of-day phase, docs/370 §54.2].
+- Global timers of lot objects: removed at the freeze with time left (the `HadAlarm` pattern), re-added on cancel with that time
+  left, and handed to `AcCapture` on the way out.
+- `AcCapture` gets a reference clock `tFreeze`: time left = due - `tFreeze`, not due - now. Without it, a long sliced freeze
+  would shorten every carried alarm by the freeze time (G4). `RcLot.OutT` becomes `tFreeze` too, so `CxRecloud` replays from the
+  freeze moment.
+- The reset (§3) runs before the hold. `DeletedOnReset` timers are gone first, and timers a reset re-arms are held with the rest.
+
+## 5. Census, sliced steps, end check
+
+F steps, each one a `RecloudCore.SliceMore` loop of 10 ms run from `RcStep`. Each slice first re-checks the cancel conditions
+(§7):
+
+1. `freeze`: `RcFrozen` on, Hook A owner, Global timers out, `tFreeze`.
+2. `desim`: `ClearArea` / "desim in flight" as today, spread over passes.
+3. `users`: §3.2 cancels and waits.
+4. `reset`: §3.3, transient objects only, per object.
+5. `census`: `RcCensus` / `RcPose` / `RcRefs` walk the vector in slices. Safe because nothing on the lot can change.
+6. `facts`: `RcFacts` -> `RecloudDecide` -> `HeldGate`, `RcObjectsRefusal`, `SgClear`, `RcPageSet`, `RhRecloudGate`,
+   `CiOutGate`. Only `RcPageSet` is per object and needs slicing.
+7. W (one step, unchanged): `OutBegin`, `RcSeed`, `OutWrite`, `RcHullsOut`, detach, `AcCapture(tFreeze)`, `MrpMark`,
+   `FlCapture`.
+8. D: today's `RcSliceTick` slices (budget, over-budget line, save flush and quit flush unchanged).
+
+**End check (new, in `RcSliceEnd`):** census id set C (taken at step 5) against the drop's set
+X = destroyed + gone-with-parent + native-dropped.
+
+- `C == X`: `recloud: frozen-check lot=0x.. census=N dropped=N ok`.
+- Otherwise `recloud: FAIL frozen-check lot=0x.. missing=[ids] extra=[ids]`, logged as its own line under the 480-character
+  cap: ids are split over continuation lines `frozen-check+` so they are not cut, unlike the §114 point 1 line.
+- A destroy-ring record of kind "Game" for a census id while `RcFrozen` is set is a FAIL too (`game-destroyed=[ids]`). Today such
+  a record is absorbed.
+
+## 6. NPCs, household, routes
+
+### 6.1 NPCs on the lot
+
+The far-Sim stub de-instantiates them before the page-out. This is today's D10 path (`ClearArea`; `rf.DesimClear`) [verified
+`CloudedRecloud.cs:1083-1088`]. The NPC homes rule from the 12-07 memory: far-Sim de-instantiates first, then the page-out runs.
+
+### 6.2 NPCs off the lot using lot objects
+
+§3.2: cancel, wait, then reset only as the unseen fallback. This replaces G3's refusal for NPC users.
+
+### 6.3 Native write in parts (W)
+
+W is the last long step (~0.6 s seed + ~0.33 s `OutWrite`, §114 point 2) [verified, log numbers]. Splitting it needs the native
+cycle to stay open across sim steps:
+
+- A save while it is open: `OutAbort` + `CiReattach` + cancel (the RC1b contract) [verified, `CloudedRecloud.cs:1130-1139`].
+- Quit: the same.
+
+This is design only here and needs its own native RE: whether the native page writer can resume per object (O5).
+
+### 6.4 Household
+
+- Household, selected or unknown-scope Sim **on** the lot, **using** a lot object, or **routing** to it: in F, the freeze is
+  cancelled (§7) and the lot stays live. No reset, no cancel of that Sim's interactions. In D, today's flush runs, and the page-in
+  comes from the household's arrival (docs/384 §5).
+- Household route-around: a lot in F is not clouded. `HpClouded` answers yes for the spawn gate and NPC rules. The household
+  route rule must not treat an F lot as clouded. Open check O1: which readers of `HpClouded` serve household routing. Today
+  §114 keys household route-around on the native row (`CbIndex >= 0`) [inferred, §114 point 2]. Recommended: add
+  `HpCloudedNpc` for the F state and leave `HpClouded` unchanged for household readers.
+
+## 7. Cancel path
+
+| Event | In F (freezing) | In W | In D (dropping) |
+|---|---|---|---|
+| Household / selected / unknown-scope Sim arrives, routes to the lot, queues or runs on a lot object | cancel: shift the lot timers by dt, re-add the Global ones, Hook A owner off, `RcFrozen` off, then the vanilla insert | finish W in the same step (one step), then as D | flush (§114) -> page-in path (docs/384 §5 edge wait) |
+| NPC interaction on a lot object | insert refused (counter); autonomy picks again | same | same (today: flush; new: refused) |
+| Save | cancel before the save (alarms back with their time left, nothing of ours in the save); the freeze restarts after the save from step 1 | cannot happen (one step) | save flush (§114, unchanged) |
+| Quit, travel, Edit Town | drop the freeze (the world ends, no shift needed) | as today | quit flush (§114) |
+| CAS, Buy/Build on another lot | no slicing, the freeze stays (consistent) | - | no slicing |
+| Buy/Build **on the frozen lot** | cancel, and the lot becomes dirty (§8) | - | flush, then page-in for the mode (docs/384 §6) |
+| Player pause | no slicing; the freeze stays (the clock stops, dt does not grow) | - | no slicing |
+| Freeze longer than the cap (`kRcFreezeMaxS`, recommended 30 s of sim-thread time) | cancel with `frozen: timeout step=<n>` | - | - |
+| Exception in any F step | cancel; the lot is untouched except the transient objects already reset (EA's own reset: a valid world) | `OutAbort` (RC1b) | `sRcDamaged` (today) |
+
+## 8. Dirty mark and clean path
+
+### 8.1 Dirty mark (memory only, never saved)
+
+A lot becomes dirty when any of these happens:
+
+- A household or selected Sim enters it: the `Sim.InternalOnSetLotCurrent` hook (H8) exists [verified, `VnTeleCheck` uses it].
+- A household or selected Sim runs an interaction on a lot object: `VnInst.RunHook` already reads actor and target lot.
+- A Buy/Build edit on the lot (Build/Buy mode entered with this lot as the target, or an object placed or deleted there).
+- An object owned by the household is placed there.
+
+Unknown means dirty. After a world load every lot starts dirty except lots that are born or re-clouded this session: their state
+since then is ours to know. That rule is conservative and keeps the "no mod data in saves" rule.
+
+**Clean = not dirty-marked AND `RecloudCore.Unchanged(before, born, kept)`** (the census equals the born baseline, nothing kept).
+Both are needed: the census cannot see in-object state a household changed, and the mark cannot see NPC moves (the §75.10 moved
+case).
+
+### 8.2 Clean path
+
+- No reset beyond §3.3, no alarm capture, no seed or page.
+- `OutWrite(count, census, same = 1)` with the world file as the source.
+- The page-in is the born page-in (world-file layer, born catch-up from the born clock).
+- This also avoids the W step's cost.
+
+Native ignores `same = 1` when the lot has no `.world` source [verified, comment `CloudedRecloud.cs:1150`]. Such lots take the
+dirty path.
+
+### 8.3 Clean base = the player's last save: verdict NO (for now)
+
+- Native half, per lot: **yes** [verified, docs/370 §53.1 W2, §51.1 S2]. The save holds one resource per lot: type `0x4D1A5589`,
+  instance = lot id, written by `0xC6F520` from `lot+0x14..+0x18` and read by `0xC70320` -> `ObjectService_CreateFromStream
+  0x939B60`.
+- Script half: **not lot-alone** [verified, §53.1 W4]. Each object's script component holds a save-wide script index into the
+  save's OBJS stream (`0x06B981ED`, reader `0x950280` -> `0x94FCE0`). Index < 0 makes fresh logic (`OnStartup`) and loses saved
+  state.
+- Ids: reading the old chunk into the live world hits live-id records. `0x939B60` returns before reading the record, and the
+  stream goes out of step (§51.1 N4) [verified].
+- State: the save's lot state is from the save time, older than the live world. Its Sims, households and cross-references may have
+  changed.
+- Reopen only together with Atlas off-process far state (memory: ts3wrap store = Atlas work).
+
+## 9. Tests
+
+- Selftest `tools/selftest/frozenpageout` (new): the `RecloudCore` pure parts.
+  - `FreezeStep` order and cancel table.
+  - `EndCheck(C, X, gameDestroyed)` -> ok / FAIL lists, plus the continuation-line splitter under 480 characters.
+  - `ResetPick` (transient + exclusion list).
+  - `TimerShift(due, tFreeze, now)` and `CleanLot(mark, unchanged)`.
+  - Mutants (at least 6): end check ignores extra ids, cancel skips the shift, reset picks a household-used object, clean without
+    `Unchanged`, freeze survives a save, `AcCapture` uses now instead of `tFreeze`.
+  - Wiring greps: Hook A reads `RcFrozen` before the farhold switch; `HpClouded` / `HpCloudedNpc`; `VnQueue` refuses NPCs on F;
+    `RcSliceEnd` calls the end check.
+- Offline tool: `tools/clouded-reset-scan.ts` lists the `DoReset` / `OnReset` overrides that write saved fields and emits
+  `kRcResetNever` (regexes covered by `regexCases`).
+- Repros (harness local steps):
+  - `clouded-frozen-pageout-sv`: SV Central Park, as `clouded-recloud-sliced-ol`, plus an off-lot NPC fishing at the lot's edge.
+    The NPC is cancelled and the reset is not needed.
+  - `clouded-frozen-hharrive`: household routed to the lot mid-F. Expect a cancel, timers shifted, `RcFrozen` off, vanilla insert.
+  - `clouded-frozen-save`: save during F. Expect a cancel before the save, a restart after it, and the save holding no held state.
+  - `clouded-frozen-clean`: an untouched born lot re-clouded. Expect `path=clean` and no seed.
+- Queue `clouded-frozen-pageout-1210` (not armed). Required lines (regexes, each with `regexCases`):
+  - `^recloud: frozen-check lot=0x[0-9A-F]{16} census=(\d+) dropped=\1 ok$`
+  - `^recloud: frozen (cancel|done) lot=0x[0-9A-F]{16} step=\w+ ms=\d+(\.\d)? max-slice-ms=\d+(\.\d)?$` with `max-slice-ms` under 16
+  - forbid `FAIL frozen-check`
+  - `^recloud: frozen path=(clean|dirty) lot=0x[0-9A-F]{16}$`
+  - the household arm: `frozen cancel ... why=household` and zero `frozen: reset sim=` lines with scope household
+- Counters: block of 12, **to reserve** (ts3-agent-merge reserve flow at build time): freezes started, cancelled (household /
+  save / timeout / error), done, F slices, max F slice ms, NPC users cancelled, NPC resets (fallback), objects reset, resets
+  refused (excluded / household), end-check FAIL, clean paths, Global timers held.
+
+## 10. Effort (agent wall-clock), risks, open decisions
+
+| Stage | Work | Effort |
+|---|---|---|
+| S1 | `RcFrozen` state, Hook A owner, reactions skip, `HpClouded(Npc)`, Vn refusals, cancel table + shift | ~3-4 h (1 Opus build agent) |
+| S2 | Sliced F steps (desim / users / census / facts / pageset), `tFreeze` into `AcCapture` / `OutT` | ~3-5 h |
+| S3 | Reset step + offline override scan + exclusion list | ~2-3 h |
+| S4 | End check + continuation lines | ~1 h |
+| S5 | Dirty mark + clean path | ~2-3 h |
+| S6 | Selftest + mutants + repros + queue | ~2 h (Sonnet) |
+| S7 | Native write in parts (W), after its RE | ~1-2 h RE + ~4-6 h build; separate lane |
+| Game runs | smoke + 4 repros, one chain | ~1 h of chain time, 1 queue |
+
+Risks:
+
+- The reset resets a seen NPC visibly. Mitigation: unseen only, seen NPCs refuse.
+- A reset's destroy cascades into a kept object. Mitigation: the census runs after the reset; the kept set is re-read.
+- Hook A frozen-skip of a lot whose household arrives in the same tick. Mitigation: the exemption is re-read on every Hook A call
+  (`FarLotExempt`, as FarHold does).
+- Timer shift for day-phase alarms (O4).
+- Two existing `UpdateReactions` patches (FarObj, WakePark): only one can own the method body (O6).
+- EA 1.69: every hook is managed (same assemblies) [inferred: the 1.69 script DLLs are not diffed here]. The native W split has
+  no 1.69 mapping (`0xC6F520` / `0x939B60` are Steam 1.67 addresses). Gap until mapped.
+
+Decided 12-09 22:40 PHT (Rodney approved the build; every recommended option taken, recommended option first below):
+
+1. Reset scope: **transient objects only** (recommended) / every object / none (keep refusing in-use).
+2. Seen NPC still using a lot object after 2 s: **refuse and retry** (recommended) / reset / fade.
+3. Save in F: **cancel and restart after the save** (recommended) / finish the freeze behind the save modal (needs W to finish,
+   up to ~1 s in the modal).
+4. Freeze cap: **30 s** (recommended) / 10 s / none.
+5. Dirty after a world load: **every lot dirty except born or re-clouded this session** (recommended) / derive from census only.
+6. Clean base from the last save: **park** (recommended, §8.3) / RE the OBJS group load.
+7. W split (native write in parts): **separate lane after S1-S6 measure** (recommended) / now.
+
+All seven: DECIDED, the recommended option. Decision 5 (dirty after a world load) and 6 (clean base from the last save: parked) belong to S5.
+
+OPEN (stopped 12-09 on token budget, no further RE): O1-O6 below, S7 native RE, EA 1.69 mapping. S1 touches O6 only by leaving `UpdateReactions` alone.
+
+Open checks: O1 household readers of `HpClouded`; O2 native reset of a threaded object's task; O3 world systems that create
+objects on a lot (seasons puddles / leaf piles / snow, services); O4 the `AddAlarmDay` phase under the shift; O5 native page
+writer resumable; O6 which `UpdateReactions` patch owns the body.
+
+## 11. S1 built (2026-12-09, branch `feature/clouded-frozen-pageout-s1-1209`, ledger §754, NOT RUN)
+
+Switch `kCloudedFrozenPageOut` (Tunable, default off, needs `kCloudedRecloud`), files `CloudedFrozenPageOut.cs` (glue) and
+`CloudedFrozenPageOutCore.cs` (pure, selftest `tools/selftest/frozenpageout`). Counters 6113-6124 (`fixes-6113`): started, done,
+F cancels, flushes by household-scope reader / page-in, by save / quit / travel, by the cap, NPC queue refusals, NPC run refusals,
+alarm managers skipped, timers shifted, end-check FAIL, end-check ok.
+
+Built (differs from the table in sec. 10 where noted):
+- `RcOut` is now a wrapper (`RcOutBody` is the old body): the freeze starts first, so the census is taken after the freeze.
+  The freeze never starts for an exempt lot (`FarLotExempt`: household, selected, unknown scope, world lot) or without Hook A.
+- Alarm hold: Hook A (`FhAlarmHook.SimHook`) skips the frozen lot's manager before the farhold switch gate; the exemption is
+  re-read on every call. A cancel (refusal before the row is written) and the end of the drop move each timer of the manager by the frozen
+  time (`UpdateAlarmTime`). `RcLot.OutT` and so the carried alarms count from the freeze tick (tFreeze, sec. 4).
+- Interactions: `VnQueue.InsertHook` / `VnInst.RunHook` refuse an NPC on the frozen lot (before the flush). A household,
+  selected or unknown-scope Sim (`IsPlayerSim`: a refusal is a cut, so HouseholdToo never lifts it) keeps today's vanilla insert and
+  flushes the drop: the lot waits.
+- Drop: `RcSliceStep` flushes the rest at the cap (30 s) or when the lot became household scope.
+- End check in `RcSliceEnd`: the census id set (vector + native-only) must be gone from the lot and nothing else may remain
+  (`frozen-check lot=0x.. census=N dropped=N ok`, else `FAIL frozen-check` + `frozen-check+` continuation lines with the ids, under 480
+  characters; a FAIL makes the op answer FAIL like `left != 0`).
+- Lines: `recloud: frozen path=dirty lot=`, `recloud: frozen done|cancel lot= step=drop|pre-write ms= max-slice-ms= [why=]`,
+  `recloud: frozen refuse lot= queue|run` (first 16).
+
+Not in S1 (the doc's S1 row lists the first two, the brief moved the end check and the census order up): F is still one sim step
+(S2 slices it, so nothing can tick inside it yet), Global timers of lot objects are not held (S2: nothing ticks inside one step),
+`Lot.UpdateReactions` is not skipped (O6: FarObj and WakePark already patch it; S2 picks the owner), `HpCloudedNpc` and the F-state
+route rule are not needed while F is atomic (S2), no reset step (S3), no dirty / clean path (S5, every lot logs path=dirty),
+no native write split (S7). A game destroy of a census object mid-drop is still absorbed as "gone" (the ring only sees outside objects).
+Queue `clouded-frozen-pageout-s1-1209` (SV Central Park and Bridgeport, one re-cloud each) is the S1 correctness run.
+S2 needs: the F steps sliced (RcStep state machine over desim / users / census / facts / pageset), `HpCloudedNpc`, Global timer hold,
+the reactions owner, and the household-arrival cancel inside F (Hook A re-read already cancels the skip only).

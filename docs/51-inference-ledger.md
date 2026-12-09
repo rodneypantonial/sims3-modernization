@@ -9099,3 +9099,18 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 | V-743-4 | 370 §169 | The 1208 rhquery-off arm ran with `kCloudedRabbitHoleDeferredQuery` on | its log's settings line | grep | on | off | **verified** |
 | I-743-5 | 370 §169 | A combo child rabbit hole exists while its parent is born, and its `CareerLocation` is not in `Career.Locations`, so EA's load fixup drops the job (P1) | census rows `@FFFF../-20000`, bornscript held combos, Career.cs:2679-2705 | load-drop line `owner=.. in` on the next run | in, lot FFFF | none / gone | **inferred** |
 | I-743-6 | 370 §169 | Born-lot BP jobs carry owner id `Invalid` in the new-game data (BP households imported per game) | new SimDescriptionIds per BP game (§77), no park line | load-drop / leave-run `owner=none` | none | gone (mask missed) | **inferred** |
+
+## 754. Frozen page-out S1 build (2026-12-09, docs/399 sec. 11, built, not run)
+
+Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the S1 diff; nothing run.
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-754-1 | 399 §11 | `FhAlarmHook.SimHook` is patched at apply time with no switch gate (it only needs `AlarmManager.mLotId`), so a freeze reads `RcFrozen` ahead of the farhold switch | FarHold.cs `ApplyFarHold`, `sFhIn` | read; FpoBegin refuses to freeze when `sFhIn` is false | hook present | `frozen ... Hook A is not patched` line | **verified** |
+| V-754-2 | 399 §11 | `VnQueue.InsertHook` returns false = the insert is refused, `VnInst.RunHook` false = the run is refused (the Loading-lot rule of docs/384 sec. 2.3 uses both) | CloudedVenues.cs, CloudedSliced.cs `SpiQueueHook` / `SpiRunHook` | read | NPC refused, household flush | | **verified** |
+| V-754-3 | 399 §11 | Every re-cloud census / pageset / seed / write step runs inside one `RcOut` call, so no sim tick, alarm or interaction can run between the freeze and the write in S1 | `RcOutBody` (RcOut before S2) | read | one sim step | S2 slices it | **verified** |
+| V-754-4 | 399 §11 | The carried alarms keep their time left when `RcLot.OutT` is the freeze tick: `At(ticks, now, outT, rep)` moves each by `now - outT` at the page-in | CloudedAlarmCarryCore.At, AcApply | read | time left = due - freeze | | **inferred** (offline model only: FrozenPageOutCore.TimeLeft) |
+| I-754-1 | 399 §11 | `AlarmManager.UpdateAlarmTime(handle, minutes, Minutes)` adds the shift to the due time of every timer of that handle, so one call per handle moves the lot manager by the frozen time | FarApply.cs:203 comment "adds to the current due" | game run: a lot with a day alarm, freeze 5 s in a pause, compare the time left | equal | off by the freeze | **inferred** |
+| I-754-2 | 399 §11 | A cleared timer (`mData & 0x20`) needs no shift | CloudedAlarmCarry.cs scan skips it | same run | | | **inferred** |
+| I-754-3 | 399 §11 | After `FpoEnd` (drop done) the remaining timers of the emptied lot manager are lot-level ones and shifting them is harmless | none read | game run, the frozen line lists the timer count | | | **inferred** |
+

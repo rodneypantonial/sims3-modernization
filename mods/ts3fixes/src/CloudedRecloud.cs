@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -1048,7 +1048,7 @@ namespace Ts3Fixes
         static string RcOut(ulong id) { return RcOut(id, false); }
 
         // sliced: the drop continues in RcStep slices and this returns null once the row is written (docs/370 §114)
-        static string RcOut(ulong id, bool sliced)
+        static string RcOutBody(ulong id, bool sliced)   // RcOut (CloudedFrozenPageOut.cs) wraps it: the freeze starts first
         {
             int[] c = PatchCounters();
             if (sRcDamaged) return "recloud: REFUSED an earlier step left the world in an unknown state";
@@ -1306,7 +1306,7 @@ namespace Ts3Fixes
             RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());
             string r;
             try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
-            catch (Exception x) { sRcDamaged = true; r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
+            catch (Exception x) { sRcDamaged = true; FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
             if (sRcJob != null) { sRcJob = null; sRcJobAnswer = r; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
             return true;
         }
@@ -1346,7 +1346,7 @@ namespace Ts3Fixes
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
             RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State;
-            rl2.OutT = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;   // docs/370 §54.3: the catch-up at page-in counts from here (memory only)
+            rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // docs/370 §54.3: the catch-up at page-in counts from here (memory only); a frozen lot from its freeze (docs/399 sec. 4)
             sRcLots[id] = rl2;
             c[kRcOuts]++;
             if (!same) c[kRcWritten]++;
@@ -1354,11 +1354,13 @@ namespace Ts3Fixes
             s.Ticks++; s.BusyUs += endUs; if (endUs > s.MaxTickUs) s.MaxTickUs = endUs;
             if (s.RingOn) DiagLine("recloud: destroy-ring lot=0x" + id.ToString("X16") + " overflow=" + s.RingLost + " records=" + s.RingN + " max-step=" + s.RingMaxStep + " max-absorb-us=" + s.MaxAbsorbUs + " ours=" + s.Ours.Count + " game=" + s.Game.Count + " unexplained=" + unexplained);
             DiagLine(RecloudCore.SliceLine(id, s.Ticks, (CbNowUs() - s.T0) / 1000.0, s.BusyUs / 1000.0, s.MaxTickUs / 1000.0, s.MaxSliceUs / 1000.0, s.MaxAbsorbUs / 1000.0, s.Cancel));
+            bool fpoBad = false;
             string line = "recloud out lot=0x" + id.ToString("X16") + " objects=" + s.Before.Count + " census=0x" + s.Census.ToString("X8") + " same=" + (same ? 1 : 0)
                 + " kept=" + kept.Count + " (detached " + s.Detached + ", layout " + s.KeptLayout.Count + ") destroyed=" + s.Destroyed + " native-only=" + s.NativeDropped + " orphan-fx=" + s.OrphanFx.Count + " gone=" + s.Gone + " left=" + left + " tokens " + s.Seeded;
             DiagLine(line);
+            fpoBad = FpoEnd(s, left);   // docs/399 sec. 5: census set == dropped set, else FAIL with the ids; the freeze ends here
             // an outside object may be a household one (unknown scope counts as household): never accepted
-            if (outByDrop > 0 || keptGone > 0 || left != 0)
+            if (outByDrop > 0 || keptGone > 0 || left != 0 || fpoBad)
             {
                 sRcDamaged = true;
                 List<string> leftLines = left > 0 ? RcLeftLines(id) : new List<string>();   // what outlived the drop (class / effect owner / product key)
@@ -1994,12 +1996,14 @@ namespace Ts3Fixes
             string r = null;
             try
             {
+                string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now
+                if (fw != null) { RcSliceFlush(s.Id, fw); return; }
                 if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }
                 sRcSlice = null;
                 RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's
                 r = RcSliceEnd(s);
             }
-            catch (Exception x) { sRcSlice = null; sRcDamaged = true; r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
+            catch (Exception x) { sRcSlice = null; sRcDamaged = true; FpoRelease(s.Id); r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + ((CbNowUs() - sRcNpcT0) / 1000)); sRcRetries = 0; }
             RcStage("done");

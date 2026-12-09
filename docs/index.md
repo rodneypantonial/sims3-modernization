@@ -1,4 +1,5 @@
 # Docs index
+- `docs/399-frozen-pageout.md` (2026-12-09, S1 built, NOT RUN; ledger §754): frozen sliced re-cloud page-out. Design (sec. 1-10) plus S1 (sec. 11): `kCloudedFrozenPageOut` (default off, needs `kCloudedRecloud`; counters 6113-6124) freezes the lot from before the census to the last slice: lot alarm manager held by Hook A (timers shifted at the end), NPC interactions refused in `VnQueue.InsertHook` / `VnInst.RunHook` (household-scope readers flush), end check census == dropped (`frozen-check` lines), 30 s cap; selftest `tools/selftest/frozenpageout`, queue `clouded-frozen-pageout-s1-1209`, repros `clouded-frozen-pageout-sv` / `-bp`; S2-S7 open (sliced F steps, reset, dirty / clean path, native write split)
 
 Doc numbers (2026-12-03): Dalexlol's PRs (alexvixell35-stack) take the next free number in 900-999; everyone else stays below 900 (maintainers below 500, other contributors 500-899). `node tools/registry.ts reserve doc` and `tools/pr-preflight.ts` apply it (docs/registry.md "Contributor ranges").
 
