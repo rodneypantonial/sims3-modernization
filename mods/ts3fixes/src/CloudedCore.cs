@@ -1663,6 +1663,23 @@ namespace Ts3Fixes
         // §41.6 (gapbc BP: 5 lots read differs with one replayed data object still on the lot at 2x the cap, gone by the round
         // trip): wait longer; at the ceiling the caller logs wbd-pending, not differs
         public const int kWbdMaxPasses = 10 * kCheckMaxPasses;
+
+        // docs/370 §168: a data object left on a replayed lot goes when this lot's page-in made it (origin known: not in the world
+        // when the page-in started, not a §141 re-cloud keep), whatever the count; never one that was there before. Origin unknown
+        // (no start set): today's strict rule, only when the lot's surplus over its mark is exactly its data objects.
+        public static bool WbdLateKill(bool originKnown, bool madeByPageIn, bool countIsSurplus)
+        {
+            return originKnown ? madeByPageIn : countIsSurplus;
+        }
+
+        // docs/370 §168: an object whose EA owner lot (GameObject.mOwnerLot, persisted, set at its first lot) is another lot is
+        // foreign to this lot's census (an NPC's car parked on a park): out of count, census and worth at every end, as §143 Sim-held.
+        // Owner lot unknown or the same lot: counted. Owner lot of the active household, or any household while the active one is
+        // unknown outside Play Flow: counted (strict).
+        public static bool ForeignOwnedOut(bool ownerKnown, bool ownerIsOtherLot, bool ownerHouseholdExempt)
+        {
+            return ownerKnown && ownerIsOtherLot && !ownerHouseholdExempt;
+        }
         public static bool CheckAfterReplay(int passes, int dataObjectsLeft)
         {
             return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;

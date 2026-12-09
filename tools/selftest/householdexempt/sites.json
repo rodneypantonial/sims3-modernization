@@ -19,6 +19,7 @@
  { "file": "CloudedBorn.cs", "text": "if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine(\"cloudedborn: household-born lot=0x\" + id.ToString(\"X16\") + \" tries=\" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }", "cls": "lot", "test": "cloudedcensus BornHouseholdPageIn" },
  { "file": "CloudedBorn.cs", "text": "Household ah = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
  { "file": "CloudedBorn.cs", "text": "if (lot.Household != null && (lot.Household == ah || (ah == null && !GameStates.IsPlayFlowState))) return 0;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
+ { "file": "CloudedBorn.cs", "text": "Household ah = Household.ActiveHousehold, oh = ol.Household;", "cls": "read", "test": "pin (read for the next decision)" },
  { "file": "CloudedBorn.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
  { "file": "CloudedBorn.cs", "text": "if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);", "cls": "exempt", "test": "cloudedcensus + householdexempt Decide household unknown" },
  { "file": "CloudedBorn.cs", "text": "if (r == CloudedCore.kUnknownFact || r == CloudedCore.kNoHousehold) PatchCounters()[6009]++; // unknown scope counts as household", "cls": "exempt", "test": "pin" },
