@@ -117,6 +117,14 @@ static class CloudedCensusTest
         Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
         Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
+        // docs/370 §157: late data-object kill by origin, foreign-owned objects out of the count
+        Check(CloudedCore.WbdLateKill(true, true, false), "exact count (99/99) with a leftover this page-in made: killed (BP 1208k, was saved)");
+        Check(CloudedCore.CountNow(163, 0, 2, 0, 0, 163) == 161 && CloudedCore.WbdLateKill(true, true, false), "foreign surplus (163/161, 2 NPC cars): count back to the mark, our leftover killed (HS 1208l)");
+        Check(!CloudedCore.WbdLateKill(true, false, true), "a data object in the world before the page-in: never killed, even when the count matches");
+        Check(CloudedCore.WbdLateKill(false, false, true) && !CloudedCore.WbdLateKill(false, false, false), "origin unknown: the strict surplus rule (§93)");
+        Check(CloudedCore.ForeignOwnedOut(true, true, false), "NPC-owned object parked on the lot: foreign, out of the count (kept in the world)");
+        Check(!CloudedCore.ForeignOwnedOut(true, true, true), "household-owned (or unknown active household outside Play Flow) foreign object: counted (strict)");
+        Check(!CloudedCore.ForeignOwnedOut(false, true, false) && !CloudedCore.ForeignOwnedOut(true, false, false), "owner unresolved or this lot: counted");
         Check(CloudedCore.WbdReplayDue(0) && CloudedCore.WbdReplayDue(CloudedCore.kFlagWbData) && !CloudedCore.WbdReplayDue(CloudedCore.kFlagPaged | CloudedCore.kFlagWbData), "world-builder step: born rows only, a re-cloud row keeps its data objects");
         // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)
         Check(!CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "piano on a residential lot: no pin");

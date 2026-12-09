@@ -411,7 +411,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit();
-            sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -655,7 +655,7 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, Outside, Fx, Spawn; public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        class CbLotState { public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, Outside, Fx, Spawn, Foreign; public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
         static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
@@ -692,6 +692,13 @@ namespace Ts3Fixes
                         {
                             s.SimHeld++; s.SimIds.Add(g.ObjectId.Value);
                             if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) { s.SimHeldVec++; if (s.SimHeldKeys.Count < 8) s.SimHeldKeys.Add(g.GetType().Name); }
+                            continue;
+                        }
+                        // §157: owned by another lot (an NPC's car parked here): no lot content at any end; out of count only when in the vector
+                        if (held != CloudedCore.kHeldLot && CbForeignOwned(g, lot))
+                        {
+                            s.Foreign++; keptValue += g.Value;
+                            if (CloudedCore.HeldInVector(World.GetManagerIdForObject(g.ObjectId), World.GlobalObjectManagerId.Value)) kept++;
                             continue;
                         }
                         s.Classes.Add(g.GetType().FullName); s.Lv.Add(g.GetType().FullName + "@L" + g.Level); s.Ids.Add(g.ObjectId.Value);
@@ -754,6 +761,16 @@ namespace Ts3Fixes
             s.Count = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
             return s;
+        }
+
+        // docs/370 §157: EA's owner lot (set once at the object's first lot, persisted) is another lot whose household is not exempt
+        static bool CbForeignOwned(GameObject g, Lot lot)
+        {
+            Lot ol;
+            try { ol = g.GetOwnerLot(); } catch (Exception) { return false; }   // unresolved: counted (strict)
+            if (ol == null || lot == null) return false;
+            Household ah = Household.ActiveHousehold, oh = ol.Household;
+            return CloudedCore.ForeignOwnedOut(true, ol != lot && !ol.IsWorldLot, oh != null && (oh == ah || (ah == null && !GameStates.IsPlayFlowState)));
         }
 
         // docs/370 §96: per-object detail for the object diff, numbers only (id, class ref, product key, tenth-unit position, parent / other owner lot, level).
@@ -1100,12 +1117,22 @@ namespace Ts3Fixes
         // queries see none of them. rerun6: census 811c9dc5 (empty class list) on every page-in, and EnsureLotObjects in the
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
-        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft, Held; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; }
+        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft, Held; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
         static readonly Dictionary<ObjectGuid, bool> sCbWbdOurs = new Dictionary<ObjectGuid, bool>(), sCbWbdForeign = new Dictionary<ObjectGuid, bool>();
         static readonly Dictionary<ulong, bool> sCbHhBorn = new Dictionary<ulong, bool>();   // §38 G10: household-born lots already logged
+        // docs/370 §157: data objects in the world when a sliced page-in started (taken by its CbPageIn), and §141 re-cloud keeps
+        static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCbWbdPreAt = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();
+        static readonly Dictionary<ObjectGuid, bool> sCbWbdKept = new Dictionary<ObjectGuid, bool>();
+        static Dictionary<ObjectGuid, bool> CbWbdIds()
+        {
+            Dictionary<ObjectGuid, bool> r = new Dictionary<ObjectGuid, bool>();
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+                if (o != null) r[o.ObjectId] = true;
+            return r;
+        }
 
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
@@ -1128,6 +1155,9 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             CbCheck k = new CbCheck();
             k.Id = id; k.Why = why;
+            // §157: the origin record for CbWbdLateKill (sliced: taken at its start; missing = origin unknown, the strict count rule)
+            if (spi) { if (sCbWbdPreAt.TryGetValue(id, out k.WbdPre)) sCbWbdPreAt.Remove(id); }
+            else try { k.WbdPre = CbWbdIds(); } catch (Exception) { k.WbdPre = null; }
             k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
             k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3);
             int rc = -40, lag = 0;
@@ -1197,8 +1227,10 @@ namespace Ts3Fixes
 
         // docs/370 §93: EA's StartupComplete destroys every world-builder data object; one that settled on a paged-in lot after its
         // replay (bp c1205c13: 11 lots wbd-pending left=1, objects = mark + 1) was saved, and the reload's StartupComplete found it
-        // (HasData) and destroyed it: 11 of 14 round-trip diffs. Destroyed only when it is exactly the lot's surplus over its mark,
-        // never on a household lot. Returns how many went.
+        // (HasData) and destroyed it: 11 of 14 round-trip diffs. §157: destroyed by origin (this lot's page-in made it: not in the
+        // world when the page-in started), whatever the count (BP 1208k 99/99 left=1 was saved; HS 1208l 163/161 with 2 NPC cars
+        // parked on the park kept it); origin unknown: only when it is exactly the lot's surplus over its mark (§93). Never a §141
+        // re-cloud row's (it keeps them), never on a household lot. Returns how many went.
         static int CbWbdLateKill(Lot lot, CbCheck k)
         {
             // §99: an NPC home's leftover data object goes too (EA's StartupComplete destroys every one in the world, homes included;
@@ -1206,13 +1238,20 @@ namespace Ts3Fixes
             // active household is unknown outside Play Flow, stays untouched.
             Household ah = Household.ActiveHousehold;
             if (lot.Household != null && (lot.Household == ah || (ah == null && !GameStates.IsPlayFlowState))) return 0;
+            if (!CloudedCore.WbdReplayDue(k.Flags)) return 0;
             List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject> w = new List<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>();
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in lot.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !o.HasBeenDestroyed) w.Add(o);
-            if (w.Count == 0 || CbStateMk(lot, k.Id, null, null).Count - w.Count != (int)k.N) return 0;
-            int n = 0;
-            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in w) try { o.Destroy(); n++; } catch (Exception) { }
-            CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " passes=" + k.Passes);
+            if (w.Count == 0) return 0;
+            bool known = k.WbdPre != null;
+            bool surplus = !known && CbStateMk(lot, k.Id, null, null).Count - w.Count == (int)k.N;
+            int n = 0, kept = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in w)
+            {
+                if (!CloudedCore.WbdLateKill(known, known && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId), surplus)) { kept++; continue; }
+                try { o.Destroy(); n++; } catch (Exception) { }
+            }
+            if (n > 0 || kept > 0) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (known ? "origin" : "count") + " passes=" + k.Passes);
             return n;
         }
 
@@ -1246,7 +1285,7 @@ namespace Ts3Fixes
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
             if (sCbChecks.Count == 0 || !CbLive()) CbSaveSnapAfterFlush(travel);   // nothing to drain: the §82 snapshot now
             if (sCbChecks.Count == 0 || !CbLive()) return;
-            int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0;
+            int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0, late = 0;
             sCbSaving = true;
             try
             {
@@ -1260,12 +1299,20 @@ namespace Ts3Fixes
                         if (!CloudedCore.SaveForceReplay(lot != null, k.Replayed)) continue;
                         k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); forced++;
                     }
+                    // §157: a replayed lot's leftover data object this page-in made goes before the write (BP 1208k: one waiting at
+                    // the ceiling was saved); origin known only, and never before EA's world start on a pre-start lot (§146)
+                    foreach (CbCheck k in sCbChecks)
+                    {
+                        if (!k.Replayed || k.WbdPre == null || (k.PreStart && !sCbWorldStarted)) continue;
+                        Lot lot = LotManager.GetLot(k.Id);
+                        if (lot != null) late += CbWbdLateKill(lot, k);
+                    }
                     swept = CbWbdSweep();
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
             finally { sCbSaving = false; CbSaveSnapAfterFlush(travel); }
-            CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept);
+            CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : ""));
         }
 
         // born-save b2 1208: the manifest is named by native's clock, set only by CbStep frames with born lots left (and CslStage

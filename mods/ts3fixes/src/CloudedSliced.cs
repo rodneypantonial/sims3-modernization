@@ -350,6 +350,7 @@ namespace Ts3Fixes
                 f.Path = "sliced";
                 if (w.Floor != null && floorNo == null) Cx(w.Floor).FloorSliced++;   // docs/370 §154: the cost line's floor-sliced=
                 if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
+                try { sCbWbdPreAt[id] = CbWbdIds(); } catch (Exception) { sCbWbdPreAt.Remove(id); }   // docs/370 §157: origin record
                 RcBeforePageIn(id);
                 sSpiFlight = id; sSpiFlightWant = w; sSpiFlightRec = f; sSpiPre = pre;
                 double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)

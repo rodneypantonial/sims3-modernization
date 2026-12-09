@@ -6657,3 +6657,35 @@ Park: 320 of 761 ms; ~140 ms for 300 objects [inferred]). Now its record read ru
 - **Build / queue.** Set `clouded-b3r1f1208-ea169-readslice-nomt` (asi / ini / agent bytes of slice-nomt, ts3fixes tunings = slice-nomt
   key by key, 0 diffs). Smoke `world-census-store-readslice-smoke-1208-ea` (Aurora Skies census only, from the slice smoke): requires
   the hooks patched, a `read-sliced ... end=sliced` line and `floor-read-sliced>=1`. Dry-run only, not started.
+
+## 157. Late data-object kill by origin; foreign-owned objects out of the census (2026-12-09, `bugfix/ea-hs-ids-1209`, built, NOT RUN)
+
+Two sweeps left a world-builder data object (`WorldBuilderDataObject`) of our page-in on a replayed lot:
+- **HS 1208l sp rerun1, Subalpine Square `0xE56F003C8BC39180` (park).** `wbd-pending left=1 passes=600 objects=163/161`, worth
+  147524 / 143024. Two objects of NPC homes (`0x7E4F003E7332A060` from Naturally Simplistic, `0x7E4F003E74488BB0` from Perfect Family
+  Home) had moved onto the park (`clouded-ids: churn ... alive <id>@E56F003C8BC39180`). Both homes are marked `pins=resident vehicle`, and
+  the 4500 worth surplus fits two parked vehicles [inferred, docs/51 §733 I-733-1]. §93's `CbWbdLateKill` killed only when the lot's
+  surplus over its mark was exactly its data objects (162 != 161), so the leftover stayed; the end-of-run ids op then read `unpaired=3`.
+- **BP 1208k/l (Steam, bp-clouded-holdersr2), Butterfly Esplanade.** `wbd-pending left=1 objects=99/99`: no surplus, so §93 refused and
+  the data object was saved.
+
+Fix (no switch: narrows the §93 kill to a rule that is exact in both cases, inside `kCloudedBorn`):
+1. **Kill by origin.** `CbPageIn` records the data objects in the world when the page-in starts (`CbCheck.WbdPre`; a sliced page-in at
+   its slice start, `sCbWbdPreAt`). At the ceiling `CbWbdLateKill` destroys every live data object on the lot that is not in that set
+   and not a §141 re-cloud keep (`sCbWbdKept`), whatever the count (`CloudedCore.WbdLateKill`). A data object that was in the world
+   before the page-in is never touched. Origin unknown (no start set): the §93 count rule as before. A re-cloud page row
+   (`!WbdReplayDue`) never kills (§141 keeps its data objects). The active household's lot, or any household lot while the active
+   household is unknown outside Play Flow, stays untouched (§99).
+2. **Save guard.** A save can come between the replay and the ceiling (BP case). `CbSaveFlush` now runs the origin kill on every
+   replayed check before the write (origin known only; a pre-start lot only after EA's world start, §146); the `save-flush` line gets
+   `late=`.
+3. **Foreign-owned objects out of every count.** `CbState` (mark, page-in check, round trip, save stage, ids) leaves out an object whose
+   EA owner lot (`GameObject.GetOwnerLot()`, field `mOwnerLot`, set once at the first lot by `UpdateOwnerLot`, persisted [verified,
+   decompiled GameObject]) is another lot: out of count (when in the lot's vector), census, worth and the ids list, kept in the world,
+   as §143 does for a visiting Sim's phone (`CloudedCore.ForeignOwnedOut`). Strict (counted) when the owner lot is unknown, the same
+   lot, or its household is the active one (or any household while the active one is unknown outside Play Flow).
+
+Lines: `cloudedborn: wbd-late lot= destroyed= kept= basis=origin|count passes=`; `save-flush ... late=`.
+Selftests (cloudedcensus): exact count with our leftover killed; foreign surplus 163/161 back to 161 and our leftover killed; a
+pre-existing data object kept; origin unknown = §93; NPC-owned foreign out; household-owned foreign counted; unresolved owner counted.
+Expected on rerun: HS Subalpine `wbd-late ... basis=origin destroyed=1`, page-in `census=equal`, ids `unpaired=0`.
