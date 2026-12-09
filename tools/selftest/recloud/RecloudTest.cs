@@ -155,6 +155,17 @@ static class RecloudTest
 
     static int Main()
     {
+        // ---- recloud-age harness op (spawngate-repro-sv-1207: catch-up dt 1.0h, no spawner alarm due) ----
+        Chk(RecloudCore.AgedOutT(1000000, 24, 10000) == 760000, "aged 24 h: out clock 24 h earlier");
+        Chk(RecloudCore.AgedOutT(1000000, 0.5, 10000) == 995000, "aged half an hour");
+        Chk(RecloudCore.AgedOutT(0, 24, 10000) == 0, "out clock unset: unchanged (CxRecloud skips it)");
+        Chk(RecloudCore.AgedOutT(1000000, 0, 10000) == 1000000, "0 h: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, -3, 10000) == 1000000, "negative hours: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, double.NaN, 10000) == 1000000, "NaN hours: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, RecloudCore.kAgeMaxH, 1) == 1000000 - 240, "the ceiling itself is allowed");
+        Chk(RecloudCore.AgedOutT(1000000, RecloudCore.kAgeMaxH + 1, 1) == 1000000, "over the ceiling: unchanged");
+        Chk(RecloudCore.AgedOutT(50, 24, 10000) == 1, "never before tick 1 (0 would read as unset)");
+        Chk(RecloudCore.AgedOutT(1000000, 24, 0) == 1000000, "no tick rate: unchanged");
         // ---- page-set rule ----
         World w = Lot();
         Dictionary<ulong, RecloudCore.PageNode> nodes = w.Nodes();

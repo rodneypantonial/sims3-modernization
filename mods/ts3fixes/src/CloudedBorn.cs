@@ -266,7 +266,7 @@ namespace Ts3Fixes
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
-            Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
+            sCbWbHooked |= Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", null, typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
             // docs/370 §65.7 urn lookups (kCloudedStableIds): ApplyCloudedIdentity runs in Fixes.ApplyTuned, here it read the C# default
             ApplyCloudedTimeStatue();   // docs/370 §72 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
             ApplyCloudedWorldTypes();   // lever 3 (CloudedWorldTypes.cs): CauseEffectService arrival-pass read hook, inert while kCloudedWorldTypes is off
@@ -1138,7 +1138,8 @@ namespace Ts3Fixes
         // queries see none of them. rerun6: census 811c9dc5 (empty class list) on every page-in, and EnsureLotObjects in the
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
-        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft, Held; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
+        static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
+        class CbCheck { public ulong Id; public int Rc, Passes, WbdLeft, Held; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -1386,7 +1387,8 @@ namespace Ts3Fixes
                 if (k.Parked) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause)
                 pk = k; pt = CbNowUs();
                 // §146: after its twin drop, a pre-start check waits for EA's world start (passes not counted, so the ready test runs again after it)
-                if (k.Replayed && CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, k.Held)) { k.Held++; continue; }
+                if (k.Replayed && k.PreStart && !sCbWorldStarted && k.Held == 0) k.HeldT0 = CbNowUs();
+                if (k.Replayed && CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, sCbWbHooked, k.Held, CbNowUs() - k.HeldT0)) { k.Held++; continue; }
                 k.Passes++;
                 Lot lot = LotManager.GetLot(k.Id);
                 int nat = CloudedIc.LotCount(Lo(k.Id), Hi(k.Id));

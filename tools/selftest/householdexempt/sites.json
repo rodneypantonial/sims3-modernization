@@ -130,6 +130,7 @@
  { "file": "CloudedRecloud.cs", "text": "Household h = v as Household; if (h != null) return \"hh:\" + h.HouseholdId.ToString(\"X16\");", "cls": "vanilla", "test": "pin (names a household, no scope decision)" },
  { "file": "CloudedRecloud.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
  { "file": "CloudedRecloud.cs", "text": "Sim selected = Sim.ActiveActor;", "cls": "read", "test": "pin (read for the next decision)" },
+{ "file": "CloudedRecloud.cs", "text": "if (Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold)) { hh++; continue; }", "cls": "exempt", "test": "recloud-age harness op: unknown scope and the household lot are skipped (RecloudTest AgedOutT + catch-up exemptions)" },
  { "file": "CloudedRecloud.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "read", "test": "pin (recloud-fill harness op: read for RcFillHousehold)" },
  { "file": "CloudedRecloud.cs", "text": "Sim sel = Sim.ActiveActor;", "cls": "read", "test": "pin (recloud-fill harness op: read for RcFillHousehold)" },
  { "file": "CloudedRecloud.cs", "text": "if (lot == null || hh == null || sel == null || lot.Household == hh || lot == sel.LotCurrent || lot == sel.LotHome) return \"household\";", "cls": "exempt", "test": "pin (recloud-fill: household lot, selected Sim lot, unknown scope refused)" },

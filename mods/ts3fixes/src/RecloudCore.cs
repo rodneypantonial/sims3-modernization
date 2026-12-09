@@ -548,6 +548,16 @@ namespace Ts3Fixes
             }
             return true;
         }
+        // harness op recloud-age:<hours> (docs/370 §54.3 repro): a re-clouded lot still out counts as out <hours> longer, so its page-in
+        // catch-up replays the spawner / plant alarms a short repro never reaches (spawngate-repro-sv-1207: dt=1.0h, mechanisms=none).
+        // Out clock unset (0) or hours outside (0, kAgeMaxH]: unchanged; never before tick 1.
+        public const double kAgeMaxH = 240;
+        public static long AgedOutT(long outT, double hours, long ticksPerHour)
+        {
+            if (outT <= 0 || !(hours > 0) || hours > kAgeMaxH || ticksPerHour <= 0) return outT;
+            long back = (long)(hours * ticksPerHour);
+            return outT - back >= 1 ? outT - back : 1;
+        }
         // an outside object the drop is charged with that no record explains (ring intact): the destroy-ring line's unexplained count
         public static bool RingUnexplained(bool ours, bool baseline, bool ringLost, bool game) { return OutByDrop(ours, baseline, ringLost, game) && !ours && !ringLost; }   // OutByDrop without ours already needs !baseline
 
