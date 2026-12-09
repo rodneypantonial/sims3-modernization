@@ -230,6 +230,23 @@ namespace Ts3Fixes
         // (bp-clouded-proxy c1207r1f: equal 0 missing 67 regen 88). Lot ids come from the .world and stay. Others keep the id key.
         static Dictionary<string, string> sCbCareerBase, sCbCareerBaseRes;
         static Dictionary<string, bool> sCbCareerBasePick;   // no HashSet: System.Core is not referenced
+        // every boss / coworker the household's jobs had at any census or before a harness job change (process lifetime): EA's
+        // Career.SetBoss promotes the pick to kMinimumBossLevel 5 (Career.cs SetBoss) and ChooseBossFromSet / AddCoworker hand an
+        // unemployed NPC the job, so a pick of a job the household left before the census still differs between the two games
+        // (sv-l1-prosports-1207 1208o: Nick Alto's Business boss, Iqbal Alvi 3 -> 5 in game 1, Thornton Wolff 4 -> 5 in game 2)
+        static readonly Dictionary<string, bool> sCbPickSeen = new Dictionary<string, bool>();
+        static void CkNotePicks(Dictionary<string, bool> into)
+        {
+            Household hh = Household.ActiveHousehold;
+            if (hh == null) return;
+            foreach (SimDescription d in hh.AllSimDescriptions)
+            {
+                Occupation o = d != null && d.CareerManager != null ? d.CareerManager.Occupation : null;
+                if (o == null) continue;
+                if (o.Boss != null) into[CkKey(o.Boss)] = true;
+                if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) into[CkKey(c)] = true;
+            }
+        }
         static string CkKey(SimDescription d)
         {
             Household h = d.Household;
@@ -248,11 +265,9 @@ namespace Ts3Fixes
                             now[k] = RhOcc(d.CareerManager.Occupation) + "/" + RhOcc(d.CareerManager.School);
                             nowDesc[k] = d;
                             if (h.LotHome != null) res[k] = d.FullName;
-                            Occupation o = h == Household.ActiveHousehold ? d.CareerManager.Occupation : null;
-                            if (o == null) continue;
-                            if (o.Boss != null) pick[CkKey(o.Boss)] = true;
-                            if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) pick[CkKey(c)] = true;
                         }
+            CkNotePicks(pick);
+            CkNotePicks(sCbPickSeen);
             string held = " held " + sRhHeld.Count;
             if (store) { sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick; return "cloudedborn: careers stored " + now.Count + held + " residents " + res.Count + " picks " + pick.Count; }
             if (sCbCareerBase == null) return "cloudedborn: careers REFUSED no baseline";
@@ -271,7 +286,7 @@ namespace Ts3Fixes
                 }
                 if (kv.Value != "-/-") jobs++;
                 if (v == kv.Value) eq++;
-                else if (sCbCareerBasePick.ContainsKey(kv.Key) || pick.ContainsKey(kv.Key)) picks++;
+                else if (sCbCareerBasePick.ContainsKey(kv.Key) || pick.ContainsKey(kv.Key) || sCbPickSeen.ContainsKey(kv.Key)) picks++;
                 else
                 {
                     diff++;
@@ -288,6 +303,28 @@ namespace Ts3Fixes
             DiagLine(l);
             return l;
         }
+        // light key logging (bp-clouded-rhhh 1208o: 42 NPC jobs -> none with no rhleave / park line): which path drops a job that
+        // was not parked while lots are clouded, its building and whether that building's lot is out. DiagLine: ts3native.log.
+        static int sCkDropLogged;
+        static void CkDropLog(string kind, Occupation o, string by)
+        {
+            if (++sCkDropLogged > 60) return;
+            try
+            {
+                Career c = o as Career;
+                ObjectGuid g = c != null ? (ObjectGuid)sRhOwner.GetValue(c) : ObjectGuid.InvalidObjectGuid;
+                GameObject owner = g == ObjectGuid.InvalidObjectGuid ? null : GameObject.GetObject(g) as GameObject;
+                ulong rec = c != null ? RhRecLot(g) : 0;
+                SimDescription d = o.OwnerDescription;
+                string l = "cloudedborn: careers " + kind + " sim=" + (d != null ? d.FullName + " scope " + RhScope(d) : "?") + " job " + o.Guid + ":" + o.CareerLevel
+                    + " owner=" + (g == ObjectGuid.InvalidObjectGuid ? "none" : g.Value.ToString("X") + (owner == null ? " gone" : " in")
+                        + (owner != null && owner.LotCurrent != null ? " lot=0x" + owner.LotCurrent.LotId.ToString("X16") + (CbOut(owner.LotCurrent) ? " out" : "") : ""))
+                    + " rec-lot=0x" + rec.ToString("X16") + " by " + by;   // no Career Locations read: its hook may page a lot in
+                ShortcutLog(l); DiagLine(l);
+            }
+            catch (Exception x) { DiagLine("cloudedborn: careers " + kind + " log threw " + x.GetType().Name); }
+        }
+
         // a missing resident (sv-clouded-proxy 1208k: Judy Bunch, Household set to none during the born load): where the name is now
         static string CkWhere(string name)
         {
@@ -349,8 +386,10 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception) { job = school = null; }
+                Occupation pre = CbCount() > 0 ? cm.Occupation : null;   // diag: a job EA's fixup drops silently (mJob = null)
                 try { FixOrig(); }
                 finally { if (masked != null) RhHhUnmask(cm, masked); }
+                if (pre != null && cm.Occupation == null) CkDropLog("load-drop", pre, "CareerManager.OnLoadFixup");
                 if (d == null) return;
                 // held: the manager stays without the job until the rebind (no reader sees a half-fixed career)
                 RhHeld h;

@@ -104,6 +104,7 @@ namespace Ts3Fixes
                 if (loc == null) return "cloudedborn: prosports join ok=False why=no stadium";
                 AcquireOccupationParameters p = new AcquireOccupationParameters(loc, false, false);
                 p.ForceAutomaticChange = true;   // harness join: no leave-old-job yes/no dialog
+                CkNotePicks(sCbPickSeen);   // the job it leaves: its EA boss / coworker picks stay out of the careers compare
                 bool ok = s.AcquireOccupation(p);
                 Career c = s.SimDescription.CareerManager.Occupation as Career;
                 return "cloudedborn: prosports join ok=" + ok + " bound=" + (c is ProSports && c.CareerLoc != null);
