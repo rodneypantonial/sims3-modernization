@@ -25,6 +25,15 @@ namespace Ts3Fixes
         }
         static int Count(int[] items, int ls) { return ls >= 0 && ls < items.Length ? items[ls] : 0; }
 
+        // docs/398: the page-in lead in sim hours widens with the game speed (a page-in takes the same real time, a sim hour passes
+        // faster): speed 1 normal / paused, 2 double, 3 triple, 4 ultra, as CloudedSliced's ETA factor. Never below the base lead.
+        public static float Lead(float baseHours, int speed) { return baseHours * (speed < 1 ? 1 : speed > 4 ? 4 : speed); }
+
+        // docs/398 (I-742-6): EA's SetSeason resets Sims / intersecting objects and regenerates the imposter only in a yielding
+        // context. kKickNow = already yielding; kKickDefer = hand the kick to a one-shot task; kKickSkip = do not kick (unknown scope).
+        public const int kKickNow = 0, kKickDefer = 1, kKickSkip = 2;
+        public static int KickRoute(bool knownScope, bool yielding) { return !knownScope ? kKickSkip : yielding ? kKickNow : kKickDefer; }
+
         // Open hours [open, close) with the page-in lead before the opening, midnight wrap as CloudedCore.InOpenHours. A lead that
         // reaches past the closing hour covers the whole day (open == close: a 24 h span, always open).
         public static bool InWindow(float hour, float open, float close, float lead)

@@ -9099,3 +9099,13 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 | V-743-4 | 370 §169 | The 1208 rhquery-off arm ran with `kCloudedRabbitHoleDeferredQuery` on | its log's settings line | grep | on | off | **verified** |
 | I-743-5 | 370 §169 | A combo child rabbit hole exists while its parent is born, and its `CareerLocation` is not in `Career.Locations`, so EA's load fixup drops the job (P1) | census rows `@FFFF../-20000`, bornscript held combos, Career.cs:2679-2705 | load-drop line `owner=.. in` on the next run | in, lot FFFF | none / gone | **inferred** |
 | I-743-6 | 370 §169 | Born-lot BP jobs carry owner id `Invalid` in the new-game data (BP households imported per game) | new SimDescriptionIds per BP game (§77), no park line | load-drop / leave-run `owner=none` | none | gone (mask missed) | **inferred** |
+
+## 751. Festival follow-ups (2026-12-09, docs/398, static + selftest, no game run)
+
+Same columns as §3. Decompiled Sims3GameplaySystems (game-copy, not committed).
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-751-1 | 398 | `SetSeason` resets Sims / objects (`SetObjectToReset`, two `Simulator.Sleep(0)`) only with `CheckYieldingContext(false)` true; `RegenImposter` / `SetImposterMode` likewise (community lot) | SeasonalLotMarker.cs 812, 853, 965, 1010 | - | - | - | **verified** (settles the premise of I-742-6) |
+| I-751-2 | 398 | A task's `Simulate` runs in a yielding context, so the deferred kick (`FlKickTask`) gets the resets and the imposter regeneration | other `Task` subclasses here call `Simulator.Sleep(0)` in `Simulate` (CbTask) | `festival-kick .. deferred yielding=1` | 1 | `yielding=0` | inferred |
+| I-751-3 | 398 | A page-in takes about the same real time at every game speed, so the lead must scale with the sim-time rate (factor 1/2/3/4 as the ETA) | `CloudedSliced.SpiEtaMs` factor; no measurement of the sim-hour length at Skip | `festival-due .. window` hours at a page-in at speed 3 | opening not yet passed | page-in after the opening | inferred |

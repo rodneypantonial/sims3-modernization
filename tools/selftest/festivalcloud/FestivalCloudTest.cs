@@ -62,6 +62,24 @@ static class FestivalCloudTest
         Eq("win long wrap span covers day", true, CloudedFestivalCore.InWindow(1.5f, 2f, 1f, 2f));
         Eq("win zero lead at open", true, CloudedFestivalCore.InWindow(8f, 8f, 23f, 0f));
 
+        // Lead (docs/398): widens with the game speed, clamped 1..4
+        Eq("lead normal", 1f, CloudedFestivalCore.Lead(1f, 1));
+        Eq("lead paused/zero", 1f, CloudedFestivalCore.Lead(1f, 0));
+        Eq("lead negative speed", 1f, CloudedFestivalCore.Lead(1f, -2));
+        Eq("lead double", 2f, CloudedFestivalCore.Lead(1f, 2));
+        Eq("lead triple", 3f, CloudedFestivalCore.Lead(1f, 3));
+        Eq("lead ultra", 4f, CloudedFestivalCore.Lead(1f, 4));
+        Eq("lead above ultra clamped", 4f, CloudedFestivalCore.Lead(1f, 9));
+        Eq("lead scales the base", 1.5f, CloudedFestivalCore.Lead(0.5f, 3));
+        Eq("lead widens the window", true, CloudedFestivalCore.InWindow(5f, 8f, 23f, CloudedFestivalCore.Lead(1f, 3)));
+        Eq("lead normal does not", false, CloudedFestivalCore.InWindow(5f, 8f, 23f, CloudedFestivalCore.Lead(1f, 1)));
+
+        // KickRoute (I-742-6): unknown scope never kicks; a yielding context kicks now, otherwise a one-shot task
+        Eq("route unknown yielding", CloudedFestivalCore.kKickSkip, CloudedFestivalCore.KickRoute(false, true));
+        Eq("route unknown not yielding", CloudedFestivalCore.kKickSkip, CloudedFestivalCore.KickRoute(false, false));
+        Eq("route known yielding", CloudedFestivalCore.kKickNow, CloudedFestivalCore.KickRoute(true, true));
+        Eq("route known not yielding", CloudedFestivalCore.kKickDefer, CloudedFestivalCore.KickRoute(true, false));
+
         // Hold
         Eq("hold not festival", null, CloudedFestivalCore.Hold(true, 0, false, false, false, true, true, true, 0));
         Eq("hold off marker", "festival", CloudedFestivalCore.Hold(false, 1, false, false, false, false, false, false, 0));
