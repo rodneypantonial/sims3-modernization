@@ -7214,3 +7214,35 @@ linked=0 stops the job at once as a hollow repro). Queue `clouded-masterpush-sv-
 needed the Rivervue save): requires the setup line, `list-fx=[1-9]`, `check ... equal`; forbids `setup .*speakers=0`, `differs`,
 `threw`, household scope; regexCases for each. Builds `-mrp2` (below).
 The off speaker case (`kAddDrop`) is not exercised live (a mixed on / off pair in one room is re-derived by EA at placement, R3).
+
+### 166.7 Readiness of the §166.6 change (offline, 2026-12-09)
+
+- **Branch coverage**: core 16 of 16 decision outcomes (8 decisions x true / false; the broken decision now picks `kListFx`). Game half
+  not run offline; 11 static wiring rules (the 9 of §166.5 plus: the broken branch does the list add and `SetupEffects`, the check row
+  carries `MrpListed`).
+- **Mutants**: 27 made, 27 killed: core 15 (the 12 of §166.5 with `always-fx-only` now `always-list-fx`, plus `broken-as-drop`,
+  `row-drops-list`, `expect-forgives-list`), model 1 (`skip-readd`: the broken speaker's list step left out of the replay model),
+  wiring 11 (the 9 of §166.5 plus `readd-skipped`, `check-ignores-list`). householdexempt 42 / 42, two harness sites listed (the
+  `masterpush-setup` pick: community, no household, not the active lot).
+- **Static**: Steam build compiles, `refs-resolve-check` 0 unresolved against Steam 1.67 (new reflected members `Stereo.mAdditionalSpeakers`,
+  `Stereo.RankStereosInLot`); the EA port (`bugfix/ea-master-repush-1209`, set `clouded-1208l-ea169-sp-fix3b` = fix3 + this, queue
+  `ss-census-masterpush-fix3b-1209-ea`) checks them against 1.69. Builds `ts3fixes.package.clouded-cost-1208o-mrp2` and
+  `-s2-mrp2` at efbe75e92: tunings key by key equal to `-mrp` / `-s2-mrp` (the tuning digest differs: XML text, not values).
+  Queue `clouded-masterpush-sv-1209` dry-run: parse and regexCases ok (setup line, `list-fx=[1-9]`, `setup .*speakers=0` forbid,
+  each with match / noMatch), preflight fails here only on the 1208o asi / ini / agent pins, which live on the Steam machine; the
+  `-s2-mrp2` pin resolves. Repro mustMatch lines tested against the op's own line text (hit and miss each).
+- **Pre-mortem** (changed code):
+  1. `mAdditionalSpeakers` unreadable (renamed field): `MrpList` null -> the broken speaker counts `no-master`, its row reads ml=0, the
+     check differs: a visible FAIL, never a silent pass; refs check finds the field in both assembly sets.
+  2. Double entry: the add is guarded by `Contains`, as EA's own.
+  3. The dead-entry drop removing a live speaker: only `HasBeenDestroyed` entries; it runs at CbFinish, never inside an EA loop over the list.
+  4. Setup places nothing (EP6 missing on the Steam install, wall-object placement refused, no deferrable lot): `speakers=0` -> the
+     step's `hollow` stops the job at once; queue forbid `setup .*speakers=0` as the second net.
+  5. Speaker not linked (rank not done): EA's `RankStereosInLot` runs inside the op before the speaker is placed; `linked=0` -> hollow.
+  6. Same-room peer re-deriving on / off at the page-in (R3, I-737-9): one speaker only.
+  7. Setup lot refused later by the stage (a Sim walks on, camera): all paused from the setup to the save; a missing check line fails
+     the require (FAIL with the setup line naming the lot, read it as a setup miss, not a fix failure).
+  8. Household lot picked: impossible by the pick (community, `Household == null`, not the active lot, `MrpScope` ok); scope lines forbidden.
+  9. A playing stereo on a deferred lot is new to the SV saveload census: a `census=differs` there is a census finding to triage
+     (stereo effect records are `remade` in static coverage), not a re-push verdict.
+  10. EA queue lines renamed (`fx-only` -> `list-fx`): only noMatch / sample text used the old word; no require keyed on it.
