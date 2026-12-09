@@ -1042,8 +1042,11 @@ static void ClStemKey(const wchar_t* src, char* out, size_t cap) {
     char* dot = strrchr(n, '.');
     const char* sl = strrchr(n, '\\');
     if (dot && (!sl || dot > sl)) *dot = 0;
-    const size_t l = strlen(n);  // a save's working copy is "<world>_0x<16 hex>.nhd" [inferred from rerun logs]: same key as the world
-    if (l > 19 && !_strnicmp(n + l - 19, "_0x", 3) && strspn(n + l - 16, "0123456789abcdefABCDEF") == 16) n[l - 19] = 0;
+    // a save's working copy is "<world>_0x<hex>.nhd": 16 hex in older rerun logs, 8 in 1208o sv-saveload
+    // ("Sunset Valley_0x0859db3c.nhd" wrote Sunset_Valley.txt, read Sunset_Valley_0x0859db3c.txt): same key as the world
+    char* x = strrchr(n, '_');
+    const size_t h = (x && (!sl || x > sl)) ? strlen(x) - 1 : 0;  // chars after '_'
+    if (h >= 3 && h <= 18 && !_strnicmp(x, "_0x", 3) && strspn(x + 3, "0123456789abcdefABCDEF") == h - 2) *x = 0;
     ClKey(n, out, cap);
 }
 // 0 = defer; else the refusal (kClWhy). Household guard: community only, never the active lot, only listed lots.

@@ -254,7 +254,13 @@ namespace Ts3Fixes
                             if (o.Coworkers != null) foreach (SimDescription c in o.Coworkers) if (c != null) pick[CkKey(c)] = true;
                         }
             string held = " held " + sRhHeld.Count;
-            if (store) { sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick; return "cloudedborn: careers stored " + now.Count + held + " residents " + res.Count + " picks " + pick.Count; }
+            if (store)
+            {
+                sCbCareerBase = now; sCbCareerBaseRes = res; sCbCareerBasePick = pick;
+                string st = "cloudedborn: careers stored " + now.Count + held + " residents " + res.Count + " picks " + pick.Count;
+                DiagLine(st);   // rerun-tail-1209: queues logRequire this line in ts3native.log; it was only the step answer
+                return st;
+            }
             if (sCbCareerBase == null) return "cloudedborn: careers REFUSED no baseline";
             int eq = 0, diff = 0, missing = 0, jobs = 0, regen = 0, picks = 0;
             string first = null;

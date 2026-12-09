@@ -24,6 +24,12 @@ static void TestCloudedSaveLoad() {
     ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley.nhd", a, sizeof a), ClStemKey(L"D:\\g\\Sunset Valley.world", b, sizeof b);
     assert(!strcmp(a, "Sunset_Valley") && !strcmp(a, b));
     ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd", a, sizeof a), assert(!strcmp(a, b));
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x0859db3c.nhd", a, sizeof a), assert(!strcmp(a, b));  // 1208o sv-saveload: 8 hex
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x7.nhd", a, sizeof a), assert(!strcmp(a, b));
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x0859db43ad4b8f2e1.nhd", a, sizeof a), assert(strcmp(a, b) != 0);  // 17 hex: not a copy suffix
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x.nhd", a, sizeof a), assert(strcmp(a, b) != 0);                   // no digits
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x08g9.nhd", a, sizeof a), assert(strcmp(a, b) != 0);               // not hex
+    ClStemKey(L"C:\\u\\x\\Sunset Valley0x0859db3c.nhd", a, sizeof a), assert(strcmp(a, b) != 0);            // no underscore
     static char buf[2048];
     ClLot l[3] = {{0x4F3A21, 12, 0xABCD, 7, 0}, {0x99, 3, 1, 0, CL_VACANT | CL_PAGED}};  // only the vacant bit is written
     const int k = ClDeferFormat(buf, sizeof buf, 0x1122334455667788ull, 0x42, l, 2);
