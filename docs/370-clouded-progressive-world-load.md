@@ -6906,3 +6906,7 @@ mtime of the same blobs, not a gap). Verdict: our bug (census), 4 lots [verified
   I-742-2 stays unproven; worth rule unchanged.
 Set `clouded-1208l-ea169-sp-fix2f` (ts3fixes only; asi / ini / agent = fix2d bytes). Rerun check: no `differs` line, `roundtrip ...
 differs 0`, `tomb treasure replay ... made=` counts the panel, `tomb treasure check ... chests=`.
+
+## 81.3 Sweep: guard refusals retry once, then SKIP (2026-12-09, `bugfix/harness-sweep-refusal-retry-1209`, harness only, selftest PASS, not run)
+
+Decision (Rodney): a correct guard refusal never FAILs a lot. `clouded-sweep.ts`: refusals by design (`refusedSkip`: pinned, a Sim refers, kept household Sims) stay an immediate SKIP. Any other `recloud refused lot=0x..: <reason>` (`refusedTransient`: an object on the lot is in use, a role / situation / service refers to the lot, route cancel or desim in flight, heading Sims) puts the lot at the end of the same sweep; the retry asks only the re-cloud again (the lot is still paged in). Cleared on the retry = normal PASS path; refused again = SKIP `re-cloud refused twice (retried once)`. The reason (ids and counts folded to N) is counted in the summary, appended after the unchanged `lots N PASS p FAIL f SKIP s N/A a not-reached .. budget ..` fields: `... refused: <reason> x k, ...` (no line, no parser change, when nothing was refused). Everything that is not a refusal (stalls, census/pose differs, page-in refused, script errors) still FAILs. [verified: clouded-sweep.ts --self-test, fake world]
