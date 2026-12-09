@@ -194308,7 +194308,7 @@
     "note": "NOT RUN (2026-12-05). Mark game, born game + fill, then ids + dead-Sim relationship reference; re-cloud an NPC home with a car, a venue and a cemetery (rabbit hole: pinned, soft), page in, ids equal; cemetery again; save; reload; ids equal again.",
     "expect": "every idsrefs step differs 0 dangling 0 career-unresolved 0 vehicle-new 0; every deadrel step differs 0 disposed 0 lost 0 ghost-lost 0; ghost rule: ghostout, cemetery clouds after the ghost desim, held, idle alarm left > 0 after page-in, spawn alarm a later night, ghost spawns at the urn",
     "regexCases": {
-      "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)": {
+      "recloud: (recloud out lot=|recloud refused lot=|REFUSED|.*pinned: rabbit hole)": {
         "match": [
           "ts3fixes: recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim refers to the lot",
           "recloud: REFUSED busy with recloud",
@@ -194760,7 +194760,7 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)"
+              "matches": "recloud: (recloud out lot=|recloud refused lot=|REFUSED|.*pinned: rabbit hole)"
             }
           ],
           "everyS": 2,
@@ -195192,7 +195192,7 @@
     "note": "NOT RUN (2026-12-05). Mark game, born game + fill, then ids + dead-Sim relationship reference; re-cloud an NPC home with a car, a venue and a cemetery (rabbit hole: pinned, soft), page in, ids equal; cemetery again; save; reload; ids equal again.",
     "expect": "every idsrefs step differs 0 dangling 0 career-unresolved 0 vehicle-new 0; every deadrel step differs 0 disposed 0 lost 0 ghost-lost 0",
     "regexCases": {
-      "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)": {
+      "recloud: (recloud out lot=|recloud refused lot=|REFUSED|.*pinned: rabbit hole)": {
         "match": [
           "ts3fixes: recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim refers to the lot",
           "recloud: REFUSED busy with recloud",
@@ -195602,7 +195602,7 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)"
+              "matches": "recloud: (recloud out lot=|recloud refused lot=|REFUSED|.*pinned: rabbit hole)"
             }
           ],
           "everyS": 2,
