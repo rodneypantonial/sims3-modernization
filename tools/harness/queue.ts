@@ -3547,6 +3547,8 @@ async function closeGame(probePid?: number) {
   for (let i = 0; i < 60 && gameRunning(); i++) { await sleep(1000); if (i % 10 === 9) kill(); }
   if (gameRunning()) log(`closeGame: ${GAME_EXE} still running after 60 s`);
   else { const left = killLeftovers(); if (left.length) log(`closeGame: leftovers killed: ${left.join('; ')}`); } // EA helpers of a hung launch (docs/236 round 4)
+  // the player's Options.ini values (audio keys, intro tutorial) go back once the game cannot rewrite the file; no-op when nothing was recorded
+  if (!gameRunning()) { const r = spawnSync('python', [join(ROOT, 'tools', 'probe', 'ts3probe.py'), 'restore-options'], { windowsHide: true, encoding: 'utf8', timeout: 30000 }); if (r.status !== 0) log(`closeGame: Options.ini restore failed: ${(r.stderr || r.stdout || '').trim().slice(0, 200)}`); }
 }
 // an EA crash report (xcpt*.txt) written since the job started
 const crashReportMs = (since: string): number => {
