@@ -138,6 +138,7 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   const misKeys = Object.entries(d).filter(([k, v]) => misKey(k) && v > 0).map(([k, v]) => `${k}=${v}`);
   const misL = lines.find(l => misLine(l) && !/^PASS/.test(l) && !NOT_A_FAIL.test(l));
   if (misKeys.length || misL) return mk('MISMATCH', misKeys.length ? misKeys.join(', ') : misL!);
+  if (row.error && /no display for D3D/.test(String(row.error))) return mk('VOID', `console inactive, no data: ${String(row.error).split('\n')[0]}`); // docs/236: RERUN, no triage (no voidErr, not unclear)
   if (row.error && NEVER_RAN.test(String(row.error))) return mk('VOID', `never reached the game: ${String(row.error).split('\n')[0]}`, { voidErr: true });
   // a crash, a timeout or a real FAIL line always wins, also over a noise / cancel / void line in the same row
   const failLines = lines.filter(l => BAD_LINE.test(l) && !NOT_A_FAIL.test(l));
@@ -284,6 +285,7 @@ function selfTest() {
   assert.equal(J({ pass: false, verdict: ['VOID: runInvalid: noisy machine (other CPU 14% >= 10%); noise high'] }).kind, 'VOID');
   assert.equal(J({ pass: false, error: 'asi missing: x (refused before touching the game)' }).voidErr, true);
   assert.equal(judge('q', undefined, { id: 'z' }).kind, 'VOID');
+  { const c = J({ pass: false, error: 'session disconnected from console (another user is active); no display for D3D; refused before the game started', verdict: ['VOID: console inactive, no data (rerun): x', 'FAIL: UNKNOWN: no ts3native.log copy'] }); assert.deepEqual([c.kind, c.suggest, !!c.voidErr, !!c.unclear, needsAgent([c])], ['VOID', SUGGEST.VOID, false, false, false], 'console refusal: RERUN, no triage'); }
   assert.equal(J({ na: true, verdict: ['N/A: vanilla'] }).kind, 'VOID');
   assert.equal(J({ pass: false, verdict: ['FAIL: hollow repro: the P4 internal calls were never registered'] }).kind, 'HOLLOW');
   // real lines: a world named Hollow or a deadsimhollow counter is not a hollow verdict (mh-clouded-sweep 2026-12-08)

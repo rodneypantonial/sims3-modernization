@@ -510,3 +510,10 @@ A profile job failed on the clock guard with EA's age-up dialog on top: the auto
 | permanent | FAIL at once with the reason | tutorial running, unknown op, wrong world, feature/switch off, household rule (5) |
 | transient | keep polling | loading/busy/paused/already running, state not reached yet (2) |
 | unknown | keep polling, log `until refused-unknown: <text>` once | anything unlisted |
+
+## Console taken by another user: hold, not fail (2026-12-09)
+
+EA laptop: another Windows user took the console (our session `Disc`), and every job refused at launch (`session disconnected from console (another user is active); no display for D3D`, then `FAIL: UNKNOWN: no ts3native.log copy`), burning whole queues and chains.
+- `queue.ts` runs the `ts3probe.py session-check` (the same check that produces the refusal) before EACH job, which includes the queue's first job. Not ok: `hold.ts` `waitConsole` writes the hold `console-inactive: session N Disconnected, console held by another user @ <UTC> owner=<checkout>`, checks every 30 s (a line every 5 min; waiting is not a failure) and removes the hold when the console is back, only if this preflight set it. A hold that already exists (Rodney's) is never overwritten or removed. Chains gate on the hold file, so they keep waiting. Dry runs skip it.
+- A refusal that still gets through (the console went between the check and the launch) is row VOID "console inactive, no data (rerun)": `verdict.ts` answers VOID / RERUN with no `voidErr` and no `unclear`, so `needsAgent` is false (no triage, no skip-fixed gate); the queue does not stop and the "no ts3native.log copy" FAIL is not added.
+- Self-checks: `hold.ts` (active console: no hold; Disc + other user: hold with reason and owner, cleared on return; another hold left alone), `verdict.ts` (refusal row = VOID, RERUN, no agent), `queue.ts` (`consoleRefusal`). No game run.
