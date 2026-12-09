@@ -6678,3 +6678,40 @@ Jobs `bp/ip/sv-clouded-lever1c` of `clouded-r1f-batch2-rerun1-1208` (chain cloud
   refused, not paged in; a must-load took it over: `no-armed-read`). Every `clouded-store-census-*` repro runs it once (soft step)
   after the unhold, before the `recloud-in` net: PASS = `read-sliced` with slices >= 1 or an `n/a` (info); `read-whole` for that lot
   fails the step. Harness op only; no switch, no player-visible change.
+
+## 157. Season, festival and lot-type mutations on paged-out lots (lane A) (2026-12-09, `feature/clouded-mutation-catchup-seasons-1209`, built, NOT RUN)
+
+Study and site table: `docs/clouded-mutations-seasons.md` (ids M1-M18). Code: `CloudedSeasonMutations.cs`, `CloudedSeasonReplay.cs`.
+Ledger: docs/51 §732. Counters 6090-6099 (registry `fixes-6090`).
+
+- **M18 (exactness, always on with cloudedborn, no own switch)**: EA's lot type change (`EditTownModel.ChangeLotTypeHelper`; every
+  path: Edit Town, resort conversion and purchase, build-mode resort / no-visitors) looks up the objects the new type forbids with
+  `lot.GetObjects` and deletes them. A paged-out lot has none: the Edit Town prompt was skipped and the objects came back at page-in
+  (save-visible damage we caused). A pre-hook on the helper pages the lot in first (`CbFirst`, as the move-in and real-estate
+  readers): EA then sees the lot as vanilla does. Why no switch: it only restores the vanilla state (lot loaded) before EA reads it,
+  as §60 B4 does for EA's venue placement. Line `cloudedborn: lot-type page-in lot=.. to=<type/sub/res> ok|STILL-OUT`;
+  6090 page-ins, 6091 still out (must 0).
+- **M4 (always on, only narrows re-cloud)**: `RcObjectsRefusal` refuses a festival lot (a `SeasonalLotMarker` on it, or the
+  `kEP8_Festival` sub type): `recloud refused lot=..: festival (markers=n sub=..)`. With Seasons on a marker always holds a season set
+  (docs/51 V-732-5), so "festival active or scheduled" = marker present. No state is cached. The pickers (`RcPick`, `RcPickKind`
+  incl. its "any" fallback) skip such lots, the candidate list's refused-lot skip covers explicit ids, and `clouded-sweep.ts`
+  reports the refusal as SKIP (`festivalRefused`). Counter 6092. This closes M1, M2, M3, M5 and M17 for re-cloud.
+- **`kCloudedSeasonReplay` (default off, needs cloudedborn)**, from a memory-only log of `kSeasonTransition` and
+  `kWorldFreezingOrMelting` events (this session; nothing in the save): born festival page-in replays a missed 3:00 kick
+  (`IsKickNeeded`, then `UpdateSeason`, then `ChangeSeason`'s egg-hunt step without its Sim part; M2 / M5);
+  `EggHuntController.RefreshEggs` pages its lot in first (M5); the page-in season step (`CbDayReplay`, born and re-cloud) fades
+  wildflowers after a Winter transition (M6), rots leaf piles (M8), sets face-paint parts (M13, one random draw: random-equal), replays
+  each missed freeze / melt event in order on snowmen and igloos (M12) and calls `World.LotSnowUpdate` (M10). Line
+  `cloudedborn: season-step lot=.. seasons= winter= melts= wildflowers= leafpiles= melt-objs= booths= snow= path=born|recloud`;
+  the active household's lot and an unknown scope are skipped and logged. Plus the earlier M16 re-cloud day replay and M3 lights.
+- **Harness ops** (`CloudedBornCheck`, also with born off): `recloud-lottype:<hex|out|vacant>:<CommercialLotSubType>` (EA's
+  `ChangeLotType`; answers `was-out out-now forbidden-left objects-before forbidden-before objects-after ensure-delta`),
+  `recloud-melt:<amount>`; `recloud-kind:vacant` (a furnished vacant home).
+- **Queues (written, NOT RUN)**: `clouded-seasonmut-gate-1209` (M18 exactness gate, to be chained: SV fix + vanilla arm, EA Aurora
+  Skies fix + vanilla arm; pass = forbidden-left 0, page-in ok, census equal, ensure-delta equal across arms by hand) and
+  `clouded-seasonmut-catchup-1209` (catch-up, not chained). Repros `clouded-lottype-sv|-vanilla-sv|-as|-vanilla-as`,
+  `clouded-seasonmut-sv|-as`.
+- Coverage: 18 of 18 sites covered or shown self-healing: always on M4, M18; switch M2, M3, M5, M6, M8, M10, M12, M13, M16; already
+  covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
+  self-heal M9 (I-732-9), M11, M14, M15.
+

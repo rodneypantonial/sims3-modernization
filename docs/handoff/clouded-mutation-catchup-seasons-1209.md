@@ -1,10 +1,10 @@
-# Handoff: clouded world / calendar mutations, lane A (2026-12-09)
+# Handoff: clouded world / calendar mutations, lane A (2026-12-09, round 2)
 
-Branch `feature/clouded-mutation-catchup-seasons-1209` on dev `merge/clouded-cost-1208` @ `59dc10d06` (`736211c29` is not on the
-dev remote). Study, table and what is built: `docs/clouded-mutations-seasons.md`. Nothing run.
+Branch `feature/clouded-mutation-catchup-seasons-1209` rebased on dev `merge/clouded-cost-1208` @ `736211c29`. Study + table:
+`docs/clouded-mutations-seasons.md`; design and switches: docs/370 §157; ledger docs/51 §732; counters 6090-6099. Nothing run.
 
-Remaining, in order: (1) festival page-in: `IsKickNeeded` once when a season boundary was crossed (M2), egg-hunt controller as
-`Lot.ChangeSeason` + `RefreshEggs` pre-hook skipping out lots (M5); (2) memory log of `kSeasonTransition` times + page-in season step:
-Wildflower winter fade (M6), LeafPile rot (M8), FacePaintingBooth `UpdateParts` (M13); (3) re-cloud wildflower pick (M7), H9
-marker dedupe on re-cloud (M17), Edit Town / resort conversion pre-hook (M18); (4) repros + queues (Steam SV, EA store world),
-counters via `tools/registry.ts reserve fixes`; docs/51 ledger entries listed in the study.
+All 18 sites covered or self-healing. Open: run `clouded-seasonmut-gate-1209` (M18 exactness gate; chain it after the merger repins
+asi / ini / agent to the merged set and builds the EA 1.69 kit `ts3fixes.package.seasonmut-1209-gate-ea169` with EA refs), then
+`clouded-seasonmut-catchup-1209` when catch-up is back in focus. By hand after the gate: ensure-delta equal across the fix and vanilla
+arms (different vacant homes may be picked; compare per lot class). Inferred mappings to confirm: I-732-3 (objects visible right after
+the sync page-in), I-732-7, I-732-9, I-732-10, I-732-11.

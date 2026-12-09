@@ -1587,3 +1587,5 @@ CslHooks.EndLoadHook,ScriptCore.LoadSaveManager,EndLoadObjects,CloudedSaveLoad.c
 RsReaderHook.ReadObjectsHook,PersistReader,ReadObjects,CloudedReadSlice.cs,ReadObjectsOrig,no,no path to a yield in 1 overload(s),CloudedReadSlice,keep
 RsLsmHook.BindHook,ScriptCore.LoadSaveManager,BindLoadedObject,CloudedReadSlice.cs,BindOrig,no,no path to a yield in 1 overload(s),CloudedReadSlice,keep
 RsLsmHook.EndHook,ScriptCore.LoadSaveManager,EndLoadObjects,CloudedReadSlice.cs,EndOrig,yes,LoadSaveManager::EndLoadObjects > PersistReader::ExecutePostLoads > .. 8 .. > StateMachineClient::RequestState,CloudedReadSlice,"keep, stub remap (SavedStacks.cs)"
+CbLotTypeHook.HelperHook,sSmEditTown,ChangeLotTypeHelper,CloudedSeasonMutations.cs,HelperOrig,?,not found in the index: sSmEditTown::ChangeLotTypeHelper,---- M18,"keep, stub remap (SavedStacks.cs)"
+CbEggHook.RefreshHook,EggHuntController,RefreshEggs,CloudedSeasonMutations.cs,RefreshOrig,yes,EggHuntController::RefreshEggs > EggHuntController::PlaceEgg > .. 2 .. > StateMachineClient::RequestState,CloudedSeasonMutations,"keep, stub remap (SavedStacks.cs)"

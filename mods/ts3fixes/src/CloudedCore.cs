@@ -662,6 +662,27 @@ namespace Ts3Fixes
             return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));
         }
 
+        // docs/370 §157 (clouded season mutations): memory log of world events by clock tick (never saved). Index of the first entry
+        // after t0 (strictly later), or ticks.Count when none; entries are appended in clock order.
+        public static int FirstAfter(List<long> ticks, long t0)
+        {
+            int i = 0;
+            while (i < ticks.Count && ticks[i] <= t0) i++;
+            return i;
+        }
+
+        // M2: vanilla's 3:00 cleanup kicks a festival marker when the season changed since its last swap. A page-in missed that kick
+        // when a season change after t0 was followed by a 3:00 before now. lastChange = tick of the last logged season change (or -1).
+        public static bool KickMissed(long t0, long lastChange, long now, long tph)
+        {
+            if (lastChange < 0 || lastChange <= t0) return false;
+            return DailyRunsBetween(lastChange, now, tph, 3.0) > 0;
+        }
+
+        // M4: a festival lot (EA's SeasonalLotMarker on it, or the Seasons festival sub type) never re-clouds: Lot.Name and
+        // GetMetaAutonomyVenueType read the marker live, so a paged-out marker changes both (docs/370 §157)
+        public static bool FestivalRefused(int markers, bool festivalSubType) { return markers > 0 || festivalSubType; }
+
         // §54: one alarm of a paged-in object as the catch-up sees it. Key = EA's handle; LeftH = real time left now; PeriodH > 0 =
         // repeating; Allowed = its callback is on the catch-up list (others are left as EA set them at the page-in).
         public delegate List<CatchUpAlarm> CatchUpSnapshot();   // no Func<> in the game's .NET 2.0 profile

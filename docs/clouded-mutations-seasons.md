@@ -98,3 +98,29 @@ Queues: none written (coordinator 12-09: no game runs now). When unparked: one S
 kCloudedCatchUp + kCloudedSeasonReplay + kCloudedFestivals; `recloud-kind:venue`, clock past 3:00, `recloud-in`; require the
 `path=recloud` day-replay line, `scriptErrorsMax: 0`, household untouched) and an EA store-world copy; a festival job needs a
 world with a festival lot (none in the shipped world files, docs/370 §70.3).
+
+## Built, round 2 (2026-12-09, rebased on `736211c29`, static + selftest, NOT RUN; docs/370 §157)
+
+| id | now | how |
+|---|---|---|
+| M1 | covered | born: page-in UpdateSeason; re-cloud: festival lots refused (M4) |
+| M2 | covered (switch) | born: missed 3:00 kick replayed by EA's `IsKickNeeded` before `UpdateSeason`; re-cloud: M4 |
+| M3 | covered (switch) | round 1; re-cloud: M4 |
+| M4 | covered (always on) | `recloud refused lot=..: festival` (marker or `kEP8_Festival` sub type); pickers and the sweep skip it |
+| M5 | covered (switch) | kick replay runs `ChangeSeason`'s egg step (no Sim part); `RefreshEggs` pages its lot in first |
+| M6 | covered (switch) | page-in after a logged Winter transition: EA's `OnBaseLifespanEnded` per flower |
+| M7 | covered | `CbWildflowerPick` already sees re-clouded rows (`CbIndex` = native rows) [verified, V-732-8] |
+| M8 | covered (switch) | page-in after any logged transition: EA's `OnSeasonTransitioned`, listener removed as EA's Remove does |
+| M9 | self-heals [inferred, I-732-9] | Lot record `NextLeavesUpdateTime` keeps running |
+| M10 | covered (switch) | `World.LotSnowUpdate` at page-in |
+| M11, M14, M15 | self-heal | unchanged |
+| M12 | covered (switch) | each logged freeze / melt event after t0 through EA's handler, in order |
+| M13 | covered (switch, random-equal) | `UpdateParts(current season)` once after a logged transition |
+| M16 | covered (switch) | round 1 |
+| M17 | covered [inferred, I-732-11] | born: H9 ensure; re-cloud: M4; type change: M18; save: save-complete pages in |
+| M18 | covered (always on, exactness) | pre-hook on `EditTownModel.ChangeLotTypeHelper` pages the lot in first |
+
+Counts: 18 found; 18 covered or self-healing (2 always on, 9 behind `kCloudedSeasonReplay`, 3 already covered, 4 self-heal).
+Known gaps: the event log is per session (a born lot listed from a save manifest misses the previous session's events; world-file
+lots rarely hold these classes); I-732-7 (kick after two season changes in one born stay); M13 draws once instead of once per season.
+

@@ -43,6 +43,9 @@ namespace Ts3Fixes
             try { flags = CbFlagReplay(lot); } catch (Exception x) { flags = "threw " + x.GetType().Name; }
             try { bar = CbBarReplay(lot); } catch (Exception x) { bar = "threw " + x.GetType().Name; }
             CbDiag("cloudedborn: day-replay lot=0x" + id.ToString("X16") + " cleanup=" + clean + " flags=" + flags + " bar=" + bar + (path != null ? " path=" + path : ""));
+            string season;   // docs/370 §157 M6 M8 M10 M12 M13 (kCloudedSeasonReplay; null = off)
+            try { season = SmSeasonStep(lot, t0 >= 0 ? t0 : CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours))); } catch (Exception x) { season = "threw " + x.GetType().Name; }
+            if (season != null) CbDiag("cloudedborn: season-step lot=0x" + id.ToString("X16") + " " + season + " path=" + (path ?? "born"));
         }
 
         // G5: EA's PostWorldLoad venue step, now that the objects are in
