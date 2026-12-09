@@ -173,6 +173,29 @@ static void TestClouded() {
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
     ClLot l[4];
+    {  // docs/394 §14 [Clouded] HouseboatVisual: 'h' line round trip, old list readers skip it, damaged lines refused, show rule
+        ClHbv h = {}, back[2] = {};
+        h.lot = 0x0123456789ABCDEFull, h.hull = 0x00000000DEADBEEFull, h.key[0] = 0x11, h.key[1] = 0x22, h.key[2] = 0x01661233, h.key[3] = 0;
+        for (int i = 0; i < 16; i++) h.hm[i] = 0x3F800000u + i, h.cm[i] = 0xBF800000u - i;
+        char hb[600];
+        const int hk = ClHbvFormat(hb, sizeof hb, h);
+        assert(hk > 0 && hb[hk - 1] == '\n');
+        assert(ClParseHbv(hb, hk, back, 2) == 1 && back[0].lot == h.lot && back[0].hull == h.hull && !memcmp(back[0].key, h.key, sizeof h.key));
+        assert(!memcmp(back[0].hm, h.hm, sizeof h.hm) && !memcmp(back[0].cm, h.cm, sizeof h.cm) && back[0].state == 0 && back[0].obj == 0);
+        ClLot hl[2];
+        assert(ClParseList(hb, hk, hl, 2) == 0);  // an 'h' line is no lot row
+        char cut[600];
+        memcpy(cut, hb, hk), cut[hk - 10] = '\n';  // drops the last word (35 of 36)
+        assert(ClParseHbv(cut, hk - 9, back, 2) == 0);                                // short line: refused
+        assert(ClParseHbv("h 0 1 1 2 3 4\n", 14, back, 2) == 0);                      // lot 0: refused
+        assert(ClHbvWhy(true, true, false, true, false) == 0);   // listed, clouded, hull gone, same hull: show
+        assert(ClHbvWhy(false, true, false, true, false) == 1);
+        assert(ClHbvWhy(true, true, false, true, true) == 5);    // household / active lot / unknown world: never
+        assert(ClHbvWhy(true, false, false, true, true) == 5);   // household before every other rule
+        assert(ClHbvWhy(true, false, false, true, false) == 2);  // paged in
+        assert(ClHbvWhy(true, true, true, true, false) == 3);    // EA finds the hull again
+        assert(ClHbvWhy(true, true, false, false, false) == 4);  // the lot names another hull than the list
+    }
     const char* txt = "# x\n00000000004f3a21 214 0a0b0c0d 5120\r\nzz\n0000000000000007 3 0 0 2\n\n";
     assert(ClParseList(txt, strlen(txt), l, 4) == 2 && l[0].id == 0x4F3A21 && l[0].count == 214 && l[0].census == 0x0A0B0C0D && l[0].worth == 5120);
     assert(l[1].id == 7 && l[1].count == 3 && l[1].flags == CL_VACANT && l[0].ext == 0 && l[1].ext == 0);  // §55: 5 columns read ext = 0

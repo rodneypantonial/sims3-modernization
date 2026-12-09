@@ -1852,7 +1852,7 @@ Rodney: "the goal is to be able to cloud lots as necessary". Branch `gaps/lever2
 |---|---|
 | empty port (gangway, no hull) | yes, unit of 1 |
 | port + docked hull + houseboat lot with no household, hull idle (not in use, no driver), hull on the dock lot, lot bound to the hull | yes, unit of 2 |
-| port + docked NPC-household houseboat | only through UnloadDesim (§42, `UdOn`/`UdLive` found by reflection; absent: stays loaded) |
+| port + docked NPC-household houseboat | only through UnloadDesim (§42), as a static NPC home (§172: direct `UdOn`/`UdLive`, live scan only) |
 | household houseboat, unknown scope, hull driven or in use, hull at sea or sailing | never |
 | any port while the household lives on or stands on a houseboat, or the household is unknown | never (live: every unit pages in) |
 
@@ -7772,3 +7772,83 @@ Builds (2026-12-09, ts3fixes built against `game-copy/assemblies-ea169`, `refs-r
 `-fix3c-vanilla` f7522d8c1830, `-fix3c-vanilla-off` bf1918224ebd; asi f6fb5a97b76a / ini ceb21da6a639 / agent b431ab56b789 (fix3b bytes).
 Readiness: selftest `cloudedmasterpush` PASS (19 wiring + 15 core + 1 model mutants killed, core 16/16 branches); queue dry-run
 `TS3_MACHINE=ea-laptop TS3_LAUNCH=ea` clean (preflight ok, regexCases pass, builds registered).
+## 172. Docked NPC houseboats cloud like a static lot (2026-12-09, `feature/clouded-houseboats-docked-1209`, built, NOT RUN)
+
+Rodney 12-09: a non-household houseboat docked at a port clouds and unclouds exactly like a static lot: hull + lot objects, the
+dock pairing, its residents, alarms, the visual and save/load. Sailing stays design only (docs/394). Everything is behind
+`kCloudedHouseboats` (ts3fixes tuning, default **off**; the 1208o set already builds it off) and, for the visual, `[Clouded]
+HouseboatVisual` (ts3native.ini, default **0**). Counts: houseboat lots, port lots and docks stay excluded from every count unless
+the tool gets `--houseboats` (`clouded-world-scan.ts`, `clouded-static-coverage.ts` new flag); use it only for a build with the
+switch on.
+
+### 172.1 What a unit is and how it moves (base: §44, §78.2, docs/394 §14)
+| Piece | Page-out | Page-in | Source |
+|---|---|---|---|
+| hull + gangway + mooring posts | ride in the port lot's layer; marked / re-clouded only as a whole unit | port lot first (`HbPageUnit`) | §44.3, §78.2 |
+| houseboat lot objects | its own row, unit number in the ext word | after the port, `Lot.ParentToHouseboat` | §44.3, §78.2 |
+| pairing (I-749-12) | from the live hull's own port (`mPortGangwayId`), two claims = stays loaded | the world-builder replay sets the port; `RcHullRebind` | docs/394 §14.3 |
+| residents | **as a static NPC home** (changed here): the mark sets `DesimClear` under `UdOn` (no de-sim at the mark); the live scan calls `UdLive` only for the rules `UnloadDesimCore.Lifts` names | de-sim reinstate (§42) | `HbMember(.., live)` |
+| alarms | re-cloud alarm carry (`kCloudedAlarmCarry`, §160) as any lot; the hull's own NPC move alarm is `NeverPersisted` and re-armed by `OnStartup` (startup wins) | same | V-749-13 |
+| visual | born: mark capture (op 10, skip list `h` lines); **re-cloud: live capture (op 11, new)** into the live list only | EA finds the hull: hidden | docs/394 §14.2 |
+| save | a re-clouded unit pages in before EA writes (`DisposeSaveHook`, §75 D3); born units stay born (relaxed saves); nothing of ours in the save | - | §75 |
+
+### 172.2 Gates (all in `CloudedHouseboatsCore.Candidate`, first match; mark and unit re-cloud)
+1. household on or living on any houseboat, the **selected Sim on any houseboat (new)**, or no active household: no port clouds.
+2. the houseboat lot's household is the player's or unknown.
+3. **the port lot's own household is the player's or unknown (new, `kPortHousehold`).**
+4. two hulls claim the gangway; 5-8: no gangway, hull not docked (sailing / at sea), hull off the dock lot, hull not bound to its lot.
+9. hull in use or driven (`InUse`, `GetDriver`).
+10. **departure due (new, `kDepartSoon`)**: an interaction queued on the hull or its helm by any Sim, EA's NPC move alarm
+   (`mNpcMoveAlarmHandle`) due within `kDepartLeadMinutes` = 150 (= `CloudedCore.kRoleLeadMinutes`, one page-in lead) for a boat
+   with an NPC household, or the alarm unreadable (counts as departing). A vacant boat never sails by itself (V-749-13).
+11. unit numbers full (15).
+Unknown scope counts as household everywhere; `HouseholdToo` never applies (the page-out is not a realistic-only site). The unit
+re-cloud op now also needs `kCloudedHouseboats` (`RcUnitsOn`).
+
+### 172.3 Departures while clouded
+- The clouded boat itself: its hull is not live, so EA's alarm does not exist; nothing departs. The paged-in hull arms a fresh alarm
+  (I-749-14: the skipped ~15%/day rolls are the far-Sim plausibility trade, no catch-up).
+- An NPC hull with no armed alarm counts as not departing [inferred]: EA's callback re-arms before it acts, so no alarm means no
+  departure can start; a dock with no household reads as not household (`HullHousehold` with no owner and a known active household).
+- Other boats: `Helm.GetValidPortsForHousehold` lists only `IsUnoccupiedPortLot` ports, which need a live gangway, so a clouded port
+  is never a destination [verified, decompiled `Helm.cs`, `Lot.IsUnoccupiedPortLot`]; the household's move dialog pages ports in
+  first (`CbPageAll`).
+
+### 172.4 Native
+- `ClHbvRowsMapped`: any `CL_HBV_*` row 0 (the EA 1.69 table before mapping) logs `SKIP clouded: houseboat visual ...` and never
+  installs. Clouding is in the EA 1.69 asi since 12-08 (ledger §725), so this guard is what keeps `HouseboatVisual=1` safe there.
+- Op 11 `ClHbvLive` (I-749-15): sim-thread capture into `g_clHbv`, written before the count grows; a listed lot is never rewritten
+  (`-5` when its hull id changed). Lines `clouded: hbvis live lot=...`. Version `0.36.324-hbd1209`.
+
+### 172.5 Quality before the first run
+- Branch coverage of `CloudedHouseboatsCore` (every `if` and `?:` condition probed, both outcomes): **48/48** (24 conditions),
+  checked by `tools/selftest/cloudedhouseboats/run.ts` (fails below 100%).
+- Mutation: **26/26 killed** (14 existing + 12 for §172: port rule dropped / after the conflict, departure dropped / on an empty
+  dock / before busy, 10-arg overload departing, queued helm ignored, unreadable clouds, lead off by one / shortened, vacant boat
+  departs, unarmed alarm departs). No survivors.
+- Glue shapes: 39 (switch gates, both gate call sites, selected Sim, alarm field name, unreadable = departing, NPC homes as static,
+  op 11 call, harness entry). `refs-resolve-check`: 0 missing members (`mNpcMoveAlarmHandle`, `NpcMovePortCallback`,
+  `mHouseboatLotId` resolve against the game DLLs).
+- Static pass: rule review of the diff (default off, exemptions, unknown scope, no save data), hook sites (op 11 needs no new
+  patch; the attach call site is the §14 one), queue dry-run with forbidden switches.
+
+### 172.6 Pre-mortem of the first run (each closed or named)
+| Failure | Closed by |
+|---|---|
+| switch not on in the package | `settings on: kCloudedHouseboats` + `kCloudedAlarmCarry` + `kCloudedRecloudUnits` read-backs |
+| depart-soon picks a boat another gate refuses (busy, household port) | it picks only a boat `RcUnitGate` passes before re-arming |
+| departure-gate line lost to the 120-line `HbLog` cap | uncapped `CbLogBoth` |
+| the forced alarm fires mid-run and the boat sails | it is the last step |
+| `ports` throws on a household whose home hull is clouded | EA's lister is null-safe (`LotHome?.GetHouseboat()?`) [verified] |
+| live capture on a hull that is not the 0x2D0 model class | `rc=-3` is a forbid (a real finding, not hollow) |
+| visual on EA 1.69 with unmapped rows | `ClHbvRowsMapped` SKIP; the queue runs Steam only |
+| the first family lives on a houseboat (household sails: no units) | **open**: `household sails False` is required, so it FAILs loudly (not hollow); same picker as `recloud-hb-unit-npc` |
+| pairing reads a sailing hull | sailing hulls count as ok (only docked ones are checked) |
+
+### 172.7 Queue (NOT in any chain; on Rodney's go)
+`tools/harness/queues/clouded-hbdock-ip-1209.json`, one Isla Paradiso job `ip-clouded-hbdock`, repro `clouded-hbdock-ip`:
+game 1 mark (census: `candidates units=`, `mark units whole=`), game 2 born + filled (visual `hbvis shown`), pairing + ports,
+an NPC unit re-clouds (`hbvis live`), ports while clouded, page-in (pairing, alarm re-armed), re-cloud, save (pages in), reload,
+pairing + reload status, then the departure gate. Builds `ts3native.asi.hbdock-1209` + `ts3fixes.package.hbdock-1209`
+(1208o tuning key by key + `kCloudedHouseboats` + `kCloudedAlarmCarry`), ini base 1208o + `HouseboatVisual=1`, `ImposterVeto=1`.
+`scriptErrorsMax: 0`. NOT dry-run yet (WIP paused 12-09); register both builds first.

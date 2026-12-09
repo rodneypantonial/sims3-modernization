@@ -22,6 +22,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004A850F, 0x004A845F},
     {0x004A8F70, 0x004A8EC0},
     {0x004AA1B0, 0x004AA080},
+    {0x004AFD20, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x004AFFC0, 0x004AFD40},
     {0x004B009E, 0x004AFE1E},
     {0x004B1AE0, 0x004B1950},
@@ -448,6 +449,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006DD353, 0x006DE1D3},
     {0x006E4720, 0x006E54E0},
     {0x006E4770, 0x006E5530},
+    {0x006E4920, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006E84B0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x006EA260, 0x006EB070},
     {0x006EA780, 0x006EB590},
     {0x006EA900, 0x006EB710},
@@ -463,12 +466,18 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x006F3C50, 0x006F4980},
     {0x006F3DC0, 0x006F4AF0},
     {0x006F401B, 0x006F4D4B},
+    {0x006F4840, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006F4860, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x006F4926, 0x006F5656},
+    {0x006F5B40, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x006F6B5B, 0x006F785B},
     {0x006F7331, 0x006F8031},
     {0x006F734E, 0x006F804E},
     {0x006F7B5D, 0x006F885D},
     {0x006FA2DB, 0x006FAEFB},
+    {0x006FAA90, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006FDE10, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x006FE3B0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x00703CB0, 0x00704980},
     {0x0070AE20, 0x007262C0},
     {0x00712480, 0x00713170},
@@ -920,6 +929,10 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0099C299, 0x00999949},
     {0x009B0530, 0x009ADED0},
     {0x009C1B00, 0x004B3D60},
+    {0x009DC510, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00A44230, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00A44320, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x00A443D0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x00A84D00, 0x00A836F0},
     {0x00A84D2E, 0x00A8371E},
     {0x00A85DF0, 0x00A84820},
@@ -980,7 +993,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00ADD2C0, 0x00ADC9D0},
     {0x00ADD860, 0x00ADCF70},
     {0x00AE00A0, 0x00ADF850},
+    {0x00AE3CD0, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x00AE6080, 0x00AE5480},
+    {0x00AEA20F, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x00B02360, 0x00B009C0},
     {0x00B0E3C6, 0x00000000},
     {0x00B11A95, 0x00000000},
@@ -1093,6 +1108,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00C88FD0, 0x00C88790},
     {0x00C8EC50, 0x00C8E4A0},
     {0x00CDBDAC, 0x00CDB4EC},
+    {0x00CF3C70, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x00D27FA3, 0x00D27D93},
     {0x00D442B0, 0x00D442C0},
     {0x00D4B150, 0x005C5250},
@@ -1559,6 +1575,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00FEDE48, 0x01039390},
     {0x00FEE118, 0x00000000},
     {0x00FEE3C0, 0x00000000},
+    {0x00FF97F8, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x00FFC260, 0x01047768},
     {0x00FFC290, 0x01047798},
     {0x00FFC850, 0x01047D60},
@@ -1600,6 +1617,8 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x01065268, 0x010AFB50},
     {0x0106528C, 0x010AFB74},
     {0x010652D4, 0x00000000},
+    {0x01068D58, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
+    {0x01068D7C, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x0106E8A8, 0x00FF76E8},
     {0x0107396C, 0x01042B58},
     {0x0107A538, 0x010B2D5C},
@@ -1715,6 +1734,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011CF430, 0x012294E0},
     {0x011CF448, 0x012294F8},
     {0x011CF490, 0x01229540},
+    {0x011D1860, 0x00000000},  // unresolved (docs/394 §14: EA 1.69 not mapped, EA-laptop handoff)
     {0x011D3E28, 0x0122DED8},
     {0x011D4068, 0x0122E118},
     {0x011D40C4, 0x0122E174},
@@ -1959,4 +1979,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1834;
+constexpr int ts3addr_count = 1854;

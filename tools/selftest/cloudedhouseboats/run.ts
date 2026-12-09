@@ -29,9 +29,27 @@ const need: [string, string, string][] = [
   [glue, 'UnitOf(CloudedIc.Expect(Lo(id), Hi(id), 5))', 'born unit read from the ext word'],
   [born, 'added += HbMarkUnits(markSp);', 'units marked before the mark closes'],
   [glue, 'FpMark(r.Lot, id, markSp);', 'unit rows get the identity basis (docs/370 §145.7)'],
+  // docs/394 I-749-12: pairing from the live hull's own port, in both unit gates, and the conflict refusal
+  [glue, 'Houseboat hull = HbHullAt(g, hulls, out twoHulls);', 'mark pairs from the live hull'],
+  [unit, 'hull = HbHullAt(g, HbLiveHulls(), out twoHulls);', 'unit re-cloud pairs from the live hull'],
+  [glue, 'if (!Instantiator.kCloudedHouseboats || hulls == null) return back;', 'pairing behind kCloudedHouseboats'],
+  [glue, 'h.GetPortGangway() != g', 'claims read the hull own port'],
+  [glue, 'busy, units, twoHulls,', 'mark passes the conflict'],
+  [unit, 'busy, 0, twoHulls,', 'unit re-cloud passes the conflict'],
   [cen, 'if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;', 'hull / gangway pin skip'],
+  // docs/370 §172: port household + departure gates in both unit gates, selected Sim, NPC homes exactly as static lots
+  [glue, 'HbPortHousehold(dock), hull != null && HbDepartSoon(hull, helmQ));', 'mark passes port household + departure'],
+  [unit, 'HbPortHousehold(dock), HbDepartSoon(hull, HbHelmQueued()));', 'unit re-cloud passes port household + departure'],
+  [glue, 'Sim sel = PlumbBob.SelectedActor;', 'selected Sim on a houseboat counts'],
+  [glue, 'GetField("mNpcMoveAlarmHandle", BindingFlags.NonPublic | BindingFlags.Instance)', 'EA NPC move alarm read'],
+  [glue, 'catch (Exception) { known = false; }', 'unreadable alarm = departing'],
+  [glue, 'return live && r != CloudedCore.kCloudable && UdOn() && UnloadDesimCore.Lifts(r) ? UdLive(lot, f, vacantOn, r) : r;', 'NPC homes as static: UdLive only live, only for lifted rules'],
+  [born, 'r = HbMember(lot, f, vacantOn, r, false);', 'mark: no de-sim'],
+  [glue, 'HbMember(lot, f, vacant, r, true)', 'live scan: de-sim as static NPC homes'],
+  [unit, 'CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0)', 'unit re-cloud captures the live hull for the visual (op 11)'],
+  [glue, 'public static string CloudedHouseboatCheck(string op)', 'harness check entry (pairing, ports, depart-soon)'],
   // docs/370 §78.2 unit re-cloud glue
-  [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits")', 'unit re-cloud switch gate (needs cloudedrecloud)'],
+  [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats', 'unit re-cloud switch gate (needs cloudedrecloud + kCloudedHouseboats, docs/370 §172)'],
   [unit, 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household (HullHousehold unit-tested in householdexempt)'],
   [unit, 'CloudedHouseboatsCore.Candidate(HbHouseholdSails(),', 'unit re-cloud: household sails first'],
   [unit, 'CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit))', 'unit word on the houseboat page row'],
@@ -61,7 +79,24 @@ const mutants: [string, string, string][] = [
   ['unit port lifted before the houseboat lot is out', 'return lot == opPort && hbOut;', 'return lot == opPort;'],
   ['free unit reuses a held number', 'if (x == u) taken = true;', ''],
   ['lone houseboat lot never paged back', 'return !retry || waitedUs >= kUnitRetryUs;', 'return waitedUs >= kUnitRetryUs;'],
+  ['two claims pair', 'if (claims > 1) return kPairConflict;', ''],
+  ['live claim ignored', 'if (claims == 1) return kPairLive;', ''],
+  ['stale back-ref used', 'return backRefLive && !backRefClaimsOther ? kPairBackRef : kPairNone;', 'return backRefLive ? kPairBackRef : kPairNone;'],
+  ['conflict clouds', 'if (twoHulls) return kTwoHulls;', ''],
   ['unit op lifts any lot', 'if (lot == 0) return false;', 'if (lot != 0) return true;'],
+  // docs/370 §172
+  ['household port clouds', 'if (portHousehold) return kPortHousehold;', ''],
+  ['departure ignored', 'if (hull && departSoon) return kDepartSoon;', ''],
+  ['departure on an empty dock', 'if (hull && departSoon) return kDepartSoon;', 'if (departSoon) return kDepartSoon;'],
+  ['port rule after the conflict', 'if (portHousehold) return kPortHousehold;\n            if (twoHulls) return kTwoHulls;', 'if (twoHulls) return kTwoHulls;\n            if (portHousehold) return kPortHousehold;'],
+  ['departure before busy', 'if (hull && busy) return kHullBusy;\n            if (hull && departSoon) return kDepartSoon;', 'if (hull && departSoon) return kDepartSoon;\n            if (hull && busy) return kHullBusy;'],
+  ['10-arg overload passes departing', 'unitsSoFar, twoHulls, false, false);', 'unitsSoFar, twoHulls, false, true);'],
+  ['queued helm ignored', 'if (helmQueued || !alarmKnown) return true;', 'if (!alarmKnown) return true;'],
+  ['unreadable alarm clouds', 'if (helmQueued || !alarmKnown) return true;', 'if (helmQueued) return true;'],
+  ['lead off by one', 'alarmMinutes <= kDepartLeadMinutes', 'alarmMinutes < kDepartLeadMinutes'],
+  ['vacant boat departs', 'return npcHousehold && alarmArmed', 'return alarmArmed'],
+  ['unarmed alarm departs', 'return npcHousehold && alarmArmed && alarmMinutes', 'return npcHousehold && alarmMinutes'],
+  ['lead shortened', 'kDepartLeadMinutes = 150;', 'kDepartLeadMinutes = 60;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
@@ -73,3 +108,36 @@ for (const [name, from, to] of mutants) {
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
+
+// branch coverage of the core (docs/370 §172): every `if (cond)` and every `cond ? a : b` condition is wrapped in a probe that
+// records which outcomes the test reached; each outcome is one branch. Both outcomes of every condition must be reached.
+export function instrument(src: string): { code: string; n: number } {
+  let out = '', i = 0, n = 0;
+  const close = (s: string, open: number): number => { let d = 0; for (let j = open; j < s.length; j++) { if (s[j] === '(') d++; else if (s[j] === ')' && --d === 0) return j; } return -1; };
+  while (i < src.length) {
+    const m = /\bif \(/.exec(src.slice(i));
+    if (!m) { out += src.slice(i); break; }
+    const open = i + m.index + 3, end = close(src, open);
+    out += src.slice(i, open + 1) + `CovProbe.B(${n++}, ${src.slice(open + 1, end)})`;
+    i = end;
+  }
+  // ternaries of the form `return <cond> ? ` on one line (the core's only shape)
+  out = out.replace(/return ([^;?\n]+?) \? /g, (_m, c) => `return CovProbe.B(${n++}, ${c}) ? `);
+  return { code: out, n };
+}
+{
+  const cov = instrument(core);
+  const probe = `static class CovProbe { public static bool[] T = new bool[${cov.n}], F = new bool[${cov.n}];
+    static CovProbe() { System.AppDomain.CurrentDomain.ProcessExit += delegate { var b = new System.Text.StringBuilder("COV");
+      for (int i = 0; i < T.Length; i++) b.Append(" " + i + (T[i] ? "t" : "") + (F[i] ? "f" : "")); System.Console.WriteLine(b.ToString()); }; }
+    public static bool B(int i, bool v) { if (v) T[i] = true; else F[i] = true; return v; } }`;
+  const cf = join(out, 'CloudedHouseboatsCore.cov.cs'), pf = join(out, 'CovProbe.cs'), ce = join(out, 'cloudedhouseboats-cov.exe');
+  writeFileSync(cf, cov.code); writeFileSync(pf, probe);
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${ce}`, test, cf, pf], { stdio: 'inherit' });
+  const line = execFileSync(ce, [], { encoding: 'utf8' }).split(/\r?\n/).find(l => l.startsWith('COV')) || '';
+  const probes = line.split(' ').slice(1);
+  const hit = probes.reduce((a, p) => a + (p.includes('t') ? 1 : 0) + (p.includes('f') ? 1 : 0), 0);
+  const miss = probes.filter(p => !(p.includes('t') && p.includes('f')));
+  console.log(`branch coverage ${hit}/${2 * cov.n} (conditions ${cov.n})` + (miss.length ? ' missing: ' + miss.join(' ') : ''));
+  if (hit !== 2 * cov.n) process.exit(1);
+}
