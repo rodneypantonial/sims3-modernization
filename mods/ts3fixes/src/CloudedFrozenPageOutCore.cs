@@ -200,6 +200,16 @@ namespace Ts3Fixes
         public static string StillBusy(string cls) { return "frozen: reset left " + cls + " in use"; }
         public static string Grew(int before, int after) { return "frozen: reset grew the lot " + before + " -> " + after; }
 
-        public static string PathLine(ulong lot) { return "recloud: frozen path=dirty lot=0x" + lot.ToString("X16"); }   // S1: every lot takes the exact path (clean path = S5)
+        // docs/399 sec. 8 (S5). clean = the lot may page out as "reset to the world file" (OutWrite same = 1); everything else is the exact path.
+        // dirty-marked: a household / selected / unknown-scope Sim entered the lot, ran an interaction on it, or Build/Buy / Edit Town was open on it.
+        // Unknown means dirty: only a lot with a born baseline this session (sRcBorn) can be clean.
+        public static bool DirtyBase(bool marked, bool bornKnown) { return marked || !bornKnown; }
+        // OutWrite's same flag. Switch off or not frozen: today's value (census = born baseline). Frozen: and the lot is not dirty-marked.
+        public static bool SameFlag(bool frozen, bool marked, bool unchanged) { return unchanged && !(frozen && marked); }
+        // a household-scope Sim (or an unknown one) in or on the lot marks it; an NPC never does
+        public static bool MarksDirty(bool simPlayerScope) { return simPlayerScope; }
+        public static bool BuildMarks(bool on, bool buildBuyOrEditTown) { return on && buildBuyOrEditTown; }
+        public static string PathWord(bool same) { return same ? "clean" : "dirty"; }
+        public static string PathLine(ulong lot, bool same) { return "recloud: frozen path=" + PathWord(same) + " lot=0x" + lot.ToString("X16"); }
     }
 }

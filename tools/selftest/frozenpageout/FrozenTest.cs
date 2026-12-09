@@ -76,10 +76,10 @@ static class FrozenTest
         string done = FrozenPageOutCore.EndLine(false, 0x7D6F001A00D62480UL, "drop", 123.456, 9.94, null);
         string canc = FrozenPageOutCore.EndLine(true, 0x7D6F001A00D62480UL, "pre-write", 0.04, 0, "household");
         Console.WriteLine("LINE " + done); Console.WriteLine("LINE " + canc);
-        Console.WriteLine("LINE " + FrozenPageOutCore.PathLine(0x7D6F001A00D62480UL));
+        Console.WriteLine("LINE " + FrozenPageOutCore.PathLine(0x7D6F001A00D62480UL, false));
         Check(done == "recloud: frozen done lot=0x7D6F001A00D62480 step=drop ms=123.5 max-slice-ms=9.9", "done line: " + done);
         Check(canc == "recloud: frozen cancel lot=0x7D6F001A00D62480 step=pre-write ms=0.0 max-slice-ms=0.0 why=household", "cancel line: " + canc);
-        Check(FrozenPageOutCore.PathLine(0xABUL) == "recloud: frozen path=dirty lot=0x00000000000000AB", "path line");
+        Check(FrozenPageOutCore.PathLine(0xABUL, false) == "recloud: frozen path=dirty lot=0x00000000000000AB" && FrozenPageOutCore.PathLine(0xABUL, true) == "recloud: frozen path=clean lot=0x00000000000000AB", "path line");
         // ---- S2: the F steps in slices ----
         // a fake F body: n steps, each costs stepUs on the fake clock and appends its number to the log; the answer is stored at the end
         // (the real one is RcOutIter: one MoveNext = one F step). Driven in one call (RcOutBody) and in slices (RcStep): same log, same answer.
@@ -197,6 +197,25 @@ static class FrozenTest
             Console.WriteLine("LINE " + FrozenPageOutCore.ArriveLine(FrozenPageOutCore.kArriveNpc, true, lot, true, "unloading"));
             Console.WriteLine("LINE " + al);
         }
+            // ---- S5: dirty mark and clean path (docs/399 sec. 8) ----
+            // OutWrite same: census equals the born baseline AND not household-touched (frozen); not frozen = today's value
+            for (int fz = 0; fz < 2; fz++)
+                for (int mk = 0; mk < 2; mk++)
+                    for (int un = 0; un < 2; un++)
+                    {
+                        bool exp = un == 1 && !(fz == 1 && mk == 1);
+                        Check(FrozenPageOutCore.SameFlag(fz == 1, mk == 1, un == 1) == exp, "SameFlag frozen=" + fz + " marked=" + mk + " unchanged=" + un);
+                    }
+            Check(FrozenPageOutCore.SameFlag(true, false, true), "frozen, untouched, census equal: clean (same=1)");
+            Check(!FrozenPageOutCore.SameFlag(true, true, true), "frozen, household touched, census equal: dirty (exact path)");
+            Check(!FrozenPageOutCore.SameFlag(true, false, false), "frozen, census moved: dirty");
+            Check(FrozenPageOutCore.SameFlag(false, true, true), "not frozen (switch off): today's value, the mark is ignored");
+            // unknown means dirty: no born baseline this session
+            Check(FrozenPageOutCore.DirtyBase(false, false) && FrozenPageOutCore.DirtyBase(true, true) && FrozenPageOutCore.DirtyBase(true, false) && !FrozenPageOutCore.DirtyBase(false, true), "dirty base: marked or no born baseline");
+            // who marks: household / selected / unknown scope only; an NPC never
+            Check(FrozenPageOutCore.MarksDirty(true) && !FrozenPageOutCore.MarksDirty(false), "household-scope Sim marks, an NPC does not");
+            Check(FrozenPageOutCore.BuildMarks(true, true) && !FrozenPageOutCore.BuildMarks(false, true) && !FrozenPageOutCore.BuildMarks(true, false), "Build/Buy or Edit Town marks, only with the switch");
+            Check(FrozenPageOutCore.PathWord(true) == "clean" && FrozenPageOutCore.PathWord(false) == "dirty", "path word");
         if (sFail == 0) Console.WriteLine("frozenpageout core ok");
         return sFail == 0 ? 0 : 1;
     }

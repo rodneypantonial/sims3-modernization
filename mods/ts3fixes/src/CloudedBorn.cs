@@ -1840,6 +1840,7 @@ namespace Ts3Fixes
         static void CbStep(double tickMs)
         {
             int n = CbCount();
+            FpoDirtyPoll();   // docs/399 S5: Build/Buy / Edit Town marks the active lot dirty
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             MrpLaterStep();   // docs/370 §166: unknown-scope page-ins re-pushed once there is an active household

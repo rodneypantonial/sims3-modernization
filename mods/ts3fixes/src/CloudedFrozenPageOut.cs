@@ -33,7 +33,7 @@ namespace Ts3Fixes
     // S3 (docs/399 sec. 13): F step 6 resets the transient lot objects (users cancelled first; a household / selected / unknown-scope user refuses
     // the pass; a seen NPC is never reset; CowPlant / BabyDragon / MarineLifeBase / MinorPet never), the Global hold goes on to the end of the drop,
     // CaState / TgState see a frozen lot as Unloading and a household-scope Sim ends F. Counters [6145-6152] (fixes-6145).
-    // Limits (docs/399 sec. 10): no dirty / clean path (S5): every lot logs path=dirty; no native write split (S7). One lot at a time (sRcSlice / sRcJob are single).
+    // Limits (docs/399 sec. 10): dirty / clean path (S5, sec. 8); no native write split (S7). One lot at a time (sRcSlice / sRcJob are single).
     // Counters [6125-6136] S1, [6137-6144] S2 (fixes-6125): started, done, cancelled in F (refused / error), flushed in D by a household-scope reader or a
     // page-in, flushed by save / quit / travel, flushed by the cap, NPC inserts refused, NPC runs refused, alarm managers skipped
     // (Hook A), timers shifted, end-check FAIL, end-check ok. S2 [6137-6144]: F steps run, F cancelled by an arrival / save / cap,
@@ -46,9 +46,38 @@ namespace Ts3Fixes
         static long sFpoTicks, sFpoUs;
         static int sFpoLines;
 
+        // ---- S5: dirty mark (docs/399 sec. 8.1), memory only, never saved, sticky until a world reset ----
+        static readonly HashSet<ulong> sFpoDirty = new HashSet<ulong>();
+        static void FpoMarkDirty(Lot lot, int counter)
+        {
+            if (lot == null || !Instantiator.kCloudedFrozenPageOut) return;
+            if (sFpoDirty.Add(lot.LotId)) PatchCounters()[kFpo + counter]++;
+        }
+        // Sim.InternalOnSetLotCurrent (VnSim.SetLotHook): a household / selected / unknown-scope Sim now on this lot
+        static void FpoDirtyArrive(Sim sim, Lot lot) { if (Instantiator.kCloudedFrozenPageOut && sim != null && FrozenPageOutCore.MarksDirty(IsPlayerSim(sim))) FpoMarkDirty(lot, 32); }
+        // InteractionInstance.RunInteractionWithoutCleanup (VnInst.RunHook): a household-scope actor runs an interaction on a lot object
+        static void FpoDirtyRun(Lot lot, Sim actor) { if (Instantiator.kCloudedFrozenPageOut && FrozenPageOutCore.MarksDirty(IsPlayerSim(actor))) FpoMarkDirty(lot, 33); }
+        // CbStep, every tick: Build/Buy or Edit Town open = the active lot is being edited (conservative: the whole lot)
+        static void FpoDirtyPoll()
+        {
+            if (!FrozenPageOutCore.BuildMarks(Instantiator.kCloudedFrozenPageOut, GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState)) return;
+            FpoMarkDirty(LotManager.ActiveLot, 34);
+        }
+        // the write stage: the path this frozen lot takes (clean = census equals the born baseline and no household touch; OutWrite same = 1)
+        static bool FpoSame(ulong id, bool unchanged)
+        {
+            bool frozen = FpoFrozen(id);
+            if (!frozen) return unchanged;
+            bool marked = sFpoDirty.Contains(id);
+            bool same = FrozenPageOutCore.SameFlag(true, marked, unchanged);
+            int[] c = PatchCounters();
+            if (same) c[kFpo + 35]++; else if (unchanged) c[kFpo + 36]++;
+            DiagLine(FrozenPageOutCore.PathLine(id, same));
+            return same;
+        }
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; }   // world reset / quit: the world ends, no shift needed
 
         // S4 state: the destroy-ring head at the freeze (-1 = ring off), the pending arrive-during-F harness arrival (0 none) and the F steps seen since
         static int sFpoRing0 = -1, sFpoArriveWho, sFpoArriveSteps;
@@ -100,7 +129,6 @@ namespace Ts3Fixes
             sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
             sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
             c[kFpo]++;
-            DiagLine(FrozenPageOutCore.PathLine(id));
             return true;
         }
 
@@ -461,6 +489,19 @@ namespace Ts3Fixes
             string r = RcHarnessOp("recloud:" + (p.Length > 1 && p[1].Length > 0 ? p[1] : "*"));
             if (r != null && r.StartsWith("recloud: begun")) { sFpoArriveWho = who; sFpoArriveSteps = 0; }
             return r;
+        }
+
+        // S5 harness op recloud-dirty:<lot>: the lot is household-touched for the page-out decision (the repro of the dirty path; the mark of a real touch is FpoDirtyArrive / Run / Poll).
+        // Test code only: it changes no Sim and exempts none. Needs the switch.
+        static string FpoDirtyOp(string arg)
+        {
+            ulong id;
+            if (!FpoOn()) return "recloud: REFUSED dirty needs kCloudedFrozenPageOut and kCloudedRecloud";
+            if (!RcParse(arg, out id)) return "recloud: REFUSED bad lot id";
+            Lot lot = LotManager.GetLot(id);
+            if (lot == null) return "recloud: REFUSED dirty lot=0x" + id.ToString("X16") + " not found";
+            if (!sFpoDirty.Add(id)) return "recloud: dirty already lot=0x" + id.ToString("X16");
+            return "recloud: dirty marked lot=0x" + id.ToString("X16") + " dirty=" + sFpoDirty.Count;
         }
 
         static void FpoArriveRun(bool inF)

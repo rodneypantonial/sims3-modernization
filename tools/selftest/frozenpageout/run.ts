@@ -70,7 +70,7 @@ else {
 }
 
 // ---- wiring pins (source shape) ----
-const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs'];
+const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs'];
 function pins(s: Record<string, string>, xml: string): string[] {
   const f: string[] = [];
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
@@ -108,7 +108,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/FpoEnd\(RcSlice s, int left\)[\s\S]*?EndCheck\(id, census, remain, game\)[\s\S]*?FpoRelease\(id, true\)/.test(fp), 'FpoEnd: end check then release');
   // counters stay inside the reserved block 6113-6124
   const offs = [...fp.matchAll(/\[kFpo \+ ([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/\d+/g)].map((d) => +d[0]));
-  need(fp.includes('const int kFpo = 6125;') && offs.length >= 8 && offs.every((n) => n <= 31), 'counters inside 6125-6156');
+  need(fp.includes('const int kFpo = 6125;') && offs.length >= 8 && offs.every((n) => n <= 36), 'counters inside 6125-6161');
   // ---- S2 ----
   const fo = s['FarObj.cs'], sg = s['CloudedSpawnGate.cs'];
   const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('// ---- sliced drop (docs/370'));
@@ -161,6 +161,22 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const ao = fp.slice(fp.indexOf('static string FpoArriveOp('));
   need(ao.indexOf('if (!FpoOn()) return') > 0 && ao.indexOf('if (!FpoOn()) return') < ao.indexOf('RcHarnessOp("recloud:') && /who == FrozenPageOutCore\.kArriveHousehold \? Sim\.ActiveActor : TgPickNpc\(id\)/.test(ao) && ao.includes('TgHold(sim, lot, "farrive")') && ao.includes('kFpo + (inF ? 30 : 31)'), 'S4: the op needs the switch, picks the Sim by kind, asks the arrival gate, counts F / D');
   need(/static void FpoRelease\(ulong id, bool dropped\)\s*\{\s*if \(!FpoFrozen\(id\)\) return;\s*if \(sFpoArriveWho != 0\) \{[^\n]*not fired[^\n]*sFpoArriveWho = 0; \}/.test(fp) && fp.includes('sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0;'), 'S4: a pending arrival is cleared at the release and the world reset');
+  // ---- S5 ----
+  const fsm = fp.slice(fp.indexOf('static bool FpoSame('), fp.indexOf('static bool FpoOn()'));
+  need(rc.includes('bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'S5: the write stage takes its same flag from FpoSame');
+  need(fsm.includes('FrozenPageOutCore.SameFlag(true, marked, unchanged)') && fsm.includes('sFpoDirty.Contains(id)') && fsm.includes('if (!frozen) return unchanged;') && fsm.includes('DiagLine(FrozenPageOutCore.PathLine(id, same))'), 'S5: FpoSame: not frozen = today, frozen = census equal and not marked, logs the path');
+  need(!fp.slice(fp.indexOf('static bool FpoBegin('), fp.indexOf('static void FpoRelease(ulong id) {')).includes('PathLine'), 'S5: the path line is the final one at the write stage, not a guess at the freeze');
+  need(!/sFpoDirty\.Remove|sFpoDirty = /.test(fp + rc), 'S5: the dirty mark is sticky (cleared only by a world reset / quit)');
+  need(fp.includes('static void FpoReset() { sFpoDirty.Clear();') && rc.includes('sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear();'), 'S5: world load and quit clear the marks with the born baselines');
+  need(/static void FpoDirtyArrive\(Sim sim, Lot lot\) \{ if \(Instantiator\.kCloudedFrozenPageOut && sim != null && FrozenPageOutCore\.MarksDirty\(IsPlayerSim\(sim\)\)\) FpoMarkDirty\(lot, 32\); \}/.test(fp), 'S5: arrival marks only for a household-scope Sim, switch first');
+  need(/static void FpoDirtyRun\(Lot lot, Sim actor\) \{ if \(Instantiator\.kCloudedFrozenPageOut && FrozenPageOutCore\.MarksDirty\(IsPlayerSim\(actor\)\)\) FpoMarkDirty\(lot, 33\); \}/.test(fp), 'S5: an interaction marks only for a household-scope actor (null = unknown = marks)');
+  need(/FrozenPageOutCore\.BuildMarks\(Instantiator\.kCloudedFrozenPageOut, GameStates\.IsBuildBuyLikeState \|\| GameStates\.IsEditTownState\)\) return;\s*FpoMarkDirty\(LotManager\.ActiveLot, 34\);/.test(fp), 'S5: Build/Buy / Edit Town marks the active lot');
+  need(/FpoMarkDirty\(Lot lot, int counter\)\s*\{\s*if \(lot == null \|\| !Instantiator\.kCloudedFrozenPageOut\) return;/.test(fp), 'S5: no mark with the switch off');
+  const cv = s['CloudedVenues.cs'], cbn = s['CloudedBorn.cs'];
+  need(cv.includes('try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }') && cv.indexOf('FpoDirtyArrive(') < cv.indexOf('CaArrive((Sim)(object)this, lot,') && cv.indexOf('FpoDirtyArrive(') > cv.indexOf('public void SetLotHook(Lot lot)') && cv.indexOf('FpoDirtyArrive(') < cv.indexOf('SetLotOrig(lot);\n            }'), 'S5: SetLotHook marks before the arrival guard, always runs the original');
+  need(cv.includes('if (FpoGate(vl, ii.InstanceActor as Sim, true)) return false; FpoDirtyRun(vl, ii.InstanceActor as Sim);'), 'S5: RunHook marks after the gate');
+  need(cbn.includes('FpoDirtyPoll();') && cbn.indexOf('FpoDirtyPoll();') > cbn.indexOf('static void CbStep(double tickMs)') && cbn.indexOf('FpoDirtyPoll();') < cbn.indexOf('if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown'), 'S5: CbStep polls Build/Buy before its early return');
+  need(rc.includes('if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));') && /static string FpoDirtyOp\(string arg\)\s*\{\s*ulong id;\s*if \(!FpoOn\(\)\) return/.test(fp), 'S5: the test op needs the switch');
   need(!/\bFunc<|\bAction</.test(core + fp), 'no Func / Action in game code (no System.Core in the game runtime)');
   need(!/^using Sims3/m.test(core), 'the core has no game types');
   return f;
@@ -245,7 +261,17 @@ if (MUTATE) {
     ['ok line gets FAIL', '"recloud: frozen-check " + l + counts + " ok"', '"recloud: FAIL frozen-check " + l + counts + " ok"'],
     ['done line says cancel', '"recloud: frozen " + (cancel ? "cancel" : "done")', '"recloud: frozen cancel"'],
     ['why dropped', '(why != null ? " why=" + why : "")', '""'],
-    ['path line says clean', 'frozen path=dirty', 'frozen path=clean'],
+    ['path line says dirty', '"recloud: frozen path=" + PathWord(same) + " lot=0x"', '"recloud: frozen path=dirty" + " lot=0x"'],
+    ['dirty mark ignored when frozen', 'return unchanged && !(frozen && marked);', 'return unchanged;'],
+    ['mark ignored also when not frozen', 'return unchanged && !(frozen && marked);', 'return unchanged && !marked;'],
+    ['dirty lot is always clean', 'return unchanged && !(frozen && marked);', 'return !(frozen && marked);'],
+    ['moved census passes as clean', 'return unchanged && !(frozen && marked);', 'return !(frozen && marked);'],
+    ['unknown lot is clean', 'return marked || !bornKnown;', 'return marked;'],
+    ['NPC marks a lot dirty', 'public static bool MarksDirty(bool simPlayerScope) { return simPlayerScope; }', 'public static bool MarksDirty(bool simPlayerScope) { return true; }'],
+    ['household does not mark', 'public static bool MarksDirty(bool simPlayerScope) { return simPlayerScope; }', 'public static bool MarksDirty(bool simPlayerScope) { return false; }'],
+    ['Build/Buy marks with the switch off', 'return on && buildBuyOrEditTown;', 'return buildBuyOrEditTown;'],
+    ['Build/Buy never marks', 'return on && buildBuyOrEditTown;', 'return false;'],
+    ['path word swapped', 'return same ? "clean" : "dirty";', 'return same ? "dirty" : "clean";'],
     ['first step skipped on a tight budget', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return elapsedUs < budgetUs;'],
     ['budget ignored', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return true;'],
     ['budget boundary', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return stepsRun == 0 || elapsedUs <= budgetUs;'],
@@ -373,6 +399,23 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S4 arrival gate not asked', 'string gate = TpGateCore.Name(TgHold(sim, lot, "farrive"));', 'string gate = "none";'],
     ['CloudedFrozenPageOut.cs', 'S4 pending arrival kept after the release', 'if (sFpoArriveWho != 0) { DiagLine("recloud: farrive lot=0x" + id.ToString("X16") + " not fired (the op ended first)"); sFpoArriveWho = 0; }', ''],
     ['CloudedRecloud.cs', 'S4 no D fallback', 'if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);', ''],
+    ['CloudedRecloud.cs', 'S5 same flag not from FpoSame', 'bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));', 'bool same = RecloudCore.Unchanged(before, born, kept.Count);'],
+    ['CloudedFrozenPageOut.cs', 'S5 mark ignored at the write', 'FrozenPageOutCore.SameFlag(true, marked, unchanged)', 'FrozenPageOutCore.SameFlag(true, false, unchanged)'],
+    ['CloudedFrozenPageOut.cs', 'S5 path line never logged', 'DiagLine(FrozenPageOutCore.PathLine(id, same));', ''],
+    ['CloudedFrozenPageOut.cs', 'S5 path guessed at the freeze', 'c[kFpo]++;\n', 'c[kFpo]++; DiagLine(FrozenPageOutCore.PathLine(id, false));\n'],
+    ['CloudedFrozenPageOut.cs', 'S5 marks cleared never', 'static void FpoReset() { sFpoDirty.Clear();', 'static void FpoReset() {'],
+    ['CloudedRecloud.cs', 'S5 quit keeps the marks', 'sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear();', 'sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear();'],
+    ['CloudedFrozenPageOut.cs', 'S5 arrival marks an NPC', 'MarksDirty(IsPlayerSim(sim))) FpoMarkDirty(lot, 32)', 'MarksDirty(true)) FpoMarkDirty(lot, 32)'],
+    ['CloudedFrozenPageOut.cs', 'S5 interaction marks an NPC', 'MarksDirty(IsPlayerSim(actor))) FpoMarkDirty(lot, 33)', 'MarksDirty(true)) FpoMarkDirty(lot, 33)'],
+    ['CloudedFrozenPageOut.cs', 'S5 mark with the switch off', 'if (lot == null || !Instantiator.kCloudedFrozenPageOut) return;', 'if (lot == null) return;'],
+    ['CloudedFrozenPageOut.cs', 'S5 Build/Buy marks the wrong lot', 'FpoMarkDirty(LotManager.ActiveLot, 34);', 'FpoMarkDirty(null, 34);'],
+    ['CloudedFrozenPageOut.cs', 'S5 Edit Town not a mark', 'GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState', 'GameStates.IsBuildBuyLikeState'],
+    ['CloudedVenues.cs', 'S5 arrival hook missing', 'try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }', ''],
+    ['CloudedVenues.cs', 'S5 run hook missing', ' FpoDirtyRun(vl, ii.InstanceActor as Sim);', ''],
+    ['CloudedBorn.cs', 'S5 poll missing', 'FpoDirtyPoll();', ''],
+    ['CloudedFrozenPageOut.cs', 'S5 dirty op without the switch', 'ulong id;\n            if (!FpoOn()) return "recloud: REFUSED dirty', 'ulong id;\n            if (false) return "recloud: REFUSED dirty'],
+    ['CloudedRecloud.cs', 'S5 dirty op not dispatched', 'if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));', ''],
+    ['CloudedFrozenPageOut.cs', 'S5 mark removed again', 'static bool FpoSame(ulong id, bool unchanged)\n        {', 'static bool FpoSame(ulong id, bool unchanged)\n        {\n            sFpoDirty.Remove(id);'],
     ['CloudedRecloud.cs', 'S4 op not dispatched', 'if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));', ''],
   ];
   for (const [file, n, a, b] of wm) {

@@ -213,7 +213,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); if (FpoGate(vl, ii.InstanceActor as Sim, true)) return false; RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii, ii.InstanceActor); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); if (FpoGate(vl, ii.InstanceActor as Sim, true)) return false; FpoDirtyRun(vl, ii.InstanceActor as Sim); RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii, ii.InstanceActor); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -264,6 +264,7 @@ namespace Ts3Fixes
                     }
                 }
                 catch (Exception) { }
+                try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }   // docs/399 S5
                 try { CaArrive((Sim)(object)this, lot, sVnTeleArm || sCaArm ? "harness" : "arrival"); } catch (Exception) { }   // docs/391 MP-1 cloudedarrive: every clouded state, lever or not
                 SetLotOrig(lot);
             }
