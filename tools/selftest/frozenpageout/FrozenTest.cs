@@ -32,9 +32,11 @@ static class FrozenTest
         // end check
         FrozenPageOutCore.EndResult ok = FrozenPageOutCore.EndCheck(0x7D6F001A00D62480UL, Ids(5, 0x100), new List<ulong>());
         Check(ok.Ok && ok.Census == 5 && ok.Dropped == 5 && ok.Lines.Count == 1, "end check ok");
+        Check(ok.Lines[0] == "recloud: frozen-check lot=0x7D6F001A00D62480 census=5 dropped=5 ok", "ok line text: " + ok.Lines[0]);
         Console.WriteLine("LINE " + ok.Lines[0]);
         FrozenPageOutCore.EndResult miss = FrozenPageOutCore.EndCheck(0x7D6F001A00D62480UL, Ids(5, 0x100), new List<ulong> { 0x102 });
         Check(!miss.Ok && miss.Missing.Count == 1 && miss.Extra.Count == 0 && miss.Dropped == 4, "a census id still on the lot = missing");
+        Check(miss.Lines[0] == "recloud: FAIL frozen-check lot=0x7D6F001A00D62480 census=5 dropped=4 missing=[0000000000000102]", "missing line text: " + miss.Lines[0]);
         Console.WriteLine("LINE " + miss.Lines[0]);
         FrozenPageOutCore.EndResult extra = FrozenPageOutCore.EndCheck(0x7D6F001A00D62480UL, Ids(5, 0x100), new List<ulong> { 0x999 });
         Check(!extra.Ok && extra.Missing.Count == 0 && extra.Extra.Count == 1 && extra.Dropped == 5 && extra.Lines[0].Contains("extra=[0000000000000999]"), "an object not in the census = extra");
