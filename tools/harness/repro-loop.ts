@@ -61,6 +61,24 @@ export function condMet(c: UntilCond, v: any): boolean {
   return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost
     : c.matches !== undefined ? v !== undefined && new RegExp(c.matches).test(typeof v === 'string' ? v : JSON.stringify(v)) : !!v;
 }
+// Refusal classes for an until poll that gets an ERROR answer (fail-fast on refusals, 2026-12-09: su-clouded-census-1208l-sp-ea polled
+// "the intro tutorial is running" for the whole maxS). One table, first match wins; texts are the agent's (mods/ts3agent/src McpException,
+// Dispatcher) and the host's "no reply" line. permanent: waiting cannot clear it, fail at once; transient: keep polling; unknown: keep
+// polling and log "until refused-unknown: <text>" once. Every entry carries a real refusal line as its regexCase (self-check below).
+export type RefusalClass = 'permanent' | 'transient' | 'unknown';
+export const REFUSALS: { cls: RefusalClass; re: RegExp; why: string; line: string }[] = [
+  { cls: 'permanent', re: /intro tutorial is running/, why: 'tutorial running', line: 'the intro tutorial is running' },
+  { cls: 'permanent', re: /^unknown command '|^no method /, why: 'unknown op', line: "unknown command 'travel_vacatoin'" },
+  { cls: 'permanent', re: /world must be |unknown world file |world not fresh/, why: 'wrong world', line: 'world must be france, china or egypt' },
+  { cls: 'permanent', re: /\bini \[[^\]]+\][^"]*=\s*1|needs? (the )?(switch|feature)|is (switched )?off\b|is disabled|not enabled/, why: 'feature/switch off', line: 'no footprint ghost ops: ini [Discourage] GhostTest=1, [UserDiag] on' },
+  { cls: 'permanent', re: /household accepts roommates|household, selected or of unknown scope|refused for (the )?household/, why: 'household rule', line: "the active household accepts roommates: EA's roommate story actions would touch it" },
+  { cls: 'transient', re: /game paused, loading or blocked|^busy|\bloading\b|still being timed|already (running|requested|in progress)|page-?in|not ready|channel locked/, why: 'loading/busy', line: "no reply to 'crowd_go' (game paused, loading or blocked?)" },
+  { cls: 'transient', re: /not in live mode|is not open \(state|no active household\b(?! with a home lot)/, why: 'state not reached yet', line: 'not in live mode (state CASState)' },
+];
+export function classifyRefusal(text: string): { cls: RefusalClass; why: string } {
+  const r = REFUSALS.find(e => e.re.test(text));
+  return r ? { cls: r.cls, why: r.why } : { cls: 'unknown', why: 'unlisted' };
+}
 export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number };
 // fail-fast on a stuck dialog (c13 sv-smoke 12-05: World.OnWorldLoadFailed's dialog stayed up 15 min under a 900 s load_world until):
 // a poll answer with modal true and one modal_title (agent picker_state) for more than maxS fails the wait with that title. The loading
@@ -675,6 +693,16 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     for (const t of ["bad(s, stepNo, 'FAIL: ' + mm)", "bad(s, stepNo, 'FAIL: step failed')", 'softVerdict(verdict, softFails)'])
       assert.ok(src.includes(t), `repro.ts lost soft-step wiring: ${t}`);
     assert.ok(!/await fail\('FAIL: (step failed|' + mm)/.test(src), 'a hard fail() beside the soft gate');
+  }
+  { // refusal classes: every table line classifies to its own entry, real lines of each class, unlisted text is unknown
+    for (const e of REFUSALS) assert.equal(classifyRefusal(e.line).cls, e.cls, `table line ${e.line}`);
+    const want: [string, RefusalClass][] = [
+      ['the intro tutorial is running', 'permanent'], ["unknown command 'foo'", 'permanent'], ['world must be france, china or egypt', 'permanent'],
+      ["the active household accepts roommates: EA's roommate story actions would touch it", 'permanent'],
+      ["no reply to 'spawn_sims' (game paused, loading or blocked?)", 'transient'], ['busy (queue 3)', 'transient'],
+      ['a world switch is already running', 'transient'], ['not in live mode (state CASState)', 'transient'], ['no active household', 'transient'],
+      ['the game refused to add moodlet Excited (wrong age/occult, or blocked by another moodlet)', 'unknown'], ['', 'unknown']];
+    for (const [t, c] of want) assert.equal(classifyRefusal(t).cls, c, `refusal ${t}`);
   }
   console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
 }
