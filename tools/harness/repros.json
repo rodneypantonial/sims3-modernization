@@ -182669,7 +182669,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -182681,7 +182698,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True .* via=pos",
-        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first"
+        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhomepos"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -183113,7 +183147,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -183125,7 +183176,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True .* via=pos",
-        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first"
+        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhomepos"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -187888,7 +187956,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -188338,7 +188423,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -188835,7 +188937,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -189342,7 +189461,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -190396,8 +190532,25 @@
         "args": {
           "speed": "normal"
         },
-        "waitS": 20,
-        "note": "the page-in check passes run (the fill stays held)"
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " checks 0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the page-in check passes run (the fill stays held); wait until the pick's page-in check is judged (checks 0): fix2-1209 re-clouded it with the check still queued, the check then judged the sliced-out lot (objects=0/45) and set no id reference"
       },
       {
         "cmd": "reflect_call",
@@ -190441,10 +190594,10 @@
       {
         "cmd": "test_env",
         "args": {
-          "hour": 4
+          "hour": 7
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "test_env",
@@ -190452,15 +190605,15 @@
           "hour": 12
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "test_env",
         "args": {
-          "hour": 4
+          "hour": 7
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "test_env",
@@ -190468,7 +190621,7 @@
           "hour": 12
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "reflect_call",
@@ -193786,7 +193939,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check (sim=.* paged=True instantiated=True|none)",
-        "note": "docs/370 §42: a de-instantiated resident of a re-clouded home is made for it (EA Instantiate(Lot)): the destination hook pages the home in first"
+        "note": "docs/370 §42: a de-instantiated resident of a re-clouded home is made for it (EA Instantiate(Lot)): the destination hook pages the home in first; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       }
     ]
   },
@@ -194151,14 +194321,18 @@
       },
       "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 ": {
         "match": [
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 29 equal 0 differs 0 disposed 0 lost 0 urns 29 ghost 29 ghost-lost 0 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 5 equal 0 differs 0 disposed 0 lost 0 urns 5 ghost 5 ghost-lost 0 hash 6F9C6401"
         ],
         "noMatch": [
           "clouded-ids: deadrel dead 0 new 0 equal 0 differs 0 disposed 0 lost 0 urns 0 ghost 0 ghost-lost 0 hash 00000000",
           "clouded-ids: deadrel dead 4 new 0 equal 3 differs 1 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 1 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 3 new 0 equal 3 differs 0 disposed 0 lost 1 urns 3 ghost 3 ghost-lost 0 hash 1A2B3C4D",
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 0 equal 29 differs 0 disposed 0 lost 0 urns 28 ghost 28 ghost-lost 1 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 0 equal 5 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 1 hash 6F9C6401"
         ]
       },
       "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ": {
@@ -195020,14 +195194,18 @@
       },
       "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 ": {
         "match": [
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 29 equal 0 differs 0 disposed 0 lost 0 urns 29 ghost 29 ghost-lost 0 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 5 equal 0 differs 0 disposed 0 lost 0 urns 5 ghost 5 ghost-lost 0 hash 6F9C6401"
         ],
         "noMatch": [
           "clouded-ids: deadrel dead 0 new 0 equal 0 differs 0 disposed 0 lost 0 urns 0 ghost 0 ghost-lost 0 hash 00000000",
           "clouded-ids: deadrel dead 4 new 0 equal 3 differs 1 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 1 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 3 new 0 equal 3 differs 0 disposed 0 lost 1 urns 3 ghost 3 ghost-lost 0 hash 1A2B3C4D",
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 0 equal 29 differs 0 disposed 0 lost 0 urns 28 ghost 28 ghost-lost 1 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 0 equal 5 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 1 hash 6F9C6401"
         ]
       },
       "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ": {
@@ -195918,12 +196096,15 @@
         "note": "block path: another spawner is moved onto the clouded lot for one attempt, EA's spawn is placed there and the gate destroys it (counter 6021)"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "reflect_call",
         "args": {
-          "speed": "ultra"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-age:24"
+          ]
         },
-        "waitS": 30,
-        "note": "sim hours pass while the lot is out, so the catch-up has alarms to replay"
+        "mustMatch": "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$",
+        "note": "forced (docs/TESTING.md: force, never wait): every re-clouded lot still out counts as out 24 h longer, so the page-in catch-up replays the spawner alarms (TriggerSpawn). Replaces the 30 s ultra wait: 1208o rerun6 paged the block lot in after 1.0 h by a venue visit, no spawner alarm was due (mechanisms=none)"
       },
       {
         "cmd": "set_speed",
@@ -196069,6 +196250,16 @@
         "noMatch": [
           "cloudedborn: roundtrip listed 40 equal 39 differs 1 pending 0",
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0"
+        ]
+      },
+      "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$": {
+        "match": [
+          "recloud: aged 2 lots by 24h out 2 household 0 unset 0"
+        ],
+        "noMatch": [
+          "recloud: aged 0 lots by 24h out 0 household 0 unset 0",
+          "recloud: aged 1 lots by 24h out 2 household 1 unset 0",
+          "recloud: age REFUSED bad hours 24x"
         ]
       }
     }
@@ -196389,12 +196580,15 @@
         "note": "docs/370 §116/§117: right after the block (before the ultra wait) the block lot is still clouded, never paged in and the blocked spawns left nothing in the world. Not after the ultra wait: EA's null-predicate LotManager.SelectRandomLotForNPCMoveIn (Role, ActiveFireFighter, OccultFrankenstein instantiate a Sim at a random lot of any type) may legitimately pick and page in any lot during sim hours (rerun3: 'recloud in-why ... why=npc move-in lot')"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "reflect_call",
         "args": {
-          "speed": "ultra"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-age:24"
+          ]
         },
-        "waitS": 30,
-        "note": "sim hours pass while the lot is out, so the catch-up has alarms to replay"
+        "mustMatch": "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$",
+        "note": "forced (docs/TESTING.md: force, never wait): every re-clouded lot still out counts as out 24 h longer, so the page-in catch-up replays the spawner alarms (TriggerSpawn). Replaces the 30 s ultra wait: 1208o rerun6 paged the block lot in after 1.0 h by a venue visit, no spawner alarm was due (mechanisms=none)"
       },
       {
         "cmd": "set_speed",
@@ -196461,6 +196655,16 @@
       }
     ],
     "regexCases": {
+      "^recloud: aged [1-9][0-9]* lots by 24h out [1-9][0-9]* household 0 unset 0$": {
+        "match": [
+          "recloud: aged 2 lots by 24h out 2 household 0 unset 0"
+        ],
+        "noMatch": [
+          "recloud: aged 0 lots by 24h out 0 household 0 unset 0",
+          "recloud: aged 1 lots by 24h out 2 household 1 unset 0",
+          "recloud: age REFUSED bad hours 24x"
+        ]
+      },
       "^cloudedborn: spawngate check hh ok lot=0x[0-9A-F]{16} spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=0 cloudable=0 clouded=0$": {
         "match": [
           "cloudedborn: spawngate check hh ok lot=0x0812000000000123 spawned=1 in-household-lot=1 alive=1 cleared-delta=0 blocked-delta=0 cloudable=0 clouded=0"
@@ -198275,7 +198479,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -198893,7 +199114,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -199531,7 +199769,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -200159,7 +200414,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -200913,7 +201185,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -201785,7 +202074,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -202660,7 +202966,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -203542,7 +203865,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -204145,7 +204485,7 @@
           ]
         },
         "mustMatch": "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ",
-        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built"
+        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built; rerun-open-1209: SV was hollow on every run (EA RabbitHole.InitAmbientSounds query paged in every job lot at load, rhquery class=0 pagein=9); that site now answers not-there exactly (CloudedRhQueryCore.ExactNotThere)"
       },
       {
         "cmd": "reflect_call",
@@ -204532,6 +204872,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "careers"
+          ]
+        },
+        "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0",
+        "note": "pre-re-cloud careers (1208o: differs 42 read only after the re-cloud): splits a born-load drop from a re-cloud one; careers load-drop / leave-run lines in ts3native.log name the path"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud"
           ]
         },
@@ -204576,7 +204928,7 @@
           ]
         },
         "mustMatch": "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ",
-        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built"
+        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built; rerun-open-1209: SV was hollow on every run (EA RabbitHole.InitAmbientSounds query paged in every job lot at load, rhquery class=0 pagein=9); that site now answers not-there exactly (CloudedRhQueryCore.ExactNotThere)"
       },
       {
         "cmd": "reflect_call",
@@ -234789,6 +235141,18 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "fill the remaining born lots (bare int answer)",
@@ -235066,6 +235430,18 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "fill the remaining born lots (bare int answer)",
@@ -235296,6 +235672,18 @@
         },
         "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
         "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
       },
       {
         "cmd": "reflect_call",
@@ -236734,8 +237122,8 @@
             "walk"
           ]
         },
-        "mustMatch": "^clouded-preload: walk lot=0x[0-9A-F]{16} from-m=[0-9]+ to-m=2[6-9][0-9] queued=True$",
-        "note": "Go Here queued while paused: kCldFarM + 30 m short of the armed lot (crosses the ring at +60 m, never the 250 m must-load radius)"
+        "mustMatch": "^clouded-preload: walk lot=0x[0-9A-F]{16} from-m=[0-9]+ to-m=2[6-9][0-9] queued=True planned=True tries=[0-9]+$",
+        "note": "Go Here queued while paused to a point that a route plan reaches, inside the ring and outside the 250 m must-load radius (rerun-tail-1209: 1208o's point on the straight line was unroutable, FailedBecauseNoPathToDestination, and the Sim stayed 459 m out)"
       },
       {
         "cmd": "reflect_call",
@@ -236781,13 +237169,13 @@
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
             "args": [
-              "status"
+              "walk-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": " done=[1-9]"
+              "matches": " lot-done=[1-9]"
             }
           ],
           "everyS": 5,
@@ -236838,7 +237226,27 @@
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
         "note": "round trip equal after the preload page-in"
       }
-    ]
+    ],
+    "regexCases": {
+      "^clouded-preload: walk lot=0x[0-9A-F]{16} from-m=[0-9]+ to-m=2[6-9][0-9] queued=True planned=True tries=[0-9]+$": {
+        "match": [
+          "clouded-preload: walk lot=0x0908001F397A8970 from-m=459 to-m=275 queued=True planned=True tries=3"
+        ],
+        "noMatch": [
+          "clouded-preload: walk lot=0x0908001F397A8970 from-m=459 to-m=275 queued=True",
+          "clouded-preload: walk lot=0x0908001F397A8970 from-m=459 to-m=275 queued=True planned=False tries=24"
+        ]
+      },
+      " lot-done=[1-9]": {
+        "match": [
+          "clouded-preload: walk-poll lot=0x0908001F397A8970 lot-done=1 done-moved=True state=loaded clouded=False s=212"
+        ],
+        "noMatch": [
+          "clouded-preload: walk-poll lot=0x0908001F397A8970 lot-done=0 done-moved=False state=none clouded=True s=600",
+          "clouded-preload: status on=True cap=30 members=0 requested=0 queued=0 req=0 done=1 cancel=0 gated=4 capped=0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-pagein-cost-ol",
@@ -251690,6 +252098,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -251698,7 +252119,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -252301,6 +252739,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -252309,7 +252760,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -252928,6 +253396,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -252936,7 +253417,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -253554,6 +254052,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -253562,7 +254073,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -254014,6 +254542,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -254022,7 +254563,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -254721,6 +255279,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -254729,7 +255300,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -255178,6 +255766,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -255186,7 +255787,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -255623,6 +256241,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -255631,7 +256262,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -256063,6 +256711,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -256071,7 +256732,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -256501,6 +257179,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -256509,7 +257200,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -257172,9 +257880,30 @@
         },
         "soft": true,
         "note": "end state"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "^cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending [0-9]+ ",
+        "note": "rerun-tail-1209: the queue requires the cloudedborn counters and clouded summary lines, which only the roundtrip op writes (CloudedBorn.cs roundtrip); 1208o bp-clouded-arrive passed every step but failed events-not-fired on them. Info only: page-in exactness is judged by the census lines"
       }
     ],
     "regexCases": {
+      "^cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending [0-9]+ ": {
+        "match": [
+          "cloudedborn: roundtrip listed 49 equal 49 differs 0 pending 0 ruled 0 via save 0 pagein 49 row 0",
+          "cloudedborn: roundtrip listed 66 equal 65 differs 0 pending 1 ruled 0 via save 0 pagein 65 row 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 1 ok 52 failed 0 refills 0 forced 51 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow"
+        ]
+      },
       "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=(True|False) state-after=\\S+ door=\\S+ hhdest=[1-9] test=\\S+ celeb=": {
         "match": [
           "cloudedborn: hhdest lever=False lot=0xF59000345CBEAE40 residential=True state-before=clouded queued=False state-after=clouded door=False hhdest=1 test=Fail/NobodyHome celeb=False callbox=False household=True sims=0 greeted=False",
@@ -257448,6 +258177,17 @@
         },
         "mustMatch": "cloudedborn: rhgate parked hh \\d+ inst \\d+ unseen [1-9]\\d* held \\d+ runs \\d+ yields \\d+ unholds \\d+ binds \\d+ lends \\d+ missed 0 ok True park True",
         "note": "G1-G3: NPC careers park (in the manager, unbound with their owner id) instead of the old hold; every gate hook installed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-hooks"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate hooks types [1-9]\\d* methods [1-9]\\d* pool-full 0 failed 0 partial 0 harness True ok True",
+        "note": "sec. 159.2: the load scan hooked every override of LeaveJob / LeaveJobNow / PromoteIfShould / DemoteSim / LevelUp in every script assembly (EA and mods), the harness mod-career stand-in (RhHarnessModCareer : Medical) included; no type left partial"
       },
       {
         "cmd": "reflect_call",
@@ -257913,6 +258653,17 @@
         },
         "mustMatch": "cloudedborn: rhgate parked hh \\d+ inst \\d+ unseen [1-9]\\d* held \\d+ runs \\d+ yields \\d+ unholds \\d+ binds \\d+ lends \\d+ missed 0 ok True park True",
         "note": "NPC careers park; every gate hook installed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-hooks"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate hooks types [1-9]\\d* methods [1-9]\\d* pool-full 0 failed 0 partial 0 harness True ok True",
+        "note": "sec. 159.2: the load scan hooked every override of LeaveJob / LeaveJobNow / PromoteIfShould / DemoteSim / LevelUp in every script assembly (EA and mods), the harness mod-career stand-in (RhHarnessModCareer : Medical) included; no type left partial"
       },
       {
         "cmd": "reflect_call",
@@ -258457,7 +259208,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -260044,6 +260812,14 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 10,
+        "note": "world view (no lot within 250 m of the camera target): the re-clouded home must not be a near-the-camera must-load (gate 1209 EA: the pick sat by the camera, its drop was flushed by a must-load page-in and the type change ran inside the 1 s flush settle window, STILL-OUT)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -260073,6 +260849,22 @@
         }
       },
       {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "past RecloudCore.kFlushSettleUs (1 s) after the drop, so a page-in is not refused as too early (fixed wait for a timer, not an event)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [1-9]",
+        "note": "the home is still out after the settle (not paged back in by a must-load): the type change below meets a paged-out lot"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -260082,6 +260874,17 @@
         },
         "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=0 forbidden-left=0 objects-before=[1-9][0-9]* forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
         "note": "EA's ChangeLotType (resort-conversion path, build-mode no-visitors type) on the re-clouded home: the M18 hook pages it in first, EA deletes the objects the community type forbids; nothing forbidden is left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-left"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[1-9][0-9]* forbidden=0$",
+        "note": "the lot read again in: nothing the new type forbids came back"
       },
       {
         "cmd": "reflect_call",
@@ -260099,10 +260902,10 @@
   {
     "id": "clouded-lottype-vanilla-sv",
     "bug": "docs/370 sec. 161 M18 vanilla arm",
-    "fix": "none (vanilla reference)",
+    "fix": "none (reference arm: Clouded.Born=1, M18 off by the test-only op recloud-lottype-m18:off)",
     "save": "menu",
-    "note": "Vanilla reference for clouded-lottype-sv: Clouded.Born=0, the harness op runs EA's ChangeLotType on a loaded furnished vacant home.",
-    "expect": "forbidden-left=0, ensure-delta (EA's ensure step) to compare with the fix arm",
+    "note": "Reference for clouded-lottype-sv: the same flow with Clouded.Born=1 (re-cloud a furnished vacant home with the camera in world view, settle), then the test-only op recloud-lottype-m18:off and EA's ChangeLotType on the paged-out home; recloud-lottype-left pages it in and shows the forbidden objects back. Replaces the Born=0 arm (the op refused: native born not live).",
+    "expect": "lottype answer was-out=1 out-now=1; left: forbidden >= 1 (fix arm: 0)",
     "steps": [
       {
         "cmd": "game_state",
@@ -260153,7 +260956,90 @@
           "everyS": 10,
           "maxS": 900
         },
-        "note": "new game on Sunset Valley (Clouded.Born=0: nothing clouds; vanilla arm)"
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
       },
       {
         "cmd": "picker_play",
@@ -260184,15 +261070,90 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 10,
+        "note": "world view (no lot within 250 m of the camera target): the re-clouded home must not be a near-the-camera must-load (gate 1209 EA: the pick sat by the camera, its drop was flushed by a must-load page-in and the type change ran inside the 1 s flush settle window, STILL-OUT)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-lottype:vacant:kMisc_NoVisitors"
+            "recloud-kind:vacant"
           ]
         },
-        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=0 out-now=0 forbidden-left=0 objects-before=[1-9][0-9]* forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
-        "note": "vanilla arm: the same EA call on a loaded furnished vacant home (nothing clouds)"
+        "mustMatch": "^recloud: begun recloud-kind:vacant$",
+        "note": "re-cloud one furnished vacant home (no household, >= 20 objects) RecloudDecide accepts",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no vacant home re-clouded (the last answer names the refusal)"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "past RecloudCore.kFlushSettleUs (1 s) after the drop, so a page-in is not refused as too early (fixed wait for a timer, not an event)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [1-9]",
+        "note": "the home is still out after the settle (not paged back in by a must-load): the type change below meets a paged-out lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-m18:off"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-m18: off$",
+        "note": "test-only gate: the reference arm runs EA's helper without the M18 page-in (default on, only this op clears it)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype:out:kMisc_NoVisitors"
+          ]
+        },
+        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=1 forbidden-left=0 objects-before=-1 forbidden-before=-1 objects-after=[0-9]+ ensure-delta=?$",
+        "note": "reference: M18 off, EA's helper reads the paged-out home as empty (the bug path; was-out=1 out-now=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-left"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[1-9][0-9]* forbidden=[1-9][0-9]*$",
+        "note": "reference: paged in afterwards, the objects the new type forbids are back (what M18 prevents)"
       }
     ]
   },
@@ -260663,6 +261624,14 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 10,
+        "note": "world view (no lot within 250 m of the camera target): the re-clouded home must not be a near-the-camera must-load (gate 1209 EA: the pick sat by the camera, its drop was flushed by a must-load page-in and the type change ran inside the 1 s flush settle window, STILL-OUT)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -260692,6 +261661,22 @@
         }
       },
       {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "past RecloudCore.kFlushSettleUs (1 s) after the drop, so a page-in is not refused as too early (fixed wait for a timer, not an event)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [1-9]",
+        "note": "the home is still out after the settle (not paged back in by a must-load): the type change below meets a paged-out lot"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -260701,6 +261686,17 @@
         },
         "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=0 forbidden-left=0 objects-before=[1-9][0-9]* forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
         "note": "EA's ChangeLotType (resort-conversion path, build-mode no-visitors type) on the re-clouded home: the M18 hook pages it in first, EA deletes the objects the community type forbids; nothing forbidden is left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-left"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[1-9][0-9]* forbidden=0$",
+        "note": "the lot read again in: nothing the new type forbids came back"
       },
       {
         "cmd": "reflect_call",
@@ -260718,10 +261714,10 @@
   {
     "id": "clouded-lottype-vanilla-as",
     "bug": "docs/370 sec. 161 M18 vanilla arm",
-    "fix": "none (vanilla reference)",
+    "fix": "none (reference arm: Clouded.Born=1, M18 off by the test-only op recloud-lottype-m18:off)",
     "save": "menu",
-    "note": "Vanilla reference for clouded-lottype-sv: Clouded.Born=0, the harness op runs EA's ChangeLotType on a loaded furnished vacant home. EA store-world copy (Aurora Skies, docs/375 sec. 5).",
-    "expect": "forbidden-left=0, ensure-delta (EA's ensure step) to compare with the fix arm",
+    "note": "Reference for clouded-lottype-as: the same flow with Clouded.Born=1 (re-cloud a furnished vacant home with the camera in world view, settle), then the test-only op recloud-lottype-m18:off and EA's ChangeLotType on the paged-out home; recloud-lottype-left pages it in and shows the forbidden objects back. Replaces the Born=0 arm (the op refused: native born not live).",
+    "expect": "lottype answer was-out=1 out-now=1; left: forbidden >= 1 (fix arm: 0)",
     "steps": [
       {
         "cmd": "game_state",
@@ -260772,7 +261768,90 @@
           "everyS": 10,
           "maxS": 900
         },
-        "note": "new game on Aurora Skies (Clouded.Born=0: nothing clouds; vanilla arm)"
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Aurora Skies.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
       },
       {
         "cmd": "picker_play",
@@ -260803,15 +261882,90 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 10,
+        "note": "world view (no lot within 250 m of the camera target): the re-clouded home must not be a near-the-camera must-load (gate 1209 EA: the pick sat by the camera, its drop was flushed by a must-load page-in and the type change ran inside the 1 s flush settle window, STILL-OUT)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-lottype:vacant:kMisc_NoVisitors"
+            "recloud-kind:vacant"
           ]
         },
-        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=0 out-now=0 forbidden-left=0 objects-before=[1-9][0-9]* forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
-        "note": "vanilla arm: the same EA call on a loaded furnished vacant home (nothing clouds)"
+        "mustMatch": "^recloud: begun recloud-kind:vacant$",
+        "note": "re-cloud one furnished vacant home (no household, >= 20 objects) RecloudDecide accepts",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no vacant home re-clouded (the last answer names the refusal)"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "past RecloudCore.kFlushSettleUs (1 s) after the drop, so a page-in is not refused as too early (fixed wait for a timer, not an event)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [1-9]",
+        "note": "the home is still out after the settle (not paged back in by a must-load): the type change below meets a paged-out lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-m18:off"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-m18: off$",
+        "note": "test-only gate: the reference arm runs EA's helper without the M18 page-in (default on, only this op clears it)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype:out:kMisc_NoVisitors"
+          ]
+        },
+        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=1 forbidden-left=0 objects-before=-1 forbidden-before=-1 objects-after=[0-9]+ ensure-delta=?$",
+        "note": "reference: M18 off, EA's helper reads the paged-out home as empty (the bug path; was-out=1 out-now=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-left"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[1-9][0-9]* forbidden=[1-9][0-9]*$",
+        "note": "reference: paged in afterwards, the objects the new type forbids are back (what M18 prevents)"
       }
     ]
   },
@@ -261207,6 +262361,1791 @@
         },
         "mustMatch": "\"objects\":[0-9]+",
         "note": "ST BigPark target 0xAE66004A85972190 30 s later (settled)"
+      }
+    ]
+  },
+  {
+    "id": "masterpush-vanilla-reload-ss-ea",
+    "bug": "docs/370 §166: after a clouded page-in 3 WallMountedSpeaker music effects on EA Starlight Shores lot 0x5DE50042E9F4D110 came back as the speaker default ep6SpeakerWallMounted_main (2A7BABD3), not the master StereoCheap's stereoCheapContemporaryFx (80475205). INFO ONLY: does vanilla EA lose the effect over a plain save and reload too (static answer: yes, docs/51 §746 V-737-1)?",
+    "save": "menu",
+    "note": "vanilla arm (clouded off, kCloudedMasterPush off): new game on Starlight Shores, Play, 60 s at normal speed (the stereo rank alarm), speaker rows of the lot (op masterpush:<lot>, raw keys: fx = speaker music effect, mfx = its master's own speaker effect), save, reload the save in the same session, rows again. Read: fx == mfx before the save; after the reload fx 2A7BABD3 = EA loses it itself (I-746-2 confirmed); fx == mfx = EA keeps it (then §166's Expect rule is wrong for save-loaded games).",
+    "expect": "both rows lines present; compare fx / mfx / bc by hand (info only, no pass rule on the values)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Starlight Shores.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game on Starlight Shores"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "let the stereo rank alarm (Stereo.RankStereosInLot, Global 0 s) push the master's effect"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "masterpush:0x5DE50042E9F4D110"
+          ]
+        },
+        "mustMatch": "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=[1-9]",
+        "soft": true,
+        "note": "before the save: speaker rows (expect fx == mfx)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "MasterPush-SS"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "MasterPush-SS.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "MasterPush-SS.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save in the same session (EA in-game load path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "any later EA fix-up alarm gets its chance"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "masterpush:0x5DE50042E9F4D110"
+          ]
+        },
+        "mustMatch": "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=[1-9]",
+        "soft": true,
+        "note": "after the reload: speaker rows (fx 2A7BABD3 = EA's own reload loss)"
+      }
+    ]
+  },
+  {
+    "id": "clouded-masterpush-sv",
+    "bug": "docs/370 §166 master re-push: a wall speaker re-created at a page-in keeps its own default effect and, under a kept stereo, is off the stereo's speaker list (EA pushes only when the master reference changes); no Steam world file holds a wall speaker (static coverage 1208: Starlight Shores and the Rivervue save only)",
+    "fix": "ts3fixes CloudedMasterPush.cs kCloudedMasterPush (re-push at CbFinish; a broken speaker: AddPeripheralStereoSpeaker steps 1-2, back on the list) + the dependent check in the census",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-09). clouded-saveload-sv with a placed setup: paused after Play, op masterpush-setup puts EA objects on the first lot the save-load stage would defer (community, no household, not owned, Decide cloudable; never a household lot): a StereoCheap (ranked by EA's RankStereosInLot, turned on) and one EP6 wall speaker (linked by its own placement push, then broken). speakers=0 or linked=0 stops the job at once as a hollow repro. The census save stages the lot, save load 1 defers it, the second save pages it in: the clouded-masterpush lines name it (list-fx=1, check ... dependents=1 equal).",
+    "expect": "setup stereo=1 speakers=1 linked=1 broken=1 on=1; rows n=1 fxm=1 ml=1; then as clouded-saveload-sv plus clouded-masterpush: lot=<setup lot> pushed=0 list-fx=1 and check ... dependents=1 equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born in this game"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "first visit: no born lots",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "masterpush-setup"
+          ]
+        },
+        "note": "docs/370 §166.6: a StereoCheap and one broken wall speaker on a deferrable community lot (EA objects, EA rank and placement push), paused",
+        "mustMatch": "clouded-masterpush: setup lot=0x[0-9A-F]{16} stereo=1 speakers=[1-9][0-9]* linked=[1-9][0-9]* broken=[1-9][0-9]* on=1",
+        "hollow": "no linked wall speaker on a deferrable lot (speakers=0 or linked=0): nothing for the re-push to do"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "masterpush:setup"
+          ]
+        },
+        "note": "the speaker row before the save: the master's effect (EA's placement push), on the stereo's list",
+        "mustMatch": "clouded-masterpush: rows lot=0x[0-9A-F]{16} n=[1-9][0-9]* fxm=[1-9][0-9]* \\[.* ml=1",
+        "hollow": "the placed speaker did not take the stereo's effect (fxm=0) or is not on its list"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt), paused: the save below holds the same content",
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv"
+        },
+        "waitS": 60,
+        "note": "paused save: cloudedsaveload stages the defer list (cloudable community lots + vacant homes; household lots never), native writes it after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 1: the listed lots are deferred (empty), their reader objects held until page-in"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load",
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "note": "household untouched: no deferred lot is the household home / property / active lot / under a household Sim",
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone"
+          ]
+        },
+        "note": "docs/370 §10.3 gate: one deferred lot pages in on demand (not through a save) and equals the census of the save it was deferred from",
+        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes "
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv2"
+        },
+        "waitS": 120,
+        "note": "paused save: every deferred lot pages in first (never refused), then the next list is staged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "note": "gate: every deferred lot equals the vanilla census (paused since the census)",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred after the save, held post-loads ran, no load-now, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedSL-sv2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load 2 (list of the second save): deferred again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots again",
+        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* "
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play with deferred lots: Sims, routes and services page lots in on demand (CbTask must-load scan)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedSL-sv3"
+        },
+        "waitS": 120,
+        "note": "save after live play: every deferred lot left pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "nothing deferred, no save failure",
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ]
+  },
+  {
+    "id": "clouded-festival-sv",
+    "bug": "docs/370 sec. 164: festival lots refused by re-cloud (M4); clouding them needs an exact festival replay at page-in",
+    "fix": "ts3fixes CloudedFestivalLots.cs + CloudedFestivalCore.cs (kCloudedFestivalLots, default off)",
+    "save": "menu",
+    "note": "Fix arm. Forced (stress, labelled): test_env season / clock jumps, recloud-kind:festival, festival-nodue around case 3. Not forced: when the live rule pages the lot in (window / kick). Pass = festival-state sequence equal to the vanilla arm, recloud in census=equal x3, festival-in replay=alarms x2 + replay=kick x1.",
+    "expect": "festival-out x3, festival-due kick + window, festival-in replay=alarms / kick, recloud in census=equal, festival-state lines equal to the vanilla arm",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season fall, clock to 4:00 (passes a 3:00: vanilla's kick on the loaded festival lot; day 0 may show the Construction set)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day: the 8:00 festival notice and the open hours are past (a lot with a pending notice never clouds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+        },
+        "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:festival"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:festival$",
+        "note": "case 1 (census round trip + a festival that starts while clouded): re-cloud the festival lot outside its window",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:out"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:out"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=1 markers=0 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 snap=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
+        },
+        "note": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "winter"
+        },
+        "waitS": 3,
+        "note": "season winter (ForceRequestSeason): the festival that starts at the next 3:00; fix arm: the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+        },
+        "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "new set after the 3:00 kick, as a lot that never left"
+        },
+        "note": "new set after the 3:00 kick, as a lot that never left"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day (notice and open hours past)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:festival"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:festival$",
+        "note": "case 2 (window, mid-festival page-in): re-cloud at 0:00",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 12
+        },
+        "waitS": 3,
+        "note": "clock to 12:00: inside the festival window (fix arm: festival-due ... window pages the lot in at the lead hour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "mid-festival: loaded, window open"
+        },
+        "note": "mid-festival: loaded, window open"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:1"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 1$",
+        "note": "STRESS (labelled): keep the lot out over the next season change and 3:00, the late page-in path"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:festival"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:festival$",
+        "note": "case 3 (season change + 3:00 while clouded, late page-in): re-cloud at 0:00",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
+        }
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "spring",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season spring, clock to 4:00 (fix arm: the lot stays out over the 3:00 kick)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:0"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 0$",
+        "note": "live rule back: the kick pending pages the lot in; the page-in replays the missed kick (replay=kick)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "new set after the (replayed) kick"
+        },
+        "note": "new set after the (replayed) kick"
+      }
+    ]
+  },
+  {
+    "id": "clouded-festival-vanilla-sv",
+    "bug": "docs/370 sec. 164: festival lots refused by re-cloud (M4); clouding them needs an exact festival replay at page-in",
+    "fix": "ts3fixes CloudedFestivalLots.cs + CloudedFestivalCore.cs (kCloudedFestivalLots, default off)",
+    "save": "menu",
+    "note": "Vanilla arm (Clouded.Born=0): the same clock / season steps on a loaded festival lot; its festival-state sequence is the reference.",
+    "expect": "festival-state lines (season, target, kick, venue) after each step",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game on Sunset Valley (Clouded.Born=0: nothing clouds; vanilla arm)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "fall",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season fall, clock to 4:00 (passes a 3:00: vanilla's kick on the loaded festival lot; day 0 may show the Construction set)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day: the 8:00 festival notice and the open hours are past (a lot with a pending notice never clouds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+        },
+        "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "winter"
+        },
+        "waitS": 3,
+        "note": "season winter (ForceRequestSeason): the festival that starts at the next 3:00; fix arm: the lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+        },
+        "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "new set after the 3:00 kick, as a lot that never left"
+        },
+        "note": "new set after the 3:00 kick, as a lot that never left"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day (notice and open hours past)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 12
+        },
+        "waitS": 3,
+        "note": "clock to 12:00: inside the festival window (fix arm: festival-due ... window pages the lot in at the lead hour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=1 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "mid-festival: loaded, window open"
+        },
+        "note": "mid-festival: loaded, window open"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "clock to 0:00 next day"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "spring",
+          "hour": 4
+        },
+        "waitS": 3,
+        "note": "season spring, clock to 4:00 (fix arm: the lot stays out over the 3:00 kick)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "new set after the (replayed) kick"
+        },
+        "note": "new set after the (replayed) kick"
+      }
+    ]
+  },
+  {
+    "id": "clouded-travelhome-sv",
+    "bug": "docs/370 sec. 167: the WA base camp was born while the household was unknown at the mark (EA fix2 Egypt/China/France: household-born, status left 1)",
+    "fix": "household rule at the mark (MarkHomeGate, Held, HeldGate)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-12-09). New game SV (mark, household unknown), new game SV again with Play picking the household after the mark, travel to Egypt twice (first: mark; second: arrival on the base camp), travel home. PASS = no household-born / household-held-born, status left 0 after each arrival, born-deferred-unknown-hh n>=1 at each mark.",
+    "expect": "status left 0 after the Egypt arrival and after the return home; no household-born",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 1: first visit of Egypt from a .world file: every lot loads, cloudedborn writes the skip list (mark) and the adventure keys"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in Egypt: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markworld"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "markworld"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "markworld world=Egypt marked=yes"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 90
+        },
+        "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markforce"
+          ]
+        },
+        "mustMatch": "cloudedborn: markworld world=Egypt marked=yes",
+        "note": "the vacation first-visit mark must have run: markforce runs the same mark only when the load asked for it and EA's hook never fired it (the line says forced=yes then; the mark-world log line still is required)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the Egypt mark: no born lots in game 1",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles (born home lots fill)"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "game 2 in Egypt: the base camp was deferred at the mark (sec. 167), so the household lands on a loaded lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 15,
+          "maxS": 900
+        },
+        "note": "every born Egypt lot in or cloudable; the base camp never household-born (fix2 left 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "Egypt after arrival"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        },
+        "note": "back to Bridgeport: the step that stalled (Pause, no sub-state, in_travel true); travel_state then shows travel_phase and inworld_post_init"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "live mode entered (InWorldState.Startup finished)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "back in Sunset Valley: the family home never born (residential, deferred at the new-game mark)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 15,
+          "maxS": 900
+        },
+        "note": "every born SV lot in or cloudable after the return"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "SV after the return"
       }
     ]
   },

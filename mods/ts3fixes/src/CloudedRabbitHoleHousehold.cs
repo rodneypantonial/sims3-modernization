@@ -85,8 +85,9 @@ namespace Ts3Fixes
                 Career c = o as Career;
                 if (c == null || c.OwnerDescription == null) continue;
                 ObjectGuid g = (ObjectGuid)sRhOwner.GetValue(c);
-                if (g == ObjectGuid.InvalidObjectGuid || GameObject.GetObject(g) != null || RhHhNoPark(c) || RhHhPsMaskThrows(c)) continue;
-                if (RhHhLotOf(c) == 0) { CbDiag("cloudedborn: rhhh no park (owner not in the mark records, not one out row: old hold) sim=" + c.OwnerDescription.FullName); continue; }
+                string why = g == ObjectGuid.InvalidObjectGuid ? "no-owner-id" : GameObject.GetObject(g) != null ? "owner-exists" : RhHhNoPark(c) ? "no-park" : RhHhPsMaskThrows(c) ? "ps-mask-throws" : null;
+                if (why != null) { CkNoMaskLog(c, why, g); continue; }
+                if (RhHhLotOf(c) == 0) { CkNoMaskLog(c, "location-unregistered", g); CbDiag("cloudedborn: rhhh no park (owner not in the mark records, not one out row: old hold) sim=" + c.OwnerDescription.FullName); continue; }
                 sRhOwner.SetValue(c, ObjectGuid.InvalidObjectGuid);
                 if (r == null) r = new List<RhHhMask>();
                 r.Add(new RhHhMask { C = c, G = g });

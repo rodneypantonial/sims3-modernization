@@ -69,9 +69,9 @@ typedef void* ClP;
 // docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207; 5 = PageInSlice + PageInSliced,
 // docs/384 §12.1 / §13 (on saveload-born-cloud-1208 alone: 5 = save-load Defer*/Bound/Census, docs/370 §10.1); 6 = ImposterGate,
 // docs/382 §8, merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only); 7 = DestroyRec + DestroyRecId, docs/384 §4.1 r2k;
-// 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; the save-load ICs
+// 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 9, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 11, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -317,12 +317,23 @@ struct ClPageHdr {
 #pragma pack(pop)
 static_assert(sizeof(ClPageHdr) == 64, "ClPageHdr is the Atlas 64-byte PageHeader");
 static const DWORD CL_HDR_MAGIC = 0x504C5441, CL_T_OBJECTS = 0x4D1A5589, CL_T_SCRIPT = 0x06B981ED;
+// docs/395: byte table of the bit loop this CRC-32 had before (same values, ~8x fewer steps; selftest TestClOffload checks
+// it against the bit loop). Filled at static init, before any thread reads it.
+struct ClCrcTable {
+    DWORD t[256];
+    ClCrcTable() {
+        for (DWORD i = 0; i < 256; i++) {
+            DWORD c = i;
+            for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320 & (0 - (c & 1)));
+            t[i] = c;
+        }
+    }
+};
+static const ClCrcTable g_clCrcTabs;
+static const DWORD* const g_clCrcTab = g_clCrcTabs.t;
 static DWORD ClCrc32(const u8* p, size_t n) {
     DWORD c = 0xFFFFFFFF;
-    for (size_t i = 0; i < n; i++) {
-        c ^= p[i];
-        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320 & (0 - (c & 1)));
-    }
+    for (size_t i = 0; i < n; i++) c = (c >> 8) ^ g_clCrcTab[(c ^ p[i]) & 0xFF];
     return ~c;
 }
 static DWORD ClFnv(const char* s) {
@@ -422,9 +433,20 @@ static bool ClRoot() {
     wcscpy_s(g_clRoot, p);
     return true;
 }
+// docs/395 [Clouded] Offload: the worker holds our files open for a flush or a check read (share read / write / delete, it never
+// writes), so with it on every read here shares write and delete too (same bytes; a rename over a file the worker reads still works)
+static bool CoFlushOn();
+static void CoPostFlush(const wchar_t* path, const void* data, DWORD n);
+static void CoBeforeRewrite(const wchar_t* path);
+static bool CoPrunePost(const wchar_t* dir, const ClLot* live, int n);
+static HANDLE g_coThread;
+static DWORD CoNameHash(DWORD h, const wchar_t* s) {  // FNV-1a over a file name, '|' after it
+    for (; *s; s++) h = (h ^ (DWORD)*s) * 16777619u;
+    return (h ^ '|') * 16777619u;
+}
 static u8* ClReadAll(const wchar_t* path, DWORD* len) {
     *len = 0;
-    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | (g_coThread ? FILE_SHARE_WRITE | FILE_SHARE_DELETE : 0), NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return NULL;
     const DWORD n = GetFileSize(f, NULL);
     DWORD got = 0;
@@ -434,15 +456,21 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len) {
     if (p) *len = n;
     return p;
 }
-static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n) {  // temp, flush, rename over
+// temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
+// the bytes, the rename and the result are the sim thread's as before
+static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n) {
     wchar_t tmp[MAX_PATH];
     if (_snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", path) < 0) return false;
     HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD put = 0;
-    const bool ok = WriteFile(f, data, n, &put, NULL) && put == n && FlushFileBuffers(f);
+    const bool co = CoFlushOn();
+    if (co) CoBeforeRewrite(path);  // docs/395: a flush of this path still holding it
+    const bool ok = WriteFile(f, data, n, &put, NULL) && put == n && (co || FlushFileBuffers(f));
     CloseHandle(f);
-    return ok && MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | (co ? 0 : MOVEFILE_WRITE_THROUGH))) return false;
+    if (co) CoPostFlush(path, data, n);
+    return true;
 }
 static bool ClStat(const wchar_t* path, ClU64* size, ClU64* time) {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -507,11 +535,14 @@ static size_t ClSeenLine(const char* in, char* out, size_t cap) {
 
 // re-cloud page files no kept manifest and no live row names are deleted (manifests are never pruned, docs/370 §53 S2; a page of the live set stays even when
 // no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
-static void ClPrunePages(const wchar_t* dir) {
-    int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
+// docs/395: `live` = the live set at the call (the worker gets a copy); apply false = dry run (nothing deleted, the sim thread's
+// verify side); returns the pages deleted (or that would be), *hash = FNV of their names in directory order
+static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
+    *hash = 2166136261u;
+    int cap = CL_MAX * (CL_KEEP + 1), n = 0, del = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = (ClLot*)malloc(cap * sizeof(ClLot));
-    if (!rows) return;
-    for (int i = 0; i < g_clSetN; i++) rows[n++] = g_clSet[i];
+    if (!rows) return 0;
+    for (int i = 0; i < liveN && i < CL_MAX; i++) rows[n++] = live[i];
     wchar_t pat[MAX_PATH], f[MAX_PATH];
     WIN32_FIND_DATAW d;
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
@@ -523,7 +554,7 @@ static void ClPrunePages(const wchar_t* dir) {
             _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
             DWORD len = 0;
             u8* p = ClReadAll(f, &len);
-            static wchar_t src[MAX_PATH];
+            wchar_t src[MAX_PATH];  // docs/395: local (the worker and the sim thread's dry run may both be here)
             if (n + CL_MAX > cap) {
                 ClLot* q = (ClLot*)realloc(rows, (cap *= 2) * sizeof(ClLot));
                 if (!q) free(p), p = NULL;
@@ -534,7 +565,7 @@ static void ClPrunePages(const wchar_t* dir) {
             if (k < 0) {
                 FindClose(h);
                 free(rows);
-                return;
+                return 0;
             }
             n += k;
         } while (FindNextFileW(h, &d));
@@ -544,18 +575,25 @@ static void ClPrunePages(const wchar_t* dir) {
     h = FindFirstFileW(pat, &d);
     if (h == INVALID_HANDLE_VALUE) {
         free(rows);
-        return;
+        return 0;
     }
     do {
         ClU64 id = 0;
         DWORD gen = 0;
         if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
+        del++, *hash = CoNameHash(*hash, d.cFileName);
+        if (!apply) continue;
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
         if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
         wcscat_s(f, L".hdr"), DeleteFileW(f);
     } while (FindNextFileW(h, &d));
     FindClose(h);
     free(rows);
+    return del;
+}
+static void ClPrunePages(const wchar_t* dir) {
+    DWORD h = 0;
+    if (!CoPrunePost(dir, g_clSet, g_clSetN)) ClPruneRun(dir, g_clSet, g_clSetN, true, &h);  // docs/395: on the worker with [Clouded] Offload
 }
 
 // ---- lots ----
@@ -1042,8 +1080,11 @@ static void ClStemKey(const wchar_t* src, char* out, size_t cap) {
     char* dot = strrchr(n, '.');
     const char* sl = strrchr(n, '\\');
     if (dot && (!sl || dot > sl)) *dot = 0;
-    const size_t l = strlen(n);  // a save's working copy is "<world>_0x<16 hex>.nhd" [inferred from rerun logs]: same key as the world
-    if (l > 19 && !_strnicmp(n + l - 19, "_0x", 3) && strspn(n + l - 16, "0123456789abcdefABCDEF") == 16) n[l - 19] = 0;
+    // a save's working copy is "<world>_0x<hex>.nhd": 16 hex in older rerun logs, 8 in 1208o sv-saveload
+    // ("Sunset Valley_0x0859db3c.nhd" wrote Sunset_Valley.txt, read Sunset_Valley_0x0859db3c.txt): same key as the world
+    char* x = strrchr(n, '_');
+    const size_t h = (x && (!sl || x > sl)) ? strlen(x) - 1 : 0;  // chars after '_'
+    if (h >= 3 && h <= 18 && !_strnicmp(x, "_0x", 3) && strspn(x + 3, "0123456789abcdefABCDEF") == h - 2) *x = 0;
     ClKey(n, out, cap);
 }
 // 0 = defer; else the refusal (kClWhy). Household guard: community only, never the active lot, only listed lots.
@@ -1494,17 +1535,24 @@ static DWORD ClWorldHash() {
     ClKey(g_clWorld, wk, sizeof wk);
     return ClFnv(wk);
 }
+#include "clouded-offload.inl"  // docs/395 [Clouded] Offload: the file worker (flush, snapshot, prune, page check, prefetch)
 // the page file of a paged row, checked against its header (CRC, length, lot, generation, game, world, build); NULL = good
 static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
     wchar_t dir[MAX_PATH], name[40], hdr[MAX_PATH];
     if (!ClDir(dir)) return "no game folder (guid or world unknown)";
     ClPageName(name, 40, id, gen);
     _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    const char* cached = NULL;  // docs/395: the worker's verdict for these inputs, both files unchanged since its read
+    const int hit = CoCheckTake(id, gen, page, hdr, g_clGuid, ClWorldHash(), ClStamp(), &cached);
+    if (hit && !g_coVerify) return cached;
     DWORD hn = 0, pn = 0;
+    const LONGLONG q0 = ClQpc();
     u8* h = ClReadAll(hdr, &hn);
     u8* p = h ? ClReadAll(page, &pn) : NULL;
     const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
     free(h), free(p);
+    if (hit) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
+    if (hit) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
     return why;
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
@@ -1532,6 +1580,11 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
     if (CL_RB(wm + 0x45)) return -3;  // a save is being written
     const bool refill = !def && (g_clSet[k].flags & CL_REFILL) != 0, paged = !def && (g_clSet[k].flags & CL_PAGED) != 0;
+    // docs/395: a deferred row reads the snapshot (wait for its copy); a page file may still be held for its flush (EA's open
+    // must not meet the worker's write handle)
+    if (def && g_coSnapLeft > 0) CoDrain("deferred page-in");
+    else if (def) CoPoll();  // a finished copy not applied yet sets g_clDefFrom now
+    if (paged) CoPageReady(id);
     const wchar_t* from = ClPageFrom(def);
     wchar_t page[MAX_PATH];
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
@@ -1625,6 +1678,7 @@ static int ClFault(const EXCEPTION_POINTERS* x) {
 static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     const int k = ClFind(g_clSet, g_clSetN, id);
     g_clReq = 0;
+    CoPageInDone();  // docs/395: apply finished jobs; the summary line after the first 8 page-ins, then every 16th
     if (k < 0) return -1;
     const DWORD lot = ClFindLot(id);
     const int now = lot ? ClLotObjects(lot) : -1;
@@ -1715,6 +1769,7 @@ static int ClOutBeginImpl(ClU64 id) {
     wchar_t dir[MAX_PATH], name[40];
     if (!ClDir(dir)) return -6;
     if (g_clReq || ClFind(g_clSet, g_clSetN, id) >= 0 || g_clSetN >= CL_MAX) return -7;  // a page-in in flight, already clouded, or the set is full
+    if (g_coPruneLeft > 0) CoDrain("page-out");  // docs/395: a prune runs on the live rows of its post; a page written after it must not meet it
     const DWORD gen = ClNextGenIn(dir, id);
     if (!gen) return -8;
     memset(&g_clOut, 0, sizeof g_clOut);
@@ -1793,7 +1848,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.temp);
         return -21;
     }
-    if (!MoveFileExW(g_clOut.temp, g_clOut.page, MOVEFILE_WRITE_THROUGH)) {
+    if (!MoveFileExW(g_clOut.temp, g_clOut.page, CoFlushOn() ? 0 : MOVEFILE_WRITE_THROUGH)) {  // docs/395: the worker flushes it (below)
         Log("clouded: recloud out-fail lot=0x%016I64X rename error %lu", id, GetLastError());
         DeleteFileW(g_clOut.temp);
         return -22;
@@ -1810,6 +1865,8 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.page);
         return -23;
     }
+    if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
+    CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
@@ -1841,6 +1898,7 @@ static ClU64 g_clHeld[CL_MAX];
 static int g_clHeldN;
 static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for the save (no empty imposter baked), 1 again after
     if (!g_clLive) return;
+    CoDrain("native save"), CoSummary("save");  // docs/395: the snapshot copy reads the .nhd the save rewrites; the last prune is done
     __try {
         if (ClSlFlush("native save")) Log("sliced-pagein: flush at native save");  // docs/384 §13: the last net (ts3fixes flushes first)
     } __except (ClFault(GetExceptionInformation())) {
@@ -1957,6 +2015,7 @@ static int ClPlanFor(const wchar_t* src, ClU64 size, ClU64 time, ClU64* cs, ClU6
 }
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
+    CoDrain("world open");  // docs/395: every file job of the last world is done
     g_clDrWorld = true;
     RkOpen();  // §57: index written once per world file, layer-load time
     // one line per world load: the thunk's refusal reasons (kClWhy: 1 world manager busy, 2 not a lot, 3 active lot, 4 script state,
@@ -2021,12 +2080,16 @@ static int ClOpenImpl() {
         else gone++;
     }
     InterlockedIncrement(&ts3native_clouded.manifestsRead);
+    for (int i = 0; i < g_clSetN; i++)  // docs/395: each page file read and checked on the worker before its page-in
+        if (g_clSet[i].flags & CL_PAGED) CoPostCheck(g_clSet[i].id, g_clSet[i].gen, false);
     Log("clouded: born manifest-read lots=%d of %d (not empty %d, not found %d)%s%s %S", g_clSetN, k, notEmpty, gone, exact ? "" : " nearest earlier",
         plan == 1 ? " world file changed: refill from the current file" : "", ClRel(f));
     return g_clSetN;
 }
 static void ClSnapDrop();  // docs/370 §10.3
 static int ClQuitImpl() {
+    CoDrain("world quit");  // docs/395
+    CoQuit();
     ClSlFlush("quit");  // docs/384 §13
     ClSlQuitReset();
     RkQuit();
@@ -2184,6 +2247,15 @@ static void ClStr(const void* ms, char* out, size_t cap) {  // EA MonoString {vt
     for (; i < (size_t)n && i + 1 < cap; i++) out[i] = w[i] >= 0x20 && w[i] < 0x7F ? (char)w[i] : '_';
     out[i] = 0;
 }
+// docs/395 (ic version 10): ts3fixes' preload names a lot it is about to page in; a paged row's page file is read and checked on
+// the worker (OS file cache warm, verdict for ClPageFile). 1 posted, 0 not a paged row / one in flight / no game folder, -1 off
+static int __cdecl ClIcPrefetch(DWORD lo, DWORD hi) {
+    if (!g_clLive || !g_coThread || !g_coPrefetch) return -1;
+    CoPoll();
+    const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
+    if (k < 0 || !(g_clSet[k].flags & CL_PAGED) || (g_clSet[k].defer & CL_SLDEF)) return 0;
+    return CoVerHas(g_clSet[k].id, g_clSet[k].gen) || CoPostCheck(g_clSet[k].id, g_clSet[k].gen, true) ? 1 : 0;  // cached: read once per generation
+}
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
 static DWORD __cdecl ClIcPageInCost(int what) { return g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
@@ -2212,6 +2284,62 @@ static int __cdecl ClIcLotObjects(DWORD lo, DWORD hi, void* buf) {
     g_clCxLoCalls++, g_clCxLoObjs += r > 0 ? (DWORD)r : 0, g_clCxTicks += ClQpc() - t;
     ClCostLog(false);
     return r;
+}
+// docs/370 §159.3 (ic version >= 10): this thread's interpreter frames, innermost first, as "<assembly>|<class>|<method>\n" rows
+// into out (cap UTF-16 chars, at most CL_CALLER_MAX rows; a row that does not fit is left out whole). ts3fixes' careers gate picks
+// the first row outside its own assembly and the EA leave chain (CloudedRhGateCore.PickCaller). Walk = autledger.cpp AsLgFrames
+// (ThreadContext +8 current MonoInvocation, +0 parent, +4 RuntimeMethod, RuntimeMethod +8 MonoMethod, docs/130 §1.3 [verified]);
+// names = modtime.cpp MdtMethOf (MonoMethod +8 class, +0x18 name; MonoClass +0 image, +0x34 name; MonoImage +0x18 assembly
+// name, docs/51 I-544-1 [verified Steam 1.67]). An unreadable name is "?"; returns the chars written, -1 unreadable chain.
+static const int CL_CALLER_MAX = 32;
+static int ClCallerName(DWORD p, wchar_t* o, int cap) {  // C string at p (cap chars max) into o; '?' when NULL; a fault = the caller's __except
+    int n = 0;
+    const char* s = (const char*)(uintptr_t)p;
+    if (s)
+        for (; n < cap && s[n]; n++) o[n] = s[n] > 0x20 && s[n] < 0x7F && s[n] != '|' ? (wchar_t)s[n] : L'_';
+    if (!n && cap > 0) o[n++] = L'?';
+    return n;
+}
+static int ClCallerFramesOf(const u8* ctx, wchar_t* out, int cap) {
+    int w = 0;
+    __try {
+        int rows = 0;
+        for (const DWORD* f = ctx ? *(const DWORD* const*)(ctx + 8) : NULL; f && rows < CL_CALLER_MAX; f = (const DWORD*)(uintptr_t)f[0], rows++) {
+            const u8* rm = (const u8*)(uintptr_t)f[1];
+            const DWORD m = rm ? *(const DWORD*)(rm + 8) : 0, k = m ? *(const DWORD*)(uintptr_t)(m + 8) : 0, img = k ? *(const DWORD*)(uintptr_t)k : 0;
+            wchar_t row[160];
+            int r = ClCallerName(img ? *(const DWORD*)(uintptr_t)(img + 0x18) : 0, row, 48);
+            row[r++] = L'|', r += ClCallerName(k ? *(const DWORD*)(uintptr_t)(k + 0x34) : 0, row + r, 48);
+            row[r++] = L'|', r += ClCallerName(m ? *(const DWORD*)(uintptr_t)(m + 0x18) : 0, row + r, 48);
+            row[r++] = L'\n';
+            if (w + r > cap) break;
+            memcpy(out + w, row, (size_t)r * sizeof(wchar_t));
+            w += r;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+    return w;
+}
+#ifdef TS3N_EA_PORT
+// EA 1.69 mapping gate (docs/51 V-737-4): the interpreter invoke entry (Steam 0xE59FD0, EA 0xE5A020) reads the ThreadContext
+// TLS index with `mov eax,[idx]` at +6, past a 6-byte entry hook; other bytes = a build this walk was not checked on
+static inline bool ClCallerGateOk(const u8* entry, DWORD tlsIdxAddr) {
+    return entry && entry[6] == 0xA1 && *(const DWORD*)(entry + 7) == tlsIdxAddr;
+}
+#endif
+// CallerFrames(char[] buf) (MonoArray: max_length +8, UTF-16 elements +16): -2 = EA 1.69 with a failed mapping gate (ts3fixes
+// reads StackTrace there), -1 = no interpreter context / unreadable, else the chars written
+static int __cdecl ClIcCallerFrames(void* buf) {
+#if defined(TS3A_TABLE) && defined(TS3N_EA_PORT)
+    if (!ClCallerGateOk((const u8*)(uintptr_t)TS3A(0x00E59FD0), TS3A(0x011F4160))) return -2;  // offsets equal Steam's: docs/51 §737
+#endif
+    if (!buf) return -1;
+    const DWORD idx = *(const DWORD*)(uintptr_t)TS3A(0x011F4160);  // interpreter ThreadContext TLS index, read from the TEB (no last-error reset)
+    const DWORD* ext = idx < 64 ? NULL : (const DWORD*)(uintptr_t)__readfsdword(0xF94);
+    const u8* ctx = idx < 64 ? (const u8*)(uintptr_t)__readfsdword(0xE10 + idx * 4) : ext && idx < 1088 ? (const u8*)(uintptr_t)ext[idx - 64] : NULL;
+    const LONG cap = *(const LONG*)((const u8*)buf + 8);
+    return ClCallerFramesOf(ctx, (wchar_t*)((u8*)buf + 16), cap < 0 ? 0 : cap);
 }
 static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
@@ -2621,10 +2749,28 @@ static int ClDeferMatchPure(ClU64 lg, ClU64 lt, ClU64 g, ClU64 t) { return lg &&
 static wchar_t g_clSnap[MAX_PATH];
 static bool ClSnapPath(wchar_t* out) { return ClRoot() && _snwprintf_s(out, MAX_PATH, _TRUNCATE, L"%ssaveload-source.nhd", g_clRoot) > 0; }
 static void ClSnapDrop() {
+    if (g_coSnapLeft > 0) CoDrain("snapshot drop");  // docs/395: a copy still running
+    else CoPoll();  // or done and not applied yet
     if (g_clSnap[0]) DeleteFileW(g_clSnap), g_clSnap[0] = 0;
+}
+// docs/395 [Clouded] Offload snap: the sim-thread end of a worker copy (CoRunSnap = the file steps below), same line
+static void ClSnapApply(CoJob* j) {
+    const bool ok = j->ok == 1, pin = j->r[3] != 0;
+    if (ok) wcscpy_s(g_clSnap, j->b), wcscpy_s(g_clDefFrom, j->b), g_clDefSize = j->r[1], g_clDefTime = j->r[2];
+    Log("clouded: saveload source snapshot %s size=%I64u us=%lu %S%s", ok ? "ok" : "FAILED", j->r[0], j->us, ClRel(j->a),
+        ok ? " (worker)" : pin ? " (copy failed: page-ins read the original, pinned)" : " (the .nhd changed since the load: page-ins refuse -4)");
 }
 static void ClSnapTake() {
     wchar_t to[MAX_PATH] = {};
+    if (CoSnapOn()) {  // docs/395: the copy on the worker; a deferred page-in drains first (ClPageInPrep)
+        CoJob* j = g_coSnapLeft > 0 ? NULL : CoNew(CO_SNAP);
+        if (j) {
+            wcscpy_s(j->a, g_clDefSrc), j->size = g_clDefSize, j->time = g_clDefTime, j->apply = ClSnapApply;
+            if (ClSnapPath(to)) wcscpy_s(j->b, to);
+            CoPost(j);
+        }
+        return;
+    }
     ClU64 s0 = 0, t0 = 0, s1 = 0, t1 = 0, cs = 0, ct = 0;
     const LONGLONG q = ClQpc();
     const bool pin = ClStat(g_clDefSrc, &s0, &t0) && s0 == g_clDefSize && t0 == g_clDefTime;
@@ -2741,6 +2887,8 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::LotJournal", (const void*)ClIcLotJournal}, {"Ts3Fixes.CloudedNative::LotJournalId", (const void*)ClIcLotJournalId},  // docs/389 N2 (ic version >= 9)
         {"Ts3Fixes.CloudedNative::IndexOf", (const void*)ClIcIndexOf}, {"Ts3Fixes.CloudedNative::Gen", (const void*)ClIcGen},  // docs/389 N1 (ic version 8)
         {"Ts3Fixes.CloudedNative::LotObjects", (const void*)ClIcLotObjects},
+        {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §159.3 (ic version >= 10)
+        {"Ts3Fixes.CloudedNative::Prefetch", (const void*)ClIcPrefetch},  // docs/395 (ic version 11)
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -2815,6 +2963,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"DestroyRecord", 0, ini) == 1) ClDrApply();  // docs/384 §4.1 r2k: default 0
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"LotJournal", 0, ini) == 1)  // docs/389 N2: default 0, no detour
         g_clJnOn = true, Log("OK   clouded: lot journal LotJournal=1 (object event 4 node via 0x936BC0, armed by ts3fixes, ring %d creates)", (int)CL_JN_CAP);
+    if (g_clLive) CoApplyIni(ini);  // docs/395 [Clouded] Offload, default 0
     if (g_clImpOn) Log("OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped for clouded lots not paged in; household, active, destination, edit modes exempt)");
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
     g_clSaveLoad = g_clLive && GetPrivateProfileIntW(L"Clouded", L"SaveLoad", 0, ini) == 1 ? 1 : 0;  // docs/370 §10.1, needs Born live; default 0

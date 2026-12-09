@@ -24,6 +24,12 @@ static void TestCloudedSaveLoad() {
     ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley.nhd", a, sizeof a), ClStemKey(L"D:\\g\\Sunset Valley.world", b, sizeof b);
     assert(!strcmp(a, "Sunset_Valley") && !strcmp(a, b));
     ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x0859db43ad4b8f2e.nhd", a, sizeof a), assert(!strcmp(a, b));
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x0859db3c.nhd", a, sizeof a), assert(!strcmp(a, b));  // 1208o sv-saveload: 8 hex
+    ClStemKey(L"C:\\u\\CurrentGame.sims3\\Sunset Valley_0x7.nhd", a, sizeof a), assert(!strcmp(a, b));
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x0859db43ad4b8f2e1.nhd", a, sizeof a), assert(strcmp(a, b) != 0);  // 17 hex: not a copy suffix
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x.nhd", a, sizeof a), assert(strcmp(a, b) != 0);                   // no digits
+    ClStemKey(L"C:\\u\\x\\Sunset Valley_0x08g9.nhd", a, sizeof a), assert(strcmp(a, b) != 0);               // not hex
+    ClStemKey(L"C:\\u\\x\\Sunset Valley0x0859db3c.nhd", a, sizeof a), assert(strcmp(a, b) != 0);            // no underscore
     static char buf[2048];
     ClLot l[3] = {{0x4F3A21, 12, 0xABCD, 7, 0}, {0x99, 3, 1, 0, CL_VACANT | CL_PAGED}};  // only the vacant bit is written
     const int k = ClDeferFormat(buf, sizeof buf, 0x1122334455667788ull, 0x42, l, 2);
@@ -160,8 +166,10 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
     g_clLive = live0;
 }
 
+#include "clouded-offload-test.h"  // TestClOffload (docs/395)
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
+    TestClOffload();  // docs/395 [Clouded] Offload
     if (!GetEnvironmentVariableA("TS3_CL_NO_RANDOM", NULL, 0)) TestClCacheRandom(NULL, NULL);  // docs/389 N1 (c) / (d), S2 I-718-1 (env: the mutation runner's old-suite run)
 #ifndef TS3A_TABLE
     ClLot l[4];
@@ -754,6 +762,43 @@ static void TestClouded() {
         assert(ClPairFind(px, pr, 3, 2, pr[4].lot, pr[4].obj) == -1 && ClPairFind(px, pr, 0, 3, 0, 0) == -1);
         ClPairFree(px), assert(!px.slot);
         g_clCloudN = 0, g_clCloudGen++, assert(!ClClouds(7, 0xA1));
+    }
+    {  // docs/370 §159.3 CallerFrames: synthetic ThreadContext -> MonoInvocation chain -> RuntimeMethod -> MonoMethod -> class -> image
+        static DWORD img[2][8], kl[3][16], mm[3][8], rm[3][4], fr[4][2], tc[3];
+        static const char* const kAsm[2] = {"Ts3Fixes", "NRaasOverwatch"};
+        static const char* const kCls[3] = {"CloudedIc", "Corrections", "Ca|reer"};
+        static const char* const kMeth[3] = {"CallerFrames", "FixCareer", "LeaveJobNow"};
+        for (int i = 0; i < 2; i++) img[i][6] = (DWORD)(uintptr_t)kAsm[i];  // +0x18 assembly name
+        for (int i = 0; i < 3; i++) {
+            kl[i][0] = (DWORD)(uintptr_t)img[i == 2 ? 1 : i], kl[i][13] = (DWORD)(uintptr_t)kCls[i];  // +0 image, +0x34 name
+            mm[i][2] = (DWORD)(uintptr_t)kl[i], mm[i][6] = (DWORD)(uintptr_t)kMeth[i];               // +8 class, +0x18 name
+            rm[i][2] = (DWORD)(uintptr_t)mm[i];                                                     // RuntimeMethod +8
+        }
+        for (int i = 0; i < 3; i++) fr[i][0] = (DWORD)(uintptr_t)fr[i + 1], fr[i][1] = (DWORD)(uintptr_t)rm[i];
+        fr[3][0] = 0, fr[3][1] = 0;  // outermost: no RuntimeMethod -> "?|?|?"
+        tc[2] = (DWORD)(uintptr_t)fr[0];
+        wchar_t o[256];
+        const wchar_t* want = L"Ts3Fixes|CloudedIc|CallerFrames\nNRaasOverwatch|Corrections|FixCareer\nNRaasOverwatch|Ca_reer|LeaveJobNow\n?|?|?\n";
+        const int wn = (int)wcslen(want);
+        assert(ClCallerFramesOf((const u8*)tc, o, 256) == wn && !memcmp(o, want, wn * sizeof(wchar_t)));
+        assert(ClCallerFramesOf((const u8*)tc, o, 32) == 32 && !memcmp(o, want, 32 * sizeof(wchar_t)));  // row 2 does not fit: rows 0 only (32 chars)
+        assert(ClCallerFramesOf((const u8*)tc, o, 31) == 0 && ClCallerFramesOf(NULL, o, 256) == 0);
+        fr[3][0] = (DWORD)(uintptr_t)fr[0];  // a cycle stops at CL_CALLER_MAX rows
+        static wchar_t big[CL_CALLER_MAX * 160];
+        int nl = 0, bn = ClCallerFramesOf((const u8*)tc, big, CL_CALLER_MAX * 160);
+        for (int i = 0; i < bn; i++) nl += big[i] == L'\n';
+        assert(bn > 0 && nl == CL_CALLER_MAX);
+        fr[3][0] = 0, fr[1][1] = 0x10;  // unreadable RuntimeMethod: -1, never a fault out of the icall
+        assert(ClCallerFramesOf((const u8*)tc, o, 256) == -1);
+        assert(ClIcCallerFrames(NULL) == -1);  // the TLS read needs the game image: only the NULL-buffer refusal runs here
+        // EA 1.69 mapping gate (docs/51 V-737-4): the invoke entry's `mov eax,[TLS index]` at +6, Steam and EA bytes
+        static const u8 kSteam[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0xA1, 0x60, 0x41, 0x1F, 0x01};
+        static const u8 kEa[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0xA1, 0xF0, 0xE1, 0x24, 0x01};
+        static const u8 kHooked[11] = {0xE9, 0x11, 0x22, 0x33, 0x44, 0x90, 0xA1, 0xF0, 0xE1, 0x24, 0x01};  // 6-byte entry hook
+        static const u8 kOther[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0x8B, 0x0D, 0xF0, 0xE1, 0x24};
+        assert(ClCallerGateOk(kSteam, 0x011F4160) && ClCallerGateOk(kEa, 0x0124E1F0) && ClCallerGateOk(kHooked, 0x0124E1F0));
+        assert(!ClCallerGateOk(kEa, 0x011F4160) && !ClCallerGateOk(kSteam, 0x0124E1F0) && !ClCallerGateOk(kOther, 0x0124E1F0));
+        assert(!ClCallerGateOk(NULL, 0x0124E1F0));
     }
     printf("clouded: PASS\n");
 #endif

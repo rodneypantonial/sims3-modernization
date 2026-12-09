@@ -107,6 +107,21 @@ static class UnloadDesimTest
         Eq(2, UnloadDesimCore.ReasonCode("recloud"), "reason code recloud");
         Eq(0, UnloadDesimCore.ReasonCode("x"), "unknown reason 0");
 
+        // rerun-open-1209: NRaas RecoverMissingSimTask.Allowed refused only for a de-simmed NPC whose home is clouded or far-held
+        Eq(true, UnloadDesimCore.RecoverRefused(true, false, false, true, false), "recover: clouded home refused");
+        Eq(true, UnloadDesimCore.RecoverRefused(true, false, false, false, true), "recover: far-held refused");
+        Eq(false, UnloadDesimCore.RecoverRefused(true, false, false, false, false), "recover: loaded home, NRaas decides");
+        Eq(false, UnloadDesimCore.RecoverRefused(false, false, false, true, true), "recover: stub off, NRaas decides");
+        Eq(false, UnloadDesimCore.RecoverRefused(true, true, false, true, true), "recover: has a Sim, NRaas decides");
+        Eq(false, UnloadDesimCore.RecoverRefused(true, false, true, true, true), "recover: household / unknown scope, NRaas decides");
+        // desimhome forcing: re-cloud a gone NPC's loaded home
+        Eq(UnloadDesimCore.kHfYes, UnloadDesimCore.HomeForce(false, false, true, false, false), "homeforce: yes");
+        Eq(UnloadDesimCore.kHfHasSim, UnloadDesimCore.HomeForce(true, true, false, true, true), "homeforce: has Sim first");
+        Eq(UnloadDesimCore.kHfScope, UnloadDesimCore.HomeForce(false, true, true, false, false), "homeforce: scope");
+        Eq(UnloadDesimCore.kHfNoHome, UnloadDesimCore.HomeForce(false, false, false, false, false), "homeforce: no home");
+        Eq(UnloadDesimCore.kHfOut, UnloadDesimCore.HomeForce(false, false, true, true, false), "homeforce: home already out");
+        Eq(UnloadDesimCore.kHfTried, UnloadDesimCore.HomeForce(false, false, true, false, true), "homeforce: tried once");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

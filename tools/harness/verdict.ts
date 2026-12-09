@@ -118,6 +118,9 @@ function proofValue(n: string, row: any): number | undefined {
   return vals.length ? Math.max(...vals) : undefined;
 }
 const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|ERROR/, NOT_A_FAIL = /^(PASS|note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
+// a hollow line names the case that never happened ("hollow repro: <text>", a "HOLLOW" tool verdict); a bare /hollow/i also hit
+// world names ("Midnight Hollow.world") and switch names (deadsimhollow_sims)
+export const HOLLOW_LINE = /\bhollow repro\b|(^|: )HOLLOW\b/;
 const quiet = (s: string) => /noisy machine|machine load|cancel/i.test(s);
 const EXPLAINED = /noisy machine|machine load|NOT comparable|^FAIL: profile \d+ min|\brun void\b|child stopped|cancel|events not fired|log rules not checked/i; // FAIL lines a noise stop writes itself
 const same = (a: unknown, b: unknown) => String(a).replace(/\\/g, '/') === String(b).replace(/\\/g, '/');
@@ -135,12 +138,13 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   const misKeys = Object.entries(d).filter(([k, v]) => misKey(k) && v > 0).map(([k, v]) => `${k}=${v}`);
   const misL = lines.find(l => misLine(l) && !/^PASS/.test(l) && !NOT_A_FAIL.test(l));
   if (misKeys.length || misL) return mk('MISMATCH', misKeys.length ? misKeys.join(', ') : misL!);
+  if (row.error && /no display for D3D/.test(String(row.error))) return mk('VOID', `console inactive, no data: ${String(row.error).split('\n')[0]}`); // docs/236: RERUN, no triage (no voidErr, not unclear)
   if (row.error && NEVER_RAN.test(String(row.error))) return mk('VOID', `never reached the game: ${String(row.error).split('\n')[0]}`, { voidErr: true });
   // a crash, a timeout or a real FAIL line always wins, also over a noise / cancel / void line in the same row
   const failLines = lines.filter(l => BAD_LINE.test(l) && !NOT_A_FAIL.test(l));
   if (row.crashed || row.timedOut || (row.pass === true && failLines.length)) return mk('FAIL', [row.crashed && `crash${row.crash ? `: ${String(row.crash).split('\n')[0].slice(0, 120)}` : ''}`, row.timedOut && 'timed out', ...failLines].filter(Boolean).join('; '));
   const base = classify(row);
-  const hollowLine = lines.find(l => /hollow/i.test(l));
+  const hollowLine = lines.find(l => HOLLOW_LINE.test(l));
   if (hollowLine) return mk('HOLLOW', hollowLine);
   if (base.v === 'VOID') {
     const noise = lines.some(quiet), real = failLines.filter(l => !EXPLAINED.test(l));
@@ -281,8 +285,14 @@ function selfTest() {
   assert.equal(J({ pass: false, verdict: ['VOID: runInvalid: noisy machine (other CPU 14% >= 10%); noise high'] }).kind, 'VOID');
   assert.equal(J({ pass: false, error: 'asi missing: x (refused before touching the game)' }).voidErr, true);
   assert.equal(judge('q', undefined, { id: 'z' }).kind, 'VOID');
+  { const c = J({ pass: false, error: 'session disconnected from console (another user is active); no display for D3D; refused before the game started', verdict: ['VOID: console inactive, no data (rerun): x', 'FAIL: UNKNOWN: no ts3native.log copy'] }); assert.deepEqual([c.kind, c.suggest, !!c.voidErr, !!c.unclear, needsAgent([c])], ['VOID', SUGGEST.VOID, false, false, false], 'console refusal: RERUN, no triage'); }
   assert.equal(J({ na: true, verdict: ['N/A: vanilla'] }).kind, 'VOID');
   assert.equal(J({ pass: false, verdict: ['FAIL: hollow repro: the P4 internal calls were never registered'] }).kind, 'HOLLOW');
+  // real lines: a world named Hollow or a deadsimhollow counter is not a hollow verdict (mh-clouded-sweep 2026-12-08)
+  assert.ok(HOLLOW_LINE.test('step 13 reflect_call: hollow repro: no spawn') && HOLLOW_LINE.test('fartrace-pair: HOLLOW'));
+  assert.ok(!HOLLOW_LINE.test('summary: clouded-sweep Midnight Hollow.world: lots 16 PASS 9 FAIL 0 SKIP 7 N/A 0 not-reached 0 budget ok rewound 0 rewind-fails 0 tainted-possible 0 rewind off'));
+  assert.ok(!HOLLOW_LINE.test('PASS deadsim on: 3 trips, switches on read back, deadsimhollow_sims > 0'));
+  assert.equal(J({ pass: true, verdict: ['summary: clouded-sweep Midnight Hollow.world: lots 16 PASS 9 FAIL 0 SKIP 7 N/A 0 not-reached 0 budget ok'] }).kind, 'PASS');
   const prof = (p: any) => ({ id: 'a', run: { profile: { minutes: 5, ...p } } });
   const zero = { fixActivity: { counters: { doormirror_builds: { before: 0, after: 0 }, other_x: { before: 0, after: 9 } } }, verdict: ['PASS: profile'] };
   assert.equal(J(zero, prof({ fixesRequire: 'doormirror_builds>=1' })).kind, 'HOLLOW');

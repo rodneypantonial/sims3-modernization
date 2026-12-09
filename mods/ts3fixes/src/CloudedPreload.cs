@@ -30,6 +30,7 @@ namespace Ts3Fixes
         const int kPlReq = 6041, kPlDone = 6042, kPlCancel = 6043, kPlGated = 6044, kPlCapped = 6045;
         static bool PlOn() { return Instantiator.kCloudedPreload && !sPlHarnessOff && ShortcutOn("cloudedborn") && CbLive(); }
         static bool sPlHarnessOff;   // harness "off" / "on" only: a repro that re-clouds a lot next to the household (pagein-cost-sv)
+        static bool sPlPrefetchOff;  // docs/395: native answered -1 (offload off or older ts3native), fixed for the process
 
         sealed class PlLot { public ulong Id; public int State; public long ReqAt, LoadedAt; }
         static readonly Dictionary<ulong, PlLot> sPlLots = new Dictionary<ulong, PlLot>();
@@ -66,7 +67,7 @@ namespace Ts3Fixes
         static bool PlStep(double tickMs)
         {
             if (!PlOn()) return false;
-            if (sPlEpoch != sCbEpoch) { sPlEpoch = sCbEpoch; sPlLots.Clear(); sPlCappedSet.Clear(); PsReset(); sPlNextScan = 0; sPlCapLogged = -1; }
+            if (sPlEpoch != sCbEpoch) { sPlEpoch = sCbEpoch; sPlLots.Clear(); sPlCappedSet.Clear(); PsReset(); sPlNextScan = 0; sPlCapLogged = -1; sPlWalkLot = 0; }
             long now = CbNowUs();
             if (PlGated())
             {
@@ -86,6 +87,7 @@ namespace Ts3Fixes
                 if (p.State != PreloadCore.kRequested || CbNotDone(p.Id)) continue;
                 p.State = PreloadCore.kLoaded; p.LoadedAt = now;
                 PatchCounters()[kPlDone]++;
+                if (p.Id == sPlWalkLot) sPlWalkLotDone++;
                 Lot lot = LotManager.GetLot(p.Id);
                 bool arrived = false, selRouting = false; float hh = float.MaxValue;
                 try
@@ -161,6 +163,11 @@ namespace Ts3Fixes
                 ids.Add(id); whys.Add(camFirst ? "cam" : why); dists.Add(camFirst ? dC : dA);
                 etas.Add(camFirst ? PreloadCore.EtaS(dC - PreloadCore.kCamExtraM, kCldFarM, 0) : PreloadCore.EtaS(dA, kCldFarM, extra));
             }
+            // docs/395 [Clouded] Offload prefetch: every lot that joins or waits on the cap gets its page file read and checked on
+            // native's file worker before its page-in (paged rows only, once per generation; -1 = native offload off: never asked
+            // again). Posted before the requests below, so the read starts before the page-in it serves.
+            for (int k = 0; k < ids.Count && !sPlPrefetchOff; k++)
+                if (CloudedIc.Prefetch(Lo(ids[k]), Hi(ids[k])) < 0) sPlPrefetchOff = true;
             List<int> admit = PreloadCore.Admit(etas, sPlLots.Count, cap);
             Dictionary<int, bool> took = new Dictionary<int, bool>();
             foreach (int k in admit)
@@ -199,6 +206,9 @@ namespace Ts3Fixes
         //   arm: re-clouds a loaded community lot 400-800 m from every anchor (first of up to 4 candidates RecloudDecide accepts)
         //   walk: the selected Sim goes (Go Here, as a player click) to a point kCldFarM + 30 m short of the armed lot: it crosses the
         //   ring (kCldFarM + 60 m) but never the must-load radius, so only the ring can page the lot in
+        //   (rerun-tail 1209) to the first candidate point (PreloadCore.WalkTargets, every armed lot) a route plan reaches; answer
+        //   ends planned=True|False tries=N. walk-poll: the walked lot only: lot-done (preload done of that lot since the walk),
+        //   done-moved (counter 6042 since the walk), state none|requested|loaded, clouded, s since the walk
         static readonly List<ulong> sPlTest = new List<ulong>();
         static int[] sPlMark;
 
@@ -223,6 +233,7 @@ namespace Ts3Fixes
             if (op == "off" || op == "on") { sPlHarnessOff = op == "off"; return "clouded-preload: harness " + op + " members=" + sPlLots.Count; }
             if (op == "arm") return PlArm();
             if (op == "walk") return PlWalk();
+            if (op == "walk-poll") return PlWalkPoll();
             return "clouded-preload: unknown op " + op;
         }
 
@@ -247,26 +258,62 @@ namespace Ts3Fixes
             return "clouded-preload: arm candidates=" + sPlTest.Count + "; " + CloudedBornCheck("recloud:" + list);
         }
 
+        // walk-poll (rerun-tail 1209): the 00:34 run's `until` met ` done=[1-9]` from an older done at 0 s; the walk marks the done
+        // counter and the walked lot, walk-poll answers for that lot only
+        static ulong sPlWalkLot; static int sPlWalkDoneMark, sPlWalkLotDone; static long sPlWalkAt;
+
         static string PlWalk()
         {
             Sim sel = Sim.ActiveActor;
-            ulong id = sPlTest.Find(x => CbIndex(x) >= 0);
-            Lot lot = id == 0 ? null : LotManager.GetLot(id);
-            if (sel == null || lot == null) return "clouded-preload: walk no armed clouded lot";
-            Vector3 c = lot.GetCenterPosition(), dir = sel.Position - c;
-            float len = dir.Length();
-            if (len < 1f) return "clouded-preload: walk Sim on the lot";
-            dir = dir * (1f / len);
-            float stop = kCldFarM + 30f, t = len;
-            while (t > 0f && CldDist(c + dir * t, lot) > stop) t -= 5f;   // the point stop m from the lot rectangle, on the Sim's side
-            Vector3 pos = c + dir * t;
-            pos.y = World.GetTerrainHeight(pos.x, pos.z);
+            if (sel == null) return "clouded-preload: walk no armed clouded lot";
+            // every armed lot still clouded, candidate points per PreloadCore.WalkTargets; the first a route plan from the selected Sim reaches
+            ulong id = 0, firstId = 0; Lot lot = null, firstLot = null; Vector3 pos = Vector3.Invalid, firstPos = Vector3.Invalid;
+            int tries = 0; bool planned = false, onLot = false;
+            List<float[]> targets = PreloadCore.WalkTargets(kCldFarM);
+            foreach (ulong cand in sPlTest)
+            {
+                if (planned || tries >= PreloadCore.kWalkMaxTries) break;
+                Lot l = CbIndex(cand) >= 0 ? LotManager.GetLot(cand) : null;
+                if (l == null) continue;
+                Vector3 c = l.GetCenterPosition(), dir = sel.Position - c;
+                float len = dir.Length();
+                if (len < 1f) { onLot = true; continue; }
+                dir = dir * (1f / len);
+                foreach (float[] tg in targets)
+                {
+                    if (tries >= PreloadCore.kWalkMaxTries) break;
+                    float rx, rz; PreloadCore.Rot(dir.x, dir.z, tg[0], out rx, out rz);
+                    Vector3 d = new Vector3(rx, 0f, rz);
+                    float t = PreloadCore.RayT(len, tg[1], s => CldDist(c + d * s, l));
+                    if (t < 0f) continue;
+                    Vector3 p = c + d * t;
+                    p.y = World.GetTerrainHeight(p.x, p.z);
+                    if (!PreloadCore.WalkInBand(CldDist(p, l), kCldFarM)) continue;
+                    if (firstLot == null) { firstId = cand; firstLot = l; firstPos = p; }
+                    tries++;
+                    bool ok = false;
+                    try { Route r = sel.CreateRoute(); ok = r != null && r.PlanToPoint(p).Succeeded(); } catch (Exception) { ok = false; }
+                    if (ok) { id = cand; lot = l; pos = p; planned = true; break; }
+                }
+            }
+            if (!planned) { id = firstId; lot = firstLot; pos = firstPos; }   // none reached: the first point, so the answer shows it
+            if (lot == null) return onLot ? "clouded-preload: walk Sim on the lot" : "clouded-preload: walk no armed clouded lot";
             InteractionInstance ii = Terrain.GoHere.GetSingleton(sel, pos).CreateInstance(Terrain.Singleton, sel, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
             Terrain.GoHere gh = ii as Terrain.GoHere;
             if (gh != null) gh.SetDestination(pos, false);
             PlClickHit(ii, pos);
             bool queued = sel.InteractionQueue.Add(ii);
-            return "clouded-preload: walk lot=0x" + id.ToString("X16") + " from-m=" + (int)CldDist(sel.Position, lot) + " to-m=" + (int)CldDist(pos, lot) + " queued=" + queued;
+            sPlWalkLot = id; sPlWalkDoneMark = PatchCounters()[kPlDone]; sPlWalkLotDone = 0; sPlWalkAt = CbNowUs();
+            return "clouded-preload: walk lot=0x" + id.ToString("X16") + " from-m=" + (int)CldDist(sel.Position, lot) + " to-m=" + (int)CldDist(pos, lot) + " queued=" + queued
+                + " planned=" + planned + " tries=" + tries;
+        }
+
+        static string PlWalkPoll()
+        {
+            if (sPlWalkLot == 0) return "clouded-preload: walk-poll no walk";
+            PlLot p; string st = sPlLots.TryGetValue(sPlWalkLot, out p) ? (p.State == PreloadCore.kLoaded ? "loaded" : "requested") : "none";
+            return "clouded-preload: walk-poll lot=0x" + sPlWalkLot.ToString("X16") + " lot-done=" + sPlWalkLotDone + " done-moved=" + (PatchCounters()[kPlDone] != sPlWalkDoneMark)
+                + " state=" + st + " clouded=" + (CbIndex(sPlWalkLot) >= 0) + " s=" + (int)((CbNowUs() - sPlWalkAt) / 1000000);
         }
 
         // a player's click (ts3agent go_here): GoHere plans from Hit; without it the plan fails with no destination

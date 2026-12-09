@@ -25,7 +25,7 @@ namespace Ts3Fixes
         static bool FpOn() { return Instantiator.kCloudedBornIdentity; }
         static string FpStr(string s) { if (s == null) return null; string k; if (sFpStr.TryGetValue(s, out k)) return k; if (sFpStr.Count < 8192) sFpStr[s] = s; return s; }
 
-        static void FpClear() { sFpMark.Clear(); sFpRc.Clear(); sFpStr.Clear(); sFpHeld = sFpMarkLots = sFpMarkObjs = sFpMarkOver = sFpRcLogged = 0; sFpMarkUs = 0; }
+        static void FpClear() { MrpBornClear(); sFpMark.Clear(); sFpRc.Clear(); sFpStr.Clear(); sFpHeld = sFpMarkLots = sFpMarkObjs = sFpMarkOver = sFpRcLogged = 0; sFpMarkUs = 0; }
 
         // the lot's objects as the check counts them: no Sims, no PlumbBob, no kept spawns, no random fruit, no effect type (§104 R1);
         // null when over kFpLotMax (the lot keeps the classcount diff). rc (re-cloud, §145.7): as the re-cloud census (RcCensus) counts
@@ -115,6 +115,7 @@ namespace Ts3Fixes
         // at the mark, after the lot's row is written
         static void FpMark(Lot lot, ulong id, Dictionary<ulong, bool> spawned)
         {
+            MrpMark(lot, id, false);   // docs/370 §166: the dependent rows ride every born mark site (always with cloudedborn, before the identity switch)
             if (!FpOn()) return;
             long t0 = CbNowUs();
             List<CloudedCore.FpRec> l = null;

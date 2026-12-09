@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset();
+            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -127,7 +127,7 @@ namespace Ts3Fixes
             RcSliceFlushAny("quit");   // docs/370 §114: the row is written; the drop ends as the one-call drop would
             sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
-            AcWorldReset();
+            AcWorldReset(); MrpWorldReset(); FlWorldReset();
         }
 
         static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
@@ -1074,6 +1074,7 @@ namespace Ts3Fixes
                 CloudedCore.LotFacts rf = RcFacts(lot, vector);
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
+                if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold));   // docs/370 §167 hard check
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
                 else if (r != CloudedCore.kCloudable) why = CloudedCore.Name(r);
@@ -1160,6 +1161,8 @@ namespace Ts3Fixes
                 return "recloud: FAIL detach";
             }
             AcCapture(lot, id, vector);   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
+            MrpMark(lot, id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
+            FlCapture(lot, id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
             RcSlice sl = new RcSlice();
             sl.Id = id; sl.Lot = lot; sl.Vector = vector; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
@@ -1916,6 +1919,7 @@ namespace Ts3Fixes
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
+            if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
@@ -2009,9 +2013,15 @@ namespace Ts3Fixes
             if (op.StartsWith("recloud:")) return RcOutList(RcParseList(op.Substring(8)));   // parsed at begin
             // the pick is kept across "in flight" retries: a re-pick after the faded Sims left took the next home with a Sim on it,
             // so bp-tpgate-refuse 1208k faded 12 homes in turn and re-clouded none (retries=14)
-            if (op == "recloud-npc") { if (sRcNpcPick == 0) sRcNpcPick = RcPickNpc(); id = sRcNpcPick; if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
-            if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
+            // rerun-open-1209: the bare and kind picks are kept too (RecloudCore.PickKept): olfxjig 1209 re-picked between two NPC
+            // homes on every "desim in flight" retry, faded Bennett Obi 4x and re-clouded neither; sv-clouded-proxy faded the
+            // Sekemotos for a pick it then dropped (their home stayed loaded, gohome-check none)
+            bool kept = RecloudCore.PickKept(op);
+            if (kept && sRcNpcPick != 0) id = sRcNpcPick;
+            else if (op == "recloud-npc") { id = RcPickNpc(); if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
+            else if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
             if (id == 0) id = RcPick();
+            if (kept) sRcNpcPick = id;
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
             return RcOut(id, true);   // docs/370 §114: the drop goes on in RcStep slices
         }
@@ -2118,6 +2128,29 @@ namespace Ts3Fixes
         // CloudedReadSlice: a read-sliced / read-whole line of the recloud-fill lot becomes its poll answer
         static void RcFillReadLine(ulong lot, string line) { if (lot != 0 && lot == sRcFillLot && sRcFillAns == null) sRcFillAns = line; }
 
+        // harness op recloud-age:<hours> (forced repro, docs/370 §54.3): every re-clouded lot still out counts as out <hours> longer,
+        // so its page-in catch-up has the alarms a short run never reaches. Memory only (RcLot.OutT); the catch-up keeps its own
+        // household / unknown-scope exemptions, and a lot the active household lives on is skipped here as well.
+        static string RcAgeOp(string arg)
+        {
+            double h;
+            if (!double.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h) || !(h > 0) || h > RecloudCore.kAgeMaxH)
+                return "recloud: age REFUSED bad hours " + arg;
+            long tph = Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(1f, Sims3.Gameplay.Utilities.TimeUnit.Hours);
+            int aged = 0, hh = 0, unset = 0;
+            foreach (RcLot r in sRcLots.Values)
+            {
+                Lot lot = LotManager.GetLot(r.Id);
+                if (Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold)) { hh++; continue; }
+                if (r.OutT <= 0) { unset++; continue; }
+                r.OutT = RecloudCore.AgedOutT(r.OutT, h, tph);
+                aged++;
+            }
+            string ans = "recloud: aged " + aged + " lots by " + h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "h out " + sRcLots.Count + " household " + hh + " unset " + unset;
+            DiagLine(ans);
+            return ans;
+        }
+
         static bool RcParse(string s, out ulong id)
         {
             if (s.StartsWith("0x") || s.StartsWith("0X")) s = s.Substring(2);
@@ -2127,7 +2160,7 @@ namespace Ts3Fixes
         // no id: the first lot RecloudDecide accepts, changed lots first (RecloudCore.PickRank)
         // harness recloud-npc (docs/370 §42 D10): a loaded NPC home (a non-active household lives there), one with a Sim on it first
         static long sRcNpcT0;
-        static ulong sRcNpcPick;   // recloud-npc: this op's home (set at the first pass or by the caller right after the begin)
+        static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong RcPickNpc()
         {
             // only a home RecloudDecide + RcObjectsRefusal accept (not near a household Sim, not active, not planned): a refused pick
@@ -2176,12 +2209,13 @@ namespace Ts3Fixes
                     if (kind == "rabbithole") k = lot.GetObjects<RabbitHole>().Length > 0;
                     else if (kind == "npccar") k = lot.Household != null && lot.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>().Length > 0;
                     else if (kind == "venue") k = lot.IsCommunityLot && lot.GetObjects<RabbitHole>().Length == 0 && lot.GetObjects<IUrnstone>().Length == 0;
+                    else if (kind == "festival") k = lot.GetObjects<Sims3.Gameplay.Objects.SeasonalLotMarker>().Length == 1 && lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival;   // docs/370 §164 repro
                     else if (kind == "vacant") k = lot.LotType == LotType.Residential && lot.Household == null && lot.GetObjects<GameObject>().Length >= 20;   // docs/370 sec. 161 M18 repro: a furnished vacant home
                     else if (kind == "cemetery") k = lot.GetObjects<Sims3.Gameplay.Objects.Urnstone>().Length > 0;
                     else if (kind == "far") k = HpFarLot(lot);   // hhplan-1209: a far lot nothing holds, for the household route / camera steps
                     else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §78.2: RcUnitRefusal repro
                     else return 0;
-                    if (!k || RcFestivalRefusal(lot) != null) continue;   // docs/370 §161 M4: never the "any" fallback either
+                    if (!k || kind != "festival" && RcFestivalRefusal(lot) != null) continue;   // a festival pick answers its own refusal (RcOut)   // docs/370 §161 M4: never the "any" fallback either
                     if (any == 0) any = lot.LotId;
                     List<ulong> ids = new List<ulong>();
                     RcCensus(lot.LotId, ids);

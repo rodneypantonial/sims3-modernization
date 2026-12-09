@@ -292,6 +292,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedTimeStatue value="False" />
     <kCloudedAlarmCarry value="False" />
     <kCloudedAlarmCarryAll value="False" />
+    <kCloudedMasterPush value="False" />
     <kCloudedCatchUp value="False" />
     <kCloudedRecloud value="False" />
     <kCloudedRecloudState value="False" />
@@ -301,6 +302,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedHorseJump value="False" />
     <kCloudedSpawners value="False" />
     <kCloudedSeasonReplay value="False" />
+    <kCloudedFestivalLots value="False" />
     <kCloudedWeatherStone value="False" />
     <kCloudedShellRecord value="False" />
     <kCloudedSmallReplays value="False" />

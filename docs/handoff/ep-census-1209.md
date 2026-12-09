@@ -2,7 +2,7 @@
 
 Branch `bugfix/clouded-ep-census-1209` (worktree `../s3m-epcensus`, off `dev/merge/clouded-cost-1208` 99bfbf5cf). EA worktree
 `../s3m-ea-epcensus` on `bugfix/ea-ep-census-1209` (off d410c8748; has a game-copy junction: delete it before any removal).
-Spec: docs/370 §165 (renumbered from §162: §162-164 Steam side, §166 master-repush), ledger docs/51 §738.
+Spec: docs/370 §165 (renumbered from §162: §162-164 Steam side, §166 master-repush), ledger docs/51 §745.
 
 ## Done
 - A Spirit, B tomb treasure, C bound replay calls, D social jigs (first commit).

@@ -1,7 +1,7 @@
 {
   "note": "Steam EP-world census (AP, OL, IP) on set clouded-cost-1208o, from the EA EP census queue shape (47ac54719). Exactness only (chains test exactness, Rodney 12-09). IP: kCloudedHouseboats is off in the set (this RC never clouds houseboats).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208p",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1230,9 +1230,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.323-csl1209 ": {
+    "^ts3native 0.36.328-cc1208p ": {
       "match": [
-        "ts3native 0.36.323-csl1209 2026-12-09 18:00:00"
+        "ts3native 0.36.328-cc1208p 2026-12-09 18:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
@@ -1488,9 +1488,9 @@
     {
       "id": "ap-clouded-census-ep-1209",
       "note": "EP-world census on Appaloosa Plains (Steam share of the 12-09 world split: SV, BP, TB, IP, AP, OL): repro clouded-census-ap-ep (dev test/ep-census-repros-1209 @dbf74156f, invented, mirrors the store census). Same checks as the EA EP census jobs (world-census-ep-1208l-sp-ea); read mark blockers, refused rules, roundtrip.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208p",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208p",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208p",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1507,7 +1507,7 @@
         "repro": "clouded-census-ap-ep"
       },
       "logRequire": {
-        "^ts3native 0.36.323-csl1209 ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1569,9 +1569,9 @@
     {
       "id": "ol-clouded-census-ep-1209",
       "note": "EP-world census on Oasis Landing (Steam share of the 12-09 world split: SV, BP, TB, IP, AP, OL): repro clouded-census-ol-ep (dev test/ep-census-repros-1209 @dbf74156f, invented, mirrors the store census). Same checks as the EA EP census jobs (world-census-ep-1208l-sp-ea); read mark blockers, refused rules, roundtrip.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208p",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208p",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208p",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1588,7 +1588,7 @@
         "repro": "clouded-census-ol-ep"
       },
       "logRequire": {
-        "^ts3native 0.36.323-csl1209 ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1650,9 +1650,9 @@
     {
       "id": "ip-clouded-census-1209",
       "note": "EP-world census on Isla Paradiso (Steam share of the 12-09 world split: SV, BP, TB, IP, AP, OL): repro clouded-census-ip (dev test/ep-census-repros-1209 @dbf74156f, invented, mirrors the store census). Same checks as the EA EP census jobs (world-census-ep-1208l-sp-ea); read mark blockers, refused rules, roundtrip. kCloudedHouseboats off (set default false): houseboats stay out of the census counts.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208p",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208p",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208p",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1669,7 +1669,7 @@
         "repro": "clouded-census-ip"
       },
       "logRequire": {
-        "^ts3native 0.36.323-csl1209 ": 1,
+        "^ts3native 0.36.328-cc1208p ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,

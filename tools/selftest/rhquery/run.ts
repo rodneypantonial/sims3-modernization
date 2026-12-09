@@ -67,8 +67,10 @@ must(/kCloudedRhAway = false;/.test(inst), 'away switch defaults off');
 must(/<kCloudedRhAway value="False" \/>/.test(tuning), 'away tuning XML default off');
 must(/static bool RhAwayOn\(\) \{ return RhqOn\(\) && Instantiator\.kCloudedRhAway; \}/.test(aw), 'away needs the deferred query');
 must(/static void ApplyCloudedRhAwayTuned\(\)\s*\{\s*if \(!Instantiator\.kCloudedRhAway\) return;/.test(aw) && /\n\s*ApplyCloudedRhAwayTuned\(\);/.test(readFileSync(join(SRC, 'Fixes.cs'), 'utf8')) && !/ApplyCloudedRhAway/.test(live), 'away hooks only with the switch on, installed in Fixes.ApplyTuned');
-must(/if \(RhAwayOn\(\) && CloudedRhQueryCore\.Away\(cls, site\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return OfTypeOrig\(t\); \}[^\n]*\s*List<RhqRec> outs = RhqOut/.test(q), 'H3: away before the narrow page-in');
-must(/if \(RhAwayOn\(\) && CloudedRhQueryCore\.Away\(cls, site\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return GetObjectsOrig\(type\); \}[^\n]*\s*if \(RhqObjects\(/.test(live), 'GetObjects: away before the narrow page-in');
+must(/if \(CloudedRhQueryCore\.NotThere\(cls, site, RhAwayOn\(\), RhqHhOnOut\(cls, site\)\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return OfTypeOrig\(t\); \}[^\n]*\s*List<RhqRec> outs = RhqOut/.test(q), 'H3: away before the narrow page-in');
+must(/if \(CloudedRhQueryCore\.NotThere\(cls, site, RhAwayOn\(\), RhqHhOnOut\(cls, site\)\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return GetObjectsOrig\(type\); \}[^\n]*\s*if \(RhqObjects\(/.test(live), 'GetObjects: away before the narrow page-in');
+must(/CloudedRhQueryCore\.Site\("Sims3\.Gameplay\.Abstracts\.RabbitHole\.InitAmbientSounds", CloudedRhQueryCore\.kAway\)/.test(q), 'ambient site registered away (rerun-open-1209)');
+must(/static bool RhqHhOnOut[^]{0,700}CbIndex\(l\.LotId\) >= 0\) return true;[^]{0,80}catch \(Exception\) \{ return true; \}/.test(q), 'ambient household guard: active Sim on an out lot (or unreadable) keeps the page-in');
 must(/GameStates\.IsLiveState && !RhLocAway\(\)\)/.test(live), 'job list: away skips the page-in');
 must(/!RhAwayPlayer\(s\)\) sRhLocAwaySim = true;/.test(aw) && /finally \{ sRhLocAwaySim = was; \}/.test(aw), 'job search: household scope pages in, flag restored');
 must(/return d == null \|\| \(d\.CreatedSim != null \? IsPlayerSim\(d\.CreatedSim\) : IsPlayerDesc\(d\)\);/.test(aw) && /catch \(Exception\) \{ return true; \}/.test(aw), 'unknown scope = household');
@@ -98,6 +100,10 @@ const mutants: [string, string, string][] = [
   ['away for every unknown', 'return cls == kUnknown && IsModSite(site);', 'return cls == kUnknown;'],
   ['away for EA frames', 'return !(site.StartsWith("Sims3.") ||', 'return !(false ||'],
   ['away for unreadable caller', "if (site == null || site.Length == 0 || site[0] == '?') return false;", 'if (site == null) return true;'],
+  ['ambient household guard dropped', 'if (cls == kAway && ExactNotThere(site)) return !hhOnOut;', 'if (cls == kAway && ExactNotThere(site)) return true;'],
+  ['ambient needs the switch', 'if (cls == kAway && ExactNotThere(site)) return !hhOnOut;', ''],
+  ['every away site exact', 'return awayOn && Away(cls, site);', 'return Away(cls, site);'],
+  ['exact for any site', 'public static bool ExactNotThere(string site) { return site == "Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds"; }', 'public static bool ExactNotThere(string site) { return site != null; }'],
   ['random draw unclamped', 'return draw < 0 ? 0 : draw >= n ? n - 1 : draw;', 'return draw;'],
 ];
 let killed = 0;

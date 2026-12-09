@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 
 namespace Ts3Fixes
 {
@@ -82,6 +84,24 @@ namespace Ts3Fixes
             return locValid ? kDsResolved : kDsRerun;
         }
 
+        // docs/370 sec. 159.2: every override (EA or mod) of a gated virtual entry declared on `root`: declared in a concrete,
+        // closed subclass, an override of root's method (not a `new` method that hides it), with a body, not in `skip`
+        public static List<MethodInfo> Overrides(IEnumerable<Type> types, Type root, string name, Type[] args, ICollection<Type> skip)
+        {
+            List<MethodInfo> r = new List<MethodInfo>();
+            const BindingFlags decl = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            foreach (Type t in types)
+            {
+                if (t == null || t == root || !root.IsAssignableFrom(t) || t.ContainsGenericParameters || (skip != null && skip.Contains(t))) continue;
+                MethodInfo m = t.GetMethod(name, decl, null, args, null);
+                if (m == null || m.IsAbstract || !m.IsVirtual) continue;
+                MethodInfo b = m.GetBaseDefinition();
+                if (b == null || !b.DeclaringType.IsAssignableFrom(root)) continue;   // root's virtual (or an ancestor's), not a `new` one below it
+                r.Add(m);
+            }
+            return r;
+        }
+
         // the caller frame's assembly: 0 skip (runtime), 1 EA, 2 a mod (NRaas, StoryProgression, any other script mod)
         public static int FrameKind(string assembly)
         {
@@ -92,6 +112,44 @@ namespace Ts3Fixes
                 case "Sims3Metadata": case "Sims3StoreObjects": return 1;
             }
             return 2;
+        }
+
+        // docs/370 §159.3: the caller of a leave / relocation from frame rows (innermost first: assembly, class, method), the
+        // same rule for native CallerFrames rows and the managed StackTrace: the first row outside our assembly, the EA leave
+        // chain (LeaveJob / LeaveJobNow), the runtime and unreadable rows ("?"). Its FrameKind (1 EA, 2 mod); 0 = none (who "?").
+        public static int PickCaller(string[] asm, string[] cls, string[] meth, int n, string ours, out string who)
+        {
+            who = "?";
+            for (int i = 0; i < n; i++)
+            {
+                if (asm[i] == null || asm[i] == "?" || asm[i] == ours) continue;
+                if (meth[i] == "LeaveJob" || meth[i] == "LeaveJobNow") continue;
+                int k = FrameKind(asm[i]);
+                if (k == 0) continue;
+                who = cls[i] + "." + meth[i];
+                return k;
+            }
+            return 0;
+        }
+
+        // native CallerFrames text ("<assembly>|<class>|<method>\n" rows) into the columns; a row without both '|' is skipped.
+        // Returns the rows stored (at most asm.Length).
+        public static int ParseFrames(char[] buf, int len, string[] asm, string[] cls, string[] meth)
+        {
+            int n = 0, start = 0;
+            if (buf == null || len <= 0) return 0;
+            if (len > buf.Length) len = buf.Length;
+            for (int i = 0; i <= len && n < asm.Length; i++)
+            {
+                if (i < len && buf[i] != '\n') continue;
+                string row = new string(buf, start, i - start);
+                start = i + 1;
+                int a = row.IndexOf('|'), b = a < 0 ? -1 : row.IndexOf('|', a + 1);
+                if (a <= 0 || b < 0) continue;
+                asm[n] = row.Substring(0, a); cls[n] = row.Substring(a + 1, b - a - 1); meth[n] = row.Substring(b + 1);
+                n++;
+            }
+            return n;
         }
     }
 }

@@ -102,6 +102,30 @@ static class HhTest
         f.HouseholdHome = CloudedCore.kNo; f.HouseholdProperty = CloudedCore.kYes; Eq(false, CloudedCore.VacantRow(f, false), "vacant row: household property never");
         f.HouseholdProperty = CloudedCore.kNo; f.ActiveLot = CloudedCore.kYes; Eq(false, CloudedCore.VacantRow(f, false), "vacant row: active lot never");
 
+        // ---- docs/370 §167 household rule at the mark (CloudedCore.MarkHomeGate / Held / HeldGate) ----
+        int C = CloudedCore.kCloudable, D = CloudedCore.kHomeUnknownHh;
+        Eq(D, CloudedCore.MarkHomeGate(C, false, true, false, false), "mark: home-capable lot, household unknown: deferred");
+        Eq(C, CloudedCore.MarkHomeGate(C, false, false, false, false), "mark: community lot, household unknown: cloudable");
+        Eq(D, CloudedCore.MarkHomeGate(C, false, true, true, false), "mark: base camp, household unknown: deferred");
+        Eq(D, CloudedCore.MarkHomeGate(C, true, true, true, false), "mark: base camp / dorm / travel home, household known: still deferred");
+        Eq(C, CloudedCore.MarkHomeGate(C, true, true, false, false), "mark: other household's home, household known: cloudable");
+        Eq(CloudedCore.kHome, CloudedCore.MarkHomeGate(C, true, true, false, true), "mark: household home, household known: refused");
+        Eq(CloudedCore.kHome, CloudedCore.MarkHomeGate(C, true, false, false, true), "mark: household property (venue), household known: refused");
+        Eq(CloudedCore.kPinned, CloudedCore.MarkHomeGate(CloudedCore.kPinned, false, true, true, true), "mark: an earlier refusal stays");
+        Eq(CloudedCore.kYes, CloudedCore.Held(true, false, false), "held: household Sim on the lot");
+        Eq(CloudedCore.kYes, CloudedCore.Held(false, true, false), "held: suitcase (owned luggage) on the lot");
+        Eq(CloudedCore.kYes, CloudedCore.Held(false, false, true), "held: household-owned car on the lot");
+        Eq(CloudedCore.kNo, CloudedCore.Held(false, false, false), "held: nothing of the household");
+        Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(C, CloudedCore.kYes), "held gate: held refuses the cloud");
+        Eq(CloudedCore.kUnknownFact, CloudedCore.HeldGate(C, CloudedCore.kUnknown), "held gate: unknown refuses");
+        Eq(C, CloudedCore.HeldGate(C, CloudedCore.kNo), "held gate: not held stays cloudable");
+        Eq(CloudedCore.kActive, CloudedCore.HeldGate(CloudedCore.kActive, CloudedCore.kNo), "held gate: an earlier refusal stays");
+        // travel-transition save (CloudedBorn SaveGameHook): a normal save on a travel world is not one
+        Eq(false, CloudedCore.TransitionSave(true, false, false), "save: normal save on a travel world is a game save");
+        Eq(true, CloudedCore.TransitionSave(true, true, false), "save: world change is a travel save");
+        Eq(true, CloudedCore.TransitionSave(true, false, true), "save: world move is a travel save");
+        Eq(false, CloudedCore.TransitionSave(false, true, false), "save: EA says no travel data: game save");
+
         Console.WriteLine(sFail == 0 ? "householdexempt ok" : "householdexempt FAILED " + sFail);
         return sFail == 0 ? 0 : 1;
     }

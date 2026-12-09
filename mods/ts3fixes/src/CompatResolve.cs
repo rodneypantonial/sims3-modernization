@@ -53,7 +53,8 @@ namespace Ts3Fixes
             new Type[] { typeof(CrRo0) },
             new Type[] { typeof(CrWw0) },
             new Type[] { typeof(CrCa0) },
-            new Type[] { typeof(CrCr0) } };
+            new Type[] { typeof(CrCr0) },
+            new Type[] { typeof(CrRm0), typeof(CrRm1) } };
 
         internal static void ApplyCompatPrecedence()
         { // reapply-safe: each target once (sCrDone)
@@ -160,6 +161,8 @@ namespace Ts3Fixes
                     args = CrCasRowArgs(type);  // (CASClothingRow, List<the mod's preset type>, bool): the mod's own type, read here
                     if (args == null) return "no static CreateGridItems(CASClothingRow, list, bool), left alone";
                     hook = "CreateHook"; stub = "CreateOrig"; break;
+                case CompatResolveCore.RecoverAllowed:
+                    args = new Type[] { typeof(SimDescription), typeof(bool), typeof(GreyedOutTooltipCallback).MakeByRefType() }; hook = "AllowedHook"; stub = "AllowedOrig"; break;
                 default: return "unknown kind";
             }
             const BindingFlags decl = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -705,6 +708,11 @@ namespace Ts3Fixes
             }
             public static bool AddOrig(ItemGrid grid, object current, ResourceKey key, object context) { return false; }
         }
+        // docs/386 G2 (rerun-open-1209): NRaas RecoverMissingSimTask.Allowed (static, one copy per NRaas assembly): a de-instantiated
+        // NPC whose home is clouded is refused before the mod's body (UdRecoverRefused); else the mod's own answer
+        public class CrRm0 { public static bool AllowedHook(SimDescription sim, bool ignorePlaceholders, ref GreyedOutTooltipCallback callback) { if (UdRecoverRefused(sim, "NRaasOverwatch")) return false; return AllowedOrig(sim, ignorePlaceholders, ref callback); } public static bool AllowedOrig(SimDescription sim, bool ignorePlaceholders, ref GreyedOutTooltipCallback callback) { return false; } }
+        public class CrRm1 { public static bool AllowedHook(SimDescription sim, bool ignorePlaceholders, ref GreyedOutTooltipCallback callback) { if (UdRecoverRefused(sim, "NRaasErrorTrap")) return false; return AllowedOrig(sim, ignorePlaceholders, ref callback); } public static bool AllowedOrig(SimDescription sim, bool ignorePlaceholders, ref GreyedOutTooltipCallback callback) { return false; } }
+
         public class CrCr0
         {
             public static ArrayList CreateHook(CASClothingRow row, object parts, bool allowTemp)

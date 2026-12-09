@@ -87,9 +87,14 @@ namespace Ts3Fixes
             public static bool HelperOrig(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType) { return false; } // receives EditTownModel.ChangeLotTypeHelper's original body
         }
 
+        // test-only (harness op recloud-lottype-m18:off, reference arm): EA's helper runs on the paged-out lot as without M18.
+        // Default on; only the op clears it, for the rest of that game session (never saved, no tunable, shipped behaviour unchanged)
+        static bool sSmM18On = true;
+
         static void SmLotTypeFirst(Lot lot, string to)
         {
             if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;
+            if (!sSmM18On) { DiagLine("cloudedborn: lot-type m18-off-test lot=0x" + lot.LotId.ToString("X16") + " to=" + to + " out"); return; }
             int[] c = PatchCounters();
             c[kSmTypeIn]++;
             CbFirst(lot, "lot type change");
@@ -110,34 +115,34 @@ namespace Ts3Fixes
         }
 
         // ---- M4 ----------------------------------------------------------------------------------------------------------------
-        static string RcFestivalRefusal(Lot lot)
-        {
-            int markers = 0; bool sub = false;
-            try { markers = lot.GetObjects<SeasonalLotMarker>().Length; sub = lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival; }
-            catch (Exception) { return "festival check threw (unknown)"; }
-            if (!CloudedCore.FestivalRefused(markers, sub)) return null;
-            return "festival (markers=" + markers + " sub=" + lot.CommercialLotSubType + ")";
-        }
+        // docs/370 §164: with kCloudedFestivalLots on, only inside the festival window / a pending kick or notice (CloudedFestivalLots.cs)
+        static string RcFestivalRefusal(Lot lot) { return FlRefusal(lot); }
 
         // ---- M2 / M5 -----------------------------------------------------------------------------------------------------------
         // CbSpecialReplay's marker step: UpdateSeason as EA's PostWorldLoad; with the switch on and a missed 3:00 kick, the kick first
         static void SmMarkerReplay(Lot lot)
         {
             SeasonalLotMarker[] ms = lot.GetObjects<SeasonalLotMarker>();
-            bool kicked = false;
+            if (FlMarkerReplay(lot, ms)) return;   // docs/370 §164: a re-clouded festival lot replays what its loaded twin did
+            bool kick = false;
             if (ms.Length > 0 && ms[0] != null && CbSeasonOn() && Household.ActiveHousehold != null && sSmSeasonT.Count > 0)
             {
                 long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours);
-                if (CloudedCore.KickMissed(CbBornSince(tph), sSmSeasonT[sSmSeasonT.Count - 1], SimClock.CurrentTicks, tph))
-                {
-                    kicked = ms[0].IsKickNeeded();   // EA's own: notification alarm, kFestivalStarted, venue preferences (vanilla's 3:00)
-                    if (kicked) PatchCounters()[kSmKick]++;
-                    CbDiag("cloudedborn: festival-kick lot=0x" + lot.LotId.ToString("X16") + " kicked=" + (kicked ? 1 : 0));
-                }
+                kick = CloudedCore.KickMissed(CbBornSince(tph), sSmSeasonT[sSmSeasonT.Count - 1], SimClock.CurrentTicks, tph);
             }
+            if (kick) { SmKick(lot, ms); return; }
+            foreach (SeasonalLotMarker m in ms) if (m != null) m.UpdateSeason(false);
+        }
+
+        // vanilla's 3:00 kick of a festival marker: EA's IsKickNeeded (notification alarm, kFestivalStarted, venue preferences), then
+        // UpdateSeason, then Lot.ChangeSeason's egg step (its Sim part is skipped: no Sim is reset or sent home at page-in)
+        static void SmKick(Lot lot, SeasonalLotMarker[] ms)
+        {
+            bool kicked = ms[0].IsKickNeeded();
+            if (kicked) PatchCounters()[kSmKick]++;
+            CbDiag("cloudedborn: festival-kick lot=0x" + lot.LotId.ToString("X16") + " kicked=" + (kicked ? 1 : 0));
             foreach (SeasonalLotMarker m in ms) if (m != null) m.UpdateSeason(false);
             if (!kicked) return;
-            // Lot.ChangeSeason's tail (its Sim part is skipped: no Sim is reset or sent home at page-in)
             if (lot.GetMetaAutonomyVenueType() == Sims3.Gameplay.Autonomy.MetaAutonomyVenueType.SpringFestival)
             {
                 if (lot.CurrEggHuntController == null) lot.CurrEggHuntController = new EggHuntController(lot);
@@ -164,6 +169,7 @@ namespace Ts3Fixes
         {
             Patch(sSmEditTown, "ChangeLotTypeHelper", typeof(CbLotTypeHook), "HelperHook", "HelperOrig");   // M18
             Patch(typeof(EggHuntController), "RefreshEggs", typeof(CbEggHook), "RefreshHook", "RefreshOrig");   // M5, inert while off
+            ApplyCloudedFestivalLots();   // docs/370 §164: Lot.Name / venue type of a re-clouded festival lot, inert while kCloudedFestivalLots is off
         }
 
         // ---- M6 M8 M10 M12 M13: page-in season step (CbDayReplay, born and re-cloud) -----------------------------------------
@@ -241,8 +247,24 @@ namespace Ts3Fixes
         //       conversion path) on a lot id, the re-clouded lot (out) or recloud-kind:vacant's pick (vanilla arm); answers the objects
         //       the new type forbids that are left (must be 0), the lot as EA's helper saw it (objects / forbidden before; fix arm: right
         //       after the hook's page-in) and ensure-delta = after - before + forbidden (EA's ensure step; compared with the vanilla arm)
+        //   recloud-lottype-m18:<off|on>  the test-only M18 gate (reference arm: Born=1, M18 off, same re-clouded lot)
+        //   recloud-lottype-left  pages the last op's lot in (CbFirst, as any reader) and counts the objects its type forbids:
+        //       the reference arm shows them back (the bug), the fix arm 0
+        static ulong sSmLastLot;
         static string SmHarness(string op)
         {
+            if (op == "recloud-lottype-m18:off" || op == "recloud-lottype-m18:on") { sSmM18On = op.EndsWith(":on"); return "recloud-lottype-m18: " + (sSmM18On ? "on" : "off"); }
+            if (op == "recloud-lottype-left")
+            {
+                Lot l = sSmLastLot != 0 ? LotManager.GetLot(sSmLastLot) : null;
+                if (l == null) return "recloud-lottype-left: REFUSED no lot (run recloud-lottype first)";
+                CbFirst(l, "lot type left");
+                int o, b;
+                SmTypeCount(l, out o, out b);
+                string r = "recloud-lottype-left: lot=0x" + l.LotId.ToString("X16") + " type=" + l.CommercialLotSubType + " out-now=" + (CbIndex(l.LotId) >= 0 ? 1 : 0) + " objects=" + o + " forbidden=" + b;
+                DiagLine(r);
+                return r;
+            }
             if (op.StartsWith("recloud-melt:"))
             {
                 float a = float.Parse(op.Substring(13), System.Globalization.CultureInfo.InvariantCulture);
@@ -258,6 +280,7 @@ namespace Ts3Fixes
             Lot lot = lid != 0 ? LotManager.GetLot(lid) : null;
             if (lot == null) return "recloud-lottype: REFUSED no lot " + ps[0];
             if (Household.ActiveHousehold == null || lot.Household != null) return "recloud-lottype: REFUSED household or unknown scope (lot.Household set)";
+            sSmLastLot = lot.LotId;
             CommercialLotSubType sub = (CommercialLotSubType)Enum.Parse(typeof(CommercialLotSubType), ps[1], true);
             bool wasOut = CbIndex(lot.LotId) >= 0;
             sSmTypeObjs = sSmTypeBad = -1;

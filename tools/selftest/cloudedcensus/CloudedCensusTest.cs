@@ -117,6 +117,14 @@ static class CloudedCensusTest
         Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
         Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
+        // docs/370 §168: late data-object kill by origin, foreign-owned objects out of the count
+        Check(CloudedCore.WbdLateKill(true, true, false), "exact count (99/99) with a leftover this page-in made: killed (BP 1208k, was saved)");
+        Check(CloudedCore.CountNow(163, 0, 2, 0, 0, 163) == 161 && CloudedCore.WbdLateKill(true, true, false), "foreign surplus (163/161, 2 NPC cars): count back to the mark, our leftover killed (HS 1208l)");
+        Check(!CloudedCore.WbdLateKill(true, false, true), "a data object in the world before the page-in: never killed, even when the count matches");
+        Check(CloudedCore.WbdLateKill(false, false, true) && !CloudedCore.WbdLateKill(false, false, false), "origin unknown: the strict surplus rule (§93)");
+        Check(CloudedCore.ForeignOwnedOut(true, true, false), "NPC-owned object parked on the lot: foreign, out of the count (kept in the world)");
+        Check(!CloudedCore.ForeignOwnedOut(true, true, true), "household-owned (or unknown active household outside Play Flow) foreign object: counted (strict)");
+        Check(!CloudedCore.ForeignOwnedOut(false, true, false) && !CloudedCore.ForeignOwnedOut(true, false, false), "owner unresolved or this lot: counted");
         Check(CloudedCore.WbdReplayDue(0) && CloudedCore.WbdReplayDue(CloudedCore.kFlagWbData) && !CloudedCore.WbdReplayDue(CloudedCore.kFlagPaged | CloudedCore.kFlagWbData), "world-builder step: born rows only, a re-cloud row keeps its data objects");
         // §63 Piano: off a community lot no role-giver pin (EA's RoleManagerTask skips it); on one the key is "role giver" (proxy serves it)
         Check(!CloudedCore.ClassifyHooks(new[] { EA("PianoGrand"), EA("Piano"), EA("BandInstrument") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "piano on a residential lot: no pin");
@@ -852,10 +860,18 @@ static class CloudedCensusTest
         Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
         Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
         // docs/370 §146: a pre-start page-in check waits for EA's world start (r1f bp: 12 lots objects=N+1/N at passes=5, the world file's data object)
-        Check(CloudedCore.PreStartHold(true, false, 0), "pre-start, world start not run: hold");
-        Check(!CloudedCore.PreStartHold(true, true, 0), "pre-start, world start ran: check");
-        Check(!CloudedCore.PreStartHold(false, false, 0), "normal page-in: never held");
-        Check(!CloudedCore.PreStartHold(true, false, CloudedCore.kWbdMaxPasses), "hook missing: held at most kWbdMaxPasses");
+        Check(CloudedCore.PreStartHold(true, false, true, 0, 0), "pre-start, world start not run: hold");
+        Check(!CloudedCore.PreStartHold(true, true, true, 0, 0), "pre-start, world start ran: check");
+        Check(!CloudedCore.PreStartHold(false, false, true, 0, 0), "normal page-in: never held");
+        Check(!CloudedCore.PreStartHold(false, false, false, 0, 0), "normal page-in, hook missing: never held");
+        // 1208o bp treededupe: the load frames ran out 600 passes before world start (every pre-start lot held=600 started=False)
+        Check(CloudedCore.PreStartHold(true, false, true, CloudedCore.kWbdMaxPasses * 10, 240L * 1000 * 1000), "hook in: passes do not end the hold (4 min world load)");
+        Check(CloudedCore.PreStartHold(true, false, true, 0, CloudedCore.kPreStartHoldMaxUs - 1), "hook in: held up to the time ceiling");
+        Check(!CloudedCore.PreStartHold(true, false, true, 0, CloudedCore.kPreStartHoldMaxUs), "hook in: checked at the time ceiling (crash guard)");
+        Check(CloudedCore.PreStartHold(true, false, false, CloudedCore.kWbdMaxPasses - 1, 0), "hook missing: held below kWbdMaxPasses");
+        Check(!CloudedCore.PreStartHold(true, false, false, CloudedCore.kWbdMaxPasses, 0), "hook missing: held at most kWbdMaxPasses");
+        Check(CloudedCore.PreStartHold(true, false, false, 0, CloudedCore.kPreStartHoldMaxUs * 2),"hook missing: time does not end the hold, passes do");
+        Check(!CloudedCore.PreStartHold(true, true, false, 0, 0), "hook missing but world start ran: check");
         // docs/370 §99: page-in count vs mark = Count+Outside at both ends (bp c1205d2: 168 listed vs 167 native, outside 1 vs 0)
         Check(CloudedCore.PageInCountSame(167, 1, 167, 1), "pagein count: outside on both ends, equal");
         Check(CloudedCore.PageInCountSame(168, 0, 167, 1), "pagein count: pre-start, the outside object now in the lot vector (168 = 167 + 1), same lot");

@@ -73,11 +73,13 @@ console.log('check waits for data objects after the replay ok');
 // docs/370 §146: a pre-start check is held (before its pass count) until EA's StartupComplete body ran; the flag is set after
 // WbCompleteOrig and cleared at world load and quit
 {
-  const hold = checks.indexOf('CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, k.Held)'), passInc = checks.indexOf('k.Passes++;');
+  const hold = checks.indexOf('CloudedCore.PreStartHold(k.PreStart, sCbWorldStarted, sCbWbHooked, k.Held, CbNowUs() - k.HeldT0)'), passInc = checks.indexOf('k.Passes++;');
+  const t0 = checks.indexOf('k.HeldT0 = CbNowUs();');  // the hold clock starts at the first hold, before the hold test reads it
+  const hooked = /sCbWbHooked \|= Patch\(typeof\(Sims3\.Gameplay\.WorldBuilderUtil\.WorldBuilderData\), "StartupComplete", null,/.test(born);
   const wbc = body('public static void WbCompleteHook(');
   const orig = wbc.indexOf('WbCompleteOrig();'), set = wbc.indexOf('sCbWorldStarted = true;');
   const resets = (born.match(/sCbWorldStarted = false;/g) || []).length;
-  if (!(hold >= 0 && hold < passInc) || !(orig >= 0 && orig < set) || resets < 2) { console.log('FAIL pre-start hold: held before the pass count, set after EA world start, reset at load and quit'); process.exit(1); }
+  if (!(t0 >= 0 && t0 < hold && hold < passInc) || !hooked || !(orig >= 0 && orig < set) || resets < 2) { console.log('FAIL pre-start hold: clock at the first hold, held before the pass count, hook result kept, set after EA world start, reset at load and quit'); process.exit(1); }
   console.log('pre-start check waits for EA world start ok');
 }
 
@@ -157,6 +159,20 @@ if (!trip.includes('if (count == uint.MaxValue && !(sCbReloaded && sCbLoadSnap.C
 if (!born.includes('static bool CbNotDone(ulong id) { return CbIndex(id) >= 0 || sCbChecks.Exists(c => c.Id == id); }') || !trip.includes('if (CbNotDone(lot.LotId)) { pending++; continue; }')
   || !born.includes('return n < 0 ? n : n + (sCbFreezeChecks ? 0 : sCbChecks.Count);')) { console.log('FAIL CbRoundTrip: a lot with a queued page-in check must count pending (CbNotDone) and CloudedBornLeft must wait for it'); process.exit(1); }
 console.log('round trip names differing classes ok');
+// rerun-open-1209 (BP 1208 TreeFirSmall 68/69, TreePalmDate): the page-in check applies EA's save-time SpeedTree merge (docs/370 §120)
+// the same way the round trip does: a merged tree whose twin is alive counts as its twin, against the mark's ids (sCbMarkIds, set at
+// both marks, cleared with the mark classes)
+{
+  const fin = born.slice(born.indexOf('static void CbFinish('), born.indexOf('static void CbFinish(') + 6000);
+  const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
+  const hbs = fs2('CloudedHouseboats.cs');
+  if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }
+  if (!pim.includes('if (j < 0) continue;') || !pim.includes('st.Count++') || !pim.includes('if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);') || !pim.includes('" at=pagein"')) { console.log('FAIL CbPageInTreeMerged: twin alive only, count + census recomputed, logged at=pagein'); process.exit(1); }
+  if (!born.includes('sCbMarkIds[lot.LotId] = st.Ids;') || !hbs.includes('sCbMarkIds[id] = r.St.Ids;') || !/sCbMarkClasses\.Clear\(\);[^\n]*sCbMarkIds\.Clear\(\);|sCbMarkIds\.Clear\(\);[^\n]*sCbMarkClasses\.Clear\(\);/.test(born)) { console.log('FAIL sCbMarkIds: set at both marks, cleared with sCbMarkClasses'); process.exit(1); }
+  console.log('page-in tree merge ok');
+}
+function fs2(n: string) { return readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8'); }
+
 
 // docs/370 §37: every clouded diag line goes out whole (split pieces, never cut at 470), the level diff rides on the differs and
 // roundtrip-diff lines, and the round trip ends with the summary line.
@@ -215,6 +231,13 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/370 §146 pre-start hold (rerun-round-1209): ends at world start, time ceiling with the hook, pass ceiling without
+  ['pre-start hold back on the pass cap', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return held < kWbdMaxPasses;'],
+  ['pre-start hold without a ceiling', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return true;'],
+  ['pre-start hold ignores world start', 'if (!preStart || worldStarted) return false;', 'if (!preStart) return false;'],
+  ['pre-start hold on every page-in', 'if (!preStart || worldStarted) return false;', 'if (worldStarted) return false;'],
+  ['pre-start hold ceiling inclusive', 'heldUs < kPreStartHoldMaxUs', 'heldUs <= kPreStartHoldMaxUs'],
+  ['pre-start hold hook missing holds forever', ': held < kWbdMaxPasses;', ': true;'],
   ['household lag uncapped', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', 'if (lag == kLagHousehold) return true;'],
   ['household lag counted', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', ''],
   ['settle odd tries wait', 'if (tries < 0) return false;', ''],
@@ -622,7 +645,14 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedBorn.cs', 'ApplyCloudedSeasonMutations();'],
     ['mods/ts3fixes/src/CloudedBorn.cs', 'SpTravelHook(); SmWorldLoaded();'],
     ['mods/ts3fixes/src/CloudedRecloud.cs', 'string fest = RcFestivalRefusal(lot);'],
-    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (!k || RcFestivalRefusal(lot) != null) continue;'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (!k || kind != "festival" && RcFestivalRefusal(lot) != null) continue;'],
+    // docs/370 §164: the refusal goes through FlRefusal (off = the M4 string), the live rule through FlDue, the page-in through FlMarkerReplay
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'static string RcFestivalRefusal(Lot lot) { return FlRefusal(lot); }'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (FlMarkerReplay(lot, ms)) return;'],
+    ['mods/ts3fixes/src/CloudedSpecial.cs', 'CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, id);'],
+    ['mods/ts3fixes/src/CloudedFestivalLots.cs', 'static bool FlOn() { return Instantiator.kCloudedFestivalLots && CbSeasonOn() && AcOn(); }'],
+    ['mods/ts3fixes/src/Instantiator.cs', 'public static bool kCloudedFestivalLots = false;'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'delegate { SmMarkerReplay(lot); }'],
   ];
   for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL season replay: ${f} missing ${n}`); process.exit(1); }
