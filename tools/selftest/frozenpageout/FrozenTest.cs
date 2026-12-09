@@ -138,6 +138,18 @@ static class FrozenTest
         Check(H > 0 && H == 86400000L, "hold = one sim day in ticks");
         // HpCloudedNpc: the frozen lot counts for the NPC readers, household readers keep the native row
         Check(FrozenPageOutCore.NpcClouded(false, true) && FrozenPageOutCore.NpcClouded(true, false) && FrozenPageOutCore.NpcClouded(true, true) && !FrozenPageOutCore.NpcClouded(false, false), "NpcClouded = clouded or frozen");
+        // S3: the reset step's per-user verdict (docs/399 sec. 3.2)
+        Check(FrozenPageOutCore.UserStep(true, false, false, 0) == FrozenPageOutCore.kUsRefuse && FrozenPageOutCore.UserStep(true, true, true, 99999999) == FrozenPageOutCore.kUsRefuse, "a household / selected / unknown-scope user always refuses");
+        Check(FrozenPageOutCore.UserStep(false, false, false, 0) == FrozenPageOutCore.kUsCancel && FrozenPageOutCore.UserStep(false, true, false, 0) == FrozenPageOutCore.kUsCancel, "an NPC user is cancelled first, seen or not");
+        Check(FrozenPageOutCore.UserStep(false, false, true, 999999) == FrozenPageOutCore.kUsWait && FrozenPageOutCore.UserStep(false, false, true, 1000000) == FrozenPageOutCore.kUsReset, "unseen NPC: waits 1 s after the cancel, then the reset kicks it");
+        Check(FrozenPageOutCore.UserStep(false, true, true, 1999999) == FrozenPageOutCore.kUsWait && FrozenPageOutCore.UserStep(false, true, true, 2000000) == FrozenPageOutCore.kUsFade && FrozenPageOutCore.UserStep(false, true, true, 99000000) == FrozenPageOutCore.kUsFade, "seen NPC: waits to the 2 s ceiling, then EA's fade, never the reset");
+        Check(FrozenPageOutCore.Transient(true, 0, 0, 0) && FrozenPageOutCore.Transient(false, 1, 0, 0) && FrozenPageOutCore.Transient(false, 0, 1, 0) && FrozenPageOutCore.Transient(false, 0, 0, 1) && !FrozenPageOutCore.Transient(false, 0, 0, 0), "transient = in use or any user list not empty");
+        Check(FrozenPageOutCore.ResetExcluded(new string[] { "Stove", "CowPlant", "GameObject" }) && FrozenPageOutCore.ResetExcluded(new string[] { "BabyDragon" }) && FrozenPageOutCore.ResetExcluded(new string[] { "X", "MarineLifeBase" }) && FrozenPageOutCore.ResetExcluded(new string[] { "MinorPet" }), "CowPlant, BabyDragon, MarineLifeBase, MinorPet (or a subclass) are never reset");
+        Check(!FrozenPageOutCore.ResetExcluded(new string[] { "Stove", "GameObject" }) && !FrozenPageOutCore.ResetExcluded(new string[0]), "an ordinary class is not excluded");
+        Check(FrozenPageOutCore.PostCount(10, 10) && FrozenPageOutCore.PostCount(10, 7) && !FrozenPageOutCore.PostCount(10, 11), "the lot may not grow in a reset");
+        Check(FrozenPageOutCore.UsersWait(3) == "frozen: 3 user Sims in flight (retry)" && FrozenPageOutCore.UsersWait(1).Contains(" in flight"), "user wait line retries through ' in flight'");
+        Check(!FrozenPageOutCore.HouseholdUser("Stove").Contains(" in flight") && FrozenPageOutCore.HouseholdUser("Stove") == "frozen: household user on Stove", "a household user is a plain refusal (the lot waits for the next pass)");
+        Check(FrozenPageOutCore.ExcludedObj("CowPlant") == "frozen: reset excluded CowPlant (in use)" && FrozenPageOutCore.StillBusy("Stove") == "frozen: reset left Stove in use" && FrozenPageOutCore.Grew(5, 6) == "frozen: reset grew the lot 5 -> 6", "reset refusal lines name the object / counts");
         if (sFail == 0) Console.WriteLine("frozenpageout core ok");
         return sFail == 0 ? 0 : 1;
     }
