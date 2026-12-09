@@ -119,11 +119,14 @@ namespace Ts3Fixes
             uint lo = Lo(lot.LotId), hi = Hi(lot.LotId);
             int n = 0, m = 0, kept = 0, keptHh = 0, nat0 = CloudedIc.LotCount(lo, hi);
             bool hh = false;
+            List<ObjectSpawner> sps = new List<ObjectSpawner>();
+            List<GameObject> gone = new List<GameObject>();   // docs/370 §182: every spawn destroyed here, to leave its spawner's set
             try
             {
                 if (sSgSet == null) sSgSet = typeof(ObjectSpawner).GetField("mObjectSet", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
                 foreach (ObjectSpawner s in SgSpawners())
                 {
+                    if (s != null) sps.Add(s);
                     if (s == null || s.HasBeenDestroyed || SgLotAt(s.Position) != lot.LotId) continue;
                     IDictionary set = sSgSet == null ? null : sSgSet.GetValue(s) as IDictionary;
                     if (set == null || set.Count == 0) continue;
@@ -139,6 +142,7 @@ namespace Ts3Fixes
                     }
                     MethodInfo clear = s.GetType().GetMethod("ClearSpawnedObjects", BindingFlags.Instance | BindingFlags.Public, null, Type.EmptyTypes, null);
                     if (!CloudedSpawnGateCore.ClearWhole(all, clear != null)) { kept += sn; keptHh += mh; continue; }
+                    foreach (object k in set.Keys) { GameObject mg = k as GameObject; if (mg != null) gone.Add(mg); }
                     CbInvoke0(s, clear);
                     n += sn;
                 }
@@ -162,7 +166,7 @@ namespace Ts3Fixes
                 }
                 foreach (GameObject g in drop)
                 {
-                    try { if (!g.HasBeenDestroyed) { g.Destroy(); n++; } } catch (Exception) { PatchCounters()[6022]++; }
+                    try { if (!g.HasBeenDestroyed) { g.Destroy(); n++; gone.Add(g); } } catch (Exception) { PatchCounters()[6022]++; }
                 }
                 // §105 class B one-shots on the lot (Rodney 2026-12-07)
                 List<GameObject> once = new List<GameObject>();
@@ -176,8 +180,9 @@ namespace Ts3Fixes
                 }
                 foreach (GameObject g in once)
                 {
-                    try { if (!g.HasBeenDestroyed) { SgDestroy(g); m++; } } catch (Exception) { PatchCounters()[6022]++; }
+                    try { if (!g.HasBeenDestroyed) { SgDestroy(g); m++; gone.Add(g); } } catch (Exception) { PatchCounters()[6022]++; }
                 }
+                SgUnspawn(sps, gone, lot.LotId);
             }
             catch (Exception) { PatchCounters()[6022]++; }   // what was destroyed stays destroyed; the mark reads the lot as it is
             PatchCounters()[6020] += n + m;
@@ -187,6 +192,37 @@ namespace Ts3Fixes
             sSgLast[lot.LotId] = new int[] { n, m, dropN };   // the check helper (CloudedSpawnGateCheck.cs) reads the seed lot's clear
             CbDiag(CloudedSpawnGateCore.ClearedLine(lot.LotId, n, m, via, kept, keptHh, dropN));
             return n + m;
+        }
+
+        static MethodInfo sSgRemoveFromSpawner;
+        delegate void SgRemoveFn(GameObject g, bool updateSpawnAlarms);   // bound, not Invoke: RemoveObjectFromSpawner is swapped (SpawnFixHook)
+
+        // docs/370 §182: a destroyed spawn leaves its spawner's set at once, through EA's own RemoveObjectFromSpawner (what ObjectDisposed
+        // would call later). Destroy only queues the dispose [inferred: ClearSpawnedObjects destroys while enumerating that set], so the
+        // re-cloud's page write and its Dangling walk still saw the dead spawn. Only objects SgClear destroyed (every one passed the
+        // household / selected-Sim / in-use test above); an entry already gone is a no-op in EA's method.
+        static void SgUnspawn(List<ObjectSpawner> sps, List<GameObject> gone, ulong lotId)
+        {
+            if (sps == null || gone.Count == 0) return;
+            int un = 0, err = 0;
+            try
+            {
+                if (sSgRemoveFromSpawner == null) sSgRemoveFromSpawner = typeof(ObjectSpawner).GetMethod("RemoveObjectFromSpawner", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, new Type[] { typeof(GameObject), typeof(bool) }, null);
+                if (sSgRemoveFromSpawner == null) { CbDiag(CloudedSpawnGateCore.UnspawnLine(lotId, 0, -1)); return; }
+                foreach (ObjectSpawner s in sps)
+                {
+                    if (s == null) continue;
+                    IDictionary set = SgSet(s);
+                    if (set == null || set.Count == 0) continue;
+                    foreach (GameObject g in gone)
+                    {
+                        if (!set.Contains(g)) continue;
+                        try { ((SgRemoveFn)Bind(typeof(SgRemoveFn), s, sSgRemoveFromSpawner))(g, true); un++; } catch (Exception) { err++; PatchCounters()[6022]++; }
+                    }
+                }
+            }
+            catch (Exception) { err++; PatchCounters()[6022]++; }
+            CbDiag(CloudedSpawnGateCore.UnspawnLine(lotId, un, err));
         }
 
         static bool SgRefHh(GameObject g, out bool hh)

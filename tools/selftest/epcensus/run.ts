@@ -141,6 +141,12 @@ const SHAPES: Shape[] = [
   ['CloudedSpecial.cs', '180: special replay hands them on', /CbTreasureReplay\(lot, flags\); \}\);/],
   ['CloudedReplay.cs', '180: world-start replay passes its flags to the special replay', /CbSpecialReplay\(lot, flags, ref fail\);/],
   ['CloudedRecloud.cs', '180: pose skips native-only entries (no proxy target)', /if \(g == null\) continue;[^\n]*\r?\n\s*Vector3 v = g\.Position, f = g\.ForwardVector;/],
+  ['CloudedSpawnGate.cs', '182: the EA-cleared spawners hand their set to the unspawn list', /foreach \(object k in set\.Keys\) \{ GameObject mg = k as GameObject; if \(mg != null\) gone\.Add\(mg\); \}\r?\n\s*CbInvoke0\(s, clear\);/],
+  ['CloudedSpawnGate.cs', '182: destroyed drop-list spawns join the unspawn list', /g\.Destroy\(\); n\+\+; gone\.Add\(g\);/],
+  ['CloudedSpawnGate.cs', '182: destroyed one-shots join the unspawn list', /SgDestroy\(g\); m\+\+; gone\.Add\(g\);/],
+  ['CloudedSpawnGate.cs', '182: unspawn runs after every destroy, before the count line', /SgUnspawn\(sps, gone, lot\.LotId\);\r?\n\s*\}\r?\n\s*catch \(Exception\) \{ PatchCounters\(\)\[6022\]\+\+; \}/],
+  ['CloudedSpawnGate.cs', '182: EA RemoveObjectFromSpawner(GameObject, bool) is the removal', /GetMethod\("RemoveObjectFromSpawner", [^\n]*new Type\[\] \{ typeof\(GameObject\), typeof\(bool\) \}/],
+  ['CloudedSpawnGate.cs', '182: only entries still in the set are removed', /if \(!set\.Contains\(g\)\) continue;/],
   ['CloudedRecloud.cs', '180: Dangling line names the holder chain', /held-by " \+ RcHolders\(via, g\)/],
   ['CloudedSpecial.cs', 'B: made objects kept', /CloudedEpCensusCore\.Made\(before, CbLotObjIds\(lot\)\)\)[^\n]*CbKeepLate\(g, lot\.LotId, false\)/],
   ['CloudedSpecial.cs', 'B2: replay keeps each point\'s own treasure', /int made = CbTreasureKeepPoints\(sp, lot\.LotId, rowFlags, false\) \+ /],
@@ -191,6 +197,10 @@ for (const f of ['CloudedSpecial.cs', 'CloudedReplay.cs', 'CloudedTomb.cs', 'Clo
     else if (!/CloudedIc\.Expect/.test(body[0] + '\nuint rowFlags = CloudedIc.Expect(1, 2, 3);')) fail('180: live-flag check cannot see its mutant');
   }
 }
+// §182: the spawner set is never edited directly (no Remove / Clear on it in the gate)
+if (/\bset\.(Remove|Clear)\(/.test(rd('CloudedSpawnGate.cs'))) fail('182: the gate edits the spawner set directly');
+else if (!/\bset\.(Remove|Clear)\(/.test(rd('CloudedSpawnGate.cs') + '\nset.Remove(g);')) fail('182: direct-edit check cannot see its mutant');
+// §168 3: no page-in-only subtraction of the in-vector Sim content (the shared CbState does it at every end)
 if (/count -= st\.SimHeldVec/.test(rd('CloudedBorn.cs'))) fail('3: one-sided page-in subtract of SimHeldVec is back');
 else if (!/count -= st\.SimHeldVec/.test(rd('CloudedBorn.cs') + '\ncount -= st.SimHeldVec;')) fail('3: one-sided check cannot see its mutant');
 console.log(`epcensus mutations: killed ${killed}/${MUTS.length} core, ${shapeKilled}/${SHAPES.length} shape`);

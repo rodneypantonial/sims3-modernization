@@ -50,6 +50,9 @@ static class CloudedSpawnGateTest
         Check(c == "cloudedborn: spawngate cleared 2 oneshot 1 native-drop=3 lot=0x5DE5005541097CC0 via=born kept=1 hh=0 sum=3", "cleared line shape");
         string b = CloudedSpawnGateCore.BlockedLine(0x5DE5005541097CC0UL, 3, 2);
         Check(b == "cloudedborn: spawngate blocked 3 oneshot 2 while clouded lot=0x5DE5005541097CC0", "blocked line shape");
+        string u = CloudedSpawnGateCore.UnspawnLine(0xF5900029A6EC4130UL, 2, 0);
+        Check(u == "cloudedborn: spawngate unspawned 2 err 0 lot=0xF5900029A6EC4130", "unspawned line shape (docs/370 182)");
+        Check(!System.Text.RegularExpressions.Regex.IsMatch(u, @"spawngate cleared \d+"), "unspawned line is not a cleared line");
         Console.WriteLine("LINE " + c);
         Console.WriteLine("LINE " + CloudedSpawnGateCore.ClearedLine(0x29BC005A3FCA96D0UL, 0, 0, "recloud", 0, 0, 0));
         Console.WriteLine("LINE " + CloudedSpawnGateCore.ClearedLine(0x29BC005A3FCA96D0UL, 4, 0, "recloud", 2, 1, 4));

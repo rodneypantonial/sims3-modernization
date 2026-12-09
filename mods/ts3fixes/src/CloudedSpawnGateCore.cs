@@ -102,6 +102,12 @@ namespace Ts3Fixes
                 + " kept=" + kept + " hh=" + keptHousehold + " sum=" + (n + m);
         }
 
+        // docs/370 §182: spawns taken out of their spawner's set after the clear; err = invoke failures (-1: EA's method not found)
+        public static string UnspawnLine(ulong lot, int n, int err)
+        {
+            return "cloudedborn: spawngate unspawned " + n + " err " + err + " lot=0x" + lot.ToString("X16");
+        }
+
         public static string BlockedLine(ulong lot, int n, int m)
         {
             return "cloudedborn: spawngate blocked " + n + " oneshot " + m + " while clouded lot=0x" + lot.ToString("X16");
