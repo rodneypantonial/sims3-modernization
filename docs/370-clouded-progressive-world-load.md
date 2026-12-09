@@ -7112,3 +7112,71 @@ never rolled, vanilla's save holds the arrival roll; (g) E: the census objdiff (
 mark count missed them: the rule covers the ids pairing only, read the SU objdiff line; (h) E refused on a re-cloud row
 (`station ... remade=refused`): the ImportContent orphan path (I-738-4) = candidate exactness fix, not a census rule; (i) a lot
 with a station marked but `GetObject` failing at compare: null = exact compare (fail-closed).
+
+## 168. EP census fix2e: spawn-point treasure kept by origin, Sim content out of the count at both ends, parts diag (2026-12-09, `bugfix/ea-ep-census2-1209` / `bugfix/clouded-ep-census2-1209`, built, NOT RUN)
+
+Source: fix2c triage (`docs/handoff/ep-census-fix2c-triage-1209.md`, Egypt) plus the China and France fix2c census logs
+(`world-census-ep-fix2c-rerun-1209-ea-*`; the China / France sweeps and SU did not run). No new switch: census rules under
+`cloudedborn` (default off). Nothing here acts on a Sim; household lots are never born, so the household / selected-Sim /
+unknown-scope rules are unchanged. Rules: `CloudedEpCensusCore.TreasureKeep`, `LotCount` (pure); shells `CloudedSpecial.cs`,
+`CloudedBorn.cs`, `CloudedWorldTypes.cs`, `CloudedIdentity.cs`.
+
+Differs of the three census jobs, by class [verified, ts3native.log lines]:
+| World | Lot | Line | Class | Fix |
+|---|---|---|---|---|
+| Egypt | 0x6C11002A4B3CE350 Copper Quarry | 253/230, `replay ... spawn=22 made=0` | replay's own roll not kept | 1 |
+| Egypt | 0xF5900029D8C915A0 | `spawn=2 made=0`, extra Gem, SarcophagusPlainFragment | same | 1 |
+| France | 0xB128002ADF784A80 | 1029/1016, `spawn=13 made=0`, 13 extras (DriedFood x2, CollectableRelic x3, Gem x2, TrashRelic x6) | same | 1 |
+| Egypt | 0xF5900029235C4D10 | 130/129 extra DiveWellFragment, no replay line, worth equal | EA's TravelComplete roll not kept | 2 |
+| Egypt | 0xF5900029188E5620, 0xF5900029194B7BF0, 0xF590002AA5C9BB80 | 493/495, 22/24, 55/56; census equal, worth -37..-112 | mark N above the identity count | 3 |
+| China | 0xADE5002AAC086E40, 0xADE50029638144C0, 0xADE5002A7211E180, 0xADE5002AE71D8B80, 0xADE5002A1176CB50, 0xADE500295BB04C30 | N-1/N each, `diff none`, `simheld=0/0`, worth -37..-200 | same as Egypt 3 | 3 |
+| France | 0xB128002B61C89DE0, ...89DB0, ...89E00, 0xB128002B8215A150, 0xB128002B6943ABC0, ...89D90, ...89E40, ...89D80, 0xB1280029A446CB40, 0xB128002A5117E750 | N-1/N each, `diff none`, worth -25..-150 | same | 3 |
+| China | 0xADE500295BB04B30 | 59/59, census equal, worth 14211/14174, `replay chests=3 treasure=3 spawn=0` | chest / treasure-component re-roll changes the value only | open (below) |
+| China, France, Egypt | 0xADE5002A01D1ACC0, ...AC80, 0xADE5002A1176CAD0, 0xB128002B61C89DE0, 0xF5900029235C4DA0, 0xF590002927CF5200 | `clouded-ids: differs when=roundtrip gone 0 new 1-2` (not in the roundtrip differs list) | diag | 4 |
+
+China mailbox lots show the shape best: `marked lot=0xADE5002AE71D8B80 objects=3 ... classes Mailbox,TrashcanOutside`,
+`clouded-ids: mark ... ids=2`, page-in native `objects=2 vanilla=3 rc=-21`, `fp ... mark-objects=2`, objdiff identity-equal: the
+mark's native count held one entry that no class, id or no-script key names.
+
+1. **Replay keeps each point's own treasure** [verified, decompiled `TreasureSpawnPoint`]: `SpawnTreasure` places the new object
+   with `PlaceTreasure` and holds it in the private `mSpawnedTreasure`; the lot-vector id diff did not see it yet (`made=0`).
+   `CbTreasureKeepPoints` reads the field per point after the roll; the id diff stays for chests and treasure components.
+   `CbKeepLate(g, lotId, atCheck)` keeps by lot id (a just-parented object may have no `LotCurrent`).
+2. **EA's own roll kept at the check**: `CbTreasureCheck` runs in `CbFinish` before the page-in state (born rows; re-cloud rows
+   return earlier through `RcFinish`), same rule. `TreasureKeep` = the point holds a live treasure, not adventure treasure
+   (`IsAdventureTreasure`, `ReplaceSpawnedObjectWithAdventureItem`), this world's TravelComplete seen, row not `kFlagPaged` (a
+   re-cloud page brings looted / saved state back as saved) and the id not in the lot's mark ids (`CiInMark`; no mark ids = in mark,
+   nothing kept). Lines: `tomb treasure check lot= points= kept=`, `kept ... check`; a skipped replay logs
+   `tomb treasure skip lot= travel= lift= paged=`. A treasure from the world file or a save has a mark id and counts.
+3. **Count: the same rule at every end.** The only count-only path that differed by side was §143's page-in subtraction of in-vector
+   Sim content (only when it made the count equal). `CbState` now takes `SimHeldVec` out of `Count` for the mark, page-in and round
+   trip alike (`LotCount`), and the one-sided subtraction is gone. Cause of the N+1 rows is **not proven**: page-ins logged
+   `simheld=0/0`, the mark logged nothing; Sim content at the mark (a resident or tourist on the lot at the vacation arrival) is the
+   leading candidate [inferred, I-742-1]. Diag at both ends (same line): `cloudedborn: parts lot= at=mark|pagein objects= raw= ids=
+   noscript= residual= native= fx= random= spawn= outside= held= simheld=a/b simheld-worth= worth= unlisted=n[id:class v= parent= key=]`,
+   whenever `residual = objects - ids - noscript` is not 0, Sim content is present or a proxied non-Sim entry is not listed (300 lines).
+   Worth is unchanged: whether `World.GetLotWorth` holds Sim content is not known [I-742-2]; if `at=mark` shows `simheld-worth`
+   equal to the W gap, the same rule goes on W.
+4. `clouded-ids: differs` / `churn` lines end with ` new-classes=<class of each new id, max 8>`.
+
+**Open, not fixed (China 0xADE500295BB04B30):** count and census equal, worth +37 after the replay reset 3 chests / 3 treasure
+components (`ResetTreasureChestSettings`, `TreasureComponent.ResetTreasure`): the replay's random draw changes the contents' value,
+not an object [inferred, I-742-3]. Candidate: take the reset objects' value delta out of the page-in worth (as the kept rolls), only
+for objects the replay reset; needs the parts line first.
+
+Readiness: `tools/selftest/epcensus/run.ts` on real fix2c lines (Copper `spawn=22 made=0`, the DiveWellFragment objdiff, the 7BF0
+count shape): branch coverage 70/70; core mutants 38/38 killed, new: re-roll allowed (re-cloud kept), keep by class without
+origin, mark ids ignored, adventure kept, travel ignored, empty point keeps, one-sided subtract (`LotCount` = raw), double
+subtract; shape mutants 21/21 (treasure check before the page-in state, the rule's arguments, `CiInMark` fail-closed, shared
+`LotCount`, new-classes) plus a check that no `count -= st.SimHeldVec` is back in `CbFinish`.
+Pre-mortem (closed): (a) `mSpawnedTreasure` not found by reflection: logged `tomb treasure replay missing ...`, forbidden in the
+queue, nothing kept (fail-closed); (b) a point whose treasure is a mark id (world file) counts, never kept; (c) identity off
+(`kCloudedBornIdentity` false): no mark ids, nothing kept, lots differ as before (fix2e queue runs with it on); (d) a roll after
+the check finished stays plain content (vanilla, as §165 B); (e) the count change shifts N by the Sim content at the mark: a row
+marked by an older build in the same session does not exist (marks are per world load); (f) round trip: both ends use `CbState`,
+symmetric; (g) the parts line is diag only (cap 300); (h) worth of item 3 may still differ: the parts lines decide (not a
+regression); (i) Steam branch has the same diff (`git apply -3`, CbState kept its `HiddenLeft` line).
+Set `clouded-1208l-ea169-sp-fix2e` (ts3fixes only; asi / ini / agent = fix2d bytes). Queue `world-census-ep-fix2e-1209-ea`
+(RUN FIRST, correctness): Egypt / China / France census + sweep, SU census + sweep + roundtrip, MF roundtrip; forbids
+`tomb treasure replay ... spawn=[1-9]... made=0` and the missing-field line on top of fix2d's checks. Rerun check: `made=` = `spawn=`,
+`tomb treasure check ... kept=1` on 0xF5900029235C4D10, and `parts ... at=mark` lines on the N+1 lots.
