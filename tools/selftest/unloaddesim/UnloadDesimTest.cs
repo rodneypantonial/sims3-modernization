@@ -74,6 +74,28 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(0.5, false), "gone: held far");
         Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(9, false), "gone late: still held far");
         Eq(UnloadDesimCore.kPendStub, UnloadDesimCore.PendStep(3, true), "take window over: stub");
+        // docs/370 §42.4 reinstate at load
+        Eq(UnloadDesimCore.kRsYes, UnloadDesimCore.Reinstate(false, false, false, false, false, false), "NPC resident, loaded home, no Sim: reinstate");
+        Eq(UnloadDesimCore.kRsHasSim, UnloadDesimCore.Reinstate(true, true, true, true, true, true), "has a Sim: nothing to do");
+        Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, false, false, false, false), "household / selected / unknown scope: EA's");
+        Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, true, true, true, true), "scope wins over every other reason");
+        Eq(UnloadDesimCore.kRsClouded, UnloadDesimCore.Reinstate(false, false, true, false, false, false), "clouded home: stays de-simmed");
+        Eq(UnloadDesimCore.kRsAway, UnloadDesimCore.Reinstate(false, false, false, true, false, false), "away (boarding school / vacation / passport / placeholder)");
+        Eq(UnloadDesimCore.kRsDead, UnloadDesimCore.Reinstate(false, false, false, false, true, false), "dead or invalid");
+        Eq(UnloadDesimCore.kRsOdd, UnloadDesimCore.Reinstate(false, false, false, false, false, true), "role / genie / imaginary friend");
+        Eq("clouded", UnloadDesimCore.RsName(UnloadDesimCore.kRsClouded), "reinstate reason name");
+        Eq(true, UnloadDesimCore.ArmOn(true, false, false), "arm: save load in the home world (travel return included)");
+        Eq(false, UnloadDesimCore.ArmOn(false, false, false), "arm: stub off");
+        Eq(false, UnloadDesimCore.ArmOn(true, true, false), "arm: new game has no de-sims");
+        Eq(false, UnloadDesimCore.ArmOn(true, false, true), "arm: never in a vacation / university / future world");
+        Eq(UnloadDesimCore.kRtDone, UnloadDesimCore.AfterTry(true, 1), "made at the pass: done");
+        Eq(UnloadDesimCore.kRtRetry, UnloadDesimCore.AfterTry(false, 1), "failed at the pass: retry next frame");
+        Eq(UnloadDesimCore.kRtGiveUp, UnloadDesimCore.AfterTry(false, 2), "failed at the retry: give up (bounded)");
+        Eq(UnloadDesimCore.kRtDone, UnloadDesimCore.AfterTry(true, 2), "made at the retry: done");
+        Eq(" failed (retry next frame)", UnloadDesimCore.TryTail(UnloadDesimCore.kRtRetry), "retry tail");
+        Eq(" failed (after retry)", UnloadDesimCore.TryTail(UnloadDesimCore.kRtGiveUp), "give-up tail");
+        Eq("", UnloadDesimCore.TryTail(UnloadDesimCore.kRtDone), "done tail");
+        Eq("rs 9", UnloadDesimCore.RsName(9), "reinstate unknown name");
         Eq(2, UnloadDesimCore.ReasonCode("recloud"), "reason code recloud");
         Eq(0, UnloadDesimCore.ReasonCode("x"), "unknown reason 0");
 

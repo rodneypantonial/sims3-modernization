@@ -9,6 +9,8 @@ using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay.Services;
+using Sims3.Gameplay.Situations;
+using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -258,9 +260,94 @@ namespace Ts3Fixes
             return n;
         }
 
+        // docs/370 §42.4 reinstate at load. A save made while the stub had NPC residents de-instantiated (EA FadeOut -> Sim.Destroy
+        // keeps the SimDescription in its household, CreatedSim null) reloads them with no Sim until EA needs one. Once per save
+        // load in the home world (a travel load back home included, after EA's own travel-return pass: CbStep waits out
+        // IsTravelling; never in a vacation / university / future world), at the first CbStep after EA's world start (its
+        // post-world initializers and the round trip's load snapshot) with an active household known, each NPC resident of a
+        // loaded (not clouded) home is made at home through EA's resident-at-home path: Household.PrepareToBecomeActiveHousehold's
+        // Instantiate(LotHome.EntryPoint()); an apartment resident (VirtualLotHome) Instantiate(Lot), EA's NPC-door placement.
+        // Household, selected and unknown-scope Sims are EA's (IsPlayerDesc); clouded homes keep theirs far / de-simmed by design.
+        // A failed make is retried once on the next frame (still eligible), then logged. Nothing goes into the save. Exclusions
+        // read in EA's Household / SimDescription and cited from NRaas Overwatch RecoverMissingSimTask.Allowed (read only).
+        static bool sUdRsPending;
+        static readonly List<KeyValuePair<SimDescription, Lot>> sUdRsRetry = new List<KeyValuePair<SimDescription, Lot>>();
+        static void UdReinstateArm()
+        {
+            sUdRsTravel = GameStates.IsTravelling;
+            sUdRsPending = UnloadDesimCore.ArmOn(UdOn(), GameStates.IsNewGame, GameUtils.IsOnVacation() || GameUtils.IsUniversityWorld() || GameUtils.IsFutureWorld());
+        }
+        static bool UdAway(SimDescription d, Lot home)
+        {
+            if (d.IsEnrolledInBoardingSchool() || ParentsLeavingTownSituation.IsSimOnFreeVacation(d.SimDescriptionId) || d.IsAwayForPassport || d.IsTravelingForPassport) return true;
+            foreach (Sim.Placeholder p in home.GetObjects<Sim.Placeholder>()) if (p.SimDescription == d) return true;
+            return false;
+        }
+        static int UdRsDecide(SimDescription d, Lot home)
+        {
+            try
+            {
+                return UnloadDesimCore.Reinstate(d == null || d.CreatedSim != null, IsPlayerDesc(d), CbIndex(home.LotId) >= 0, UdAway(d, home),
+                    !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost), d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend);
+            }
+            catch (Exception) { return UnloadDesimCore.kRsScope; }   // unreadable = unknown scope = household: EA's
+        }
+        // one make; logs it; a failure goes to the retry list while AfterTry says so
+        static bool UdRsMake(SimDescription d, Lot home, int tries)
+        {
+            Sim s = null;
+            try { s = d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(home.EntryPoint()); } catch (Exception) { s = null; }
+            int next = UnloadDesimCore.AfterTry(s != null, tries);
+            if (next == UnloadDesimCore.kRtRetry) sUdRsRetry.Add(new KeyValuePair<SimDescription, Lot>(d, home));
+            UdLog("desim: reinstate sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16") + " why=load" + (tries > 1 ? " retry" : "") + UnloadDesimCore.TryTail(next));
+            return s != null;
+        }
+        static void UdReinstate()
+        {
+            int made = 0, failed = 0;
+            int[] skip = new int[8];
+            foreach (Household h in new List<Household>(Household.sHouseholdList))
+            {
+                Lot home;
+                try { home = h == null ? null : h.LotHome; } catch (Exception) { home = null; }
+                if (home == null) continue;
+                foreach (SimDescription d in new List<SimDescription>(h.AllSimDescriptions))
+                {
+                    int r = UdRsDecide(d, home);
+                    if (r != UnloadDesimCore.kRsYes) { skip[r]++; continue; }
+                    if (UdRsMake(d, home, 1)) made++; else failed++;
+                }
+            }
+            string c = "desim: reinstate count made=" + made + " failed=" + failed + " travel-return=" + sUdRsTravel;
+            for (int r = UnloadDesimCore.kRsScope; r <= UnloadDesimCore.kRsOdd; r++) c += " " + UnloadDesimCore.RsName(r) + "=" + skip[r];
+            ShortcutLog(c); CbDiag(c);
+        }
+        static bool sUdRsTravel;   // this load came in as a travel load (return home); log only
+        // the next frame after the pass: each failed make once more if still eligible, then one count line
+        static void UdReinstateRetry()
+        {
+            List<KeyValuePair<SimDescription, Lot>> l = new List<KeyValuePair<SimDescription, Lot>>(sUdRsRetry);
+            sUdRsRetry.Clear();
+            int made = 0, failed = 0, gone = 0;
+            foreach (KeyValuePair<SimDescription, Lot> e in l)
+            {
+                if (UdRsDecide(e.Key, e.Value) != UnloadDesimCore.kRsYes) { gone++; continue; }   // EA made it meanwhile, or it left scope
+                if (UdRsMake(e.Key, e.Value, 2)) made++; else failed++;
+            }
+            string c = "desim: reinstate retry made=" + made + " failed=" + failed + " not-needed=" + gone;
+            ShortcutLog(c); CbDiag(c);
+        }
+
         // once a frame (CbStep): walks that turned unseen are destroyed; the ceiling or a failed walk fades (EA's path)
         static void UdTick()
         {
+            if (sUdRsRetry.Count > 0 && !sUdRsPending)
+                try { UdReinstateRetry(); } catch (Exception x) { sUdRsRetry.Clear(); UdLog("desim: reinstate retry threw " + x.GetType().Name + ": " + x.Message); }
+            if (sUdRsPending && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState)
+            {
+                sUdRsPending = false;
+                try { UdReinstate(); } catch (Exception x) { UdLog("desim: reinstate threw " + x.GetType().Name + ": " + x.Message); }
+            }
             UhTick();   // docs/385 far takes in flight
             TgTick();   // docs/370 §136 far visits arrive
             if (sUdWalks.Count == 0) return;
@@ -289,7 +376,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; }
+        static void UdReset() { UhReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out

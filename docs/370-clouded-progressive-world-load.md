@@ -3609,6 +3609,51 @@ up to 60 s). Build `ts3fixes.recloud-rc1j-1204` (`--on kCloudedBorn,kCloudedVaca
 `recloud-rc1j-1204` (rc1i + read-back, `household-touched` forbidden, soft steps `recloud-npc`, `desimstate`, `desimhome`). NOT ARMED.
 [inferred, docs/51 on the gap F branch] a non-household Sim routing near the lot to a terrain point still refuses (`PendingRoutes`, transient).
 
+### 42.4 Reinstate de-simmed NPC residents at load (2026-12-09, `feature/desim-reinstate-1209`, built, NOT RUN)
+
+Gap: a save made while the stub had NPC residents de-instantiated (EA `GameObject.FadeOut` -> `Sim.Destroy` keeps the
+SimDescription in its household, `CreatedSim` null) reloads them with no Sim until EA needs one. With NRaas Overwatch its
+`RecoverMissingSims` rebuilds them (BP job `bp-clouded-holdersr2`, 20:36Z, script error 27CE019B); without NRaas they stay missing
+from their home. Decided (rules "clean up our damage on load", "do as recommended"): reinstate them at load.
+- **When:** armed at the end of EA's `WorldBuilderData.StartupComplete` (after EA's post-world initializers and the round trip's
+  load snapshot `CbLoadSnapTake`) when `UnloadDesimCore.ArmOn`: stub on, a save load (not a new game), home world. A travel load
+  back home counts (2026-12-09, "comprehensive fixes cover every path"): CbStep waits out `IsTravelling`, so the pass runs after
+  EA's own travel-return instantiation (`GameStates` returning Sims, `InstantiateOffScreen(LotHome)` + `MakeSimGoHome`). Never in
+  a vacation, university or future world. Runs once at the first CbStep with `sCbWorldStarted`, an active household and live
+  state. Before any sim time, so before Overwatch's alarm.
+- **Who (`UnloadDesimCore.Reinstate`, order):** every SimDescription of every household with a home lot whose `CreatedSim` is null;
+  skipped: household / selected / unknown scope (`IsPlayerDesc`, EA's), home clouded (`CbIndex >= 0`: far / de-simmed by design),
+  away (boarding school, free vacation `ParentsLeavingTownSituation.IsSimOnFreeVacation`, passport away / travelling flags, a
+  `Sim.Placeholder` of it on the home lot), dead (not a playable ghost) or invalid description, odd (role, genie, imaginary
+  friend). An unreadable description counts as scope (skipped).
+- **How [verified, decompiled]:** EA's resident-at-home path `Household.PrepareToBecomeActiveHousehold`:
+  `SimDescription.Instantiate(LotHome.EntryPoint())`; an apartment resident (`VirtualLotHome` set) `Instantiate(Lot)`, EA's
+  NPC-door placement. Our instantiate hooks (D4 PosHook, BeforeEnter) see a loaded home and do nothing extra. Exclusions read in
+  EA's SimDescription / Household and compared with NRaas Overwatch `RecoverMissingSimTask.Allowed` (read and cited only, never copied).
+- **[inferred, docs/51 §731]** vanilla leaves no NPC resident of a loaded home without a Sim outside those exclusions, so every
+  resident made here is one our stub (or another mod) removed.
+- **Retry (bounded, `UnloadDesimCore.AfterTry`, max 2 tries):** a make that returns no Sim is decided again on the next frame
+  (EA may have made it meanwhile, or it left scope: `not-needed`) and made once more; a second failure is logged and dropped.
+- **Log:** `desim: reinstate sim=<name> lot=0x<id> why=load` (tail ` failed (retry next frame)`, or ` retry` + ` failed (after
+  retry)` at the second try; UdLog cap 200), one `desim: reinstate count made=N failed=N travel-return=<bool> scope=N clouded=N
+  away=N dead=N odd=N` line, and after a retry `desim: reinstate retry made=N failed=N not-needed=N` (ts3fixes log + ts3native.log).
+- **Switch:** the stub's own (`kCloudedDesimStub` = shortcut `unloaddesim`, with `cloudedborn`), default off. Nothing in the save.
+- **Selftest:** `unloaddesim` (Reinstate order, ArmOn, AfterTry / TryTail cases; source shape: arm after the snapshot via ArmOn,
+  world-start + active household wait, IsPlayerDesc / CbIndex, EA path, bounded re-decided retry, log lines, per-world reset);
+  `householdexempt` pins both scope sites. Coverage and mutation (`node tools/selftest/unloaddesim/covmut.ts`): reinstate rules
+  28/28 condition outcomes (14 conditions), tree chain 20/20 (10 conditions); mutants: reinstate rules 15/15 killed (`run.ts
+  --mutate`), tree chain 10/11 killed, the survivor (`break` -> `continue` in the hop search) is equivalent (it only spends the
+  bounded hops). The live glue in UnloadDesim.cs (household walk, EA calls, retry list) needs the game: shape checks only.
+- **Proof:** no new job. The BP `bp-clouded-holdersr2` rerun on a set with this build should show the count line with `made` > 0 and no
+  Overwatch Recover Missing for de-simmed Sims.
+- Build `ts3fixes.package.desim-reinstate-1209b` (1208n tunings key by key; supersedes `-1209`, which had no travel-return or retry).
+
+Tree merge chain (§120 census rule): `CloudedCore.TreeMergeLeftOut` now follows a kept twin that a later `treedrop: merge` of the
+same lot removed in turn (R -> K -> K2) to the first tree alive after the reload; that tree is the twin, and every saved id of the
+chain that is missing counts as left out, so the count matches. A chain with no live end, a hop on another lot, or a loop stays a
+diff. Selftest cloudedcensus: chain left out with count equal, no live end, other-lot hop, loop, a removed id not in the save.
+
+
 ## 67. Save-complete: every out lot pages in before a save, re-clouds after (2026-12-05, built, not run)
 
 Rodney 2026-12-05 ~09:15 PHT chose §53.2 option A as an opt-in switch. Branch `gaps/savesafe-a-1205` (re-cloud rc1k line +
