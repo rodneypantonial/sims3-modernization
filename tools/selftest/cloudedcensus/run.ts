@@ -20,7 +20,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 import { readFileSync } from 'node:fs';
 const src = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedReplay.cs'), 'utf8');
 const steps = ['"Bed", ref fail', '"Counter", ref fail', '"ParkingSpace", ref fail', '"MooringPost", ref fail', '"SlidingBookcase", ref fail', '"world builder data", ref fail',
-  '"tomb", ref fail', '"TV", ref fail', 'CbOwnablesReplay(lot, ref fail);', 'CbSpecialReplay(lot, ref fail);',
+  '"tomb", ref fail', '"TV", ref fail', 'CbOwnablesReplay(lot, ref fail);', 'CbSpecialReplay(lot, flags, ref fail);',
   '"Vehicle", ref fail', 'OnStartupFogSnow', 'CreateHoverEffectHelper', '"BikeRack", ref fail', 'mReservedBikes', '"Crib", ref fail', 'ParentStuffedAnimal',
   'o.DestroyIfEmpty()', 'CbReadKeyed(lot)',
   'WorldBuilderData.Get("AdventureComponent"', 'h.LoadWorldBuilderData()', 'WorldBuilderData.ClearKeyRemap()', 'd.Method.Invoke', 'o.Destroy()'];

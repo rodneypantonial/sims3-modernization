@@ -290,7 +290,7 @@ namespace Ts3Fixes
             {
                 IScriptProxy p = Simulator.GetProxy(new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i)));
                 GameObject g = p == null ? null : p.Target as GameObject;
-                if (g == null) { lines.Add(RecloudCore.PoseLine(null, 0f, 0f, 0f, 0f, 0f)); continue; }
+                if (g == null) continue;   // docs/370 §180: a native-only entry (effect) has no pose; the census owns its count
                 Vector3 v = g.Position, f = g.ForwardVector;
                 lines.Add(RecloudCore.PoseLine(g.GetType().FullName, v.x, v.y, v.z, f.x, f.z));
             }
@@ -1816,6 +1816,7 @@ namespace Ts3Fixes
             Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
             foreach (GameObject o in lot.GetObjects<GameObject>()) { seen[o] = true; q.Enqueue(new KeyValuePair<object, int>(o, 0)); }
             List<object> kids = new List<object>();
+            Dictionary<object, object> via = new Dictionary<object, object>(new RcByRef());   // docs/370 §180: first holder of each node
             int bad = 0, nodes = 0;
             complete = true;
             while (q.Count > 0)
@@ -1826,13 +1827,14 @@ namespace Ts3Fixes
                 GameObject g = o as GameObject;
                 if (g != null)
                 {
-                    if (g.HasBeenDestroyed || g.Proxy == null) { if (bad++ < 5) DiagLine("recloud: in lot=0x" + lot.LotId.ToString("X16") + " Dangling " + g.GetType().FullName); continue; }
+                    if (g.HasBeenDestroyed || g.Proxy == null) { if (bad++ < 5) DiagLine("recloud: in lot=0x" + lot.LotId.ToString("X16") + " Dangling " + g.GetType().FullName + " destroyed=" + (g.HasBeenDestroyed ? 1 : 0) + " held-by " + RcHolders(via, g)); continue; }
                     if (e.Value > 0 && (g.LotCurrent != lot || g is Sim)) continue; // outside the page: checked, not walked
                 }
                 if (e.Value >= 6 || o is Lot || o is SimDescription || o is Household) continue;
                 if (!RecloudCore.Children(o, kids, 100000 - nodes - q.Count)) { complete = false; break; }
                 foreach (object v in kids)
                 {
+                    if (!v.GetType().IsValueType && !via.ContainsKey(v)) via[v] = o;
                     if (v.GetType().IsValueType) { q.Enqueue(new KeyValuePair<object, int>(v, e.Value + 1)); continue; }
                     if (seen.ContainsKey(v)) continue;
                     seen[v] = true;
@@ -1840,6 +1842,15 @@ namespace Ts3Fixes
                 }
             }
             return bad;
+        }
+
+        // the holder chain of a walk node, nearest first, as types (up to 5 hops): names the spawner / list / alarm that keeps a dead object
+        static string RcHolders(Dictionary<object, object> via, object o)
+        {
+            List<string> l = new List<string>();
+            object h;
+            for (int i = 0; i < 5 && via.TryGetValue(o, out h); i++) { l.Add(h.GetType().FullName); o = h; }
+            return l.Count == 0 ? "a lot object" : string.Join(" <- ", l.ToArray());
         }
 
         // ---- save (D3) ----
