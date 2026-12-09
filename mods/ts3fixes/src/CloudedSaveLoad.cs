@@ -300,7 +300,13 @@ namespace Ts3Fixes
             CbClock();   // the list carries the game guid and the clock of this save
             Lot first = null;
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
-            if (first == null || CloudedIc.DeferStage(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0) != 0) return;
+            int src = first == null ? -9 : CloudedIc.DeferStage(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0);
+            if (src != 0)
+            {   // docs/370 §10.3: a refused source used to return silently (EA laptop 12-09: save-loaded MemoryDB lots, no mark line at all)
+                string r = "cloudedsaveload: mark refused source rc " + src + (first == null ? " (no lot)" : " lot 0x" + first.LotId.ToString("X16")) + " (no list staged; the next load loads every lot)";
+                ShortcutLog(r); DiagLine(r);
+                return;
+            }
             Household hh = Household.ActiveHousehold;
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
@@ -382,6 +388,26 @@ namespace Ts3Fixes
             }
             string r = "cloudedborn: saveload-roundtrip listed " + listed + " equal " + equal + " differs " + diff.Count + " pending " + pending;
             if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
+            DiagLine(r);
+            return r;
+        }
+
+        // harness gate (docs/370 §10.3): one deferred lot pages in on demand (not through a save) and equals the vanilla census
+        // of the save it was deferred from; the household lots are never picked (they are never deferred)
+        static string CslPageOne()
+        {
+            if (!CslNative()) return "cloudedsaveload: pageone unavailable (ts3native without the save-load calls)";
+            ulong id = 0;
+            for (int i = 0; i < CloudedIc.Count() && id == 0; i++) if (CslDeferred(CloudedIc.Id(i))) id = CloudedIc.Id(i);
+            if (id == 0) return "cloudedsaveload: pageone none deferred";
+            bool ok = CbPageIn(id, "harness saveload-pageone");
+            Lot lot = LotManager.GetLot(id);
+            if (!ok || lot == null || CslDeferred(id)) return "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in no";
+            uint lo = Lo(id), hi = Hi(id), wantN = CloudedIc.Census(3, lo, hi, 0, 0), wantC = CloudedIc.Census(3, lo, hi, 1, 0);
+            CbLotState st = CbStateMk(lot, id, CbSpawned(), "pageone");
+            bool eq = wantN != uint.MaxValue && st.Count == (int)wantN && st.Census == wantC;
+            string r = "cloudedsaveload: pageone lot=0x" + id.ToString("X16") + " in yes equal " + (eq ? "yes" : "no") + " objects " + st.Count + "/" +
+                       (wantN == uint.MaxValue ? "none" : wantN.ToString()) + " census " + st.Census.ToString("x8") + "/" + wantC.ToString("x8");
             DiagLine(r);
             return r;
         }

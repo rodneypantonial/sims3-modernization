@@ -1563,6 +1563,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00FFC290, 0x01047798},
     {0x00FFC850, 0x01047D60},
     {0x00FFC854, 0x01047D64},
+    {0x00FFD5F8, 0x01048B50},
     {0x00FFD790, 0x01048CF0},
     {0x00FFDD94, 0x010492F4},
     {0x00FFE078, 0x010495F8},
@@ -1958,4 +1959,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1833;
+constexpr int ts3addr_count = 1834;
