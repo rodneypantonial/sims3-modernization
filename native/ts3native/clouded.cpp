@@ -1543,10 +1543,12 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
     const int hit = CoCheckTake(id, gen, page, hdr, g_clGuid, ClWorldHash(), ClStamp(), &cached);
     if (hit && !g_coVerify) return cached;
     DWORD hn = 0, pn = 0;
+    const LONGLONG q0 = ClQpc();
     u8* h = ClReadAll(hdr, &hn);
     u8* p = h ? ClReadAll(page, &pn) : NULL;
     const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
     free(h), free(p);
+    if (hit) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
     if (hit) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
     return why;
 }
@@ -2248,7 +2250,8 @@ static int __cdecl ClIcPrefetch(DWORD lo, DWORD hi) {
     if (!g_clLive || !g_coThread || !g_coPrefetch) return -1;
     CoPoll();
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
-    return k >= 0 && (g_clSet[k].flags & CL_PAGED) && !(g_clSet[k].defer & CL_SLDEF) && CoPostCheck(g_clSet[k].id, g_clSet[k].gen, true) ? 1 : 0;
+    if (k < 0 || !(g_clSet[k].flags & CL_PAGED) || (g_clSet[k].defer & CL_SLDEF)) return 0;
+    return CoVerHas(g_clSet[k].id, g_clSet[k].gen) || CoPostCheck(g_clSet[k].id, g_clSet[k].gen, true) ? 1 : 0;  // cached: read once per generation
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
 static DWORD __cdecl ClIcPageInCost(int what) { return g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7

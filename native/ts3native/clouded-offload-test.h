@@ -42,13 +42,18 @@ static void TcoPage(const wchar_t* dir, ClU64 id, DWORD gen, u8 fill) {
     ClHdrSeal(&h);
     TcoPut(page, pkg, sizeof pkg), TcoPut(hdr, &h, sizeof h);
 }
-static LONG g_tcoSum, g_tcoOk, g_tcoDiff, g_tcoFail, g_tcoTimeout;
+static LONG g_tcoSum, g_tcoOk, g_tcoDiff, g_tcoFail, g_tcoTimeout, g_tcoPool, g_tcoNet, g_tcoWaits, g_tcoSaved;
+static char g_tcoNetLine[400];
 static void TcoTap(const char* l) {  // counts the offload's log lines (the cadence and caps are behaviour the queue's regexes rely on)
     if (!strncmp(l, "cloudoff summary pagein", 23)) g_tcoSum++;
     else if (!strncmp(l, "cloudoff verify ok", 18)) g_tcoOk++;
     else if (!strncmp(l, "cloudoff verify diff", 20)) g_tcoDiff++;
     else if (!strncmp(l, "cloudoff io flush-fail", 22)) g_tcoFail++;
     else if (!strncmp(l, "cloudoff: drain timeout", 23)) g_tcoTimeout++;
+    else if (!strncmp(l, "cloudoff readpool ", 18)) g_tcoPool++;
+    else if (!strncmp(l, "cloudoff net ", 13)) g_tcoNet++, strncpy_s(g_tcoNetLine, l, _TRUNCATE);
+    else if (!strncmp(l, "cloudoff waits ", 15)) g_tcoWaits++;
+    else if (!strncmp(l, "cloudoff saved ", 15)) g_tcoSaved++;
 }
 static void TestClOffload() {
     void (*const tap0)(const char*) = g_logTap;
@@ -204,7 +209,10 @@ static void TestClOffload() {
     // the real worker: on, verify on
     memset(&g_coSt, 0, sizeof g_coSt);
     g_coOn = g_coFlush = g_coSnap = g_coPrune = g_coCheck = g_coPrefetch = g_coVerify = 1;
-    assert(CoStart() && CoStart() && CoFlushOn() && CoSnapOn());
+    g_coPoolN = 3, g_coReadPage = 1;  // the read pool starts with the worker; off again until its own block (the FIFO tests first)
+    assert(CoStart() && CoStart() && CoFlushOn() && CoSnapOn() && g_coPoolThr == 3);
+    g_coReadPage = 0;
+    assert(!CoPoolOn());
     // writes: same file bytes as the sync path; the flush runs on the worker, verified
     assert(ClWriteAll(f2, "offload", 7) && ClWriteAll(f2, "offload2", 8));
     p = ClReadAll(f2, &n);
@@ -514,6 +522,115 @@ static void TestClOffload() {
         const LONG s = g_coSt.verSkip, o = g_coSt.verOk, d = g_coSt.verDiff;
         CoVerLine("write", 3, "x");
         assert(g_coSt.verSkip == s + 1 && g_coSt.verOk == o && g_coSt.verDiff == d);
+    }
+    // read pool (docs/395 s8): checks on 3 threads in parallel give the same verdicts as the sim thread; byte caps; drop; late
+    {
+        const int c0 = g_coCheck, pf0 = g_coPrefetch;
+        g_coCheck = g_coPrefetch = 1, g_coReadPage = 1;
+        assert(CoPoolOn());
+        const CoPoolStats p0 = g_coPs;
+        for (int i = 0; i < 12; i++) TcoPage(dir, 0x60 + i, 1, (u8)(i + 1));
+        for (int i = 0; i < 12; i++) assert(CoPostCheckAt(dir, 0x60 + i, 1, 0x77, 0xAB, 0x52DEC247, (i & 1) != 0));
+        assert(g_coPendN == 12 && g_coPs.issued == p0.issued + 12);
+        CoDrain("test");
+        assert(g_coPendN == 0 && g_coPBytes == 0 && WaitForSingleObject(g_coPIdle, 0) == WAIT_OBJECT_0);
+        for (int i = 0; i < 12; i++) {
+            wchar_t name[40], pg[MAX_PATH], hd[MAX_PATH];
+            ClPageName(name, 40, 0x60 + i, 1), _snwprintf_s(pg, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hd, MAX_PATH, _TRUNCATE, L"%s.hdr", pg);
+            DWORD hn = 0, pn = 0;
+            u8* hb = ClReadAll(hd, &hn);
+            u8* pb = ClReadAll(pg, &pn);
+            const char* sync = ClPageCheck(hb, hn, pb, pn, 0x60 + i, 1, 0x77, 0xAB, 0x52DEC247);
+            free(hb), free(pb);
+            const char* w = "x";
+            assert(CoCheckTake(0x60 + i, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &w) == 1 && w == sync);
+        }
+        assert(g_coPs.hit == p0.hit + 12 && g_coPs.bytes > p0.bytes && g_coPs.warm == p0.warm);
+        assert(CoVerHas(0x60, 1) && !CoVerHas(0x60, 2) && !CoVerHas(0x5F, 1));  // a repeated prefetch of the same generation reads nothing
+        // over the job cap: cache warm only, no verdict (the page-in checks it itself: a miss)
+        {
+            wchar_t name[40], pg[MAX_PATH], hd[MAX_PATH];
+            TcoPage(dir, 0x70, 1, 3);
+            ClPageName(name, 40, 0x70, 1), _snwprintf_s(pg, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hd, MAX_PATH, _TRUNCATE, L"%s.hdr", pg);
+            u8* big = (u8*)calloc(1, CO_POOL_JOB + 1);
+            assert(big);
+            TcoPut(pg, big, CO_POOL_JOB + 1);
+            free(big);
+            assert(CoPostCheckAt(dir, 0x70, 1, 0x77, 0xAB, 0x52DEC247, true));
+            CoDrain("test");
+            const char* w = "x";
+            assert(g_coPs.warm == p0.warm + 1 && CoCheckTake(0x70, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &w) == 0 && g_coPs.miss == p0.miss + 1 && g_coPBytes == 0);
+            DeleteFileW(pg), DeleteFileW(hd);
+        }
+        // a cancelled (world quit) or stale prediction is dropped before any read
+        {
+            CoJob d;
+            memset(&d, 0, sizeof d), d.kind = CO_CHECK, d.pool = 1, d.epoch = g_coPEpoch - 1;
+            CoRunPoolCheck(&d);
+            assert(d.warm == 2 && d.r[4] == 0 && d.ok == 1);
+            memset(&d, 0, sizeof d), d.kind = CO_CHECK, d.pool = 1, d.epoch = g_coPEpoch, d.pf = 1, d.posted = GetTickCount() - CO_POOL_TTL - 1000;
+            CoRunPoolCheck(&d);
+            assert(d.warm == 2);
+            d.pf = 0, d.warm = 0;  // a world-open check never goes stale
+            TcoPut(f1, "abc", 3), wcscpy_s(d.a, f1), wcscpy_s(d.b, f1);
+            CoRunPoolCheck(&d);
+            assert(d.warm == 0 && g_coPBytes == 0);
+            // the in-flight cap: with the budget used up the job only warms
+            g_coPBytes = CO_POOL_BYTES;
+            memset(&d, 0, sizeof d), d.kind = CO_CHECK, d.pool = 1, d.epoch = g_coPEpoch, wcscpy_s(d.a, f1), wcscpy_s(d.b, f1);
+            CoRunPoolCheck(&d);
+            assert(d.warm == 1 && g_coPBytes == CO_POOL_BYTES);
+            g_coPBytes = 0;
+        }
+        // late: the page-in asks while its check is still pending: it waits (counted under pagein), and the verdict is late, not a hit
+        {
+            TcoPage(dir, 0x71, 1, 4);
+            wchar_t name[40], pg[MAX_PATH], hd[MAX_PATH];
+            ClPageName(name, 40, 0x71, 1), _snwprintf_s(pg, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hd, MAX_PATH, _TRUNCATE, L"%s.hdr", pg);
+            assert(CoPostCheckAt(dir, 0x71, 1, 0x77, 0xAB, 0x52DEC247, true));
+            CoDrain("test");
+            g_coPend[g_coPendN++] = 0x71;  // as if still running (the real timing is a race)
+            CoPageReady(0x71);
+            assert(g_coLateId == 0x71);
+            g_coPendN--;
+            const LONG h0 = g_coPs.hit, l0 = g_coPs.late, sn = g_coSt.savedN[CO_CHECK];
+            const char* w = "x";
+            assert(CoCheckTake(0x71, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &w) == 1 && w == NULL);
+            assert(g_coPs.late == l0 + 1 && g_coPs.hit == h0 && g_coSt.savedN[CO_CHECK] == sn && g_coLateId == 0);
+            g_coLateId = 0x72;  // a late lot with no verdict: cleared, a miss
+            assert(CoCheckTake(0x72, 1, pg, hd, 0x77, 0xAB, 0x52DEC247, &w) == 0 && g_coLateId == 0);
+        }
+        // the readpool line and the net line
+        g_tcoPool = 0, g_tcoNet = 0, g_tcoWaits = 0, g_tcoSaved = 0;
+        CoNetLines("test");
+        assert(g_tcoPool == 1 && g_tcoNet == 1 && g_tcoSaved == 4 && g_tcoWaits >= 1 && strstr(g_tcoNetLine, "cloudoff net saved_ms="));
+        g_coCheck = c0, g_coPrefetch = pf0, g_coReadPage = 0, g_coVerN = 0;
+    }
+    // net verdict: saving when waits are under a quarter of the moved work, else moved-waits
+    {
+        const CoStats s0 = g_coSt;
+        CoWait wb0[8];
+        memcpy(wb0, g_coWait, sizeof wb0);
+        memset(g_coSt.savedUs, 0, sizeof g_coSt.savedUs), g_coSt.savedUs[CO_FLUSH] = 4000, g_coSt.waitUs = 999;
+        CoNetLines("test");
+        assert(strstr(g_tcoNetLine, "saved_ms=4.000 waited_ms=0.999 net_ms=3.001 when=test verdict=saving"));
+        g_coSt.waitUs = 1000;
+        CoNetLines("test");
+        assert(strstr(g_tcoNetLine, "verdict=moved-waits"));
+        g_coSt.waitUs = 5000;
+        CoNetLines("test");
+        assert(strstr(g_tcoNetLine, "net_ms=0.000 ") && strstr(g_tcoNetLine, "verdict=moved-waits"));
+        g_coSt = s0, memcpy(g_coWait, wb0, sizeof wb0);
+        // the drain point buckets
+        assert(CoWaitIdx("deferred page-in") == 0 && CoWaitIdx("paged page-in") == 0 && CoWaitIdx("rewrite") == 1 && CoWaitIdx("page-out") == 2 && CoWaitIdx("world open") == 3 &&
+               CoWaitIdx("world quit") == 4 && CoWaitIdx("native save") == 5 && CoWaitIdx("snapshot drop") == 6 && CoWaitIdx("flush list full") == 7);
+        // a forced drain is counted in its bucket with its time and max
+        const CoWait q0 = g_coWait[5];
+        for (int i = 0; i < 4; i++) CoPostFlush(f2, NULL, 0);
+        CoDrain("native save");
+        assert(g_coWait[5].n >= q0.n && g_coWait[5].max >= q0.max && g_coWait[5].us >= q0.us);
+        // per kind saved time: flush jobs count their own flush time
+        assert(g_coSt.savedN[CO_FLUSH] > s0.savedN[CO_FLUSH]);
     }
     // page-in summary cadence: first 8 page-ins, then every 16th
     {

@@ -1,6 +1,6 @@
 {
   "name": "clouded-offload-1209",
-  "note": "clouded-offload-1209 (docs/395): [Clouded] Offload correctness, NOT a timing queue (12-08 rule: judged by counts). Two 1208o jobs with Offload=1 + OffloadVerify=1: SV preload ring (page-out / page-in / prefetch) and SV save load (snapshot, manifest, prune). Pass = the job's own checks as on 1208o + verify ok lines, verify diff 0, summary counts > 0. Not chained.",
+  "note": "clouded-offload-1209 (docs/395): [Clouded] Offload correctness, NOT a timing queue (12-08 rule: judged by counts). Three 1208o-based jobs with Offload=1 + OffloadVerify=1: SV preload ring (page-out / page-in / prefetch), SV save load (snapshot, manifest, prune), and the preload ring with the read pool (OffloadReadPool=3 OffloadReadPage=1). Pass = the job's own checks as on 1208o + verify ok lines, verify diff 0, summary counts > 0, the moved-waits lines (cloudoff saved / waits / net). Soft check (read, not failed on; queue.ts has no soft key): the net line's verdict=saving (waited_ms < saved_ms / 4); verify mode makes waits an upper bound. Not chained.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
@@ -1308,6 +1308,47 @@
         "OK   clouded: offload Offload=1 flush=1 snap=1 prune=1 check=1 prefetch=1 verify=1: one worker thread (docs/395)"
       ]
     },
+    "^cloudoff net saved_ms=\\d+\\.\\d{3} waited_ms=\\d+\\.\\d{3} net_ms=\\d+\\.\\d{3} when=(pagein|save|world) verdict=(saving|moved-waits)": {
+      "match": [
+        "cloudoff net saved_ms=412.337 waited_ms=3.120 net_ms=409.217 when=world verdict=saving (verify on: waits include verify work)",
+        "cloudoff net saved_ms=4.000 waited_ms=1.000 net_ms=3.000 when=pagein verdict=moved-waits"
+      ],
+      "noMatch": [
+        "cloudoff net saved_ms=4 waited_ms=1"
+      ]
+    },
+    "^cloudoff saved (pagein|save|world) kind=flush n=[1-9]\\d* ms=\\d+\\.\\d{3} ": {
+      "match": [
+        "cloudoff saved save kind=flush n=12 ms=38.201 sim-n=0 sim-ms=0.000"
+      ],
+      "noMatch": [
+        "cloudoff saved save kind=flush n=0 ms=0.000 sim-n=0 sim-ms=0.000"
+      ]
+    },
+    "^OK   clouded: offload read pool OffloadReadPool=3 page=1: 3 thread\\(s\\), background I/O priority": {
+      "match": [
+        "OK   clouded: offload read pool OffloadReadPool=3 page=1: 3 thread(s), background I/O priority, job cap 8 MB, in flight cap 24 MB, prediction ttl 60 s (docs/395 s8)"
+      ],
+      "noMatch": [
+        "SKIP clouded: offload read pool OffloadReadPool=3 page=0: 0 thread(s), background I/O priority, job cap 8 MB, in flight cap 24 MB, prediction ttl 60 s (docs/395 s8)"
+      ]
+    },
+    "^cloudoff readpool (pagein|save|world) threads=3 issued=[1-9]\\d* ": {
+      "match": [
+        "cloudoff readpool pagein threads=3 issued=14 bytes=5123456 warm=0 dropped=1 hit=6 late=1 miss=2 saved_ms=31.004"
+      ],
+      "noMatch": [
+        "cloudoff readpool pagein threads=3 issued=0 bytes=0 warm=0 dropped=0 hit=0 late=0 miss=1 saved_ms=0.000"
+      ]
+    },
+    "^cloudoff readpool (pagein|save|world) threads=3 .* hit=[1-9]\\d* ": {
+      "match": [
+        "cloudoff readpool pagein threads=3 issued=14 bytes=5123456 warm=0 dropped=1 hit=6 late=1 miss=2 saved_ms=31.004"
+      ],
+      "noMatch": [
+        "cloudoff readpool pagein threads=3 issued=0 bytes=0 warm=0 dropped=0 hit=0 late=0 miss=1 saved_ms=0.000"
+      ]
+    },
     "cloudoff verify ok kind=check lot=0x[0-9A-F]{16} gen=\\d+ worker=good sim=good": {
       "match": [
         "cloudoff verify ok kind=check lot=0x08F3003DA1F653B0 gen=2 worker=good sim=good"
@@ -1454,6 +1495,8 @@
         "^OK   clouded: offload Offload=1 flush=1 snap=1 prune=1 check=1 prefetch=1 verify=1: one worker thread": 1,
         "cloudoff verify ok kind=write ": 1,
         "cloudoff summary (pagein|save|world) flushes=[1-9]": 1,
+        "^cloudoff net saved_ms=\\d+\\.\\d{3} waited_ms=\\d+\\.\\d{3} net_ms=\\d+\\.\\d{3} when=(pagein|save|world) verdict=(saving|moved-waits)": 1,
+        "^cloudoff saved (pagein|save|world) kind=flush n=[1-9]\\d* ms=\\d+\\.\\d{3} ": 1,
         "cloudoff verify ok kind=check lot=0x[0-9A-F]{16} gen=\\d+ worker=good sim=good": 1,
         "cloudoff summary pagein .* hits=[1-9]": 1,
         "cloudoff summary pagein .* prefetch=[1-9]": 1
@@ -1545,6 +1588,8 @@
         "^OK   clouded: offload Offload=1 flush=1 snap=1 prune=1 check=1 prefetch=1 verify=1: one worker thread": 1,
         "cloudoff verify ok kind=write ": 1,
         "cloudoff summary (pagein|save|world) flushes=[1-9]": 1,
+        "^cloudoff net saved_ms=\\d+\\.\\d{3} waited_ms=\\d+\\.\\d{3} net_ms=\\d+\\.\\d{3} when=(pagein|save|world) verdict=(saving|moved-waits)": 1,
+        "^cloudoff saved (pagein|save|world) kind=flush n=[1-9]\\d* ms=\\d+\\.\\d{3} ": 1,
         "clouded: saveload source snapshot ok size=[1-9]\\d* us=\\d+ .* \\(worker\\)": 1,
         "cloudoff verify ok kind=snap size=[1-9]": 1,
         "cloudoff summary (pagein|save|world) .* snaps=[1-9]": 1
@@ -1590,6 +1635,151 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ]
+    },
+    {
+      "id": "coff-readpool-preload-ring-sv",
+      "note": "[clouded-offload-1209, docs/395 s8] [Clouded] OffloadReadPool=3 OffloadReadPage=1 (+ Offload=1 OffloadVerify=1) on the 1208o preload ring job: page checks run on 3 background-priority read threads; readpool hit / late / miss counts and the net line come out; census equal as before. docs/384 §4 P4 correctness: the preload ring pages a re-clouded community lot in while the selected Sim walks toward it, before the household reaches the 250 m must-load radius (done line hh-m >= 250 and the Sim still routing: in before the must-load could fire); player pause 60 s: not gated (gated=0), counters flat (docs/384 §13.2); census equal; scriptErrorsMax 0. Apex baseline. NOT RUN.",
+      "asi": "game-copy/ts3native.asi.clouded-offload-1209",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-offload-1209-sliced",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Clouded.Level": "normal",
+        "Clouded.PreloadCap": 0,
+        "Clouded.DestroyRecord": 1,
+        "Clouded.Offload": 1,
+        "Clouded.OffloadVerify": 1,
+        "Clouded.OffloadReadPool": 3,
+        "Clouded.OffloadReadPage": 1
+      },
+      "run": {
+        "repro": "clouded-preload-ring-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.324-coff1209 ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
+        "clouded-preload: cap 30 \\(ini\\)": 1,
+        "clouded-preload: start lot=0x[0-9A-F]{16} why=(hh|dest|cam) eta-s=[0-9.]+ d-m=[0-9]+": 1,
+        "clouded-preload: done lot=0x[0-9A-F]{16} ms=[0-9]+ arrived=0 hh-m=(2[5-9][0-9]|[3-9][0-9]{2}) sel-routing=1": 1,
+        "recloud in lot=0x[0-9A-F]{16} census=equal": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: id reserve .*: 3 call sites$": 1,
+        "^OK   clouded: born script state \\(KeepScriptState=1": 1,
+        "^OK   clouded: born helper creators deferred ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: recloud in lot=0x7D6F001A00D62480 census=equal": 3,
+        "^ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ .* left=0 ": 3,
+        "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^ts3fixes: cloudedborn: fp lot=0x[0-9A-F]{16} at=recloud-out objects=[0-9]+ us=[0-9]+": 1,
+        "^ts3fixes: cloudedborn: fp lot=0x[0-9A-F]{16} at=recloud-in objects=[0-9]+ us=[0-9]+ out-objects=[0-9]+ out-us=[0-9]+": 1,
+        "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
+        "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
+        "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
+        "^OK   clouded: offload Offload=1 flush=1 snap=1 prune=1 check=1 prefetch=1 verify=1: one worker thread": 1,
+        "cloudoff verify ok kind=write ": 1,
+        "cloudoff summary (pagein|save|world) flushes=[1-9]": 1,
+        "^cloudoff net saved_ms=\\d+\\.\\d{3} waited_ms=\\d+\\.\\d{3} net_ms=\\d+\\.\\d{3} when=(pagein|save|world) verdict=(saving|moved-waits)": 1,
+        "^cloudoff saved (pagein|save|world) kind=flush n=[1-9]\\d* ms=\\d+\\.\\d{3} ": 1,
+        "^OK   clouded: offload read pool OffloadReadPool=3 page=1: 3 thread\\(s\\), background I/O priority": 1,
+        "^cloudoff readpool (pagein|save|world) threads=3 issued=[1-9]\\d* ": 1,
+        "^cloudoff readpool (pagein|save|world) threads=3 .* hit=[1-9]\\d* ": 1,
+        "cloudoff verify ok kind=check lot=0x[0-9A-F]{16} gen=\\d+ worker=good sim=good": 1
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: cloudedhooks: disagree ": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: spawner \\S+ (threw|FAIL)": 0,
+        "cloudedborn: (ce-catchup|wildflower|meteor draw) .*threw": 0,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0,
+        "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0,
+        "clouded-preload: scan threw": 0,
+        "clouded-preload: cancel lot=": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
+        "cloudoff verify diff ": 0,
+        "cloudoff: drain timeout": 0,
+        "cloudoff: worker fault": 0,
+        "cloudoff io flush-fail": 0,
+        "SKIP clouded: offload": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o"
     }
   ]
 }

@@ -162,6 +162,11 @@ namespace Ts3Fixes
                 ids.Add(id); whys.Add(camFirst ? "cam" : why); dists.Add(camFirst ? dC : dA);
                 etas.Add(camFirst ? PreloadCore.EtaS(dC - PreloadCore.kCamExtraM, kCldFarM, 0) : PreloadCore.EtaS(dA, kCldFarM, extra));
             }
+            // docs/395 [Clouded] Offload prefetch: every lot that joins or waits on the cap gets its page file read and checked on
+            // native's file worker before its page-in (paged rows only, once per generation; -1 = native offload off: never asked
+            // again). Posted before the requests below, so the read starts before the page-in it serves.
+            for (int k = 0; k < ids.Count && !sPlPrefetchOff; k++)
+                if (CloudedIc.Prefetch(Lo(ids[k]), Hi(ids[k])) < 0) sPlPrefetchOff = true;
             List<int> admit = PreloadCore.Admit(etas, sPlLots.Count, cap);
             Dictionary<int, bool> took = new Dictionary<int, bool>();
             foreach (int k in admit)
@@ -173,10 +178,6 @@ namespace Ts3Fixes
                 PatchCounters()[kPlReq]++;
                 DiagLine("clouded-preload: start lot=0x" + p.Id.ToString("X16") + " why=" + whys[k] + " eta-s=" + etas[k].ToString("F1") + " d-m=" + (int)dists[k]);
             }
-            // docs/395 [Clouded] Offload prefetch: every lot that joined or waits on the cap gets its page file read and checked
-            // on native's file worker before its page-in (paged rows only; -1 = native offload off: never asked again)
-            for (int k = 0; k < ids.Count && !sPlPrefetchOff; k++)
-                if (CloudedIc.Prefetch(Lo(ids[k]), Hi(ids[k])) < 0) sPlPrefetchOff = true;
             int capped = 0;
             for (int k = 0; k < ids.Count; k++)
             {

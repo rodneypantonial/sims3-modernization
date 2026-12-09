@@ -57,6 +57,9 @@ allocation lock and scans only the collecting thread's stack [verified docs/120 
 | `Offload` | 0 | worker on |
 | `OffloadFlush` / `OffloadSnap` / `OffloadPrune` / `OffloadCheck` / `OffloadPrefetch` | 1 under Offload=1 | single parts |
 | `OffloadVerify` | 0 | diagnostic: compute every result the sim-thread way too, log `cloudoff verify ok|diff` |
+| `OffloadReadPool` | 0 | 1-4 read threads for the page checks (§8), started with the worker |
+| `OffloadReadPage` | 0 | the part that sends page checks to the read pool |
+| `OffloadReadEa` | 0 | not built: logs SKIP (no EA resource range source, §8.2) |
 
 Read-back: `OK   clouded: offload Offload=1 flush=1 snap=1 prune=1 check=1 prefetch=1 verify=1: one worker thread (docs/395)`
 (`SKIP ...: worker thread not created` when CreateThread fails; then everything runs on the sim thread).
@@ -94,7 +97,7 @@ clang-cl `-fprofile-instr-generate -fcoverage-mapping` build of `selftest.cpp`, 
 
 | Unit | Lines | Branch sides | Functions |
 |---|---|---|---|
-| `clouded-offload.inl` | 309/315 (98.1%) | 292/350 (83.4%) | 33/33 |
+| `clouded-offload.inl` (with §7 counters and the §8 read pool) | 451/457 (98.7%) | 405/490 (82.7%) | 42/42 |
 | changed `clouded.cpp` functions (ClWriteAll, ClPruneRun, ClPrunePages, ClSnapTake, ClSnapApply, ClSnapDrop, ClIcPrefetch, ClCrc32, CoNameHash) | - | 94/128 (73%, most of the misses are pre-existing ClSnapTake / ClWriteAll I/O failure branches) | 8/9 (ClPrunePages: the 2-line sync/offload switch, both callees covered) |
 
 Lines not covered: the out-of-memory flush fallback in `CoPostFlush` (4 lines, `calloc` failure) and `CoRunGuarded`'s `__except` body (2 lines): clang's counters do not count SEH handler entry; the MSVC selftest
@@ -156,3 +159,97 @@ check-off test: second pass **21/24 killed**. The 3 survivors are equivalent or 
 | no memory for a flush job: the flush was dropped | flushes on the sim thread then (as before the offload) |
 | a second snapshot request while a copy runs returns silently | intended: one copy at a time, the running copy sets the snapshot |
 | after the 120 s drain ceiling the step goes on while the worker may still hold a file | kept: a hang is worse; the timeout line is in logForbid, so such a run FAILs and is triaged |
+
+## 7. Real saving or moved waits (Rodney 12-09, moved-waits rule)
+
+### 7.1 Counters (built)
+
+- `cloudoff saved <when> kind=flush|snap|prune|check n= ms= sim-n= sim-ms=`: the worker's own time for the calls the sim thread made
+  before (verify work excluded: the flush's `CreateFile` + `FlushFileBuffers`, the snapshot's stat + copy, the prune run, the
+  check's read + CRC). A check counts only when its verdict served a page-in that did not wait for it. `sim-ms` (verify mode only):
+  the sim thread's own time for the same calls, where verify runs both (check: the page-in's read + check; prune: the dry run, i.e.
+  the scan without the deletes). Flush and snapshot have no sim-thread twin in verify (running the flush twice would be the cost
+  removed), so their `ms` is the worker's time for the identical calls.
+- `cloudoff waits <when> kind=pagein|rewrite|pageout|open|quit|save|snapdrop|other n= ms= max=`: every drain that found the worker
+  busy (= a result needed now: moved, not saved), with total and max wait.
+- `cloudoff net saved_ms=X waited_ms=Y net_ms=max(X-Y,0) when=.. verdict=saving|moved-waits`: `saving` when Y < X/4. With
+  `OffloadVerify=1` the worker also does the read-backs, so Y is an upper bound (the line says so).
+- Lines at every summary (first 8 page-ins, then every 16th; each save; world quit).
+- Queue: the net line and a flush `saved` line are required (hard); the verdict word is the soft check (queue.ts has no soft key:
+  read it in the log or the verdict, never failed on).
+
+### 7.2 Static estimate: how often the next sim-thread step needs the result at once [inferred, I-740-2]
+
+| Moved item | Posted | Next step that needs it | Forced drain (moved) when | Estimate |
+|---|---|---|---|---|
+| flush (manifest, defer list, census, ledger tail, page + header) | every clouded write | a rewrite of the same path; a paged page-in of a lot whose page flush is pending; save / quit | the same file is rewritten within one flush (~1-30 ms on SSD) or a lot is paged in right after its page-out | saved: writes come per page-out / page-in / save, seconds apart; the only sync-needed case is a burst of rewrites of one manifest |
+| snapshot (.nhd copy) | defer match during a save load | the first deferred page-in | that page-in comes before the copy ends (~50-200 ms for a 50 MB .nhd) | at risk: the job's `waits kind=pagein` shows it; the copy runs while the world finishes loading, so most of it is saved |
+| prune | each save | the next page-out (`ClNextGenIn`) or save | a page-out within the prune time right after a save | saved (minutes apart in play) |
+| check, world open | every paged row at world open | that lot's page-in | must-load page-ins in the first seconds after load | mostly saved; the first must-load lots are late |
+| check, page-out | after each page-out | the next page-in of that lot | an immediate re-page-in (camera back) | saved |
+| check, prefetch (preload ring) | at the ring's scan, now before its page-in requests | the requested page-in (a later frame) | the page read + CRC takes longer than the gap to the page-in | mostly saved for ring lots (the request is served frames later; a page is 0.1-5 MB, ms to read); lots that only wait on the cap are saved fully; a repeated scan never re-reads a cached generation |
+
+Verdict of the estimate: a real saving for flush, prune and checks (their results are not needed for seconds), a possible moved
+wait only for the snapshot at the first deferred page-in and for must-load lots right after a load. The counters above decide it on
+the run; no timing A/B (12-08 rule).
+
+## 8. Read pool: several reads in flight (`[Clouded] OffloadReadPool=N`, Rodney 12-09)
+
+### 8.1 Built
+
+- `OffloadReadPool=N` (default 0; 1-4 threads, started with the worker) and the part `OffloadReadPage=1` (default 0): page check jobs
+  (world open, page-out, every prefetch) go to N pool threads instead of the FIFO worker, so the SSD sees a queue depth up to N.
+  Flush, snapshot and prune stay FIFO (their order matters). Each pool thread runs at `THREAD_MODE_BACKGROUND_BEGIN` (background I/O
+  priority), so EA's own reads at normal priority go first.
+- Memory (32-bit): a job reads into memory only up to 8 MB (header + page) and all pool jobs together up to 24 MB (interlocked
+  budget); over either cap it streams the page through a 64 KB buffer (cache warm only, no verdict; the page-in then checks it
+  itself from a warm cache). No buffer is kept for the page-in: the verdict is what it consumes (cache-only mode for the bytes).
+- Prediction storm / miss: one pending check per lot, a cached verdict per generation is never re-read, a prefetch older than 60 s
+  when a thread takes it is dropped (the prediction missed), a world quit drops every job not yet running.
+- Counters: `cloudoff readpool <when> threads= issued= bytes= warm= dropped= hit= late= miss= saved_ms=`. A hit is a verdict that
+  finished before the page-in asked; a check still running when the page-in asks makes it wait (`late`, under `waits kind=pagein`,
+  no saving); `miss` = no verdict (not predicted, over the cap, or stale).
+- Read-back: `OK   clouded: offload read pool OffloadReadPool=N page=1: N thread(s), background I/O priority, job cap 8 MB, in
+  flight cap 24 MB, prediction ttl 60 s`.
+- Predictions that feed it: the preload ring scan (travel-window ETA `why=dest`, near the household `why=hh`, camera), every paged row
+  at world open, every page-out. Not fed: far-Sim go-live (no page-in of its own on this branch) and save-load deferred lots (they
+  read the .nhd snapshot, not a page file).
+
+### 8.2 EA package ranges: not built (no range source)
+
+`OffloadReadEa=1` logs `SKIP ... no EA resource range source` and does nothing. Warming the EA `.package` byte ranges a lot's
+resources come from needs the list of those resources per lot, and we record none: the page holds the lot's script objects, not
+the meshes / textures / catalog resources EA streams for them, and the package index lane is parked. Guessing whole files is ruled
+out. A source would be: record the (package, offset, size) of every `GetResource` 0x4B0480 hit while a lot is being paged in
+(read-only detour, sim thread) into the lot's page header, then the pool reads those ranges at background priority before the next
+page-in. Decision for Rodney: build that recorder (it is a new detour on EA's resource path) or keep the pool to our page files.
+
+### 8.3 Static estimate of the hit rate [inferred, I-740-3]
+
+The ring requests a lot when the household or camera is ~250 m or more away and moving (job `clouded-preload-ring-sv` requires
+`hh-m >= 250`); a Sim walks ~1-3 m/s and a car is faster, so a prediction is known seconds to tens of seconds before the page-in.
+A page is 0.1-5 MB: a read + CRC is a few ms on an SSD, even at background priority, unless EA streams heavily at that moment.
+So for predicted lots nearly every check finishes first (hit); misses are the unpredicted page-ins (must-load right after load,
+teleports, camera jumps) and pages over 8 MB. Cache-only is enough for our page file: the page-in consumes the verdict and does
+not read the page at all on a hit. For EA's resources cache-only is the only safe mode anyway (EA reads them itself under its lock),
+which is why §8.2 needs a range list, not a buffer.
+
+### 8.4 Pre-mortem (read pool)
+
+| Risk | Closed by |
+|---|---|
+| 32-bit address space | 8 MB per job, 24 MB in flight, 64 KB streaming buffer, 256 KB stack reservation per thread |
+| disk contention with EA streaming | background I/O priority on every pool thread; reads only of predicted pages |
+| prediction storm (camera sweeps) | one pending check per lot, verdict cache per generation, 60 s staleness drop, CL_MAX pending cap |
+| a pool check still running at the page-in | the page-in waits for it (`late`): same result, never a stale verdict |
+| world quit with reads queued | the quit drain drops every job not yet running (epoch) |
+| pool threads not started (ReadPage off at the first start) | `CoPoolOn` needs running threads; checks stay on the FIFO worker |
+| thread safety | pool threads run `CoRunCheck` / `CoStream` (locals, Win32 file calls, const CRC table), queue and done list under `g_coCs`, the byte budget interlocked; no EA, Mono or managed call |
+
+### 8.5 Mutation after §7 / §8 (2026-12-09)
+
+`--only clouded-offload --n 30`: 21/30 killed (1 invalid). Survivors: initial values of out parameters (`s0..ct`, `na/nb`, `n`:
+equivalent); `c.max` `>` vs `>=` (equivalent); the drain-timeout `||` (timeout not forceable in a test); open for the next agent:
+the exact cap boundaries (`hs + ps <= CO_POOL_JOB`, the in-flight `<= CO_POOL_BYTES`, `CoPostFlush`'s `>= CL_MAX` drain: a test
+must stop exactly at N == CL_MAX and assert no write past the list) and `CoVerHas` starting at index 1 (a test with the cached
+verdict in slot 0).
