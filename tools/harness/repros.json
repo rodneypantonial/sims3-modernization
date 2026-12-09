@@ -229799,7 +229799,7 @@
           "speed": "normal"
         },
         "waitS": 30,
-        "note": "in Egypt: mark pending until EA's world start is done"
+        "note": "in France: mark pending until EA's world start is done"
       },
       {
         "cmd": "reflect_call",
@@ -229822,7 +229822,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=Egypt marked=yes"
+              "matches": "markworld world=France marked=yes"
             }
           ],
           "everyS": 10,
@@ -230203,6 +230203,15 @@
       }
     ],
     "regexCases": {
+      "markworld world=France marked=yes": {
+        "match": [
+          "cloudedborn: markworld world=France marked=yes pending=no born=0 travelling=no vacation=yes"
+        ],
+        "noMatch": [
+          "cloudedborn: markworld world=China marked=yes pending=no born=0 travelling=no vacation=yes",
+          "cloudedborn: markworld world=France marked=no pending=yes born=0 travelling=no vacation=yes"
+        ]
+      },
       "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
@@ -230391,7 +230400,7 @@
           "speed": "normal"
         },
         "waitS": 30,
-        "note": "in Egypt: mark pending until EA's world start is done"
+        "note": "in China: mark pending until EA's world start is done"
       },
       {
         "cmd": "reflect_call",
@@ -230414,7 +230423,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=Egypt marked=yes"
+              "matches": "markworld world=China marked=yes"
             }
           ],
           "everyS": 10,
@@ -230795,6 +230804,15 @@
       }
     ],
     "regexCases": {
+      "markworld world=China marked=yes": {
+        "match": [
+          "cloudedborn: markworld world=China marked=yes pending=no born=0 travelling=no vacation=yes"
+        ],
+        "noMatch": [
+          "cloudedborn: markworld world=France marked=yes pending=no born=0 travelling=no vacation=yes",
+          "cloudedborn: markworld world=China marked=no pending=yes born=0 travelling=no vacation=yes"
+        ]
+      },
       "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
@@ -257013,7 +257031,7 @@
           "speed": "normal"
         },
         "waitS": 30,
-        "note": "in Egypt: mark pending until EA's world start is done"
+        "note": "in China: mark pending until EA's world start is done"
       },
       {
         "cmd": "reflect_call",
@@ -257036,7 +257054,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=Egypt marked=yes"
+              "matches": "markworld world=China marked=yes"
             }
           ],
           "everyS": 10,
@@ -257338,6 +257356,15 @@
       }
     ],
     "regexCases": {
+      "markworld world=China marked=yes": {
+        "match": [
+          "cloudedborn: markworld world=China marked=yes pending=no born=0 travelling=no vacation=yes"
+        ],
+        "noMatch": [
+          "cloudedborn: markworld world=France marked=yes pending=no born=0 travelling=no vacation=yes",
+          "cloudedborn: markworld world=China marked=no pending=yes born=0 travelling=no vacation=yes"
+        ]
+      },
       "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
         "match": [
           "recloud: in asked 2 started 2 pending 2 deferred 0",
@@ -257471,7 +257498,7 @@
           "speed": "normal"
         },
         "waitS": 30,
-        "note": "in Egypt: mark pending until EA's world start is done"
+        "note": "in France: mark pending until EA's world start is done"
       },
       {
         "cmd": "reflect_call",
@@ -257494,7 +257521,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=Egypt marked=yes"
+              "matches": "markworld world=France marked=yes"
             }
           ],
           "everyS": 10,
@@ -257796,6 +257823,15 @@
       }
     ],
     "regexCases": {
+      "markworld world=France marked=yes": {
+        "match": [
+          "cloudedborn: markworld world=France marked=yes pending=no born=0 travelling=no vacation=yes"
+        ],
+        "noMatch": [
+          "cloudedborn: markworld world=China marked=yes pending=no born=0 travelling=no vacation=yes",
+          "cloudedborn: markworld world=France marked=no pending=yes born=0 travelling=no vacation=yes"
+        ]
+      },
       "^recloud: in asked [0-9]+ started [0-9]+ pending ": {
         "match": [
           "recloud: in asked 2 started 2 pending 2 deferred 0",
