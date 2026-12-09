@@ -356,7 +356,7 @@ namespace Ts3Fixes
                 if (s == null || s.HasBeenDestroyed || s.TuningObjectSpawner == null) continue;
                 System.Collections.ICollection c = set.GetValue(s) as System.Collections.ICollection;
                 for (int j = 0; j < n && c != null && c.Count < s.TuningObjectSpawner.MaxSpawnCapacity; j++) s.ForceAnUnscheduledSpawnAttempt();
-                alarm.Invoke(s, null);
+                CbInvoke0(s, alarm);   // §162 C
                 done++;
             }
             if (done > 0) DiagLine("cloudedborn: vacation pre-spawn lot=0x" + lot.LotId.ToString("X16") + " spawners=" + done);
@@ -404,12 +404,12 @@ namespace Ts3Fixes
                 {
                     StereoCommunity s = g as StereoCommunity;
                     if (s == null) continue;
-                    stop.Invoke(s, null);
+                    CbInvoke0(s, stop);
                     float on = (float)onH.GetValue(s), off = (float)offH.GetValue(s);   // EA passes the fields by ref
                     if (!Sims3.Gameplay.Skills.Bartending.TryGetHoursOfOperation(s.LotCurrent, ref on, ref off)) { on = (float)dOn.GetValue(null); off = (float)dOff.GetValue(null); }
                     onH.SetValue(s, on); offH.SetValue(s, off);
-                    start.Invoke(s, null);
-                    auto.Invoke(s, null);
+                    CbInvoke0(s, start);
+                    CbInvoke0(s, auto);
                 }
                 // BuffetTable.PostLoadFixup: served recipes and serving containers re-checked
                 step = "BuffetTable";
@@ -449,7 +449,7 @@ namespace Ts3Fixes
                 step = "VelvetRopes";
                 MethodInfo vr = typeof(Sims3.Gameplay.Objects.Miscellaneous.VelvetRopes).GetMethod("OnCreationAlarmCallback", kCbAny);
                 foreach (GameObject g in objs)
-                    if (g is Sims3.Gameplay.Objects.Miscellaneous.VelvetRopes) vr.Invoke(g, null);
+                    if (g is Sims3.Gameplay.Objects.Miscellaneous.VelvetRopes) CbInvoke0(g, vr);
                 // docs/370 §48 B1: TreasureChestEP10's household-select listener resets every loaded chest; the lot's chests missed
                 // every call since the lot left the world (born: this session's world load)
                 step = "TreasureChestEP10";
@@ -459,7 +459,7 @@ namespace Ts3Fixes
                 {
                     MethodInfo reset = typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10).GetMethod("ResetToUnopened", kCbAny);
                     foreach (GameObject g in objs)
-                        if (g is Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10) { reset.Invoke(g, null); chests++; }
+                        if (g is Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10) { CbInvoke0(g, reset); chests++; }
                     if (chests > 0) DiagLine("cloudedborn: chest-reset lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " sel=" + sCbChestSel + " base=" + bas);
                 }
                 sCbChestBase.Remove(lot.LotId);

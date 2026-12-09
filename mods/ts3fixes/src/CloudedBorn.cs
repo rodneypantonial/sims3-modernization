@@ -281,6 +281,7 @@ namespace Ts3Fixes
             ApplyCloudedWeatherStone();   // docs/370 §63
             ApplyCloudedSpawnerSweep();   // docs/380 S5 S6 S9 S21 S24 (CloudedSpawnerSweep.cs), inert while its sub-switches are off
             ApplyCloudedShell();          // docs/370 §63
+            ApplyCloudedEpCensus();       // docs/370 §162 A/D: origin records only
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
             Patch(typeof(Lot), "UpdateVirtualResidentialSlots", typeof(CbAptHooks), "SlotsHook", "SlotsOrig");   // docs/370 B2 (section 48)
             Patch(typeof(Lot), "AssignNPCDoors", typeof(CbAptHooks), "DoorsHook", "DoorsOrig");
@@ -415,6 +416,7 @@ namespace Ts3Fixes
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
+            sCbTransient.Clear();   // §162 A/D
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
             CxReset();   // docs/389 S2
             CaReset();   // docs/391 MP-1
@@ -637,7 +639,7 @@ namespace Ts3Fixes
         // Harvest by coin flip, so two vanilla loads differ (rerun8 -21 lots: one Ingredient fewer, worth 10 / 30 lower).
         // A mushroom SoilAutoPlant's plant is random too: EA's DoCreatePlantFromSeed picks MedatorName, +"1" or +"2" at random,
         // and the variants have different script classes (truffles: HarvestPlant / HarvestPlantFrostable; r1f mf-bornurn 12-08).
-        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant || CbAutoShroom(g) || SwStock(g); }   // docs/380 S21: pedestal stock
+        static bool CbRandomObj(GameObject g) { return g.Parent is Sims3.Gameplay.Objects.Gardening.Plant || CbAutoShroom(g) || SwStock(g) || CbTransientObj(g); }   // §162 A/D: spawner Spirit, social jig (origin-recorded only)   // docs/380 S21: pedestal stock
         static bool CbAutoShroom(GameObject g)
         {
             Sims3.Gameplay.Objects.Gardening.Plant p = g as Sims3.Gameplay.Objects.Gardening.Plant;
@@ -752,6 +754,7 @@ namespace Ts3Fixes
                 // §104 R1 (replaces §102's owner-less-only test): every native-only effect, slotted or not, is an owner's VisualEffect or a saved
                 // copy of one, made again at each owner startup and freed by GC timing; out of the count at every end. Its owner still counts.
                 if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }
+                if (CbTransientNative(o.Value)) continue;   // §162 A: a recorded spawner Spirit, out of the key list (count as before)
                 s.NoScript.Add(key);   // §104 R3: all of them (the mark stores them, the page-in diffs them by key)
                 if (s.Odd.Count < 16) s.Odd.Add("<no script> " + key);
             }
