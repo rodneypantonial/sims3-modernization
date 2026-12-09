@@ -413,7 +413,7 @@ namespace Ts3Fixes
         static void CbWorldQuit(object sender, EventArgs e)
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
-            RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit();
+            RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbHiddenIds.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
@@ -913,7 +913,7 @@ namespace Ts3Fixes
             // household is known (play flow: none yet; live: set). Unknown (still loading) stays -7 unlogged: the play flow / live retry pages it.
             Household ah = Household.ActiveHousehold;
             bool hhKnown = ah != null || GameStates.IsPlayFlowState;
-            if (lot.Household != null && !hhKnown) return -7;
+            if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }   // a wait, not a failure (no forced retry)
             if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine("cloudedborn: household-born lot=0x" + id.ToString("X16") + " tries=" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
@@ -1549,7 +1549,7 @@ namespace Ts3Fixes
                     foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.LotType == LotType.Commercial) world.Add((int)l.CommercialLotSubType); }
                     rows = types.Count;
                     targets = CloudedCore.EpVenueTargets(types.ToArray(), lots.ToArray(), world.ToArray(), sEpAlwaysMissing);
-                    if (why == "ep venue placement") CiEpTargets(targets, types.ToArray(), GameStates.IsNewGame);   // ids op: EA rebuilds these lots
+                    if (why == "ep venue placement") CiEpTargets(targets, types.ToArray(), GameStates.IsNewGame, sEpAlwaysMissing);   // ids op: EA rebuilds these lots
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); targets = null; }

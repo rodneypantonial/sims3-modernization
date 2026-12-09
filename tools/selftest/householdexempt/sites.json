@@ -15,7 +15,7 @@
  { "file": "CloudedArrive.cs", "text": "return \" celeb=\" + lot.IsCelebrityLot + \" callbox=\" + (lot.FindCallbox() != null) + \" household=\" + (lot.Household != null)", "cls": "harness", "test": "pin (harness): hhdest diag reads EA visit facts, changes nothing" },
  { "file": "CloudedBorn.cs", "text": "Household ah = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
  { "file": "CloudedBorn.cs", "text": "if (lot == null || lot.Household != null) return null;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
- { "file": "CloudedBorn.cs", "text": "if (lot.Household != null && !hhKnown) return -7;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
+ { "file": "CloudedBorn.cs", "text": "if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; } // a wait, not a failure (no forced retry)", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched; waits uncounted, cloudedcensus SettleWait kLagHousehold)" },
  { "file": "CloudedBorn.cs", "text": "if (!CloudedCore.BornHouseholdPageIn(lot.Household != null, hhKnown, lot.Household == ah, lot == LotManager.ActiveLot)) { if (!sCbHhBorn.ContainsKey(id)) { sCbHhBorn[id] = true; DiagLine(\"cloudedborn: household-born lot=0x\" + id.ToString(\"X16\") + \" tries=\" + (sCbFails.ContainsKey(id) ? sCbFails[id] : 0)); } return -7; }", "cls": "lot", "test": "cloudedcensus BornHouseholdPageIn" },
  { "file": "CloudedBorn.cs", "text": "Household ah = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision)" },
  { "file": "CloudedBorn.cs", "text": "if (lot.Household != null && (lot.Household == ah || (ah == null && !GameStates.IsPlayFlowState))) return 0;", "cls": "lot", "test": "pin (lot.Household set = household or NPC home: untouched)" },
@@ -265,5 +265,5 @@
  { "file": "UnseenVisitTrip.cs", "text": "bool pets = s.Household != null && s.Household.Pets.Count > 0;", "cls": "exempt", "test": "pin" },
  {"file": "UnseenVisitTrip.cs", "text": "if (!UnseenVisitTripCore.Track(walk, walk && IsPlayerSim(actor))) return null; // household rule (PlayerSims.cs)", "cls": "exempt", "test": "farsimshells core + shape"},
  {"file": "CloudedIdentity.cs", "text": "else if (when == \"op\" && CiEpExempt(id, want, ids)) sCiEqual++; // EA's new-game venue rebuild (B4 target), not clouding", "cls": "harness", "test": "cloudedidentity EpVenueExempt (harness op only): EA's new-game venue lot, no Sim touched"},
- {"file": "CloudedIdentity.cs", "text": "if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew && Sims3.Gameplay.GameStates.IsNewGame, before[0] == 1, before[1],", "cls": "harness", "test": "cloudedidentity EpVenueExempt 7 checks (harness op only)"}
+ {"file": "CloudedIdentity.cs", "text": "if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew, before[0] == 1, before[1],", "cls": "harness", "test": "cloudedidentity EpVenueExempt 13 checks (harness op only)"}
 ]

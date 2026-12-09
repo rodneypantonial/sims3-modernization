@@ -178,7 +178,7 @@ console.log('architecture twin world-builder data re-keyed before the drop ok');
 if (/lot\.Household != null\) return dropped;/.test(dropFn)) { console.log('FAIL CbDropArchTwins skips household move-in lots (duplicate Stairs stay)'); process.exit(1); }
 // clouded-integ-1205b: NPC homes (born under unloaddesim) page in once the active household is known; unknown state refuses unlogged
 if (!clear.includes('"cloudedborn: household-born lot=0x"') || !/if \(!CloudedCore\.BornHouseholdPageIn\(lot\.Household != null, hhKnown, lot\.Household == ah, lot == LotManager\.ActiveLot\)\) \{[^\n]*return -7; \}/.test(clear)
-    || !clear.includes('if (lot.Household != null && !hhKnown) return -7;')) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
+    || !clear.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) { console.log('FAIL CbClearEnsure: household lot must stay untouched and be logged'); process.exit(1); }
 console.log('household move-in twin drop and household-born log ok');
 
 // docs/370 §41: the mark decides pins by hooks (CldHookPin), the page-in kinds (REC / ENG / ENSURE) come from the classifier.
@@ -215,6 +215,9 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  ['household lag uncapped', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', 'if (lag == kLagHousehold) return true;'],
+  ['household lag counted', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', ''],
+  ['settle odd tries wait', 'if (tries < 0) return false;', ''],
   ['apt slots ignore the NPC door / elevator gate', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom;'],
   ['apt slots need both NPC door and elevator', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom && npcDoor && elevator;'],
   ['apt slots on community lots', 'return residential && publicRoom && (npcDoor || elevator);', 'return publicRoom && (npcDoor || elevator);'],
@@ -314,7 +317,7 @@ const mutants: [string, string, string][] = [
   ['§84 carried object counted as lot content', 'if (carriedBySim || (inInventory && ownerIsSim)) return kHeldSim;', 'if (inInventory && ownerIsSim) return kHeldSim;'],
   ['§85 global-manager item counted as in the vector', 'return manager != 0 && manager != global; }', 'return manager != global; }'],
   ['§85 every held item counted as in the vector', 'return manager != 0 && manager != global; }', 'return true; }'],
-  ['§58 settle without cap','&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
+  ['§58 settle without cap','&& tries < kSettleMaxTries;', ';'],
   // killed only by RandomEquivalence (seeded reference test). Left out as unable to change an answer: IdentityDiff's `b[j].Id != 0`
   // and `a[i].Id != 0` id-pairing guards each alone (the other guard still keeps id 0 out of the id match).
   ['leveldiff tokens not sorted', 'r.Sort(delegate(KeyValuePair<string, int> x, KeyValuePair<string, int> y) { return string.CompareOrdinal(x.Key, y.Key); });', ''],
@@ -334,7 +337,7 @@ let killed = 0;
   const clear2 = body('static int CbClearEnsure(');
   const settle = pageIn.indexOf('CloudedCore.SettleWait('), counted = pageIn.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !pageIn.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !pageIn.includes('"cloudedborn: pagein-forced-retry lot=0x"')
-    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }') || !clear2.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) {
     console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
   }
   console.log('first-try lag settles uncounted ok');
@@ -396,7 +399,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // line. Mutation: SettleWait without the cap (a real foreign lot would never reach the counted path) must FAIL the test above.
 {
   const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
-  const from = '&& tries >= 0 && tries < kSettleMaxTries;', to = '&& tries >= 0;';
+  const from = '&& tries < kSettleMaxTries;', to = ';';
   if (!core.includes(from)) { console.log('FAIL settle mutation anchor missing (SettleWait cap)'); process.exit(1); }
   const msrc = join(out, 'cloudedcensus-mut-settle.cs'), mexe = join(out, 'cloudedcensus-mut-settle.exe');
   writeFileSync(msrc, core.replace(from, to));
@@ -408,7 +411,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
-    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }')) {
+    || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }') || !clear2.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) {
     console.log('FAIL CbPageIn / CbClearEnsure: a lag must settle before the counted failure, the forced retry logs its own line'); process.exit(1);
   }
   console.log('settle mutation (no cap): FAIL as expected; first-try lag settles uncounted ok');

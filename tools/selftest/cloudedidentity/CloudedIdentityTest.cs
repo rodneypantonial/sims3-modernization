@@ -43,6 +43,16 @@ static class CloudedIdentityTest
             Check(!CloudedIdentityCore.EpVenueExempt(true, true, true, 22, true, 22, subs), "ep venue: lot type unchanged: not exempt");
             Check(!CloudedIdentityCore.EpVenueExempt(true, true, false, 0, false, 22, subs), "ep venue: not commercial now: not exempt");
             Check(!CloudedIdentityCore.EpVenueExempt(true, true, false, 0, true, 7, subs), "ep venue: commercial but no EP venue subtype: not exempt");
+            // l3 1208n: EA re-places a park on its target even when the lot already is that park (alwaysMissing), every id gone
+            int[] always = { 22 };
+            Check(CloudedIdentityCore.EpVenueExempt(true, true, true, 22, true, 22, subs, always, true), "ep venue: same always-missing type, every id gone (EA bulldoze): exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, true, true, 22, true, 22, subs, always, false), "ep venue: same always-missing type, an id survived: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, true, true, 40, true, 40, subs, always, true), "ep venue: same type not always-missing: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, true, true, 22, true, 22, subs, null, true), "ep venue: same type, no always-missing list: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(true, false, true, 22, true, 22, subs, always, true), "ep venue: same always-missing type, not a new game: not exempt");
+            Check(!CloudedIdentityCore.EpVenueExempt(false, true, true, 22, true, 22, subs, always, true), "ep venue: same always-missing type, not a target: not exempt");
+            Check(CloudedIdentityCore.AllGone(new List<ulong> { 1, 2 }, new List<ulong> { 3, 4, 5 }) && !CloudedIdentityCore.AllGone(new List<ulong> { 1, 2 }, new List<ulong> { 2, 9 })
+                && !CloudedIdentityCore.AllGone(new List<ulong>(), new List<ulong> { 1 }) && CloudedIdentityCore.AllGone(new List<ulong> { 1 }, null), "AllGone: none kept / one kept / empty want / no objects");
         }
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) == CloudedIdentityCore.IdHash(new List<ulong> { 3, 1, 2 }), "hash order free");
         Check(CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 3 }) != CloudedIdentityCore.IdHash(new List<ulong> { 1, 2, 4 }), "hash sees a changed id");

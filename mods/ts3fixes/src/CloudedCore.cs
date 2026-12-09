@@ -746,12 +746,17 @@ namespace Ts3Fixes
         // placeholders destroyed and not yet off the native list) is tried again on a later frame without counting a failure, up
         // to kSettleMaxTries; then the counted failure, backoff and forced retry run as before (the ceiling). rc1i / rerun19: all 14
         // vacant lots refused at Play, each loaded on the retry 5 s later.
-        public const int kLagNone = 0, kLagView = 1, kLagDestroy = 2, kSettleMaxTries = 60;
+        // kLagHousehold (l3 1208n, BP Floodgate Apartments 0xF5900033BA9E8A30 every BP load): a born lot with a household while the
+        // active household is not known yet (world load: EA's MoveOut at load pages in first) waits for play flow / live, where
+        // CbClearEnsure decides; up to kSettleHouseholdMaxTries uncounted tries, then the counted path (ceiling) as before.
+        public const int kLagNone = 0, kLagView = 1, kLagDestroy = 2, kLagHousehold = 3, kSettleMaxTries = 60, kSettleHouseholdMaxTries = 600;
         public static bool SettleWait(int tries, int lag)
         {
-            return (lag == kLagView || lag == kLagDestroy) && tries >= 0 && tries < kSettleMaxTries;
+            if (tries < 0) return false;
+            if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;
+            return (lag == kLagView || lag == kLagDestroy) && tries < kSettleMaxTries;
         }
-        public static string LagName(int lag) { return lag == kLagView ? "view" : lag == kLagDestroy ? "destroy" : "none"; }
+        public static string LagName(int lag) { return lag == kLagView ? "view" : lag == kLagDestroy ? "destroy" : lag == kLagHousehold ? "household" : "none"; }
 
         // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
         // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
