@@ -465,6 +465,15 @@ static class RecloudTest
         stN["00000000000000A2:Vase.mOther"] = "1";
         Chk(RecloudCore.StateDiff(stW, stN).Count == 2, "state: a field gone from a returned object differs");
         Chk(RecloudCore.StateDiff(null, stN).Count == 0 && RecloudCore.StateDiff(stW, null).Count == 0, "state: no capture, no diff");
+        // §182 (Karnak 0xF590002AA5C9BB80, fix2g): the coin count is re-rolled by EA's import, every other pile field still counts
+        Dictionary<string, string> cpW = new Dictionary<string, string>(), cpN = new Dictionary<string, string>();
+        cpW["00000000000000B1:AncientCoinPile.mCointCount"] = "412"; cpN["00000000000000B1:AncientCoinPile.mCointCount"] = "377";
+        cpW["00000000000000B1:AncientCoinPile.mCollectedCoinCount"] = "0"; cpN["00000000000000B1:AncientCoinPile.mCollectedCoinCount"] = "0";
+        Chk(RecloudCore.StateDiff(cpW, cpN).Count == 0, "state: a re-rolled coin count is no difference");
+        cpN["00000000000000B1:AncientCoinPile.mCollectedCoinCount"] = "5";
+        List<string> cpD = RecloudCore.StateDiff(cpW, cpN);
+        Chk(cpD.Count == 1 && cpD[0].EndsWith("mCollectedCoinCount"), "state: another pile field still differs");
+        Chk(!RecloudCore.RerolledAtImport("00000000000000B1:Lamp.mCointCount") && !RecloudCore.RerolledAtImport(null), "state: the re-roll rule is the pile's field only");
         Chk(RecloudCore.StateValue(0.123456f) == "0.123456" && RecloudCore.StateValue(1234.5) == "1234.5" && RecloudCore.StateValue(null) == "null"
             && RecloudCore.StateValue(DayOfWeek.Monday) == "Monday" && RecloudCore.StateValue(true) == "True", "state: values invariant, floats round-trip");
         Chk(RecloudCore.StateKind(typeof(int)) && RecloudCore.StateKind(typeof(string)) && RecloudCore.StateKind(typeof(DayOfWeek)) && RecloudCore.StateKind(typeof(float))

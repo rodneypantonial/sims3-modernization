@@ -121,6 +121,10 @@ namespace Ts3Fixes
             return f != null ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : v.ToString();
         }
 
+        // docs/370 §182: fields EA re-rolls at every import (not exported, so a vanilla save and load changes them too): the compare skips them.
+        // AncientCoinPile.mCointCount: ImportContent sets the size, whose setter rolls Random.Next again [verified, decompile]
+        public static bool RerolledAtImport(string key) { return key != null && key.EndsWith(":AncientCoinPile.mCointCount", StringComparison.Ordinal); }
+
         // keys "<object hex>:<Decl>.<field>" captured at the page-out whose value differs (or is gone) at the page-in. An object
         // with no key at all now (not back, or no script) is the census's business and is skipped
         public static List<string> StateDiff(Dictionary<string, string> was, Dictionary<string, string> now)
@@ -132,6 +136,7 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, string> e in was)
             {
                 if (!back.ContainsKey(IdOf(e.Key))) continue;
+                if (RerolledAtImport(e.Key)) continue;
                 string v;
                 if (!now.TryGetValue(e.Key, out v) || v != e.Value) r.Add(e.Key);
             }
