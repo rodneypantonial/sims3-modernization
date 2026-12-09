@@ -305,10 +305,13 @@ namespace Ts3Fixes
         }
         // light key logging (bp-clouded-rhhh 1208o: 42 NPC jobs -> none with no rhleave / park line): which path drops a job that
         // was not parked while lots are clouded, its building and whether that building's lot is out. DiagLine: ts3native.log.
-        static int sCkDropLogged;
+        // one cap per kind (60 each): a flood of one kind (leave-run) no longer hides another (load-drop)
+        static readonly Dictionary<string, int> sCkDropLogged = new Dictionary<string, int>();
+        static bool CkDropRoom(string kind) { int n; sCkDropLogged.TryGetValue(kind, out n); return n < 60; }
+        static bool CkDropTake(string kind) { int n; sCkDropLogged.TryGetValue(kind, out n); if (n >= 60) return false; sCkDropLogged[kind] = n + 1; return true; }
         static void CkDropLog(string kind, Occupation o, string by)
         {
-            if (++sCkDropLogged > 60) return;
+            if (!CkDropTake(kind)) return;
             try
             {
                 Career c = o as Career;
@@ -326,6 +329,20 @@ namespace Ts3Fixes
         }
 
         // a missing resident (sv-clouded-proxy 1208k: Judy Bunch, Household set to none during the born load): where the name is now
+        // docs/370 sec. 164 G-c: why a career was not masked at load (EA's OnLoadFixup then binds or drops it itself)
+        static void CkNoMaskLog(Career c, string reason, ObjectGuid g)
+        {
+            if (!CkDropTake("load-nomask")) return;
+            try
+            {
+                GameObject owner = g == ObjectGuid.InvalidObjectGuid ? null : GameObject.GetObject(g) as GameObject;
+                ulong rec = RhRecLot(g);
+                DiagLine("cloudedborn: careers load-nomask sim=" + c.OwnerDescription.FullName + " job=" + c.Guid + ":" + c.CareerLevel + " reason=" + reason
+                    + " owner=" + (g == ObjectGuid.InvalidObjectGuid ? "none" : g.Value.ToString("X")) + " lot=0x" + rec.ToString("X16") + " born=" + CbCount());
+            }
+            catch (Exception x) { DiagLine("cloudedborn: careers load-nomask log threw " + x.GetType().Name); }
+        }
+
         static string CkWhere(string name)
         {
             foreach (Household h in Household.sHouseholdList)

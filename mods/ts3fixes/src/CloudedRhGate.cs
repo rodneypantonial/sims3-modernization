@@ -369,8 +369,11 @@ namespace Ts3Fixes
                     bool bindNow = mod && GameStates.IsLiveState && !OnWorker() && RhBindable(d);
                     a = CloudedRhGateCore.LeaveNow(true, d.IsValidDescription, reason, mod, bindNow);
                     RhLjPartialCheck(c);
+                    RhHeld hk;   // G-a: a job that is not the held one (the Sim is parked for school) passes the gate unbound
+                    if (CbCount() > 0 && sRhHeld.TryGetValue(d, out hk) && hk.Job != c && hk.School != c && CkDropRoom("leave-unbound"))
+                        CkDropLog("leave-unbound", c, who + " reason " + (Career.LeaveJobReason)reason);
                 }
-                else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who, out by); CkDropLog("leave-run", c, who + " by=" + by + " reason " + (Career.LeaveJobReason)reason); }   // diag: an unparked leave while lots are clouded
+                else if (CbCount() > 0 && CkDropRoom("leave-run")) { RhLjModCaller(out who, out by); CkDropLog("leave-run", c, who + " by=" + by + " reason " + (Career.LeaveJobReason)reason); }   // diag: an unparked leave while lots are clouded
                 if (a == CloudedRhGateCore.kLnResolve)
                 {
                     RhHeld h;

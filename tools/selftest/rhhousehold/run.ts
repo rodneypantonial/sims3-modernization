@@ -38,8 +38,8 @@ must(/masked = RhHhMaskAll\(cm\);/.test(proxy) && /finally \{ if \(masked != nul
 // and every gate hook (RhParkOn), else the old hold (fail closed)
 must(/sRhOwner\.SetValue\(c, ObjectGuid\.InvalidObjectGuid\)/.test(hh) && /if \(c == null \|\| c\.OwnerDescription == null\) continue;/.test(hh) && !/RhScope\(c\.OwnerDescription\) == CloudedRhLiveCore\.kUnseen\) continue;/.test(hh), 'every scope parks (sec. 159)');
 must(/if \(!RhParkOn\(\) \|\| CbCount\(\) <= 0\) return null;/.test(hh), 'park off / readers not ok = no park (fail closed)');
-must(/RhHhLotOf\(c\) == 0\) \{ CbDiag\([^;]*\); continue; \}/.test(hh), 'a career with no unique out row is not masked (fail closed, logged)');
-must(/RhHhNoPark\(c\) \|\| RhHhPsMaskThrows\(c\)\) continue;/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports && !RhHhPsOn(); }'), 'ProSports parks only with kCloudedRhHhProSports (docs/370 §130)');
+must(/RhHhLotOf\(c\) == 0\) \{ CkNoMaskLog\([^;]*\); CbDiag\([^;]*\); continue; \}/.test(hh), 'a career with no unique out row is not masked (fail closed, logged)');
+must(/RhHhNoPark\(c\) \? \"no-park\" : RhHhPsMaskThrows\(c\) \? \"ps-mask-throws\" : null;\s*if \(why != null\) \{ CkNoMaskLog\(c, why, g\); continue; \}/.test(hh) && hh.includes('static bool RhHhNoPark(Career c) { return c is ProSports && !RhHhPsOn(); }'), 'ProSports parks only with kCloudedRhHhProSports (docs/370 §130)');
 // sv-clouded-proxy 1208: Career.OnStartup -> ScheduleCarpool runs inside EA's CareerManager.OnLoadFixup while the owner id is
 // masked; the carpool guard must serve masked careers too, else the NRE aborts SimDescription.Fixup and PostLoadFixUp disposes the Sim
 must(/sRhHhMasking\[c\] = g;/.test(hh) && /sRhOwner\.SetValue\(m\.C, m\.G\); sRhHhMasking\.Remove\(m\.C\);/.test(hh), 'masked careers are tracked for the fixup and dropped at unmask');
@@ -327,7 +327,16 @@ function gatePins(x: Src): string[] {
   pin(has(x.proxy, 'Occupation pre = CbCount() > 0 ? cm.Occupation : null;', 'try { FixOrig(); }', 'if (pre != null && cm.Occupation == null) CkDropLog("load-drop"'), 'load-drop logged around the fixup');
   { const a = x.proxy.indexOf('static void CkDropLog('), b = x.proxy.indexOf('static string CkWhere(');
     pin(a > 0 && b > a && !x.proxy.slice(a, b).includes('.Locations'), 'drop diag reads no Career.Locations'); }
-  pin(x.gate.includes('else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who, out by); CkDropLog("leave-run"'), 'unparked leave logged while clouded');
+  pin(x.gate.includes('else if (CbCount() > 0 && CkDropRoom("leave-run")) { RhLjModCaller(out who, out by); CkDropLog("leave-run"'), 'unparked leave logged while clouded');
+  // 1209 log gaps: own cap per kind (60 each), leave of an unbound job of a school-parked Sim, why a career was not masked at load
+  pin(has(x.proxy, 'static bool CkDropTake(string kind)', 'if (n >= 60) return false;', 'static void CkDropLog('), 'one 60-line cap per kind');
+  pin(x.proxy.includes('if (!CkDropTake(kind)) return;') && x.proxy.includes('if (!CkDropTake("load-nomask")) return;'), 'load-nomask and the drop kinds keep their own caps');
+  pin(has(x.gate, 'hk.Job != c && hk.School != c', 'CkDropLog("leave-unbound"'), 'leave-unbound logged for a job that is not the held one');
+  pin(has(x.hh, 'string why = g == ObjectGuid.InvalidObjectGuid ? "no-owner-id"', '"owner-exists"', 'CkNoMaskLog(c, why, g); continue;', 'CkNoMaskLog(c, "location-unregistered", g)'), 'load-nomask names why a career is not masked');
+  { const a = x.proxy.indexOf('static void CkNoMaskLog('), b = x.proxy.indexOf('static string CkWhere(');
+    pin(a > 0 && b > a && !x.proxy.slice(a, b).includes('.Locations') && x.proxy.slice(a, b).includes('careers load-nomask sim=') && x.proxy.slice(a, b).includes(' reason=') && x.proxy.slice(a, b).includes(' owner=') && x.proxy.slice(a, b).includes(' lot=0x') && x.proxy.slice(a, b).includes(' born='), 'load-nomask line shape, no Career.Locations read'); }
+  { const a = x.hh.indexOf('static List<RhHhMask> RhHhMaskAll('), b = x.hh.indexOf('sealed class', a), body = x.hh.slice(a, x.hh.indexOf('return r;', a));
+    pin(a > 0 && body.includes('sRhOwner.SetValue(c, ObjectGuid.InvalidObjectGuid);') && body.indexOf('CkNoMaskLog(c, why, g)') < body.indexOf('sRhOwner.SetValue'), 'nomask log is before the mask, behaviour unchanged'); }
   return bad;
 }
 const gNow = gatePins(srcNow);
@@ -405,7 +414,9 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'rhgate notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it changes', '//'],
   ['proxy', 'drop diag reads Career.Locations', ' + " by " + by;   // no Career Locations', ' + " by " + by + c.Locations.Count;   //'],
   ['proxy', 'load-drop not logged', 'if (pre != null && cm.Occupation == null) CkDropLog', 'if (false) CkDropLog'],
-  ['gate', 'unparked leave not logged', 'else if (CbCount() > 0 && sCkDropLogged < 60)', 'else if (false)'],
+  ['gate', 'unparked leave not logged', 'else if (CbCount() > 0 && CkDropRoom("leave-run"))', 'else if (false)'],
+  ['gate', 'leave-unbound not logged', 'hk.Job != c && hk.School != c', 'false'],
+  ['proxy', 'load-nomask shares the load-drop cap', 'CkDropTake("load-nomask")', 'CkDropTake("load-drop")'],
   ['live', 'parked NPC storms at creation', ' || sRhHhParked.ContainsKey(kv.Key)) { string hw', ') { string hw'],
 ];
 let gGameKilled = 0;
