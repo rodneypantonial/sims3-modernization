@@ -6966,3 +6966,21 @@ non-EA frame: `kept True`) and `rhgate-reloc` (FixCareer's relocation: `unmoved 
 to both repros and the two sv-l1 jobs (`sv-l1-prosports-careers`, `sv-l1-rhquery-careers` on repro `clouded-rhquery-sv-parkall`,
 its hold-design `held 0` counts relaxed), forbidding `rhleave threw` and `rhhh read before init ... why=leave job|school`.
 Ledger docs/51 §736.
+
+## 160. Re-cloud alarm carry, full coverage: Global, owner-less, DeleteOnReset, component and helper targets (2026-12-09, `feature/clouded-mutation-catchup-objtime-1209`, built, NOT RUN)
+
+Losing alarms at re-cloud is an exactness defect (coordinator, 12-09): a save keeps them, so a re-cloud must too. Detail and site
+table: `docs/clouded-mutations-objtime.md` §2.1 and §4.2.
+
+- Census v2 (`tools/clouded-mutation-census.ts`, owner-aware): 603 sites; before the carry 371 lost on the owner's lot manager and
+  37 dropped at their fire (Global / owner-less with a dead target); 64 never lost (Sim, situation, household or lot owner); 10
+  re-armed by startup; 121 NeverPersisted (a save drops them too).
+- The 174 sites step 3 covered (60 Global + 114 other managers): 41 already carried by the §4 lot capture (the owner's own lot
+  manager), 67 carried by the new switch, 64 never lost, 1 exempt (Sim target: `EatAtTop.InstanceData` holds the Actor), 0 re-armed
+  by EA at load, 0 open.
+- `kCloudedAlarmCarryAll` (default off, needs `kCloudedAlarmCarry`): scans `AlarmManager.Global` too; owner-less timers by their
+  callback anchor; AlwaysPersisted and DeleteOnReset; component targets by type, helper targets (closures, functors) cloned with
+  object fields remapped by id. Captured Global / owner-less timers are removed at capture (no double fire); ones EA would still fire
+  (Sim / interaction target) are left alone. Memory only. Household lot, unknown scope, Sim owners and Sim targets exempt.
+- Build `ts3fixes.clouded-alarmcarry-all-1209`; queue `clouded-alarmcarry-all-1209.json` (Steam SV correctness, NOT ARMED); selftest
+  `tools/selftest/cloudedalarmcarry` (48 core cases + source checks).

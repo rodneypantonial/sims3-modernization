@@ -290,6 +290,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedVenues value="False" />
     <kCloudedWorldTypes value="False" />
     <kCloudedTimeStatue value="False" />
+    <kCloudedAlarmCarry value="False" />
+    <kCloudedAlarmCarryAll value="False" />
     <kCloudedCatchUp value="False" />
     <kCloudedRecloud value="False" />
     <kCloudedRecloudState value="False" />
