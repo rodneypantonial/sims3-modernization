@@ -110,34 +110,34 @@ namespace Ts3Fixes
         }
 
         // ---- M4 ----------------------------------------------------------------------------------------------------------------
-        static string RcFestivalRefusal(Lot lot)
-        {
-            int markers = 0; bool sub = false;
-            try { markers = lot.GetObjects<SeasonalLotMarker>().Length; sub = lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival; }
-            catch (Exception) { return "festival check threw (unknown)"; }
-            if (!CloudedCore.FestivalRefused(markers, sub)) return null;
-            return "festival (markers=" + markers + " sub=" + lot.CommercialLotSubType + ")";
-        }
+        // docs/370 §162: with kCloudedFestivalLots on, only inside the festival window / a pending kick or notice (CloudedFestivalLots.cs)
+        static string RcFestivalRefusal(Lot lot) { return FlRefusal(lot); }
 
         // ---- M2 / M5 -----------------------------------------------------------------------------------------------------------
         // CbSpecialReplay's marker step: UpdateSeason as EA's PostWorldLoad; with the switch on and a missed 3:00 kick, the kick first
         static void SmMarkerReplay(Lot lot)
         {
             SeasonalLotMarker[] ms = lot.GetObjects<SeasonalLotMarker>();
-            bool kicked = false;
+            if (FlMarkerReplay(lot, ms)) return;   // docs/370 §162: a re-clouded festival lot replays what its loaded twin did
+            bool kick = false;
             if (ms.Length > 0 && ms[0] != null && CbSeasonOn() && Household.ActiveHousehold != null && sSmSeasonT.Count > 0)
             {
                 long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours);
-                if (CloudedCore.KickMissed(CbBornSince(tph), sSmSeasonT[sSmSeasonT.Count - 1], SimClock.CurrentTicks, tph))
-                {
-                    kicked = ms[0].IsKickNeeded();   // EA's own: notification alarm, kFestivalStarted, venue preferences (vanilla's 3:00)
-                    if (kicked) PatchCounters()[kSmKick]++;
-                    CbDiag("cloudedborn: festival-kick lot=0x" + lot.LotId.ToString("X16") + " kicked=" + (kicked ? 1 : 0));
-                }
+                kick = CloudedCore.KickMissed(CbBornSince(tph), sSmSeasonT[sSmSeasonT.Count - 1], SimClock.CurrentTicks, tph);
             }
+            if (kick) { SmKick(lot, ms); return; }
+            foreach (SeasonalLotMarker m in ms) if (m != null) m.UpdateSeason(false);
+        }
+
+        // vanilla's 3:00 kick of a festival marker: EA's IsKickNeeded (notification alarm, kFestivalStarted, venue preferences), then
+        // UpdateSeason, then Lot.ChangeSeason's egg step (its Sim part is skipped: no Sim is reset or sent home at page-in)
+        static void SmKick(Lot lot, SeasonalLotMarker[] ms)
+        {
+            bool kicked = ms[0].IsKickNeeded();
+            if (kicked) PatchCounters()[kSmKick]++;
+            CbDiag("cloudedborn: festival-kick lot=0x" + lot.LotId.ToString("X16") + " kicked=" + (kicked ? 1 : 0));
             foreach (SeasonalLotMarker m in ms) if (m != null) m.UpdateSeason(false);
             if (!kicked) return;
-            // Lot.ChangeSeason's tail (its Sim part is skipped: no Sim is reset or sent home at page-in)
             if (lot.GetMetaAutonomyVenueType() == Sims3.Gameplay.Autonomy.MetaAutonomyVenueType.SpringFestival)
             {
                 if (lot.CurrEggHuntController == null) lot.CurrEggHuntController = new EggHuntController(lot);
@@ -164,6 +164,7 @@ namespace Ts3Fixes
         {
             Patch(sSmEditTown, "ChangeLotTypeHelper", typeof(CbLotTypeHook), "HelperHook", "HelperOrig");   // M18
             Patch(typeof(EggHuntController), "RefreshEggs", typeof(CbEggHook), "RefreshHook", "RefreshOrig");   // M5, inert while off
+            ApplyCloudedFestivalLots();   // docs/370 §162: Lot.Name / venue type of a re-clouded festival lot, inert while kCloudedFestivalLots is off
         }
 
         // ---- M6 M8 M10 M12 M13: page-in season step (CbDayReplay, born and re-cloud) -----------------------------------------

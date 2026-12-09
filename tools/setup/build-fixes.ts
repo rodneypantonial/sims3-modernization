@@ -301,6 +301,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedHorseJump value="False" />
     <kCloudedSpawners value="False" />
     <kCloudedSeasonReplay value="False" />
+    <kCloudedFestivalLots value="False" />
     <kCloudedWeatherStone value="False" />
     <kCloudedShellRecord value="False" />
     <kCloudedSmallReplays value="False" />

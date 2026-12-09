@@ -7052,3 +7052,62 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
 
+
+## 162. Festival lots cloud outside their festival window (2026-12-09, `feature/clouded-festival-1209`, built, NOT RUN)
+
+Rodney 12-09: festival lots cloud like any other lot outside the festival window; the page-in replays the festival exactly
+(start, running, end, a page-in mid-festival, a season change while out). Code: `CloudedFestivalLots.cs` (glue, hooks, harness),
+`CloudedFestivalCore.cs` (game-free rules), `SmMarkerReplay` / `SmKick` split in `CloudedSeasonMutations.cs`. Ledger docs/51 §742.
+Counters 6100-6105 (registry `fixes-6100`).
+
+**Switch `kCloudedFestivalLots`** (default off; needs cloudedborn + `kCloudedSeasonReplay` + `kCloudedAlarmCarry`). Off: unchanged
+(§161 M4 refuses every festival lot; a born festival lot pages in at once, §70). On:
+
+| step | rule | EA basis |
+|---|---|---|
+| re-cloud refusal (replaces M4) | refuse a festival lot (marker or `kEP8_Festival`) when: a fact read threw; two markers; an active-household job is set up on it (`Occupation.DoesLotHaveAnyActiveJobs`: EA's 3:00 skips that lot's cleanup and kick); inside its window (marker light hours: venue tuning or 8-23, with 1 h lead before the opening); a kick pending (`IsKickNeeded`'s own test: season target differs and either set holds items); the 8:00 festival notice alarm pending; the sub type without a marker; an unknown marker season | Lot.cs 7729-7852, SeasonalLotMarker.cs 333-356, 1079-1133 [verified, V-742-1..3] |
+| while out | page-out snapshot (memory only): marker season, set sizes, `Lot.Name` and `GetMetaAutonomyVenueType` as EA computed them, the light hours. Hooks on `Lot.get_Name` / `Lot.GetMetaAutonomyVenueType` answer from it while the lot is out (EA reads the marker live and would answer the raw name / `ConstructionFestival`: map tags, D&P venue checks, venue preferences, `IsOpenVenue`) | Lot.cs 1378, 3410 [verified] |
+| live rule (`CbSpecialMust`) | a lot with a snapshot is due when a household job appears, its window opens (lead 1 h) or a kick becomes pending (the season changed: it pages in before vanilla's 3:00 so EA kicks a loaded lot itself); without a snapshot (born) the §70 rule stays (due at once) | |
+| page-in (`SmMarkerReplay`) | season sets put back to the loaded marker's world state (shown set in the world with floor cutout, every other non-Common set out of the world; script-less ids by hidden flags; `fixed=` counts objects the page-in had changed); the egg hunt's `mPlacedEggs` pointed at the recreated eggs (same ids); then: no kick pending, or a kick pending with no 3:00 yet = only EA's `UpdateAlarms` (vanilla still shows the old set and kicks at its 3:00); a 3:00 passed since the logged season change (late page-in) = §161's kick replay (`IsKickNeeded`, `UpdateSeason`, egg step); unknown scope = alarms only, logged | SeasonalLotMarker.cs 405-432, 809-1015; EggHuntController.cs 34-96 |
+
+Lines: `cloudedborn: festival-out lot= season= venue= open= close=`, `festival-due lot= [job] [window] [kick] hour=`,
+`festival-in lot= replay=alarms|kick season=<now>/<snapshot> kick= missed= vis=shown:,hidden:,fixed: eggs=..`,
+`festival-in lot= MISS` (must 0), `festival-in .. kick skipped unknown-scope`. Counters: 6100 festival re-clouds, 6101 page-ins due,
+6102 alarms-only replays, 6103 kick replays, 6104 name / venue reads answered while out, 6105 misses (snapshot without one marker,
+lost eggs; must 0).
+
+Exactness notes: the festival objects' own persisted alarms (SpringDanceFloor's 8:00 winner pick, whose `OnStartup` skips a stale
+handle; the marker's light and notice alarms) come back only through the alarm carry, hence the dependency; DeleteOnReset contest
+alarms only exist while Sims play, and a lot with Sims never clouds. Face-paint booth parts after a season change while out: §161
+M13 (random-equal). Known deviations, late page-in only (stress path; the live rule pages in before 3:00): the kick's
+`kFestivalStarted` / venue-preference push happen at the page-in, and EA's notice alarm is `max(8 - h, 1)` hours from the page-in
+hour h (equal to vanilla's 8:00 when h <= 7); the kick runs in the page-in replay's context (SetSeason's resets and imposter regen
+need a yielding context, I-742-6).
+
+Household / selected / unknown: re-cloud already refuses household, active, selected-near and unknown-scope lots (RecloudDecide); a
+festival lot is a community lot; an active-household job holds the lot loaded; the hooks only answer what a loaded lot answers; no
+Sim is touched (EA's own kick events go to the active household, as vanilla's 3:00).
+
+Harness: `recloud-kind:festival` (a loaded one-marker festival lot), `festival-state:<hex|out|any>` (out, markers, marker season,
+EA's target, kick pending, venue, window, snapshot, hour, name: what EA's readers see now), `festival-nodue:<0|1>` (stress: the
+live rule ignores window and kick). Repros `clouded-festival-sv` (fix arm: 3 cases) and `clouded-festival-vanilla-sv` (Born=0,
+same steps on a loaded lot). Queue `clouded-festival-1209` (CORRECTNESS, dry-run clean, NOT chained).
+
+Quality before the first live run: selftest `tools/selftest/festivalcloud` 64/64; `covmut.ts` condition coverage 86/86 outcomes
+(43 conditions) and 38/38 hand mutants killed (no survivor); glue (reflection, hooks) is game-only, covered by the queue lines.
+Builds: `ts3fixes.package.clouded-festival-1209` (1208o tunings key by key, switch off) and `-on` (+ `kCloudedSeasonReplay`,
+`kCloudedAlarmCarry`, `kCloudedAlarmCarryAll`, `kCloudedFestivalLots`). Not checked: EA 1.69 (no decompiled 1.69 copy; the hooked
+methods are plain Lot methods, mapped by name at patch time, a miss logs "not patched").
+
+Pre-mortem of the first live run (each closed or turned into a visible line):
+1. No festival lot in Sunset Valley: EA places the festival grounds on the first Seasons load (§60 B4; 12-07 runs saw "SV Central Park festival up"); the `festival-state:any` poll is hollow with its reason otherwise.
+2. Re-cloud refused by the notice alarm after a 3:00 kick: every re-cloud step runs at 0:00 (after the 8:00 notice and the close hour); the poll answer names the refusal.
+3. Festival hours unknown (EP8 Venues XML not in game-copy, default 8-23): `festival-out ... open= close=` logs them; a window open at 0:00 refuses the steps (hollow, named).
+4. Day 0 of a season shows the Construction set: no season numbers pinned; kick flags and the cross-arm festival-state sequence are the measure.
+5. ForceRequestSeason lands late: the state polls wait up to 180 s for the kick flag.
+6. Snapshot capture throws: caught, logged `festival-out ... MISS` (forbidden), the lot keeps the §70 rule (pages in at once).
+7. Hooks not patched (name change on EA 1.69 / patch clash): forbidden `get_Name|GetMetaAutonomyVenueType ... not patched|PATCHED TWICE`; swap-stack table rows added (both can yield: stub remap kept).
+8. Off-season items back in the world after page-in: restored by `FlVisibility`, counted in `vis=..fixed:`; census lines compare id:class only.
+9. Stale egg list: remapped, `lost:` forbidden > 0.
+10. Household scope: RecloudDecide refuses household / active / selected / unknown lots (forbidden refusal lines); a household job holds the lot; `householdexempt` lists the one new scope site.
+11. Dry-run: 0 FAIL; 6 WARN "run-time joined, not checkable" on the festival-out / due / in lines (format strings with `{n}` values), the regexCases cover them.

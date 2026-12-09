@@ -111,11 +111,11 @@ namespace Ts3Fixes
 
         static readonly Dictionary<ulong, bool> sSpDueLogged = new Dictionary<ulong, bool>();   // one line per born lot (bounded by the list)
 
-        // CbScan: live rule for a born lot (kCloudable = may stay out)
+        // CbScan: live rule for a born lot (kCloudable = may stay out); festival fact through FlDue (docs/370 sec. 162: window / kick with a page-out snapshot)
         static int CbSpecialMust(Lot lot, ulong id)
         {
             // §70.4: the key ask first, before EA's opportunities ask
-            int due = CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival,
+            int due = CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),
                 lot.IsDivingLot, lot.CommercialLotSubType == CommercialLotSubType.kBeach, CbSpecialLift(), CbAnyLifeguard);
             if (due == CloudedSpecialCore.kStay) return CloudedCore.kCloudable;
             if (!sSpDueLogged.ContainsKey(id)) { sSpDueLogged[id] = true; CbDiag("cloudedborn: special due lot=0x" + id.ToString("X16") + " kind=" + CloudedSpecialCore.DueName(due)); }
