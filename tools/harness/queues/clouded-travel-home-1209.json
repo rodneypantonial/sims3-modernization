@@ -361,7 +361,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-        "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1
+        "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -393,7 +394,6 @@
         "clouded: cost wbdnote .* misses=[1-9]": 0,
         "recloud: destroy-ring .* unexplained=[1-9]": 0,
         "unexplained=[1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0,
         "cloudedborn: household-held-born lot=": 0,
         "cloudedborn: household-born lot=": 0
@@ -434,7 +434,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-        "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1
+        "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -466,7 +467,6 @@
         "clouded: cost wbdnote .* misses=[1-9]": 0,
         "recloud: destroy-ring .* unexplained=[1-9]": 0,
         "unexplained=[1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0,
         "cloudedborn: household-held-born lot=": 0,
         "cloudedborn: household-born lot=": 0

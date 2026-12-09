@@ -424,7 +424,8 @@
         "cloudedborn: born-second-pass armed world [^ ]+ deferred=[1-9][0-9]* pending=True": 1,
         "cloudedborn: born-second-pass world [^ ]+ n=[1-9][0-9]* .* written=0 fed=[1-9]": 1,
         "cloudedborn: born-second-pass recloud lot=0x[0-9A-F]{16} answer ": 1,
-        "cloudedborn: born-second-pass feed done": 1
+        "cloudedborn: born-second-pass feed done": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -456,7 +457,6 @@
         "clouded: cost wbdnote .* misses=[1-9]": 0,
         "recloud: destroy-ring .* unexplained=[1-9]": 0,
         "unexplained=[1-9]": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
         "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0,
         "cloudedborn: household-held-born lot=": 0,
         "cloudedborn: household-born lot=": 0,
