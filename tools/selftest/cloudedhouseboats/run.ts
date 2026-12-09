@@ -29,6 +29,13 @@ const need: [string, string, string][] = [
   [glue, 'UnitOf(CloudedIc.Expect(Lo(id), Hi(id), 5))', 'born unit read from the ext word'],
   [born, 'added += HbMarkUnits(markSp);', 'units marked before the mark closes'],
   [glue, 'FpMark(r.Lot, id, markSp);', 'unit rows get the identity basis (docs/370 §145.7)'],
+  // docs/394 I-749-12: pairing from the live hull's own port, in both unit gates, and the conflict refusal
+  [glue, 'Houseboat hull = HbHullAt(g, hulls, out twoHulls);', 'mark pairs from the live hull'],
+  [unit, 'hull = HbHullAt(g, HbLiveHulls(), out twoHulls);', 'unit re-cloud pairs from the live hull'],
+  [glue, 'if (!Instantiator.kCloudedHouseboats || hulls == null) return back;', 'pairing behind kCloudedHouseboats'],
+  [glue, 'h.GetPortGangway() != g', 'claims read the hull own port'],
+  [glue, 'busy, units, twoHulls);', 'mark passes the conflict'],
+  [unit, 'busy, 0, twoHulls);', 'unit re-cloud passes the conflict'],
   [cen, 'if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;', 'hull / gangway pin skip'],
   // docs/370 §78.2 unit re-cloud glue
   [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits")', 'unit re-cloud switch gate (needs cloudedrecloud)'],
@@ -61,6 +68,10 @@ const mutants: [string, string, string][] = [
   ['unit port lifted before the houseboat lot is out', 'return lot == opPort && hbOut;', 'return lot == opPort;'],
   ['free unit reuses a held number', 'if (x == u) taken = true;', ''],
   ['lone houseboat lot never paged back', 'return !retry || waitedUs >= kUnitRetryUs;', 'return waitedUs >= kUnitRetryUs;'],
+  ['two claims pair', 'if (claims > 1) return kPairConflict;', ''],
+  ['live claim ignored', 'if (claims == 1) return kPairLive;', ''],
+  ['stale back-ref used', 'return backRefLive && !backRefClaimsOther ? kPairBackRef : kPairNone;', 'return backRefLive ? kPairBackRef : kPairNone;'],
+  ['conflict clouds', 'if (twoHulls) return kTwoHulls;', ''],
   ['unit op lifts any lot', 'if (lot == 0) return false;', 'if (lot != 0) return true;'],
 ];
 let killed = 0;

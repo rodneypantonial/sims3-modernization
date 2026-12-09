@@ -26,6 +26,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sHbUnit = new Dictionary<ulong, int>();
         static readonly Dictionary<ObjectGuid, bool> sHbObj = new Dictionary<ObjectGuid, bool>();
         static readonly Dictionary<int, int> sHbMembers = new Dictionary<int, int>();
+        static readonly Dictionary<int, ulong> sHbHull = new Dictionary<int, ulong>();   // unit -> hull id (docs/394 §14 visual capture)
         static readonly List<HbRow> sHbRows = new List<HbRow>();
         sealed class HbRow { public int Unit; public Lot Lot; public CbLotState St; public uint Flags, Ext; }
         static bool sHbPaging;
@@ -50,11 +51,11 @@ namespace Ts3Fixes
         // before the mark loop: number the candidate units, lift their hull and gangway pins for the mark
         static void HbBuildUnits()
         {
-            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbLines = 0;
+            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbHull.Clear(); sHbLines = 0;
             if (!HbOn()) return;
             bool sails = HbHouseholdSails();
-            Household hh = Household.ActiveHousehold;
             int units = 0, refused = 0;
+            Houseboat[] hulls = HbLiveHulls();
             foreach (Lot dock in LotManager.AllLots)
             {
                 if (dock == null || dock.IsWorldLot) continue;
@@ -62,13 +63,13 @@ namespace Ts3Fixes
                 {
                     if (!dock.IsPortLot()) continue;
                     Gangway g = dock.GetGangway();
-                    Houseboat hull = g == null ? null : g.GetHouseboat();
+                    bool twoHulls;
+                    Houseboat hull = HbHullAt(g, hulls, out twoHulls);   // docs/394 I-749-12: paired from the live hull's own port
                     Lot hbLot = hull == null ? null : hull.GetHouseboatLot();
-                    Household owner = hbLot == null ? null : hbLot.Household;
-                    bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));   // unknown scope counts as household (sails already refuses it)
+                    bool hullHh = hull != null && HbHullHousehold(hull);   // unknown scope counts as household (sails already refuses it)
                     bool busy = hull != null && (hull.InUse || hull.GetDriver() != null);
                     int w = CloudedHouseboatsCore.Candidate(sails, g != null, hull != null, hullHh, hull != null && hull.IsDocked,
-                        hull != null && hull.LotCurrent == dock, hbLot != null && hbLot.GetHouseboat() == hull, busy, units);
+                        hull != null && hull.LotCurrent == dock, hbLot != null && hbLot.GetHouseboat() == hull, busy, units, twoHulls);
                     if (w != CloudedHouseboatsCore.kCandidate)
                     {
                         refused++;
@@ -77,11 +78,50 @@ namespace Ts3Fixes
                     }
                     int u = ++units;
                     sHbUnit[dock.LotId] = u; sHbObj[g.ObjectId] = true; sHbMembers[u] = 1;
-                    if (hull != null) { sHbUnit[hbLot.LotId] = u; sHbObj[hull.ObjectId] = true; sHbMembers[u] = 2; }
+                    if (hull != null) { sHbUnit[hbLot.LotId] = u; sHbObj[hull.ObjectId] = true; sHbMembers[u] = 2; sHbHull[u] = hull.ObjectId.Value; }
                 }
                 catch (Exception x) { refused++; HbLog("cloudedhouseboats: port lot=0x" + dock.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
             HbLog("cloudedhouseboats: candidates units=" + units + " ports refused=" + refused + " household sails " + sails);
+        }
+
+        // the hull's houseboat lot belongs to the player's household, or the scope is unknown
+        static bool HbHullHousehold(Houseboat hull)
+        {
+            Household hh = Household.ActiveHousehold;
+            Lot l = hull.GetHouseboatLot();
+            Household owner = l == null ? null : l.Household;
+            return CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));
+        }
+
+        static Houseboat[] HbLiveHulls() { return Instantiator.kCloudedHouseboats ? Sims3.Gameplay.Queries.GetObjects<Houseboat>() : null; }
+
+        // docs/394 I-749-12: the hull docked at gangway g, paired from the live hulls' own port (mPortGangwayId, the save state)
+        // rather than the gangway's back-reference, which can still name the world-file hull after a vanilla port move and a
+        // reload. No live hull claims g: the back-reference, only when its hull names no other port. Switch off or no hull list:
+        // the back-reference as before. twoHulls: more than one live hull claims g (vanilla double booking): the port stays loaded.
+        static Houseboat HbHullAt(Gangway g, Houseboat[] hulls, out bool twoHulls)
+        {
+            twoHulls = false;
+            if (g == null) return null;
+            Houseboat back = g.GetHouseboat();
+            if (!Instantiator.kCloudedHouseboats || hulls == null) return back;
+            Houseboat claim = null;
+            int claims = 0;
+            foreach (Houseboat h in hulls)
+            {
+                if (h == null || h.HasBeenDestroyed || h.GetPortGangway() != g) continue;
+                claims++;
+                if (claim == null || HbHullHousehold(h)) claim = h;   // a household claimer is the one the household rule sees
+            }
+            bool backLive = back != null && !back.HasBeenDestroyed;
+            Gangway backPort = backLive ? back.GetPortGangway() : null;
+            int p = CloudedHouseboatsCore.PairHull(claims, backLive, backPort != null && backPort != g);
+            twoHulls = p == CloudedHouseboatsCore.kPairConflict;
+            if (p != CloudedHouseboatsCore.kPairBackRef && back != claim)
+                HbLog("cloudedhouseboats: pairing gangway=0x" + g.ObjectId.Value.ToString("X16") + " hull=" + (claim == null ? "none" : "0x" + claim.ObjectId.Value.ToString("X16"))
+                    + " from the live hull's port (back-ref " + (back == null ? "none" : "0x" + back.ObjectId.Value.ToString("X16")) + ", claims " + claims + ")");
+            return p == CloudedHouseboatsCore.kPairBackRef ? back : claim;
         }
 
         static int HbUnitAtMark(ulong id) { int u; return sHbUnit.TryGetValue(id, out u) ? u : 0; }
@@ -136,11 +176,15 @@ namespace Ts3Fixes
                     added++;
                     sCbMarkClasses[id] = r.St.Classes; sCbMarkLv[id] = r.St.Lv; sCbMarkOut[id] = r.St.Outside; sCbMarkNoScript[id] = r.St.NoScript;
                     FpMark(r.Lot, id, markSp);   // docs/370 §145.7: unit rows get the identity basis too (kCloudedBornIdentity; nothing when off)
+                    // docs/394 §14: native captures the docked hull's model key and pose for [Clouded] HouseboatVisual (off: -1, nothing kept)
+                    ulong hullId;
+                    if (r.Lot.IsHouseboatLot() && sHbHull.TryGetValue(r.Unit, out hullId))
+                        HbLog("cloudedhouseboats: visual capture unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " rc=" + CloudedIc.Mark(10, Lo(id), Hi(id), (uint)hullId, (uint)(hullId >> 32), 0, 0));
                     HbLog("cloudedhouseboats: marked unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " objects=" + r.St.Count + " classes " + CloudedCore.ClassList(r.St.Classes));
                 }
             }
             HbLog("cloudedhouseboats: mark units whole=" + whole + " not whole=" + part + " lots=" + added);
-            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear();
+            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbHull.Clear();
             return added;
         }
 

@@ -49,7 +49,8 @@ namespace Ts3Fixes
             {
                 if (dock == null || dock.IsWorldLot || !dock.IsPortLot()) return "not a port lot";
                 g = dock.GetGangway();
-                hull = g == null ? null : g.GetHouseboat();
+                bool twoHulls;
+                hull = HbHullAt(g, HbLiveHulls(), out twoHulls);   // docs/394 I-749-12 (kCloudedHouseboats; off: the back-reference)
                 hb = hull == null ? null : hull.GetHouseboatLot();
                 if (hull == null) return "no houseboat at the gangway";
                 Household hh = Household.ActiveHousehold;
@@ -57,7 +58,7 @@ namespace Ts3Fixes
                 bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));   // unknown scope counts as household
                 bool busy = hull.InUse || hull.GetDriver() != null;
                 int w = CloudedHouseboatsCore.Candidate(HbHouseholdSails(), g != null, true, hullHh, hull.IsDocked, hull.LotCurrent == dock,
-                    hb != null && hb.GetHouseboat() == hull, busy, 0);
+                    hb != null && hb.GetHouseboat() == hull, busy, 0, twoHulls);
                 return w == CloudedHouseboatsCore.kCandidate ? null : CloudedHouseboatsCore.Why(w);
             }
             catch (Exception x) { return "gate threw " + x.GetType().Name + " (unknown scope)"; }
