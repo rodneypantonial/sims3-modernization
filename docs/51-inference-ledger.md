@@ -9143,3 +9143,10 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] destroy-ring flag 0 for a census id between the freeze and the drop end means the game destroyed it (flag 1 = our drop window); not seen in a run.
 - [inferred] `FpoFCancelWhy` is read before every F step, so an arrival fired there lands inside F even when F is one `RcStep` call; not run.
 - [verified, source + unit cases] game-destroyed ids are counted only for the final census; reset-destroyed ids are not in it; an overran ring is counted, not a FAIL.
+
+## 762. Frozen page-out S5 build (2026-12-10, docs/399 sec. 15, built, not run)
+
+- [inferred] a lot whose census equals the born baseline and that no household-scope Sim entered, ran an interaction on, or had open in Build/Buy / Edit Town this session has the world file's state (the born page-in) as its exact state; the mark cannot see NPC moves, the census check still does. Not run.
+- [inferred] `AcCapture` must still run on the clean path: it removes the paged objects' alarms from the live managers. Not run.
+- [verified, source] `OutWrite(.., same)` already received `Unchanged(...)`; S5 only adds the dirty term for a frozen lot. Selftest cases + mutants.
+- [inferred] Build/Buy and Edit Town can only edit the active lot, which `FarLotExempt` never lets freeze; the mark covers a lot visited by camera only.

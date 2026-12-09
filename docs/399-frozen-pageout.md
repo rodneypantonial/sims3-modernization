@@ -468,3 +468,27 @@ run only for a frozen lot, the op only when called).
   inside our window would count as ours (not a FAIL here; the extra / missing checks still see it).
 - Selftest `frozenpageout`: core statement coverage and mutants in the same run; tpgate pin updated for the S3 `FpoFrozen` term.
 - S5 needs: dirty mark + clean path (`path=clean`, `OutWrite same=1`), then the game run of this queue.
+
+## 15. S5 built (2026-12-10, branch `feature/clouded-frozen-pageout-s5-1210` off S4 @ea6817801, ledger §762, NOT RUN)
+
+Counters 6157-6161 (`fixes-6157`): 6157 lots marked dirty by a household-scope Sim arrival, 6158 by an interaction run, 6159 by Build/Buy / Edit Town (active lot),
+6160 frozen lots on the clean path (OutWrite same=1), 6161 frozen lots whose census equalled the born baseline but a household touch forced the exact path.
+Same switch `kCloudedFrozenPageOut` (the marks and the path only run for it; off = today's `same`).
+
+- **Dirty mark (sec. 8.1), memory only.** `sFpoDirty` (lot ids, `Dictionary`, no `HashSet`: System.Core is not in the game runtime), sticky until a world load / quit clears it
+  with `sRcBorn`. Marked by: `Sim.InternalOnSetLotCurrent` (`VnSim.SetLotHook`) for a household / selected / unknown-scope Sim (`IsPlayerSim`), an interaction run
+  (`VnInst.RunHook`, same predicate, target lot), and every tick (`CbStep`) while Build/Buy or Edit Town is open (the active lot: the whole lot, conservative). An NPC never marks.
+  After a world load nothing is marked but only a lot with a born baseline this session (`sRcBorn`) can be clean, so every other lot is exact (decision 5).
+- **Clean path.** The write stage takes `same` from `FpoSame(id, Unchanged(before, born, kept))`: not frozen = today's value; frozen = census equals the born baseline AND not
+  marked (`FrozenPageOutCore.SameFlag`). `same` goes to `OutWrite(.., same)`, so a clean lot is paged back from the world file; the log says
+  `recloud: frozen path=clean|dirty lot=0x..` (written here, with the final answer; S1-S4 logged `dirty` at the freeze). The `recloud out` line carries `same=1|0`.
+  Native still ignores `same=1` for a lot without a `.world` source (the row then says `same=0`).
+- **Not skipped on the clean path** (checked, not assumed): the F steps, the sec. 3.3 reset, the census guard and `AcCapture` still run. `AcCapture` also removes the paged objects'
+  alarms from the live managers, so skipping it would leave alarms on destroyed objects; only the OutWrite source and the dirty rule change. [inferred] a clean lot's alarms are
+  restored from the capture exactly as for an exact lot; the world-file page-in is the born page-in.
+- **Harness op `recloud-dirty:<lot|*>`** (`CloudedBornCheck`, test only, needs the switch): marks one lot / every born lot dirty (the dirty arm of the repro). Changes no Sim.
+- Household exemption: 2 `IsPlayerSim` sites listed in householdexempt sites.json (class exempt: they only make a lot exact). A household lot is never frozen (FarLotExempt, S1).
+- Repro `clouded-frozen-pageout-clean` (Bridgeport): arm 1 untouched born lot -> `path=clean` + `same=1`, arm 2 after `recloud-dirty:*` -> `path=dirty` + `same=0`; page-in equal, round trip differs 0.
+  Queue `clouded-frozen-pageout-s5-1210` = S4's three jobs (path regex `(clean|dirty)`) + the clean job. NOT RUN.
+- Selftest `frozenpageout`: S5 unit cases (SameFlag truth table, DirtyBase, MarksDirty, BuildMarks, PathWord/PathLine), wiring pins, mutants, core statement coverage.
+- S6 needs: the game run of this queue (and S1-S4); then selftest-wide defaults decision (switch ON is 1208r).
