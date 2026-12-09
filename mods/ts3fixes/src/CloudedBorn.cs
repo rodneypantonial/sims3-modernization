@@ -279,6 +279,7 @@ namespace Ts3Fixes
             ApplyCloudedTimePortal();  // docs/370 §77, inert while kCloudedTimePortal is off (counts only)
             ApplyCloudedAdvKeys();     // docs/370 §70.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
             ApplyCloudedWeatherStone();   // docs/370 §63
+            ApplyCloudedSeasonMutations();   // docs/370 §157: M18 lot type change pages in first (always on)
             ApplyCloudedSpawnerSweep();   // docs/380 S5 S6 S9 S21 S24 (CloudedSpawnerSweep.cs), inert while its sub-switches are off
             ApplyCloudedShell();          // docs/370 §63
             Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.TreasureChestEP10), "OnHouseholdChanged", typeof(CbChestHooks), "SelHook", "SelOrig");   // docs/370 B1 (section 48)
@@ -1792,6 +1793,7 @@ namespace Ts3Fixes
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             // re-cloud on demand (docs/370 §75, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
+            if (op != null && op.StartsWith("recloud-lottype:")) return SmHarness(op);   // docs/370 sec. 157 (also the vanilla arm, born off)
             if (op != null && op.StartsWith("recloud")) return RcHarness(op) ?? "recloud: REFUSED unknown op " + op;
             if (op == "npcpick")
             {

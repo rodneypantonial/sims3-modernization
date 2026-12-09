@@ -653,6 +653,10 @@ namespace Ts3Fixes
 
         // docs/370 §43.6 G6: how often a daily alarm at hourOfDay fired in (t0, t1] (clock ticks, tph = ticks per hour; tick 0 is
         // a day start). EA's venue cleanup (LotManager.CleanUpLotsAndInventories) runs daily at 3:00; a born lot missed each one.
+        // M4: a festival lot (EA's SeasonalLotMarker on it, or the Seasons festival sub type) never re-clouds: Lot.Name and
+        // GetMetaAutonomyVenueType read the marker live, so a paged-out marker changes both (docs/370 §157)
+        public static bool FestivalRefused(int markers, bool festivalSubType) { return markers > 0 || festivalSubType; }
+
         public static int DailyRunsBetween(long t0, long t1, long tph, double hourOfDay)
         {
             if (tph <= 0 || t1 <= t0) return 0;

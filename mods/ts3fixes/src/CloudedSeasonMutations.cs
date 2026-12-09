@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.EventSystem;
+using Sims3.Gameplay.Objects;
+using Sims3.Gameplay.Objects.Environment;
+using Sims3.Gameplay.Objects.Miscellaneous;
+using Sims3.Gameplay.Seasons;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using Sims3.SimIFace.Enums;
+
+namespace Ts3Fixes
+{
+    // docs/370 §157 (study: docs/clouded-mutations-seasons.md) EA port: M18 and M4 only (lane A exactness fixes; no kCloudedSeasonReplay).
+    //   M18 (always on with cloudedborn, exactness): EA's lot type change (Edit Town, resort conversion and purchase, build-mode
+    //        resort) finds the objects the new type forbids with lot.GetObjects and deletes them. A paged-out lot has none, so they
+    //        came back at page-in. EditTownModel.ChangeLotTypeHelper now pages the lot in first. Counters 6090 page-ins, 6091 still out (must 0).
+    //   M4  (always on, only narrows re-cloud): a festival lot (SeasonalLotMarker on it, or the kEP8_Festival sub type) is refused
+    //        by re-cloud ("recloud refused lot=..: festival ..."); Lot.Name and the venue type read the marker live. Counter 6092.
+    public static partial class Fixes
+    {
+        const int kSmTypeIn = 6090, kSmTypeOut = 6091, kSmFestRefused = 6092;
+
+        // ---- M18 ---------------------------------------------------------------------------------------------------------------
+        public static class CbLotTypeHook
+        {
+            public static bool HelperHook(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType)
+            {
+                try { SmLotTypeFirst(lot, newType + "/" + commercialSubType + "/" + residentialSubType); }
+                catch (Exception x) { ShortcutLog("cloudedborn: lot-type page-in threw " + x.GetType().Name); }
+                return HelperOrig(lot, deleteInvalidObjects, newType, commercialSubType, residentialSubType);
+            }
+            public static bool HelperOrig(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType) { return false; } // receives EditTownModel.ChangeLotTypeHelper's original body
+        }
+
+        static void SmLotTypeFirst(Lot lot, string to)
+        {
+            if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;
+            int[] c = PatchCounters();
+            c[kSmTypeIn]++;
+            CbFirst(lot, "lot type change");
+            bool still = CbIndex(lot.LotId) >= 0;
+            if (still) c[kSmTypeOut]++;
+            else SmTypeCount(lot, out sSmTypeObjs, out sSmTypeBad);   // what EA's helper sees now (harness read-back)
+            DiagLine("cloudedborn: lot-type page-in lot=0x" + lot.LotId.ToString("X16") + " to=" + to + (still ? " STILL-OUT (EA reads an empty lot)" : " ok"));
+        }
+
+        static readonly Type sSmEditTown = typeof(Lot).Assembly.GetType("Sims3.Gameplay.EditTownModel");   // internal class
+        static int sSmTypeObjs = -1, sSmTypeBad = -1;
+        static void SmTypeCount(Lot lot, out int objs, out int bad)
+        {
+            MethodInfo m = sSmEditTown.GetMethod("IsNotValidCommunityLotObject", kStaticAll);
+            GameObject[] all = lot.GetObjects<GameObject>();
+            objs = all.Length; bad = m == null ? -1 : 0;
+            if (m != null) foreach (GameObject g in all) if (g != null && (bool)m.Invoke(null, new object[] { g })) bad++;
+        }
+
+        // ---- M4 ----------------------------------------------------------------------------------------------------------------
+        static string RcFestivalRefusal(Lot lot)
+        {
+            int markers = 0; bool sub = false;
+            try { markers = lot.GetObjects<SeasonalLotMarker>().Length; sub = lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival; }
+            catch (Exception) { return "festival check threw (unknown)"; }
+            if (!CloudedCore.FestivalRefused(markers, sub)) return null;
+            return "festival (markers=" + markers + " sub=" + lot.CommercialLotSubType + ")";
+        }
+
+        static void ApplyCloudedSeasonMutations()
+        {
+            Patch(sSmEditTown, "ChangeLotTypeHelper", typeof(CbLotTypeHook), "HelperHook", "HelperOrig");   // M18
+        }
+
+        // harness (docs/370 §157 repros; stress, labelled as such in the queues):
+        //   recloud-lottype:<hex|out|vacant>:<CommercialLotSubType>  EA's EditTownModel.ChangeLotType(lot, Commercial, sub) (resort
+        //       conversion path) on a lot id, the re-clouded lot (out) or recloud-kind:vacant's pick (vanilla arm); answers the objects
+        //       the new type forbids that are left (must be 0), the lot as EA's helper saw it (objects / forbidden before; fix arm: right
+        //       after the hook's page-in) and ensure-delta = after - before + forbidden (EA's ensure step; compared with the vanilla arm)
+        static string SmHarness(string op)
+        {
+            string[] ps = op.Substring(16).Split(':');
+            if (ps.Length != 2) return "recloud-lottype: REFUSED want <hex>:<CommercialLotSubType>";
+            ulong lid = 0;
+            if (ps[0] == "out") { foreach (ulong k in sRcLots.Keys) lid = k; }
+            else if (ps[0] == "vacant") lid = RcPickKind("vacant");
+            else lid = Convert.ToUInt64(ps[0].Replace("0x", ""), 16);
+            Lot lot = lid != 0 ? LotManager.GetLot(lid) : null;
+            if (lot == null) return "recloud-lottype: REFUSED no lot " + ps[0];
+            if (Household.ActiveHousehold == null || lot.Household != null) return "recloud-lottype: REFUSED household or unknown scope (lot.Household set)";
+            CommercialLotSubType sub = (CommercialLotSubType)Enum.Parse(typeof(CommercialLotSubType), ps[1], true);
+            bool wasOut = CbIndex(lot.LotId) >= 0;
+            sSmTypeObjs = sSmTypeBad = -1;
+            if (!wasOut) SmTypeCount(lot, out sSmTypeObjs, out sSmTypeBad);   // vanilla arm: the lot as EA's helper sees it
+            MethodInfo ct = sSmEditTown.GetMethod("ChangeLotType", kStaticAll, null, new Type[] { typeof(Lot), typeof(LotType), typeof(CommercialLotSubType), typeof(ResidentialLotSubType) }, null);
+            if (ct == null) return "recloud-lottype: REFUSED no EditTownModel.ChangeLotType(Lot, ..)";
+            bool ok = (bool)ct.Invoke(null, new object[] { lot, LotType.Commercial, sub, ResidentialLotSubType.kResidentialUndefined });
+            int after, left;
+            SmTypeCount(lot, out after, out left);
+            string res = "recloud-lottype: lot=0x" + lot.LotId.ToString("X16") + " to=" + lot.CommercialLotSubType + " ok=" + (ok ? 1 : 0) + " was-out=" + (wasOut ? 1 : 0)
+                + " out-now=" + (CbIndex(lot.LotId) >= 0 ? 1 : 0) + " forbidden-left=" + left + " objects-before=" + sSmTypeObjs + " forbidden-before=" + sSmTypeBad
+                + " objects-after=" + after + " ensure-delta=" + (sSmTypeObjs < 0 ? "?" : (after - sSmTypeObjs + sSmTypeBad).ToString());
+            DiagLine(res);
+            return res;
+        }
+
+    }
+}
