@@ -40,6 +40,13 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
         static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCbStations.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; sCiEpBefore.Clear(); sCiEpNew = false; }
 
+        // §168: id in the lot's mark; no mark ids (identity off or not marked) = true, so origin rules keep nothing (fail-closed)
+        static bool CiInMark(ulong lot, ulong v)
+        {
+            Dictionary<ulong, bool> set;
+            return !sCiMarkSet.TryGetValue(lot, out set) || set.ContainsKey(v);
+        }
+
         static void CiMark(ulong lot, List<ulong> ids)
         {
             if (!CiOn() || ids == null) return;
@@ -117,7 +124,22 @@ namespace Ts3Fixes
         };
         static string CiAliveGone(List<ulong> want, List<ulong> ids)
         {
-            return CloudedIdentityCore.AliveGone(want, ids, sCiWhere);
+            return CloudedIdentityCore.AliveGone(want, ids, sCiWhere) + CiNewClasses(want, ids);
+        }
+        // §168 diag: class of each new id (max 8) on the differs / churn lines, " new-classes=Gem,none"
+        static string CiNewClasses(List<ulong> want, List<ulong> ids)
+        {
+            Dictionary<ulong, bool> had = new Dictionary<ulong, bool>();
+            foreach (ulong v in want) had[v] = true;
+            List<string> r = new List<string>();
+            foreach (ulong v in ids)
+            {
+                if (had.ContainsKey(v)) continue;
+                if (r.Count == 8) { r.Add("..."); break; }
+                GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v));
+                r.Add(g == null ? "none" : g.GetType().Name);
+            }
+            return r.Count == 0 ? "" : " new-classes=" + string.Join(",", r.ToArray());
         }
 
         // after a page-in's check (when = pagein) or in the round trip: ids against the mark, then the released holders back

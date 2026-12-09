@@ -45,6 +45,7 @@ const CONDS: [string, string][] = [
   ['if (!before && !remade) return null;', 'if (Cov.B("e.notbefore", !before) && !remade) return null;'],
   ['if (lotPiecesNow != slots) return null;', 'if (Cov.B("e.dup", lotPiecesNow != slots)) return null;'],
   ['if (!d.ContainsKey(ids[i]))', 'if (Cov.B("e.keep", !d.ContainsKey(ids[i])))'],
+  ['return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;', 'return Cov.B("b2.has", hasTreasure) && Cov.B("b2.adv", !adventure) && Cov.B("b2.travel", travelDone) && Cov.B("b2.born", (rowFlags & kRowPaged) == 0) && Cov.B("b2.new", !inMark);'],
 ];
 let inst = core0;
 for (const [a, b] of CONDS) { if (inst.split(a).length !== 2) { fail(`coverage anchor: ${a}`); continue; } inst = inst.replace(a, b); }
@@ -91,6 +92,14 @@ const MUTS: [string, string, string][] = [
   ['E: mark drop dropped', 'if (markDrop != null) markDrop.AddRange(drop);', ''],
   ['E: pieces without a station allowed', 'return lotPiecesNow == 0 ? r : null;', 'return r;'],
   ['E: Without keeps all', 'if (!d.ContainsKey(ids[i]))', 'if (true)'],
+  ['B2: re-roll allowed (re-cloud page kept)', 'travelDone && (rowFlags & kRowPaged) == 0 && !inMark;', 'travelDone && !inMark;'],
+  ['B2: keep by class without origin', 'return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;', 'return hasTreasure && !adventure;'],
+  ['B2: mark ids ignored (saved treasure kept)', ' && (rowFlags & kRowPaged) == 0 && !inMark;', ' && (rowFlags & kRowPaged) == 0;'],
+  ['B2: adventure treasure kept', 'return hasTreasure && !adventure && travelDone', 'return hasTreasure && travelDone'],
+  ['B2: travel ignored', '!adventure && travelDone && (rowFlags', '!adventure && (rowFlags'],
+  ['B2: empty point keeps', 'return hasTreasure && !adventure', 'return !adventure'],
+  ['3: one-sided subtract (mark keeps Sim content)', 'return raw - simHeldVec;', 'return raw;'],
+  ['3: subtract doubled', 'return raw - simHeldVec;', 'return raw - 2 * simHeldVec;'],
 ];
 let killed = 0;
 MUTS.forEach(([name, a, b], i) => {
@@ -111,8 +120,15 @@ const SHAPES: Shape[] = [
   ['CloudedEpCensus.cs', 'A: spirit recorded only inside MakeSpiritFromSpawner', /r && spirit != null && sCbSpiritSpawner > 0\) CbTransientAdd\(spirit\.ObjectId\.Value, CloudedEpCensusCore\.kOriginSpawnerSpirit\)/],
   ['CloudedEpCensus.cs', 'D: jig recorded only after world start', /if \(sCbWorldStarted\) CbTransientAdd\(ObjectId\.Value, CloudedEpCensusCore\.kOriginSocialJig\)/],
   ['CloudedEpCensus.cs', 'A/D: rule reads class and origin', /TransientOut\(o, g is Sims3\.Gameplay\.Objects\.Spawners\.Spirit, g is SocialJig\)/],
-  ['CloudedSpecial.cs', 'B: roll guarded by the row flags', /TreasureRollDue\(sSpTravelDone, [^\n]*CloudedIc\.Expect\(Lo\(lot\.LotId\), Hi\(lot\.LotId\), 3\)\)\) return;/],
-  ['CloudedSpecial.cs', 'B: made objects kept', /CloudedEpCensusCore\.Made\(before, CbLotObjIds\(lot\)\)\)[^\n]*CbKeepLate\(g\)/],
+  ['CloudedSpecial.cs', 'B: roll guarded by the row flags', /uint rowFlags = CloudedIc\.Expect\(Lo\(lot\.LotId\), Hi\(lot\.LotId\), 3\);\r?\n[^\n]*\r?\n\s*if \(!CloudedEpCensusCore\.TreasureRollDue\(sSpTravelDone, lifted, rowFlags\)\)/],
+  ['CloudedSpecial.cs', 'B: made objects kept', /CloudedEpCensusCore\.Made\(before, CbLotObjIds\(lot\)\)\)[^\n]*CbKeepLate\(g, lot\.LotId, false\)/],
+  ['CloudedSpecial.cs', 'B2: replay keeps each point\'s own treasure', /int made = CbTreasureKeepPoints\(sp, lot\.LotId, rowFlags, false\);/],
+  ['CloudedSpecial.cs', 'B2: the rule reads the point, adventure flag, travel, row and mark ids', /CloudedEpCensusCore\.TreasureKeep\(t != null && !t\.HasBeenDestroyed, p\.IsAdventureTreasure, sSpTravelDone, rowFlags, t == null \|\| CiInMark\(lotId, t\.ObjectId\.Value\)\)/],
+  ['CloudedSpecial.cs', 'B2: check keeps with the row flags', /CbTreasureKeepPoints\(sp, id, CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\), true\)/],
+  ['CloudedBorn.cs', 'B2: treasure check before the page-in state', /try \{ CbTreasureCheck\(lot, id\); \}[^\n]*\r?\n[^\n]*\r?\n\s*CbLotState st = CbStateMk\(lot, id, null, "pagein"\);/],
+  ['CloudedIdentity.cs', 'B2: no mark ids = in mark (fail-closed)', /return !sCiMarkSet\.TryGetValue\(lot, out set\) \|\| set\.ContainsKey\(v\);/],
+  ['CloudedBorn.cs', '3: Sim content out of the count in the shared state (mark, page-in, round trip)', /s\.Count = CloudedEpCensusCore\.LotCount\(s\.Raw, s\.SimHeldVec\);/],
+  ['CloudedIdentity.cs', '4: new ids carry class names', /return CloudedIdentityCore\.AliveGone\(want, ids, sCiWhere\) \+ CiNewClasses\(want, ids\);/],
   ['CloudedSpecial.cs', 'C: SpCall binds', /try \{ CbInvoke0\(o, m\); return true; \}/],
   ['CloudedBorn.cs', 'E: stations recorded at the mark', /CiMark\(lot\.LotId, st\.Ids\); CbStationsMark\(lot\);/],
   ['CloudedIdentity.cs', 'E: first ids check pairs without the station pieces', /sNew = CbStationsNow\(id, want, ids, sDrop\);[^\n]*\r?\n[^\n]*Without\(want, markCls, sDrop, out pw, out pwc\); CloudedEpCensusCore\.Without\(ids, classes, sNew, out pi, out pic\); \}\r?\n\s*int un = CloudedIdentityCore\.Pair\(pw, pwc, pi, pic,/],
@@ -131,6 +147,9 @@ for (const f of ['CloudedSpecial.cs', 'CloudedReplay.cs', 'CloudedTomb.cs', 'Clo
   const hits = rd(f).split('\n').filter((l) => /\b(?:alarm|vr|reset|fires|clear|stop|start|auto|m)\.Invoke\((?!null)[^,]+, null\)/.test(l) || /\)\.Invoke\(lot\.TombRoomManager, null\)/.test(l));
   if (hits.length) fail(`C: ${f} still invokes an instance method by reflection: ${hits[0].trim().slice(0, 120)}`);
 }
+// §168 3: no page-in-only subtraction of the in-vector Sim content (the shared CbState does it at every end)
+if (/count -= st\.SimHeldVec/.test(rd('CloudedBorn.cs'))) fail('3: one-sided page-in subtract of SimHeldVec is back');
+else if (!/count -= st\.SimHeldVec/.test(rd('CloudedBorn.cs') + '\ncount -= st.SimHeldVec;')) fail('3: one-sided check cannot see its mutant');
 console.log(`epcensus mutations: killed ${killed}/${MUTS.length} core, ${shapeKilled}/${SHAPES.length} shape`);
 if (bad) process.exit(1);
 console.log('epcensus ok');

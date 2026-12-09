@@ -32,6 +32,21 @@ namespace Ts3Fixes
             return r;
         }
 
+        // §168 B2: a spawn point's treasure (EA's TreasureSpawnPoint.mSpawnedTreasure) is kept beside the layer only by origin: the
+        // point holds a non-adventure treasure, this world's TravelComplete was seen (EA's roll or our replay), the row is born (a
+        // re-cloud page brings looted / saved state back as it was) and the id is not in the mark (made this session). No mark ids
+        // for the lot: inMark = true (nothing kept, exact compare).
+        public static bool TreasureKeep(bool hasTreasure, bool adventure, bool travelDone, uint rowFlags, bool inMark)
+        {
+            return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;
+        }
+
+        // §168 3: Sim content in the lot's vector (§84, out of census and classes) leaves the count at every end alike
+        public static int LotCount(int raw, int simHeldVec)
+        {
+            return raw - simHeldVec;
+        }
+
         // C: a no-argument void instance method is called through a bound delegate (MethodInfo.Invoke on a method we swapped
         // throws TargetException: the swap moves the class word to the hook class); anything else keeps Invoke
         public static bool BindCall(bool isStatic, bool returnsVoid, int paramCount, bool hasTarget)

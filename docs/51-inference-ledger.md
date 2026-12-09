@@ -8933,3 +8933,15 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems / Sims3Gameplay
 | I-739-3 | 370 §167 | De Anda Hall's missing AdultBicycle was ridden off by a Sim while the deferred check waited, not missed by the replay | sweep job page-in equal 379/379 on the same build; bike id alive on no lot later; `defer=0x107` | EA fix2d SU roundtrip | `left-during-wait ... class=AdultBicycle` or an equal page-in | a bike missing while no Sim used it | **inferred** |
 | I-739-4 | 370 §167 | The Abandoned Barn worth gap is exactly the value of our random pre-spawn draws (SeedSpawnerChina) | gap 638 = two spawns (Wildflower + Greenleaf) in the sweep; count and census equal | EA fix2d China sweep | barn `census=equal` with equal worth | worth still differs | **inferred** |
 | I-739-5 | 370 §167 | EA's arrival objects (`born foreign-objects ... objects=4`) on the born base camp are the travelling Sims / their arrival route, no WA luggage class | no luggage class in WA decompiled code (grep); SU makes `Suitcase` into inventory | EA fix2d Egypt census | `born-deferred-unknown-hh n=[1-9]` and base camp loaded | `household-held-born` on a base camp | **inferred** |
+
+## 742. EP census fix2e (2026-12-09, docs/370 §168, `bugfix/ea-ep-census2-1209`, static + EA fix2c logs, not run)
+
+Same columns as §3. Decompiled `TreasureSpawnPoint` read; the rest from ts3native.log lines.
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-742-0 | 370 §168 | `SpawnTreasure` returns at once when `mSpawnedTreasure != null`; otherwise `PlaceTreasure` stores the new object in `mSpawnedTreasure`; `IsAdventureTreasure` marks `ReplaceSpawnedObjectWithAdventureItem` | decompiled TreasureSpawnPoint | - | - | - | **verified** |
+| I-742-1 | 370 §168 | The mark-side N+1 rows (Egypt / China / France, `diff none`, page-in `simheld=0/0`) are Sim content in the lot vector at the mark | elimination over the CbState count terms; §143 mechanism; varies per run | EA fix2e census | `parts ... at=mark ... simheld=x/1` on those lots and equal page-ins | `parts at=mark` with `simheld=.../0` and `unlisted=` or `residual` from another term | **provisional** |
+| I-742-2 | 370 §168 | `World.GetLotWorth` includes Sim content in the lot vector | the W gap goes with the N gap on the same lots | EA fix2e census | `simheld-worth` at the mark = the W gap | worth equal while simheld-worth > 0 | **provisional** |
+| I-742-3 | 370 §168 | China 0xADE500295BB04B30 worth +37 is the replay's chest / treasure-component reset changing contents value | count + census equal; replay `chests=3 treasure=3 spawn=0` on that lot only | EA fix2e China census | parts line worth gap only on replay-reset lots | worth gap on a lot without a reset | **provisional** |
+| I-742-4 | 370 §168 | 0xF5900029235C4D10's DiveWellFragment came from EA's `TreasureSpawnPoint.OnTravelComplete` (lot paged in before TravelComplete, replay not due) | no replay line; parent TableEndTomb slot; a spawn-point class | EA fix2e Egypt census | `tomb treasure check lot=0xF5900029235C4D10 ... kept=1` and the lot equal | still extra with a skip line `travel=1` | **provisional** |
