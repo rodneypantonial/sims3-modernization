@@ -7014,3 +7014,15 @@ Readiness:
   pending checks per re-cloud attempt.
 - Inference: the pick's check ends inside the 60 s retry window (fix2 had it still queued after the fixed 20 s wait): docs/51
   I-OBJT-6, checked by the job's `recloud retries=` line and the out line.
+
+## 181. Station `remade=refused` diag and `remade=pending` (2026-12-10, `bugfix/ea-station-pending-1209` EA, `bugfix/clouded-station-pending-1209` Steam, built EA, NOT RUN)
+
+Trigger: `su-clouded-sweep-1208l-sp-ea-fix2g` FAILed only on the forbidden line `clouded-ids: station lot=0x29BC0050C0AD99A0 stations=1 pieces=0 remade=refused`; every sweep lot was fine. At the mark the lot had 9 objects: the GroupScienceStation with no pieces, still pending assembly. At page-in `random=4 late=4`, census equal, ids kept=9: the 4 pieces arrive late and StationPieceOut (§173) keeps them out. `CbStationsNow` then sees pieces=0 and `StationRemade` returns null at the id check (station id missing from the mark or now ids) or at the slots check (0 slots now while the mark had pieces). Which one fired was not logged. [verified: result file; the two null branches by reading `CloudedEpCensusCore.StationRemade`]
+
+Change (diag and log text only, the result of `StationRemade` is unchanged, no new switch, behaviour of every lot identical):
+- The line now ends with `why=<id|len|pieces|other|pending> markPieces=<n> markPending=<n>` when refused (`CloudedEpCensusCore.StationWhy`).
+- `remade=pending` instead of `remade=refused` only when every station is in the mark and now ids (so never the id branch), had 0 pieces at the mark, was pending assembly, has no slot now and no station piece is on the lot (`pieces == 0`): pre-assembly at both ends, EA's 0-minute assembly alarm adds the pieces. Every other refusal stays `remade=refused`, which the queues keep forbidden.
+- If `why=id` shows in the next run, the refusal was the station id missing: it stays refused and is a bug to chase, not to allow.
+- [inferred] The pending rule can only fire on a refusal that `StationRemade` raised for another reason (slots/contained length differ); if the refusal was the slots check with pieces at the mark, the diag shows `why=pieces` and the rule does not apply. The rerun decides.
+
+Checks: `tools/selftest/epcensus` (7 new cases, 4 new mutants; 51/51 core mutants), set `clouded-1208l-ea169-sp-fix2h-ac` (fix2g-ac + this change), queue `world-su-station-fix2h-1209-ea` (su sweep + alarmcarry + recloudpend).
