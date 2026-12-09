@@ -139,7 +139,7 @@
  { "file": "CloudedRecloud.cs", "text": "if (e.Value >= 6 || o is Lot || o is SimDescription || o is Household) continue;", "cls": "vanilla", "test": "pin (names a household, no scope decision)" },
  { "file": "CloudedRecloud.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedRecloud.cs", "text": "if (lot == null || lot.IsWorldLot || lot.Household == null || lot.Household == hh || CbIndex(lot.LotId) >= 0) continue;", "cls": "harness", "test": "pin (harness)" },
- { "file": "CloudedRecloud.cs", "text": "foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) return lot.LotId;", "cls": "harness", "test": "pin (harness)" },
+ { "file": "CloudedRecloud.cs", "text": "foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) { sim = true; break; }", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedRecloud.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedRecloud.cs", "text": "if (lot == null || lot.IsWorldLot || CbIndex(lot.LotId) >= 0 || hh != null && lot.Household == hh) continue;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedRecloud.cs", "text": "else if (kind == \"npccar\") k = lot.Household != null && lot.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>().Length > 0;", "cls": "harness", "test": "pin (harness)" },
