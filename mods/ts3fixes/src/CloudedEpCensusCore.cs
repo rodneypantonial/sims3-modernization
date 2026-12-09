@@ -130,6 +130,26 @@ namespace Ts3Fixes
             return r;
         }
 
+        // E: why StationRemade refused (diag only, never changes the result): "pending" = every station is in the mark and now, had no piece
+        // at the mark, was pending assembly and has no slot now (pre-assembly at both ends: EA's 0-minute alarm adds the pieces);
+        // "id" = a station id missing from the mark or now ids (stays refused); "len" = slots/contained differ; "pieces" = pieces at the mark; else "other".
+        public static string StationWhy(List<ulong> markIds, List<ulong> nowIds, List<Station> stations)
+        {
+            if (stations == null || stations.Count == 0) return "other";
+            Dictionary<ulong, bool> mark = new Dictionary<ulong, bool>(), now = new Dictionary<ulong, bool>();
+            foreach (ulong v in markIds) mark[v] = true;
+            foreach (ulong v in nowIds) now[v] = true;
+            string why = "pending";
+            foreach (Station s in stations)
+            {
+                if (!(mark.ContainsKey(s.Id) && now.ContainsKey(s.Id))) return "id";
+                if (s.Slots.Count != s.Contained.Count) return "len";
+                if (s.MarkPieces.Count != 0) why = "pieces";
+                else if (!s.MarkPending || s.Slots.Count != 0) { if (why == "pending") why = "other"; }
+            }
+            return why;
+        }
+
         // E: ids (and their classes) without the ones in drop
         public static void Without(List<ulong> ids, List<string> cls, List<ulong> drop, out List<ulong> ids2, out List<string> cls2)
         {
