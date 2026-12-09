@@ -6830,3 +6830,25 @@ Jobs `bp/ol-clouded-holdersr2` of `clouded-r1f-batch2-rerun1-1208` (chain cloude
   - AP: the only HorseJump lot `0x08F3003F5F1156E0` is refused at the mark (`pins: world builder data,HorseJump`), so `holder
     horsejump` cannot pass on AP as the repro stands; AP's holder steps run after the fill too (left 0).
 - Queue `clouded-holdersr2-rerun1-1209` (bp + ol, pinned to 1208n, which holds §156). Dry-run only.
+
+## 158. l1 SV triage: parked jobs dropped by Overwatch's load cleanup, stale manifest requires on every save-complete queue (2026-12-09, `bugfix/l1-sv-1209`, queues only)
+
+Jobs `sv-l1-prosports-1207`, `sv-l1-rhquery-1207`, `sv-l1-venue-1207` of `clouded-l1-1207-cost1208` (chain clouded-cost-1208,
+22:01Z-22:22Z, set 1208n `736211c29`, agent package `clouded-cost-1208n`).
+- **careers differs (prosports 6, rhquery 1)** [verified, log]: every differing Sim was parked (`rhhh park sim=..`) in the born
+  game, none held (`held 0`, `rabbit-hole rebind jobs=62 bound=62 dropped=0` is the held set). NRaas Overwatch's load cleanup
+  then drops the parked job: `rhhh read before init sim=Vita Alto why=leave job by Fixes.RhHhLend < RhHhCareerHook.LeaveJobNow <
+  Corrections.FixCareer < CleanupCareers.OnDelayedWorldLoadFinished < Common.OnDelayedLoadFinished` (the rabbit hole object does
+  not exist yet, so the lend has no building and EA's LeaveJobNow runs). Rows: Judy Bunch Science:6, Gobias Koffi Science:4,
+  Susan Wainwright Science:5, Boyd Wainwright Science:4 (science lab), Gus Hart PTGroceryStoreClerk:1 (NPCs), Vita Alto
+  Political:6 (City Hall, **household**), each `-> -/-` (job, level, location and schedule gone). Not one of G1-G5 by name, but
+  inside the `feature/careers-park-all-1209` LeaveJob gate: forwarded there, no careers code here.
+- **manifest-written / manifest-read** [verified, log + code]: stale as in §156 (`clouded-savecomplete: lots=2 .. save=game:0
+  left=0`, `manifests 0`). Dropped from every job whose ts3fixes package has kCloudedSaveComplete on (a package any job reads the
+  switch back from: tunables are built into the package): 447 jobs in 141 queues; 118 jobs on older packages keep them. The venue
+  job requires the save-complete `left=0` line instead (not added in bulk: the line is written only when lots > 0 and after the
+  re-clouds end).
+- **1 new ScriptError (venue)** [verified, log]: NRaas ErrorTrap `-- Recover Missing Logs -- Jared Frio` after the save-load; our
+  re-cloud de-sim walked him off (`clouded-desim: walkoff sim=Jared Frio .. result=destroyed unseen`), Overwatch's
+  RecoverMissingSims rebuilt him: docs/386 G2 (lane L2 farmodrecover, paused). The venue job allows a bare-name line; G2 stays open.
+- Rerun: `clouded-l1-rerun1-1209` (venue only); prosports and rhquery wait for the careers lane.

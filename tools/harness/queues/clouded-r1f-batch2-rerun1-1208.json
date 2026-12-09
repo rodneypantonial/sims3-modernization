@@ -52,22 +52,6 @@
         "clouded: born list lw/clouded/skip/x.txt lots=0 (no list file)"
       ]
     },
-    "clouded: born manifest-written lots=[1-9]": {
-      "match": [
-        "clouded: born manifest-written lots=5 result=0 clock=00000000000a"
-      ],
-      "noMatch": [
-        "clouded: born manifest-fail lots=-1 result=0 clock=0"
-      ]
-    },
-    "clouded: born manifest-read lots=": {
-      "match": [
-        "clouded: born manifest-read lots=4 of 4 (not empty 0, not found 0) x"
-      ],
-      "noMatch": [
-        "clouded: born manifest-written lots=4"
-      ]
-    },
     "cloudedborn: npcpick lot ": {
       "match": [
         "[t] cloudedborn: npcpick lot 0x00000000ABCDEF01 forced 2 left 7"
@@ -1404,8 +1388,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -1505,8 +1487,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -1606,8 +1586,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
@@ -1673,8 +1651,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
@@ -1737,8 +1713,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -1824,8 +1798,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -1911,8 +1883,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -1994,8 +1964,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -2095,8 +2063,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -2200,8 +2166,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -2299,8 +2263,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -2396,8 +2358,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -2499,8 +2459,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -2609,8 +2567,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -2702,8 +2658,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -2795,8 +2749,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
@@ -2887,7 +2839,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots [1-9]": 1,
         "^ts3fixes: cloudedborn: refused lot=0x[0-9A-F]{16} objects=-?\\d+ rules: ": 1,
