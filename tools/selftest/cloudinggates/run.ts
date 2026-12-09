@@ -266,7 +266,7 @@ const MUTS: [string, string, string, string, string][] = [
   ['LOT', 'CloudedCore.cs', 'replay check: no ceiling', 'return dataObjectsLeft <= 0 || passes >= kWbdMaxPasses;', 'return dataObjectsLeft <= 0;'],
   ['LOT', 'CloudedCore.cs', 'save drain: no ceiling', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return !travel && pending > 0;'],
   ['LOT', 'CloudedCore.cs', 'save drain: travel waits', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return pending > 0 && frames < kSaveDrainFrames;'],
-  ['LOT', 'CloudedCore.cs', 'settle: no ceiling', '&& tries >= 0 && tries < kSettleMaxTries;', '&& tries >= 0;'],
+  ['LOT', 'CloudedCore.cs', 'settle: no ceiling', '&& tries < kSettleMaxTries;', ';'],
   ...(hasCsl ? [
     ['CSL', 'CloudedCore.cs', 'hold: unknown proxy held', 'return scriptLogic && proxyBound == kNo; }', 'return scriptLogic && proxyBound != kYes; }'],
     ['CSL', 'CloudedCore.cs', 'hold: any object', 'return scriptLogic && proxyBound == kNo; }', 'return proxyBound == kNo; }'],

@@ -3042,6 +3042,22 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   `ids: ep-venue exempt lot=<id> gone=<n> new=<n>`. Page-in and round-trip checks stay exact; household / selected / unknown-scope
   rules unchanged (the venue lot holds no household). Selftest cloudedidentity: 7 checks (exempt; not exempt without target, new game,
   type change, commercial, venue subtype), 2 glue rows.
+- **2026-12-09 l3 1208n (sv/bp-clouded-l3, clouded-l3-1207-cost1208) [verified, log]: the exemption never fired on Steam either.**
+  `clouded-ids: differs lot=0x7D6F001A00D62480 when=op gone 129 new 669` (SV Central Park) and `lot=0xF59000345CBEAA20 when=op
+  gone 39 new 577` (BP Bridgeport Acres); both `marked-venue sub=kBigPark`, paged in `why=ep venue placement` census=equal, then
+  EA re-placed the park. Two gaps: (1) parks are in `sEpAlwaysMissing` (EA never counts them present), so EA re-places a lot that
+  already is a BigPark; the rule's "type changed" clause refused it; (2) the op read `GameStates.IsNewGame`, which
+  `PlayFlowState.Shutdown` sets false before the op (EA laptop finding). Fix (bugfix/l3-ids-1209): new game is read at B4 only
+  (`sCiEpNew`, EA's own gate); the B4 targets are dropped at world quit (`CiEpReset`, no stale targets on a later load); a same-type
+  lot is exempt only when its subtype is always-missing AND no reference id survived (`CloudedIdentityCore.AllGone`, EA's
+  bulldoze). Selftest cloudedidentity: +7 checks, +3 glue rows, +6 mutants (57/57 killed).
+  Same bp job, forbidden `pagein-forced-retry lot=0xF5900033BA9E8A30 failed=1 why=play flow` (Floodgate Apartments; in every BP
+  job of set 1208n, 20 logs) [verified log; branch inferred]: EA's `Lot.MoveOut` at world load runs `CbLotHook` "move-out" while
+  the active household is unknown; `CbClearEnsure` returned the silent `lot.Household != null && !hhKnown` -7 with no lag, so it
+  counted a failure and the play flow pass paged it in as a forced retry (census=equal). Now that refusal is a settle lag
+  (`CloudedCore.kLagHousehold`, up to `kSettleHouseholdMaxTries` 600 uncounted tries, then the counted ceiling as before): the
+  play-flow page-in logs `settled ... lag=household`. Household rule unchanged (nothing on the lot is touched while unknown).
+  Selftest cloudedcensus +5 checks, +3 mutants (112/112); cloudinggates 94/94.
 
 ## 71. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §71.6 built, NOT RUN)
 

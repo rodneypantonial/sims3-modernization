@@ -1057,6 +1057,12 @@ static class CloudedCensusTest
         Check(!CloudedCore.SettleWait(0, CloudedCore.kLagNone), "a real refusal (in use, household, retry foreign) counts at once");
         Check(!CloudedCore.SettleWait(0, 7) && !CloudedCore.SettleWait(-1, CloudedCore.kLagView), "unknown lag or odd tries: counted");
         Check(CloudedCore.LagName(CloudedCore.kLagView) == "view" && CloudedCore.LagName(CloudedCore.kLagDestroy) == "destroy" && CloudedCore.LagName(0) == "none", "lag names");
+        // l3 1208n BP Floodgate Apartments: a household lot while the active household is unknown (load) waits uncounted until play flow
+        Check(CloudedCore.SettleWait(CloudedCore.kSettleMaxTries, CloudedCore.kLagHousehold), "household unknown: waits past the view cap");
+        Check(CloudedCore.SettleWait(CloudedCore.kSettleHouseholdMaxTries - 1, CloudedCore.kLagHousehold), "household unknown: last uncounted try waits");
+        Check(!CloudedCore.SettleWait(CloudedCore.kSettleHouseholdMaxTries, CloudedCore.kLagHousehold), "household unknown: cap reached, counted (ceiling)");
+        Check(!CloudedCore.SettleWait(-1, CloudedCore.kLagHousehold), "household unknown: odd tries counted");
+        Check(CloudedCore.LagName(CloudedCore.kLagHousehold) == "household", "lag name household");
         List<string> kept = new List<string> { "G.WeatherStone" };
         Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");

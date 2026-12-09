@@ -225,8 +225,12 @@ namespace Ts3Fixes
         static Dictionary<ulong, int[]> sCiEpBefore = new Dictionary<ulong, int[]>();
         static int[] sCiEpSubs = new int[0];
         static bool sCiEpNew;
-        static void CiEpTargets(List<ulong> targets, int[] venueSubs, bool newGame)
+        static int[] sCiEpAlways = new int[0];
+        // world quit: the next load records its own targets (a save load after a new game must not inherit them)
+        static void CiEpReset() { sCiEpBefore = new Dictionary<ulong, int[]>(); sCiEpSubs = new int[0]; sCiEpAlways = new int[0]; sCiEpNew = false; }
+        static void CiEpTargets(List<ulong> targets, int[] venueSubs, bool newGame, int[] alwaysMissing)
         {
+            sCiEpAlways = alwaysMissing ?? new int[0];
             Dictionary<ulong, int[]> b = new Dictionary<ulong, int[]>();
             foreach (ulong id in targets)
             {
@@ -240,8 +244,9 @@ namespace Ts3Fixes
             int[] before;
             Lot l = LotManager.GetLot(id);
             bool target = sCiEpBefore.TryGetValue(id, out before) && l != null;
-            if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew && Sims3.Gameplay.GameStates.IsNewGame, before[0] == 1, before[1],
-                l.LotType == LotType.Commercial, (int)l.CommercialLotSubType, sCiEpSubs)) return false;
+            // new game as EA's own gate saw it at B4: PlayFlowState.Shutdown sets IsNewGame=false before the op runs (EA laptop run)
+            if (!target || !CloudedIdentityCore.EpVenueExempt(true, sCiEpNew, before[0] == 1, before[1],
+                l.LotType == LotType.Commercial, (int)l.CommercialLotSubType, sCiEpSubs, sCiEpAlways, CloudedIdentityCore.AllGone(want, ids))) return false;
             string[] g = CloudedIdentityCore.IdDiff(want, ids, 0).Split(' ');   // "gone N new M"
             CbDiag("ids: ep-venue exempt lot=0x" + id.ToString("X16") + " gone=" + g[1] + " new=" + g[3]);
             return true;
