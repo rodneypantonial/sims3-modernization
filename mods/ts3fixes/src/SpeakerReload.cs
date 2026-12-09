@@ -6,7 +6,7 @@ using Sims3.Gameplay.Objects.Electronics;
 
 namespace Ts3Fixes
 {
-    // docs/370 §170 (EA bug; ledger docs/51 §755): EA loses the wall speaker's stereo effect on a plain save / reload.
+    // docs/370 §173 (EA bug; ledger docs/51 §755): EA loses the wall speaker's stereo effect on a plain save / reload.
     // Root cause [verified, decompiled 1.67]: GameObject.Init (GameObject.cs:6124-6167) runs OnLoad, then LotManager.PlaceObjectOnLot
     // (WallMountedSpeaker.InternalOnSetLotCurrent sets StereoMaster to the lot's master; the setter pushes, Stereo.AddPeripheralStereoSpeaker,
     // only when the reference changes, WallMountedSpeaker.cs:525, and the loaded reference is equal), then OnStartup, whose last statement
@@ -15,7 +15,7 @@ namespace Ts3Fixes
     // (80475205 -> 2A7BABD3). No managed hook on OnStartup exists without replacing EA's assembly, so the fix replays after the load.
     //   Fix (kSpeakerReloadFix, default off, independent of clouding): at World.OnWorldLoadFinished every lot with a wall speaker gets the
     //   §166 re-push (MrpPushLot: EA's own AddPeripheralStereoSpeaker; a broken speaker only its list + effect steps).
-    // Household lots included on purpose (docs/370 §170.2): an EA bug fix that only restores EA's own pre-save state with EA's own call
+    // Household lots included on purpose (docs/370 §173.2): an EA bug fix that only restores EA's own pre-save state with EA's own call
     // (no teleport, fake, skip or cut), so no household / unknown-scope exemption; 6116 counts the household lots it reached.
     // Memory only, nothing in a save. Counters 6113-6116.
     public static partial class Fixes

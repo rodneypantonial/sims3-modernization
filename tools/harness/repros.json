@@ -264213,7 +264213,7 @@
   },
   {
     "id": "clouded-hbdock-ip",
-    "bug": "docs/370 §172: docked non-household houseboat units cloud and uncloud like a static lot: pairing, ports, departure gate, visual, save/load",
+    "bug": "docs/370 §174: docked non-household houseboat units cloud and uncloud like a static lot: pairing, ports, departure gate, visual, save/load",
     "fix": "ts3fixes CloudedHouseboats.cs / CloudedHouseboatsCore.cs / CloudedRecloudUnit.cs (kCloudedHouseboats) + ts3native [Clouded] HouseboatVisual (op 10 mark, op 11 live capture)",
     "save": "menu",
     "note": "NOT RUN (2026-12-09, feature/clouded-houseboats-docked-1209). Isla Paradiso: game 1 marks units (census), game 2 born + filled; pairing + ports checks; an NPC unit re-clouds (live visual capture), ports while clouded, pages in (alarm re-armed), re-clouds, is saved (the save pages it in), reloaded, pairing + status; last, a departure due in 60 min refuses the unit re-cloud.",
@@ -264503,7 +264503,7 @@
           ]
         },
         "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
-        "note": "docs/370 §172: born game filled: every live hull paired (port gangway on its lot, back-ref, lot parented), NPC move alarms armed"
+        "note": "docs/370 §174: born game filled: every live hull paired (port gangway on its lot, back-ref, lot parented), NPC move alarms armed"
       },
       {
         "cmd": "reflect_call",

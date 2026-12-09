@@ -73,7 +73,7 @@ function rules(s: Src, tuning: string): string[] {
   const det = s.rc.indexOf('try { detached = RcDetach(kept); }'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSlice sl = new RcSlice();');
   if (!(det > 0 && mk > det && mk < drop)) e.push('RcOut: MrpMark once the row is written (after the detach), before the drop');
   if ((s.rc.match(/MrpWorldReset\(\);/g) ?? []).length < 2) e.push('world load / quit must drop the marks');
-  // kSpeakerReloadFix (docs/370 §170): the same push after a plain save load, own switch, no clouding needed, same scope rule
+  // kSpeakerReloadFix (docs/370 §173): the same push after a plain save load, own switch, no clouding needed, same scope rule
   if (!s.inst.includes('[Tunable] public static bool kSpeakerReloadFix = false;')) e.push('kSpeakerReloadFix must exist, default off');
   if (!tuning.includes('<kSpeakerReloadFix value="False" />')) e.push('kSpeakerReloadFix missing from TUNING_XML');
   if (!s.inst.includes('try { Fixes.SpeakerReloadWorldLoad(); } catch (Exception) { }')) e.push('SpeakerReloadWorldLoad must run at World.OnWorldLoadFinished');
@@ -81,7 +81,7 @@ function rules(s: Src, tuning: string): string[] {
   const gate = srl.indexOf('if (!Instantiator.kSpeakerReloadFix) return;'), pu = srl.indexOf('MrpPushLot(lot, lot.LotId, ref pushed, ref listFx, ref noMaster);');
   if (gate < 0 || pu < 0 || gate > pu) e.push('speaker reload: switch gate before any push');
   if (s.sr.includes('cloudedborn') || s.sr.includes('MrpOn()')) e.push('speaker reload must not need clouding');
-  // exact EA bug fix (docs/370 §170.2): household lots included, so no scope refusal and no deferral may come back
+  // exact EA bug fix (docs/370 §173.2): household lots included, so no scope refusal and no deferral may come back
   if (s.sr.includes('MrpScope(') || s.sr.includes('kScopeHousehold') || s.sr.includes('kScopeLater')) e.push('speaker reload: no household / unknown-scope skip (exact EA bug fix)');
   if (!srl.includes('if (lot.Household != null) household++;')) e.push('speaker reload: household lots counted (6116)');
   if (!s.mp.includes('MrpPushLot(lot, id, ref pushed, ref listFx, ref noMaster);')) e.push('page-in re-push and reload share MrpPushLot');

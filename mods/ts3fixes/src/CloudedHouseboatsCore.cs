@@ -21,7 +21,7 @@ namespace Ts3Fixes
             "hull not on the dock lot", "hull has no houseboat lot", "hull in use or driven", "unit numbers full", "two hulls claim the gangway",
             "household port lot", "departure due within the page-in lead" };
 
-        // ---- departure gate (docs/370 §172, behind kCloudedHouseboats) ----
+        // ---- departure gate (docs/370 §174, behind kCloudedHouseboats) ----
         // EA's only NPC departure is Houseboat.NpcMovePortCallback, a NeverPersisted alarm the hull arms at OnStartup (daily, 8-20 h);
         // it moves only a boat whose houseboat lot has a non-active household [verified, decompiled]. A boat whose alarm is due
         // within one page-in lead, or whose helm (or hull) has an interaction queued, or whose alarm time cannot be read, never clouds.

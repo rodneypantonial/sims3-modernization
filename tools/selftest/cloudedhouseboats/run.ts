@@ -37,7 +37,7 @@ const need: [string, string, string][] = [
   [glue, 'busy, units, twoHulls,', 'mark passes the conflict'],
   [unit, 'busy, 0, twoHulls,', 'unit re-cloud passes the conflict'],
   [cen, 'if (sHbObj.Count > 0 && sHbObj.ContainsKey(g.ObjectId)) continue;', 'hull / gangway pin skip'],
-  // docs/370 §172: port household + departure gates in both unit gates, selected Sim, NPC homes exactly as static lots
+  // docs/370 §174: port household + departure gates in both unit gates, selected Sim, NPC homes exactly as static lots
   [glue, 'HbPortHousehold(dock), hull != null && HbDepartSoon(hull, helmQ));', 'mark passes port household + departure'],
   [unit, 'HbPortHousehold(dock), HbDepartSoon(hull, HbHelmQueued()));', 'unit re-cloud passes port household + departure'],
   [glue, 'Sim sel = PlumbBob.SelectedActor;', 'selected Sim on a houseboat counts'],
@@ -49,7 +49,7 @@ const need: [string, string, string][] = [
   [unit, 'CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0)', 'unit re-cloud captures the live hull for the visual (op 11)'],
   [glue, 'public static string CloudedHouseboatCheck(string op)', 'harness check entry (pairing, ports, depart-soon)'],
   // docs/370 §78.2 unit re-cloud glue
-  [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats', 'unit re-cloud switch gate (needs cloudedrecloud + kCloudedHouseboats, docs/370 §172)'],
+  [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats', 'unit re-cloud switch gate (needs cloudedrecloud + kCloudedHouseboats, docs/370 §174)'],
   [unit, 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household (HullHousehold unit-tested in householdexempt)'],
   [unit, 'CloudedHouseboatsCore.Candidate(HbHouseholdSails(),', 'unit re-cloud: household sails first'],
   [unit, 'CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit))', 'unit word on the houseboat page row'],
@@ -84,7 +84,7 @@ const mutants: [string, string, string][] = [
   ['stale back-ref used', 'return backRefLive && !backRefClaimsOther ? kPairBackRef : kPairNone;', 'return backRefLive ? kPairBackRef : kPairNone;'],
   ['conflict clouds', 'if (twoHulls) return kTwoHulls;', ''],
   ['unit op lifts any lot', 'if (lot == 0) return false;', 'if (lot != 0) return true;'],
-  // docs/370 §172
+  // docs/370 §174
   ['household port clouds', 'if (portHousehold) return kPortHousehold;', ''],
   ['departure ignored', 'if (hull && departSoon) return kDepartSoon;', ''],
   ['departure on an empty dock', 'if (hull && departSoon) return kDepartSoon;', 'if (departSoon) return kDepartSoon;'],
@@ -109,7 +109,7 @@ for (const [name, from, to] of mutants) {
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
 
-// branch coverage of the core (docs/370 §172): every `if (cond)` and every `cond ? a : b` condition is wrapped in a probe that
+// branch coverage of the core (docs/370 §174): every `if (cond)` and every `cond ? a : b` condition is wrapped in a probe that
 // records which outcomes the test reached; each outcome is one branch. Both outcomes of every condition must be reached.
 export function instrument(src: string): { code: string; n: number } {
   let out = '', i = 0, n = 0;

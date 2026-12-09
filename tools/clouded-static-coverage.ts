@@ -5,7 +5,7 @@
 //
 //   node tools/clouded-static-coverage.ts [--worlds-dir game-copy/worlds/ea] [--game <TS3 install, product OBJKs only, read-only>]
 //        [--decomp game-copy/decompiled] [--decomp-extra game-copy/decompiled-cc] [--atlas <boundless-atlas dir>] [--rv-save <Rivervue .nhd>] [--rv-cc <Mods\Packages\Rivervue>]
-//        [--csv docs/data/clouded-static-coverage-1208.csv] [--md docs/data/clouded-static-coverage-1208.md] [--houseboats]   (count houseboat units: kCloudedHouseboats on, docs/370 §172)
+//        [--csv docs/data/clouded-static-coverage-1208.csv] [--md docs/data/clouded-static-coverage-1208.md] [--houseboats]   (count houseboat units: kCloudedHouseboats on, docs/370 §174)
 //   node tools/clouded-static-coverage.ts --self-check        synthetic fixtures, no game data
 //
 // Lever set: every clouded integration lever the scan models is on (houseboats, world types + 3b, de-sim + apartments, ownables,
@@ -382,7 +382,7 @@ async function main() {
   }
   const kb: Know[] = existsSync(kbFile) ? JSON.parse(readFileSync(kbFile, 'utf8')).records : [];
   // houseboats parked for the next RC (Rodney 12-08): their lots and docks print as excluded, not as holders; --houseboats
-  // (docs/370 §172) counts them, for a build with kCloudedHouseboats on
+  // (docs/370 §174) counts them, for a build with kCloudedHouseboats on
   HB.on = !!a.houseboats;
   OWN.on = SP.tombs = SP.festivals = FR.on = SPW.on = SR.on = TP.on = UR.on = TS.on = RP.on = DS.desim = DS.apt = true;
   const wdir = a['worlds-dir'] ?? join(ROOT, 'game-copy/worlds/ea'), game = a.game ?? 'C:/Program Files (x86)/Steam/steamapps/common/The Sims 3';

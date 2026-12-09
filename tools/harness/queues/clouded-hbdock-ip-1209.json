@@ -1,5 +1,5 @@
 {
-  "note": "clouded-hbdock-ip-1209 (docs/370 §172, branch feature/clouded-houseboats-docked-1209): correctness queue, NOT in any chain; IP docked houseboat units with kCloudedHouseboats on. Dry-run clean; runs on Rodney's go.",
+  "note": "clouded-hbdock-ip-1209 (docs/370 §174, branch feature/clouded-houseboats-docked-1209): correctness queue, NOT in any chain; IP docked houseboat units with kCloudedHouseboats on. Dry-run clean; runs on Rodney's go.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
@@ -667,7 +667,7 @@
   "jobs": [
     {
       "id": "ip-clouded-hbdock",
-      "note": "docs/370 §172 (NOT RUN): docked non-household houseboat units on clouded-cost-1208o + kCloudedHouseboats + kCloudedAlarmCarry, [Clouded] HouseboatVisual=1, ImposterVeto=1. Census (game 1 mark), born visual, unit round trip with live visual capture, ports while clouded, pairing after page-in and after save/reload, departure gate. Visual by screenshot is manual (not asserted).",
+      "note": "docs/370 §174 (NOT RUN): docked non-household houseboat units on clouded-cost-1208o + kCloudedHouseboats + kCloudedAlarmCarry, [Clouded] HouseboatVisual=1, ImposterVeto=1. Census (game 1 mark), born visual, unit round trip with live visual capture, ports while clouded, pairing after page-in and after save/reload, departure gate. Visual by screenshot is manual (not asserted).",
       "asi": "game-copy/ts3native.asi.hbdock-1209",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
       "fixesPackage": "game-copy/ts3fixes.package.hbdock-1209",

@@ -1852,7 +1852,7 @@ Rodney: "the goal is to be able to cloud lots as necessary". Branch `gaps/lever2
 |---|---|
 | empty port (gangway, no hull) | yes, unit of 1 |
 | port + docked hull + houseboat lot with no household, hull idle (not in use, no driver), hull on the dock lot, lot bound to the hull | yes, unit of 2 |
-| port + docked NPC-household houseboat | only through UnloadDesim (§42), as a static NPC home (§172: direct `UdOn`/`UdLive`, live scan only) |
+| port + docked NPC-household houseboat | only through UnloadDesim (§42), as a static NPC home (§174: direct `UdOn`/`UdLive`, live scan only) |
 | household houseboat, unknown scope, hull driven or in use, hull at sea or sailing | never |
 | any port while the household lives on or stands on a houseboat, or the household is unknown | never (live: every unit pages in) |
 
@@ -7800,7 +7800,7 @@ Effort: build ~1-2 h agent time after the run names the paths; one BP job (~25 m
 **Next run.** `careers-1208o-rerun1-1209` (pinned to 653a45ef1) carries load-drop and leave-run; add G-a..c first (package
 rebuild + repin) if the rerun has not started, else read load-drop / leave-run and decide shape (i) / (ii) from the owner field.
 
-## 170. Speaker reload fix: EA loses the wall speaker's stereo effect on a plain save / reload (2026-12-09, `bugfix/speaker-reload-fix-1209`, EA port `bugfix/ea-speaker-reload-1209`, built, NOT RUN)
+## 173. Speaker reload fix: EA loses the wall speaker's stereo effect on a plain save / reload (2026-12-09, `bugfix/speaker-reload-fix-1209`, EA port `bugfix/ea-speaker-reload-1209`, built, NOT RUN)
 
 EA bug, independent of clouding (Rodney: fix EA bugs too). EA job `masterpush-vanilla-reload-ss-1209-ea` (EA 1.69, clouded off,
 release defaults): Starlight Shores lot `0x5DE50042E9F4D110`, 3 wall speakers under a `StereoCheap`: before the save
@@ -7856,7 +7856,7 @@ the queue below passes (repro + verify).
 ### 170.3 Tests, builds, queues, readiness (offline, 2026-12-09)
 
 - **Selftest** `tools/selftest/cloudedmasterpush/run.ts` (extended): 8 wiring rules (switch default off and in TUNING_XML, hooked at
-  world load, switch gate before any push, no clouding switch read, no scope skip or deferral (household included, §170.2), household
+  world load, switch gate before any push, no clouding switch read, no scope skip or deferral (household included, §173.2), household
   lots counted, the page-in re-push and the reload share `MrpPushLot`) and 8 wiring mutants, all killed: `srl-default-on`,
   `srl-tuning-missing`, `srl-not-hooked`, `srl-gate-removed`, `srl-needs-clouding`, `srl-household-skipped`,
   `srl-household-uncounted`, `srl-own-push`. The replay decision (`SpeakerReplay`) and the
@@ -7866,12 +7866,12 @@ the queue below passes (repro + verify).
   count) are pinned by the wiring rules above; the live repro covers `kAdd` on a non-household lot only (open: a household-lot speaker run). householdexempt 42 / 42 (SpeakerReload.cs is outside its sweep's file set;
   its household test is in cloudedmasterpush).
 - **Static**: Steam build compiles, `refs-resolve-check` 0 unresolved (Steam 1.67; the one by-name miss is the known ts3agent
-  `CasHandlers.cs:470`); EA port checked against 1.69 (§170.4).
+  `CasHandlers.cs:470`); EA port checked against 1.69 (§173.4).
 - **Builds**: Steam `ts3fixes.package.speaker-reload-1209` (release defaults + `kSpeakerReloadFix`, for the 1208q fold; the merger
-  adds the switch to the 1208q on-list). EA: see §170.4.
+  adds the switch to the 1208q on-list). EA: see §173.4.
 - **Pre-mortem** (each closed):
   1. Active household not set at `OnWorldLoadFinished`: no longer matters (scope is not read).
-  2. The speaker lot is the played lot: allowed now (§170.2); the repro's speaker lot is not the played lot (Villa De Grande
+  2. The speaker lot is the played lot: allowed now (§173.2); the repro's speaker lot is not the played lot (Villa De Grande
      `0x5DE50042E8863420`), so the household case is covered by the wiring rules, not live.
   3. Master not yet linked at load (new game from the world file, before EA's rank alarm): `no-master`, nothing pushed; EA's rank alarm
      pushes later as in vanilla (the first rows line, `fxm=3` in the vanilla job).
@@ -7890,13 +7890,13 @@ fix3b bytes), plus `-fix3c-vanilla` (release defaults + `kSpeakerReloadFix`) and
 commit) for the queue. Queue `ss-speaker-reload-1209-ea` (correctness, NOT RUN): the vanilla save / reload repro
 `masterpush-vanilla-reload-ss-ea` twice, clouded off: arm on (both rows lines `n=k fxm=k`, a pushed line for the speaker lot, a summary
 line with `pushed>0`, switch read back) and arm off (after the reload `fxm=0`, no `speaker-reload:` line, switch not on).
-`scriptErrorsMax: 0`; no household-untouched forbid (household lots included by design, §170.2).
+`scriptErrorsMax: 0`; no household-untouched forbid (household lots included by design, §173.2).
 Builds (2026-12-09, ts3fixes built against `game-copy/assemblies-ea169`, `refs-resolve-check --game assemblies-ea169`: 0 unresolved,
 1 known by-name miss `CasHandlers.cs:470`): ts3fixes `-fix3c` 684b9b2b5d91 (fix3b's 53 non-default switches + `kSpeakerReloadFix`),
 `-fix3c-vanilla` f7522d8c1830, `-fix3c-vanilla-off` bf1918224ebd; asi f6fb5a97b76a / ini ceb21da6a639 / agent b431ab56b789 (fix3b bytes).
 Readiness: selftest `cloudedmasterpush` PASS (19 wiring + 15 core + 1 model mutants killed, core 16/16 branches); queue dry-run
 `TS3_MACHINE=ea-laptop TS3_LAUNCH=ea` clean (preflight ok, regexCases pass, builds registered).
-## 172. Docked NPC houseboats cloud like a static lot (2026-12-09, `feature/clouded-houseboats-docked-1209`, built, NOT RUN)
+## 174. Docked NPC houseboats cloud like a static lot (2026-12-09, `feature/clouded-houseboats-docked-1209`, built, NOT RUN)
 
 Rodney 12-09: a non-household houseboat docked at a port clouds and unclouds exactly like a static lot: hull + lot objects, the
 dock pairing, its residents, alarms, the visual and save/load. Sailing stays design only (docs/394). Everything is behind
@@ -7947,7 +7947,7 @@ re-cloud op now also needs `kCloudedHouseboats` (`RcUnitsOn`).
 ### 172.5 Quality before the first run
 - Branch coverage of `CloudedHouseboatsCore` (every `if` and `?:` condition probed, both outcomes): **48/48** (24 conditions),
   checked by `tools/selftest/cloudedhouseboats/run.ts` (fails below 100%).
-- Mutation: **26/26 killed** (14 existing + 12 for §172: port rule dropped / after the conflict, departure dropped / on an empty
+- Mutation: **26/26 killed** (14 existing + 12 for §174: port rule dropped / after the conflict, departure dropped / on an empty
   dock / before busy, 10-arg overload departing, queued helm ignored, unreadable clouds, lead off by one / shortened, vacant boat
   departs, unarmed alarm departs). No survivors.
 - Glue shapes: 39 (switch gates, both gate call sites, selected Sim, alarm field name, unreadable = departing, NPC homes as static,

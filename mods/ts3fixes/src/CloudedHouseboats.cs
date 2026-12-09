@@ -21,7 +21,7 @@ namespace Ts3Fixes
     // Household: a houseboat of the household or of unknown scope, or driven, never clouds; while the household lives on or stands on
     // any houseboat every port unit stays loaded or pages in (EA's port pickers list loaded gangways only). NPC houseboat households
     // go through UnloadDesim (docs/370 §42) exactly as a static NPC home: the mark sets DesimClear, the live scan calls UdLive.
-    // docs/370 §172: a household port lot, the selected Sim on any houseboat and a departure due within the page-in lead also refuse.
+    // docs/370 §174: a household port lot, the selected Sim on any houseboat and a departure due within the page-in lead also refuse.
     public static partial class Fixes
     {
         static bool HbOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedHouseboats; }
@@ -37,7 +37,7 @@ namespace Ts3Fixes
         static int sHbSplitEpoch = -1, sHbLines;
 
         static void HbLog(string s) { if (sHbLines++ < 120) CbLogBoth(s); }
-        static void CbLogBoth(string s) { ShortcutLog(s); CbDiag(s); }   // uncapped: rare lines a queue reads (docs/370 §172)
+        static void CbLogBoth(string s) { ShortcutLog(s); CbDiag(s); }   // uncapped: rare lines a queue reads (docs/370 §174)
 
         // household on any houseboat (home or standing on one), or unknown: every port must stay loaded
         static bool HbHouseholdSails()
@@ -48,7 +48,7 @@ namespace Ts3Fixes
                 if (hh == null) return true;   // unknown scope counts as household
                 if (hh.LotHome != null && hh.LotHome.IsHouseboatLot()) return true;
                 foreach (Sim s in hh.Sims) if (s == null || (s.LotCurrent != null && s.LotCurrent.IsHouseboatLot())) return true;
-                Sim sel = PlumbBob.SelectedActor;   // docs/370 §172: the selected Sim counts even outside the household list
+                Sim sel = PlumbBob.SelectedActor;   // docs/370 §174: the selected Sim counts even outside the household list
                 return sel != null && sel.LotCurrent != null && sel.LotCurrent.IsHouseboatLot();
             }
             catch (Exception) { return true; }
@@ -102,7 +102,7 @@ namespace Ts3Fixes
             return CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));
         }
 
-        // docs/370 §172: the dock lot's own household is the player's, or the scope is unknown
+        // docs/370 §174: the dock lot's own household is the player's, or the scope is unknown
         static bool HbPortHousehold(Lot dock)
         {
             Household hh = Household.ActiveHousehold;
@@ -110,7 +110,7 @@ namespace Ts3Fixes
             return CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));
         }
 
-        // docs/370 §172: hulls with an interaction queued on their helm or on the hull itself (any Sim): a departure in the making
+        // docs/370 §174: hulls with an interaction queued on their helm or on the hull itself (any Sim): a departure in the making
         static Dictionary<ObjectGuid, bool> HbHelmQueued()
         {
             Dictionary<ObjectGuid, bool> q = new Dictionary<ObjectGuid, bool>();
@@ -131,7 +131,7 @@ namespace Ts3Fixes
             return q;
         }
 
-        // docs/370 §172: EA's NPC move alarm (Houseboat.mNpcMoveAlarmHandle, NeverPersisted, armed at OnStartup on the hull's lot
+        // docs/370 §174: EA's NPC move alarm (Houseboat.mNpcMoveAlarmHandle, NeverPersisted, armed at OnStartup on the hull's lot
         // manager, or Global with no lot) due within the page-in lead; unreadable = departing
         static FieldInfo sHbMoveAlarm;
         static bool HbDepartSoon(Houseboat hull, Dictionary<ObjectGuid, bool> helmQ)
@@ -161,7 +161,7 @@ namespace Ts3Fixes
             return soon;
         }
 
-        // harness (docs/370 §172, queue clouded-hbdock-ip-1209), reflect_call Ts3Fixes.Fixes.CloudedHouseboatCheck:
+        // harness (docs/370 §174, queue clouded-hbdock-ip-1209), reflect_call Ts3Fixes.Fixes.CloudedHouseboatCheck:
         //   "pairing": every live hull: docked, its port gangway on the lot it stands on, the gangway's back-reference, the houseboat
         //     lot parented to it, EA's NPC move alarm armed (a paged-in hull re-arms it at OnStartup). Read-only.
         //   "ports": the ports EA lists for every NPC houseboat household (Helm.GetValidPortsForHousehold): none may be clouded. Read-only.
@@ -258,7 +258,7 @@ namespace Ts3Fixes
 
         static int HbUnitAtMark(ulong id) { int u; return sHbUnit.TryGetValue(id, out u) ? u : 0; }
 
-        // a unit member's decision, as a static lot's (docs/370 §172): the houseboat-lot rule is the unit's (lifted); NPC homes as
+        // a unit member's decision, as a static lot's (docs/370 §174): the houseboat-lot rule is the unit's (lifted); NPC homes as
         // static NPC homes: the mark already set DesimClear under UdOn (CbMark), the live scan clears the Sims with UdLive only for
         // the rules UnloadDesim lifts (CbStep's static branch). Never a de-sim at the mark.
         static int HbMember(Lot lot, CloudedCore.LotFacts f, bool vacantOn, int r, bool live)

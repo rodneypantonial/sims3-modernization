@@ -66,7 +66,7 @@ static class CloudedHouseboatsTest
         Check(C2(true, true, true, false, true, true, true, false, 0, true) == CloudedHouseboatsCore.kHouseholdSails, "household sails before conflict");
         Check(C2(false, true, true, false, true, true, true, false, 0, false) == CloudedHouseboatsCore.kCandidate, "no conflict: candidate");
 
-        // docs/370 §172: household port lot and departure gate (12-arg Candidate; the 10-arg one passes false, false)
+        // docs/370 §174: household port lot and departure gate (12-arg Candidate; the 10-arg one passes false, false)
         Func<bool, bool, int> C3 = (port, depart) => CloudedHouseboatsCore.Candidate(false, true, true, false, true, true, true, false, 0, false, port, depart);
         Check(C3(false, false) == CloudedHouseboatsCore.kCandidate, "no household port, no departure: candidate");
         Check(C3(true, false) == CloudedHouseboatsCore.kPortHousehold, "household (or unknown) port lot never");
