@@ -273,6 +273,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 const INTERNAL = ['tools/mts-helper/'];
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/cloudedcache/native-mutate.ts': 'manual mutation runner: builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
+  'tools/selftest/unloaddesim/covmut.ts': 'manual coverage + mutation runner for the de-sim reinstate rules (csc build per mutant); unloaddesim/run.ts runs its cases',
   'tools/mutate-clouding-native.ts': 'runs the native build for each mutant (minutes); its mutant generator is checked by mutate-clouding.ts --self-check',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
   'tools/local-re/prep.ts': 'one-off pilot data prep (docs/871); needs game copy + packets',
