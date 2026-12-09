@@ -2216,11 +2216,18 @@ static int ClCallerFramesOf(const u8* ctx, wchar_t* out, int cap) {
     }
     return w;
 }
-// CallerFrames(char[] buf) (MonoArray: max_length +8, UTF-16 elements +16): -2 = EA 1.69 (the walk is verified on Steam 1.67
-// only, docs/51 §737: ts3fixes reads StackTrace there), -1 = no interpreter context / unreadable, else the chars written
+#ifdef TS3N_EA_PORT
+// EA 1.69 mapping gate (docs/51 V-737-4): the interpreter invoke entry (Steam 0xE59FD0, EA 0xE5A020) reads the ThreadContext
+// TLS index with `mov eax,[idx]` at +6, past a 6-byte entry hook; other bytes = a build this walk was not checked on
+static inline bool ClCallerGateOk(const u8* entry, DWORD tlsIdxAddr) {
+    return entry && entry[6] == 0xA1 && *(const DWORD*)(entry + 7) == tlsIdxAddr;
+}
+#endif
+// CallerFrames(char[] buf) (MonoArray: max_length +8, UTF-16 elements +16): -2 = EA 1.69 with a failed mapping gate (ts3fixes
+// reads StackTrace there), -1 = no interpreter context / unreadable, else the chars written
 static int __cdecl ClIcCallerFrames(void* buf) {
-#ifdef TS3A_TABLE
-    if (ts3a_noaddr) return -2;
+#if defined(TS3A_TABLE) && defined(TS3N_EA_PORT)
+    if (!ClCallerGateOk((const u8*)(uintptr_t)TS3A(0x00E59FD0), TS3A(0x011F4160))) return -2;  // offsets equal Steam's: docs/51 §737
 #endif
     if (!buf) return -1;
     const DWORD idx = *(const DWORD*)(uintptr_t)TS3A(0x011F4160);  // interpreter ThreadContext TLS index, read from the TEB (no last-error reset)

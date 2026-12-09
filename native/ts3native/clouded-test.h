@@ -744,6 +744,14 @@ static void TestClouded() {
         fr[3][0] = 0, fr[1][1] = 0x10;  // unreadable RuntimeMethod: -1, never a fault out of the icall
         assert(ClCallerFramesOf((const u8*)tc, o, 256) == -1);
         assert(ClIcCallerFrames(NULL) == -1);  // the TLS read needs the game image: only the NULL-buffer refusal runs here
+        // EA 1.69 mapping gate (docs/51 V-737-4): the invoke entry's `mov eax,[TLS index]` at +6, Steam and EA bytes
+        static const u8 kSteam[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0xA1, 0x60, 0x41, 0x1F, 0x01};
+        static const u8 kEa[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0xA1, 0xF0, 0xE1, 0x24, 0x01};
+        static const u8 kHooked[11] = {0xE9, 0x11, 0x22, 0x33, 0x44, 0x90, 0xA1, 0xF0, 0xE1, 0x24, 0x01};  // 6-byte entry hook
+        static const u8 kOther[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0x8B, 0x0D, 0xF0, 0xE1, 0x24};
+        assert(ClCallerGateOk(kSteam, 0x011F4160) && ClCallerGateOk(kEa, 0x0124E1F0) && ClCallerGateOk(kHooked, 0x0124E1F0));
+        assert(!ClCallerGateOk(kEa, 0x011F4160) && !ClCallerGateOk(kSteam, 0x0124E1F0) && !ClCallerGateOk(kOther, 0x0124E1F0));
+        assert(!ClCallerGateOk(NULL, 0x0124E1F0));
     }
     printf("clouded: PASS\n");
 #endif
