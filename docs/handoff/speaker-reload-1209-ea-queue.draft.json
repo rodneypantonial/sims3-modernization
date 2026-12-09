@@ -1,0 +1,170 @@
+{
+  "note": "EA laptop, correctness, NOT RUN: kSpeakerReloadFix (docs/370 §170, docs/51 §740), EA's own speaker effect loss on a plain save / reload of SS lot 0x5DE50042E9F4D110. Two arms of repro masterpush-vanilla-reload-ss-ea, clouded off, release defaults: on (ts3fixes ...-fix3c-vanilla = release defaults + kSpeakerReloadFix; fxm must survive) and off (...-fix3c-vanilla-off, same commit; the loss must reproduce, else the repro is hollow). asi / ini / agent = set clouded-1208l-ea169-sp-fix3c (fix3b bytes). Run from bugfix/ea-speaker-reload-1209 after the running chains end.",
+  "stopQueueOnFail": false,
+  "repin": false,
+  "agentPackage": "game-copy/ts3agent.package.clouded-1208l-ea169-sp-fix3c",
+  "regexCases": {
+    "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=([1-9]) fxm=\\1 ": {
+      "match": [
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=3 fxm=3 [WallMountedSpeaker fx=80475205 mfx=80475205 master=StereoCheap on=1 bc=0 mon=0]"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=3 fxm=0 [WallMountedSpeaker fx=2A7BABD3 mfx=80475205 master=StereoCheap on=1 bc=0 mon=0]",
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=3 fxm=2 [WallMountedSpeaker fx=2A7BABD3 mfx=80475205 master=StereoCheap on=1 bc=0 mon=0]",
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=0 fxm=0 []"
+      ]
+    },
+    "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=[1-9] fxm=0 ": {
+      "match": [
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=3 fxm=0 [WallMountedSpeaker fx=2A7BABD3 mfx=80475205 master=StereoCheap on=1 bc=0 mon=0]"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=3 fxm=3 [WallMountedSpeaker fx=80475205 mfx=80475205 master=StereoCheap on=1 bc=0 mon=0]",
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=0 fxm=0 []"
+      ]
+    },
+    "speaker-reload: lot=0x5DE50042E9F4D110 pushed=[1-9]": {
+      "match": [
+        "ts3fixes: speaker-reload: lot=0x5DE50042E9F4D110 pushed=3 list-fx=0"
+      ],
+      "noMatch": [
+        "ts3fixes: speaker-reload: lot=0x5DE50042E9F4D110 pushed=0 list-fx=1",
+        "ts3fixes: speaker-reload: lots=1 pushed=3 list-fx=0 no-master=0 household=0 deferred=0"
+      ]
+    },
+    "speaker-reload: lot=0x5DE50042E8863420 ": {
+      "match": [
+        "ts3fixes: speaker-reload: lot=0x5DE50042E8863420 pushed=1 list-fx=0"
+      ],
+      "noMatch": [
+        "ts3fixes: speaker-reload: lot=0x5DE50042E9F4D110 pushed=3 list-fx=0",
+        "ts3fixes: speaker-reload: lots=2 pushed=3 list-fx=0 no-master=0 household=1 deferred=0"
+      ]
+    },
+    "speaker-reload:": {
+      "match": [
+        "ts3fixes: speaker-reload: lots=1 pushed=0 list-fx=0 no-master=3 household=0 deferred=0",
+        "ts3fixes: speaker-reload: lot=0x5DE50042E9F4D110 pushed=3 list-fx=0"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=3 fxm=3 []"
+      ]
+    },
+    "speaker-reload: .*threw": {
+      "match": [
+        "ts3fixes: speaker-reload: later threw NullReferenceException"
+      ],
+      "noMatch": [
+        "ts3fixes: speaker-reload: lots=1 pushed=3 list-fx=0 no-master=0 household=0 deferred=0"
+      ]
+    },
+    "clouded-masterpush: lot=0x[0-9A-F]{16} WallMountedSpeaker threw": {
+      "match": [
+        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 WallMountedSpeaker threw NullReferenceException"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=3 fxm=3 []"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kSpeakerReloadFix(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCastFill, kSpeakerReloadFix, kStuckWatchdog",
+        "ts3fixes: settings on: kSpeakerReloadFix"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kSpeakerReloadFixX, kStuckWatchdog",
+        "ts3fixes: settings on: kCastFill, kStuckWatchdog"
+      ]
+    },
+    "^ts3native 0.36.322-cc1208k ": {
+      "match": [
+        "ts3native 0.36.322-cc1208k 2026-12-09 18:00:00"
+      ],
+      "noMatch": [
+        "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
+        "ts3native 0.36.312-c1205b 2026-12-05 18:00:00"
+      ]
+    },
+    "[/]Users[/][^<]": {
+      "match": [
+        "path C:/Users/someone/x"
+      ],
+      "noMatch": [
+        "path <user>/Documents"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedA, kCloudedBorn, kCloudedZ",
+        "ts3fixes: settings on: kCloudedBorn"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedBornX, kCloudedZ"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "ss-speaker-reload-on",
+      "note": "kSpeakerReloadFix ON (ts3fixes ...-fix3c-vanilla = release defaults + the switch), clouded off: new game on SS, Play, rows, save, in-game reload, rows. Pass: both rows lines n=k fxm=k (fxm survives), a pushed line for the speaker lot, no pushed line for the played lot (Villa De Grande, household-untouched), switch read back, 0 script errors.",
+      "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp-fix3c",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp-fix3c",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208l-ea169-sp-fix3c-vanilla",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "scriptErrorsMax": 0,
+      "timeoutMin": 30,
+      "ini": {
+        "Clouded.Born": 0,
+        "Startup.DxDiagCache": 1
+      },
+      "run": {
+        "repro": "masterpush-vanilla-reload-ss-ea"
+      },
+      "logRequire": {
+        "^ts3native 0.36.322-cc1208k ": 1,
+        "^ts3fixes: settings on: (.*, )?kSpeakerReloadFix(, |$)": 1,
+        "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=([1-9]) fxm=\\1 ": 2,
+        "speaker-reload: lot=0x5DE50042E9F4D110 pushed=[1-9]": 1
+      },
+      "logForbid": {
+        "[/]Users[/][^<]": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 0,
+        "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=[1-9] fxm=0 ": 0,
+        "speaker-reload: lot=0x5DE50042E8863420 ": 0,
+        "speaker-reload: .*threw": 0,
+        "clouded-masterpush: lot=0x[0-9A-F]{16} WallMountedSpeaker threw": 0
+      }
+    },
+    {
+      "id": "ss-speaker-reload-off",
+      "note": "kSpeakerReloadFix OFF (ts3fixes ...-fix3c-vanilla-off, same commit, release defaults), clouded off: the same repro. Pass: EA's own loss reproduces (after the reload fxm=0; else the on arm proves nothing), no speaker-reload line (switch gate), switch not on, 0 script errors.",
+      "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp-fix3c",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp-fix3c",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208l-ea169-sp-fix3c-vanilla-off",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "scriptErrorsMax": 0,
+      "timeoutMin": 30,
+      "ini": {
+        "Clouded.Born": 0,
+        "Startup.DxDiagCache": 1
+      },
+      "run": {
+        "repro": "masterpush-vanilla-reload-ss-ea"
+      },
+      "logRequire": {
+        "^ts3native 0.36.322-cc1208k ": 1,
+        "clouded-masterpush: rows lot=0x5DE50042E9F4D110 n=[1-9] fxm=0 ": 1
+      },
+      "logForbid": {
+        "[/]Users[/][^<]": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 0,
+        "^ts3fixes: settings on: (.*, )?kSpeakerReloadFix(, |$)": 0,
+        "speaker-reload:": 0
+      }
+    }
+  ]
+}
