@@ -208,7 +208,10 @@ namespace Ts3Fixes
         public static bool SameFlag(bool frozen, bool marked, bool unchanged) { return unchanged && !(frozen && marked); }
         // a household-scope Sim (or an unknown one) in or on the lot marks it; an NPC never does
         public static bool MarksDirty(bool simPlayerScope) { return simPlayerScope; }
-        public static bool BuildMarks(bool on, bool buildBuyOrEditTown) { return on && buildBuyOrEditTown; }
+        // S6: Build/Buy marks the active lot only (EA lets the player build only there); Edit Town marks no lot by being open
+        public static bool BuildMarks(bool on, bool buildBuyActive) { return on && buildBuyActive; }
+        // S6: an Edit Town change the player made (place / move / bulldoze / lot type) marks exactly the lot it changed; a lot of null, or the switch off, marks nothing
+        public static bool EditTownMarks(bool on, bool lotKnown, bool changed) { return on && lotKnown && changed; }
         public static string PathWord(bool same) { return same ? "clean" : "dirty"; }
         public static string PathLine(ulong lot, bool same) { return "recloud: frozen path=" + PathWord(same) + " lot=0x" + lot.ToString("X16"); }
     }

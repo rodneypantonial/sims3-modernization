@@ -70,7 +70,7 @@ else {
 }
 
 // ---- wiring pins (source shape) ----
-const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs'];
+const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs', 'Fixes.cs'];
 function pins(s: Record<string, string>, xml: string): string[] {
   const f: string[] = [];
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
@@ -170,7 +170,16 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(fp.includes('static void FpoReset() { sFpoDirty.Clear();') && rc.includes('sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear();'), 'S5: world load and quit clear the marks with the born baselines');
   need(/static void FpoDirtyArrive\(Sim sim, Lot lot\) \{ if \(Instantiator\.kCloudedFrozenPageOut && sim != null && FrozenPageOutCore\.MarksDirty\(IsPlayerSim\(sim\)\)\) FpoMarkDirty\(lot, 32\); \}/.test(fp), 'S5: arrival marks only for a household-scope Sim, switch first');
   need(/static void FpoDirtyRun\(Lot lot, Sim actor\) \{ if \(Instantiator\.kCloudedFrozenPageOut && FrozenPageOutCore\.MarksDirty\(IsPlayerSim\(actor\)\)\) FpoMarkDirty\(lot, 33\); \}/.test(fp), 'S5: an interaction marks only for a household-scope actor (null = unknown = marks)');
-  need(/FrozenPageOutCore\.BuildMarks\(Instantiator\.kCloudedFrozenPageOut, GameStates\.IsBuildBuyLikeState \|\| GameStates\.IsEditTownState\)\) return;\s*FpoMarkDirty\(LotManager\.ActiveLot, 34\);/.test(fp), 'S5: Build/Buy / Edit Town marks the active lot');
+  need(/FrozenPageOutCore\.BuildMarks\(Instantiator\.kCloudedFrozenPageOut, GameStates\.IsBuildBuyLikeState\)\) return;\s*FpoMarkDirty\(LotManager\.ActiveLot, 34\);/.test(fp) && !/IsEditTownState/.test(fp), 'S6: Build/Buy marks the active lot only; Edit Town open marks nothing');
+  // ---- S6 Edit Town: the lots the player changed ----
+  need(fp.includes('static void FpoEtMark(Lot lot) { if (FrozenPageOutCore.EditTownMarks(Instantiator.kCloudedFrozenPageOut, lot != null, true)) FpoMarkDirty(lot, 34); }'), 'S6: Edit Town mark = switch + known lot');
+  need(fp.includes('Patch(sFpoEtModel, "EndPlaceLotContents", typeof(FpoEtHook), "EndPlaceHook", "EndPlaceOrig");') && fp.includes('Patch(sFpoEtModel, "EndMoveRotateLotContents", typeof(FpoEtHook), "EndMoveHook", "EndMoveOrig");'), 'S6: place and move/rotate commits are hooked');
+  need(fp.includes('Patch(sFpoEtModel, "ChangeLotType", new Type[] { typeof(ulong), typeof(bool), typeof(LotType), typeof(CommercialLotSubType), typeof(ResidentialLotSubType) }, typeof(FpoEtHook), "TypeHook", "TypeOrig");') && fp.includes('Patch(sFpoBinCommon, "BulldozeLot", new Type[] { typeof(Lot), typeof(bool), typeof(bool) }, typeof(FpoEtBin), "BulldozeHook", "BulldozeOrig");'), 'S6: lot type and bulldoze are hooked');
+  need(fp.includes('public void EndPlaceHook() { try { FpoEtMarkPlacement(this, false); } catch (Exception) { } EndPlaceOrig(); }') && fp.includes('public void EndMoveHook() { try { FpoEtMarkPlacement(this, true); } catch (Exception) { } EndMoveOrig(); }'), 'S6: the commit hooks mark BEFORE the original (it nulls the placement fields) and always call it');
+  need(/bool ok = TypeOrig\(lotId, deleteInvalidObjects, newType, c, r\);\s*if \(ok\) \{ try \{ FpoEtMark\(LotManager\.GetLot\(lotId\)\); \} catch \(Exception\) \{ \}\s*\}\s*return ok;/.test(fp), 'S6: a lot type change marks only when it happened, and returns the original result');
+  need(/try \{ FpoEtMark\(lot\); \} catch \(Exception\) \{ \}\s*BulldozeOrig\(lot, bAllowDestruction, bRestartLotRenderer\);/.test(fp), 'S6: bulldoze marks the lot, then runs the original');
+  need(fp.includes('object info = source ? FpoEtGet(model, "mPlacementInfo") : null;') && fp.includes('FpoEtMark(LotManager.GetLot((ulong)id))'), 'S6: a move marks its source lot too');
+  need(s['Fixes.cs'].includes('ApplyFrozenEditTown();  //'), 'S6: the Edit Town hooks are applied');
   need(/FpoMarkDirty\(Lot lot, int counter\)\s*\{\s*if \(lot == null \|\| !Instantiator\.kCloudedFrozenPageOut\) return;/.test(fp), 'S5: no mark with the switch off');
   const cv = s['CloudedVenues.cs'], cbn = s['CloudedBorn.cs'];
   need(cv.includes('try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }') && cv.indexOf('FpoDirtyArrive(') < cv.indexOf('CaArrive((Sim)(object)this, lot,') && cv.indexOf('FpoDirtyArrive(') > cv.indexOf('public void SetLotHook(Lot lot)') && cv.indexOf('FpoDirtyArrive(') < cv.indexOf('SetLotOrig(lot);\n            }'), 'S5: SetLotHook marks before the arrival guard, always runs the original');
@@ -269,8 +278,12 @@ if (MUTATE) {
     ['unknown lot is clean', 'return marked || !bornKnown;', 'return marked;'],
     ['NPC marks a lot dirty', 'public static bool MarksDirty(bool simPlayerScope) { return simPlayerScope; }', 'public static bool MarksDirty(bool simPlayerScope) { return true; }'],
     ['household does not mark', 'public static bool MarksDirty(bool simPlayerScope) { return simPlayerScope; }', 'public static bool MarksDirty(bool simPlayerScope) { return false; }'],
-    ['Build/Buy marks with the switch off', 'return on && buildBuyOrEditTown;', 'return buildBuyOrEditTown;'],
-    ['Build/Buy never marks', 'return on && buildBuyOrEditTown;', 'return false;'],
+    ['Build/Buy marks with the switch off', 'return on && buildBuyActive;', 'return buildBuyActive;'],
+    ['Build/Buy never marks', 'return on && buildBuyActive;', 'return false;'],
+    ['Edit Town marks with the switch off', 'return on && lotKnown && changed;', 'return lotKnown && changed;'],
+    ['Edit Town marks an unknown lot', 'return on && lotKnown && changed;', 'return on && changed;'],
+    ['Edit Town marks without a change', 'return on && lotKnown && changed;', 'return on && lotKnown;'],
+    ['Edit Town never marks', 'return on && lotKnown && changed;', 'return false;'],
     ['path word swapped', 'return same ? "clean" : "dirty";', 'return same ? "dirty" : "clean";'],
     ['first step skipped on a tight budget', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return elapsedUs < budgetUs;'],
     ['budget ignored', 'return stepsRun == 0 || elapsedUs < budgetUs;', 'return true;'],
@@ -409,7 +422,16 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S5 interaction marks an NPC', 'MarksDirty(IsPlayerSim(actor))) FpoMarkDirty(lot, 33)', 'MarksDirty(true)) FpoMarkDirty(lot, 33)'],
     ['CloudedFrozenPageOut.cs', 'S5 mark with the switch off', 'if (lot == null || !Instantiator.kCloudedFrozenPageOut) return;', 'if (lot == null) return;'],
     ['CloudedFrozenPageOut.cs', 'S5 Build/Buy marks the wrong lot', 'FpoMarkDirty(LotManager.ActiveLot, 34);', 'FpoMarkDirty(null, 34);'],
-    ['CloudedFrozenPageOut.cs', 'S5 Edit Town not a mark', 'GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState', 'GameStates.IsBuildBuyLikeState'],
+    ['CloudedFrozenPageOut.cs', 'S6 Edit Town open marks the active lot', 'BuildMarks(Instantiator.kCloudedFrozenPageOut, GameStates.IsBuildBuyLikeState)', 'BuildMarks(Instantiator.kCloudedFrozenPageOut, GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState)'],
+    ['CloudedFrozenPageOut.cs', 'S6 Edit Town mark ignores the switch', 'EditTownMarks(Instantiator.kCloudedFrozenPageOut, lot != null, true)', 'EditTownMarks(true, lot != null, true)'],
+    ['CloudedFrozenPageOut.cs', 'S6 place hook missing', 'Patch(sFpoEtModel, "EndPlaceLotContents", typeof(FpoEtHook), "EndPlaceHook", "EndPlaceOrig");', ''],
+    ['CloudedFrozenPageOut.cs', 'S6 move hook missing', 'Patch(sFpoEtModel, "EndMoveRotateLotContents", typeof(FpoEtHook), "EndMoveHook", "EndMoveOrig");', ''],
+    ['CloudedFrozenPageOut.cs', 'S6 bulldoze hook missing', 'Patch(sFpoBinCommon, "BulldozeLot", new Type[] { typeof(Lot), typeof(bool), typeof(bool) }, typeof(FpoEtBin), "BulldozeHook", "BulldozeOrig");', ''],
+    ['CloudedFrozenPageOut.cs', 'S6 place marks after the original', 'try { FpoEtMarkPlacement(this, false); } catch (Exception) { } EndPlaceOrig();', 'EndPlaceOrig(); try { FpoEtMarkPlacement(this, false); } catch (Exception) { }'],
+    ['CloudedFrozenPageOut.cs', 'S6 lot type marks a failed change', 'if (ok) { try { FpoEtMark(LotManager.GetLot(lotId)); }', 'if (true) { try { FpoEtMark(LotManager.GetLot(lotId)); }'],
+    ['CloudedFrozenPageOut.cs', 'S6 move source not marked', 'object info = source ? FpoEtGet(model, "mPlacementInfo") : null;', 'object info = null;'],
+    ['CloudedFrozenPageOut.cs', 'S6 bulldoze drops the original', 'BulldozeOrig(lot, bAllowDestruction, bRestartLotRenderer);\n            }', '}'],
+    ['Fixes.cs', 'S6 Edit Town hooks not applied', 'ApplyFrozenEditTown();  //', '//'],
     ['CloudedVenues.cs', 'S5 arrival hook missing', 'try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }', ''],
     ['CloudedVenues.cs', 'S5 run hook missing', ' FpoDirtyRun(vl, ii.InstanceActor as Sim);', ''],
     ['CloudedBorn.cs', 'S5 poll missing', 'FpoDirtyPoll();', ''],

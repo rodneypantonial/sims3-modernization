@@ -214,7 +214,10 @@ static class FrozenTest
             Check(FrozenPageOutCore.DirtyBase(false, false) && FrozenPageOutCore.DirtyBase(true, true) && FrozenPageOutCore.DirtyBase(true, false) && !FrozenPageOutCore.DirtyBase(false, true), "dirty base: marked or no born baseline");
             // who marks: household / selected / unknown scope only; an NPC never
             Check(FrozenPageOutCore.MarksDirty(true) && !FrozenPageOutCore.MarksDirty(false), "household-scope Sim marks, an NPC does not");
-            Check(FrozenPageOutCore.BuildMarks(true, true) && !FrozenPageOutCore.BuildMarks(false, true) && !FrozenPageOutCore.BuildMarks(true, false), "Build/Buy or Edit Town marks, only with the switch");
+            Check(FrozenPageOutCore.BuildMarks(true, true) && !FrozenPageOutCore.BuildMarks(false, true) && !FrozenPageOutCore.BuildMarks(true, false), "Build/Buy marks, only with the switch");
+            // S6: Edit Town marks the lot it changed (truth table: switch x lot known x changed)
+            for (int on = 0; on < 2; on++) for (int lk = 0; lk < 2; lk++) for (int ch = 0; ch < 2; ch++)
+                Check(FrozenPageOutCore.EditTownMarks(on == 1, lk == 1, ch == 1) == (on == 1 && lk == 1 && ch == 1), "EditTownMarks on=" + on + " lot=" + lk + " changed=" + ch);
             Check(FrozenPageOutCore.PathWord(true) == "clean" && FrozenPageOutCore.PathWord(false) == "dirty", "path word");
         if (sFail == 0) Console.WriteLine("frozenpageout core ok");
         return sFail == 0 ? 0 : 1;

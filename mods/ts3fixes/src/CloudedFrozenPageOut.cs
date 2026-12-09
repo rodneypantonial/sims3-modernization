@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
@@ -58,11 +59,62 @@ namespace Ts3Fixes
         static void FpoDirtyArrive(Sim sim, Lot lot) { if (Instantiator.kCloudedFrozenPageOut && sim != null && FrozenPageOutCore.MarksDirty(IsPlayerSim(sim))) FpoMarkDirty(lot, 32); }
         // InteractionInstance.RunInteractionWithoutCleanup (VnInst.RunHook): a household-scope actor runs an interaction on a lot object
         static void FpoDirtyRun(Lot lot, Sim actor) { if (Instantiator.kCloudedFrozenPageOut && FrozenPageOutCore.MarksDirty(IsPlayerSim(actor))) FpoMarkDirty(lot, 33); }
-        // CbStep, every tick: Build/Buy or Edit Town open = the active lot is being edited (conservative: the whole lot)
+        // CbStep, every tick: Build/Buy open = the active lot is being edited (conservative: the whole lot). Edit Town does not mark by being open (S6: its changes mark the lots they change, FpoEt* below).
         static void FpoDirtyPoll()
         {
-            if (!FrozenPageOutCore.BuildMarks(Instantiator.kCloudedFrozenPageOut, GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState)) return;
+            if (!FrozenPageOutCore.BuildMarks(Instantiator.kCloudedFrozenPageOut, GameStates.IsBuildBuyLikeState)) return;
             FpoMarkDirty(LotManager.ActiveLot, 34);
+        }
+        // S6 Edit Town (docs/399 sec. 8.1): the lot the player actually changed. Hooks EditTownModel.EndPlaceLotContents (place; mPlacementLot), EndMoveRotateLotContents (move / rotate:
+        // the target mPlacementLot and the source lot of mPlacementInfo.LotId), ChangeLotType(ulong ..) (lot type, marked when it returned true) and the static BinCommon.BulldozeLot(Lot, ..); the types are internal, found by name
+        // (bulldoze, and the clear of a move source; over-marking only makes a lot exact). Counter 34 (6159) as Build/Buy. Never changes a Sim or the call.
+        static void FpoEtMark(Lot lot) { if (FrozenPageOutCore.EditTownMarks(Instantiator.kCloudedFrozenPageOut, lot != null, true)) FpoMarkDirty(lot, 34); }
+        // EditTownModel / BinCommon / UIBinInfo are internal: looked up by name in the assembly that holds Lot
+        static readonly Type sFpoEtModel = typeof(Lot).Assembly.GetType("Sims3.Gameplay.EditTownModel"), sFpoBinCommon = typeof(Lot).Assembly.GetType("Sims3.Gameplay.BinCommon");
+        static object FpoEtGet(object o, string field)
+        {
+            FieldInfo f = sFpoEtModel != null ? sFpoEtModel.GetField(field, BindingFlags.Instance | BindingFlags.NonPublic) : null;
+            return f != null ? f.GetValue(o) : null;
+        }
+        static void FpoEtMarkPlacement(object model, bool source)
+        {
+            FpoEtMark(FpoEtGet(model, "mPlacementLot") as Lot);
+            object info = source ? FpoEtGet(model, "mPlacementInfo") : null;
+            if (info == null) return;
+            PropertyInfo p = info.GetType().GetProperty("LotId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            FieldInfo fl = p == null ? info.GetType().GetField("LotId", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) : null;
+            object id = p != null ? p.GetValue(info, null) : fl != null ? fl.GetValue(info) : null;
+            if (id is ulong) FpoEtMark(LotManager.GetLot((ulong)id));
+        }
+        static void ApplyFrozenEditTown()
+        {
+            Patch(sFpoEtModel, "EndPlaceLotContents", typeof(FpoEtHook), "EndPlaceHook", "EndPlaceOrig");
+            Patch(sFpoEtModel, "EndMoveRotateLotContents", typeof(FpoEtHook), "EndMoveHook", "EndMoveOrig");
+            Patch(sFpoEtModel, "ChangeLotType", new Type[] { typeof(ulong), typeof(bool), typeof(LotType), typeof(CommercialLotSubType), typeof(ResidentialLotSubType) }, typeof(FpoEtHook), "TypeHook", "TypeOrig");
+            Patch(sFpoBinCommon, "BulldozeLot", new Type[] { typeof(Lot), typeof(bool), typeof(bool) }, typeof(FpoEtBin), "BulldozeHook", "BulldozeOrig");
+        }
+        public class FpoEtHook
+        {
+            public void EndPlaceHook() { try { FpoEtMarkPlacement(this, false); } catch (Exception) { } EndPlaceOrig(); }
+            public void EndPlaceOrig() { }
+            public void EndMoveHook() { try { FpoEtMarkPlacement(this, true); } catch (Exception) { } EndMoveOrig(); }
+            public void EndMoveOrig() { }
+            public bool TypeHook(ulong lotId, bool deleteInvalidObjects, LotType newType, CommercialLotSubType c, ResidentialLotSubType r)
+            {
+                bool ok = TypeOrig(lotId, deleteInvalidObjects, newType, c, r);
+                if (ok) { try { FpoEtMark(LotManager.GetLot(lotId)); } catch (Exception) { } }
+                return ok;
+            }
+            public bool TypeOrig(ulong lotId, bool deleteInvalidObjects, LotType newType, CommercialLotSubType c, ResidentialLotSubType r) { return false; }
+        }
+        public class FpoEtBin
+        {
+            public static void BulldozeHook(Lot lot, bool bAllowDestruction, bool bRestartLotRenderer)
+            {
+                try { FpoEtMark(lot); } catch (Exception) { }
+                BulldozeOrig(lot, bAllowDestruction, bRestartLotRenderer);
+            }
+            public static void BulldozeOrig(Lot lot, bool bAllowDestruction, bool bRestartLotRenderer) { }
         }
         // the write stage: the path this frozen lot takes (clean = census equals the born baseline and no household touch; OutWrite same = 1)
         static bool FpoSame(ulong id, bool unchanged)
