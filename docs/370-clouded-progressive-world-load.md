@@ -7113,7 +7113,7 @@ mark count missed them: the rule covers the ids pairing only, read the SU objdif
 (`station ... remade=refused`): the ImportContent orphan path (I-738-4) = candidate exactness fix, not a census rule; (i) a lot
 with a station marked but `GetObject` failing at compare: null = exact compare (fail-closed).
 
-## 168. EP census fix2e: spawn-point treasure kept by origin, Sim content out of the count at both ends, parts diag (2026-12-09, `bugfix/ea-ep-census2-1209` / `bugfix/clouded-ep-census2-1209`, built, NOT RUN)
+## 170. EP census fix2e: spawn-point treasure kept by origin, Sim content out of the count at both ends, parts diag (2026-12-09, `bugfix/ea-ep-census2-1209` / `bugfix/clouded-ep-census2-1209`, built, NOT RUN)
 
 Source: fix2c triage (`docs/handoff/ep-census-fix2c-triage-1209.md`, Egypt) plus the China and France fix2c census logs
 (`world-census-ep-fix2c-rerun-1209-ea-*`; the China / France sweeps and SU did not run). No new switch: census rules under
@@ -7152,16 +7152,16 @@ mark's native count held one entry that no class, id or no-script key names.
    Sim content (only when it made the count equal). `CbState` now takes `SimHeldVec` out of `Count` for the mark, page-in and round
    trip alike (`LotCount`), and the one-sided subtraction is gone. Cause of the N+1 rows is **not proven**: page-ins logged
    `simheld=0/0`, the mark logged nothing; Sim content at the mark (a resident or tourist on the lot at the vacation arrival) is the
-   leading candidate [inferred, I-742-1]. Diag at both ends (same line): `cloudedborn: parts lot= at=mark|pagein objects= raw= ids=
+   leading candidate [inferred, I-954-1]. Diag at both ends (same line): `cloudedborn: parts lot= at=mark|pagein objects= raw= ids=
    noscript= residual= native= fx= random= spawn= outside= held= simheld=a/b simheld-worth= worth= unlisted=n[id:class v= parent= key=]`,
    whenever `residual = objects - ids - noscript` is not 0, Sim content is present or a proxied non-Sim entry is not listed (300 lines).
-   Worth is unchanged: whether `World.GetLotWorth` holds Sim content is not known [I-742-2]; if `at=mark` shows `simheld-worth`
+   Worth is unchanged: whether `World.GetLotWorth` holds Sim content is not known [I-954-2]; if `at=mark` shows `simheld-worth`
    equal to the W gap, the same rule goes on W.
 4. `clouded-ids: differs` / `churn` lines end with ` new-classes=<class of each new id, max 8>`.
 
 **Open, not fixed (China 0xADE500295BB04B30):** count and census equal, worth +37 after the replay reset 3 chests / 3 treasure
 components (`ResetTreasureChestSettings`, `TreasureComponent.ResetTreasure`): the replay's random draw changes the contents' value,
-not an object [inferred, I-742-3]. Candidate: take the reset objects' value delta out of the page-in worth (as the kept rolls), only
+not an object [inferred, I-954-3]. Candidate: take the reset objects' value delta out of the page-in worth (as the kept rolls), only
 for objects the replay reset; needs the parts line first.
 
 Readiness: `tools/selftest/epcensus/run.ts` on real fix2c lines (Copper `spawn=22 made=0`, the DiveWellFragment objdiff, the 7BF0
@@ -7181,7 +7181,7 @@ Set `clouded-1208l-ea169-sp-fix2e` (ts3fixes only; asi / ini / agent = fix2d byt
 `tomb treasure replay ... spawn=[1-9]... made=0` and the missing-field line on top of fix2d's checks. Rerun check: `made=` = `spawn=`,
 `tomb treasure check ... kept=1` on 0xF5900029235C4D10, and `parts ... at=mark` lines on the N+1 lots.
 
-## 169. EP census fix2f: unlisted spawner Spirit, chest keystone panel (2026-12-09, `bugfix/ea-ep-census2-1209` / `bugfix/clouded-ep-census2-1209`, built, NOT RUN)
+## 171. EP census fix2f: unlisted spawner Spirit, chest keystone panel (2026-12-09, `bugfix/ea-ep-census2-1209` / `bugfix/clouded-ep-census2-1209`, built, NOT RUN)
 
 Source: EA `world-census-ep-fix2e-1209-ea` Egypt census, step 26 `roundtrip listed 13 equal 9 differs 4`. The fix2e package is the
 fix2e source (builds.json srcDigest = `ls-tree` of ab2cb257a; the queue's "older than ts3fixes source" warning was the checkout
@@ -7194,9 +7194,9 @@ mtime of the same blobs, not a gap). Verdict: our bug (census), 4 lots [verified
   content at every end (CbState: out of the native count and of worth; listed or parented ones still count).
 - **Chest keystone panel** (`0x6C11002A4B3CE350` 230/231, `TreasureChestKeystonePanel` on a `TreasureChestEgypt` slot 0, id made by the
   replay): `ResetTreasureChestSettings` destroys the old panel and parents a new one; the new object is not in the lot vector yet, so
-  the id diff (fix2d) missed it, as it missed the spawn-point treasure. Kept by the §168 rule (`TreasureKeep`: born row, TravelComplete
+  the id diff (fix2d) missed it, as it missed the spawn-point treasure. Kept by the §170 rule (`TreasureKeep`: born row, TravelComplete
   seen, id not in the mark) in the replay and at the check (`CbTreasureKeepChests`; the check line now carries `chests=`).
 - **Sim-held on worth: no evidence.** Every `parts` line has `held=0 simheld=0/0 simheld-worth=0`; the worth diffs are the Spirit values.
-  I-742-2 stays unproven; worth rule unchanged.
+  I-954-2 stays unproven; worth rule unchanged.
 Set `clouded-1208l-ea169-sp-fix2f` (ts3fixes only; asi / ini / agent = fix2d bytes). Rerun check: no `differs` line, `roundtrip ...
 differs 0`, `tomb treasure replay ... made=` counts the panel, `tomb treasure check ... chests=`.

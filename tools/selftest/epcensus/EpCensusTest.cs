@@ -48,7 +48,7 @@ static class EpCensusTest
         Check(made.Count == 2 && made[0] == 0xFFD200F622D36F60UL && made[1] == 0xFFD200F622D36F70UL, "B: made = new ids once, lot content left");
         Check(CloudedEpCensusCore.Made(after, before).Count == 0, "B: nothing made when the roll destroys");
 
-        // §168 B2: real fix2c lines. Copper Quarry replay spawn=22 made=0 (the new object not in the lot vector yet) and the
+        // §170 B2: real fix2c lines. Copper Quarry replay spawn=22 made=0 (the new object not in the lot vector yet) and the
         // EA TravelComplete DiveWellFragment on 0xF5900029235C4D10 (no replay line): each point's own treasure, kept by origin only
         string copper = "ts3fixes: cloudedborn: tomb treasure replay lot=0x6C11002A4B3CE350 chests=8 treasure=31 spawn=22 made=0";
         string dive = "ts3fixes: cloudedborn: objdiff lot=0xF5900029235C4D10 via=pagein basis=identity total=1 shown=1 missing=0[] extra=1[id=0xFFD200F623AF1250 class=DiveWellFragment key=0x319E4F1D-0x00000000-0x0000000000000000 name=x src=native+script parent=TableEndTomb:0x6C11002A6AD28960 slot=0xA820F8A6 lot=this level=-1] moved=0[] nativeonly=0[]";
@@ -61,11 +61,11 @@ static class EpCensusTest
         Check(!CloudedEpCensusCore.TreasureKeep(true, true, true, born, false), "B2: adventure treasure counts");
         Check(!CloudedEpCensusCore.TreasureKeep(true, false, false, born, false), "B2: no TravelComplete this session, no roll");
         Check(!CloudedEpCensusCore.TreasureKeep(false, false, true, born, false), "B2: empty point keeps nothing");
-        // §168 3: mark N with a Sim's in-vector item vs a page-in without it (0xF5900029194B7BF0 shape): equal at both ends
+        // §170 3: mark N with a Sim's in-vector item vs a page-in without it (0xF5900029194B7BF0 shape): equal at both ends
         Check(CloudedEpCensusCore.LotCount(24, 2) == CloudedEpCensusCore.LotCount(22, 0), "3: Sim content out of the mark count");
         Check(CloudedEpCensusCore.LotCount(23, 1) == CloudedEpCensusCore.LotCount(24, 2), "3: Sim content out of both ends");
         Check(CloudedEpCensusCore.LotCount(23, 0) != CloudedEpCensusCore.LotCount(22, 0), "3: lot content still counts");
-        // §169: the unlisted, unparented Spirit of the fix2e Egypt lots (mark 93 / worth 5121, page-in 92 / 5096: unlisted=1[...Spirit v=25 parent=none])
+        // §171: the unlisted, unparented Spirit of the fix2e Egypt lots (mark 93 / worth 5121, page-in 92 / 5096: unlisted=1[...Spirit v=25 parent=none])
         Check(CloudedEpCensusCore.UnlistedSpiritOut(true, false), "169: unlisted unparented Spirit is no lot content");
         Check(!CloudedEpCensusCore.UnlistedSpiritOut(true, true), "169: a parented Spirit still counts");
         Check(!CloudedEpCensusCore.UnlistedSpiritOut(false, false), "169: another unlisted object still counts");

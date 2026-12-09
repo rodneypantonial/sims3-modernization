@@ -32,7 +32,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        // §168 B2: a spawn point's treasure (EA's TreasureSpawnPoint.mSpawnedTreasure) is kept beside the layer only by origin: the
+        // §170 B2: a spawn point's treasure (EA's TreasureSpawnPoint.mSpawnedTreasure) is kept beside the layer only by origin: the
         // point holds a non-adventure treasure, this world's TravelComplete was seen (EA's roll or our replay), the row is born (a
         // re-cloud page brings looted / saved state back as it was) and the id is not in the mark (made this session). No mark ids
         // for the lot: inMark = true (nothing kept, exact compare).
@@ -41,7 +41,7 @@ namespace Ts3Fixes
             return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;
         }
 
-        // §169: a Spirit in the lot's vector that the lot query does not list and that has no parent (EA's spawner Spirit made at world
+        // §171: a Spirit in the lot's vector that the lot query does not list and that has no parent (EA's spawner Spirit made at world
         // load: the mark counted it, the page-in had none, 3 Egypt lots 93/92 worth 5121/5096, 494/493, 57/55; each worth diff = its value)
         // is no lot content at any end. A listed or parented one still counts.
         public static bool UnlistedSpiritOut(bool isSpirit, bool parented)
@@ -49,7 +49,7 @@ namespace Ts3Fixes
             return isSpirit && !parented;
         }
 
-        // §168 3: Sim content in the lot's vector (§84, out of census and classes) leaves the count at every end alike
+        // §170 3: Sim content in the lot's vector (§84, out of census and classes) leaves the count at every end alike
         public static int LotCount(int raw, int simHeldVec)
         {
             return raw - simHeldVec;

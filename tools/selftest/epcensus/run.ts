@@ -155,7 +155,7 @@ for (const f of ['CloudedSpecial.cs', 'CloudedReplay.cs', 'CloudedTomb.cs', 'Clo
   const hits = rd(f).split('\n').filter((l) => /\b(?:alarm|vr|reset|fires|clear|stop|start|auto|m)\.Invoke\((?!null)[^,]+, null\)/.test(l) || /\)\.Invoke\(lot\.TombRoomManager, null\)/.test(l));
   if (hits.length) fail(`C: ${f} still invokes an instance method by reflection: ${hits[0].trim().slice(0, 120)}`);
 }
-// §168 3: no page-in-only subtraction of the in-vector Sim content (the shared CbState does it at every end)
+// §170 3: no page-in-only subtraction of the in-vector Sim content (the shared CbState does it at every end)
 if (/count -= st\.SimHeldVec/.test(rd('CloudedBorn.cs'))) fail('3: one-sided page-in subtract of SimHeldVec is back');
 else if (!/count -= st\.SimHeldVec/.test(rd('CloudedBorn.cs') + '\ncount -= st.SimHeldVec;')) fail('3: one-sided check cannot see its mutant');
 console.log(`epcensus mutations: killed ${killed}/${MUTS.length} core, ${shapeKilled}/${SHAPES.length} shape`);

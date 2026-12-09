@@ -681,7 +681,7 @@ namespace Ts3Fixes
                 foreach (ObjectGuid o in carried) if (!keepSet.ContainsKey(o)) { keep.Add(o); keepSet[o] = true; }
             }
             if (keep != null) s.Kept = new List<ObjectGuid>(keep);
-            Dictionary<ulong, bool> queried = new Dictionary<ulong, bool>();   // §168 diag: every id the lot query lists (unlisted vector entries)
+            Dictionary<ulong, bool> queried = new Dictionary<ulong, bool>();   // §170 diag: every id the lot query lists (unlisted vector entries)
             if (lot != null)
                 foreach (GameObject g in lot.GetObjects<GameObject>())
                 {
@@ -756,10 +756,10 @@ namespace Ts3Fixes
                 if (px)
                 {
                     if (GameObject.GetObject<Sim>(o) != null) vecSims++;
-                    else if (!queried.ContainsKey(o.Value))   // §168 diag: proxied, not a Sim, not listed by the lot query
+                    else if (!queried.ContainsKey(o.Value))   // §170 diag: proxied, not a Sim, not listed by the lot query
                     {
                         GameObject u = GameObject.GetObject<GameObject>(o);
-                        // §169: an unlisted, unparented Spirit is no lot content at any end (count and worth)
+                        // §171: an unlisted, unparented Spirit is no lot content at any end (count and worth)
                         if (u != null && CloudedEpCensusCore.UnlistedSpiritOut(u is Sims3.Gameplay.Objects.Spawners.Spirit, u.Parent != null)) { spiritOut++; randValue += u.Value; }
                         if (s.Unlisted.Count < 8) s.Unlisted.Add("0x" + o.Value.ToString("X16") + ":" + (u == null ? "none" : u.GetType().Name + " v=" + u.Value + " parent=" + (u.Parent == null ? "none" : u.Parent.GetType().Name)) + " key=" + key);
                     }
@@ -778,7 +778,7 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> hidIds;
             sCbHiddenIds.TryGetValue(id, out hidIds);
             s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, CloudedCore.HiddenLeft(hidden, hidIds, vids, vn), visible);
-            // §168: Sim content in this lot's vector (§84: out of census and classes) leaves the count too, at the mark, page-in and
+            // §170: Sim content in this lot's vector (§84: out of census and classes) leaves the count too, at the mark, page-in and
             // round trip alike (replaces §143's page-in-only subtraction; the mark counted it, so a Sim there at the mark only read N+1)
             s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);
             s.Worth = (uint)((int)CbWorth(id) - randValue - keptValue);
@@ -993,7 +993,7 @@ namespace Ts3Fixes
             if (g == null || g.HasBeenDestroyed || g.LotCurrent == null) return;
             CbKeepLate(g, g.LotCurrent.LotId, false);
         }
-        // §168: by lot id (a just-parented roll object may not have its LotCurrent yet); atCheck = called by the lot's own CbFinish
+        // §170: by lot id (a just-parented roll object may not have its LotCurrent yet); atCheck = called by the lot's own CbFinish
         // (its check already left sCbChecks), else only while the lot's check is queued (a finished lot keeps it as content, vanilla)
         static bool CbKeepLate(GameObject g, ulong id, bool atCheck)
         {
@@ -1467,7 +1467,7 @@ namespace Ts3Fixes
             if (RcIsOut(id)) { sCbKept.Remove(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             if (lot != null)
-                try { CbTreasureCheck(lot, id); }   // §168: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
+                try { CbTreasureCheck(lot, id); }   // §170: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
                 catch (Exception x) { DiagLine("cloudedborn: treasure-check lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             CbLotState st = CbStateMk(lot, id, null, "pagein");   // §104 R1 + R2, as the mark
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
@@ -1482,7 +1482,7 @@ namespace Ts3Fixes
             int markOut; if (!sCbMarkOut.TryGetValue(id, out markOut)) markOut = -1;
             // §143: a visiting Sim's inventory (its phone) sits in the lot vector, so the native count holds it while the mark (no Sim
             // there) did not; census and worth already leave it out (§84). r1c bp: 12 venue-arrival page-ins objects=N+1/N, diff none.
-            // §168: the in-vector Sim content is out of st.Count at both ends (CbState), no page-in-only subtraction
+            // §170: the in-vector Sim content is out of st.Count at both ends (CbState), no page-in-only subtraction
             bool ok = k.ReplayFail == 0 && (refill || (rcRow ? RcReloadSame(id) && twins == 0 : CloudedCore.PageInCountSame(count, st.Outside, (int)k.N, markOut) && census == k.C && worth == k.W && twins == 0));
             if (sCbReloaded && sCbSaveBorn.Contains(id)) sCbReloadIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;
             sCbPageIn[id] = k.Rc == 0 || k.Rc == -21 ? ok : false;   // §82.1: the no-reload round trip judges this check

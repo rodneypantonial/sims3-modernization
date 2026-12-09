@@ -40,7 +40,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
         static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCbStations.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; CiEpReset(); }
 
-        // §168: id in the lot's mark; no mark ids (identity off or not marked) = true, so origin rules keep nothing (fail-closed)
+        // §170: id in the lot's mark; no mark ids (identity off or not marked) = true, so origin rules keep nothing (fail-closed)
         static bool CiInMark(ulong lot, ulong v)
         {
             Dictionary<ulong, bool> set;
@@ -126,7 +126,7 @@ namespace Ts3Fixes
         {
             return CloudedIdentityCore.AliveGone(want, ids, sCiWhere) + CiNewClasses(want, ids);
         }
-        // §168 diag: class of each new id (max 8) on the differs / churn lines, " new-classes=Gem,none"
+        // §170 diag: class of each new id (max 8) on the differs / churn lines, " new-classes=Gem,none"
         static string CiNewClasses(List<ulong> want, List<ulong> ids)
         {
             Dictionary<ulong, bool> had = new Dictionary<ulong, bool>();
