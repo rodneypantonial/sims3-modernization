@@ -20,7 +20,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll } from './fixes-require.ts';
-import { condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -238,7 +238,14 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     let last: any = null, met = true;
     const seenModal: { title?: string; since?: number } = {};
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
+    let unknownLogged = false;
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
+      // refusal classes (repro-loop.ts REFUSALS): permanent fails at once with the reason, unknown is logged once and polled on
+      if (last && last.ok === false && last.error) {
+        const rc = classifyRefusal(String(last.error));
+        if (rc.cls === 'permanent' && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until refused (${rc.why}): ${String(last.error).slice(0, 300)}`)) { met = false; break; }
+        if (rc.cls === 'unknown' && !unknownLogged) { unknownLogged = true; console.log(`${stamp()}   until refused-unknown: ${String(last.error).slice(0, 300)}`); }
+      }
       const why = await guard();
       if (why) await fail(`${stamp()} FAIL: ${why}`);
       // a dialog that stays up fails the wait in ~60 s with its title, not after maxS (c13 sv-smoke: World.OnWorldLoadFailed, 900 s)
