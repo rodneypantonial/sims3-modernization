@@ -1,0 +1,27 @@
+# Handoff: merge/clouded-cost-1208r (WIP, 2026-12-10)
+
+Branch merge/clouded-cost-1208r, worktree .claude/worktrees/merge-clouded-cost-1208r (game-copy junction linked, sources LF).
+Merged on 1208q @3bce07086: triage-fixes (random pick = Singer, Magician only), ep-census3 (docs/370 renumbered §182-184), station-pending (§185), recloud-dangling (§180), harness sweep refusal retry (cherry-pick, both behaviours kept, `clouded-sweep.ts --self-test` PASS), seasonmut probe (cherry-pick fa7748d01), frozen page-out S1-S3 @8526321d5 (counters 6125-6152, ledger §754/§758/§759, docs/399 = S3 version). master-repush already in 1208q. spawner-staleref NOT folded (no final sha).
+
+## Findings
+- PkgLock: 1208p ini had hand-set test values (PkgLock Mode=1, DestroyRecord=1, LotJournal=1, RouteSnap PoolChunkMB=16 EpochHeap=1) that the 1208q ini (built from source ini) dropped: fold mistake. 1208r ini restores them (game-copy/ts3native.ini.clouded-cost-1208r, registered).
+- Roundtrip rule (census3): EA-only queue (world-ep-fix2g-rerun-1209-ea.json is not in the Steam tree). Justified: docs/370 sec. on mark-refused: kCloudedSaveComplete pages every born lot in before the save, manifest lists 0 lots, native writes none; correct, not a loosening.
+- Selftest on first fold tree (pre-S3): FAIL cloudedhouseboats = CRLF checkout (worktree files were CRLF, anchors use \n; fixed by converting tracked files to LF), hotspots = spawn EPERM of build/selftest/hotspots-test.exe (env), dump-stacks TIMEOUT (flake). Rerun alone.
+
+## WRONG, REBUILD (builds registered so far are invalid)
+Builds registered as ts3*.clouded-cost-1208r* were built WITHOUT the 1208q on-set (1208q main had 53 kClouded* + kSpeakerReloadFix true via --on; I built default tuning). Redo all ts3fixes packages with --on, remove old rows (builds.json, one row per build), rebuild asi/ini/agent too after the new commits (version line already 0.36.330-cc1208r).
+
+## Rodney decision 12-10 06:20: everything ON in main
+--on list = every key true in 1208q main tuning (builds.json row ts3fixes.package.clouded-cost-1208q) + kCloudedAlarmCarry, kCloudedAlarmCarryAll, kCloudedSeasonReplay, kCloudedFestivalLots, kCloudedHouseboats, kUnloadDesimFar, kCloudedSlicedPageIn, kCloudedPageInEta, kCloudedPreload, kCloudedSaveLoad, kCloudedFrozenPageOut.
+Left OFF (reason): kCloudedPageInCost (diagnostics only), kCloudedSliceBudgetMs (test knob), kCloudedPinUnderRe (test only), kCloudedRecordSkip (test only, native RecordSkip test only), kCloudedKeepObjects (keeps objects loaded, contradicts terrain-only), HouseholdToo, ini Verbose/TreeDropDiag/SlicedGcStress/PageInCost (diag), ini ImposterVeto (visual imposters off for now), ini Offload* (docs/395 own proof pending), ini PreloadCap (numeric).
+ini ON (in addition to 1208r restores): [Clouded] Born=1, KeepScriptState=1, SaveLoad=1, HouseboatVisual=1 (SlicedPageIn already 1, DestroyRecord/LotJournal 1).
+Variants: only real arms differ: arrive (kCloudedVenues=false,kCloudedVenueRouteHook=false), pc (kCloudedBornIdentity=false + kCloudedPageInCost=true), rhqoff (kCloudedRabbitHoleDeferredQuery=false); tpq = pc tuning; desimfar, s2, sliced, carry, carryall, hb, fest = main tuning (copy main package, register under the name). 
+Queue requires reading a switch back (kX=False) -> new value + regexCases. Houseboat exclusions that existed only because the switch was off: remove from counts/queue requires (sailing exclusions stay). List switches on/off in PLAN.md.
+
+## Still to do
+1. S3 selftest-all had 4 FAIL (coordinator): hotspots, tpgate (pin vs FpoFrozen term in TgState), cloudedcensusflags, recloud. S4 agent (dev feature/clouded-frozen-pageout-s4-1210) may push the fixes first: take its fix commit if pushed else fix in fold. Run tools/selftest/frozenpageout too.
+2. Rebuild set (asi, ini, agent, ts3fixes + variants), register, builds.ts check, registry.ts check.
+3. selftest-all 0 FAIL (no timeout wrapper; rerun FAILs alone once), native selftest.
+4. repin.ts clouded-cost-1208r over every queue pinned to 1208q (+ version read-back regexes, regexCases), dry-run all (jobfail 0; rewind-spike.exe, modplaced NRaas mod-sets = known env).
+5. triage-pending-fixes.json: no entry added (no real Steam failing line for the triage-fix/census/dangling fixes; careers `differs 41` is not fixed, only logged). Add if a real line is found.
+6. Commit, push dev (personal-token helper).
