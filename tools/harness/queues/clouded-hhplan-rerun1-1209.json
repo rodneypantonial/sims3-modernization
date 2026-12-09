@@ -1,7 +1,7 @@
 {
   "note": "hhplan-1209 rerun (bugfix/hhplan-1209 off merge/clouded-cost-1208n 736211c29): sv-clouded-hhplan only; asi/ini/agent = clouded-cost-1208n, ts3fixes = 1208n tuning on hhplan-1209 source.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1174,9 +1174,9 @@
         "ts3fixes: cloudedborn: holder spawner FAIL x"
       ]
     },
-    "^ts3native 0.36.322-cc1208k ": {
+    "^ts3native 0.36.323-csl1209 ": {
       "match": [
-        "ts3native 0.36.322-cc1208k (built Dec  8 2026) loaded"
+        "ts3native 0.36.323-csl1209 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1379,9 +1379,9 @@
     {
       "id": "sv-clouded-hhplan",
       "note": "[hhplan-1209 rerun of clouded-r1f-batch2-rerun1-1208 sv-clouded-hhplan] [clouded-cost-1208 copy of clouded-hhplan-1205-clouded-1207r1f] CORRECTNESS (~45 min) Sunset Valley: repro clouded-hhplan-sv. Household untouched except the approved far + unplanned forget under tight memory. 1208 FAIL was hollow: the Go Here goal kept a mirrored height (FailedBecauseNoPathToDestination, the Sim never routed, in every hhplan run) and both target lots were paged in by other rules (festival pin, NPC GoToLot). Now: fill held, two far lots re-clouded, quiet-lot pick, land goal, eye-only camera; plus the seated-Sim vehicle route read.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.hhplan-1209",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1436,7 +1436,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
-        "^ts3native 0.36.322-cc1208k ": 1,
+        "^ts3native 0.36.323-csl1209 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
         "^ts3fixes: clouded-household: pagein lot=0x[0-9A-F]{16} why=route (?!unreadable$)": 1,
         "^ts3fixes: clouded-household: pagein lot=0x[0-9A-F]{16} why=camera eye$": 1,

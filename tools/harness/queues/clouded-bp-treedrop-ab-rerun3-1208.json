@@ -3,7 +3,7 @@
   "note": "rerun3 of clouded-bp-treedrop-ab-rerun2-1207-cost1208 (chain clouded-cost-1208, 2026-12-08 14:23Z/14:37Z, both FAIL). Fix bugfix/bp-treedrop-missing-1208: CldHooksOf kept one cache for calls with and without the mark lifts, so CbEnsureObjects/CbPonds/CbSpawns (run between the mark lots, no lifts) left unlifted pins that later community lots read: 24 cloudedhooks disagree lines (world builder data, Counter, ObjectSpawner) and community lots refused on world builder data with the replay on. disagree stays forbidden. Stale checks updated as docs/370 §143/§118: arch-twins wbd require dropped (every lot pairs path=defer), apartment-replay or apartment-flag (pre-start page-in), treedrop diag version 4, lot 58C0 compare accepts exactly one 0xF87500F6 runtime id with extra=0 (vanilla arm A shows the same, EA). Step-13 status regex already fixed in repros.json at bd4563cfe. Pins = clouded-cost-1208l except ts3fixes.package.clouded-cost-1208l (tuning key by key = 1208j). Correctness only.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1471,9 +1471,9 @@
         "SKIP clouded: born version 1 Born=0 Verbose=0 KeepObjects=0: off (Born=0)"
       ]
     },
-    "^ts3native 0\\.36\\.322-cc1208k ": {
+    "^ts3native 0\\.36\\.323-csl1209 ": {
       "match": [
-        "ts3native 0.36.322-cc1208k 2026-12-07 23:50:00"
+        "ts3native 0.36.323-csl1209 2026-12-07 23:50:00"
       ],
       "noMatch": [
         "ts3native 0.36.313-treedrop1207b 2026-12-06 22:41:07",
@@ -1553,9 +1553,9 @@
     {
       "id": "bp-treedrop-b-clouded",
       "note": "[rerun2 expectation, info only, not a check] at the save round trip the lines cloudedborn: roundtrip-native lot=0xF59000345CBEA780 missing|extra|noproxy|scriptgone must appear (the roundtrip-diff fails the job as before; these lines say which case). [clouded-bp-treedrop-ab-1207] B arm: as clouded-bp-rerun4-1206 (clouding on, nocam repro) + [Clouded] TreeDropDiag=1. Compare rule per lot 0xF59000345CBEA780 / 0xF5900033449658C0: the writer's id set at the save equals the id set after the reload (treedrop: compare ... missing=0). Correctness only, no timing.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1577,7 +1577,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.322-cc1208k ": 1,
+        "^ts3native 0\\.36\\.323-csl1209 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1690,9 +1690,9 @@
     {
       "id": "bp-publicroom-1207-treeids",
       "note": "[rerun2 of clouded-bp-treedrop-ab-1207] Bridgeport bp-publicroom with the no-camera repro clouded-holders-bp-nocam, as clouded-bp-rerun4-1206. Tree twins 0xF59000345CBEA780 / 0xF5900033449658C0 (pinned in d4) are tested, not pinned. R1: Stereo speaker effects out at every end, slotted or not. Pass = roundtrip differs 0. [spawngate] kCloudedSpawnGate on: gated spawns cleared before the mark (cloudedborn: spawngate cleared lines), placements into clouded lots blocked (spawngate blocked lines at page-in).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1713,7 +1713,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.322-cc1208k ": 1,
+        "^ts3native 0\\.36\\.323-csl1209 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1812,7 +1812,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
       "rerunOf": "clouded-bp-treedrop-ab-rerun2-1207-cost1208/bp-publicroom-1207-treeids"
     }
   ]

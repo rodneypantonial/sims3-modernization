@@ -2,7 +2,7 @@
   "note": "spawner-s9-1209 rerun1: the S9 job only, asi/ini/agent of clouded-cost-1208n, ts3fixes = 1208n sources + bugfix/spawner-s9-1209.",
   "rewind": "auto",
   "stopQueueOnFail": true,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "cloudedborn: wildflower dropped lot=0x[0-9A-F]{16} spring=1 same-spring=0 ": {
       "match": [
@@ -17,9 +17,9 @@
     {
       "id": "spawner-sv-s9-1209-rerun1",
       "note": "[spawner-s9-1209 rerun of clouded-integ-1205d4-rerun1-1207-cost1208 spawner-sv-s9-1206-c1205d4r1] [clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [S9, Sunset Valley spring] cloudedborn + kCloudedWildflowerSkip. Forced: test_env spring, wildflower op, pagein-due op. Not forced: EA's own grow alarm. Fixes (bugfix/spawner-s9-1209): repro unholds the game-2 hold before the left-0 wait (pending 3 = lots no must-load reached while the fill was held); S9 page-in place accepts the spring whose drain our last pop ended (EA ClearSpringSpawnAlarm nulls the list), and logs every dropped due flower.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.spawner-s9-1209",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -39,7 +39,7 @@
         "repro": "clouded-spawner-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.322-cc1208k ": 1,
+        "^ts3native 0.36.323-csl1209 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

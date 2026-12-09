@@ -1,7 +1,7 @@
 {
  "note": "careers-park-all-1209: ONE rerun queue (SV + Bridgeport transfer + the two sv-l1 jobs of the pre-init leave, sec. 159.1) for docs/370 sec. 159 (G1-G5). Correctness; household-untouched via careers equal + desim household-touched forbid; scriptErrorsMax 0. Needs build ts3fixes.package.careers-park-all-1209 staged at game-copy/.",
  "stopQueueOnFail": true,
- "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+ "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
    "match": [
@@ -616,9 +616,9 @@
     "ts3fixes: cloudedborn: mark replays world-builder data yes, spawner quiet"
    ]
   },
-  "^ts3native 0.36.322-cc1208k ": {
+  "^ts3native 0.36.323-csl1209 ": {
    "match": [
-    "ts3native 0.36.322-cc1208k (built Dec  8 2026) loaded"
+    "ts3native 0.36.323-csl1209 (built Dec  8 2026) loaded"
    ],
    "noMatch": [
     "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1109,9 +1109,9 @@
   {
    "id": "sv-careers-park-all",
    "note": "docs/370 sec. 159 park-all careers + occupation gate (correctness, BP 10 min not needed: SV world run); RUN AFTER the clouded-cost-1208 chain",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-   "fixesPackage": "game-copy/ts3fixes.package.careers-park-all-1209-ljn",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1209,9 +1209,9 @@
   {
    "id": "bp-careers-park-all",
    "note": "docs/370 sec. 159 transfer case on Bridgeport (careers with more than one building) + BP 10 min ultra; correctness; RUN AFTER the clouded-cost-1208 chain",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-   "fixesPackage": "game-copy/ts3fixes.package.careers-park-all-1209-ljn",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1302,9 +1302,9 @@
   {
    "id": "sv-l1-prosports-careers",
    "note": "sec. 159.1 proof: the sv-l1 job where NRaas Overwatch's delayed-load FixCareer dropped parked careers (household Vita Alto Political:6, 1208n); rerun on careers-park-all-1209. [clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §130 kCloudedRhHhProSports: household ProSports job may park; readers lent/served; game-day window holds the stadium",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-   "fixesPackage": "game-copy/ts3fixes.package.careers-park-all-1209-ljn",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1324,7 +1324,7 @@
     "repro": "clouded-rhaway-sv-prosports"
    },
    "logRequire": {
-    "^ts3native 0.36.322-cc1208k ": 1,
+    "^ts3native 0.36.323-csl1209 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1429,9 +1429,9 @@
   {
    "id": "sv-l1-rhquery-careers",
    "note": "sec. 159.1 proof: the sv-l1 job where NRaas Overwatch's delayed-load FixCareer dropped parked careers (household Vita Alto Political:6, 1208n); rerun on careers-park-all-1209. [clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §133 kCloudedRhqLength: class 1 Length-only sites answered padded",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-   "fixesPackage": "game-copy/ts3fixes.package.careers-park-all-1209-ljn",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1451,7 +1451,7 @@
     "repro": "clouded-rhquery-sv-parkall"
    },
    "logRequire": {
-    "^ts3native 0.36.322-cc1208k ": 1,
+    "^ts3native 0.36.323-csl1209 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

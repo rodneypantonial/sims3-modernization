@@ -1,7 +1,7 @@
 {
   "note": "bornurn rerun1 2026-12-09 (bugfix/bornurn-lever1c-1209): mf-clouded-bornurn game 2 \"urns ref differs live 4 descs 9\" (game 1: 11): EA HandleWorldBuilderDeaths destroys a world-builder corpse whose claimed grave is on a born lot; the claims are now read before EA and pin their lot at the mark. sv-clouded-bornurn: stale 0-urn regex (SV holds 29 urns, all pinned). Repro regexes no longer expect parked >= 1 (kCloudedBornScriptState holds urns instead).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1158,9 +1158,9 @@
         "ts3fixes: cloudedborn: holder spawner FAIL x"
       ]
     },
-    "^ts3native 0.36.322-cc1208k ": {
+    "^ts3native 0.36.323-csl1209 ": {
       "match": [
-        "ts3native 0.36.322-cc1208k (built Dec  8 2026) loaded"
+        "ts3native 0.36.323-csl1209 (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1369,76 +1369,11 @@
   },
   "jobs": [
     {
-      "id": "mf-clouded-bornurn",
-      "note": "[bornurn-rerun1-1209] MF: world-builder graves read before EA (graves >= 1 missing 0, game 1 and 2), their lots pinned at the mark; game 2 urns ref equal to game 1 (descs 11, was 9), dupdesc 0; the other world-file urns held by the bornscript hold",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
-      "releaseDefaults": true,
-      "noiseCheck": false,
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "scriptErrorsMax": 0,
-      "timeoutMin": 90,
-      "ini": {
-        "Clouded.Born": 1,
-        "Startup.DxDiagCache": 1,
-        "Clouded.Verbose": 0
-      },
-      "run": {
-        "repro": "clouded-bornurn-mf"
-      },
-      "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
-        "^OK   clouded: born version 1 Born=1 ": 1,
-        "^OK   clouded: born helper creators deferred ": 1,
-        "clouded: born mark-written lots=[1-9]": 1,
-        "clouded: born list .* lots=[1-9]": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
-        "bornurn: urns ref equal ": 4,
-        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "bornurn: world-builder graves [1-9]\\d* missing 0": 2
-      },
-      "logForbid": {
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0,
-        "clouded: born manifest-fail": 0,
-        "clouded: born mark-fail": 0,
-        "[/]Users[/][^<]": 0,
-        "cloudedborn: roundtrip .* differs [1-9]": 0,
-        "clouded: born mark-refused": 0,
-        "^ts3fixes: cloudedborn: differs lot=": 0,
-        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
-        "^ts3fixes: cloudedborn: foreign lot=": 0,
-        "clouded: born manifest-read .* world file changed": 0,
-        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
-        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
-        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
-        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "bornurn: .*threw": 0,
-        "bornurn: urns ref differs": 0,
-        "bornurn: urns .* dupdesc [1-9]": 0,
-        "bornurn: dangling urn": 0,
-        "bornurn: REFUSED": 0,
-        "bornurn: keep urn=": 0,
-        "bornurn: world-builder grave missing": 0
-      },
-      "clearUserDirs": [
-        "ts3native/lw/clouded/skip"
-      ]
-    },
-    {
       "id": "sv-clouded-bornurn",
       "note": "[bornurn-rerun1-1209] SV control: 29 urns, all pinned at the mark (household or unknown-scope descriptions); hashes equal, no regression",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1497,5 +1432,8 @@
         "ts3native/lw/clouded/skip"
       ]
     }
-  ]
+  ],
+  "dropped": {
+    "mf-clouded-bornurn": "12-09 split (Rodney): MF, Starlight Shores, Sims U, China, Egypt and France run on the EA laptop; dropped at the 1208o fold"
+  }
 }

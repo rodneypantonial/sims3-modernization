@@ -1,7 +1,7 @@
 {
   "note": "rerun1 (bugfix/careers-rhhh-1209) of the careers FAILs in clouded-cost-1208 (sv-clouded-proxy missing 3, sv-clouded-rhhh missing 3, bp-clouded-proxy differs 44). Fix: a career masked by RhHhMaskAll is served by the carpool end-lot guard during EA's CareerManager.OnLoadFixup (Career.OnStartup -> ScheduleCarpool read CareerLoc.Owner, NRE, SimDescription.PostLoadFixUp disposed the Sim); selectable ProSports is not masked. BP: the diagnostics of bugfix/tpgate-proxy-1208 (soft careers step before the re-cloud) decide born load vs re-cloud. Merger: repin to the joined build with bugfix/careers-rhhh-1209 (pins below are clouded-cost-1208l). Jobs from clouded-proxy-1205-rerun2-1209 + clouded-rhhh-rerun1-1208-cost1208.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -615,9 +615,9 @@
     {
       "id": "sv-clouded-proxy",
       "note": "[clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208] docs/370 sec. 52 reader proxy on SV",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -702,9 +702,9 @@
     {
       "id": "bp-clouded-proxy",
       "note": "[clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208] docs/370 sec. 52 reader proxy on BP",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -793,9 +793,9 @@
     {
       "id": "sv-clouded-rhhh",
       "note": "[clouded-cost-1208 copy of clouded-rhhh-rerun1-1208] docs/370 sec. 56 household job lots clouded (sv)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

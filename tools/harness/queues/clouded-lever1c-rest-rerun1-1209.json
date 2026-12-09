@@ -1,7 +1,7 @@
 {
   "note": "lever1c rest rerun1 2026-12-09: bp/ip/sv-clouded-lever1c of clouded-r1f-batch2-rerun1-1208 (FAIL 19:32Z/19:40Z/19:47Z, step 29 roundtrip differs 1, forbids venue-missed / mark-refused / differs lot, missing manifest / arch-twins / venuetele-poll) on game-copy/ts3fixes.package.clouded-cost-1208n (bugfix/lever1c-rest-1209). Static triage, not run.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -514,9 +514,9 @@
     {
       "id": "bp-clouded-lever1c",
       "note": "[lever1c-rest rerun1 1209] [clouded-cost-1208 copy of clouded-lever1c-1205-clouded-1207r1f] docs/370 §43 lever 1 on BP: clouded-day-bp (clouded-born-bp + venue visit by an NPC and by the household, soft). §43.6: season change + 3:00 passed while born. H8 (docs/370 §43.1): after the venue visits an unseen NPC is teleported (SetPosition, bypassing H1/H2/H5/H6) onto another still-born venue; venue-missed-tele + pagein why=venue arrival + lot not listed + Sim on the lot; natural venue-missed stays forbidden. Needs a ts3fixes package built from this branch (CloudedBornCheck venuetele); repin after merge. | rerun1 1209 (bugfix/lever1c-rest-1209): manifest-written/-read requires replaced by the save-complete line (save-complete pages every born lot in, so the manifest lists 0 lots, docs/370 §53); arch-twins dropped=[1-9] require dropped (every lot pairs path=defer, §143: the line logs on path=position only); venue-missed at world load now reads venue-missed-load (forbid stays on play-time misses); mark-refused gone (no mark asked on a save load); round trip leaves out EA-destroyed world-lot strays and gone hidden native-only objects.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -599,9 +599,9 @@
     {
       "id": "ip-clouded-lever1c",
       "note": "[lever1c-rest rerun1 1209] [clouded-cost-1208 copy of clouded-lever1c-1205-clouded-1207r1f] docs/370 §43 lever 1 on IP: clouded-day-ip (clouded-born-ip + venue visit by an NPC and by the household, soft). §43.6: season change + 3:00 passed while born. H8 (docs/370 §43.1): after the venue visits an unseen NPC is teleported (SetPosition, bypassing H1/H2/H5/H6) onto another still-born venue; venue-missed-tele + pagein why=venue arrival + lot not listed + Sim on the lot; natural venue-missed stays forbidden. Needs a ts3fixes package built from this branch (CloudedBornCheck venuetele); repin after merge. | rerun1 1209 (bugfix/lever1c-rest-1209): manifest-written/-read requires replaced by the save-complete line (save-complete pages every born lot in, so the manifest lists 0 lots, docs/370 §53); arch-twins dropped=[1-9] require dropped (every lot pairs path=defer, §143: the line logs on path=position only); venue-missed at world load now reads venue-missed-load (forbid stays on play-time misses); mark-refused gone (no mark asked on a save load); round trip leaves out EA-destroyed world-lot strays and gone hidden native-only objects.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -684,9 +684,9 @@
     {
       "id": "sv-clouded-lever1c",
       "note": "[lever1c-rest rerun1 1209] [clouded-cost-1208 copy of clouded-lever1c-1205-clouded-1207r1f] docs/370 §43 lever 1 on SV: clouded-day-sv (clouded-born-sv + venue visit by an NPC and by the household, soft). §43.6: season change + 3:00 passed while born. H8 (docs/370 §43.1): after the venue visits an unseen NPC is teleported (SetPosition, bypassing H1/H2/H5/H6) onto another still-born venue; venue-missed-tele + pagein why=venue arrival + lot not listed + Sim on the lot; natural venue-missed stays forbidden. Needs a ts3fixes package built from this branch (CloudedBornCheck venuetele); repin after merge. | rerun1 1209 (bugfix/lever1c-rest-1209): manifest-written/-read requires replaced by the save-complete line (save-complete pages every born lot in, so the manifest lists 0 lots, docs/370 §53); arch-twins dropped=[1-9] require dropped (every lot pairs path=defer, §143: the line logs on path=position only); venue-missed at world load now reads venue-missed-load (forbid stays on play-time misses); mark-refused gone (no mark asked on a save load); round trip leaves out EA-destroyed world-lot strays and gone hidden native-only objects.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208n",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208n",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

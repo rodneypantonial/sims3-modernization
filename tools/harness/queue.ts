@@ -3034,7 +3034,14 @@ function selectJobs(): Job[] {
     js = all.slice(i);
   }
   if (values.only) {
-    const ids = values.only.split(',').map(s => s.trim());
+    // queue-level "dropped": { "<job id>": "<why>" } (12-09: EP worlds moved to the EA laptop): a job taken out of the queue file;
+    // an --only list written before the drop (a chain's rerun round) skips that id instead of refusing the whole queue
+    const dropped: Record<string, string> = (!Array.isArray(queueJson) && queueJson?.dropped) || {};
+    const ids = values.only.split(',').map(s => s.trim()).filter(id => {
+      if (!(id in dropped) || all.some(j => j.id === id)) return true;
+      console.log(`--only: ${id} dropped from this queue (${dropped[id]})`); return false;
+    });
+    if (!ids.length) { console.log('--only: every named job was dropped from this queue, nothing to run'); process.exit(0); }
     const miss = ids.filter(id => !all.some(j => j.id === id));
     if (miss.length) { console.error(`--only: no job ${miss.join(', ')}`); process.exit(2); }
     js = js.filter(j => ids.includes(j.id));

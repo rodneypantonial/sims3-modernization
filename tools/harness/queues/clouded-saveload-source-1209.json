@@ -3,7 +3,7 @@
   "note": "docs/370 §10.3 (2026-12-09): save-load born clouding with the page-in source fixed (a save load gives every lot World/MemoryDB, no path; ts3native 0.36.323-csl1209 records the .nhd the load opens and snapshots it at the defer match). Set = clouded-cost-1208n + this branch (asi, ts3fixes -s2 with CslStage refusal line + saveload-pageone). Correctness only: switch read-back, scriptErrorsMax 0, recorder line, source open, snapshot ok, mark source=save, defer-match yes, hold, bind, pageone equal, round trip differs 0, household deferred 0. rv needs Saves/Baseline-Rivervue.sims3 (N/A without it; the repro now switches to a household first). NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208n",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -1110,9 +1110,9 @@
     {
       "id": "sv-saveload",
       "note": "[clouded-saveload-source-1209] [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-      "asi": "game-copy/ts3native.asi.clouded-saveload-source-1209",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-saveload-source-1209-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o-s2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1198,9 +1198,9 @@
     {
       "id": "bp-saveload",
       "note": "[clouded-saveload-source-1209] Bridgeport copy of sv-saveload (docs/370 §10.3): new game -> census + save -> save load deferred -> pageone equal -> save (all page in) -> round trip equal -> reload -> live -> save.",
-      "asi": "game-copy/ts3native.asi.clouded-saveload-source-1209",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-saveload-source-1209-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o-s2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1286,9 +1286,9 @@
     {
       "id": "rv-saveload",
       "note": "[clouded-saveload-source-1209] same on Rivervue from Saves/Baseline-Rivervue.sims3 (town kept in the save, docs/387). Missing save = N/A with a clear message.",
-      "asi": "game-copy/ts3native.asi.clouded-saveload-source-1209",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208n",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-saveload-source-1209-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o-s2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-Rivervue",
