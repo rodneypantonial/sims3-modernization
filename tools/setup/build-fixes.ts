@@ -293,6 +293,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedAlarmCarry value="False" />
     <kCloudedAlarmCarryAll value="False" />
     <kCloudedMasterPush value="False" />
+    <kSpeakerReloadFix value="False" />
     <kCloudedCatchUp value="False" />
     <kCloudedRecloud value="False" />
     <kCloudedRecloudState value="False" />

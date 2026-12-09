@@ -203,6 +203,51 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("clouded-masterpush: later lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
         }
 
+        // EA's master-change push replayed for every wall speaker of the lot (SpeakerReplay); shared by the page-in re-push and the
+        // plain save-load fix (kSpeakerReloadFix, SpeakerReload.cs). The caller has checked the scope.
+        static void MrpPushLot(Lot lot, ulong id, ref int pushed, ref int listFx, ref int noMaster)
+        {
+            foreach (GameObject g in lot.GetObjects<WallMountedSpeaker>())   // the only IPeripheralStereoSpeaker (§166.1); a typed query, no lot walk
+            {
+                IPeripheralStereoSpeaker sp = g as IPeripheralStereoSpeaker;
+                if (sp == null || g.HasBeenDestroyed) continue;
+                try
+                {
+                    IStereo m = sp.StereoMaster;
+                    bool live = MrpMasterLive(m);
+                    int how = CloudedMasterPushCore.SpeakerReplay(m != null, !live, sp.IsOn, sp.IsBroken, sp.SoundBroadcaster != null,
+                        live && m.IsTurnedOn(), live && m.Repairable != null && m.Repairable.Broken);
+                    // a page-out speaker still listed (its Dispose did not run, §166.1 R2) is no speaker in EA's list: dropped first
+                    List<IPeripheralStereoSpeaker> dead = how != CloudedMasterPushCore.kSkipNoMaster ? MrpList(m) : null;
+                    if (dead != null) dead.RemoveAll(delegate (IPeripheralStereoSpeaker x) { GameObject xg = x as GameObject; return xg != null && xg.HasBeenDestroyed; });
+                    if (how == CloudedMasterPushCore.kAdd) { m.AddPeripheralStereoSpeaker(sp); pushed++; }   // EA's master-change push
+                    else if (how == CloudedMasterPushCore.kAddDrop)
+                    {
+                        m.AddPeripheralStereoSpeaker(sp); pushed++;
+                        ReactionBroadcaster bc = sp.SoundBroadcaster;   // TurnOff's own cleanup of the broadcaster the push made
+                        if (bc != null) { bc.Dispose(); sp.SoundBroadcaster = null; }
+                    }
+                    else if (how == CloudedMasterPushCore.kListFx)
+                    {
+                        // a broken speaker: the call's list and effect steps, EA's own state of a broken speaker (break / repair never
+                        // touch the list; OnRepaired then starts it as in a never-paged game)
+                        PropertyInfo p = m.GetType().GetProperty("SpeakerVfxName", kInstAll);
+                        string name = p != null ? p.GetValue(m, null) as string : null;
+                        List<IPeripheralStereoSpeaker> ml = MrpList(m);
+                        if (name != null && ml != null)
+                        {
+                            if (!ml.Contains(sp)) ml.Add(sp);   // Stereo.AddPeripheralStereoSpeaker step 1
+                            sp.SetupEffects(name);              // step 2; step 3 (broadcaster + StartMusic) is what OnBroken undoes
+                            listFx++;
+                        }
+                        else noMaster++;
+                    }
+                    else noMaster++;
+                }
+                catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " " + g.GetType().Name + " threw " + x.GetType().Name); }
+            }
+        }
+
         static int MrpRun(Lot lot, ulong id, bool late)
         {
             if (lot == null) { sMrpBorn.Remove(id); sMrpRc.Remove(id); return 0; }
@@ -225,45 +270,7 @@ namespace Ts3Fixes
                     DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " deferred scope=unknown (no active household yet)");
                     return 0;
                 }
-                foreach (GameObject g in lot.GetObjects<WallMountedSpeaker>())   // the only IPeripheralStereoSpeaker (§166.1); a typed query, no lot walk
-                {
-                    IPeripheralStereoSpeaker sp = g as IPeripheralStereoSpeaker;
-                    if (sp == null || g.HasBeenDestroyed) continue;
-                    try
-                    {
-                        IStereo m = sp.StereoMaster;
-                        bool live = MrpMasterLive(m);
-                        int how = CloudedMasterPushCore.SpeakerReplay(m != null, !live, sp.IsOn, sp.IsBroken, sp.SoundBroadcaster != null,
-                            live && m.IsTurnedOn(), live && m.Repairable != null && m.Repairable.Broken);
-                        // a page-out speaker still listed (its Dispose did not run, §166.1 R2) is no speaker in EA's list: dropped first
-                        List<IPeripheralStereoSpeaker> dead = how != CloudedMasterPushCore.kSkipNoMaster ? MrpList(m) : null;
-                        if (dead != null) dead.RemoveAll(delegate (IPeripheralStereoSpeaker x) { GameObject xg = x as GameObject; return xg != null && xg.HasBeenDestroyed; });
-                        if (how == CloudedMasterPushCore.kAdd) { m.AddPeripheralStereoSpeaker(sp); pushed++; }   // EA's master-change push
-                        else if (how == CloudedMasterPushCore.kAddDrop)
-                        {
-                            m.AddPeripheralStereoSpeaker(sp); pushed++;
-                            ReactionBroadcaster bc = sp.SoundBroadcaster;   // TurnOff's own cleanup of the broadcaster the push made
-                            if (bc != null) { bc.Dispose(); sp.SoundBroadcaster = null; }
-                        }
-                        else if (how == CloudedMasterPushCore.kListFx)
-                        {
-                            // a broken speaker: the call's list and effect steps, EA's own state of a broken speaker (break / repair never
-                            // touch the list; OnRepaired then starts it as in a never-paged game)
-                            PropertyInfo p = m.GetType().GetProperty("SpeakerVfxName", kInstAll);
-                            string name = p != null ? p.GetValue(m, null) as string : null;
-                            List<IPeripheralStereoSpeaker> ml = MrpList(m);
-                            if (name != null && ml != null)
-                            {
-                                if (!ml.Contains(sp)) ml.Add(sp);   // Stereo.AddPeripheralStereoSpeaker step 1
-                                sp.SetupEffects(name);              // step 2; step 3 (broadcaster + StartMusic) is what OnBroken undoes
-                                listFx++;
-                            }
-                            else noMaster++;
-                        }
-                        else noMaster++;
-                    }
-                    catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " " + g.GetType().Name + " threw " + x.GetType().Name); }
-                }
+                MrpPushLot(lot, id, ref pushed, ref listFx, ref noMaster);
                 c[kMrpPushed] += pushed; c[kMrpListFx] += listFx; c[kMrpNoMaster] += noMaster;
                 if (pushed + listFx + noMaster > 0) DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " pushed=" + pushed + " list-fx=" + listFx + " no-master=" + noMaster + (late ? " late=1" : ""));
             }
