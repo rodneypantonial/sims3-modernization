@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Utilities;
@@ -21,27 +22,58 @@ namespace Ts3Fixes
     //   - Census after the freeze: RcOut is wrapped, the freeze starts before its first census read.
     //   - End check: the census id set must be gone from the lot after the drop and nothing else may be left on it (FrozenPageOutCore.EndCheck).
     //   - Freeze cap 30 s (drop slices only in S1: the F steps are one sim step until S2), checked by RcSliceStep: flush.
-    // S1 limits (docs/399 sec. 10): F steps are still one sim step (S2 slices them), Global timers of lot objects are not held (nothing
-    // ticks inside one step; S2), Lot.UpdateReactions is not skipped (O6: FarObj and WakePark already patch it), no reset step (S3),
-    // no dirty / clean path (S5): every lot logs path=dirty. One lot at a time (sRcSlice / sRcJob are single).
-    // Counters [6113-6124] (fixes-6113): started, done, cancelled in F (refused / error), flushed in D by a household-scope reader or a
+    // S2 (docs/399 sec. 12): the F steps run in RcStep slices of 10 ms (RcOutIter yields between F steps; one body, the one-call op drives
+    // it to its end), so the freeze covers them. The freeze is cancelled (lot stays live, vanilla path) when a household, selected or
+    // unknown-scope Sim arrives (FarLotExempt re-read before every step, or its insert / run on a lot object), a save starts, the
+    // switch goes off or the 30 s cap runs out. Global timers of the lot's objects are held (pushed out by one sim day, brought back by
+    // the hold or by the hold plus the frozen time on a cancel), Lot.UpdateReactions is skipped through FoLotHook (kFarObjLight patches
+    // it), HpCloudedNpc answers yes for the spawn gate from the freeze. A census that moved while F waited refuses the op (retry).
+    // Limits (docs/399 sec. 10): no reset step (S3), no dirty / clean path (S5): every lot logs path=dirty; Global timers are held in F
+    // only (AcCapture takes them at the end of F, the drop destroys their objects). One lot at a time (sRcSlice / sRcJob are single).
+    // Counters [6125-6136] S1, [6137-6144] S2 (fixes-6125): started, done, cancelled in F (refused / error), flushed in D by a household-scope reader or a
     // page-in, flushed by save / quit / travel, flushed by the cap, NPC inserts refused, NPC runs refused, alarm managers skipped
-    // (Hook A), timers shifted, end-check FAIL, end-check ok.
+    // (Hook A), timers shifted, end-check FAIL, end-check ok. S2 [6137-6144]: F steps run, F cancelled by an arrival / save / cap,
+    // F refused by a moved census, Global timers held, Global timers brought back, reactions skipped, spawn-gate answers yes only for
+    // the freeze (HpCloudedNpc), sliced F ops started.
     public static partial class Fixes
     {
-        const int kFpo = 6113;
+        const int kFpo = 6125;
         static ulong sFpoId;
         static long sFpoTicks, sFpoUs;
         static int sFpoLines;
 
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoId = 0; }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; }   // world reset / quit: the world ends, no shift needed
+
+        // S2 state: the F iterator of the one frozen op in F (RcOutIter), its answer cell, the hold of the Global timers
+        static IEnumerator<bool> sFpoIt; static string[] sFpoAns; static ulong sFpoItId; static bool sFpoRunning; static string sFpoCancelWhy;
+        static readonly List<object> sFpoHeld = new List<object>(); static int sFpoHeldState;   // 0 none, 1 held (+kGlobalHoldTicks), 2 released for the drop
+        // the NPC readers (spawn gate): clouded, or frozen (F and D); household readers keep HpClouded
+        static bool HpCloudedNpc(ulong id)
+        {
+            bool cl = HpClouded(id), fr = FpoFrozen(id);
+            if (fr && !cl) PatchCounters()[kFpo + 18]++;
+            return FrozenPageOutCore.NpcClouded(cl, fr);
+        }
+        // FoLotHook.ReactHook: true = skip this lot's broadcasters now
+        static bool FpoReactSkip(Lot lot)
+        {
+            if (sFpoId == 0 || lot == null || sFpoId != lot.LotId || FarLotExempt(lot)) return false;
+            PatchCounters()[kFpo + 17]++;
+            return true;
+        }
 
         // RcOut's wrapper: the freeze starts here, before the first census read (docs/399 sec. 5 step 1)
         static string RcOut(ulong id, bool sliced)
         {
             bool frozen = FpoBegin(id);
+            if (frozen && sliced)   // S2: RcOutIter drives in RcStep slices; null = F goes on or the drop was started (as RcOutBody's sliced answer)
+            {
+                sFpoAns = new string[1]; sFpoIt = RcOutIter(id, true, sFpoAns, true); sFpoItId = id; sFpoCancelWhy = null;
+                PatchCounters()[kFpo + 19]++;
+                return FpoFDrive();
+            }
             string r;
             try { r = RcOutBody(id, sliced); }
             catch (Exception) { if (frozen) FpoCancel(id, "error"); throw; }
@@ -65,11 +97,13 @@ namespace Ts3Fixes
         }
 
         // the lot goes back to the game: timers moved by the frozen time, freeze off
-        static void FpoRelease(ulong id)
+        static void FpoRelease(ulong id) { FpoRelease(id, false); }
+        static void FpoRelease(ulong id, bool dropped)
         {
             if (!FpoFrozen(id)) return;
             long dt = FrozenPageOutCore.ShiftTicks(SimClock.CurrentTicks, sFpoTicks);
             sFpoId = 0;
+            FpoGlobalEnd(dt, dropped);
             if (dt <= 0) return;
             try
             {
@@ -116,7 +150,7 @@ namespace Ts3Fixes
             c[kFpo + (er.Ok ? 11 : 10)]++;
             double ms = (CbNowUs() - sFpoUs) / 1000.0;
             string why = s.Cancel == null ? null : s.Cancel == "run" || s.Cancel == "queue" ? "household" : s.Cancel;
-            FpoRelease(id);
+            FpoRelease(id, true);
             if (why == null) c[kFpo + 1]++;
             else c[kFpo + (why == "household" || why.StartsWith("pagein") ? 3 : why == "frozen-timeout" ? 5 : 4)]++;
             DiagLine(FrozenPageOutCore.EndLine(why != null, id, "drop", ms, s.MaxSliceUs / 1000.0, why));
@@ -154,6 +188,117 @@ namespace Ts3Fixes
                 return skip;
             }
             catch (Exception) { return false; }
+        }
+
+        // ---- S2: F stepping, cancel, Global timers ----
+
+        // one RcStep call of the F steps: null = F goes on (or the drop was started), else the op's answer
+        static string FpoFDrive()
+        {
+            ulong id = sFpoItId; int[] c = PatchCounters(); string why; int steps, run;
+            sFpoRunning = true;
+            try { run = FrozenPageOutCore.Drive(sFpoIt, FrozenPageOutCore.kFBudgetUs, delegate { return CbNowUs(); }, FpoFCancelWhy, out why, out steps); }
+            catch (Exception) { sFpoRunning = false; FpoFClear(); FpoCancel(id, "error"); throw; }
+            sFpoRunning = false;
+            c[kFpo + 12] += steps;
+            string late = sFpoCancelWhy; sFpoCancelWhy = null;   // a reader asked for the cancel while a step ran: the step finished first
+            if (run == FrozenPageOutCore.kRunMore) return null;
+            if (run == FrozenPageOutCore.kRunCancel || (late != null && sRcSlice == null))
+            {
+                why = why ?? late;
+                FpoFClear(); FpoCancel(id, why); c[kFpo + 13]++;
+                return "recloud: REFUSED frozen lot cancelled (" + why + ")";
+            }
+            string r = sFpoAns[0];
+            FpoFClear();
+            if (late != null && sRcSlice != null) { c[kFpo + 13]++; RcSliceFlush(id, late); return null; }   // the row was written in that step: today's flush path
+            if (sRcSlice == null) FpoCancel(id, r == null ? "none" : r.Length > 90 ? r.Substring(0, 90) : r);   // refused before the row: the lot stays live
+            return r;
+        }
+
+        static void FpoFClear() { sFpoIt = null; sFpoAns = null; sFpoItId = 0; }
+
+        // read before every F step: why the freeze must end now (null = go on)
+        static string FpoFCancelWhy()
+        {
+            if (sFpoCancelWhy != null) return sFpoCancelWhy;
+            Lot lot = LotManager.GetLot(sFpoItId);
+            if (lot == null || lot.HasBeenDestroyed) return "lot-gone";
+            if (FarLotExempt(lot)) return "household";   // household, selected or unknown scope arrived: the vanilla path, the lot waits
+            if (sRcSaving || SaveInProgress()) return "save";   // decision 3: cancel, restart after the save
+            if (!RecloudOn() || !FpoOn()) return "off";
+            if (FrozenPageOutCore.TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";
+            return null;
+        }
+
+        // a reader of the lot (a household Sim's insert / run, save, quit, travel) while F waits: the freeze ends, the lot stays live
+        static void FpoFCancel(ulong id, string why)
+        {
+            if (sFpoIt == null || sFpoItId != id) return;
+            if (sFpoRunning) { sFpoCancelWhy = why == "run" || why == "queue" ? "household" : why; return; }
+            string w = why == "run" || why == "queue" ? "household" : why;
+            FpoFClear(); FpoCancel(id, w); PatchCounters()[kFpo + 13]++;
+            sRcJob = null; sRcJobAnswer = "recloud: REFUSED frozen lot cancelled (" + w + ")"; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
+            RcStage("done");
+        }
+
+        // F step 3: the Global timers of the lot's objects are pushed out by kGlobalHoldTicks (UpdateAlarmTime adds to the due, verified in
+        // AlarmManager.UpdateAlarmTime) so none fires while the lot waits; owner-less timers and Sims' stay
+        static void FpoGlobalHold(List<ulong> vector)
+        {
+            if (!FpoFrozen(sFpoItId) || sFpoHeldState != 0 || AlarmManager.Global == null || !AcReflect()) return;
+            try
+            {
+                Dictionary<ulong, bool> set = new Dictionary<ulong, bool>();
+                foreach (ulong o in vector) set[o] = true;
+                IDictionary timers = sCxTimers.GetValue(AlarmManager.Global) as IDictionary;
+                if (timers == null) return;
+                foreach (DictionaryEntry e in timers)
+                {
+                    IList ts = e.Value as IList;
+                    if (ts == null) continue;
+                    foreach (object t in ts)
+                    {
+                        GameObject owner = sCxOwner.GetValue(t) as GameObject;
+                        if (owner == null || owner is Sim || ((byte)sCxData.GetValue(t) & 0x20) != 0 || !set.ContainsKey(owner.ObjectId.Value)) continue;
+                        sFpoHeld.Add(e.Key); break;
+                    }
+                }
+                if (sFpoHeld.Count == 0) return;
+                float minutes = SimClock.ConvertFromTicks(FrozenPageOutCore.kGlobalHoldTicks, TimeUnit.Minutes);
+                foreach (object h in sFpoHeld) AlarmManager.Global.UpdateAlarmTime((AlarmHandle)h, minutes, TimeUnit.Minutes);
+                sFpoHeldState = 1;
+                PatchCounters()[kFpo + 15] += sFpoHeld.Count;
+            }
+            catch (Exception x) { DiagLine("recloud: frozen lot=0x" + sFpoItId.ToString("X16") + " global hold threw " + x.GetType().Name); }
+        }
+
+        static void FpoGlobalShift(long ticks)
+        {
+            if (ticks == 0 || AlarmManager.Global == null) return;
+            float minutes = SimClock.ConvertFromTicks(ticks, TimeUnit.Minutes);
+            foreach (object h in sFpoHeld) AlarmManager.Global.UpdateAlarmTime((AlarmHandle)h, minutes, TimeUnit.Minutes);   // a handle the drop destroyed is a no-op
+        }
+
+        // end of F going on to the drop: the hold is lifted before AcCapture (it counts the time left from the freeze clock, not the pushed due)
+        static void FpoGlobalRelease(ulong id, bool toDrop)
+        {
+            if (sFpoHeldState != 1 || !FpoFrozen(id)) return;
+            try { FpoGlobalShift(FrozenPageOutCore.GlobalRelease(0, FrozenPageOutCore.kGlobalHoldTicks, toDrop)); sFpoHeldState = 2; PatchCounters()[kFpo + 16] += sFpoHeld.Count; }
+            catch (Exception x) { DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " global release threw " + x.GetType().Name); sFpoHeldState = 2; }
+        }
+
+        // FpoRelease: a cancel gives the Global timers hold-plus-frozen-time back (state 1) or the frozen time (state 2); the end of the drop only forgets them
+        static void FpoGlobalEnd(long dt, bool dropped)
+        {
+            try
+            {
+                if (sFpoHeldState == 1 && !dropped) { FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false)); PatchCounters()[kFpo + 16] += sFpoHeld.Count; }
+                else if (sFpoHeldState == 1) FpoGlobalShift(-FrozenPageOutCore.kGlobalHoldTicks);   // a drop that ended with the hold still on: never leave a timer pushed out
+                else if (sFpoHeldState == 2 && !dropped) FpoGlobalShift(dt);
+            }
+            catch (Exception x) { DiagLine("recloud: frozen global end threw " + x.GetType().Name); }
+            sFpoHeld.Clear(); sFpoHeldState = 0;
         }
     }
 }

@@ -336,7 +336,7 @@ writer resumable; O6 which `UpdateReactions` patch owns the body.
 ## 11. S1 built (2026-12-09, branch `feature/clouded-frozen-pageout-s1-1209`, ledger §754, NOT RUN)
 
 Switch `kCloudedFrozenPageOut` (Tunable, default off, needs `kCloudedRecloud`), files `CloudedFrozenPageOut.cs` (glue) and
-`CloudedFrozenPageOutCore.cs` (pure, selftest `tools/selftest/frozenpageout`). Counters 6113-6124 (`fixes-6113`): started, done,
+`CloudedFrozenPageOutCore.cs` (pure, selftest `tools/selftest/frozenpageout`). Counters 6125-6136 (`fixes-6125`; renumbered from 6113-6124, which the 1208q fold gave to speaker-reload): started, done,
 F cancels, flushes by household-scope reader / page-in, by save / quit / travel, by the cap, NPC queue refusals, NPC run refusals,
 alarm managers skipped, timers shifted, end-check FAIL, end-check ok.
 
@@ -364,3 +364,41 @@ no native write split (S7). A game destroy of a census object mid-drop is still 
 Queue `clouded-frozen-pageout-s1-1209` (SV Central Park and Bridgeport, one re-cloud each) is the S1 correctness run.
 S2 needs: the F steps sliced (RcStep state machine over desim / users / census / facts / pageset), `HpCloudedNpc`, Global timer hold,
 the reactions owner, and the household-arrival cancel inside F (Hook A re-read already cancels the skip only).
+
+## 12. S2 built (2026-12-09, branch `feature/clouded-frozen-pageout-s2-1209` off S1 @4c0a3d736, ledger §758, NOT RUN)
+
+Counters renumbered: S1's 6113-6124 clashed with speaker-reload (1208q fold), now **6125-6136** (S1) and **6137-6144** (S2), block
+`fixes-6125` (registry, code, selftest pins). Same switch `kCloudedFrozenPageOut` (default off, needs `kCloudedRecloud`).
+
+- **F steps sliced.** `RcOutBody` is now the iterator `RcOutIter` (one body): `RcOutBody` drives it to its end (the one-call op,
+  unchanged result), a frozen sliced op (`RcOut` wrapper, `FpoFDrive`) drives it from `RcStep`, `FrozenPageOutCore.Drive`, 10 ms per
+  sim step (`kFBudgetUs`; the first step always runs, a step is never cut). F steps (one `yield return` each): 1 gates, 2 census,
+  3 pose + refs + Global hold, 4 facts / desim / route answer, 5 spawn-gate clear + page set. Everything after the last yield is one
+  step: census guard, repo / ids gates, native begin, seed, write, detach, `AcCapture` (the native write split is S7).
+- **Same result as one call** [verified by construction + unit cases]: both ways run the same iterator; the unit cases drive a fake F
+  body in one call and in slices at 5 budgets and compare steps, order, answer, step count and the "budget plus one step" bound.
+- **Census guard.** After the last yield the lot's native object list must equal the census (`SameIds`, ids and order); a change while
+  F waited (a game create / destroy that bypassed the freeze) refuses the op with `... (census moved, retry in flight)`, which the
+  job's existing " in flight" retry reruns (counter 6139, line `recloud: frozen lot= census moved N -> M`).
+- **Cancel in F (vanilla path, the lot waits).** Before every F step `FpoFCancelWhy` re-reads: household / selected / unknown scope on
+  the lot (`FarLotExempt`), save, switch off, cap 30 s, lot gone. A household / selected / unknown-scope Sim's insert or run on a lot
+  object cancels through `RcSliceFlushLot` (NPCs are refused before that by `FpoGate`); save / quit / travel through
+  `RcSliceFlushAny`. A cancel asked while a step runs waits for that step; if the step already wrote the row the drop flushes (today's
+  path). Cancel = `FpoCancel`: Hook A owner off, lot timers shifted by the frozen time, Global timers given back (hold + frozen time),
+  answer `REFUSED frozen lot cancelled (<why>)`, line `frozen cancel step=pre-write why=<why>`.
+- **Global timers of lot objects (F).** At step 3 the uncleared Global timers whose owner is a census object (not a Sim) are pushed out
+  by one sim day (`kGlobalHoldTicks`; `AlarmManager.UpdateAlarmTime` adds the delta to the due [verified, AlarmManager.cs]); owner-less
+  timers stay. After the census guard the hold is lifted (-1 day) before `AcCapture`, which counts time left from the freeze clock; a
+  cancel adds hold + frozen time. The hold covers F only: during the drop the objects die with their timers (S1 limit, recorded).
+- **HpCloudedNpc** = `HpClouded || frozen` (F and D) for the spawn gate (3 sites, `CloudedSpawnGate.cs`); household readers keep
+  `HpClouded` (the native row), so a lot in F is not clouded for them (open check O1 not needed: no household reader changed).
+  The NPC car drop and car cleanup keep `HpClouded` on purpose (cars are census objects).
+- **O6, `Lot.UpdateReactions` owner** [verified in source: `Patch` chains hooks on one method (`sHooksOn`; only the same hook twice is
+  refused), `NotPatchable` tests only "compiled"; FarObj's `FoLotHook.ReactHook` is the functional hook, WakePark's `WpLotHook` is a
+  measurement probe with no skips]: owner = `FoLotHook` (first line `FpoReactSkip`, never for an exempt lot, counter 6142). It exists
+  only when `kFarObj` + `kFarObjLight` patch it; without them reactions of the frozen lot keep running (vanilla, no gap in
+  exactness). [inferred: the chain order of the two hooks when both patch is not read at runtime.]
+- Limits: no reset step (S3), no dirty / clean path (S5, every lot `path=dirty`), no native write split (S7), Global hold in F only,
+  arrival guards (CloudedArrive / TeleportGate) do not yet treat an F lot as "being clouded" (they see only the slice / clear-lot state;
+  a household arrival cancels through the per-step re-read). S3 needs: the reset step between census and facts (its yield point),
+  the O2 / O3 checks, reset of transient objects through the same iterator.

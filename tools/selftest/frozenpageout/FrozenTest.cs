@@ -10,6 +10,16 @@ static class FrozenTest
     static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } }
     static List<ulong> Ids(int n, ulong b) { List<ulong> l = new List<ulong>(); for (int i = 0; i < n; i++) l.Add(b + (ulong)i); return l; }
 
+
+    delegate void Adv(long c); delegate void Ans(string a);
+    // the fake F body (a stand-in for RcOutIter): n steps of `cost` us, a log of the steps, the answer stored at the end
+    static IEnumerator<bool> FakeF(int n, long cost, Adv adv, List<int> log, Ans ans)
+    {
+        for (int i = 0; i < n; i++) { adv(cost); log.Add(i); yield return true; }
+        ans("answer");
+    }
+    static string Join(List<int> l) { string r = ""; foreach (int i in l) r += i + ","; return r; }
+
     static int Main()
     {
         // InsertAct: the whole truth table
@@ -70,6 +80,64 @@ static class FrozenTest
         Check(done == "recloud: frozen done lot=0x7D6F001A00D62480 step=drop ms=123.5 max-slice-ms=9.9", "done line: " + done);
         Check(canc == "recloud: frozen cancel lot=0x7D6F001A00D62480 step=pre-write ms=0.0 max-slice-ms=0.0 why=household", "cancel line: " + canc);
         Check(FrozenPageOutCore.PathLine(0xABUL) == "recloud: frozen path=dirty lot=0x00000000000000AB", "path line");
+        // ---- S2: the F steps in slices ----
+        // a fake F body: n steps, each costs stepUs on the fake clock and appends its number to the log; the answer is stored at the end
+        // (the real one is RcOutIter: one MoveNext = one F step). Driven in one call (RcOutBody) and in slices (RcStep): same log, same answer.
+        foreach (long budget in new long[] { 1, 3000, 10000, 25000, 1000000000L })
+        {
+            long clock = 0; List<int> one = new List<int>(), sl = new List<int>(); string a1 = null, a2 = null;
+            int n = 7; long cost = 4000;
+            // one call: the iterator to its end
+            IEnumerator<bool> it1 = FakeF(n, cost, delegate (long c) { clock += c; }, one, delegate (string a) { a1 = a; });
+            while (it1.MoveNext()) { }
+            // sliced: RcStep calls Drive until it ends, the game ticks (clock += 16000) between two calls
+            clock = 0;
+            IEnumerator<bool> it2 = FakeF(n, cost, delegate (long c) { clock += c; }, sl, delegate (string a) { a2 = a; });
+            int calls = 0, steps, tot = 0, run; string why; long worst = 0;
+            do
+            {
+                long t0 = clock;
+                run = FrozenPageOutCore.Drive(it2, budget, delegate () { return clock; }, null, out why, out steps);
+                long used = clock - t0; if (used > worst) worst = used;
+                tot += steps; calls++; clock += 16000;
+            } while (run == FrozenPageOutCore.kRunMore && calls < 100);
+            Check(run == FrozenPageOutCore.kRunDone && a1 == "answer" && a2 == a1, "sliced F answers as one call (budget " + budget + ")");
+            Check(Join(one) == Join(sl) && one.Count == n, "sliced F runs the same steps in the same order (budget " + budget + "): " + Join(sl));
+            Check(tot == n + 1, "steps counted incl. the ending MoveNext (" + tot + ", budget " + budget + ")");
+            // the first step always runs; a step is never cut: a call uses the budget plus at most one step
+            Check(worst <= (budget < cost ? cost : budget + cost), "a call stays within budget + one step (budget " + budget + ", worst " + worst + ")");
+            if (budget == 10000) Check(calls == 3, "10 ms budget over 4 ms steps: 3 steps a call, 8 steps (7 + the end) in 3 calls (" + calls + ")");
+            if (budget == 1) Check(calls == n + 1, "tiny budget: one step per call (" + calls + ")");
+            if (budget == 1000000000L) Check(calls == 1, "big budget: one call");
+        }
+        // cancel (household arrives) is read before every step: nothing runs after it, the first step is not run once cancelled
+        {
+            long clock = 0; List<int> log = new List<int>(); string ans = null; int reads = 0;
+            IEnumerator<bool> it = FakeF(7, 4000, delegate (long c) { clock += c; }, log, delegate (string a) { ans = a; });
+            string why; int steps;
+            int run = FrozenPageOutCore.Drive(it, 1000000, delegate () { return clock; }, delegate () { return ++reads == 3 ? "household" : null; }, out why, out steps);
+            Check(run == FrozenPageOutCore.kRunCancel && why == "household" && steps == 2 && log.Count == 2 && ans == null, "cancel read before step 3 stops the run (steps " + steps + ", log " + Join(log) + ")");
+            run = FrozenPageOutCore.Drive(FakeF(3, 1, delegate (long c) { }, new List<int>(), delegate (string a) { }), 1000, delegate () { return 0; }, delegate () { return "save"; }, out why, out steps);
+            Check(run == FrozenPageOutCore.kRunCancel && steps == 0 && why == "save", "a cancel before the very first step runs nothing");
+        }
+        Check(FrozenPageOutCore.FMore(0, 10000, 0) && FrozenPageOutCore.FMore(99999, 10000, 0), "the first step always runs");
+        Check(FrozenPageOutCore.FMore(9999, 10000, 3) && !FrozenPageOutCore.FMore(10000, 10000, 3) && !FrozenPageOutCore.FMore(20000, 10000, 1), "budget boundary: elapsed < budget runs on");
+        Check(FrozenPageOutCore.kFBudgetUs == 10000L, "F budget 10 ms");
+        // the census guard
+        Check(FrozenPageOutCore.SameIds(Ids(4, 0x10), Ids(4, 0x10)) && FrozenPageOutCore.SameIds(new List<ulong>(), new List<ulong>()), "same ids pass");
+        Check(!FrozenPageOutCore.SameIds(Ids(4, 0x10), Ids(5, 0x10)) && !FrozenPageOutCore.SameIds(Ids(5, 0x10), Ids(4, 0x10)), "a count change fails");
+        List<ulong> swapped = Ids(4, 0x10); swapped[2] = 0x999;
+        Check(!FrozenPageOutCore.SameIds(Ids(4, 0x10), swapped) && !FrozenPageOutCore.SameIds(swapped, Ids(4, 0x10)), "a replaced id fails");
+        List<ulong> reord = Ids(3, 0x10); ulong tmp = reord[0]; reord[0] = reord[2]; reord[2] = tmp;
+        Check(!FrozenPageOutCore.SameIds(Ids(3, 0x10), reord), "a reordered list fails (the native list is the census order)");
+        // Global timers: hold + frozen time on a cancel, the hold alone when the drop goes on; never a negative frozen time
+        long H = FrozenPageOutCore.kGlobalHoldTicks;
+        Check(FrozenPageOutCore.GlobalRelease(500, H, false) == 500 - H, "cancel: hold plus the frozen time back");
+        Check(FrozenPageOutCore.GlobalRelease(500, H, true) == -H, "to the drop: the hold alone back (AcCapture counts from the freeze clock)");
+        Check(FrozenPageOutCore.GlobalRelease(-30, H, false) == -H && FrozenPageOutCore.GlobalRelease(0, H, false) == -H, "a clock that went back adds nothing");
+        Check(H > 0 && H == 86400000L, "hold = one sim day in ticks");
+        // HpCloudedNpc: the frozen lot counts for the NPC readers, household readers keep the native row
+        Check(FrozenPageOutCore.NpcClouded(false, true) && FrozenPageOutCore.NpcClouded(true, false) && FrozenPageOutCore.NpcClouded(true, true) && !FrozenPageOutCore.NpcClouded(false, false), "NpcClouded = clouded or frozen");
         if (sFail == 0) Console.WriteLine("frozenpageout core ok");
         return sFail == 0 ? 0 : 1;
     }

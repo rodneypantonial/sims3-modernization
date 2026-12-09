@@ -86,6 +86,49 @@ namespace Ts3Fixes
                 + " max-slice-ms=" + maxSliceMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + (why != null ? " why=" + why : "");
         }
 
+
+        // ---- S2: the F steps (everything before the native begin) run in slices of kFBudgetUs per sim step ----
+        public const long kFBudgetUs = 10000L;          // S2: 10 ms per sim step for the F steps (a step is never cut: the budget is checked between steps)
+        public const long kGlobalHoldTicks = 86400000L; // S2: a held Global timer of a lot object is pushed this far out (1 sim day in ticks) and brought back
+        public delegate long FNow();   // the game's runtime has no generic delegate types
+        public delegate string FCancel();
+        public const int kRunMore = 0, kRunDone = 1, kRunCancel = 2;
+
+        // true = run another F step in this sim step: the first step always runs, then only while the budget is not used up
+        public static bool FMore(long elapsedUs, long budgetUs, int stepsRun) { return stepsRun == 0 || elapsedUs < budgetUs; }
+
+        // drives an F iterator (one MoveNext = one step; it ends after the answer is stored by the iterator itself). cancel is read before
+        // every step (household / selected / unknown-scope Sim on the lot): a non-null answer stops the run before that step.
+        public static int Drive(IEnumerator<bool> it, long budgetUs, FNow nowUs, FCancel cancel, out string cancelWhy, out int steps)
+        {
+            long t0 = nowUs();
+            steps = 0; cancelWhy = null;
+            while (FMore(nowUs() - t0, budgetUs, steps))
+            {
+                cancelWhy = cancel == null ? null : cancel();
+                if (cancelWhy != null) return kRunCancel;
+                steps++;
+                if (!it.MoveNext()) return kRunDone;
+            }
+            return kRunMore;
+        }
+
+        // the lot object ids the census took, against what the lot holds now (same ids, same order): false = the lot changed while F waited
+        public static bool SameIds(IList<ulong> census, IList<ulong> now)
+        {
+            if (census.Count != now.Count) return false;
+            for (int i = 0; i < census.Count; i++) if (census[i] != now[i]) return false;
+            return true;
+        }
+
+        // ticks a held Global timer is moved by when the hold ends: back by the hold; a cancel adds the frozen time (the timer resumes with the
+        // time left it had), a drop that goes on does not (AcCapture counts from the freeze clock, docs/399 sec. 4)
+        public static long GlobalRelease(long dtTicks, long holdTicks, bool toDrop) { return (toDrop ? 0 : (dtTicks > 0 ? dtTicks : 0)) - holdTicks; }
+
+        // the NPC readers of "clouded" (spawn gate, NPC route-around, car drop): a frozen lot counts from the freeze, F and D; the household
+        // readers keep HpClouded (the native row only), a lot in F is not clouded for them (docs/399 sec. 6.4)
+        public static bool NpcClouded(bool clouded, bool frozen) { return clouded || frozen; }
+
         public static string PathLine(ulong lot) { return "recloud: frozen path=dirty lot=0x" + lot.ToString("X16"); }   // S1: every lot takes the exact path (clean path = S5)
     }
 }

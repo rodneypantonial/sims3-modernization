@@ -9114,3 +9114,15 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | I-754-2 | 399 §11 | A cleared timer (`mData & 0x20`) needs no shift | CloudedAlarmCarry.cs scan skips it | same run | | | **inferred** |
 | I-754-3 | 399 §11 | After `FpoEnd` (drop done) the remaining timers of the emptied lot manager are lot-level ones and shifting them is harmless | none read | game run, the frozen line lists the timer count | | | **inferred** |
 
+## 758. Frozen page-out S2 build (2026-12-09, docs/399 sec. 12, built, not run)
+
+- [verified, source] `RcOutBody` is one iterator body for the one-call and the sliced op; the result equals the one call by construction
+  and by the unit cases (5 budgets).
+- [verified, source] O6: `Patch` swaps chain per method (`sHooksOn` only refuses the same hook twice); `FoLotHook.ReactHook` (FarObj,
+  needs `kFarObj` + `kFarObjLight`) is the functional `UpdateReactions` hook, `WpLotHook` is a probe: owner for the frozen skip =
+  FoLotHook. [inferred] chain order when both patch is not read live; a frozen lot's reactions run when FarObj is not patched.
+- [verified, decompiled AlarmManager.UpdateAlarmTime] adds `ConvertToTicks(delta)` to every timer of the handle and re-queues it
+  (clone + clear): hold (+1 day) and release (-1 day, or -1 day + frozen time) are exact up to float tick rounding of the delta.
+  [inferred] a Global timer that fires during F for an owner outside the census is not ours to hold; owner-less Global timers are not held.
+- [inferred] a lot that changes during F without passing the freeze hooks (a game create) is caught by the census guard (ids + order of the
+  native list); a replaced object with the same id is not.
