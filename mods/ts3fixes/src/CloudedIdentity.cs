@@ -337,47 +337,100 @@ namespace Ts3Fixes
         // (dropped = the page's ids): every field holding a destroyed object of the page is logged and pinned. Null = clean.
         static string CiStaticScan(Lot lot, Dictionary<ulong, bool> dropped)
         {
+            CiFlushScan();   // a deferred scan of an earlier drop ends first (its pins count for this gate)
             if (dropped == null && sCiStaticPinned.Count == 0) return null;
-            List<Assembly> asms = new List<Assembly>();
-            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
             string first = null;
-            foreach (FieldInfo f in sCiStaticScan.Get(asms.ToArray(), delegate(FieldInfo x) { return !x.FieldType.IsValueType && CiObjType(x.FieldType); }))
+            foreach (FieldInfo f in CiStaticFieldList())
             {
-                string key = f.DeclaringType.FullName + "." + f.Name;
-                if (dropped == null && !sCiStaticPinned.ContainsKey(key)) continue;
-                object v = null;
-                try { v = f.GetValue(null); } catch (Exception) { }
-                if (v == null) continue;
-                List<object> items = new List<object>();
-                if (v is GameObject) items.Add(v);
-                else if (v is System.Collections.IDictionary) { foreach (System.Collections.DictionaryEntry e in (System.Collections.IDictionary)v) { items.Add(e.Key); items.Add(e.Value); if (items.Count > 5000) break; } }
-                else if (v is System.Collections.IEnumerable && !(v is string)) { foreach (object o in (System.Collections.IEnumerable)v) { items.Add(o); if (items.Count > 5000) break; } }
-                foreach (object o in items)
-                {
-                    GameObject g = o as GameObject;
-                    if (g == null || g is Lot || g is Sim) continue;
-                    bool hit;
-                    try { hit = dropped == null ? !g.HasBeenDestroyed && g.LotCurrent == lot : g.HasBeenDestroyed && dropped.ContainsKey(g.ObjectId.Value); }
-                    catch (Exception) { hit = dropped == null; }   // unreadable: refuse before, never claim dangling after
-                    if (!hit) continue;
-                    if (dropped == null) return "static holder pinned: " + key;
-                    if (!sCiStaticPinned.ContainsKey(key)) { sCiStaticPinned[key] = true; sCiStaticDangling++; }
-                    DiagLine("clouded-ids: static dangling " + key + " lot=0x" + lot.LotId.ToString("X16") + " (pinned from now)");
-                    if (first == null) first = key;
-                    break;
-                }
+                string h = CiStaticField(f, lot, dropped);
+                if (h == null) continue;
+                if (dropped == null) return h;
+                if (first == null) first = h;
             }
             return first;
         }
 
+        static List<FieldInfo> CiStaticFieldList()
+        {
+            List<Assembly> asms = new List<Assembly>();
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
+            return sCiStaticScan.Get(asms.ToArray(), delegate(FieldInfo x) { return !x.FieldType.IsValueType && CiObjType(x.FieldType); });
+        }
+
+        // one field: before the drop (dropped == null) "static holder pinned: key" for a pinned field holding a live object of the lot;
+        // after it the key of a field holding a destroyed object of the page (logged, pinned). Null = clean. No state across fields.
+        static string CiStaticField(FieldInfo f, Lot lot, Dictionary<ulong, bool> dropped)
+        {
+            string key = f.DeclaringType.FullName + "." + f.Name;
+            if (dropped == null && !sCiStaticPinned.ContainsKey(key)) return null;
+            object v = null;
+            try { v = f.GetValue(null); } catch (Exception) { }
+            if (v == null) return null;
+            List<object> items = new List<object>();
+            if (v is GameObject) items.Add(v);
+            else if (v is System.Collections.IDictionary) { foreach (System.Collections.DictionaryEntry e in (System.Collections.IDictionary)v) { items.Add(e.Key); items.Add(e.Value); if (items.Count > 5000) break; } }
+            else if (v is System.Collections.IEnumerable && !(v is string)) { foreach (object o in (System.Collections.IEnumerable)v) { items.Add(o); if (items.Count > 5000) break; } }
+            foreach (object o in items)
+            {
+                GameObject g = o as GameObject;
+                if (g == null || g is Lot || g is Sim) continue;
+                bool hit;
+                try { hit = dropped == null ? !g.HasBeenDestroyed && g.LotCurrent == lot : g.HasBeenDestroyed && dropped.ContainsKey(g.ObjectId.Value); }
+                catch (Exception) { hit = dropped == null; }   // unreadable: refuse before, never claim dangling after
+                if (!hit) continue;
+                if (dropped == null) return "static holder pinned: " + key;
+                if (!sCiStaticPinned.ContainsKey(key)) { sCiStaticPinned[key] = true; sCiStaticDangling++; }
+                DiagLine("clouded-ids: static dangling " + key + " lot=0x" + lot.LotId.ToString("X16") + " (pinned from now)");
+                return key;
+            }
+            return null;
+        }
+
+        // triage 1209 (spawngate max-tick-ms 173.8, inferred RcSliceEnd): after a SLICED drop the after-drop scan (result ignored: it only
+        // logs and pins) resumes in 10 ms steps (CiStaticStep, from CbStep) instead of one call inside the end tick. A pin is set by the
+        // time the next page-out gate runs: CiStaticScan finishes a pending scan first. Same fields, same order, same pins as one call.
+        sealed class CiScanJob { public Lot Lot; public Dictionary<ulong, bool> Dropped; public List<FieldInfo> Fields; public int Next, Ticks, Dangling0; public long BusyUs, MaxTickUs, T0; }
+        static CiScanJob sCiScan;
+
         // after the re-cloud drop (RcOut): statics still holding destroyed page objects
-        static void CiStaticAfterDrop(Lot lot, List<ulong> vector)
+        static void CiStaticAfterDrop(Lot lot, List<ulong> vector, bool defer)
         {
             if (!CiOn() || lot == null || vector == null) return;
+            CiFlushScan();
             Dictionary<ulong, bool> d = new Dictionary<ulong, bool>();
             foreach (ulong v in vector) d[v] = true;
-            try { CiStaticScan(lot, d); } catch (Exception x) { DiagLine("clouded-ids: static scan threw " + x.GetType().Name); }
+            try
+            {
+                if (!defer) { CiStaticScan(lot, d); return; }
+                CiScanJob j = new CiScanJob();
+                j.Lot = lot; j.Dropped = d; j.Fields = CiStaticFieldList(); j.T0 = CbNowUs(); j.Dangling0 = sCiStaticDangling;
+                sCiScan = j;
+            }
+            catch (Exception x) { sCiScan = null; DiagLine("clouded-ids: static scan threw " + x.GetType().Name); }
         }
+
+        // one 10 ms step of the deferred scan (CbStep, unpaused and not saving); true = work left
+        static bool CiStaticStep() { return CiStaticStep(RecloudCore.kSliceBudgetUs); }
+        static bool CiStaticStep(long budgetUs)
+        {
+            CiScanJob j = sCiScan;
+            if (j == null) return false;
+            long t0 = CbNowUs();
+            try
+            {
+                j.Next = RecloudCore.ScanSlice(j.Fields.Count, j.Next, budgetUs, CbNowUs, delegate(int i) { CiStaticField(j.Fields[i], j.Lot, j.Dropped); });
+            }
+            catch (Exception x) { j.Next = j.Fields.Count; DiagLine("clouded-ids: static scan threw " + x.GetType().Name); }
+            long us = CbNowUs() - t0;
+            j.Ticks++; j.BusyUs += us; if (us > j.MaxTickUs) j.MaxTickUs = us;
+            if (j.Next < j.Fields.Count) return true;
+            sCiScan = null;
+            DiagLine(RecloudCore.StaticScanLine(j.Lot.LotId, j.Fields.Count, j.Ticks, (CbNowUs() - j.T0) / 1000.0, j.BusyUs / 1000.0, j.MaxTickUs / 1000.0, sCiStaticDangling - j.Dangling0));
+            return false;
+        }
+
+        // the rest of a deferred scan at once (a gate or the next drop needs its pins; world reset drops it with CiStaticWorldReset)
+        static void CiFlushScan() { while (sCiScan != null) if (!CiStaticStep(long.MaxValue)) break; }
 
         // "Type.field" of every reference from a description (depth 4, BCL collections keep their holder's key) to a non-Sim
         // object on the lot or to a CareerLocation of one. A household / selected / unknown-scope description holding one refuses

@@ -213,7 +213,14 @@ namespace Ts3Fixes
         {
             public bool AcqHook(AcquireOccupationParameters p)
             {
-                List<RhHhLent> l = RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false);
+                SimDescription od = RhCmOwner((CareerManager)(object)this);
+                if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)
+                {   // 1209: an NPC's job change (EA / NRaas job search): the careers compare names it; the caller walk is capped
+                    string who = "-", by = "-";
+                    if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);
+                    CkDropNote(od, "acquire", who + " by=" + by);
+                }
+                List<RhHhLent> l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);
                 try { return AcqOrig(p); } finally { RhHhUnlend(l); }
             }
             public bool AcqOrig(AcquireOccupationParameters p) { return false; }
@@ -368,12 +375,17 @@ namespace Ts3Fixes
                     bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who, out by);
                     bool bindNow = mod && GameStates.IsLiveState && !OnWorker() && RhBindable(d);
                     a = CloudedRhGateCore.LeaveNow(true, d.IsValidDescription, reason, mod, bindNow);
+                    CkDropNote(d, "leave-parked", who + " by=" + by + " reason " + (Career.LeaveJobReason)reason);
                     RhLjPartialCheck(c);
                     RhHeld hk;   // G-a: a job that is not the held one (the Sim is parked for school) passes the gate unbound
                     if (CbCount() > 0 && sRhHeld.TryGetValue(d, out hk) && hk.Job != c && hk.School != c && CkDropRoom("leave-unbound"))
                         CkDropLog("leave-unbound", c, who + " reason " + (Career.LeaveJobReason)reason);
                 }
-                else if (CbCount() > 0 && CkDropRoom("leave-run")) { RhLjModCaller(out who, out by); CkDropLog("leave-run", c, who + " by=" + by + " reason " + (Career.LeaveJobReason)reason); }   // diag: an unparked leave while lots are clouded
+                else if (CbCount() > 0)
+                {   // diag: an unparked leave while lots are clouded (the note is never capped, the log line is)
+                    if (CkDropRoom("leave-run")) { RhLjModCaller(out who, out by); CkDropLog("leave-run", c, who + " by=" + by + " reason " + (Career.LeaveJobReason)reason); }
+                    CkDropNote(d, "leave-run", who + " by=" + by + " reason " + (Career.LeaveJobReason)reason);
+                }
                 if (a == CloudedRhGateCore.kLnResolve)
                 {
                     RhHeld h;
