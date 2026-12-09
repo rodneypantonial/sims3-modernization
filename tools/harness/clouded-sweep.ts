@@ -86,7 +86,7 @@ export function summary(world: string, rows: LotResult[], notReached: number, x:
 }
 // per-lot table from a job log (verdict.ts): the result lines, in order (flags such as [rewound] follow the kind)
 // docs/370 §157 M4: a festival lot (SeasonalLotMarker or festival sub type) is refused by RcOut itself, not by RecloudDecide: SKIP
-export const festivalRefused = (ans: string): boolean => /^recloud: recloud refused lot=0x[0-9A-F]{16}: festival/.test(ans);
+export const festivalRefused = (ans: string): boolean => /^recloud: recloud refused lot=0x[0-9A-F]{16}: festival\b/.test(ans);
 export const sweepRows = (log: string): string[] => [...log.matchAll(/sweep (0x[0-9A-F]{16}): (PASS|FAIL|SKIP)\b(.*)/g)].map(m => `${m[1]} ${m[2]}${m[3].slice(0, 140)}`);
 // crash-safe progress file (one JSON record per line): begin, start <hex>, done <hex> <kind>, rwfail, resume (fresh load asked), end
 export type SweepState = { begun: boolean; done: Set<string>; open: string | null; rwFails: number; resume: string; ended: boolean };

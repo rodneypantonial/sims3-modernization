@@ -6657,3 +6657,22 @@ Park: 320 of 761 ms; ~140 ms for 300 objects [inferred]). Now its record read ru
 - **Build / queue.** Set `clouded-b3r1f1208-ea169-readslice-nomt` (asi / ini / agent bytes of slice-nomt, ts3fixes tunings = slice-nomt
   key by key, 0 diffs). Smoke `world-census-store-readslice-smoke-1208-ea` (Aurora Skies census only, from the slice smoke): requires
   the hooks patched, a `read-sliced ... end=sliced` line and `floor-read-sliced>=1`. Dry-run only, not started.
+
+## 157-EA. Lane A exactness fixes on EA 1.69 (2026-12-09, `bugfix/ea-seasonmut-gate-1209`, built, NOT RUN)
+
+Port by hand of M18 and M4 only from `feature/clouded-mutation-catchup-seasons-1209` @dde9fc673 (study `docs/clouded-mutations-seasons.md`)
+onto the EA fix1 line (`bugfix/ea-1208l-store-1209` @d0ea9762f). Not ported: `kCloudedSeasonReplay` (M2, M3, M5, M6, M8, M10, M12, M13, M16) and
+its log / day-replay hooks.
+
+- **M18 (always on with cloudedborn, exactness).** Pre-hook on `EditTownModel.ChangeLotTypeHelper` pages a paged-out lot in first, so EA's
+  helper sees the objects the new type forbids and deletes them [verified in the lane A read of EditTownModel; EA run pending].
+  Counters 6090 page-ins, 6091 still out (must 0). Line `cloudedborn: lot-type page-in lot=0x.. to=.. ok`.
+- **M4 (always on, only narrows).** Re-cloud refuses festival lots (SeasonalLotMarker or kEP8_Festival): `recloud refused lot=..: festival`,
+  counter 6092; `RcPickKind` skips them (also new kind `vacant`); `clouded-sweep.ts` reports the refusal as SKIP (self-test cases).
+- **Harness.** Op `recloud-lottype:<hex|out|vacant>:<sub>` (answers forbidden-left, objects before / after, ensure-delta); repros
+  `clouded-lottype-as` / `clouded-lottype-vanilla-as` (Aurora Skies, stress, labelled).
+- **Build set `clouded-1208l-ea169-sp-fix1-sm`** = fix1 with only ts3fixes swapped (EA 1.69 refs, tunings key by key = fix1; asi / ini / agent
+  bytes of fix1). Queues (EA laptop, `TS3_MACHINE=ea-laptop TS3_LAUNCH=ea`, correctness, about 15 min each): `clouded-seasonmut-gate-1209-ea`
+  (fix arm) and `clouded-seasonmut-gate-vanilla-1209-ea` (Clouded.Born=0 reference; needs no `TS3_AGENT_PACKAGE`, the queue pins the agent).
+  Pass bar is exactness: no STILL-OUT (6091 = 0), forbidden-left=0, census=equal at page-in, no differs / ids lines, scriptErrorsMax 0;
+  ensure-delta compared with the vanilla arm by hand.
