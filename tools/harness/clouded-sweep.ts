@@ -62,10 +62,17 @@ export function onlyFilter<T extends { id: string }>(clouded: T[], only?: string
 // failure words on a log line that names the lot ("differs 0" / "unresolved 0" are fine)
 export const BAD_RE = /census=differs|cloudedborn: differs lot=|\bFAIL\b|Dangling=|\bnulled=[1-9]|problem: |unresolved=[1-9]|walk-incomplete|\bthrew\b|pose=differs/;
 export const pageInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `));
+// [UserDiag] LinesPerPrefix (400) drops every later cloudedborn line: the page-in may have passed, the line is just not in the log
+export const capNote = (log: string) => /ts3fixes: cloudedborn lines capped at \d+/.test(log) ? ' (log cut: cloudedborn lines capped, set UserDiag.LinesPerPrefix 8000)' : '';
 export const recloudInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`recloud in lot=0x${hex} `));
 export const badLines = (log: string, hex: string) => log.split(/\r?\n/).filter(l => l.includes(`0x${hex}`) && BAD_RE.test(l));
 // "recloud in" PASS: census and pose equal, nothing nulled / dangling / unresolved / incomplete / no problem
 export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l);
+// a re-cloud refusal by design (RecloudDecide, or the unit's pins: rabbit hole / urnstone, CloudedRecloud.cs) is a SKIP;
+// so are "a Sim refers to the lot" (RecloudDecide rule 11, e.g. a rabbit-hole lot a Sim works at) and the D7 desim keep
+// ("desim kept: keep <Sim>; ": a household / unknown-scope / role Sim holds the lot, UnloadDesim ClearArea). Transient
+// answers (desim or route cancel in flight, heading Sims, objects in use) still FAIL.
+export const refusedSkip = (t: string) => /^recloud: (REFUSED |recloud refused lot=0x[0-9A-F]{16}: (pinned: |a Sim refers to the lot$|a household lives here \(desim kept: (keep [^;]+; )+\)$))/.test(t);
 export const pageInOk = (l: string) => / rc=0 /.test(l) && /census=equal\b/.test(l);
 export const fill = (v: any, id: string, hex: string): any => typeof v === 'string' ? v.replaceAll('{lot}', id).replaceAll('{hex}', hex)
   : Array.isArray(v) ? v.map(x => fill(x, id, hex)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, id, hex)])) : v;
@@ -222,12 +229,13 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
         if (still.ok && Number(still.result) < 0) return mk('SKIP', 'paged in before its turn (fill, move-in or a reader)');
         return mk('FAIL', `page-in refused: ${one(text(pi))}`);
       }
-      const l1 = await waitLine(from, log => pageInLine(log, hex), pageInMs);
-      if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s`);
-      if (!pageInOk(l1)) return mk('FAIL', `page-in ${one(l1.slice(l1.indexOf('pagein')), 300)}`);
+      // a lot re-clouded before the sweep (the repro's own recloud step) answers with the "recloud in" line, never "pagein" (CbFinish -> RcFinish)
+      const l1 = await waitLine(from, log => pageInLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
+      if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}`);
+      if (!pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
       await lane('in');
-      // 2 re-cloud
-      const b = await call(`recloud:${hex}`);
+      // 2 re-cloud (fromB: any "recloud in" line of this lot after here is its way back in, the sweep's ask or play's)
+      const fromB = d.logEnd(), b = await call(`recloud:${hex}`);
       if (!b.ok || !/recloud: begun/.test(text(b))) return mk('FAIL', `re-cloud not begun: ${one(text(b))}`);
       let ans = '';
       const tEnd = d.now() + recloudMs;
@@ -235,12 +243,18 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (!ans) return mk('FAIL', `re-cloud stalled: still running after ${recloudMs / 1000} s`);
       if (/^recloud: REFUSED/.test(ans)) return mk('SKIP', `re-cloud refused (RecloudDecide): ${one(ans.slice(17))}`);
       if (festivalRefused(ans)) return mk('SKIP', `re-cloud refused (festival lot, docs/370 §161 M4): ${one(ans.slice(9))}`);
+      if (refusedSkip(ans)) return mk('SKIP', `re-cloud refused (by design): ${one(ans.slice(9))}`);
       if (!/^recloud: recloud out lot=/.test(ans)) return mk('FAIL', `re-cloud: ${one(ans, 300)}`);
       await lane('out');
       // 3 back in: census at re-cloud against now
-      const from2 = d.logEnd(), pi2 = await call(`recloud-in:${hex}`);
-      if (!pi2.ok || !startedOrDeferred(text(pi2))) return mk('FAIL', `re-cloud page-in refused: ${one(text(pi2))}`);
-      const l2 = await waitLine(from2, log => recloudInLine(log, hex), pageInMs);
+      const pi2 = await call(`recloud-in:${hex}`);
+      if (!pi2.ok || !startedOrDeferred(text(pi2))) {
+        // started 0 with the lot no longer clouded: play paged it back in first (12-08 EA RV gym, a venue visit); its own
+        // "recloud in" line is judged below. Still clouded = a real refusal.
+        const still = pi2.ok ? await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [lot.id] }) : null;
+        if (!still?.ok || Number(still.result) >= 0) return mk('FAIL', `re-cloud page-in refused: ${one(text(pi2))}`);
+      }
+      const l2 = await waitLine(fromB, log => recloudInLine(log, hex), pageInMs);
       if (!l2) return mk('FAIL', `re-cloud page-in stalled: no "recloud in" line in ${pageInMs / 1000} s`);
       if (!recloudInOk(l2)) return mk('FAIL', one(l2.slice(l2.indexOf('recloud in')), 400));
       await lane('back');
@@ -311,6 +325,19 @@ async function selfTest() {
   assert.match(summary('Sunset Valley', [], 0), /^summary: clouded-sweep Sunset Valley: lots 0 PASS 0 FAIL 0 SKIP 0 N\/A 0 not-reached 0 budget ok$/);
   assert.match('sweep 0x00000000000000FF: FAIL x', /^[\w.\- ]+: (FAIL|UNKNOWN)\b/);
 
+  // re-cloud refusals: real lines (EA AS 12-08 Cure-All Collective; RV 12-08 gym retry; RecloudDecide)
+  assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005049690BD0: pinned: rabbit hole'));
+  assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005049690BD0: pinned: urnstone'));
+  assert.ok(refusedSkip('recloud: REFUSED not in live mode'));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0x6C1100255466A130: route cancel in flight 2 (retry)'));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0x788000332DD8E510: a household lives here (desim kept: desim in flight 1)'));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0xAE66005049690BD0: object 0x1 in use'));
+  // EA 12-08 store sweeps, real lines: DV grocer (rule 11), MH Bizarre Beach role Sim (D7 keep); mixed keep + heading still FAILs
+  assert.ok(refusedSkip('recloud: recloud refused lot=0x28590052D72AE010: a Sim refers to the lot'));
+  assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: keep Tatiana Salas; )'));
+  assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: keep A B; keep C D; )'));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: keep A B; heading 1)'));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: far in flight 1)'));
   // the re-cloud page-in answer: started now, or deferred past the flush settle window (bp-treededupe-b r1f), never neither
   assert.match('recloud: in asked 1 started 0 pending 1 deferred 1', /started 1| deferred [1-9]/);
   assert.doesNotMatch('recloud: in asked 1 started 0 pending 1 deferred 0', /started 1| deferred [1-9]/);
@@ -340,7 +367,7 @@ async function selfTest() {
     if (op.startsWith('recloud:')) { pending = op.slice(8); return { ok: true, result: 'recloud: begun ' + op }; }
     if (op === 'recloud-poll') {
       const id = Number(BigInt('0x' + pending));
-      return { ok: true, result: id === 4 ? 'recloud: REFUSED pinned: rabbit hole' : `recloud: recloud out lot=0x${pending} objects=9 census=0x1 same=1 kept=0 (detached 0, layout 0) destroyed=9 gone=0 left=0 tokens 0` };
+      return { ok: true, result: id === 4 ? `recloud: recloud refused lot=0x${pending}: pinned: rabbit hole` : `recloud: recloud out lot=0x${pending} objects=9 census=0x1 same=1 kept=0 (detached 0, layout 0) destroyed=9 gone=0 left=0 tokens 0` };
     }
     return { ok: false, error: 'unknown ' + cmd };
   };
@@ -356,6 +383,39 @@ async function selfTest() {
   assert.equal(r.rows.find(x => x.id === '1')!.na, 1);              // gate off = N/A, never FAIL
   assert.match(r.result, /lots 6 PASS 1 FAIL 2 SKIP 3 N\/A \d+ not-reached 0 budget ok/);
   assert.ok(out.indexOf(`sweep lot 1/6 0x${hx(1)} start`) < out.findIndex(l => l.startsWith(`sweep 0x${hx(1)}: PASS`)));   // start line before the result
+  // a lot re-clouded before the sweep: its first page-in logs "recloud in" (real line, EA smoke 2026-12-08); census=differs there still FAILs
+  const rcIn = `recloud in lot=0x${hx(1)} census=equal objects=58/58 same=0 kept=0/0 tokens=28498 byref=0 ms=218.6 passes=3 pose=equal state=equal fields=545`;
+  for (const [line, want] of [[rcIn, 'PASS'], [rcIn.replace('census=equal', 'census=differs'), 'FAIL']]) {
+    const keep = [...clouded];
+    clouded.clear(); clouded.add('1');
+    const agRc = async (cmd: string, args?: any): Promise<AgRes> => {
+      if (args?.args?.[0] !== `recloud-in:${hx(1)}` || !clouded.delete('1')) return ag(cmd, args);
+      log += `ts3fixes: ${line}\n`;
+      return { ok: true, result: 'recloud: in asked 1 started 1 pending 1' };
+    };
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agRc, out: () => {} });
+    assert.deepEqual(rr.rows.map(x => x.kind), [want], JSON.stringify(rr.rows));
+    clouded.clear(); for (const x of keep) clouded.add(x);
+  }
+  // the re-cloud page-in asked after play already paged the lot back in (EA RV 12-08 gym, real answer): its own "recloud in"
+  // line is judged (PASS); the same answer with the lot still clouded is a refusal (FAIL)
+  for (const [stillClouded, want] of [[false, 'PASS'], [true, 'FAIL']] as const) {
+    const keep = [...clouded];
+    clouded.clear(); clouded.add('1');
+    let asks = 0;
+    const agPlay = async (cmd: string, args?: any): Promise<AgRes> => {
+      if (args?.args?.[0] !== `recloud-in:${hx(1)}` || ++asks === 1) return ag(cmd, args);
+      if (stillClouded) clouded.add('1');
+      else log += `ts3fixes: recloud in lot=0x${hx(1)} census=equal objects=176/176 same=0 kept=0/0 tokens=0 byref=0 ms=242.8 passes=61 pose=equal state=equal fields=1854
+`;
+      return { ok: true, result: 'recloud: in asked 1 started 0 pending 1 deferred 0' };
+    };
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agPlay, out: () => {} });
+    assert.deepEqual(rr.rows.map(x => x.kind), [want], JSON.stringify(rr.rows));
+    clouded.clear(); for (const x of keep) clouded.add(x);
+  }
+  assert.match(capNote('ts3fixes: cloudedborn lines capped at 400'), /LinesPerPrefix/);
+  assert.equal(capNote('ts3fixes: cloudedhooks lines capped at 400'), '');
   // budget: zero budget reaches no lot and says so
   const r2 = await cloudedSweep({ world: 'Fake', budgetS: -1 }, { ...deps, out: () => {} });
   assert.match(r2.result, /not-reached [1-9]\d* budget hit/);

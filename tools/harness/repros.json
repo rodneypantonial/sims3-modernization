@@ -222698,7 +222698,7 @@
     "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
     "save": "menu",
     "note": "mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins).",
-    "expect": "summary: clouded-sweep <world>: FAIL 0, not-reached 0, budget ok; idsrefs differs 0; maptagpos differs 0",
+    "expect": "summary: clouded-sweep <world>: FAIL 0, not-reached 0, budget ok; no unpaired id at page-in, no lost id (queue logForbid); maptagpos differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -223032,9 +223032,9 @@
             "idsrefs"
           ]
         },
-        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65). differs is not judged here: the op compares with each lot's first page-in and residents' cars leave during the unpaused sweep (EA smoke 2026-12-08: 6 gone ids, all vehicles, all alive). The queue forbids the real faults: an unpaired id at page-in and a gone id that is not alive"
       },
       {
         "cmd": "reflect_call",
@@ -223061,12 +223061,13 @@
       }
     ],
     "regexCases": {
-      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
-          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0",
+          "clouded-ids: check lots 46 equal 36 differs 10 pending 0 marked 46 pageins 46/82/10 attached 0 dangling 0 refused 0 out 1 urns 0/0/0 held 0 ghosts 0/0 reserve 3178/0 remaps 0 static-pinned 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0"
         ],
         "noMatch": [
-          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 1 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
@@ -233582,7 +233583,7 @@
     "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
     "save": "menu",
     "note": "mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins).",
-    "expect": "summary: clouded-sweep <world>: FAIL 0, not-reached 0, budget ok; idsrefs differs 0; maptagpos differs 0",
+    "expect": "summary: clouded-sweep <world>: FAIL 0, not-reached 0, budget ok; no unpaired id at page-in, no lost id (queue logForbid); maptagpos differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -233917,9 +233918,9 @@
             "idsrefs"
           ]
         },
-        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65). differs is not judged here: the op compares with each lot's first page-in and residents' cars leave during the unpaused sweep (EA smoke 2026-12-08: 6 gone ids, all vehicles, all alive). The queue forbids the real faults: an unpaired id at page-in and a gone id that is not alive"
       },
       {
         "cmd": "reflect_call",
@@ -233946,12 +233947,13 @@
       }
     ],
     "regexCases": {
-      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
-          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0",
+          "clouded-ids: check lots 46 equal 36 differs 10 pending 0 marked 46 pageins 46/82/10 attached 0 dangling 0 refused 0 out 1 urns 0/0/0 held 0 ghosts 0/0 reserve 3178/0 remaps 0 static-pinned 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0"
         ],
         "noMatch": [
-          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 1 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
