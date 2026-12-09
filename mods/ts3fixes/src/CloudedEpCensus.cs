@@ -9,7 +9,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 §162 EP census (EA laptop fix2 triage, 2026-12-09). Census only: nothing here changes what EA does to a Sim or an
+    // docs/370 §165 EP census (EA laptop fix2 triage, 2026-12-09). Census only: nothing here changes what EA does to a Sim or an
     // object; the hooks record ids and run EA's body unchanged. Rules in CloudedEpCensusCore (pure, selftest epcensus).
     // A: a Spirit made this session by SpiritMaker.MakeSpiritFromSpawner (EA's random spawner roll, 10 % day / 25 % night) is a
     //    random object, out of count, census and worth at every end, and out of the native-only key list. A Spirit loaded from a
@@ -79,7 +79,7 @@ namespace Ts3Fixes
             public void StartOrig() { } // receives SocialJig.OnStartup
         }
 
-        // C: every reflection call of an EA instance method in the clouded replays goes through here (docs/370 §162 C)
+        // C: every reflection call of an EA instance method in the clouded replays goes through here (docs/370 §165 C)
         static void CbInvoke0(object o, MethodInfo m)
         {
             if (CloudedEpCensusCore.BindCall(m.IsStatic, m.ReturnType == typeof(void), m.GetParameters().Length, o != null)) ((CbVoidFn)Bind(typeof(CbVoidFn), o, m))();
@@ -92,6 +92,76 @@ namespace Ts3Fixes
             List<ulong> l = new List<ulong>();
             foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) l.Add(g.ObjectId.Value);
             return l;
+        }
+
+        // E (docs/370 §165): MultiGameObjectBase stations per marked lot (SU GroupScienceStation): EA's 0-minute alarm assembles
+        // the pieces after the mark, so the first ids check sees them as new. Read only; cleared with the mark (CiMarkClear).
+        static readonly Dictionary<ulong, List<CloudedEpCensusCore.Station>> sCbStations = new Dictionary<ulong, List<CloudedEpCensusCore.Station>>();
+        static readonly FieldInfo sCbMgPieces = typeof(MultiGameObjectBase).GetField("mAdditionalPieces", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        static readonly FieldInfo sCbMgPending = typeof(MultiGameObjectBase).GetField("mAssemblyRequired", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+        static void CbStationsMark(Lot lot)
+        {
+            try
+            {
+                List<CloudedEpCensusCore.Station> l = null;
+                foreach (MultiGameObjectBase b in lot.GetObjects<MultiGameObjectBase>())
+                {
+                    if (b == null) continue;
+                    CloudedEpCensusCore.Station s = CbStation(b);
+                    s.MarkPending = (bool)sCbMgPending.GetValue(b);
+                    s.MarkPieces.AddRange(s.Contained.FindAll(delegate (ulong v) { return v != 0; }));
+                    s.Slots.Clear(); s.Contained.Clear();
+                    if (l == null) l = new List<CloudedEpCensusCore.Station>();
+                    l.Add(s);
+                }
+                if (l != null) sCbStations[lot.LotId] = l; else sCbStations.Remove(lot.LotId);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception x) { sCbStations.Remove(lot.LotId); DiagLine("cloudedborn: station mark threw " + x.GetType().Name); }
+        }
+
+        static CloudedEpCensusCore.Station CbStation(MultiGameObjectBase b)
+        {
+            CloudedEpCensusCore.Station s = new CloudedEpCensusCore.Station();
+            s.Id = b.ObjectId.Value;
+            System.Collections.IList pieces = sCbMgPieces.GetValue(b) as System.Collections.IList;
+            if (pieces != null) foreach (object o in pieces)
+            {
+                ObjectPieceInfo p = (ObjectPieceInfo)o;
+                GameObject c = b.GetContainedObject(p.Slot) as GameObject;
+                s.Slots.Add(p.InstantiatedObjectId.Value);
+                s.Contained.Add(c == null ? 0UL : c.ObjectId.Value);
+            }
+            return s;
+        }
+
+        // E: now-ids of the lot that are EA's station (re)assembly, or null (no station / rule refused: the lot stays exact)
+        static List<ulong> CbStationsNow(ulong id, List<ulong> want, List<ulong> ids, List<ulong> markDrop)
+        {
+            List<CloudedEpCensusCore.Station> marked;
+            if (want == null || ids == null || !sCbStations.TryGetValue(id, out marked)) return null;
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null) return null;
+                List<CloudedEpCensusCore.Station> now = new List<CloudedEpCensusCore.Station>();
+                foreach (CloudedEpCensusCore.Station m in marked)
+                {
+                    MultiGameObjectBase b = GameObject.GetObject(new ObjectGuid(m.Id)) as MultiGameObjectBase;
+                    if (b == null) return null;
+                    CloudedEpCensusCore.Station s = CbStation(b);
+                    s.MarkPending = m.MarkPending; s.MarkPieces = m.MarkPieces;
+                    now.Add(s);
+                }
+                int pieces = 0;
+                foreach (ulong v in ids) if (GameObject.GetObject(new ObjectGuid(v)) is MultiGameObjectPiece) pieces++;
+                List<ulong> r = CloudedEpCensusCore.StationRemade(want, ids, now, pieces, markDrop);
+                CbDiag("clouded-ids: station lot=0x" + id.ToString("X16") + " stations=" + now.Count + " pieces=" + pieces + " remade=" + (r == null ? "refused" : r.Count.ToString()));
+                return r;
+            }
+            catch (ResetException) { throw; }
+            catch (Exception x) { DiagLine("clouded-ids: station check threw " + x.GetType().Name); return null; }
         }
     }
 }

@@ -80,7 +80,7 @@ namespace Ts3Fixes
             try
             {
                 if (TombRoomManager.CreateOrRemoveTombRoomManagerFromLotAsNecessary(lot))
-                    CbInvoke0(lot.TombRoomManager, typeof(TombRoomManager).GetMethod("RetrieveTombRoomInfoFromTombRoomMarkers", kCbAny));   // §162 C
+                    CbInvoke0(lot.TombRoomManager, typeof(TombRoomManager).GetMethod("RetrieveTombRoomInfoFromTombRoomMarkers", kCbAny));   // §165 C
             }
             finally { sCbTombReplay = false; }
         }

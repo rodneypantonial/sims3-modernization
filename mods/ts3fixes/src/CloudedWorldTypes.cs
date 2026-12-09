@@ -289,7 +289,7 @@ namespace Ts3Fixes
                         { r.RemoveFromWorld(); r.Destroy(); }
                     step = "fires";
                     MethodInfo fires = typeof(Lot).GetMethod("RemoveAllFires", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-                    CbInvoke0(lot, fires);   // §162 C
+                    CbInvoke0(lot, fires);   // §165 C
                 }
                 step = "CleanUpForMoving";
                 lot.CleanUpForMoving();
