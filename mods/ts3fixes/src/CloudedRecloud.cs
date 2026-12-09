@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear();
+            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -127,6 +127,7 @@ namespace Ts3Fixes
             RcSliceFlushAny("quit");   // docs/370 §114: the row is written; the drop ends as the one-call drop would
             sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
+            AcWorldReset();
         }
 
         static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
@@ -1056,6 +1057,9 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " not found";
             if (CbIndex(id) >= 0) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is clouded already";
+            // docs/370 §172: never page out a lot whose page-in check is still queued (parked or not): the check would judge an
+            // empty lot (alarmcarry fix2 1209: objects=0/45). Every re-cloud op (harness, pick, list, unit, save-all) ends here.
+            if (sCbChecks.Exists(ck => ck.Id == id)) { c[kRcRefused]++; string pl = "recloud refused lot=0x" + id.ToString("X16") + ": page-in check in flight (retry)"; DiagLine(pl); return "recloud: " + pl; }
             string spi = SpiRecloudRefusal(id);   // docs/384 §4: loading, preload ring or 120 s dwell
             if (spi != null) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " " + spi;
             if (PlHeld(id)) return "recloud: REFUSED lot 0x" + id.ToString("X16") + " is held by the preload ring (docs/384 sec. 4)";
@@ -1155,6 +1159,7 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL detach " + x.GetType().Name);
                 return "recloud: FAIL detach";
             }
+            AcCapture(lot, id, vector);   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
             RcSlice sl = new RcSlice();
             sl.Id = id; sl.Lot = lot; sl.Vector = vector; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
@@ -1497,6 +1502,7 @@ namespace Ts3Fixes
             else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
             // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
+            if (why == null && lot != null) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
             if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT))
             {
                 if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }

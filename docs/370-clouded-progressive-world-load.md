@@ -6980,3 +6980,37 @@ the holder line). No build: the census lane builds fix2g from this branch.
 ## 81.3 Sweep: guard refusals retry once, then SKIP (2026-12-09, `bugfix/harness-sweep-refusal-retry-1209`, harness only, selftest PASS, not run)
 
 Decision (Rodney): a correct guard refusal never FAILs a lot. `clouded-sweep.ts`: refusals by design (`refusedSkip`: pinned, a Sim refers, kept household Sims) stay an immediate SKIP. Any other `recloud refused lot=0x..: <reason>` (`refusedTransient`: an object on the lot is in use, a role / situation / service refers to the lot, route cancel or desim in flight, heading Sims) puts the lot at the end of the same sweep; the retry asks only the re-cloud again (the lot is still paged in). Cleared on the retry = normal PASS path; refused again = SKIP `re-cloud refused twice (retried once)`. The reason (ids and counts folded to N) is counted in the summary, appended after the unchanged `lots N PASS p FAIL f SKIP s N/A a not-reached .. budget ..` fields: `... refused: <reason> x k, ...` (no line, no parser change, when nothing was refused). Everything that is not a refusal (stalls, census/pose differs, page-in refused, script errors) still FAILs. [verified: clouded-sweep.ts --self-test, fake world]
+## 172. Re-cloud waits for the lot's page-in check (2026-12-09, `bugfix/clouded-recloud-pending-check-1209` Steam, `bugfix/ea-alarmcarry-fix3-1209` EA, built, NOT RUN)
+
+Trigger: EA `clouded-alarmcarry-store-fix2-1209-ea` (handoff `ea-triage-ac2-mrp-1209` item 1). The carry itself was exact
+(`restored=13 owner-gone=0 target-skip=0`, `census=equal`), but `catchuprecloud` re-clouded the pick while its page-in check was
+still queued: the sliced drop destroyed the objects, then the queued check judged an empty lot (`cloudedborn: differs ... rc=-21
+objects=0/45`) and set no id reference, so the op check later paired against the world-load mark. The repro was fixed in
+f5ad32545 (waits for `checks 0`); the shared code still allowed the race. [verified: log lines in the fix2 result file]
+
+Fix (no switch: it only narrows re-clouding, same as the other `RcOut` refusals): `RcOut` refuses a lot whose page-in check is in
+`sCbChecks` (parked or not) with `recloud refused lot=0x...: page-in check in flight (retry)`, before the census and the native
+begin. The `" in flight"` text makes `RcStep` rerun the op once per retry gap for up to 60 s (docs/376 §11.9), and
+`RecloudCore.NextCandidate` does not advance a candidate list on it. Past 60 s the refusal is the op's answer (lot untouched).
+
+Coverage of entry points [verified: read in CloudedRecloud.cs / CloudedRecloudUnit.cs / CloudedSaveAll.cs]: `CloudedIc.OutBegin`
+has one call site, inside `RcOut`; every op reaches it through `RcOut`: `RcRun` (`recloud`, `recloud-npc`, `recloud-kind:`, picked
+lot), `RcOutList` (`recloud:<A>,<B>[,*]`, also `catchuprecloud` and the save-all job `CloudedSaveAll.cs`), and the unit op
+(`RcUnitRun`, houseboat then port lot; it already treats `" in flight"` as a retry). The guard sits in `RcOut`, so no path skips it.
+
+Readiness:
+- Branch coverage: no-check arm = every re-cloud; check-pending arm = job `st-clouded-recloudpend-1209-ea` (repro
+  `clouded-recloudpend-st`: the alarm-carry ST round trip with the pre-fix2 timing, re-cloud as soon as the pick reads `born=False`,
+  no `checks 0` wait). It requires the refusal line and `recloud retries=[1-9]`, then the carry line, `recloud in ... census=equal` and
+  forbids `cloudedborn: differs ... objects=0/`. A run where the check finished first does not show the refusal line and fails as
+  not fired (rerun, not a pass).
+- Mutants (`tools/selftest/recloud/run.ts` wiring, 3 new): guard dropped (`if (false)`), refusal text without `" in flight"` (no
+  retry), guard matching any lot's check: each fails. Core: `NextCandidate` does not advance on the new answer.
+- Pre-mortem (closed): (1) a check that never ends (parked forever) blocks the lot: the op ends after 60 s with the refusal, lot
+  untouched, nothing paged; (2) the guard over-refuses other lots: matched by lot id, mutant 3; (3) the save-all path re-clouds a lot
+  whose check is pending: same `RcOut`, and `CloudedSaveAll.cs` already skips pending lots; (4) a check queued during a sliced drop of
+  the same lot: `CbPageIn` flushes the drop first (§114), unchanged; (5) household scope: unchanged, the guard only refuses;
+  (6) retry log spam: one `DiagLine` per retry gap (100 ms to 1 s), as desim retries; (7) timing: one `List.Exists` over the
+  pending checks per re-cloud attempt.
+- Inference: the pick's check ends inside the 60 s retry window (fix2 had it still queued after the fixed 20 s wait): docs/51
+  I-OBJT-6, checked by the job's `recloud retries=` line and the out line.

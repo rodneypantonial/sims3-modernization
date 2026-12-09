@@ -83,7 +83,7 @@ export function classifyLot(l: Lot, cat: Cause[], build: string, inBuild: InBuil
   if (c.verdict === 'expected') return { what: l.lot, cause: c, status: 'EXPECTED', note: 'ruled' };
   return { what: l.lot, cause: c, ...fixNote(c, build, inBuild) };
 }
-export type Run = { queue: string; job: string; time: string; build: string; checks: string[]; native: string[]; jobLog: string[]; answer: string };
+export type Run = { queue: string; job: string; time: string; build: string; checks: string[]; native: string[]; jobLog: string[]; answer: string; row?: any; jobLogFile?: string; nativeFile?: string };
 export function classifyRun(run: Run, cat: Cause[], inBuild: InBuild): { hits: Hit[]; lots: { lot: Lot; hit: Hit }[] } {
   const facts = [...run.checks, ...run.native, ...run.jobLog].join('\n');
   const ls = lots(run.native, run.answer).map(lot => ({ lot, hit: classifyLot(lot, cat, run.build, inBuild) }));
@@ -164,8 +164,8 @@ export function sliceJobLog(text: string, from: string, to: string): string[] {
   }
   return out;
 }
-const failed = (r: any) => r.pass === false || (r.exitCode ?? 0) !== 0 || (r.verdict ?? []).some((v: string) => /^(SOFT )?FAIL/.test(v));
-const gitInBuild = (cwd: string): InBuild => {
+export const failed = (r: any) => r.pass === false || (r.exitCode ?? 0) !== 0 || (r.verdict ?? []).some((v: string) => /^(SOFT )?FAIL/.test(v));
+export const gitInBuild = (cwd: string): InBuild => {
   const memo = new Map<string, boolean | undefined>();
   return (fix, build) => {
     const k = fix + ' ' + build; if (memo.has(k)) return memo.get(k);
@@ -186,7 +186,7 @@ export function runsFrom(jsonl: string, job?: string, since?: string): Run[] {
     return { queue: r.queue ?? stem.replace(/-\d{4}-\d\d-\d\d$/, ''), job: r.job, time: r.time ?? '', build: String(r.build ?? '?'), checks: cks,
       native: nf && existsSync(nf) ? joinPieces(readFileSync(nf, 'utf8')) : [],
       jobLog: existsSync(jf) && r.time && r.end ? sliceJobLog(readFileSync(jf, 'utf8'), r.time, r.end) : [],
-      answer: cks.find(c => /roundtrip listed/.test(c)) ?? '' };
+      answer: cks.find(c => /roundtrip listed/.test(c)) ?? '', row: r, jobLogFile: jf, nativeFile: nf };
   });
 }
 // <queue>-<date>-<job>.log -> the jsonl beside it and the job id
@@ -195,7 +195,7 @@ function fromJobLog(f: string): { jsonl: string; job: string } | undefined {
   for (const j of readdirSync(dir).filter(x => /-\d{4}-\d\d-\d\d\.jsonl$/.test(x))) { const stem = j.replace(/\.jsonl$/, ''); if (b.startsWith(stem + '-')) return { jsonl: join(dir, j), job: b.slice(stem.length + 1).replace(/\.log$/, '') }; }
   return undefined;
 }
-function roots(): string[] {
+export function roots(): string[] {
   let main = REPO; try { main = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: REPO, encoding: 'utf8', windowsHide: true, timeout: 15000 }).trim()); } catch { /* keep */ }
   const wt = join(main, '.claude', 'worktrees');
   return [...new Set([process.env.TS3_REPO, process.cwd(), REPO, main, ...(existsSync(wt) ? readdirSync(wt).map(x => join(wt, x)) : [])].filter((x): x is string => !!x).map(x => resolve(x)))];
