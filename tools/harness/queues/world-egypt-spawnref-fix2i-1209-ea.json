@@ -1,8 +1,8 @@
 {
-  "note": "fix2i 1209 (EA laptop): Egypt sweep + roundtrip on clouded-1208l-ea169-sp-fix2i-ac (fix2h-ac + docs/370 sec. 182: destroyed spawns leave their spawner set, re-rolled AncientCoinPile.mCointCount out of the state compare). The sweep FAILs on fix2g were Dangling DigSite/InsectJig on lots 0xF5900029A6EC4130 and 0xF590002AA5C9BB80 and mCointCount x1 on the latter; expect Dangling=0 and state=equal, and a spawngate unspawned line after each re-cloud clear.",
+  "note": "fix2i 1209 (EA laptop): Egypt sweep + roundtrip on clouded-1208l-ea169-sp-fix2i-on (fix2i-ac with every clouding feature switch ON, Rodney 12-10; fix2i-ac = fix2h-ac + docs/370 sec. 182: destroyed spawns leave their spawner set, re-rolled AncientCoinPile.mCointCount out of the state compare). The sweep FAILs on fix2g were Dangling DigSite/InsectJig on lots 0xF5900029A6EC4130 and 0xF590002AA5C9BB80 and mCointCount x1 on the latter; expect Dangling=0 and state=equal, and a spawngate unspawned line after each re-cloud clear.",
   "stopQueueOnFail": false,
   "repin": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-1208l-ea169-sp-fix2i-ac",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1208l-ea169-sp-fix2i-on",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1559,9 +1559,9 @@
     {
       "id": "egypt-clouded-sweep-1208l-sp-ea-fix2i",
       "note": "Every clouded lot of Al Simhara in one session (repro clouded-sweep-egypt, identical in 1208l and 1208n), checks as the store sweeps of world-census-store-1208l-sp-ea.  fix2g (docs/370 sec. 168): spawn-point treasure kept by origin (replay made=spawn, EA TravelComplete roll kept at the check), Sim content out of the count at both ends, parts / new-classes diag.",
-      "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp-fix2i-ac",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp-fix2i-ac",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208l-ea169-sp-fix2i-ac",
+      "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp-fix2i-on",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp-fix2i-on",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208l-ea169-sp-fix2i-on",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1677,9 +1677,9 @@
     {
       "id": "egypt-clouded-roundtrip-1208l-sp-ea-fix2i",
       "note": "EP-world save round trip on Al Simhara (EA laptop roundtrip gap 12-09): repro clouded-integ-egypt (mirrors clouded-integ-su): save mid-fill, reload, fill to left 0, roundtrip differs 0. Job config = the SU roundtrip job (ReserveIds, KeepScriptState). Save-path test: queue.ts backs up the docs folder. fix2g (docs/370 sec. 168).",
-      "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp-fix2i-ac",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp-fix2i-ac",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208l-ea169-sp-fix2i-ac",
+      "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp-fix2i-on",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp-fix2i-on",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208l-ea169-sp-fix2i-on",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
