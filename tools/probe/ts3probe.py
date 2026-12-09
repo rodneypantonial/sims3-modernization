@@ -750,7 +750,9 @@ AUDIO_OFF = {**{k: '0' for k in ('voicelevel', 'soundfxlevel', 'ambientlevel', '
              **{k: '1' for k in ('voicemute', 'soundfxmute', 'ambientmute', 'musicmute')}}
 # EA laptop profile had enableintrotutorial = 1: a new Sunset Valley game ran the intro tutorial and travel_university refused
 # ("the intro tutorial is running", su-clouded-census-1208l-sp-ea 2026-12-09); every unattended launch starts with it off
-UNATTENDED_OPTS = {**AUDIO_OFF, 'enableintrotutorial': '0'}
+# enabletutorial = 1 also opens "Check Out Your Smart Phone!" right after Play (as-lottype-ref-sm2-ea 2026-12-09, EA laptop: camera world then
+# failed 'no pose kept the target', unproven link); off too
+UNATTENDED_OPTS = {**AUDIO_OFF, 'enableintrotutorial': '0', 'enabletutorial': '0'}
 
 
 def set_ini_keys(text, want):
@@ -955,7 +957,7 @@ def main():
         assert ini_values(out, list(AUDIO_OFF) + ['focusmute']) == {**AUDIO_OFF, 'focusmute': '1'} and out.count('musiclevel') == 1
         assert set_ini_keys(out, AUDIO_OFF) == out
         tut = set_ini_keys('enableintrotutorial = 1\r\nenabletutorial = 1\r\n', UNATTENDED_OPTS)
-        assert ini_values(tut, ['enableintrotutorial', 'enabletutorial']) == {'enableintrotutorial': '0', 'enabletutorial': '1'}
+        assert ini_values(tut, ['enableintrotutorial', 'enabletutorial']) == {'enableintrotutorial': '0', 'enabletutorial': '0'}
         assert all(STATE_CMD.match(c) for c in ('travel_vacation', 'load_save', 'play_household', 'cas_open', 'main_menu', 'switch_household'))
         assert not any(STATE_CMD.match(c) for c in ('auto_dialog', 'autopilot', 'time', 'game_state', 'pending_dialogs', 'do_interaction'))
         assert [console_holder(*a) for a in ((2, 2), (2, 1), (2, 0xFFFFFFFF))] == ['our session', 'another user', 'nobody']
