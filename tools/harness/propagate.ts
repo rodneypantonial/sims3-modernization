@@ -24,6 +24,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readd
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { QUEUE_DIR, readOwners } from './hold.ts';
+import { makeSig, type FailSig } from './skip-fixed.ts';
 import { asiVersion, loadDb, packageTuning, saveDb, sha256, tuningMap, tuningXmlOf, type Build } from '../builds.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
@@ -32,7 +33,7 @@ const LEDGER = process.env.PROPAGATE_LEDGER ?? join(MAIN_ROOT, 'docs', 'data', '
 const PDIR = join(dirname(QUEUE_DIR), 'propagate');
 const stamp = () => new Date().toISOString().slice(0, 19);
 
-export type Fix = { at: string; branch: string; commit: string; kind: 'game' | 'harness' | 'setup'; scope: string; note?: string; base?: string };
+export type Fix = { at: string; branch: string; commit: string; kind: 'game' | 'harness' | 'setup'; scope: string; note?: string; base?: string; fixed?: FailSig[] };
 export type Line = { key: string; name: string; cwd: string; queue: string; spec: string; chain: string };
 export type LineState = { lastGood?: string; set?: string; building?: boolean; fails: Record<string, number>; blocked: Record<string, string>; last?: string };
 export type PState = { lines: Record<string, LineState> };
@@ -356,10 +357,16 @@ function main(argv: string[]) {
     const branch = a[0], kind = arg(a, '--kind'), scope = arg(a, '--scope');
     if (!branch || branch.startsWith('--') || !['game', 'harness', 'setup'].includes(kind ?? '') || !scope) { console.error('usage: propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--base <c>] [--note <text>]'); process.exit(2); }
     const commit = git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--commit') ?? branch}^{commit}`);
-    if (readLedger().some(f => f.commit === commit)) { console.log(`already in the ledger: ${short(commit)}`); return; }
+    let sig: FailSig | undefined; const q = arg(a, '--queue'), jb = arg(a, '--job'), fl = arg(a, '--fail');
+    if (q || jb || fl) { if (!q || !jb || !fl) { console.error('--queue, --job and --fail go together'); process.exit(2); }
+      try { sig = makeSig(resolve(q), jb, fl, a.includes('--any-world')); } catch (e) { console.error(`--fail: ${(e as Error).message}`); process.exit(2); } }
+    const old = readLedger().find(f => f.commit === commit);
+    if (old) { if (sig && !(old.fixed ?? []).some(s => JSON.stringify(s) === JSON.stringify(sig))) { old.fixed = [...(old.fixed ?? []), sig];
+        writeFileSync(LEDGER, readLedger().map(f => JSON.stringify(f.commit === commit ? old : f)).join('\n') + '\n'); console.log(`fix-ledger: ${short(commit)} signature added (${sig.job} ${sig.world})`); return; }
+      console.log(`already in the ledger: ${short(commit)}`); return; }
     const base = arg(a, '--base') ? git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixBase({ commit } as Fix, MAIN_ROOT);
-    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, ...(base ? { base } : {}), ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}) };
-    appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}`); return;
+    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, ...(base ? { base } : {}), ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}), ...(sig ? { fixed: [sig] } : {}) };
+    appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}${sig ? ` fixed ${sig.job} ${sig.world}` : ''}`); return;
   }
   if (cmd === 'unblock') { const s = loadState(PDIR), k = Object.keys(s.lines).find(x => x.endsWith(`${a[0]}.json`) || basename(x.split('|')[1] ?? '', '.json') === a[0]);
     if (!k) { console.error(`no line ${a[0]} in ${PDIR}/state.json`); process.exit(2); }
