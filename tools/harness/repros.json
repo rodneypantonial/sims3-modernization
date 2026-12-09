@@ -256047,6 +256047,17 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "rhgate-hooks"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate hooks types [1-9]\\d* methods [1-9]\\d* pool-full 0 failed 0 partial 0 harness True ok True",
+        "note": "sec. 158.2: the load scan hooked every override of LeaveJob / LeaveJobNow / PromoteIfShould / DemoteSim / LevelUp in every script assembly (EA and mods), the harness mod-career stand-in (RhHarnessModCareer : Medical) included; no type left partial"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "rhgate-leaveinvalid:hh"
           ]
         },
@@ -256506,6 +256517,17 @@
         },
         "mustMatch": "cloudedborn: rhgate parked hh \\d+ inst \\d+ unseen [1-9]\\d* held \\d+ runs \\d+ yields \\d+ unholds \\d+ binds \\d+ lends \\d+ missed 0 ok True park True",
         "note": "NPC careers park; every gate hook installed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhgate-hooks"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhgate hooks types [1-9]\\d* methods [1-9]\\d* pool-full 0 failed 0 partial 0 harness True ok True",
+        "note": "sec. 158.2: the load scan hooked every override of LeaveJob / LeaveJobNow / PromoteIfShould / DemoteSim / LevelUp in every script assembly (EA and mods), the harness mod-career stand-in (RhHarnessModCareer : Medical) included; no type left partial"
       },
       {
         "cmd": "reflect_call",

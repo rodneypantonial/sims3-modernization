@@ -448,41 +448,71 @@ namespace Ts3Fixes
             catch (Exception x) { sRhLjLeave.Remove(c); sRhLjReloc.Remove(c); ShortcutLog("cloudedborn: rhleave step threw " + x.GetType().Name); }
         }
 
-        // the outermost-frame hooks: the EA Career subclasses that work after base.LeaveJobNow, Film.LeaveJob, the CareerLoc setter
+        // docs/370 sec. 158.2: every override of a gated virtual entry, in every loaded script assembly (EA and mods alike), gets a
+        // pool slot hook (CloudedRhGateSlots.cs), so the gate runs in the outermost frame of each override. Career / School /
+        // XpBasedCareer's own declarations keep their named hooks. A type left without a hook (pool full, swap refused) keeps the
+        // `rhleave partial` ceiling log.
+        static readonly Dictionary<IntPtr, string> sRhLjHookedMethods = new Dictionary<IntPtr, string>();
+        static int sRhLjHookTypes, sRhLjHookMethods, sRhLjHookFull, sRhLjHookFailed;
         static bool RhLjInstall()
         {
             sRhLjHooked[typeof(Career)] = true; sRhLjHooked[typeof(School)] = true;   // Career / School: CloudedRabbitHoleHousehold.cs
-            Type[] lr = new Type[] { typeof(Career.LeaveJobReason) };
+            List<Type> types = new List<Type>();
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try { types.AddRange(a.GetTypes()); }
+                catch (ReflectionTypeLoadException x) { foreach (Type t in x.Types) if (t != null) types.Add(t); }
+                catch (Exception) { }
+            }
+            Type lr = typeof(Career.LeaveJobReason);
+            Dictionary<Type, bool> seen = new Dictionary<Type, bool>();
             bool ok = true;
-            ok &= RhLjHook(typeof(Business), typeof(RhLjBusiness), lr);
-            ok &= RhLjHook(typeof(Criminal), typeof(RhLjCriminal), lr);
-            ok &= RhLjHook(typeof(Education), typeof(RhLjEducation), lr);
-            ok &= RhLjHook(typeof(FortuneTellerCareer), typeof(RhLjFortune), lr);
-            ok &= RhLjHook(typeof(Journalism), typeof(RhLjJournalism), lr);
-            ok &= RhLjHook(typeof(LawEnforcement), typeof(RhLjLaw), lr);
-            ok &= RhLjHook(typeof(Medical), typeof(RhLjMedical), lr);
-            ok &= RhLjHook(typeof(ProSports), typeof(RhLjProSports), lr);
-            ok &= RhLjHook(typeof(SportsAgentCareer), typeof(RhLjAgent), lr);
-            ok &= Patch(typeof(Film), "LeaveJob", new Type[] { typeof(bool), typeof(Career.LeaveJobReason) }, typeof(RhLjFilm), "LeaveHook", "LeaveOrig");
+            ok &= RhLjHookAll(types, typeof(Career), "LeaveJobNow", new Type[] { lr }, new Type[] { typeof(School) }, kRhSlotsLjn, seen);
+            ok &= RhLjHookAll(types, typeof(Career), "LeaveJob", new Type[] { typeof(bool), lr }, null, kRhSlotsLj, seen);
+            ok &= RhLjHookAll(types, typeof(Career), "PromoteIfShould", Type.EmptyTypes, null, kRhSlotsProm, seen);
+            ok &= RhLjHookAll(types, typeof(Career), "DemoteSim", Type.EmptyTypes, null, kRhSlotsDem, seen);
+            ok &= RhLjHookAll(types, typeof(XpBasedCareer), "LevelUp", Type.EmptyTypes, null, kRhSlotsLvl, seen);
+            sRhLjHookTypes = seen.Count;
+            string sum = "cloudedborn: rhleave hooks types=" + sRhLjHookTypes + " methods=" + sRhLjHookMethods + " pool-full=" + sRhLjHookFull + " failed=" + sRhLjHookFailed;
+            ShortcutLog(sum); DiagLine(sum);
             ok &= Patch(typeof(Career), "set_CareerLoc", new Type[] { typeof(CareerLocation) }, typeof(RhLjLocHook), "SetHook", "SetOrig");
             return ok;
         }
-        static bool RhLjHook(Type t, Type hook, Type[] lr)
+        // one entry: the overrides found, each on the next free slot of its pool; false = an EA override left without a hook
+        static bool RhLjHookAll(List<Type> types, Type root, string name, Type[] args, Type[] skip, Type[] pool, Dictionary<Type, bool> seen)
         {
-            sRhLjHooked[t] = true;
-            return Patch(t, "LeaveJobNow", lr, hook, "LeaveHook", "LeaveOrig");
+            bool ok = true;
+            int next = 0;
+            foreach (MethodInfo m in CloudedRhGateCore.Overrides(types, root, name, args, skip))
+            {
+                Type t = m.DeclaringType;
+                bool ea = CloudedRhGateCore.FrameKind(t.Assembly.GetName().Name) == 1;
+                bool done = next < pool.Length && Patch(t, name, args, pool[next], "H", "O");
+                string l;
+                if (done)
+                {
+                    next++; sRhLjHookMethods++; seen[t] = true;
+                    if (name == "LeaveJobNow") sRhLjHooked[t] = true;
+                    sRhLjHookedMethods[m.MethodHandle.Value] = t.FullName + "." + name;
+                    l = "cloudedborn: rhleave hooked type=" + t.FullName + " method=" + name + " slot=" + pool[next - 1].Name + (ea ? " ea" : " mod");
+                }
+                else
+                {
+                    if (next >= pool.Length) sRhLjHookFull++; else sRhLjHookFailed++;
+                    if (ea) ok = false;   // an EA override must be covered (fail closed); a mod one keeps the partial ceiling
+                    l = "cloudedborn: rhleave unhooked type=" + t.FullName + " method=" + name + (next >= pool.Length ? " pool full" : " swap refused");
+                }
+                ShortcutLog(l); DiagLine(l);
+            }
+            return ok;
         }
-        // one class per EA override (each swap needs its own stub); the bodies are the same
-        public class RhLjBusiness { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjCriminal { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjEducation { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjFortune { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjJournalism { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjLaw { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjMedical { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjProSports { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjAgent { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjFilm { public void LeaveHook(bool showTNS, Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", true); if (l == kLjSkip) return; try { LeaveOrig(showTNS, r); } finally { RhLjExit(l); } } public void LeaveOrig(bool showTNS, Career.LeaveJobReason r) { } }
+        // a harness stand-in for a mod career type that overrides LeaveJobNow (EA's Medical underneath): the load scan must hook it
+        // like any other override (harness op rhleave-hooks: harness True). Never instantiated by the game.
+        public class RhHarnessModCareer : Medical
+        {
+            public static int sBodies;
+            protected override void LeaveJobNow(Career.LeaveJobReason reason) { sBodies++; base.LeaveJobNow(reason); }
+        }
         public class RhLjLocHook
         {
             public void SetHook(CareerLocation value) { if (RhLjBlockReloc((Career)(object)this, value)) return; SetOrig(value); }
@@ -548,6 +578,12 @@ namespace Ts3Fixes
                 + " unholds " + sRhGateUnholds + " binds " + sRhGateBinds + " lends " + sRhGateLends + " missed " + sRhGateMissed + " ok " + RhGateOk() + " park " + RhParkOn()
                 + " leave deferred " + sRhLjDeferred + " resolved " + sRhLjResolved + " rerun " + sRhLjRerun + " obsolete " + sRhLjObsolete + " reloc " + sRhLjRelocs + " pending " + (sRhLjLeave.Count + sRhLjReloc.Count) + " partial " + sRhLjPartial;
             if (op == "rhgate") return "cloudedborn: rhgate" + counts;
+            if (op == "rhgate-hooks")   // sec. 158.2: the load scan of overrides (EA + mods), the harness stand-in included
+            {
+                MethodInfo hm = typeof(RhHarnessModCareer).GetMethod("LeaveJobNow", kInstAll | BindingFlags.DeclaredOnly, null, new Type[] { typeof(Career.LeaveJobReason) }, null);
+                return "cloudedborn: rhgate hooks types " + sRhLjHookTypes + " methods " + sRhLjHookMethods + " pool-full " + sRhLjHookFull + " failed " + sRhLjHookFailed
+                    + " partial " + sRhLjPartial + " harness " + (hm != null && sRhLjHookedMethods.ContainsKey(hm.MethodHandle.Value)) + " ok " + RhGateOk();
+            }
             if (op == "rhactive")
             {
                 int n = 0, outN = 0;

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 
 namespace Ts3Fixes
 {
@@ -80,6 +82,24 @@ namespace Ts3Fixes
             if (!ownerValid || !current) return kDsObsolete;
             if (parked) return kDsWait;
             return locValid ? kDsResolved : kDsRerun;
+        }
+
+        // docs/370 sec. 158.2: every override (EA or mod) of a gated virtual entry declared on `root`: declared in a concrete,
+        // closed subclass, an override of root's method (not a `new` method that hides it), with a body, not in `skip`
+        public static List<MethodInfo> Overrides(IEnumerable<Type> types, Type root, string name, Type[] args, ICollection<Type> skip)
+        {
+            List<MethodInfo> r = new List<MethodInfo>();
+            const BindingFlags decl = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            foreach (Type t in types)
+            {
+                if (t == null || t == root || !root.IsAssignableFrom(t) || t.ContainsGenericParameters || (skip != null && skip.Contains(t))) continue;
+                MethodInfo m = t.GetMethod(name, decl, null, args, null);
+                if (m == null || m.IsAbstract || !m.IsVirtual) continue;
+                MethodInfo b = m.GetBaseDefinition();
+                if (b == null || !b.DeclaringType.IsAssignableFrom(root)) continue;   // root's virtual (or an ancestor's), not a `new` one below it
+                r.Add(m);
+            }
+            return r;
         }
 
         // the caller frame's assembly: 0 skip (runtime), 1 EA, 2 a mod (NRaas, StoryProgression, any other script mod)

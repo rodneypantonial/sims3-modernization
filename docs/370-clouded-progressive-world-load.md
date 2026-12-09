@@ -6792,3 +6792,25 @@ non-EA frame: `kept True`) and `rhgate-reloc` (FixCareer's relocation: `unmoved 
 to both repros and the two sv-l1 jobs (`sv-l1-prosports-careers`, `sv-l1-rhquery-careers` on repro `clouded-rhquery-sv-parkall`,
 its hold-design `held 0` counts relaxed), forbidding `rhleave threw` and `rhhh read before init ... why=leave job|school`.
 Ledger docs/51 §736.
+
+### 158.2 Every override hooked at load (EA and mods; 2026-12-09, built, not run)
+
+§158.1 hooked 9 EA `LeaveJobNow` overrides by hand; a mod career type with its own override ran its part before our frame
+(`rhleave partial`). Now `RhLjInstall` scans every type of every loaded script assembly (a partly loadable assembly through
+`ReflectionTypeLoadException.Types`) once at install and hooks every override (`CloudedRhGateCore.Overrides`: declared in a
+closed, concrete subclass of the root, an override of the root's virtual or an ancestor's, not a `new` chain below it) of the
+gated virtual entries: `Career.LeaveJobNow` (School keeps its named hook), `Career.LeaveJob`, `Career.PromoteIfShould`,
+`Career.DemoteSim`, `XpBasedCareer.LevelUp`. Each override gets its own pool slot (`CloudedRhGateSlots.cs`, generated: Ljn 64,
+Lj 16, Prom 16, Dem 16, Lvl 16; Patch needs one stub per swap), whose body decides (leave entries: `RhLjEnter`) or gates
+(`RhGate`, level entries) before the override's original body. The other gated entries (`AcquireOccupation`, `AssignJob`,
+`AssignSchool`, `SimDescription.AssignSchool`, `Household.Add`, active-household change, `Sim.OnCreation`) sit on types career
+classes do not subclass, so their named hooks already run first. Log: `rhleave hooked type= method= slot= ea|mod` per override and
+`rhleave hooks types= methods= pool-full= failed=`. An EA override left without a slot disables park (fail closed); a mod one
+logs `rhleave unhooked` and keeps the `rhleave partial` ceiling. Harness stand-in: `Fixes.RhHarnessModCareer : Medical`
+overrides `LeaveJobNow` (never instantiated); op `rhgate-hooks` reports the counts and `harness True` when the scan hooked it.
+Tests: `Overrides` on a fake tree of 13 types plus an ActiveCareer-like sibling (EA override and its mod subclass found; hiding,
+`new`-virtual chain, abstract, open generic, other signature, skipped, unrelated sibling not); core mutants 38/38, game mutants
+58/58 (scan line dropped, slot running on skip or gate-free, slot missing from its pool, unloadable assembly skipped whole, no
+fail-closed, two overrides on one slot). Queue: `rhgate-hooks` step in both careers repros, `rhleave hooks ... pool-full=0
+failed=0` required and `rhleave (unhooked|partial)` forbidden in all four jobs.
+Native caller identification (mono jit info instead of the managed `StackTrace`): not built, see docs/handoff/careers-park-all-1209.md.
