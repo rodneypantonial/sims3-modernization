@@ -197,7 +197,7 @@ for (const f of ['CloudedSpecial.cs', 'CloudedReplay.cs', 'CloudedTomb.cs', 'Clo
     else if (!/CloudedIc\.Expect/.test(body[0] + '\nuint rowFlags = CloudedIc.Expect(1, 2, 3);')) fail('180: live-flag check cannot see its mutant');
   }
 }
-// §182: the spawner set is never edited directly (no Remove / Clear on it in the gate)
+// §186: the spawner set is never edited directly (no Remove / Clear on it in the gate)
 if (/\bset\.(Remove|Clear)\(/.test(rd('CloudedSpawnGate.cs'))) fail('182: the gate edits the spawner set directly');
 else if (!/\bset\.(Remove|Clear)\(/.test(rd('CloudedSpawnGate.cs') + '\nset.Remove(g);')) fail('182: direct-edit check cannot see its mutant');
 // §168 3: no page-in-only subtraction of the in-vector Sim content (the shared CbState does it at every end)

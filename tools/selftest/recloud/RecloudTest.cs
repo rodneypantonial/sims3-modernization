@@ -532,7 +532,7 @@ static class RecloudTest
         stN["00000000000000A2:Vase.mOther"] = "1";
         Chk(RecloudCore.StateDiff(stW, stN).Count == 2, "state: a field gone from a returned object differs");
         Chk(RecloudCore.StateDiff(null, stN).Count == 0 && RecloudCore.StateDiff(stW, null).Count == 0, "state: no capture, no diff");
-        // §182 (Karnak 0xF590002AA5C9BB80, fix2g): the coin count is re-rolled by EA's import, every other pile field still counts
+        // §186 (Karnak 0xF590002AA5C9BB80, fix2g): the coin count is re-rolled by EA's import, every other pile field still counts
         Dictionary<string, string> cpW = new Dictionary<string, string>(), cpN = new Dictionary<string, string>();
         cpW["00000000000000B1:AncientCoinPile.mCointCount"] = "412"; cpN["00000000000000B1:AncientCoinPile.mCointCount"] = "377";
         cpW["00000000000000B1:AncientCoinPile.mCollectedCoinCount"] = "0"; cpN["00000000000000B1:AncientCoinPile.mCollectedCoinCount"] = "0";
