@@ -235141,6 +235141,18 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "fill the remaining born lots (bare int answer)",
@@ -235418,6 +235430,18 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "fill the remaining born lots (bare int answer)",
@@ -235648,6 +235672,18 @@
         },
         "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
         "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
       },
       {
         "cmd": "reflect_call",
@@ -237086,8 +237122,8 @@
             "walk"
           ]
         },
-        "mustMatch": "^clouded-preload: walk lot=0x[0-9A-F]{16} from-m=[0-9]+ to-m=2[6-9][0-9] queued=True$",
-        "note": "Go Here queued while paused: kCldFarM + 30 m short of the armed lot (crosses the ring at +60 m, never the 250 m must-load radius)"
+        "mustMatch": "^clouded-preload: walk lot=0x[0-9A-F]{16} from-m=[0-9]+ to-m=2[6-9][0-9] queued=True planned=True tries=[0-9]+$",
+        "note": "Go Here queued while paused to a point that a route plan reaches, inside the ring and outside the 250 m must-load radius (rerun-tail-1209: 1208o's point on the straight line was unroutable, FailedBecauseNoPathToDestination, and the Sim stayed 459 m out)"
       },
       {
         "cmd": "reflect_call",
@@ -237133,13 +237169,13 @@
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
             "args": [
-              "status"
+              "walk-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": " done=[1-9]"
+              "matches": " lot-done=[1-9]"
             }
           ],
           "everyS": 5,
@@ -237190,7 +237226,27 @@
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
         "note": "round trip equal after the preload page-in"
       }
-    ]
+    ],
+    "regexCases": {
+      "^clouded-preload: walk lot=0x[0-9A-F]{16} from-m=[0-9]+ to-m=2[6-9][0-9] queued=True planned=True tries=[0-9]+$": {
+        "match": [
+          "clouded-preload: walk lot=0x0908001F397A8970 from-m=459 to-m=275 queued=True planned=True tries=3"
+        ],
+        "noMatch": [
+          "clouded-preload: walk lot=0x0908001F397A8970 from-m=459 to-m=275 queued=True",
+          "clouded-preload: walk lot=0x0908001F397A8970 from-m=459 to-m=275 queued=True planned=False tries=24"
+        ]
+      },
+      " lot-done=[1-9]": {
+        "match": [
+          "clouded-preload: walk-poll lot=0x0908001F397A8970 lot-done=1 done-moved=True state=loaded clouded=False s=212"
+        ],
+        "noMatch": [
+          "clouded-preload: walk-poll lot=0x0908001F397A8970 lot-done=0 done-moved=False state=none clouded=True s=600",
+          "clouded-preload: status on=True cap=30 members=0 requested=0 queued=0 req=0 done=1 cancel=0 gated=4 capped=0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-pagein-cost-ol",
@@ -257824,9 +257880,30 @@
         },
         "soft": true,
         "note": "end state"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "^cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending [0-9]+ ",
+        "note": "rerun-tail-1209: the queue requires the cloudedborn counters and clouded summary lines, which only the roundtrip op writes (CloudedBorn.cs roundtrip); 1208o bp-clouded-arrive passed every step but failed events-not-fired on them. Info only: page-in exactness is judged by the census lines"
       }
     ],
     "regexCases": {
+      "^cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending [0-9]+ ": {
+        "match": [
+          "cloudedborn: roundtrip listed 49 equal 49 differs 0 pending 0 ruled 0 via save 0 pagein 49 row 0",
+          "cloudedborn: roundtrip listed 66 equal 65 differs 0 pending 1 ruled 0 via save 0 pagein 65 row 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 1 ok 52 failed 0 refills 0 forced 51 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow"
+        ]
+      },
       "cloudedborn: hhdest lever=False lot=0x[0-9A-F]{16} residential=\\S+ state-before=(clouded|unloading) queued=(True|False) state-after=\\S+ door=\\S+ hhdest=[1-9] test=\\S+ celeb=": {
         "match": [
           "cloudedborn: hhdest lever=False lot=0xF59000345CBEAE40 residential=True state-before=clouded queued=False state-after=clouded door=False hhdest=1 test=Fail/NobodyHome celeb=False callbox=False household=True sims=0 greeted=False",

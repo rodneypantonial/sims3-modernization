@@ -992,8 +992,9 @@
         "cloudedborn: careers REFUSED no baseline"
       ]
     },
-    "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0$": {
+    "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0( regen [0-9]+ picks [0-9]+)?$": {
       "match": [
+        "cloudedborn: careers equal 98 differs 0 missing 0 jobs 62 held 0 regen 2 picks 8",
         "[t] cloudedborn: careers equal 120 differs 0 missing 0 jobs 40 held 0"
       ],
       "noMatch": [

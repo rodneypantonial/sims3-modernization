@@ -52,5 +52,44 @@ namespace Ts3Fixes
         // [Clouded] Level / PreloadCap as native answers it (bit 8 = native answered); no answer = docs/381 normal
         public const int kDefaultCap = 30;
         public static int CapFromBits(int bits) { return (bits & 0x100) == 0 ? kDefaultCap : bits & 0xFF; }
+
+        // ---- harness walk (CloudedPreloadCheck walk, repro preload-ring-sv-1207) ----
+        // rerun-tail 1209 (cost1208 hollow: the straight-line point 30 m outside the must-load radius was unroutable, GoHere
+        // FailedBecauseNoPathToDestination, the Sim stayed 459 m out): candidate points by bearing off the Sim-to-lot line and by
+        // distance to the lot rectangle; the live code keeps the first one a synchronous route plan from the selected Sim reaches.
+        // Every distance stays kWalkEdgeM inside the ring and outside the must-load radius, so only the ring can page the lot in.
+        public const float kWalkEdgeM = 8f, kWalkStepM = 5f;
+        public const int kWalkMaxTries = 24;   // synchronous plans per walk, over all armed lots
+        static readonly float[] sWalkDeg = { 0f, 15f, -15f, 30f, -30f, 45f, -45f };
+        static readonly float[] sWalkOffM = { 30f, 15f, 45f };   // beyond farM, all inside the band (8..52 m); 30 = the first design's point
+
+        public static bool WalkInBand(float d, float farM) { return d > farM + kWalkEdgeM && d < InM(farM, false) - kWalkEdgeM; }
+
+        // {bearing offset in degrees, target distance to the lot rectangle}, best first (straight line first, then wider bearings)
+        public static List<float[]> WalkTargets(float farM)
+        {
+            List<float[]> l = new List<float[]>();
+            foreach (float a in sWalkDeg)
+                foreach (float o in sWalkOffM)
+                    l.Add(new float[] { a, farM + o });
+            return l;
+        }
+
+        // the bearing turned by deg in the ground plane (x, z)
+        public static void Rot(float x, float z, float deg, out float rx, out float rz)
+        {
+            double r = deg * Math.PI / 180.0, c = Math.Cos(r), s = Math.Sin(r);
+            rx = (float)(x * c - z * s); rz = (float)(x * s + z * c);
+        }
+
+        // distance t along the ray (from the lot center towards the Sim, at most len) of the first point, coming in from the Sim's
+        // end in kWalkStepM steps, no farther than target from the lot; -1 = none on the ray outside the center
+        public delegate float DistAt(float t);   // the game's mscorlib has no Func (System.Core)
+        public static float RayT(float len, float target, DistAt distAt)
+        {
+            float t = len;
+            while (t > 0f && distAt(t) > target) t -= kWalkStepM;
+            return t > 0f ? t : -1f;
+        }
     }
 }
