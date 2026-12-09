@@ -190532,8 +190532,25 @@
         "args": {
           "speed": "normal"
         },
-        "waitS": 20,
-        "note": "the page-in check passes run (the fill stays held)"
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " checks 0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120
+        },
+        "note": "the page-in check passes run (the fill stays held); wait until the pick's page-in check is judged (checks 0): fix2-1209 re-clouded it with the check still queued, the check then judged the sliced-out lot (objects=0/45) and set no id reference"
       },
       {
         "cmd": "reflect_call",
@@ -190577,10 +190594,10 @@
       {
         "cmd": "test_env",
         "args": {
-          "hour": 4
+          "hour": 7
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "test_env",
@@ -190588,15 +190605,15 @@
           "hour": 12
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "test_env",
         "args": {
-          "hour": 4
+          "hour": 7
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "test_env",
@@ -190604,7 +190621,7 @@
           "hour": 12
         },
         "waitS": 5,
-        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed)"
+        "note": "clock forward while the lot is re-clouded (two jumps past 5:00 = two plant growth days missed); 7:00 not 4:00: fix2-1209 paged a venue in at 4:00 and got 2 night Spirits (known Spirit cause, inferred night spawn)"
       },
       {
         "cmd": "reflect_call",
