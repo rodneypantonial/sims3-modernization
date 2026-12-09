@@ -2151,7 +2151,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
-    if (op == 11) return ClHbvLive(id, count | (ClU64)census << 32);  // docs/370 §172: a unit re-cloud's live capture (no mark needed)
+    if (op == 11) return ClHbvLive(id, count | (ClU64)census << 32);  // docs/370 §174: a unit re-cloud's live capture (no mark needed)
     if (!g_clMarkFor[0]) return -1;
     if (op == 10) return ClHbvMark(id, count | (ClU64)census << 32);  // docs/394 §14: hull = count (lo), census (hi)
     if (op == 6) {  // §56: object (count = lo, census = hi) of lot id clouds on a keep lot
