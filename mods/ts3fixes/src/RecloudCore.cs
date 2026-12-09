@@ -121,7 +121,7 @@ namespace Ts3Fixes
             return f != null ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : v.ToString();
         }
 
-        // docs/370 §182: fields EA re-rolls at every import (not exported, so a vanilla save and load changes them too): the compare skips them.
+        // docs/370 §186: fields EA re-rolls at every import (not exported, so a vanilla save and load changes them too): the compare skips them.
         // AncientCoinPile.mCointCount: ImportContent sets the size, whose setter rolls Random.Next again [verified, decompile]
         public static bool RerolledAtImport(string key) { return key != null && key.EndsWith(":AncientCoinPile.mCointCount", StringComparison.Ordinal); }
 
