@@ -1,5 +1,5 @@
 {
-  "note": "Steam, correctness, NOT RUN: docs/370 §166 master re-push on the only Steam world with wall speakers (Rivervue save, save-load born clouding). Needs Saves/Baseline-Rivervue.sims3 (N/A without it). Run from bugfix/clouded-master-repush-1209 after the running chains end.",
+  "note": "Steam, correctness, NOT RUN: docs/370 §166 master re-push. No Steam world file holds a wall speaker (static coverage 1208, docs/370 §166.6), so the job places one: new game Sunset Valley, op masterpush-setup puts a StereoCheap and one broken EP6 wall speaker on the first lot the save-load stage would defer (never a household lot), then save-load born clouding pages it out and in. HOLLOW at once when the setup places no linked speaker (speakers=0 / linked=0). Run from bugfix/clouded-master-repush-1209 after the running chains end.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208o",
   "regexCases": {
@@ -490,7 +490,7 @@
         "ts3fixes: clouded-masterpush: later lot=0x5DE50042E9F4D110 threw InvalidCastException"
       ],
       "noMatch": [
-        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 pushed=3 fx-only=0 no-master=0"
+        "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 pushed=3 list-fx=0 no-master=0"
       ]
     },
     "clouded-masterpush: lot=0x[0-9A-F]{16} scope=household": {
@@ -500,18 +500,46 @@
       "noMatch": [
         "ts3fixes: clouded-masterpush: lot=0x5DE50042E9F4D110 deferred scope=unknown (no active household yet)"
       ]
+    },
+    "clouded-masterpush: setup lot=0x[0-9A-F]{16} stereo=1 speakers=1 linked=1 broken=1 on=1": {
+      "match": [
+        "ts3fixes: clouded-masterpush: setup lot=0x6C11001BA64BDAF0 stereo=1 speakers=1 linked=1 broken=1 on=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: setup lot=0x6C11001BA64BDAF0 stereo=1 speakers=0 linked=0 broken=0 on=1",
+        "ts3fixes: clouded-masterpush: setup lot=0x6C11001BA64BDAF0 stereo=1 speakers=1 linked=0 broken=0 on=1"
+      ]
+    },
+    "clouded-masterpush: lot=0x[0-9A-F]{16} pushed=\\d+ list-fx=[1-9][0-9]* no-master=0": {
+      "match": [
+        "ts3fixes: clouded-masterpush: lot=0x6C11001BA64BDAF0 pushed=0 list-fx=1 no-master=0",
+        "ts3fixes: clouded-masterpush: lot=0x6C11001BA64BDAF0 pushed=0 list-fx=1 no-master=0 late=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: lot=0x6C11001BA64BDAF0 pushed=1 list-fx=0 no-master=0",
+        "ts3fixes: clouded-masterpush: lot=0x6C11001BA64BDAF0 pushed=0 list-fx=1 no-master=1"
+      ]
+    },
+    "clouded-masterpush: setup .*speakers=0": {
+      "match": [
+        "ts3fixes: clouded-masterpush: setup lot=none stereo=0 speakers=0 linked=0 broken=0 on=0 (no deferrable community lot)",
+        "ts3fixes: clouded-masterpush: setup lot=0x6C11001BA64BDAF0 stereo=1 speakers=0 linked=0 broken=0 on=1"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-masterpush: setup lot=0x6C11001BA64BDAF0 stereo=1 speakers=1 linked=1 broken=1 on=1"
+      ]
     }
   },
   "jobs": [
     {
-      "id": "rv-saveload-masterpush",
-      "note": "[clouded-masterpush-rv-1209] rv-saveload of clouded-saveload-source-1209 on ts3fixes clouded-cost-1208o-s2-mrp (= -s2 + kCloudedMasterPush, docs/370 §166). Rivervue holds 57 wall speakers (static coverage 1208), the only Steam world with them; a save-loaded game starts with EA's own reload loss, so this is the arm that proves the Expect rule (pushed state = equal). Pass adds: >= 1 speaker check line, every check equal, no threw, no scope refusal.",
+      "id": "sv-saveload-masterpush",
+      "note": "[clouded-masterpush-sv-1209] sv-saveload with the placed master / dependent setup on ts3fixes clouded-cost-1208o-s2-mrp2 (= -s2 + kCloudedMasterPush, docs/370 §166 incl. the broken speaker's re-add §166.6). Pass adds: setup stereo=1 speakers=1 linked=1 broken=1 on=1, the broken speaker re-added (list-fx=1), every speaker check equal, no threw, no scope refusal.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o-s2-mrp",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208o-s2-mrp2",
       "releaseDefaults": true,
       "noiseCheck": false,
-      "save": "Baseline-Rivervue",
+      "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -527,7 +555,7 @@
         "Clouded.SaveLoad": 1
       },
       "run": {
-        "repro": "clouded-saveload-rv"
+        "repro": "clouded-masterpush-sv"
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
@@ -550,7 +578,9 @@
         "clouded: saveload source snapshot ok size=[1-9]": 1,
         "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": 1,
-        "clouded-masterpush: check lot=0x[0-9A-F]{16} dependents=[1-9][0-9]*( late=1)? equal": 1
+        "clouded-masterpush: check lot=0x[0-9A-F]{16} dependents=[1-9][0-9]*( late=1)? equal": 1,
+        "clouded-masterpush: setup lot=0x[0-9A-F]{16} stereo=1 speakers=1 linked=1 broken=1 on=1": 1,
+        "clouded-masterpush: lot=0x[0-9A-F]{16} pushed=\\d+ list-fx=[1-9][0-9]* no-master=0": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -590,7 +620,8 @@
         "cloudedsaveload: pageone .* (in no|equal no)": 0,
         "clouded-masterpush: check lot=0x[0-9A-F]{16} dependents=\\d+( late=1)? differs": 0,
         "clouded-masterpush: .* threw": 0,
-        "clouded-masterpush: lot=0x[0-9A-F]{16} scope=household": 0
+        "clouded-masterpush: lot=0x[0-9A-F]{16} scope=household": 0,
+        "clouded-masterpush: setup .*speakers=0": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

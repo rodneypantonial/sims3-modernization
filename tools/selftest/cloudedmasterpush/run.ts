@@ -14,26 +14,31 @@ const core0 = readFileSync(join(SRC, 'CloudedMasterPushCore.cs'), 'utf8');
 let bad = 0;
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 
-function runCore(tag: string, core: string, quiet: boolean): boolean {
+function runCore(tag: string, core: string, quiet: boolean, args: string[] = []): boolean {
   const c = join(out, `core-${tag}.cs`), exe = join(out, `t-${tag}.exe`);
   writeFileSync(c, core);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, TEST, c], { stdio: quiet ? 'ignore' : 'inherit' });
-  try { const o = execFileSync(exe, [], { encoding: 'utf8' }); if (!quiet) process.stdout.write(o); return true; }
+  try { const o = execFileSync(exe, args, { encoding: 'utf8' }); if (!quiet) process.stdout.write(o); return true; }
   catch (e: any) { if (!quiet) process.stdout.write(String(e.stdout ?? '')); return false; }
 }
 if (!runCore('real', core0, false)) fail('core cases');
+// the broken speaker's re-add left out of the replay (docs/370 §166.6): the cases must fail
+if (runCore('skip-readd', core0, true, ['skip-readd'])) fail('model mutant skip-readd survived'); else console.log('PASS model mutant skip-readd killed');
 
 // core mutants: each breaks the re-push or the check; the cases must fail on every one
 const mut = (a: string, b: string) => { if (!core0.includes(a)) throw new Error('mutant anchor missing: ' + a); return core0.replace(a, b); };
 const coreMutants: [string, string][] = [
   ['no-repush', mut('if (!hasMaster || masterGone) return kSkipNoMaster;', 'return kSkipNoMaster;')],
-  ['always-whole-call', mut('return spBroken ? kFxOnly : kAddDrop;', 'return kAdd;')],
-  ['always-fx-only', mut('if (!bcWould || (spOn && !spBroken)) return kAdd;', 'return kFxOnly;')],
-  ['no-drop', mut('return spBroken ? kFxOnly : kAddDrop;', 'return spBroken ? kFxOnly : kAdd;')],
+  ['always-whole-call', mut('return spBroken ? kListFx : kAddDrop;', 'return kAdd;')],
+  ['always-list-fx', mut('if (!bcWould || (spOn && !spBroken)) return kAdd;', 'return kListFx;')],
+  ['no-drop', mut('return spBroken ? kListFx : kAddDrop;', 'return spBroken ? kListFx : kAdd;')],
+  ['broken-as-drop', mut('return spBroken ? kListFx : kAddDrop;', 'return kAddDrop;')],
+  ['row-drops-list', mut('" ml=" + B(ml)', '" ml="')],
+  ['expect-forgives-list', mut('+ " ml=1";', '+ " ml=" + f[8].Substring(3);')],
   ['check-blind', mut('r.Add((e.Value > 0 ? "-" : "+") + e.Key);', '{ }')],
   ['row-drops-fx', mut('cls + " fxm=" + B(fxm)', 'cls + " fxm="')],
-  ['expect-forgives-all', mut('if (f.Length != 8 || f[5] != "master=1") return row;', 'return "";')],
-  ['expect-off', mut('if (f.Length != 8 || f[5] != "master=1") return row;', 'return row;')],
+  ['expect-forgives-all', mut('if (f.Length != 9 || f[5] != "master=1") return row;', 'return "";')],
+  ['expect-off', mut('if (f.Length != 9 || f[5] != "master=1") return row;', 'return row;')],
   ['scope-household-ok', mut('if (lotIsActive || lotIsSelected) return kScopeHousehold;', 'if (lotIsActive) return kScopeHousehold;')],
   ['scope-unknown-ok', mut('if (noActive && lotHasHh) return kScopeLater;', '')],
   ['scope-unknown-everywhere', mut('if (noActive && lotHasHh) return kScopeLater;', 'if (noActive) return kScopeLater;')],
@@ -55,6 +60,9 @@ function rules(s: Src, tuning: string): string[] {
   if (!s.mp.includes('CloudedMasterPushCore.Scope(act == null, h != null, h != null && h == act, h != null && sel != null && sel.Household == h)')) e.push('scope inputs: active household, the lot household, the selected Sim');
   if (!s.born.includes('MrpLaterStep();')) e.push('unknown-scope page-ins must be re-pushed later (CbStep)');
   if ((s.mp.match(/m\.AddPeripheralStereoSpeaker\(sp\);/g) ?? []).length < 2) e.push("the whole replay must be EA's own AddPeripheralStereoSpeaker");
+  const lf = between(s.mp, 'else if (how == CloudedMasterPushCore.kListFx)', 'else noMaster++;');
+  if (!lf.includes('if (!ml.Contains(sp)) ml.Add(sp);') || !lf.includes('sp.SetupEffects(name);')) e.push("broken speaker: back on the master's list (AddPeripheralStereoSpeaker step 1) and its effect (step 2)");
+  if (!s.mp.includes('live && MrpListed(m, sp)));')) e.push('the check row carries the list membership');
   if (!s.mp.includes('on ? CloudedMasterPushCore.Expect(was) : was')) e.push('the check expects the pushed state only with the re-push on');
   if (!s.fp.includes('static void FpClear() { MrpBornClear();')) e.push('born marks are cleared with the mark (FpClear), not at a world load');
   if (/static void MrpWorldReset\(\) \{[^}]*sMrpBorn/.test(s.mp)) e.push('a world load must not drop the born marks (game 1 marks, game 2 pages in)');
@@ -74,6 +82,8 @@ const wiringMutants: [string, Src, string][] = [
   ['check-not-in-census', { ...real, born: real.born.replace('k.ReplayFail += MrpPageIn(lot, id);', 'MrpPageIn(lot, id);') }, tuning],
   ['mark-removed', { ...real, fp: real.fp.replace('MrpMark(lot, id, false);', '') }, tuning],
   ['recloud-mark-removed', { ...real, rc: real.rc.replace('MrpMark(lot, id, true);', '') }, tuning],
+  ['readd-skipped', { ...real, mp: real.mp.replace('if (!ml.Contains(sp)) ml.Add(sp);', '') }, tuning],
+  ['check-ignores-list', { ...real, mp: real.mp.replace('live && MrpListed(m, sp)));', 'false));') }, tuning],
   ['born-marks-wiped-at-load', { ...real, mp: real.mp.replace('static void MrpWorldReset() { sMrpRc.Clear();', 'static void MrpWorldReset() { sMrpBorn.Clear(); sMrpRc.Clear();') }, tuning],
   ['later-step-removed', { ...real, born: real.born.replace('MrpLaterStep();', '') }, tuning],
   ['scope-removed', { ...real, mp: real.mp.replace('scope == CloudedMasterPushCore.kScopeHousehold', 'false') }, tuning],
@@ -89,11 +99,11 @@ const COV = `namespace Ts3Fixes { public static class Cov {
 const decisions: [string, string, string][] = [
   ['nomaster', 'if (!hasMaster || masterGone) return kSkipNoMaster;', 'if (Cov.B("nomaster", !hasMaster || masterGone)) return kSkipNoMaster;'],
   ['add', 'if (!bcWould || (spOn && !spBroken)) return kAdd;', 'if (Cov.B("add", !bcWould || (spOn && !spBroken))) return kAdd;'],
-  ['broken', 'return spBroken ? kFxOnly : kAddDrop;', 'return Cov.B("broken", spBroken) ? kFxOnly : kAddDrop;'],
+  ['broken', 'return spBroken ? kListFx : kAddDrop;', 'return Cov.B("broken", spBroken) ? kListFx : kAddDrop;'],
   ['bcrule', 'return master && on && !broken && mOn && !mBroken;', 'return Cov.B("bcrule", master && on && !broken && mOn && !mBroken);'],
   ['household', 'if (lotIsActive || lotIsSelected) return kScopeHousehold;', 'if (Cov.B("household", lotIsActive || lotIsSelected)) return kScopeHousehold;'],
   ['later', 'if (noActive && lotHasHh) return kScopeLater;', 'if (Cov.B("later", noActive && lotHasHh)) return kScopeLater;'],
-  ['shape', 'if (f.Length != 8 || f[5] != "master=1") return row;', 'if (Cov.B("shape", f.Length != 8 || f[5] != "master=1")) return row;'],
+  ['shape', 'if (f.Length != 9 || f[5] != "master=1") return row;', 'if (Cov.B("shape", f.Length != 9 || f[5] != "master=1")) return row;'],
   ['diffsign', 'r.Add((e.Value > 0 ? "-" : "+") + e.Key);', 'r.Add((Cov.B("diffsign", e.Value > 0) ? "-" : "+") + e.Key);'],
 ];
 let ic = core0; for (const [, a, b] of decisions) { if (!ic.includes(a)) throw new Error('cov anchor missing: ' + a); ic = ic.replace(a, b); }
@@ -107,6 +117,6 @@ let ic = core0; for (const [, a, b] of decisions) { if (!ic.includes(a)) throw n
   console.log(`${miss.length ? 'FAIL' : 'PASS'} core branch coverage ${all.length - miss.length}/${all.length}${miss.length ? ' missing ' + miss.join(',') : ''}`);
   if (miss.length) bad++;
 }
-console.log(`mutants: core ${coreMutants.length}, wiring ${wiringMutants.length}`);
+console.log(`mutants: core ${coreMutants.length}, model 1, wiring ${wiringMutants.length}`);
 console.log(bad === 0 ? 'cloudedmasterpush run: PASS' : `cloudedmasterpush run: ${bad} FAIL`);
 process.exit(bad === 0 ? 0 : 1);

@@ -7094,8 +7094,10 @@ every wall speaker of the lot whose `StereoMaster` is live (`CloudedMasterPushCo
   broadcaster + `StartMusic` when the speaker has none and the master plays), when its broadcaster branch cannot fire or fires for a
   speaker that is on and whole;
 - `kAddDrop`: an off speaker under a playing master: the same call, then `TurnOff`'s own cleanup of the broadcaster it made;
-- `kFxOnly`: a broken speaker under a playing master: only `SetupEffects(<master's SpeakerVfxName>)` (the whole call would make a
-  second repair effect). Shortcut: such a speaker does not go back onto a kept master's list (R2).
+- `kListFx`: a broken speaker under a playing master: the call's first two steps, back onto the master's list (when absent) and
+  `SetupEffects(<master's SpeakerVfxName>)`, not its broadcaster + `StartMusic` step (that would make a broadcaster and a second
+  repair effect). This is EA's own state of a broken speaker, kept through a break and a repair (§166.6).
+- Every pushed speaker first drops dead entries (destroyed speakers) from the master's list (R2, if a page-out did not Dispose).
 
 Household / selected / unknown scope (`CloudedMasterPushCore.Scope`): the active household's lot and a lot of the selected Sim's
 household are never re-pushed and not checked (they are never paged either; counter 1955, line `scope=household pushed=0
@@ -7109,16 +7111,16 @@ Ship rule: default off like every clouded switch; it belongs ON in every clouded
 
 At the born mark (`FpMark`, every mark site; kept like the mark's class lists until the next mark pass, so game 1 marks and game 2
 pages in) and the re-cloud page-out (`RcOut`, after `AcCapture`; kept for the world session) the lot's speaker rows are kept
-(memory only): `WallMountedSpeaker fxm= on= broken= bc= master= mon= mbroken=` (fxm = its music effect has the master's own speaker
-effect key, read from `Stereo.mVfxHandleMusicLeftSpeaker` [I-737-4]). At the page-in, after the re-push, the rows again; with the
+(memory only): `WallMountedSpeaker fxm= on= broken= bc= master= mon= mbroken= ml=` (fxm = its music effect has the master's own speaker
+effect key, read from `Stereo.mVfxHandleMusicLeftSpeaker` [I-737-4]; ml = on the master's `mAdditionalSpeakers`, since §166.6). At the page-in, after the re-push, the rows again; with the
 re-push on the page-out rows are expected as EA's push leaves them (`CloudedMasterPushCore.Expect`: master's effect, broadcaster only
-while on, whole and the master plays), because a save-loaded game starts with EA's own reload loss (R1) and the re-push repairs it.
+while on, whole and the master plays, on the master's list), because a save-loaded game starts with EA's own reload loss (R1) and the re-push repairs it.
 A difference adds 1 to `k.ReplayFail`: the page-in's census fails (`census=differs`, `recloud in ... census=differs`), so the
 existing round-trip and sweep repros catch it. Line `clouded-masterpush: check lot=0x.. dependents=N equal|differs [-row; +row]`.
 Counters 1952 pushed, 1953 effect half only, 1954 no master, 1955 scope refused, 1956 check differs (registry `fixes-1952`).
 
-Harness op (`CloudedBornCheck`, also with born off): `masterpush:<hex lot>` -> `clouded-masterpush: rows lot= n= fxm= [Class fx= mfx=
-master= on= bc= mon=; ...]` (raw keys).
+Harness op (`CloudedBornCheck`, also with born off): `masterpush:<hex lot>` (or `masterpush:setup`, the lot of `masterpush-setup`,
+§166.6) -> `clouded-masterpush: rows lot= n= fxm= [Class fx= mfx= master= on= bc= mon= ml=; ...]` (raw keys).
 
 ### 166.4 Tests, builds, queues
 
@@ -7129,11 +7131,11 @@ master= on= bc= mon=; ...]` (raw keys).
 - Builds: Steam `ts3fixes.package.clouded-cost-1208o-mrp` and `-s2-mrp` (= 1208o / 1208o-s2 tunings + `kCloudedMasterPush`; build
   `node tools/setup/build-fixes.ts --on <base on-list>,kCloudedMasterPush`); EA port
   `bugfix/ea-master-repush-1209`, set `clouded-1208l-ea169-sp-fix3` = fix2 + this (ts3fixes only).
-- Queues (NOT RUN): Steam `clouded-masterpush-rv-1209` (Rivervue save-load born clouding on `-s2-mrp`: every check equal, >= 1
+- Queues (NOT RUN): Steam `clouded-masterpush-rv-1209` (replaced by `clouded-masterpush-sv-1209`, §166.6; was: Rivervue save-load born clouding on `-s2-mrp`: every check equal, >= 1
   check line); EA `ss-census-masterpush-fix3-1209-ea` (SS census on fix3; requires `clouded-masterpush: lot=0x5DE50042E9F4D110
   pushed=[1-9]` and no `check .* differs`), EA `masterpush-vanilla-reload-ss-1209-ea` (info only: vanilla save / reload of the lot,
   repro `masterpush-vanilla-reload-ss-ea`; answers I-737-2).
-- Open: R2 for broken speakers (shortcut above); EA 1.69 bodies (I-737-5); whether EA's rank alarm can still be pending at the check
+- Open (R2 for broken speakers closed in §166.6): EA 1.69 bodies (I-737-5); whether EA's rank alarm can still be pending at the check
   on a born page-in from the world file (I-737-6: the check would read master=0 and fail; read the census FAILs for it first).
 
 ### 166.5 First-run readiness (offline, 2026-12-09)
@@ -7173,6 +7175,42 @@ master= on= bc= mon=; ...]` (raw keys).
      (otherwise EA's setter would have pushed), so the reference is in the record [I-737-6].
   10. Save-loaded worlds start with EA's reload loss: the check expects the pushed state with the switch on (`Expect`); with the
       switch off it compares raw rows (vanilla equal). Steam RV queue is the arm that exercises it.
-  11. Rivervue: hollow if no deferred lot holds a speaker (57 speakers, 11 paging lots across SS + RV in the static coverage): the
+  11. (superseded by §166.6: the Steam job places its own speaker and stops hollow at once without one) Rivervue: hollow if no deferred lot holds a speaker (57 speakers, 11 paging lots across SS + RV in the static coverage): the
       required check line names it; read a missing `check ... equal` as hollow, not as a fix failure.
   12. Vanilla arm save name: `save_game` name `MasterPush-SS`, `load_save` waits for `MasterPush-SS.sims3` in live mode (600 s).
+
+### 166.6 Broken speaker back on the list; Steam job on a placed setup (2026-12-09, follow-up, built, NOT RUN)
+
+**EA's repair path** (static, decompiled 1.67, V-737-7): breaking and repairing never touch the master's list.
+`WallMountedSpeaker.SpeakerRepairable.OnBroken` (WallMountedSpeaker.cs:416-430): `StopMusic`, `StartMusic` when on (the repair effect),
+broadcaster disposed. `OnRepaired` (:432-442): `StopMusic`, then when on under a whole playing master `StartMusic` +
+`Stereo.SetPeripheralBroadcaster`. The list (`Stereo.mAdditionalSpeakers`) is written only by `AddPeripheralStereoSpeaker` /
+`RemovePeripheralStereoSpeaker` (Stereo.cs:4394-4420), reached from the `StereoMaster` setter and `Dispose`. So in a never-paged game a
+broken speaker stays listed, has the master's effect and no broadcaster; a repair then starts it through the list-independent
+`OnRepaired`, and the master's own `TurnOn` / `StartMusic` / `CanDisturbRoom` loops reach it through the list.
+**Replay** (the shortcut of §166.2 closed): `kListFx` runs `AddPeripheralStereoSpeaker`'s first two statements on the master's own list
+(reflected `mAdditionalSpeakers`; every `IStereo` is a `Stereo`, V-737-8): add when absent, `SetupEffects(SpeakerVfxName)`. Its third
+statement (broadcaster + `StartMusic`) is exactly what `OnBroken` undoes, so it is left out. Before any push, destroyed entries are
+dropped from the list. The check row gains `ml=` and `Expect` demands `ml=1` under a master, so a skipped re-add fails the census.
+Same scope exemptions (household / selected never, unknown waits). Counter 1953 now counts these re-adds (line `list-fx=N`, was
+`fx-only=N`).
+
+**Tests**: selftest `cloudedmasterpush`: the 32-combination model now tracks the list for every case (no broken exception); a model
+mutant `skip-readd` (the broken speaker's list step left out) and core mutants `broken-as-drop`, `row-drops-list`,
+`expect-forgives-list`, `always-list-fx`, plus wiring mutants `readd-skipped` (the list add removed from the game half) and
+`check-ignores-list` must fail, and do.
+
+**Steam job**: static coverage 1208 and a script-stream scan of SV / BP / TB / IP / AP / OL (2026-12-09): no wall speaker in any Steam
+world file (Starlight Shores 11 and the Rivervue save 57 only); stereos exist only on occupied homes (SV 6, TB 5), which the
+save-load stage never defers. `build_layout` builds only on the active household's home lot with the player's Build tools, which a
+live game cannot use on an NPC lot, so the setup is a harness op instead: `masterpush-setup` (paused, before the census save) picks the
+first lot the save-load stage would defer (CslStage's rule: community, no household, not owned, `Decide` cloudable, not the active
+lot, scope ok), places EA's own objects there: StereoCheap (base OBJD 0x49B), ranked by EA's `RankStereosInLot` (its 0 s alarm body,
+run at once), `TurnOn()`; one EP6 wall speaker (OBJD 0x98D149 group 0x58000000), linked by its own placement push; then
+`Repairable.BreakObject()`. One speaker only: a same-room peer that is on turns a re-created speaker on at placement, which gives a
+broken one a broadcaster (I-737-9). Line `clouded-masterpush: setup lot=0x.. stereo=1 speakers=1 linked=1 broken=1 on=1`.
+Repro `clouded-masterpush-sv` (= `clouded-saveload-sv` + the setup and a rows step; both steps `mustMatch` + `hollow`: speakers=0 or
+linked=0 stops the job at once as a hollow repro). Queue `clouded-masterpush-sv-1209` (replaces `clouded-masterpush-rv-1209`, which
+needed the Rivervue save): requires the setup line, `list-fx=[1-9]`, `check ... equal`; forbids `setup .*speakers=0`, `differs`,
+`threw`, household scope; regexCases for each. Builds `-mrp2` (below).
+The off speaker case (`kAddDrop`) is not exercised live (a mixed on / off pair in one room is re-derived by EA at placement, R3).

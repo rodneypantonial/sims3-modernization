@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
@@ -19,7 +20,8 @@ namespace Ts3Fixes
     // lot 0x5DE50042E9F4D110 came back with 3 speakers on ep6SpeakerWallMounted_main (2A7BABD3) instead of the stereo's
     // stereoCheapContemporaryFx (80475205). The other master / dependent relations: docs/370 §166.1 (none else affected).
     //   Fix (kCloudedMasterPush, default off, needs cloudedborn): CbFinish, after EA's post-load step and before the census, replays
-    //   EA's own push per dependent (CloudedMasterPushCore.SpeakerReplay picks the whole call or its effect half).
+    //   EA's own push per dependent (CloudedMasterPushCore.SpeakerReplay picks the whole call, or for a broken speaker its list and
+    //   effect steps: back on the kept master's list as EA keeps it through a break and a repair).
     //   Check (always with cloudedborn, switch or not): the dependent rows (master's effect or not, on, broken, broadcaster, master
     //   live / on / broken) at the mark / re-cloud page-out against the page-in; with the re-push on, the page-out rows as EA's push
     //   leaves them (CloudedMasterPushCore.Expect: a save-loaded game starts with EA's own reload loss, which the re-push repairs);
@@ -29,13 +31,13 @@ namespace Ts3Fixes
     // yet (unknown scope, a pre-Play page-in) waits: re-pushed and checked once the scope is known (MrpLaterStep, CbStep). Memory only, nothing in a save. Counters 1952-1956.
     public static partial class Fixes
     {
-        const int kMrpPushed = 1952, kMrpFxOnly = 1953, kMrpNoMaster = 1954, kMrpScope = 1955, kMrpDiffers = 1956;
+        const int kMrpPushed = 1952, kMrpListFx = 1953, kMrpNoMaster = 1954, kMrpScope = 1955, kMrpDiffers = 1956;
 
         // born marks live as the mark's own class lists (cleared at the next mark pass, FpClear; game 1 marks, game 2 pages in);
         // re-cloud marks live for the world session; Later = page-ins whose scope was unknown (re-pushed once there is an active household)
         static readonly Dictionary<ulong, List<string>> sMrpBorn = new Dictionary<ulong, List<string>>(), sMrpRc = new Dictionary<ulong, List<string>>();
         static readonly List<ulong> sMrpLater = new List<ulong>();
-        static FieldInfo sMrpFx, sMrpMasterFx; static bool sMrpFxLooked;
+        static FieldInfo sMrpFx, sMrpMasterFx, sMrpList; static bool sMrpFxLooked;
 
         static bool MrpOn() { return Instantiator.kCloudedMasterPush && ShortcutOn("cloudedborn"); }
         static void MrpWorldReset() { sMrpRc.Clear(); sMrpLater.Clear(); }
@@ -55,13 +57,27 @@ namespace Ts3Fixes
             if (!sMrpFxLooked)
             {
                 sMrpFxLooked = true;
-                try { sMrpFx = typeof(WallMountedSpeaker).GetField("mMusicVfxHandle", kInstAll); sMrpMasterFx = typeof(Stereo).GetField("mVfxHandleMusicLeftSpeaker", kInstAll); } catch (Exception) { }
+                try { sMrpFx = typeof(WallMountedSpeaker).GetField("mMusicVfxHandle", kInstAll); sMrpMasterFx = typeof(Stereo).GetField("mVfxHandleMusicLeftSpeaker", kInstAll); sMrpList = typeof(Stereo).GetField("mAdditionalSpeakers", kInstAll); } catch (Exception) { }
             }
             FieldInfo f = master ? sMrpMasterFx : sMrpFx;
             if (o == null || f == null || !f.DeclaringType.IsInstanceOfType(o)) return 0;
             Sims3.SimIFace.VisualEffect v = f.GetValue(o) as Sims3.SimIFace.VisualEffect;
             if (v == null) return 0;
             try { return (uint)World.ObjectGetProductKey(v.ObjectId).InstanceId; } catch (Exception) { return 0; }
+        }
+
+        // the master's speaker list (Stereo.mAdditionalSpeakers; every IStereo is a Stereo [verified: the only implementors are Stereo
+        // and its subclass StereoCheapBeachTowel]); null when unreadable
+        static List<IPeripheralStereoSpeaker> MrpList(IStereo m)
+        {
+            MrpFx(null, false);   // the field lookups
+            return m is Stereo && sMrpList != null ? sMrpList.GetValue(m) as List<IPeripheralStereoSpeaker> : null;
+        }
+
+        static bool MrpListed(IStereo m, IPeripheralStereoSpeaker sp)
+        {
+            List<IPeripheralStereoSpeaker> l = MrpList(m);
+            return l != null && l.Contains(sp);
         }
 
         static bool MrpMasterLive(IStereo m)
@@ -81,7 +97,7 @@ namespace Ts3Fixes
                 bool live = MrpMasterLive(m);
                 uint fx = MrpFx(g, false), mfx = live ? MrpFx(m, true) : 0;
                 r.Add(CloudedMasterPushCore.Row(g.GetType().Name, fx != 0 && fx == mfx, sp.IsOn, sp.IsBroken, sp.SoundBroadcaster != null, live,
-                    live && m.IsTurnedOn(), live && m.Repairable != null && m.Repairable.Broken));
+                    live && m.IsTurnedOn(), live && m.Repairable != null && m.Repairable.Broken, live && MrpListed(m, sp)));
             }
             return r;
         }
@@ -92,6 +108,7 @@ namespace Ts3Fixes
         {
             ulong id; Lot lot = null;
             string hex = op.Substring("masterpush:".Length);
+            if (hex == "setup") hex = sMrpSetupLot.ToString("X16");   // the lot MrpSetup picked
             if (hex.StartsWith("0x")) hex = hex.Substring(2);
             if (ulong.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out id)) lot = LotManager.GetLot(id);
             if (lot == null) return "clouded-masterpush: rows lot=" + op + " REFUSED no such lot";
@@ -102,9 +119,63 @@ namespace Ts3Fixes
                 IStereo m = sp.StereoMaster;
                 bool live = MrpMasterLive(m);
                 l.Add(g.GetType().Name + " fx=" + MrpFx(g, false).ToString("X8") + " mfx=" + (live ? MrpFx(m, true) : 0).ToString("X8") + " master=" + (live ? m.GetType().Name : "none")
-                    + " on=" + (sp.IsOn ? 1 : 0) + " bc=" + (sp.SoundBroadcaster != null ? 1 : 0) + " mon=" + (live && m.IsTurnedOn() ? 1 : 0));
+                    + " on=" + (sp.IsOn ? 1 : 0) + " bc=" + (sp.SoundBroadcaster != null ? 1 : 0) + " mon=" + (live && m.IsTurnedOn() ? 1 : 0) + " ml=" + (live && MrpListed(m, sp) ? 1 : 0));
             }
             string r = "clouded-masterpush: rows lot=0x" + id.ToString("X16") + " n=" + l.Count + " fxm=" + MrpRows(lot).FindAll(delegate (string x) { return x.Contains(" fxm=1 "); }).Count + " [" + string.Join("; ", l.ToArray()) + "]";
+            DiagLine(r);
+            return r;
+        }
+
+        // harness only (CloudedBornCheck "masterpush-setup", paused, before the save-load stage; docs/370 §166.6): no Steam world file
+        // holds a wall speaker (static coverage 1208: Starlight Shores and the Rivervue save only), so the Steam job places EA's own
+        // objects on the first lot the save-load stage would defer (CslStage's own rule: community, no household, not owned, Decide
+        // cloudable; never a household lot): a StereoCheap (base 0x49B), ranked by EA's RankStereosInLot, turned on, then one wall
+        // speaker (EP6 0x98D149), linked by its own placement push, then broken (OnBroken). One speaker only: a same-room peer turns a
+        // re-created speaker on at placement (InternalOnSetRoomAndLevel, §166.1 R3), which gives a broken one a broadcaster. Line
+        // "clouded-masterpush: setup lot=0x.. stereo=0|1 speakers=N linked=N broken=N on=0|1"; speakers=0 makes the job HOLLOW.
+        static ulong sMrpSetupLot;
+        static string MrpSetup()
+        {
+            Household hh = Household.ActiveHousehold;
+            Lot active = LotManager.ActiveLot, pick = null;
+            Vector3 cam = CameraController.GetTarget();
+            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            bool refsKnown, scriptKnown;
+            Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
+            bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == null || lot.IsWorldLot || !lot.IsCommunityLot || lot.Household != null || lot == active) continue;
+                if (lot.GetObjects<WallMountedSpeaker>().Length > 0 || lot.GetObjects<Stereo>().Length > 0) continue;   // a lot of its own
+                CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+                CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
+                CldScriptFact(f, lot, scriptRefs, scriptKnown);
+                int owned = f.PurchasableVenue != CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kNo;
+                if (CloudedCore.DeferListable(CloudedCore.Decide(f, vacantOn), CloudedCore.kYes, owned, false) && MrpScope(lot) == CloudedMasterPushCore.kScopeOk) { pick = lot; break; }
+            }
+            if (pick == null) { string n = "clouded-masterpush: setup lot=none stereo=0 speakers=0 linked=0 broken=0 on=0 (no deferrable community lot)"; DiagLine(n); return n; }
+            sMrpSetupLot = pick.LotId;
+            Stereo st = null; WallMountedSpeaker sp = null;
+            try
+            {
+                st = GlobalFunctions.CreateObjectOutOfWorld(new ResourceKey(0x49BuL, 0x319E4F1Du, 0u)) as Stereo;
+                Vector3 pos = pick.GetCenterPosition(), fwd = Vector3.UnitZ;
+                if (st != null && GlobalFunctions.FindGoodLocationNearby(st, ref pos, ref fwd) && LotManager.GetLotAtPoint(pos) == pick)
+                {
+                    st.SetPosition(pos); st.SetForward(fwd); st.AddToWorld();
+                    MethodInfo rank = typeof(Stereo).GetMethod("RankStereosInLot", BindingFlags.Static | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+                    if (rank != null) rank.Invoke(null, null);   // EA's 0 s StereoChangedLotsAlarm body, run now (paused)
+                    sp = GlobalFunctions.CreateObjectOutOfWorld(new ResourceKey(0x98D149uL, 0x319E4F1Du, 0x58000000u)) as WallMountedSpeaker;
+                    if (sp != null) { sp.SetPosition(pos + new Vector3(1.5f, 0f, 0f)); sp.SetForward(fwd); sp.AddToWorld(); }   // InternalOnSetLotCurrent -> StereoMaster -> EA's push
+                    st.TurnOn();
+                    if (sp != null && sp.Repairable != null) sp.Repairable.BreakObject();
+                }
+                else if (st != null) { st.Destroy(); st = null; }
+            }
+            catch (Exception x) { DiagLine("clouded-masterpush: setup lot=0x" + pick.LotId.ToString("X16") + " threw " + x.GetType().Name); }
+            bool placed = sp != null && !sp.HasBeenDestroyed && sp.LotCurrent == pick;
+            string r = "clouded-masterpush: setup lot=0x" + pick.LotId.ToString("X16") + " stereo=" + (st != null && st.LotCurrent == pick ? 1 : 0) + " speakers=" + (placed ? 1 : 0)
+                + " linked=" + (placed && sp.StereoMaster == st ? 1 : 0) + " broken=" + (placed && sp.IsBroken ? 1 : 0) + " on=" + (st != null && st.TurnedOn ? 1 : 0);
             DiagLine(r);
             return r;
         }
@@ -136,7 +207,7 @@ namespace Ts3Fixes
         {
             if (lot == null) { sMrpBorn.Remove(id); sMrpRc.Remove(id); return 0; }
             int[] c = PatchCounters();
-            int pushed = 0, fxOnly = 0, noMaster = 0;
+            int pushed = 0, listFx = 0, noMaster = 0;
             bool on = MrpOn();
             if (on)
             {
@@ -164,6 +235,9 @@ namespace Ts3Fixes
                         bool live = MrpMasterLive(m);
                         int how = CloudedMasterPushCore.SpeakerReplay(m != null, !live, sp.IsOn, sp.IsBroken, sp.SoundBroadcaster != null,
                             live && m.IsTurnedOn(), live && m.Repairable != null && m.Repairable.Broken);
+                        // a page-out speaker still listed (its Dispose did not run, §166.1 R2) is no speaker in EA's list: dropped first
+                        List<IPeripheralStereoSpeaker> dead = how != CloudedMasterPushCore.kSkipNoMaster ? MrpList(m) : null;
+                        if (dead != null) dead.RemoveAll(delegate (IPeripheralStereoSpeaker x) { GameObject xg = x as GameObject; return xg != null && xg.HasBeenDestroyed; });
                         if (how == CloudedMasterPushCore.kAdd) { m.AddPeripheralStereoSpeaker(sp); pushed++; }   // EA's master-change push
                         else if (how == CloudedMasterPushCore.kAddDrop)
                         {
@@ -171,18 +245,27 @@ namespace Ts3Fixes
                             ReactionBroadcaster bc = sp.SoundBroadcaster;   // TurnOff's own cleanup of the broadcaster the push made
                             if (bc != null) { bc.Dispose(); sp.SoundBroadcaster = null; }
                         }
-                        else if (how == CloudedMasterPushCore.kFxOnly)
+                        else if (how == CloudedMasterPushCore.kListFx)
                         {
+                            // a broken speaker: the call's list and effect steps, EA's own state of a broken speaker (break / repair never
+                            // touch the list; OnRepaired then starts it as in a never-paged game)
                             PropertyInfo p = m.GetType().GetProperty("SpeakerVfxName", kInstAll);
                             string name = p != null ? p.GetValue(m, null) as string : null;
-                            if (name != null) { sp.SetupEffects(name); fxOnly++; } else noMaster++;   // its effect half
+                            List<IPeripheralStereoSpeaker> ml = MrpList(m);
+                            if (name != null && ml != null)
+                            {
+                                if (!ml.Contains(sp)) ml.Add(sp);   // Stereo.AddPeripheralStereoSpeaker step 1
+                                sp.SetupEffects(name);              // step 2; step 3 (broadcaster + StartMusic) is what OnBroken undoes
+                                listFx++;
+                            }
+                            else noMaster++;
                         }
                         else noMaster++;
                     }
                     catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " " + g.GetType().Name + " threw " + x.GetType().Name); }
                 }
-                c[kMrpPushed] += pushed; c[kMrpFxOnly] += fxOnly; c[kMrpNoMaster] += noMaster;
-                if (pushed + fxOnly + noMaster > 0) DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " pushed=" + pushed + " fx-only=" + fxOnly + " no-master=" + noMaster + (late ? " late=1" : ""));
+                c[kMrpPushed] += pushed; c[kMrpListFx] += listFx; c[kMrpNoMaster] += noMaster;
+                if (pushed + listFx + noMaster > 0) DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " pushed=" + pushed + " list-fx=" + listFx + " no-master=" + noMaster + (late ? " late=1" : ""));
             }
             List<string> was;
             if (sMrpRc.TryGetValue(id, out was)) sMrpRc.Remove(id);

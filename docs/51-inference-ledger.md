@@ -8960,6 +8960,9 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 
 ## 737. Wall speaker effect after a load or page-in (2026-12-09, docs/370 §166, `bugfix/clouded-master-repush-1209`, static, not run)
 
+**Provisional number:** §737 clashes with the callerframes §737 on another branch; the 1208p merger renumbers this section and its
+IDs (V-737-* / I-737-*). Until then cite it as "§737 (master re-push)".
+
 | ID | Doc | Claim | Evidence | Test | Confirms | Refutes | Status |
 |---|---|---|---|---|---|---|---|
 | V-737-1 | 370 §166.1 R1 | A re-created WallMountedSpeaker keeps its OnStartup default effect: Init order OnLoad -> PlaceObjectOnLot (InternalOnSetLotCurrent) -> OnStartup; the StereoMaster setter pushes only on a reference change | decompiled 1.67 `GameObject.Init`, `Lot.PlaceObjectOnLot`, `WallMountedSpeaker.StereoMaster` / `OnStartup`, `Stereo.AddPeripheralStereoSpeaker` (the only caller of `SetupEffects(string)`) | - | - | - | **verified** (static) |
@@ -8968,6 +8971,9 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 | I-737-4 | 370 §166.3 | The speaker's music effect and the master's own speaker effect have the same product key when both come from `VisualEffect.Create(SpeakerVfxName)` | both made from the same name; the census FX line keys effects by product key | `ss-census-masterpush-fix3-1209-ea` | `check ... equal` with pushed >= 1 | `check ... differs` with fxm=0 rows after a push | **inferred** |
 | I-737-5 | 370 §166.1 | EA 1.69 Stereo / WallMountedSpeaker bodies equal Steam 1.67 | method names and effect string present in the 1.69 assemblies; not decompiled | EA fix3 SS census | pushed >= 1 and check equal on SS | - | **inferred** |
 | I-737-6 | 370 §166.4 | At CbFinish EA's 0 s rank alarm (if a page-in queued one) has already fired | page-in checks wait several passes (frames) | any clouded census with speakers | no `check .* master=0` rows | `+... master=0` rows | **inferred** |
+| V-737-7 | 370 §166.6 | Breaking and repairing a wall speaker never touch the master's speaker list: `SpeakerRepairable.OnBroken` (StopMusic, StartMusic, broadcaster disposed) and `OnRepaired` (StopMusic, then StartMusic + `SetPeripheralBroadcaster` when on under a playing whole master) only; the only list writers are `Stereo.AddPeripheralStereoSpeaker` / `RemovePeripheralStereoSpeaker`; so in EA a broken speaker stays listed, with the master's effect and no broadcaster | decompiled 1.67 WallMountedSpeaker.cs:416-442, Stereo.cs:4394-4420 | - | - | - | **verified** (static) |
+| V-737-8 | 370 §166.6 | Every `IStereo` is a `Stereo` (implementors: `Stereo` and its subclass `StereoCheapBeachTowel`), so `Stereo.mAdditionalSpeakers` is the one list to read and re-add to | grep of the decompiled 1.67 assemblies | - | - | - | **verified** (static) |
+| I-737-9 | 370 §166.6 | A re-created speaker whose same-room peer is on is turned on at placement (`InternalOnSetRoomAndLevel` -> `TurnOn`), which gives a broken one a broadcaster in vanilla too; the Steam setup uses one speaker so the check is not blind to it | WallMountedSpeaker.cs:860-874, 720-728 | `clouded-masterpush-sv-1209` | one speaker, check equal | - | **inferred** (order of placement at a page-in) |
 ## 952. Clouded lots vs season, festival and lot-type mutations, lane A (2026-12-09, docs/370 §161, docs/clouded-mutations-seasons.md; static, no game run)
 
 Same columns as §3. Decompiled Sims3GameplaySystems / Sims3GameplayObjects (game-copy, not committed); our code read on branch `feature/clouded-mutation-catchup-seasons-1209`.
