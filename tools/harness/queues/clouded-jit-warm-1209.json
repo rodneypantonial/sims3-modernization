@@ -1,5 +1,5 @@
 {
-  "note": "docs/396 [MonoJit] CloudWarm, correctness only (no timing: Rodney 12-08, clouding judged by counts). NOT RUN, not chained. Sunset Valley sliced page-in with a household visit (repro clouded-sliced-hhvisit-sv, the p2gc-hhvisit-sv-1207 job that PASSed on 1208o 12-09) in three arms: CloudWarm=0 (the build alone, no warm line may appear), CloudWarm=1 Mode=1 (ship JIT + warm rows: read-back line, the load-screen queue drained after the world is up, load-screen compile us 0, no general body starved, the repro's census / sliced lines unchanged), CloudWarm=1 Mode=2 VerifyEvery=4 (the warm bodies run under the verifier: no MISMATCH, no fault; general starvation allowed here, Mode=2 bodies are larger). Household untouched: the base job's forbids stay (clouded-desim household-touched etc.). scriptErrorsMax 0.",
+  "note": "docs/396 [MonoJit] CloudWarm, correctness only (no timing: Rodney 12-08, clouding judged by counts). NOT RUN, not chained. Sunset Valley sliced page-in with a household visit (repro clouded-sliced-hhvisit-sv, the p2gc-hhvisit-sv-1207 job that PASSed on 1208o 12-09) in three arms: CloudWarm=0 (the build alone, no warm line may appear), CloudWarm=1 Mode=1 (ship JIT + warm rows, Rodney 12-09 budget: CodeKB 14336, CloudWarmKB 3072, CloudWarmSlots 1352 = 1228 rows + 10%; the off arm keeps the 1208o CodeKB 12288; both read back from the docs/527 OK line: read-back line, the load-screen queue drained after the world is up, load-screen compile us 0, no general body starved, the repro's census / sliced lines unchanged), CloudWarm=1 Mode=2 VerifyEvery=4 (the warm bodies run under the verifier: no MISMATCH, no fault; general starvation allowed here, Mode=2 bodies are larger). Household untouched: the base job's forbids stay (clouded-desim household-touched etc.). scriptErrorsMax 0.",
   "rewind": "auto",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -11,9 +11,9 @@
         "ts3native 0.36.323-csl1209 2026-12-09 12:00:00"
       ]
     },
-    "^OK   mono jit cloud warm \\(docs/396\\): CloudWarm=1, [1-9][0-9]* rows \\([1-9][0-9]* normalized\\), CloudWarmKB=2048 of the 12288 KB region, CloudWarmSlots=1536, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen$": {
+    "^OK   mono jit cloud warm \\(docs/396\\): CloudWarm=1, [1-9][0-9]* rows \\([1-9][0-9]* normalized\\), CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen$": {
       "match": [
-        "OK   mono jit cloud warm (docs/396): CloudWarm=1, 1228 rows (1228 normalized), CloudWarmKB=2048 of the 12288 KB region, CloudWarmSlots=1536, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen"
+        "OK   mono jit cloud warm (docs/396): CloudWarm=1, 1228 rows (1228 normalized), CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen"
       ],
       "noMatch": [
         "OK   mono jit cloud warm (docs/396): CloudWarm=1, 1228 rows (1228 normalized), CloudWarmKB=1024 of the 12288 KB region, CloudWarmSlots=1536, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen"
@@ -60,6 +60,23 @@
       "noMatch": [
         "jit: A.B refused: code region full (#1 of this reason)",
         "jit: A.B refused: code region full (HotReserve) (#1 of this reason)"
+      ]
+    },
+    "^OK   mono jit \\(docs/527\\): Mode=[0-9]+, .* code region 14336 KB \\(CodeKB\\), 8192 methods \\(MaxMethods\\)": {
+      "match": [
+        "OK   mono jit (docs/527): Mode=1, 412 templates (Groups=511), 116 list rows, VerifyEvery=0, code region 14336 KB (CodeKB), 8192 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1",
+        "OK   mono jit (docs/527): Mode=2, 412 templates (Groups=511), 116 list rows, VerifyEvery=0, code region 14336 KB (CodeKB), 8192 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1"
+      ],
+      "noMatch": [
+        "OK   mono jit (docs/527): Mode=1, 412 templates (Groups=511), 116 list rows, VerifyEvery=0, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1"
+      ]
+    },
+    "^OK   mono jit \\(docs/527\\): Mode=[0-9]+, .* code region 12288 KB \\(CodeKB\\), 8192 methods \\(MaxMethods\\)": {
+      "match": [
+        "OK   mono jit (docs/527): Mode=1, 412 templates (Groups=511), 116 list rows, VerifyEvery=0, code region 12288 KB (CodeKB), 8192 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1"
+      ],
+      "noMatch": [
+        "OK   mono jit (docs/527): Mode=1, 412 templates (Groups=511), 116 list rows, VerifyEvery=0, code region 14336 KB (CodeKB), 8192 methods (MaxMethods), Direct=1 (docs/537), Trap=0, VtOps=1"
       ]
     },
     "^OK   mono jit \\(docs/527\\): Mode=1, ": {
@@ -330,7 +347,8 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3native 0\\.36\\.325-cwarm1209 ": 1,
-        "^OK   mono jit \\(docs/527\\): Mode=1, ": 1
+        "^OK   mono jit \\(docs/527\\): Mode=1, ": 1,
+        "^OK   mono jit \\(docs/527\\): Mode=[0-9]+, .* code region 12288 KB \\(CodeKB\\), 8192 methods \\(MaxMethods\\)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -405,6 +423,9 @@
         "Clouded.PageInCost": 1,
         "Clouded.DestroyRecord": 1,
         "MonoJit.CloudWarm": 1,
+        "MonoJit.CodeKB": 14336,
+        "MonoJit.CloudWarmKB": 3072,
+        "MonoJit.CloudWarmSlots": 1352,
         "MonoJit.Mode": 1
       },
       "run": {
@@ -474,7 +495,8 @@
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3native 0\\.36\\.325-cwarm1209 ": 1,
         "^OK   mono jit \\(docs/527\\): Mode=1, ": 1,
-        "^OK   mono jit cloud warm \\(docs/396\\): CloudWarm=1, [1-9][0-9]* rows \\([1-9][0-9]* normalized\\), CloudWarmKB=2048 of the 12288 KB region, CloudWarmSlots=1536, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen$": 1,
+        "^OK   mono jit \\(docs/527\\): Mode=[0-9]+, .* code region 14336 KB \\(CodeKB\\), 8192 methods \\(MaxMethods\\)": 1,
+        "^OK   mono jit cloud warm \\(docs/396\\): CloudWarm=1, [1-9][0-9]* rows \\([1-9][0-9]* normalized\\), CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen$": 1,
         "^jitwarm: first tick: compiled [0-9]+ ": 1,
         "^jitwarm: queue drained: compiled [1-9][0-9]* \\([1-9][0-9]* drained after the load screen, [0-9]+ at first call\\), refused [0-9]+, queued [1-9][0-9]*, pending 0, ": 1
       },
@@ -552,6 +574,9 @@
         "Clouded.PageInCost": 1,
         "Clouded.DestroyRecord": 1,
         "MonoJit.CloudWarm": 1,
+        "MonoJit.CodeKB": 14336,
+        "MonoJit.CloudWarmKB": 3072,
+        "MonoJit.CloudWarmSlots": 1352,
         "MonoJit.Mode": 2,
         "MonoJit.VerifyEvery": 4
       },
@@ -622,7 +647,8 @@
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3native 0\\.36\\.325-cwarm1209 ": 1,
         "^OK   mono jit \\(docs/527\\): Mode=2, ": 1,
-        "^OK   mono jit cloud warm \\(docs/396\\): CloudWarm=1, [1-9][0-9]* rows \\([1-9][0-9]* normalized\\), CloudWarmKB=2048 of the 12288 KB region, CloudWarmSlots=1536, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen$": 1,
+        "^OK   mono jit \\(docs/527\\): Mode=[0-9]+, .* code region 14336 KB \\(CodeKB\\), 8192 methods \\(MaxMethods\\)": 1,
+        "^OK   mono jit cloud warm \\(docs/396\\): CloudWarm=1, [1-9][0-9]* rows \\([1-9][0-9]* normalized\\), CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352, CloudWarmUs=500, CloudWarmDelayMs=3000; no compile on the load screen$": 1,
         "^jitwarm: first tick: compiled [0-9]+ ": 1,
         "^jitwarm: queue drained: compiled [1-9][0-9]* \\([1-9][0-9]* drained after the load screen, [0-9]+ at first call\\), refused [0-9]+, queued [1-9][0-9]*, pending 0, ": 1
       },

@@ -60,6 +60,8 @@ Ours by area (name match, approximate: most of ours live in the `Fixes` partial 
 
 12288 KB region; the 2026-11-15 pass used 8926 KB for 5741 general bodies, ~3.3 MB free. CloudWarmKB=2048 / CloudWarmSlots=1536 are held for warm bodies; if the estimate is right the last ~5% of warm bodies are refused `CloudWarm KB used up` (counted, logged, stay interpreted). Decision for Rodney: CodeKB 14336 with CloudWarmKB 3072 if the first run shows that refusal.
 
+**Decision (Rodney 12-09): budget raised for the CloudWarm arms**: `CodeKB=14336`, `CloudWarmKB=3072`, `CloudWarmSlots=1352` (1228 rows + 10%); arms without CloudWarm keep the 1208o `CodeKB=12288`. The switch defaults (CloudWarmKB 2048, CloudWarmSlots 1536) are unchanged; turning CloudWarm on means setting these three keys too. General bodies keep 14336 - 3072 = 11264 KB (was 12288) and 8192 - 1352 = 6840 slots: the 2026-11-15 pass needed 8926 KB / 5741 methods, so the default load fits; a heavy core-mod setup (kit k2: 8059 methods) would see `method table full (CloudWarm)` until warm bodies use their slots, a known limit (raise MaxMethods for such setups). Address space: **+2048 KB contiguous, reserved and committed** (one `VirtualAlloc(MEM_COMMIT | MEM_RESERVE)` in `JitAlloc`; the data part depends on MaxMethods only, unchanged); physical RAM only for pages written. Budget row in docs/66 §8. The queue reads both back: the docs/527 OK line `code region 14336 KB (CodeKB), 8192 methods (MaxMethods)` (12288 in the off arm) and the CloudWarm OK line `CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352`.
+
 ## 6. Parked
 
 - Forced pre-transform of every warm body at world load (compile before the first call): needs a transform context outside a transform; RE (P-741-6).
@@ -114,7 +116,8 @@ Load-screen compile: 0 by construction (queued when no world is up) and checked 
 | Drain never runs (world flag never set, delay never reached) | `queue drained ... pending 0` required; the repro runs many minutes past the 3 s delay; the flag is the one clouded.cpp reads in live runs |
 | Load screen longer | compile only with a world up (code + selftest), `load screen [1-9]` forbidden |
 | Region / table starvation of general bodies | reserve is the warm part only; `code region full (CloudWarm)` / `method table full (CloudWarm)` forbidden in the Mode=1 arm |
-| Warm KB too small | refusals counted, logged, bodies stay interpreted: not a FAIL; decision row in §5 |
+| Warm KB too small | budget raised to 3072 KB (§5); remaining refusals counted, logged, bodies stay interpreted: not a FAIL |
+| Wrong budget applied (ini key ignored, base ini wins) | the region size and CloudWarm KB / slots are read back per arm from the two OK lines |
 | Wrong compile (bad code) | Mode=2 VerifyEvery=4 arm: MISMATCH / fault / session kill forbidden; FaultRecover still bans a faulting body |
 | Census changes (clouding result differs) | the base job's census / sliced / household-touched lines stay required / forbidden |
 | Version / pin drift | version regex required, asi pinned by name and registered with sha256 in builds.json; ini + fixes are the 1208o pins of a job that passed on 1208o |
