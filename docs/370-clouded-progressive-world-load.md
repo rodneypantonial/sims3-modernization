@@ -7099,13 +7099,19 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   each missed freeze / melt event in order on snowmen and igloos (M12) and calls `World.LotSnowUpdate` (M10). Line
   `cloudedborn: season-step lot=.. seasons= winter= melts= wildflowers= leafpiles= melt-objs= booths= snow= path=born|recloud`;
   the active household's lot and an unknown scope are skipped and logged. Plus the earlier M16 re-cloud day replay and M3 lights.
-- **Harness ops** (`CloudedBornCheck`, also with born off): `recloud-lottype:<hex|out|vacant>:<CommercialLotSubType>` (EA's
+- **Harness ops** (`CloudedBornCheck`, born live; the Born=0 arm got `REFUSED native born not live` on EA gate 1): `recloud-lottype:<hex|out|vacant>:<CommercialLotSubType>` (EA's
   `ChangeLotType`; answers `was-out out-now forbidden-left objects-before forbidden-before objects-after ensure-delta`),
   `recloud-melt:<amount>`; `recloud-kind:vacant` (a furnished vacant home).
 - **Queues (written, NOT RUN)**: `clouded-seasonmut-gate-1209` (M18 exactness gate, to be chained: SV fix + vanilla arm, EA Aurora
   Skies fix + vanilla arm; pass = forbidden-left 0, page-in ok, census equal, ensure-delta equal across arms by hand) and
   `clouded-seasonmut-catchup-1209` (catch-up, not chained). Repros `clouded-lottype-sv|-vanilla-sv|-as|-vanilla-as`,
   `clouded-seasonmut-sv|-as`.
+- **Gate 1 on EA (2026-12-09, `clouded-seasonmut-gate-1209-ea`): both arms FAIL on repro design, no M18 code fault.** Fix arm: the vacant
+  pick sat near the camera, its drop was flushed by a must-load page-in and the type change ran inside `RecloudCore.kFlushSettleUs`
+  (STILL-OUT). Fix (`bugfix/clouded-seasonmut-m18-1209`): repros move the camera to world view before the re-cloud, wait 3 s, check
+  `recloud-status out >= 1`; new op `recloud-lottype-left` pages the lot in and counts forbidden objects (fix arm 0). Reference arms
+  (`-vanilla-sv|-as`) now run Born=1 with the test-only op `recloud-lottype-m18:off` (static flag, default on, no tunable): EA reads
+  the home empty (`was-out=1 out-now=1`), `left` must show forbidden >= 1.
 - Coverage: 18 of 18 sites covered or shown self-healing: always on M4, M18; switch M2, M3, M5, M6, M8, M10, M12, M13, M16; already
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
