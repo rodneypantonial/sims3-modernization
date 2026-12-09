@@ -227,7 +227,7 @@ A lot becomes dirty when any of these happens:
 
 - A household or selected Sim enters it: the `Sim.InternalOnSetLotCurrent` hook (H8) exists [verified, `VnTeleCheck` uses it].
 - A household or selected Sim runs an interaction on a lot object: `VnInst.RunHook` already reads actor and target lot.
-- A Buy/Build edit on the lot (Build/Buy mode entered with this lot as the target, or an object placed or deleted there).
+- A Build/Buy session: **the active lot only** (EA lets the player build only on the active lot) [decided 12-10, S6]. An Edit Town change marks **every lot the player actually changes** (placed, moved or rotated, bulldozed, lot type changed), not nearby lots and not by Edit Town being open (S6, sec. 16).
 - An object owned by the household is placed there.
 
 Unknown means dirty. After a world load every lot starts dirty except lots that are born or re-clouded this session: their state
@@ -299,7 +299,7 @@ dirty path.
 | S3 | Reset step + offline override scan + exclusion list | ~2-3 h |
 | S4 | End check + continuation lines | ~1 h |
 | S5 | Dirty mark + clean path | ~2-3 h |
-| S6 | Selftest + mutants + repros + queue | ~2 h (Sonnet) |
+| S6 | Selftest + mutants + repros + queue (done 12-10, sec. 16) | ~2 h (Sonnet) |
 | S7 | Native write in parts (W), after its RE | ~1-2 h RE + ~4-6 h build; separate lane |
 | Game runs | smoke + 4 repros, one chain | ~1 h of chain time, 1 queue |
 
@@ -492,3 +492,29 @@ Same switch `kCloudedFrozenPageOut` (the marks and the path only run for it; off
   Queue `clouded-frozen-pageout-s5-1210` = S4's three jobs (path regex `(clean|dirty)`) + the clean job. NOT RUN.
 - Selftest `frozenpageout`: S5 unit cases (SameFlag truth table, DirtyBase, MarksDirty, BuildMarks, PathWord/PathLine), wiring pins, mutants, core statement coverage.
 - S6 needs: the game run of this queue (and S1-S4); then selftest-wide defaults decision (switch ON is 1208r).
+
+## 16. S6 built (2026-12-10, branch `feature/clouded-frozen-pageout-s6-1210` off S5 @0f0ff33af, ledger §763, NOT RUN)
+
+Closing stage before the 1208s fold. No new counter (Edit Town marks use counter 6159 with Build/Buy). Same switch `kCloudedFrozenPageOut` (default off).
+
+- **Dirty marking, decided (as recommended).** Build/Buy marks the active lot only (the per-tick `FpoDirtyPoll` keeps `IsBuildBuyLikeState`; `IsEditTownState` is gone from it: Edit Town open
+  marks nothing). Edit Town marks every lot the player changed, through four hooks (the types are internal, found by name in the assembly that holds `Lot`):
+  `EditTownModel.EndPlaceLotContents` (place: `mPlacementLot`), `EndMoveRotateLotContents` (move / rotate: `mPlacementLot` and the source lot of `mPlacementInfo.LotId`),
+  `EditTownModel.ChangeLotType(ulong, bool, LotType, CommercialLotSubType, ResidentialLotSubType)` (marked only when it returned true), and the static
+  `BinCommon.BulldozeLot(Lot, bool, bool)` (bulldoze, the clear of a move source, a cancelled placement; over-marking only makes a lot exact). The commit hooks mark BEFORE the original
+  (it nulls the placement fields) and always call it; a mark never changes a Sim or the call.
+- **Verified / inferred.** [verified, decompiled Steam 1.67] the four methods exist with these signatures; `BulldozeLot(ulong)` -> `KickSimsOffLotAndBulldoze` -> `BinCommon.BulldozeLot`;
+  `EndMoveRotateLotContents` clears the old lot with `BinCommon.BulldozeLot(lot2, false, true)`; `ChangeLotType(ulong ..)` sets `Lot.LotType` after `ChangeLotTypeHelper`. [verified] `refs-resolve-check`:
+  0 unresolved (build/Ts3Fixes.dll against game-copy/assemblies). [inferred] the Mono method swap takes on these four (no run; `AppliedLog` says `EditTownModel.<m>: ok` or the reason; a refusal
+  leaves the lot unmarked there, so a lot changed in Edit Town on a build where the swap failed could take the clean path: check the log line at the first run). Not hooked: the static
+  `EditTownModel.ChangeLotType(Lot, ..)` overload (no Edit Town caller found) and household placement (`PlaceFromGameBin` / `PlaceFromExportBin`: the household lot is never frozen, and its Sims mark by arrival).
+- **Selftest `frozenpageout`** (`node tools/selftest/frozenpageout/run.ts --mutate --coverage`): new `EditTownMarks` truth table (8 cases), BuildMarks = Build/Buy only, 9 wiring pins for the hooks (patch lines, mark-before-original, result of `ChangeLotType` returned, source lot of a move,
+  `ApplyFrozenEditTown` in Fixes.cs), new core and wiring mutants for each. Result: 208/208 mutants caught, core statement coverage 76/76 (100%).
+- **Consolidated queue `clouded-frozen-pageout-1210`**: every S1-S5 job (SV Central Park and Bridgeport: sliced freeze, F steps, reset step, census, drop slices, end check incl. game-destroyed; arrive-during-F NPC + household; clean + dirty arms)
+  on `ts3fixes.package.clouded-frozen-s6-1210` (tuning = S5 key by key), each regex with `regexCases`, dry-run exit 0, 0 job FAIL. REPIN NOTE (the fold's job): repin to the 1208r main package (all clouding ON) after the merge and dry-run again.
+  No Edit Town game arm (no harness op drives Edit Town): its marks are covered by unit cases, wiring pins and mutants.
+- **Repro audit** (`clouded-frozen-pageout-sv / -bp / -arrive / -clean`): player new-game path (Play on the first family), clean sequence (game 1 marks, quit, game 2 born), every step has a `mustMatch` or a bounded `until` (maxS 180 / 300 / 1200),
+  no soft step except the seeded spawn check, household untouched. Gaps fixed: the arrive repro ended on the household arm (no proof the lot was intact after a cancel): now a round-trip check follows (`differs 0 pending 0`); sv / bp `expect` said `path=dirty`
+  (S5 makes an untouched born lot `path=clean`): now `(clean|dirty)`.
+- Next: the game run of `clouded-frozen-pageout-1210` (chain), then the 1208s fold; switch ON is 1208r.
+

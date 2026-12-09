@@ -9150,3 +9150,11 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] `AcCapture` must still run on the clean path: it removes the paged objects' alarms from the live managers. Not run.
 - [verified, source] `OutWrite(.., same)` already received `Unchanged(...)`; S5 only adds the dirty term for a frozen lot. Selftest cases + mutants.
 - [inferred] Build/Buy and Edit Town can only edit the active lot, which `FarLotExempt` never lets freeze; the mark covers a lot visited by camera only.
+
+## 763. Frozen page-out S6 build (2026-12-10, docs/399 sec. 16, built, not run)
+
+- [verified, source] Edit Town changes a lot through `EditTownModel.EndPlaceLotContents`, `EndMoveRotateLotContents` (source lot via `mPlacementInfo.LotId`), `ChangeLotType(ulong, ..)` and `BinCommon.BulldozeLot(Lot, ..)`; the hooks mark exactly those lots. Supersedes the S5 line "Edit Town can only edit the active lot": it can change any lot (Build/Buy is the one tied to the active lot).
+- [inferred] the Mono method swap takes on the four internal-type methods (found by name); a refusal is only visible in the applied log. Not run.
+- [inferred] marking a lot for a bulldoze that is part of a cancelled placement over-marks (exact path); never under-marks.
+- [verified, selftest] 208/208 mutants caught, core statement coverage 76/76.
+
