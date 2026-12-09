@@ -518,3 +518,4 @@ Closing stage before the 1208s fold. No new counter (Edit Town marks use counter
   (S5 makes an untouched born lot `path=clean`): now `(clean|dirty)`.
 - Next: the game run of `clouded-frozen-pageout-1210` (chain), then the 1208s fold; switch ON is 1208r.
 
+- **selftest-all (12-10, a game chain was running):** 503 PASS, 2 FAIL, 0 TIMEOUT. FAIL: `tools/selftest/farobj/run.ts`, `tools/swap-stack-audit.ts` (NOT investigated: stopped at the context limit; the new Edit Town swaps may touch the swap-stack audit, check first). `vanilla.ts` passed. frozenpageout and householdexempt PASS.
