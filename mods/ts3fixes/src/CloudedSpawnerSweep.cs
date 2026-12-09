@@ -42,7 +42,7 @@ namespace Ts3Fixes
             if (inv != null) Patch(inv, "EnsureHostAtHome", Type.EmptyTypes, typeof(SwHostHook), "HostHook", "HostOrig");
         }
 
-        static void SwWorldQuit() { sSwCeDone.Clear(); sSwWfDue.Clear(); }
+        static void SwWorldQuit() { sSwCeDone.Clear(); sSwWfDue.Clear(); sSwWfStart.Clear(); }
 
         // after a lot's page-in check (CbFinish, beside the day replay): the catch-ups that change lot content
         static void SwPageIn(Lot lot)
@@ -79,6 +79,7 @@ namespace Ts3Fixes
 
         // ---- S9: wildflower picks of born lots
         static readonly Dictionary<ulong, List<ulong>> sSwWfDue = new Dictionary<ulong, List<ulong>>();   // lot -> the spring's EA list
+        static readonly Dictionary<ulong, long> sSwWfStart = new Dictionary<ulong, long>();   // lot -> that spring's start (SeasonsManager.StartTime)
 
         // true = the head lot was born and is skipped here (popped as EA pops it); the caller then clears EA's alarm on an empty list
         static bool SwWfSkip(List<ulong> lots)
@@ -86,6 +87,7 @@ namespace Ts3Fixes
             int n = lots == null ? 0 : lots.Count;
             if (!CloudedSpawnerSweepCore.WfSkip(SwOn(Instantiator.kCloudedWildflowerSkip), n, n > 0 && CbIndex(lots[0]) >= 0, n > 0 && Wildflower.CanSpawnWildflowers())) return false;
             sSwWfDue[lots[0]] = lots;
+            sSwWfStart[lots[0]] = SeasonsManager.StartTime.Ticks;   // the list is nulled when this pop empties it: the start still names the spring
             CbDiag("cloudedborn: wildflower skip lot=0x" + lots[0].ToString("X16") + " n=" + (++PatchCounters()[6015]));
             lots.RemoveAt(0);
             return true;
@@ -97,9 +99,20 @@ namespace Ts3Fixes
             List<ulong> spring;
             if (!sSwWfDue.TryGetValue(lot.LotId, out spring)) return;
             sSwWfDue.Remove(lot.LotId);
-            if (!CloudedSpawnerSweepCore.WfPlace(SeasonsManager.CurrentSeason == Sims3.SimIFace.Enums.Season.Spring, sWfLots != null && ReferenceEquals(sWfLots.GetValue(null), spring), Wildflower.CanSpawnWildflowers())) return;
+            long start;
+            bool started = sSwWfStart.TryGetValue(lot.LotId, out start);
+            sSwWfStart.Remove(lot.LotId);
+            object cur = sWfLots != null ? sWfLots.GetValue(null) : null;
+            bool isSpring = SeasonsManager.CurrentSeason == Sims3.SimIFace.Enums.Season.Spring;
+            bool same = CloudedSpawnerSweepCore.WfSameSpring(ReferenceEquals(cur, spring), sWfLots != null && cur == null, started && isSpring && SeasonsManager.StartTime.Ticks == start);
+            bool can = Wildflower.CanSpawnWildflowers();
+            if (!CloudedSpawnerSweepCore.WfPlace(isSpring, same, can))
+            {
+                DiagLine("cloudedborn: wildflower dropped lot=0x" + lot.LotId.ToString("X16") + " spring=" + (isSpring ? 1 : 0) + " same-spring=" + (same ? 1 : 0) + " can-spawn=" + (can ? 1 : 0));
+                return;
+            }
             IGameObject f = Wildflower.CreateRandomWildflowerForSpawner();
-            if (f == null) return;
+            if (f == null) { DiagLine("cloudedborn: wildflower dropped lot=0x" + lot.LotId.ToString("X16") + " no flower product"); return; }
             RandomObjectPlacementParams p = new RandomObjectPlacementParams(false, true);
             p.FglParams.PlacementCheckFunc = Wildflower.IsValidWildflowerLocation;
             if (GlobalFunctions.PlaceObjectOnLot(f, lot, p)) { f.AddToWorld(); f.FadeIn(); PatchCounters()[6016]++; }

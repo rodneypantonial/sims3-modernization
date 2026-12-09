@@ -234100,6 +234100,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "fill the remaining born lots (bare int answer)",
@@ -234162,6 +234173,14 @@
         ],
         "noMatch": [
           "recloud: REFUSED every candidate: near a household Sim; unknown holder SimDescription.m"
+        ]
+      },
+      "^cloudedborn: unhold left \\d+ was held$": {
+        "match": [
+          "cloudedborn: unhold left 9 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 9 was free"
         ]
       }
     }
@@ -234358,6 +234377,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "fill the remaining born lots (bare int answer)",
@@ -234396,6 +234426,14 @@
         ],
         "noMatch": [
           "cloudedborn: spawner party FAIL no host"
+        ]
+      },
+      "^cloudedborn: unhold left \\d+ was held$": {
+        "match": [
+          "cloudedborn: unhold left 9 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 9 was free"
         ]
       }
     }
@@ -234573,6 +234611,17 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
+        "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
         },
         "note": "fill the remaining born lots (bare int answer)",
@@ -234604,7 +234653,16 @@
         "note": "round trip: born lots equal their world-file state with the spawner handling on"
       }
     ],
-    "regexCases": {}
+    "regexCases": {
+      "^cloudedborn: unhold left \\d+ was held$": {
+        "match": [
+          "cloudedborn: unhold left 9 was held"
+        ],
+        "noMatch": [
+          "cloudedborn: unhold left 9 was free"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-pagein-cost-sv",
