@@ -52,6 +52,7 @@ namespace Ts3Fixes
         // the NPC readers (spawn gate): clouded, or frozen (F and D); household readers keep HpClouded
         static bool HpCloudedNpc(ulong id)
         {
+            if (!Instantiator.kCloudedFrozenPageOut) return HpClouded(id);   // switch OFF: exactly the old reader
             bool cl = HpClouded(id), fr = FpoFrozen(id);
             if (fr && !cl) PatchCounters()[kFpo + 18]++;
             return FrozenPageOutCore.NpcClouded(cl, fr);
