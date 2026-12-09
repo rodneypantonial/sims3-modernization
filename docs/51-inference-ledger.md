@@ -8983,3 +8983,16 @@ Same columns as §3. Decompiled Sims3GameplaySystems / Sims3GameplayObjects (gam
 | V-953-2 | 370 §65.14 | The ST BigPark page-in's native half ran before EA's `PlaceRequiredEPVenues`, its managed check after it | st 1208l sp ts3native.log: `born pagein-native` before `ep venue placement ... born=4`, `pairing path=defer` and `differs ... 815/251` after | - | - | - | **verified** (log order) |
 | I-953-3 | 370 §65.14 | EA's bulldoze missed 223 paged-in objects because they were not yet script-initialised (not in the lot's object vector) | 28 of 251 went, 223 stayed; EA bulldozes lot objects | `st-epvenue-vanilla-count-1209-ea` (vanilla count) + fix1 st rerun | vanilla count well under 815 and fix1 st roundtrip differs 0 | vanilla count about 815 (EA keeps them too) | **inferred** |
 | I-953-4 | 370 §65.14 | `ShouldPlaceRequiredEPVenues()` already answers yes at the mark (end of WorldBuilderData.StartupComplete) on a new game | gate reads IsNewGame, IsTravelling, PrevInWorldStateId (None before the first sub state) | fix1 st / rv / bb jobs | `ep-venue mark world ... kept-loaded [1-9]` | no such line on a new game | **inferred** |
+
+## 743. Bridgeport born game NPC job loss (2026-12-09, docs/370 §164, static + 1208o logs, cause not proven)
+
+Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas source (read only, cited, never copied).
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-743-1 | 370 §164 | No BP clouded job of 12-08 / 12-09 parks or holds a job; every park / hold is a school | 18 BP ts3native logs: `job=True` count 0, no `rhhh no park` | grep the logs | 0 job parks | a `job=True` line | **verified** |
+| V-743-2 | 370 §164 | Overwatch's CleanupCareers fixes the job before the school of the same Sim, so a parked Sim's unbound job would log a deferral | CleanupCareers.cs:41-45 | read | order job, retired, school | other order | **verified** |
+| V-743-3 | 370 §164 | `Career.RepairLocation` leaves the job (`kDebug`) when no boss location and no `Locations` entry exist; `Household.ImportContent` runs `OnLoadFixup` then `RepairLocation` | Career.cs:2754-2786, Household.cs:1118-1121 | read | as stated | other | **verified** |
+| V-743-4 | 370 §164 | The 1208 rhquery-off arm ran with `kCloudedRabbitHoleDeferredQuery` on | its log's settings line | grep | on | off | **verified** |
+| I-743-5 | 370 §164 | A combo child rabbit hole exists while its parent is born, and its `CareerLocation` is not in `Career.Locations`, so EA's load fixup drops the job (P1) | census rows `@FFFF../-20000`, bornscript held combos, Career.cs:2679-2705 | load-drop line `owner=.. in` on the next run | in, lot FFFF | none / gone | **inferred** |
+| I-743-6 | 370 §164 | Born-lot BP jobs carry owner id `Invalid` in the new-game data (BP households imported per game) | new SimDescriptionIds per BP game (§77), no park line | load-drop / leave-run `owner=none` | none | gone (mask missed) | **inferred** |

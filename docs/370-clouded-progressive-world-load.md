@@ -7052,3 +7052,83 @@ Ledger: docs/51 §952. Counters 6090-6099 (registry `fixes-6090`).
   covered M1 (page-in UpdateSeason), M7 (`CbWildflowerPick` covers re-clouded rows, V-732-8), M17 (H9 ensure + M4 + M18, I-732-11);
   self-heal M9 (I-732-9), M11, M14, M15.
 
+
+## 164. Bridgeport born game: 41-46 NPC jobs end `-> -/-`, no park / hold / rhleave line (2026-12-09, static + logs, cause NOT proven, no code change)
+
+Every BP clouded job since 12-08 (`bp-clouded-rhhh` 1208o 04:13Z: `careers equal 19 differs 42`; rhhh-steps, rhhh-save, proxy,
+rhquery-on / -off 1208: differs 41-46) loses NPC jobs of residents of clouded homes. Static pass over the 1208o log
+(`probe-out/queue/clouded-rhhh-rerun1-1208-cost1208-2026-12-09-bp-clouded-rhhh-0413-ts3native.log`, worktree merge-clouded-cost-1208),
+EA's decompiled Careers code, the NRaas source (read only) and our hooks. Ledger docs/51 §743.
+
+**What the logs prove** [verified, log]:
+- The 42 rows: 26 jobs bound in the control game to a rabbit hole on a born lot (Medical, Film, PTFilm, ProSports, Criminal,
+  Science, Culinary at the diner, PTGroceryStoreClerk) and 16 bound to a combo child (`@FFFFFFFFFFFFFFFF/-20000,-20000`: the owner
+  is the hidden sub rabbit hole of `ComboCityhallPoliceMilitary` / `ComboBookstoreDaySpa` / `ComboBusinessRestaurant`, whose parent
+  stands on a born lot: Political, LawEnforcement, Military, Journalism, Culinary, Business, PTDaySpa*, PTBookstoreClerk). Every
+  row is `-> -/-` or keeps only its school: the job is null at the census (`RhOcc` prints `-` only for a null occupation).
+- No BP clouded log of 12-08 / 12-09 (18 logs) has one `rhhh park ... job=True`, `rabbit-hole hold ... job=True` or `rhhh no park`
+  line; every park / hold is a school (1208o: 12 parks, `rebind jobs=12 bound=12 dropped=0`). On SV the same code parks jobs (§158).
+  So at `RhHook.FixHook` (CareerManager.OnLoadFixup) no BP job reached the mask (`RhHhMaskAll`, CloudedRabbitHoleHousehold.cs:76-96)
+  or the old take (`RhTake`, CloudedProxy.cs:149-157): each had owner id `InvalidObjectGuid`, an owner object that exists
+  (`GameObject.GetObject(g) != null`), or no job any more. Not ProSports' no-park rule either: that one falls to `RhTake`, which
+  logs a hold.
+- Overwatch's `CleanupCareers.OnDelayedWorldLoadFinished` deferred 12 school leaves (`rhleave deferred ... by Corrections.FixCareer`)
+  and no job leave. It calls `FixCareer(sim.Occupation)` before `FixCareer(School)` for the same Sim (NRaas
+  `NRaasOverwatch/OverwatchSpace/Loadup/CleanupCareers.cs:41-45`); Hannah Smyth (PTFilm) and Lisa King (PTBookstoreClerk) had their
+  school deferred, so they were parked, and an unbound job of theirs would have been deferred the same way. Their jobs were
+  already gone (or bound, then dropped later by a silent path) before that cleanup.
+- The rhquery-off arm of 1208 is hollow: its log reads `kCloudedRabbitHoleDeferredQuery` on (fixed in f726afe15). The 45 differs
+  there do not rule rhquery out.
+
+**Paths that can null a non-household job while its building is out** [verified, decompiled; line numbers are the local
+game-copy decompile]:
+
+| # | Path | Fires when | BP | Logged by 4fb9cbb3a |
+|---|---|---|---|---|
+| P1 | EA `CareerManager.OnLoadFixup` (`CareerManager.cs:1073-1079`): `mJob.Cleanup(); mJob = null` when `Career.OnLoadFixup` returns false | owner id set, no `Career.Locations` entry owns it, `Locations.Count == 0` (`Career.cs:2679-2705`); or static career / tones / `CareerEventManager.OnLoadFixup` fail | yes if the mask is skipped: combo child owner present (its `CareerLocation` registers only when the parent on the born lot starts up: `bornscript: held classes ComboBookstoreDaySpa ComboCityhallPoliceMilitary ComboBusinessRestaurant`) [inferred] | `careers load-drop` (owner none / in / gone, lot, out) |
+| P2 | EA `Career.RepairLocation` -> `LeaveJob(kDebug)` (`Career.cs:2754-2786`) | `CareerLoc == null`, boss unbound, every location of the career out. Callers: `Household.ImportContent` (`Household.cs:1118-1121`, right after `OnLoadFixup`), `CareerManager.FixUpCareersAndCareerLocations` (build/buy exit, edit-town commercial placement), `CareerLocation` dispose | an unbound job (owner none) of a household import or after a build/buy exit | `careers leave-run` only when the Sim is not parked; a Sim parked for its school goes through the gate silently (gap G-a) |
+| P3 | NRaas `Corrections.FixCareer` -> `LeaveJobNow(kJobBecameInvalid)` (`NRaas/Helpers/Corrections.cs:56-137`) | `CareerLoc == null` and `FindClosestCareerLocation` null: every location of the career out | an unbound non-parked job | `careers leave-run ... by Corrections.FixCareer`; parked: `rhleave deferred` (§159.1) |
+| P4 | EA `Sim.OnCreation` -> `CareerManager.OnLoadFixup` (docs/51 §732) | a resident instantiated later (walk-on, T4) runs P1 again; FixHook masks only when `CbRhOut()` | yes for any NPC created while its job lot is out and the mask is skipped | `careers load-drop` (same hook) |
+| P5 | our de-sim / far-Sim (`UnloadDesim*.cs`, `Far*.cs`) | none: no career write in these files (grep: no `LeaveJob`, `mJob`, `CareerLoc =`); `LeaveJobDispose` (Fixes.cs:865) runs EA's deferred leave only for a description being disposed | ruled out for career loss [verified, code] | `careers leave-run` would show it |
+| P6 | census (`CbCareersCheck`, CloudedProxy.cs) | reads `CareerManager.Occupation` at the compare; a part-time job does not end at shift end, and full-time careers drop too | ruled out [verified, code + rows] | - |
+
+**Cause, ranked.** Not proven. P5 and P6 are out. For the 16 combo rows P1 is the only path that fits every line: the owner
+object (combo child, world lot) exists, so nothing masks it, and `Career.Locations` has no entry for it [inferred: the child
+registration point is not read yet]. For the 26 born-lot rows the facts leave two shapes: (i) the job had owner id `Invalid` in
+the new-game Bridgeport data (BP hands every Sim a new `SimDescriptionId` per new game, §77, so its households may come from an
+import path that runs P1 + P2 back to back), then P2 or P3 drops it; (ii) the owner object exists after all. Overwatch (P3) is
+ruled out for the parked-school Sims only.
+
+**Do the 4fb9cbb3a lines discriminate?** Mostly. `careers load-drop` names P1 / P4 with the owner state (none = shape i, in =
+combo or shape ii, gone = mask missed); `careers leave-run ... by <frame>` names P2 (`Career.RepairLocation` / an EA frame) or P3
+(`Corrections.FixCareer`). Gaps:
+- G-a: a leave of a parked Sim's other, unbound job (P2 / P3 on Hannah Smyth's PTFilm) takes the gate branch and runs EA's body
+  with no line. Fix: log `careers leave-gate` when `RhLjEnter` returns `kLnGate` / run for a career that is not the parked one.
+- G-b: one cap of 60 for load-drop and leave-run together (`sCkDropLogged`); leave-run also fires for ordinary NPC job changes
+  while any lot is clouded, so a long run may cap before the census. Fix: separate caps, or log leave-run only for a career with
+  `CareerLoc == null` or an owner on an out lot.
+- G-c: no line says why a job was not masked at load. Fix: in `RhHhMaskAll`, log `careers nomask sim job owner=none|in` for a job
+  skipped while rows are out (cap 60).
+With G-a..c the next run names the path for every one of the 42.
+
+**Fix design, every path (for after the discriminating run; not built).** One rule: a non-household job whose every location
+is out (or whose owner cannot be resolved while any rabbit-hole row is out) is never left or nulled for a missing location; it
+waits, and EA's own binding runs when a location of its career exists.
+1. P1 / P4, owner present but unregistered (combo child): `RhHhMaskAll` also masks a career whose owner object exists but owns no
+   entry of `Career.Locations` (child of a held combo); owner record = the parent combo's lot (mark record of the parent id, read
+   from the child's `RabbitHoleProxy` / combo link). Bind at the parent's page-in through EA's step (§159 `RhHhBind`).
+2. P1, owner id `Invalid` with every location out: keep EA's flag (`Career.OnLoadFixup` returns true for an unbound career: no
+   change needed) and add the career to a new "unbound-waiting" set (no owner record: lot = any lot holding a location of that
+   career, `CloudedRhLiveCore.MayHost` bits).
+3. P2: gate `Career.RepairLocation` for an unbound-waiting or parked career: skip while every location is out (vanilla would have
+   found one), run EA's `RepairLocation` at the first page-in of a host lot (its least-workers / boss choice; random-equal
+   accepted, memory "Random-equal accepted").
+4. P3: the §159.1 defer rule extends from parked careers to unbound-waiting ones (mod caller, `kJobBecameInvalid`); settle =
+   EA `RepairLocation` once a location exists, else keep.
+5. Household / selected / unknown scope: unchanged (their lots are must-load; a household job never waits).
+6. Tests: rhhousehold pins for each new mask / gate site and a mutant per site; repro `careers-bp-drop` (BP born game: careers
+   equal, `nomask 0`, `load-drop 0`, `leave-run 0` for born-lot careers).
+Effort: build ~1-2 h agent time after the run names the paths; one BP job (~25 min) to prove.
+
+**Next run.** `careers-1208o-rerun1-1209` (pinned to 653a45ef1) carries load-drop and leave-run; add G-a..c first (package
+rebuild + repin) if the rerun has not started, else read load-drop / leave-run and decide shape (i) / (ii) from the owner field.
