@@ -9137,3 +9137,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
   the census guard and the end check cover (c) (O3). Seasons weather not script objects: [inferred].
 - [verified, source + unit cases] household / selected / unknown-scope users refuse the reset pass before any cancel (`IsPlayerSim`); a seen NPC is never reset.
 - [verified, source] `CaState` / `TgState` count a frozen lot as Unloading; a household-scope Sim ends F instead of waiting.
+
+## 760. Frozen page-out S4 build (2026-12-10, docs/399 sec. 14, built, not run)
+
+- [inferred] destroy-ring flag 0 for a census id between the freeze and the drop end means the game destroyed it (flag 1 = our drop window); not seen in a run.
+- [inferred] `FpoFCancelWhy` is read before every F step, so an arrival fired there lands inside F even when F is one `RcStep` call; not run.
+- [verified, source + unit cases] game-destroyed ids are counted only for the final census; reset-destroyed ids are not in it; an overran ring is counted, not a FAIL.

@@ -442,3 +442,29 @@ at a lot in F, 6151 F cancelled by a household-scope arrival or teleport, 6152 r
 - Selftest `tools/selftest/frozenpageout`: 133 mutants caught, core statement coverage 56/56; householdexempt sites listed (2 new). Queue
   `clouded-frozen-pageout-s3-1209` (S2 jobs + forbids of the S3 failure lines). S4 needs: the end check lines for resets (census minus reset-destroyed ids
   are already out of the census because the census is read again), continuation lines, and an arrive-during-F harness op.
+
+## 14. S4 built (2026-12-10, branch `feature/clouded-frozen-pageout-s4-1210` off S3 @8526321d5, ledger §760, NOT RUN)
+
+Counters 6153-6156 (`fixes-6153`): 6153 census ids the game destroyed since the freeze (end-check FAIL), 6154 destroy ring overran (game destroys not checked),
+6155 harness arrival fired in F, 6156 fired in D. Same switch `kCloudedFrozenPageOut` (default off); the off path is untouched (FpoGameDestroyed / FpoArriveRun
+run only for a frozen lot, the op only when called).
+
+- **End check, game-destroyed (sec. 5).** `FpoBegin` takes the destroy-ring head (`sFpoRing0`). At the drop end `FpoGameDestroyed` reads the records
+  `[head at freeze, head now)` (`FrozenPageOutCore.GameCensus`: flag 0 = the game's destroy, 1 = our drop's; ids of the final census only, once each). A census id with a
+  game record is a FAIL of its own: `recloud: FAIL frozen-check lot=0x.. census=N dropped=N game-destroyed=[ids]`. Ids destroyed by the S3 reset are not in the census
+  (it is read again after the reset), so they are not counted. Ring off (older ts3native) = not checked; records gone (overran) = one line
+  `frozen-check lot=0x.. ring overran from=.. head=.. (game destroys not checked)`, counter 6154, not a FAIL (the queue forbids that line: a correctness run needs the check).
+- **Continuation lines.** `EndCheck` (4-argument form) splits missing / extra / game-destroyed over `frozen-check` + `frozen-check+` lines (`name+=[..]`), each under 480 characters,
+  ids never cut; the first line is never a continuation (S1-S3 had this for missing / extra; S4 adds game-destroyed and fixes the first-line choice for any combination).
+- **Harness op `recloud-farrive:<npc|household>[:<lot>|*]`** (`CloudedBornCheck`, test only, needs the switch): starts `recloud:<lot>` and queues the arrival; `FpoFCancelWhy`
+  (read before every F step) fires it once F has run one step, so it lands between two F steps even when the whole F fits in one 10 ms `RcStep` call (phase=F). If F ended
+  in one step the arrival goes before the first drop slice (phase=D, fallback in `RcSliceStep`). The arrival = the Sim of that kind (`Sim.ActiveActor` or `TgPickNpc`) is
+  asked to visit the lot (queue insert) and `TgHold` is asked directly (the gate a trip start / teleport reaches: a household-scope Sim ends F, an NPC is held as Unloading). Line:
+  `recloud: farrive who=<npc|household> phase=<F|D> lot=0x.. queued=<0|1> gate=<state>`. An op that ends before firing says `farrive lot=0x.. not fired`.
+  Household exemption: the op picks a Sim by the kind the test names, changes no Sim and exempts none (2 sites in householdexempt sites.json, class harness).
+- Repro `clouded-frozen-pageout-arrive` (Bridgeport; arm 1 NPC, drop, page-in, round trip; arm 2 household: `frozen cancel step=pre-write why=household`), queue
+  `clouded-frozen-pageout-s4-1210` = S3 jobs + forbids (game-destroyed, ring overran, farrive REFUSED / not fired) + the arrive job. NOT RUN.
+- [inferred] flag 0 in the ring = the game's destroy, also for destroys between our slices; our own Destroy calls run in the drop window (flag 1). A cascade the game makes
+  inside our window would count as ours (not a FAIL here; the extra / missing checks still see it).
+- Selftest `frozenpageout`: core statement coverage and mutants in the same run; tpgate pin updated for the S3 `FpoFrozen` term.
+- S5 needs: dirty mark + clean path (`path=clean`, `OutWrite same=1`), then the game run of this queue.

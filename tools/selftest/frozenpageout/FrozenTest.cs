@@ -159,6 +159,9 @@ static class FrozenTest
             bool okRing = FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return fl[q - 10]; }, delegate (int q) { return rid[q - 10]; }, Ids(5, 0x100), got);
             Check(okRing && got.Count == 1 && got[0] == 0x101, "game destroy of a census id found once (a repeat, ours and non-census records skipped)");
             got.Clear();
+            FrozenPageOutCore.GameCensus(10, 12, delegate (int q) { return 0; }, delegate (int q) { return 0x100UL + (ulong)(q - 10); }, Ids(5, 0x100), got);
+            Check(got.Count == 2 && got[0] == 0x100 && got[1] == 0x101, "the first record of the window counts (both ends of [from, head))");
+            got.Clear();
             Check(FrozenPageOutCore.GameCensus(10, 10, delegate (int q) { return 0; }, delegate (int q) { return 0x100UL; }, Ids(5, 0x100), got) && got.Count == 0, "an empty window finds nothing");
             Check(!FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return q == 12 ? -1 : 0; }, delegate (int q) { return 0x100UL; }, Ids(5, 0x100), got), "a gone record = false (ring overran)");
             Check(!FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return 0; }, delegate (int q) { return q == 14 ? 0UL : 0x100UL; }, Ids(5, 0x100), new List<ulong>()), "a record with id 0 = false");
