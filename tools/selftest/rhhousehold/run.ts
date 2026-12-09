@@ -260,7 +260,7 @@ function gatePins(x: Src): string[] {
   pin(/if \(k != 0\) \{ by = "managed"; return k == 2; \}/.test(mc), 'managed fallback decides with a row');
   pin((mc.match(/CloudedRhGateCore\.PickCaller\(/g) || []).length === 2, 'both paths use the one PickCaller rule');
   pin(/return false;\s*\/\/ unknown caller: EA's rule/.test(mc), 'no answer from either = EA rule');
-  pin((x.gate.match(/" by=" \+ by/g) || []).length === 3, 'by=native|managed on the three rhleave lines');
+  pin((x.gate.match(/" by=" \+ by/g) || []).length === 4, 'by=native|managed on the three rhleave lines and the unparked-leave diag');
   pin(/public static int CallerFrames\(char\[\] buf\) \{ return Fixes\.CbLive\(\) && buf != null && CloudedNative\.Version\(\) >= 10 \? CloudedNative\.CallerFrames\(buf\) : -1; \}/.test(x.born), 'CallerFrames guarded by CbLive and ic version 10');
   pin(/bool bindNow = mod && GameStates\.IsLiveState && !OnWorker\(\) && RhBindable\(d\);/.test(x.gate), 'resolve binds only on the live sim thread with the building ready');
   pin(/a = CloudedRhGateCore\.LeaveNow\(true, d\.IsValidDescription, reason, mod, bindNow\);/.test(x.gate), 'LeaveNow decides');
@@ -327,7 +327,7 @@ function gatePins(x: Src): string[] {
   pin(has(x.proxy, 'Occupation pre = CbCount() > 0 ? cm.Occupation : null;', 'try { FixOrig(); }', 'if (pre != null && cm.Occupation == null) CkDropLog("load-drop"'), 'load-drop logged around the fixup');
   { const a = x.proxy.indexOf('static void CkDropLog('), b = x.proxy.indexOf('static string CkWhere(');
     pin(a > 0 && b > a && !x.proxy.slice(a, b).includes('.Locations'), 'drop diag reads no Career.Locations'); }
-  pin(x.gate.includes('else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who); CkDropLog("leave-run"'), 'unparked leave logged while clouded');
+  pin(x.gate.includes('else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who, out by); CkDropLog("leave-run"'), 'unparked leave logged while clouded');
   return bad;
 }
 const gNow = gatePins(srcNow);
@@ -335,7 +335,7 @@ for (const b of gNow) { fails++; console.log('FAIL gate pin: ' + b); }
 const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'delete the acquire gate', 'List<RhHhLent> l = RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false);', 'List<RhHhLent> l = null;'],
   ['hh', 'Career.LeaveJobNow lends only again', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhHhParkedOcc((Career)(object)this) ? RhHhLend(((Career)(object)this).OwnerDescription, "leave job") : null;'],
-  ['hh', 'School.LeaveJobNow skip ignored', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 158.1\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 158.1'],
+  ['hh', 'School.LeaveJobNow skip ignored', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1'],
   ['gate', 'LeaveJobNow overrides not scanned', 'ok &= RhLjHookAll(types, typeof(Career), "LeaveJobNow"', 'ok &= true || RhLjHookAll(types, typeof(Career), "LeaveJobNow"'],
   ['gate', 'DemoteSim overrides not scanned', 'ok &= RhLjHookAll(types, typeof(Career), "DemoteSim"', 'ok &= true || RhLjHookAll(types, typeof(Career), "DemoteSim"'],
   ['slots', 'one LeaveJobNow slot runs on skip', 'if (l == kLjSkip) return; try { O(r); }', 'try { O(r); }'],
