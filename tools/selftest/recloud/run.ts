@@ -51,6 +51,8 @@ const MUTATIONS: [string, string, string][] = [
   // (no mutant for a dropped !baseline in RingUnexplained: OutByDrop is false for a baseline object without ours, so the term was redundant and is gone)
   ['§4.1 r2k unexplained counts ours', '&& !ours && !ringLost; }', '&& !ringLost; }'],
   ['§4.1 r2k unexplained without the charge', 'return OutByDrop(ours, baseline, ringLost, game) && !ours', 'return !ours'],
+  ['§182 state: re-rolled coin count counts again', 'if (RerolledAtImport(e.Key)) continue;', ''],
+  ['§182 state: re-roll rule matches any class', 'EndsWith(":AncientCoinPile.mCointCount"', 'EndsWith(".mCointCount"'],
   ['§152 twinkle: owner need not be a pile', 'return ownerIsPile && !pileEmpty && fxLive', 'return !pileEmpty && fxLive'],
   ['§152 twinkle: empty pile accepted', 'return ownerIsPile && !pileEmpty && fxLive', 'return ownerIsPile && fxLive'],
   ['§152 twinkle: dead handle accepted', '&& !pileEmpty && fxLive && fxParent == owner', '&& !pileEmpty && fxParent == owner'],
