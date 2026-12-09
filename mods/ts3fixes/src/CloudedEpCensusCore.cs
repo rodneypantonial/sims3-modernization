@@ -100,12 +100,17 @@ namespace Ts3Fixes
         // is on the lot (an orphan old piece plus new ones = duplicates). Anything else: null, the lot stays exact (fail-closed).
         public static List<ulong> StationRemade(List<ulong> markIds, List<ulong> nowIds, List<Station> stations, int lotPiecesNow, List<ulong> markDrop)
         {
+            return StationRemade(markIds, nowIds, stations, lotPiecesNow, markDrop, null);
+        }
+
+        public static List<ulong> StationRemade(List<ulong> markIds, List<ulong> nowIds, List<Station> stations, int lotPiecesNow, List<ulong> markDrop, List<ulong> late)
+        {
             List<ulong> r = new List<ulong>();
             if (stations == null || stations.Count == 0) return lotPiecesNow == 0 ? r : null;
             Dictionary<ulong, bool> mark = new Dictionary<ulong, bool>(), now = new Dictionary<ulong, bool>(), seen = new Dictionary<ulong, bool>();
             foreach (ulong v in markIds) mark[v] = true;
             foreach (ulong v in nowIds) now[v] = true;
-            int slots = 0;
+            int slots = 0, lateN = 0;
             List<ulong> drop = new List<ulong>();
             foreach (Station s in stations)
             {
@@ -114,9 +119,10 @@ namespace Ts3Fixes
                 for (int i = 0; i < s.Slots.Count; i++)
                 {
                     ulong v = s.Slots[i];
-                    if (v != s.Contained[i] || seen.ContainsKey(v) || !now.ContainsKey(v)) return null;
+                    if (v != s.Contained[i] || seen.ContainsKey(v) || (!now.ContainsKey(v) && !LateSlot(s, v, late))) return null;
                     seen[v] = true;
-                    if (!mark.ContainsKey(v)) r.Add(v);
+                    if (!now.ContainsKey(v)) lateN++;   // §192: late piece, out of the census at every end: not an id, not a piece now
+                    else if (!mark.ContainsKey(v)) r.Add(v);
                 }
                 slots += s.Slots.Count;
                 int gone = 0;
@@ -125,14 +131,21 @@ namespace Ts3Fixes
                 bool remade = s.MarkPieces.Count == s.Slots.Count;                      // ids differ, count equal
                 if (!before && !remade) return null;
             }
-            if (lotPiecesNow != slots) return null;
+            if (lotPiecesNow != slots - lateN) return null;
             if (markDrop != null) markDrop.AddRange(drop);
             return r;
         }
 
+        // §192: a slot piece missing from the now-ids is fine only when the census keeps it out as late (§173): the caller lists those
+        // slot ids in late. The `before` check below still needs the station pending with no piece at the mark. Missing and not late: refused.
+        static bool LateSlot(Station s, ulong v, List<ulong> late)
+        {
+            return late != null && late.Contains(v);
+        }
+
         // E: why StationRemade refused (diag only, never changes the result): "pending" = every station is in the mark and now, had no piece
         // at the mark, was pending assembly and has no slot now (pre-assembly at both ends: EA's 0-minute alarm adds the pieces);
-        // "id" = a station id missing from the mark or now ids (stays refused); "len" = slots/contained differ; "pieces" = pieces at the mark; else "other".
+        // "id" = a station id missing from the mark or now ids (stays refused); "len" = slots/contained differ; "pieces" = pieces at the mark; "assembled" = pending at the mark, slots now (refused for another reason); else "other".
         public static string StationWhy(List<ulong> markIds, List<ulong> nowIds, List<Station> stations)
         {
             if (stations == null || stations.Count == 0) return "other";
@@ -145,7 +158,8 @@ namespace Ts3Fixes
                 if (!(mark.ContainsKey(s.Id) && now.ContainsKey(s.Id))) return "id";
                 if (s.Slots.Count != s.Contained.Count) return "len";
                 if (s.MarkPieces.Count != 0) why = "pieces";
-                else if (!s.MarkPending || s.Slots.Count != 0) { if (why == "pending") why = "other"; }
+                else if (!s.MarkPending) { if (why == "pending" || why == "assembled") why = "other"; }
+                else if (s.Slots.Count != 0) { if (why == "pending") why = "assembled"; }   // §192: pending at the mark, assembled now
             }
             return why;
         }
