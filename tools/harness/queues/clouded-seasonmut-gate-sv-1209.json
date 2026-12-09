@@ -1,7 +1,7 @@
 {
-  "note": "SV arm of clouded-seasonmut-gate-1209 (Steam copy at the 1208o fold; the AS arms are EA laptop pins, absent here, and preflight refuses a queue with an unreachable pin). docs/370 sec. 161 M18 EXACTNESS GATE (feature/clouded-mutation-catchup-seasons-1209), CORRECTNESS, Bin state apex, NOT RUN, meant to be chained. A lot type change on a paged-out lot must leave what vanilla leaves: fix arm re-clouds a furnished vacant home, EA's ChangeLotType(Commercial, kMisc_NoVisitors) runs, the always-on hook pages it in first; vanilla arm runs the same call on a loaded vacant home (Clouded.Born=0). Pass: switch read-back, page-in ok, forbidden-left=0 in both arms, re-cloud page-in census equal (census=differs forbidden), no STILL-OUT, scriptErrorsMax 0, household untouched (RecloudDecide refuses household / active / unknown lots; the op refuses any lot with a household); by hand: ensure-delta equal across arms. Merger: repin fixesPackage to the joined build (the gate package has ts3fixes.package.clouded-cost-1208n's tunings key by key); EA jobs: repin asi / iniBase / fixesPackage to an EA 1.69 kit built from this branch (EA refs).",
+  "note": "SV arm of clouded-seasonmut-gate-1209 (Steam copy at the 1208o fold; the AS arms are EA laptop pins, absent here, and preflight refuses a queue with an unreachable pin). docs/370 sec. 161 M18 EXACTNESS GATE (feature/clouded-mutation-catchup-seasons-1209), CORRECTNESS, Bin state apex, NOT RUN, meant to be chained. A lot type change on a paged-out lot must leave what vanilla leaves: fix arm re-clouds a furnished vacant home, EA's ChangeLotType(Commercial, kMisc_NoVisitors) runs, the always-on hook pages it in first; vanilla arm runs the same call on a loaded vacant home (Clouded.Born=0). Pass: switch read-back, page-in ok, forbidden-left=0 in both arms, re-cloud page-in census equal (census=differs forbidden), no STILL-OUT, scriptErrorsMax 0, household untouched (RecloudDecide refuses household / active / unknown lots; the op refuses any lot with a household); by hand: ensure-delta equal across arms. Merger: repin fixesPackage to the joined build (the gate package has ts3fixes.package.clouded-cost-1208q's tunings key by key); EA jobs: repin asi / iniBase / fixesPackage to an EA 1.69 kit built from this branch (EA refs).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208p",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208q",
   "regexCases": {
     "^ts3fixes: cloudedborn: lot-type page-in lot=0x[0-9A-F]{16} to=Commercial/kMisc_NoVisitors/kResidentialUndefined ok$": {
       "match": [
@@ -67,9 +67,9 @@
     {
       "id": "sv-lottype-fix",
       "note": "[seasonmut-1209] M18 fix arm, Sunset Valley (repro clouded-lottype-sv).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208p",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208p",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208p",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -114,9 +114,9 @@
     {
       "id": "sv-lottype-vanilla",
       "note": "[seasonmut-1209] M18 vanilla arm, Sunset Valley (repro clouded-lottype-vanilla-sv; Clouded.Born=0).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208p",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208p",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208p",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
