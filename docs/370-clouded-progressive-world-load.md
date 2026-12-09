@@ -8153,3 +8153,40 @@ mutant; the feed waits. (12) Feed op stuck: the re-cloud's own 60 s retry ceilin
 
 [inferred, docs/51 §761] NPC homes read the same at Play as at world start (no EA Play-time placement on non-household homes);
 the census `skipped-changed` count and the next load's page-in compares prove or refute it.
+
+## 189. Save-load deferred page-in bound no rows: Mailbox and TrashcanOutside twins (2026-12-10, `bugfix/clouded-1209f-fixes-1210`, built, not run)
+
+**Symptom (1209f, clouded-saveload-source-1209 sv-saveload).** The save defer worked (`saveload defer-match yes ... deferred=11`,
+`cloudedsaveload: hold lots 11 objects 112`), but all 11 deferred lots paged in `census=differs objects=4/2`; objdiff: two
+`class=NoScript src=native flags=no-target` objects with the saved ids (keys `...0373` Colonial_Mailbox, `...03F3` Outdoor_Trashcan)
+next to two script `Mailbox` / `TrashcanOutside` with fresh ids. Every deferred lot logged `clouded: saveload in lot=... bound 0 of 0
+save indexes`; this was the first live run that deferred any lot (no earlier log has the line).
+
+**Cause [verified, capstone 1.67].** The bind in `ClLayerPost` read the rows the slot queued as `[end before the slot, end now)` of the
+script context's row vector (`+0x18` begin, `+0x1C` end, `+0x20` capacity, 16-byte rows). The queue push `0x94FCE0` is a
+`std::vector::push_back`: when `end == capacity` it grows through `0x6D3810`, which moves the buffer. The page-in's I/O set is fresh, so
+its vector starts empty [inferred: null pointers, the 0x9375A0 factory builds a new type object per set]: the saved `end` was 0, the delta
+an absolute address, the size guard (`< 0x10000` rows) read n = 0, nothing was bound. The saved objects' script halves stayed held, the
+native objects loaded as NoScript, and CbFinish's `EnsureLotObjects` (no script Mailbox / trash can on the lot) made the twins. Not an
+EA re-spawn of world-builder defaults and not our replay: EnsureLotObjects only filled a lot whose own objects had no script peer.
+
+**Fix.** Native counts rows from `begin` (`ClRowsIn(begin, end)`): rows before the slot are a count (`ClLayerState.n0`), the rows bound
+are `[begin + n0 * 16, end)` read after the slot, and the end is reset to that start (rows consumed). Household lots are never deferred
+(CloudedCore.Decide), so nothing changes for them. Selftest: `ClRowsIn` cases (empty, null begin, torn, reversed, two rows).
+Expected in the rerun: `saveload in lot=... bound [1-9]\d* of`, `census=ok` on the deferred lots, no `EnsureLotObjects` create line
+after a deferred page-in.
+
+## 190. Re-cloud census and pose: the born no-content rule (2026-12-10, same branch, built, not run)
+
+**Symptom (1209f, clouded-alarmcarry-1209 sv).** `recloud: FAIL page-in created objects lot=0x0908001D21C2C960 grew +1 Spirit`,
+`recloud in ... census=differs objects=70/69 ... pose-now [Sims3.Gameplay.Objects.Spawners.Spirit@...] ... extra [...:Spirit]`: the
+page-in ran at night (test_env hour 4) and SpiritMaker made a loose Spirit on the lot.
+
+**Cause [verified, source].** The born census leaves objects that are no lot content at any end out (`CbLateObj`: §182 late station
+piece, §183 loose Spirit, §184 DynamicSlot footprint Null); 1208r's §183 `LooseSpiritOut` covers only the born census
+(`CbRandomObj`). The re-cloud census (`RcCensus`) and pose (`RcPose`) listed every vector object, so the same Spirit failed the
+re-cloud's equal and grown checks.
+
+**Fix.** `RcCensus` and `RcPose` skip `CbLateObj` objects in their lines, at the page-out and the page-in alike (symmetric); the id
+vector (`ids`, kept items, references, state capture) still lists them. Household lots are never re-clouded. Selftest: epcensus shapes
+(the skip after the vector add, the pose skip, RcNoContent is CbLateObj), each with its source mutant.

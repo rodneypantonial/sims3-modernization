@@ -1130,6 +1130,8 @@ struct ClBindOps {
     void (*stack)(DWORD lo, DWORD hi, int stack); // host +0xF0
     void (*flag)(DWORD obj);                      // object +0x28 |= 0x400000
 };
+// rows in a [begin, end) row vector of 16-byte rows; 0 for a vector that does not look like one (empty = null pointers)
+static DWORD ClRowsIn(DWORD b, DWORD e) { return e > b && ((e - b) & 15) == 0 && (e - b) / 16 < 0x10000 ? (e - b) / 16 : 0; }
 // returns rows bound; bound save indexes in out[0..*nb)
 static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, DWORD* out, int cap, int* nb) {
     int k = 0;
@@ -1455,7 +1457,7 @@ static bool ClLayerPre(ClLayerState& s, bool sliced) {
     if (s.err) return false;
     // deferred (docs/370 §10.1): the set's fresh type object (0x9375A0 factory) in save-load mode, so 0x950280 queues (id, index, stack)
     // rows into its +0x18 and the per-lot slot +0xC (0x94FB81 / 0x94FBAC) leaves them undrained; +0x40 stays 0 (no EndLoadObjects)
-    if (s.def) CL_RB(script + 0x42) = 1, s.e0 = CL_RD(script + 0x1C);
+    if (s.def) CL_RB(script + 0x42) = 1, s.n0 = ClRowsIn(CL_RD(script + 0x18), CL_RD(script + 0x1C));
     g_clStep = "resource table", CL_T1(CL_TAB_CTOR, g_clIo.table, 0), s.table = true;
     CL_T5(CL_TAB_LOAD, g_clIo.table, g_clIo.ctx, CL_TABLE_GROUP, (DWORD)s.id, (DWORD)(s.id >> 32), 0);
     if ((g_clCostOn || sliced) && script && Readable((const void*)(uintptr_t)script, 0x5C)) {
@@ -1487,11 +1489,15 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
     g_clStep = "scene add", CL_T2(CL_SCENE, lot, 1, CL_RB(lot + 0xC1) == 0);
     if (s.def) {  // before the helper creators: EA's save load binds in its drain after every lot's slot (V-660-71)
         g_clStep = "save-load bind (host +0xEC / +0xF0)";
-        const DWORD e0 = s.e0, e1 = CL_RD(s.script + 0x1C);
-        const int n = e1 > e0 && ((e1 - e0) & 15) == 0 && (e1 - e0) / 16 < 0x10000 ? (int)((e1 - e0) / 16) : 0;
+        // begin and end read now: the slot's pushes reallocate the vector (0x94FCE0 -> 0x6D3810 when full), so an end pointer taken
+        // before is stale. 1209f sv-saveload: a fresh set's vector is empty (null), the old end-pointer delta read 0 rows on all 11
+        // deferred lots (`bound 0 of 0`, docs/370 §189), the saved Mailbox / TrashcanOutside stayed NoScript and EnsureLotObjects made twins
+        const DWORD b1 = CL_RD(s.script + 0x18), e1 = CL_RD(s.script + 0x1C), n1 = ClRowsIn(b1, e1);
+        const int n = n1 > s.n0 ? (int)(n1 - s.n0) : 0;
+        const DWORD r0 = b1 + s.n0 * 16;
         if (n && !(CL_VT(ClHost(), 0x3C) && (CL_T0(CL_VT(ClHost(), 0x3C), ClHost()) & 0xFF)))
-            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)e0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN);
-        CL_RD(s.script + 0x1C) = e0;  // rows consumed: the set dtor never sees them again
+            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN);
+        if (n1 > s.n0) CL_RD(s.script + 0x1C) = r0;  // rows consumed: the set dtor never sees them again
     }
     if (defer) *defer |= ClDeferLate(lot, *defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
     if (g_clCostOn) {
