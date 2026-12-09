@@ -1088,6 +1088,18 @@ static class CloudedCensusTest
         Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.Chair" }, new List<string>()) == 0, "nothing kept: no twin");
+        // docs/370 §192: replay-kept spawns by id and spot (china roundtrip `kept-settle twins=1`: a kept coin pile and the lot's own piles)
+        {
+            List<ulong> rki = new List<ulong> { 100 }; List<string> rkc = new List<string> { "G.AncientCoinPile" }; List<float[]> rkp = new List<float[]> { new float[] { 1f, 0f, 1f } };
+            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7, 8 }, new List<string> { "G.AncientCoinPile", "G.Chair" }, new List<float[]> { new float[] { 5f, 0f, 5f }, null }) == 0, "replay: the layer's own coin pile elsewhere is no twin");
+            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1.04f, 0f, 0.96f } }) == 1, "replay: same class at the same spot is a twin");
+            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1.2f, 0f, 1f } }) == 0, "replay: 0.2 away is not the same spot");
+            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.HarvestMoneyBag" }, new List<float[]> { new float[] { 1f, 0f, 1f } }) == 0, "replay: another class at the spot is no twin");
+            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 100 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1f, 0f, 1f } }) == 0, "replay: the kept object itself is no twin");
+            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { null }) == 0, "replay: layer position unread is no twin");
+            List<ulong> k2 = new List<ulong> { 100, 101 }; List<string> c2 = new List<string> { "G.AncientCoinPile", "G.AncientCoinPile" }; List<float[]> p2 = new List<float[]> { new float[] { 1f, 0f, 1f }, new float[] { 1f, 0f, 1f } };
+            Check(CloudedCore.ReplayTwins(k2, c2, p2, new List<ulong> { 100, 101 }, c2, p2) == 0, "replay: two kept at one spot are not each other's twin");
+        }
         // class diff of a differing page-in (rerun8 -21: one Ingredient fewer)
         List<string> mk = new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond" };
         Check(CloudedCore.ClassDiff(mk, new List<string> { "G.Ingredient", "G.PlantBoxwood", "G.LotPond" }) == "missing Ingredient", "diff names the missing class");

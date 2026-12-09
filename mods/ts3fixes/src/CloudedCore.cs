@@ -891,6 +891,29 @@ namespace Ts3Fixes
             return twins;
         }
 
+        // docs/370 §192: a kept spawn made by the tomb-treasure replay has a known id. It is a twin only when another lot object
+        // (not itself, not another kept id) of the same class stands at the same spot (0.05, the §31 arch-twin rule): a duplicate
+        // placed over it. A coin pile of the layer elsewhere (the China roundtrip `kept-settle twins=1`) is not one. layerPos[i] is null
+        // for a layer object of another class (not read). Positions are x, y, z.
+        public static bool SameSpot(float[] a, float[] b)
+        {
+            return a != null && b != null && Math.Abs(a[0] - b[0]) <= 0.05f && Math.Abs(a[1] - b[1]) <= 0.05f && Math.Abs(a[2] - b[2]) <= 0.05f;
+        }
+        public static int ReplayTwins(List<ulong> keptIds, List<string> keptCls, List<float[]> keptPos, List<ulong> layerIds, List<string> layerCls, List<float[]> layerPos)
+        {
+            Dictionary<ulong, bool> kept = new Dictionary<ulong, bool>();
+            foreach (ulong k in keptIds) kept[k] = true;
+            int twins = 0;
+            for (int i = 0; i < keptIds.Count; i++)
+            {
+                bool twin = false;
+                for (int j = 0; j < layerIds.Count && !twin; j++)
+                    twin = !kept.ContainsKey(layerIds[j]) && layerCls[j] == keptCls[i] && SameSpot(keptPos[i], layerPos[j]);
+                if (twin) twins++;
+            }
+            return twins;
+        }
+
         // ---- docs/370 §41: CloudedHooks, the lot-object classifier keyed on hooks (interfaces, world-start initializers,
         // overrides), not class names, so EP, store and CC types get the rule of the hook they carry (§36.0 table H1-H9).
         // Fails closed: a world-start initializer type with no known rule, or a type from an assembly outside the catalogue

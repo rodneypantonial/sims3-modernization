@@ -8161,3 +8161,14 @@ Source: `china-clouded-roundtrip` on fix2g, lot 0xADE5002A7211E140: objects 20/1
 - [verified, source] `CbWorldQuit` clears `sCbHidden`, so the reload snap (built after the load, with only the kept ids carried, §91) reads hidden 0 and counts the spawn: 20.
 - Fix (`CloudedBorn.cs`, no switch, part of the existing round trip): `CbLotState.Hidden` records the hidden count used by the snap; `CbState(lot, id, carried, carriedHidden)` takes `max(hidden, carriedHidden)`; the reload snap passes the save snap's `Hidden`. `HiddenNow` still clamps to min(hidden, native - visible), so a hidden object that is really gone does not push the count below the lot. The 1-arg and 2-arg overloads pass 0.
 Checks: `tools/selftest/cloudedcensus` (CountNow 20/19 hidden 1 = 19 and hidden 0 = 20; wiring check with 2 source mutants; 1 core mutant), set `clouded-1208l-ea169-sp-fix2j-on` (fix2i-on + this, same switches), queue `world-egypt-china-fix2j-1210-ea` (Egypt sweep and roundtrip, China and France roundtrip).
+
+## 192. All-on compare false-FAIL 1: kept tomb-treasure spawns are twins by id and spot, not by class (2026-12-10, `bugfix/clouded-allon-compare-1210`, built, NOT RUN)
+
+Source: EA fix2j-on China roundtrip, `kept-settle .. twins=1` (page-in `differs`, fails closed at `CbFinish`). With `kCloudedKeepObjects` ON the tomb-treasure replay keeps `AncientCoinPile` / `HarvestMoneyBag` spawns
+(`CbKeepLate`, §170/§180), and `CloudedCore.SpawnTwins` counted one whenever the lot also holds the class (the lot's own coin piles). [verified, source] `SpawnTwins` compares class counts only; no id is read.
+No duplicate was shown (the lot's piles are other spawn points' piles).
+Fix: the three tomb-replay callers pass `replay=true` to `CbKeepLate`, which records the kept id in `sCbReplayKept`. `CbSettleKept` splits the kept list: plain kept spawns (WeatherStone, role spawns) keep the class rule unchanged;
+a replay-kept spawn is a twin only when another lot object, not itself and not another kept id, of the same class stands within 0.05 of it (`CloudedCore.ReplayTwins`, the §31 arch-twin spot rule). Ids are available, so there is no class exemption.
+[inferred] A duplicate the layer places over a kept spawn stands at the same spot (a different spot would be a second spawn point's object); a real extra object elsewhere still fails the count / census / objdiff of the same check.
+Checks: `tools/selftest/cloudedcensus` (7 cases, 4 core mutants, wiring check with 2 source mutants); the run.ts §188 wiring check read `public int Hidden;` and failed on the Steam mirror (`Late, Hidden`), a FAIL already on the base: matched with a regex now.
+Household: born lots never hold a household; the rule only reads kept ids. Next run: China roundtrip must read `kept-settle .. twins=0`, `census=equal`.

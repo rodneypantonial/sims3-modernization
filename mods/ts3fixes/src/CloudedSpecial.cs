@@ -188,7 +188,7 @@ namespace Ts3Fixes
             // §180: a spawn point's roll is read from the point itself (the new object is not in the lot vector yet: made=0 spawn=22);
             // the id diff stays for chests and treasure components
             int made = CbTreasureKeepPoints(sp, lot.LotId, rowFlags, false) + CbTreasureKeepChests(lot.GetObjects<TreasureChest>(), lot.LotId, rowFlags, false);
-            foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null && CbKeepLate(g, lot.LotId, false)) made++; }
+            foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null && CbKeepLate(g, lot.LotId, false, true)) made++; }
             if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points + " made=" + made);
         }
 
@@ -203,7 +203,7 @@ namespace Ts3Fixes
                 if (!CloudedEpCensusCore.TreasureKeep(t != null && !t.HasBeenDestroyed, p.IsAdventureTreasure, sSpTravelDone, rowFlags, t == null || CiInMark(lotId, t.ObjectId.Value))) continue;
                 List<ObjectGuid> keep;
                 bool had = sCbKept.TryGetValue(lotId, out keep) && keep.Contains(t.ObjectId);
-                if (!had && CbKeepLate(t, lotId, atCheck)) n++;
+                if (!had && CbKeepLate(t, lotId, atCheck, true)) n++;
             }
             return n;
         }
@@ -219,7 +219,7 @@ namespace Ts3Fixes
                 if (!CloudedEpCensusCore.TreasureKeep(t != null && !t.HasBeenDestroyed, false, sSpTravelDone, rowFlags, t == null || CiInMark(lotId, t.ObjectId.Value))) continue;
                 List<ObjectGuid> keep;
                 bool had = sCbKept.TryGetValue(lotId, out keep) && keep.Contains(t.ObjectId);
-                if (!had && CbKeepLate(t, lotId, atCheck)) n++;
+                if (!had && CbKeepLate(t, lotId, atCheck, true)) n++;
             }
             return n;
         }

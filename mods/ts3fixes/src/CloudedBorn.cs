@@ -424,7 +424,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbHiddenIds.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbHidden.Clear(); sCbHiddenIds.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -949,6 +949,7 @@ namespace Ts3Fixes
         // round trip both leave them out, §22); bounded by the born lots, cleared at world load
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
         static readonly Dictionary<ulong, int> sCbHidden = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCbReplayKept = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();   // §192: kept ids the tomb-treasure replay made (twins by id); cleared with sCbKept
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbHiddenIds = new Dictionary<ulong, Dictionary<ulong, bool>>();   // same lots, cleared with sCbHidden
         // architecture objects (Stairs, Pool) the lot load's build managers made on a born lot before its page-in (docs/370 §31):
         // lot content, not spawns; the layer's copy at the same spot is dropped after the page-in. Bounded by the born lots.
@@ -1094,6 +1095,12 @@ namespace Ts3Fixes
         }
         // §170: by lot id (a just-parented roll object may not have its LotCurrent yet); atCheck = called by the lot's own CbFinish
         // (its check already left sCbChecks), else only while the lot's check is queued (a finished lot keeps it as content, vanilla)
+        static bool CbKeepLate(GameObject g, ulong id, bool atCheck, bool replay)
+        {
+            if (!CbKeepLate(g, id, atCheck)) return false;
+            if (replay) { Dictionary<ObjectGuid, bool> rk; if (!sCbReplayKept.TryGetValue(id, out rk)) sCbReplayKept[id] = rk = new Dictionary<ObjectGuid, bool>(); rk[g.ObjectId] = true; }
+            return true;
+        }
         static bool CbKeepLate(GameObject g, ulong id, bool atCheck)
         {
             if (g == null || g.HasBeenDestroyed) return false;
@@ -1118,7 +1125,7 @@ namespace Ts3Fixes
         // after a page-in: the kept spawns were placed on an empty lot, so one the layer now overlaps is moved to the nearest
         // spot EA's FindGoodLocation accepts (its SamePosition pass tests the current spot first, so a free one stays put); a
         // spawn in use, slotted, a vehicle or no longer in the world is left. Returns the twins (SpawnTwins against the lot's classes).
-        static int CbSettleKept(Lot lot, ulong id, List<string> lotClasses)
+        static int CbSettleKept(Lot lot, ulong id, List<string> lotClasses, List<ulong> lotIds)
         {
             List<ObjectGuid> keep;
             if (!sCbKept.TryGetValue(id, out keep)) return 0;   // the entry stays: the round trip leaves the spawns out too (§22)
@@ -1137,13 +1144,42 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { stuck++; }
             }
-            List<string> keptClasses = CbClassesOf(objs), all = new List<string>(lotClasses);
+            // §192: a spawn the tomb-treasure replay made is judged by id and spot, the others by class as before
+            Dictionary<ObjectGuid, bool> rk; sCbReplayKept.TryGetValue(id, out rk);
+            List<GameObject> plain = new List<GameObject>(), replay = new List<GameObject>();
+            foreach (GameObject g in objs) (rk != null && rk.ContainsKey(g.ObjectId) ? replay : plain).Add(g);
+            List<string> keptClasses = CbClassesOf(plain), all = new List<string>(lotClasses);
             all.AddRange(keptClasses);
             int twins = lot != null ? CloudedCore.SpawnTwins(all, keptClasses) : 0;
+            if (lot != null && replay.Count > 0) twins += CbReplayTwins(replay, objs, lotIds, lotClasses);
             sCbSumTwins += twins;
             if (moved + stuck + twins > 0)
                 CbDiag("cloudedborn: kept-settle lot=0x" + id.ToString("X16") + " moved=" + moved + " stuck=" + stuck + " twins=" + twins);
             return twins;
+        }
+
+        // §192: replay-kept spawns that have a same-class lot object at their spot (CloudedCore.ReplayTwins); layer positions are read
+        // only for the lot objects of a kept class
+        static int CbReplayTwins(List<GameObject> replay, List<GameObject> allKept, List<ulong> lotIds, List<string> lotClasses)
+        {
+            List<ulong> kIds = new List<ulong>(), lIds = new List<ulong>(allKept.Count + lotIds.Count);
+            List<string> kCls = new List<string>(), lCls = new List<string>();
+            List<float[]> kPos = new List<float[]>(), lPos = new List<float[]>();
+            Dictionary<string, bool> want = new Dictionary<string, bool>();
+            foreach (GameObject g in replay) { kIds.Add(g.ObjectId.Value); string c = g.GetType().FullName; kCls.Add(c); want[c] = true; Vector3 p = g.Position; kPos.Add(new float[] { p.x, p.y, p.z }); }
+            foreach (GameObject g in allKept) if (!kIds.Contains(g.ObjectId.Value)) { lIds.Add(g.ObjectId.Value); lCls.Add(""); lPos.Add(null); }   // plain kept ones are not a layer object
+            for (int i = 0; i < lotIds.Count && i < lotClasses.Count; i++)
+            {
+                float[] pos = null;
+                if (want.ContainsKey(lotClasses[i]))
+                {
+                    GameObject l = null;
+                    try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lotIds[i])); } catch (Exception) { }
+                    if (l != null && !l.HasBeenDestroyed) { Vector3 p = l.Position; pos = new float[] { p.x, p.y, p.z }; }
+                }
+                lIds.Add(lotIds[i]); lCls.Add(lotClasses[i]); lPos.Add(pos);
+            }
+            return CloudedCore.ReplayTwins(kIds, kCls, kPos, lIds, lCls, lPos);
         }
 
         // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
@@ -1642,7 +1678,7 @@ namespace Ts3Fixes
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited
-            int twins = CbSettleKept(lot, id, st.Classes);
+            int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;

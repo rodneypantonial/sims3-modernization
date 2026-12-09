@@ -9280,3 +9280,7 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] A second-pass candidate that `RecloudDecide` accepts at the feed re-clouds and pages back in equal, like any §75 lot:
   NPC and vacant homes carry no state the §75 page set misses. Check: per fed lot `born-second-pass recloud lot=... answer` names an
   out, its later page-in has no `census differs` / `page-in differs`, counter 5232 stays 0.
+
+## 764. All-on compare 1: a replay-kept tomb-treasure spawn is a twin only at a same-class lot object's spot (2026-12-10, docs/370 §192, built, not run)
+
+- [inferred] A layer duplicate of a kept replay spawn stands at the same spot as it (0.05, the §31 arch-twin rule); a same-class object elsewhere is another spawn point's object. Basis: the arch twins are dropped by the same spot rule since §31; the China roundtrip `twins=1` had the lot's own coin piles as the only match. Check: China roundtrip on the all-on build reads `kept-settle .. twins=0` and `census=equal`; a count / census / objdiff difference still names an extra object.
