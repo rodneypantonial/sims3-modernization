@@ -185,7 +185,7 @@ namespace Ts3Fixes
                         if (pad != null) return pad;
                     }
                     finally { tRhqPass = false; }
-                    if (RhAwayOn() && CloudedRhQueryCore.Away(cls, site)) { RhqNote(CloudedRhQueryCore.kAway, site, 0); return GetObjectsOrig(type); }   // docs/376 sec. 11.1: not there
+                    if (CloudedRhQueryCore.NotThere(cls, site, RhAwayOn(), RhqHhOnOut(cls, site))) { RhqNote(CloudedRhQueryCore.kAway, site, 0); return GetObjectsOrig(type); }   // docs/376 sec. 11.1: not there
                     if (RhqObjects(type, ref site, ref cls)) return GetObjectsOrig(type);
                     RhqNote(cls, site, RhqNarrow(type, RabbitHoleType.Any, "query " + type.Name));
                     return GetObjectsOrig(type);

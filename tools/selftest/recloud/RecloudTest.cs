@@ -427,6 +427,13 @@ static class RecloudTest
         Chk(RecloudCore.RetryGapUs(0) == RecloudCore.kRetryGapMinUs, "first retry after the minimum gap, not the next frame");
         Chk(RecloudCore.RetryGapUs(4000000L) == 500000L, "gap grows with the wait (4 s waited: 0.5 s)");
         Chk(RecloudCore.RetryGapUs(59000000L) == RecloudCore.kRetryGapMaxUs, "gap capped at 1 s (a Sim gone is seen within 1 s)");
+        // rerun-open-1209: picking ops keep their pick across retries; explicit lists and units do not pick
+        Chk(RecloudCore.PickKept("recloud"), "bare recloud keeps its pick (olfxjig 1209: Bennett Obi faded 4x)");
+        Chk(RecloudCore.PickKept("recloud-npc"), "recloud-npc keeps its pick (bp-tpgate-refuse 1208k)");
+        Chk(RecloudCore.PickKept("recloud-kind:junkyard"), "recloud-kind keeps its pick");
+        Chk(!RecloudCore.PickKept("recloud:0x0000000000000001"), "an explicit list is not a pick");
+        Chk(!RecloudCore.PickKept("recloud-unit"), "a unit op is not a pick");
+        Chk(!RecloudCore.PickKept(null), "no op: nothing kept");
         // §11.9: routes across a re-cloud lot
         Chk(RecloudCore.RouteStep(true, true, false, 0) == RecloudCore.kRtRefuse && RecloudCore.RouteStep(true, false, true, 9000000L) == RecloudCore.kRtRefuse,
             "household / unknown-scope route: refuses, even long after (never cancelled)");

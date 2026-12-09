@@ -157,6 +157,20 @@ if (!trip.includes('if (count == uint.MaxValue && !(sCbReloaded && sCbLoadSnap.C
 if (!born.includes('static bool CbNotDone(ulong id) { return CbIndex(id) >= 0 || sCbChecks.Exists(c => c.Id == id); }') || !trip.includes('if (CbNotDone(lot.LotId)) { pending++; continue; }')
   || !born.includes('return n < 0 ? n : n + (sCbFreezeChecks ? 0 : sCbChecks.Count);')) { console.log('FAIL CbRoundTrip: a lot with a queued page-in check must count pending (CbNotDone) and CloudedBornLeft must wait for it'); process.exit(1); }
 console.log('round trip names differing classes ok');
+// rerun-open-1209 (BP 1208 TreeFirSmall 68/69, TreePalmDate): the page-in check applies EA's save-time SpeedTree merge (docs/370 §120)
+// the same way the round trip does: a merged tree whose twin is alive counts as its twin, against the mark's ids (sCbMarkIds, set at
+// both marks, cleared with the mark classes)
+{
+  const fin = born.slice(born.indexOf('static void CbFinish('), born.indexOf('static void CbFinish(') + 6000);
+  const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
+  const hbs = fs2('CloudedHouseboats.cs');
+  if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }
+  if (!pim.includes('if (j < 0) continue;') || !pim.includes('st.Count++') || !pim.includes('if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);') || !pim.includes('" at=pagein"')) { console.log('FAIL CbPageInTreeMerged: twin alive only, count + census recomputed, logged at=pagein'); process.exit(1); }
+  if (!born.includes('sCbMarkIds[lot.LotId] = st.Ids;') || !hbs.includes('sCbMarkIds[id] = r.St.Ids;') || !/sCbMarkClasses\.Clear\(\);[^\n]*sCbMarkIds\.Clear\(\);|sCbMarkIds\.Clear\(\);[^\n]*sCbMarkClasses\.Clear\(\);/.test(born)) { console.log('FAIL sCbMarkIds: set at both marks, cleared with sCbMarkClasses'); process.exit(1); }
+  console.log('page-in tree merge ok');
+}
+function fs2(n: string) { return readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8'); }
+
 
 // docs/370 §37: every clouded diag line goes out whole (split pieces, never cut at 470), the level diff rides on the differs and
 // roundtrip-diff lines, and the round trip ends with the summary line.

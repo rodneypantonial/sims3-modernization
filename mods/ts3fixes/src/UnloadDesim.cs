@@ -153,6 +153,7 @@ namespace Ts3Fixes
         }
 
         static readonly List<SimDescription> sUdGone = new List<SimDescription>();   // de-instantiated this world (harness check only)
+        static readonly List<ulong> sUdHomeForced = new List<ulong>();   // homes the desimhome check re-clouded this world (once each)
         static void UdFade(Sim s)
         {
             if (UdPlayer(s)) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
@@ -235,6 +236,26 @@ namespace Ts3Fixes
             catch (Exception) { }
         }
 
+        // docs/386 G2 (rerun-open-1209, CompatResolve CrRm*): NRaas RecoverMissingSimTask.Allowed before the mod's body. olfxjig 1209:
+        // ErrorTrap "Recover Missing Logs: Bennett Obi" after clouded-desim faded him; a rebuild on a clouded home is a Sim on a
+        // terrain-only lot. true = refuse (the mod's caller then skips the Sim, as for its own placeholder rule).
+        static int sUdRecoverRefused;
+        static bool UdRecoverRefused(SimDescription d, string mod)
+        {
+            bool refuse;
+            try
+            {
+                Lot home = d == null ? null : d.LotHome;
+                SimDescription held;
+                refuse = UnloadDesimCore.RecoverRefused(UdOn(), d == null || d.CreatedSim != null, IsPlayerDesc(d),
+                    home != null && CbIndex(home.LotId) >= 0, d != null && sFt4Desc.TryGetValue(d.SimDescriptionId, out held) && held == d);
+            }
+            catch (Exception) { return false; }   // unreadable: the mod's own answer (unknown scope is never refused)
+            if (!refuse) return false;
+            if (sUdRecoverRefused++ < 32) UdLog("clouded-desim: recover-refused sim=" + d.FullName + " by=" + mod + " home=0x" + (d.LotHome == null ? 0UL : d.LotHome.LotId).ToString("X16") + " n=" + sUdRecoverRefused);
+            return true;
+        }
+
         // harness "cloudedborn desimhome": a de-instantiated NPC whose home is still out is made for its home lot through EA's
         // SimDescription.Instantiate(Lot) (the destination hook pages the lot in first), then sent home with EA's MakeSimGoHome
         // pos = place it by position at the home's entry point (EA SendSimHome), D4: the base Instantiate hook pages the home in
@@ -255,6 +276,27 @@ namespace Ts3Fixes
             // hook paged it in (sv-clouded-proxy c1207r1f: Leighton Sekemoto "pagein-for ... why=go home" flushed the re-cloud, so
             // the forced check had nothing left); report that page-in, labelled via=natural
             if (sUdNatHome != null) { CbDiag(sUdNatHome); return sUdNatHome; }
+            // forced (docs/TESTING: force, never wait): re-cloud the loaded home of one de-instantiated NPC through the harness op
+            // (every re-cloud gate applies); the step polls desimhome, so the next call finds that resident with its home out
+            if (sRcJob != null) return "clouded-desim: gohome-wait recloud busy " + sRcJob + " (gone " + sUdGone.Count + ")";
+            foreach (SimDescription d in sUdGone)
+            {
+                Lot home = null;
+                int hf;
+                try
+                {
+                    home = d == null ? null : d.LotHome;
+                    hf = UnloadDesimCore.HomeForce(d == null || d.CreatedSim != null, IsPlayerDesc(d), home != null && !home.IsWorldLot,
+                        home != null && CbIndex(home.LotId) >= 0, home != null && sUdHomeForced.Contains(home.LotId));
+                }
+                catch (Exception) { hf = UnloadDesimCore.kHfScope; }   // unreadable = unknown scope: untouched
+                if (hf != UnloadDesimCore.kHfYes) continue;
+                sUdHomeForced.Add(home.LotId);
+                string b = RcHarness("recloud:0x" + home.LotId.ToString("X16"));
+                string w = "clouded-desim: gohome-wait sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16") + " " + b + " (gone " + sUdGone.Count + ")";
+                CbDiag(w);
+                return w;
+            }
             string n = "clouded-desim: gohome-check none (gone " + sUdGone.Count + ")";
             CbDiag(n);
             return n;
@@ -376,7 +418,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out

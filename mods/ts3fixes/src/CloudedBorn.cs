@@ -437,7 +437,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
+            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -562,7 +562,7 @@ namespace Ts3Fixes
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
-                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; CiMark(lot.LotId, st.Ids);
+                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids);
                         FpMark(lot, lot.LotId, markSp);   // docs/370 §145 (kCloudedBornIdentity; nothing when off)
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
@@ -822,6 +822,7 @@ namespace Ts3Fixes
         // each marked lot's classes (diag only: names what a differing page-in or round trip lacks); bounded by one world's marked
         // lots, kept for the session (the round trip after a reload reads them, docs/370 §35), cleared at the next mark
         static readonly Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
+        static readonly Dictionary<ulong, List<ulong>> sCbMarkIds = new Dictionary<ulong, List<ulong>>();   // the same mark's ids (CbPageInTreeMerged)
         // §104 R3: each marked lot's native-only keys (all of them, effects excluded as R1 counts them), same lifetime as sCbMarkClasses
         static readonly Dictionary<ulong, List<string>> sCbMarkNoScript = new Dictionary<ulong, List<string>>();
         static readonly Dictionary<ulong, List<string>> sCbMarkLv = new Dictionary<ulong, List<string>>();   // the same with "@L<level>" (§37)
@@ -1443,6 +1444,7 @@ namespace Ts3Fixes
             CbLotState st = CbStateMk(lot, id, null, "pagein");   // §104 R1 + R2, as the mark
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
+            CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
             int twins = CbSettleKept(lot, id, st.Classes);
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
@@ -2165,7 +2167,31 @@ namespace Ts3Fixes
 
         // docs/370 §120: the save-time tree merge records ts3native keeps (TreeDropDiag=1; none on an older build or with the diag off,
         // so nothing is left out and a lost tree stays a diff)
-        static List<ulong> CbTreeMerged(ulong lot, CbLotState a, CbLotState b, List<ulong> twins)
+        static List<ulong> CbTreeMerged(ulong lot, CbLotState a, CbLotState b, List<ulong> twins) { return CbTreeMergedIds(lot, a.Ids, b.Ids, twins); }
+
+        // docs/370 §120 at a page-in (rerun-open-1209, bp-treededupe 1209 0x6C11003475C24E60 TreeFirSmall 68/69, 0x6C1100342B1C14A0
+        // TreePalmDate 98/99): a save-complete page-in's check waits out the world builder data objects past the save drain (180
+        // frames), EA's save-time merge then destroys one tree of a same-model group, and the check compared the post-save lot with the
+        // pre-save mark. A mark id the merge records name as removed, whose kept twin is alive now, is counted back with the twin's class
+        // and level (vanilla's own save drops it the same way); one left-out line each. No records (old native, TreeCountLog=0): a diff.
+        static int CbPageInTreeMerged(ulong id, CbLotState st)
+        {
+            List<ulong> mark;
+            if (!sCbMarkIds.TryGetValue(id, out mark) || mark == null) return 0;
+            List<ulong> twins = new List<ulong>(), merged = CbTreeMergedIds(id, mark, st.Ids, twins);
+            int n = 0;
+            for (int t = 0; t < merged.Count; t++)
+            {
+                int j = st.Ids.IndexOf(twins[t]);
+                if (j < 0) continue;
+                st.Classes.Add(st.Classes[j]); st.Lv.Add(st.Lv[j]); st.Count++; n++;
+                CbDiag(CloudedCore.TreeLeftOutLine(id, merged[t], twins[t]) + " at=pagein");
+            }
+            if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
+            return n;
+        }
+
+        static List<ulong> CbTreeMergedIds(ulong lot, List<ulong> saved, List<ulong> now, List<ulong> twins)
         {
             int n = (int)CloudedIc.TreeMerge(-1, 0);
             List<ulong> rl = new List<ulong>(), rr = new List<ulong>(), rk = new List<ulong>();
@@ -2175,7 +2201,7 @@ namespace Ts3Fixes
                 rk.Add(((ulong)CloudedIc.TreeMerge(i, 3) << 32) | CloudedIc.TreeMerge(i, 2));
                 rl.Add(((ulong)CloudedIc.TreeMerge(i, 5) << 32) | CloudedIc.TreeMerge(i, 4));
             }
-            return CloudedCore.TreeMergeLeftOut(lot, a.Ids, b.Ids, rl, rr, rk, twins);
+            return CloudedCore.TreeMergeLeftOut(lot, saved, now, rl, rr, rk, twins);
         }
 
         // round trip evidence (CloudedCore.RuleRoundTrip): EA spawner spirits on the lot now (InsectSpawner / RockGemMetalSpawner /

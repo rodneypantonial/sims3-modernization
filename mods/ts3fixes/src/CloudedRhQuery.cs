@@ -260,6 +260,7 @@ namespace Ts3Fixes
                 "Sims3.Gameplay.Tutorial.IntroTutorial.TutorialOverEvents",   // IStadium / ITheatre / ShoppingRabbitHole
             }) CloudedRhQueryCore.Site(s, CloudedRhQueryCore.kPad);
             CloudedRhQueryCore.Site("Sims3.Gameplay.Situations.BarBrawlSituation.CallPoliceAndJoinBrawl", CloudedRhQueryCore.kPadDraw);   // draw, result unused
+            CloudedRhQueryCore.Site("Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds", CloudedRhQueryCore.kAway);   // rerun-open-1209: exact not-there (CloudedRhQueryCore.ExactNotThere)
             // kCloudedRhqLength's class 1 Length sites: ApplyCloudedRhqLengthTuned (Fixes.ApplyTuned), here the tuning read false
             sRhqJoin["Sims3.Gameplay.Actors.Sim+GoShopping.Run"] = new RabbitHoleType[] { RabbitHoleType.Clothing, RabbitHoleType.Grocery };
             Patch(typeof(SimRoutingComponent), "CheckAndUpdateRouteForStations", typeof(RhqStationHook), "StationsHook", "StationsOrig");
@@ -284,6 +285,21 @@ namespace Ts3Fixes
             };
             foreach (string s in sites) CloudedRhQueryCore.Site(s, CloudedRhQueryCore.kPadDraw);
             TunedLog("kCloudedRhqLength", true, sites.Length + " Length-only query sites");
+        }
+
+        // CloudedRhQueryCore.NotThere's household guard, read only for an exact not-there site: an active-household Sim on an out lot
+        // (or an unreadable household) keeps EA's page-in
+        static bool RhqHhOnOut(int cls, string site)
+        {
+            if (cls != CloudedRhQueryCore.kAway || !CloudedRhQueryCore.ExactNotThere(site)) return false;
+            try
+            {
+                Sims3.Gameplay.CAS.Household h = Sims3.Gameplay.CAS.Household.ActiveHousehold;
+                if (h == null || h.Sims == null) return false;   // no selectable Sim yet (world load): nothing to start
+                foreach (Sim s in h.Sims) { Lot l = s == null ? null : s.LotCurrent; if (l != null && !l.IsWorldLot && CbIndex(l.LotId) >= 0) return true; }
+                return false;
+            }
+            catch (Exception) { return true; }
         }
 
         static bool RhqLive() { return RhqOn() && sRhAnyOut && !sRhPaging && !tRhqPass && !OnWorker(); }
@@ -317,7 +333,7 @@ namespace Ts3Fixes
                         if (pl != null) return pl;
                         site += " (pad fallback)"; cls = CloudedRhQueryCore.kUnknown;
                     }
-                    if (RhAwayOn() && CloudedRhQueryCore.Away(cls, site)) { RhqNote(CloudedRhQueryCore.kAway, site, 0); return OfTypeOrig(t); }   // docs/376 sec. 11.1: not there
+                    if (CloudedRhQueryCore.NotThere(cls, site, RhAwayOn(), RhqHhOnOut(cls, site))) { RhqNote(CloudedRhQueryCore.kAway, site, 0); return OfTypeOrig(t); }   // docs/376 sec. 11.1: not there
                     List<RhqRec> outs = RhqOut(typeof(RabbitHole), t);
                     if (cls == CloudedRhQueryCore.kCount && outs != null)
                     {

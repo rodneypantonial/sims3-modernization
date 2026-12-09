@@ -129,6 +129,11 @@ const MUTATIONS: [string, string, string][] = [
   ['§88 reload-in leaves out a saved native-only object under a new id (rerun1)', 'if (renamed > 0) renamed--;', 'if (renamed > 1000000) renamed--;'],
   ['§11.10 candidate list advances on a retry in flight', 'if (answer == null || answer.Contains(" in flight")) return false;', 'if (answer == null) return false;'],
   ['§11.10 candidate list stops at a non-household refusal (pre-fix)', 'return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");', 'return false;'],
+  // rerun-open-1209: a picking op keeps its pick across in-flight retries
+  ['rerun-open-1209 bare recloud re-picks on a retry (olfxjig Bennett Obi 4x)', 'return op == "recloud" || op == "recloud-npc"', 'return op == "recloud-npc"'],
+  ['rerun-open-1209 recloud-npc re-picks on a retry (1208k)', 'op == "recloud" || op == "recloud-npc" ||', 'op == "recloud" ||'],
+  ['rerun-open-1209 recloud-kind re-picks on a retry', '(op != null && op.StartsWith("recloud-kind:"))', 'false'],
+  ['rerun-open-1209 every op kept (explicit list re-tried as a pick)', 'return op == "recloud" || op == "recloud-npc" || (op != null && op.StartsWith("recloud-kind:"));', 'return op != null;'],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
@@ -208,6 +213,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('rl2.State = s.State;', '')]],
   ['§88 reload-in census drops load-time native-only objects (RecloudCore.ReloadNow)', (_b, r) => r.includes('now = RecloudCore.ReloadNow(now, saved, hidden);'),
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
+  ['rerun-open-1209 RcRun reuses the kept pick and stores it', (_b, r) => inOrder(r, ['bool kept = RecloudCore.PickKept(op);', 'if (kept && sRcNpcPick != 0) id = sRcNpcPick;', 'if (id == 0) id = RcPick();', 'if (kept) sRcNpcPick = id;']),
+    (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
