@@ -65,6 +65,10 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.LotCount(24, 2) == CloudedEpCensusCore.LotCount(22, 0), "3: Sim content out of the mark count");
         Check(CloudedEpCensusCore.LotCount(23, 1) == CloudedEpCensusCore.LotCount(24, 2), "3: Sim content out of both ends");
         Check(CloudedEpCensusCore.LotCount(23, 0) != CloudedEpCensusCore.LotCount(22, 0), "3: lot content still counts");
+        // §169: the unlisted, unparented Spirit of the fix2e Egypt lots (mark 93 / worth 5121, page-in 92 / 5096: unlisted=1[...Spirit v=25 parent=none])
+        Check(CloudedEpCensusCore.UnlistedSpiritOut(true, false), "169: unlisted unparented Spirit is no lot content");
+        Check(!CloudedEpCensusCore.UnlistedSpiritOut(true, true), "169: a parented Spirit still counts");
+        Check(!CloudedEpCensusCore.UnlistedSpiritOut(false, false), "169: another unlisted object still counts");
 
         // C: no-arg void instance calls bind; static, valued, argument or target-less calls keep Invoke
         Check(CloudedEpCensusCore.BindCall(false, true, 0, true), "C: SetupEventListening binds");

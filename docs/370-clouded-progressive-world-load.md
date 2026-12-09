@@ -7180,3 +7180,23 @@ Set `clouded-1208l-ea169-sp-fix2e` (ts3fixes only; asi / ini / agent = fix2d byt
 (RUN FIRST, correctness): Egypt / China / France census + sweep, SU census + sweep + roundtrip, MF roundtrip; forbids
 `tomb treasure replay ... spawn=[1-9]... made=0` and the missing-field line on top of fix2d's checks. Rerun check: `made=` = `spawn=`,
 `tomb treasure check ... kept=1` on 0xF5900029235C4D10, and `parts ... at=mark` lines on the N+1 lots.
+
+## 169. EP census fix2f: unlisted spawner Spirit, chest keystone panel (2026-12-09, `bugfix/ea-ep-census2-1209` / `bugfix/clouded-ep-census2-1209`, built, NOT RUN)
+
+Source: EA `world-census-ep-fix2e-1209-ea` Egypt census, step 26 `roundtrip listed 13 equal 9 differs 4`. The fix2e package is the
+fix2e source (builds.json srcDigest = `ls-tree` of ab2cb257a; the queue's "older than ts3fixes source" warning was the checkout
+mtime of the same blobs, not a gap). Verdict: our bug (census), 4 lots [verified from the ts3native.log lines]:
+- **Spirit, 3 lots** (`0xF590002BBF2FB520` 93/92 worth 5121/5096, `0xF5900029188E5620` 494/493 worth 389276/389239,
+  `0xF590002AA5C9BB80` 57/55 worth 27373/27273). The `parts ... at=mark` line lists `unlisted=N[...Spirit v=25|37|25+75 parent=none]`:
+  in the lot's vector with a script proxy, not returned by the lot query, so the mark counts it (count and worth) and the page-in has
+  none; each worth diff equals the Spirit values exactly. They were made before our §165 hooks could record them (world load /
+  save), so §165's origin rule never applied. Rule `CloudedEpCensusCore.UnlistedSpiritOut`: an unlisted, unparented Spirit is no lot
+  content at every end (CbState: out of the native count and of worth; listed or parented ones still count).
+- **Chest keystone panel** (`0x6C11002A4B3CE350` 230/231, `TreasureChestKeystonePanel` on a `TreasureChestEgypt` slot 0, id made by the
+  replay): `ResetTreasureChestSettings` destroys the old panel and parents a new one; the new object is not in the lot vector yet, so
+  the id diff (fix2d) missed it, as it missed the spawn-point treasure. Kept by the §168 rule (`TreasureKeep`: born row, TravelComplete
+  seen, id not in the mark) in the replay and at the check (`CbTreasureKeepChests`; the check line now carries `chests=`).
+- **Sim-held on worth: no evidence.** Every `parts` line has `held=0 simheld=0/0 simheld-worth=0`; the worth diffs are the Spirit values.
+  I-742-2 stays unproven; worth rule unchanged.
+Set `clouded-1208l-ea169-sp-fix2f` (ts3fixes only; asi / ini / agent = fix2d bytes). Rerun check: no `differs` line, `roundtrip ...
+differs 0`, `tomb treasure replay ... made=` counts the panel, `tomb treasure check ... chests=`.
