@@ -7675,3 +7675,100 @@ Effort: build ~1-2 h agent time after the run names the paths; one BP job (~25 m
 
 **Next run.** `careers-1208o-rerun1-1209` (pinned to 653a45ef1) carries load-drop and leave-run; add G-a..c first (package
 rebuild + repin) if the rerun has not started, else read load-drop / leave-run and decide shape (i) / (ii) from the owner field.
+
+## 170. Speaker reload fix: EA loses the wall speaker's stereo effect on a plain save / reload (2026-12-09, `bugfix/speaker-reload-fix-1209`, EA port `bugfix/ea-speaker-reload-1209`, built, NOT RUN)
+
+EA bug, independent of clouding (Rodney: fix EA bugs too). EA job `masterpush-vanilla-reload-ss-1209-ea` (EA 1.69, clouded off,
+release defaults): Starlight Shores lot `0x5DE50042E9F4D110`, 3 wall speakers under a `StereoCheap`: before the save
+`n=3 fxm=3` (fx 80475205 = mfx), after the in-game reload `n=3 fxm=0` (fx 2A7BABD3, the speaker's own `ep6SpeakerWallMounted_main`),
+`on=1 bc=0 mon=0` both times (the stereo was off, so no broadcaster to lose). This confirms docs/51 I-737-2.
+
+### 170.1 Root cause (static, decompiled 1.67; ledger docs/51 §755)
+
+- `GameObject.Init(postLoad)` (Sims3GameplaySystems, GameObject.cs:6124-6167): `OnLoad()`, then `LotManager.PlaceObjectOnLot`
+  (-> `WallMountedSpeaker.InternalOnSetLotCurrent`, WallMountedSpeaker.cs:847-858, sets `StereoMaster` to the lot's master), then
+  `OnStartup()`.
+- The `StereoMaster` setter (WallMountedSpeaker.cs:517-535) calls `Stereo.AddPeripheralStereoSpeaker` only when the reference changes;
+  the loaded `mStereoMaster` is already the same stereo, so nothing is pushed.
+- `WallMountedSpeaker.OnStartup` (:813-833) ends with `SetupEffects(speakerVfxName)`: the speaker's own default effect. It would
+  overwrite a push made at placement anyway.
+- `SetupEffects(string)` callers: `OnStartup` and `DoReset` (:901-903, both the default) and `Stereo.AddPeripheralStereoSpeaker`
+  (Stereo.cs:4394-4406, the master's `SpeakerVfxName`). Nothing else re-makes the effect. `Stereo.OnLoad` (:3210) does not touch
+  the speakers. `mAdditionalSpeakers` and `mStereoMaster` are saved fields, so the list survives and only the effect is lost (plus, for
+  a playing master, the speaker's broadcaster, which is made only by the push or `OnRepaired`).
+- **Hook or replay:** EA's own fix would be one line in `OnStartup` (use the master's name when `mStereoMaster != null`). We cannot
+  hook it cleanly: ts3fixes cannot replace an EA method body without shipping a core mod (a modified Sims3GameplayObjects that
+  conflicts with every other core mod), and a native patch of JIT-compiled Mono code is fragile. The replay after the load, with EA's
+  own `AddPeripheralStereoSpeaker`, runs once per load on a handful of objects and gives the same end state. Chosen: replay.
+
+### 170.2 Fix: `kSpeakerReloadFix` (ts3fixes, default off; `SpeakerReload.cs`)
+
+At `World.OnWorldLoadFinished` (Instantiator's world-load list), every lot holding a `WallMountedSpeaker`
+(`Queries.GetObjects<WallMountedSpeaker>()`, the only `IPeripheralStereoSpeaker`, §166.1) gets the §166 re-push, shared code
+`MrpPushLot` (extracted from `MrpRun`, no behaviour change there): `kAdd` (EA's whole `AddPeripheralStereoSpeaker`), `kAddDrop`
+(an off speaker under a playing master: the call, then `TurnOff`'s broadcaster cleanup), `kListFx` (a broken speaker: list + effect
+steps only, §166.6), no master = skipped. It does not need clouding and does not read the clouded switches; with clouding on, page-ins
+still go through §166 (pushing twice is idempotent: the list add is guarded, the effect is re-made with the same key).
+
+**Household rule (decided 2026-12-09, household lots included).** The first build skipped the active / selected household's lot and
+deferred unknown scope; that skip is dropped. Reasoning: CLAUDE.md keeps proven-exact EA bug fixes for controlled Sims, and the
+exemption exists for shortcuts (teleport, fake, skip, cut, relaxed path). This fix is none of those: it calls EA's own
+`AddPeripheralStereoSpeaker` (or, for a broken speaker, that call's own list + effect steps, §166.6) on a speaker EA already lists
+under that master, so the result is the state EA itself makes at every master change and that the player saw before the save; the
+player's own home is where speakers matter most. The one difference from "the screen before the save" is a speaker EA reset
+(`DoReset`, :901-903: default effect, broadcaster dropped, master kept): vanilla keeps the default effect until the next master change,
+the fix gives it the master's. That is the same EA bug (a listed speaker showing the default effect), not a shortcut, and a vanilla
+reload already loses the effect of every speaker; no Sim state, interaction or save data differs (effect handle and, for a playing
+master, the broadcaster EA's own push makes). So no part is inexact in the household sense and no `HhExempt` / `Fixes.HouseholdExempt`
+split is needed. Scope therefore is not read at all: no deferral, no alarm. Counter 6116 and `household-lots=` count the household
+lots that got a push (info).
+
+Lines: `speaker-reload: lots=N pushed=P list-fx=L no-master=M household-lots=H` (once per load when on);
+`speaker-reload: lot=0x.. pushed=P list-fx=L[ household=1]` per lot that got a push.
+Counters 6113 pushed, 6114 list-fx, 6115 no master, 6116 household lots pushed (registry `fixes-6113`).
+Ship rule: default off (project rule for new fixes). Default-on candidate under "rare crash / EA bug fixes on by default" only after
+the queue below passes (repro + verify).
+
+### 170.3 Tests, builds, queues, readiness (offline, 2026-12-09)
+
+- **Selftest** `tools/selftest/cloudedmasterpush/run.ts` (extended): 8 wiring rules (switch default off and in TUNING_XML, hooked at
+  world load, switch gate before any push, no clouding switch read, no scope skip or deferral (household included, §170.2), household
+  lots counted, the page-in re-push and the reload share `MrpPushLot`) and 8 wiring mutants, all killed: `srl-default-on`,
+  `srl-tuning-missing`, `srl-not-hooked`, `srl-gate-removed`, `srl-needs-clouding`, `srl-household-skipped`,
+  `srl-household-uncounted`, `srl-own-push`. The replay decision (`SpeakerReplay`) and the
+  scope rule (`Scope`) are the §166 core (16/16 outcomes, 15 core + 1 model mutants), including the "save-loaded start" cases of the
+  32-combination model (default effect, no broadcaster, list kept), which is exactly the reload state.
+- **Coverage**: the new game half (`SpeakerReload.cs`: 1 method) is not run offline; its branches (gate, push, per-lot line, household
+  count) are pinned by the wiring rules above; the live repro covers `kAdd` on a non-household lot only (open: a household-lot speaker run). householdexempt 42 / 42 (SpeakerReload.cs is outside its sweep's file set;
+  its household test is in cloudedmasterpush).
+- **Static**: Steam build compiles, `refs-resolve-check` 0 unresolved (Steam 1.67; the one by-name miss is the known ts3agent
+  `CasHandlers.cs:470`); EA port checked against 1.69 (§170.4).
+- **Builds**: Steam `ts3fixes.package.speaker-reload-1209` (release defaults + `kSpeakerReloadFix`, for the 1208q fold; the merger
+  adds the switch to the 1208q on-list). EA: see §170.4.
+- **Pre-mortem** (each closed):
+  1. Active household not set at `OnWorldLoadFinished`: no longer matters (scope is not read).
+  2. The speaker lot is the played lot: allowed now (§170.2); the repro's speaker lot is not the played lot (Villa De Grande
+     `0x5DE50042E8863420`), so the household case is covered by the wiring rules, not live.
+  3. Master not yet linked at load (new game from the world file, before EA's rank alarm): `no-master`, nothing pushed; EA's rank alarm
+     pushes later as in vanilla (the first rows line, `fxm=3` in the vanilla job).
+  4. Alarm left from an earlier world: none any more (no deferral).
+  5. The switch read back: `settings on: ... kSpeakerReloadFix` required on the on arm, forbidden on the off arm.
+  6. Off arm hollow (EA stops losing it): the off arm requires the after-reload line with `fxm=0`; if EA keeps the effect the off arm
+     FAILs and the fix is moot.
+  7. Double push with clouding on: idempotent (above); clouding is off in both arms.
+  8. A broken or off speaker under a playing master: §166.6 rules (kListFx / kAddDrop), tested offline; the SS stereo is off at the
+     save, so the repro covers `kAdd` only (the broadcaster branch cannot fire).
+
+### 170.4 EA port (`bugfix/ea-speaker-reload-1209` off `bugfix/ea-master-repush-1209`)
+
+Same code (cherry-picked). EA set `clouded-1208l-ea169-sp-fix3c` = fix3b + `kSpeakerReloadFix` (ts3fixes only; asi / ini / agent =
+fix3b bytes), plus `-fix3c-vanilla` (release defaults + `kSpeakerReloadFix`) and `-fix3c-vanilla-off` (release defaults, same
+commit) for the queue. Queue `ss-speaker-reload-1209-ea` (correctness, NOT RUN): the vanilla save / reload repro
+`masterpush-vanilla-reload-ss-ea` twice, clouded off: arm on (both rows lines `n=k fxm=k`, a pushed line for the speaker lot, a summary
+line with `pushed>0`, switch read back) and arm off (after the reload `fxm=0`, no `speaker-reload:` line, switch not on).
+`scriptErrorsMax: 0`; no household-untouched forbid (household lots included by design, §170.2).
+Builds (2026-12-09, ts3fixes built against `game-copy/assemblies-ea169`, `refs-resolve-check --game assemblies-ea169`: 0 unresolved,
+1 known by-name miss `CasHandlers.cs:470`): ts3fixes `-fix3c` 684b9b2b5d91 (fix3b's 53 non-default switches + `kSpeakerReloadFix`),
+`-fix3c-vanilla` f7522d8c1830, `-fix3c-vanilla-off` bf1918224ebd; asi f6fb5a97b76a / ini ceb21da6a639 / agent b431ab56b789 (fix3b bytes).
+Readiness: selftest `cloudedmasterpush` PASS (19 wiring + 15 core + 1 model mutants killed, core 16/16 branches); queue dry-run
+`TS3_MACHINE=ea-laptop TS3_LAUNCH=ea` clean (preflight ok, regexCases pass, builds registered).

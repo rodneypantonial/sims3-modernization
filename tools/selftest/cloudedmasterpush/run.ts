@@ -47,7 +47,7 @@ const coreMutants: [string, string][] = [
 for (const [tag, src] of coreMutants) { if (runCore(tag, src, true)) fail(`core mutant ${tag} survived`); else console.log(`PASS core mutant ${tag} killed`); }
 
 // wiring rules of the game half, as a function so its own mutants can be checked
-const files = { inst: 'Instantiator.cs', mp: 'CloudedMasterPush.cs', born: 'CloudedBorn.cs', rc: 'CloudedRecloud.cs', fp: 'CloudedFingerprint.cs' } as const;
+const files = { inst: 'Instantiator.cs', mp: 'CloudedMasterPush.cs', born: 'CloudedBorn.cs', rc: 'CloudedRecloud.cs', fp: 'CloudedFingerprint.cs', sr: 'SpeakerReload.cs' } as const;
 type Src = Record<keyof typeof files, string>;
 const real: Src = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, readFileSync(join(SRC, f), 'utf8')])) as Src;
 const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf(b, i + a.length)); };
@@ -73,6 +73,18 @@ function rules(s: Src, tuning: string): string[] {
   const det = s.rc.indexOf('try { detached = RcDetach(kept); }'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSlice sl = new RcSlice();');
   if (!(det > 0 && mk > det && mk < drop)) e.push('RcOut: MrpMark once the row is written (after the detach), before the drop');
   if ((s.rc.match(/MrpWorldReset\(\);/g) ?? []).length < 2) e.push('world load / quit must drop the marks');
+  // kSpeakerReloadFix (docs/370 §170): the same push after a plain save load, own switch, no clouding needed, same scope rule
+  if (!s.inst.includes('[Tunable] public static bool kSpeakerReloadFix = false;')) e.push('kSpeakerReloadFix must exist, default off');
+  if (!tuning.includes('<kSpeakerReloadFix value="False" />')) e.push('kSpeakerReloadFix missing from TUNING_XML');
+  if (!s.inst.includes('try { Fixes.SpeakerReloadWorldLoad(); } catch (Exception) { }')) e.push('SpeakerReloadWorldLoad must run at World.OnWorldLoadFinished');
+  const srl = between(s.sr, 'internal static void SpeakerReloadWorldLoad()', 'int[] c = PatchCounters();');
+  const gate = srl.indexOf('if (!Instantiator.kSpeakerReloadFix) return;'), pu = srl.indexOf('MrpPushLot(lot, lot.LotId, ref pushed, ref listFx, ref noMaster);');
+  if (gate < 0 || pu < 0 || gate > pu) e.push('speaker reload: switch gate before any push');
+  if (s.sr.includes('cloudedborn') || s.sr.includes('MrpOn()')) e.push('speaker reload must not need clouding');
+  // exact EA bug fix (docs/370 §170.2): household lots included, so no scope refusal and no deferral may come back
+  if (s.sr.includes('MrpScope(') || s.sr.includes('kScopeHousehold') || s.sr.includes('kScopeLater')) e.push('speaker reload: no household / unknown-scope skip (exact EA bug fix)');
+  if (!srl.includes('if (lot.Household != null) household++;')) e.push('speaker reload: household lots counted (6116)');
+  if (!s.mp.includes('MrpPushLot(lot, id, ref pushed, ref listFx, ref noMaster);')) e.push('page-in re-push and reload share MrpPushLot');
   return e;
 }
 const tuning = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
@@ -89,6 +101,14 @@ const wiringMutants: [string, Src, string][] = [
   ['scope-removed', { ...real, mp: real.mp.replace('scope == CloudedMasterPushCore.kScopeHousehold', 'false') }, tuning],
   ['expect-always', { ...real, mp: real.mp.replace('on ? CloudedMasterPushCore.Expect(was) : was', 'CloudedMasterPushCore.Expect(was)') }, tuning],
   ['default-on', { ...real, inst: real.inst.replace('kCloudedMasterPush = false;', 'kCloudedMasterPush = true;') }, tuning],
+  ['srl-default-on', { ...real, inst: real.inst.replace('kSpeakerReloadFix = false;', 'kSpeakerReloadFix = true;') }, tuning],
+  ['srl-tuning-missing', real, tuning.replace('<kSpeakerReloadFix value="False" />', '')],
+  ['srl-not-hooked', { ...real, inst: real.inst.replace('try { Fixes.SpeakerReloadWorldLoad(); } catch (Exception) { }', '') }, tuning],
+  ['srl-gate-removed', { ...real, sr: real.sr.replace('if (!Instantiator.kSpeakerReloadFix) return;', '') }, tuning],
+  ['srl-needs-clouding', { ...real, sr: real.sr.replace('if (!Instantiator.kSpeakerReloadFix) return;', 'if (!Instantiator.kSpeakerReloadFix || !ShortcutOn("cloudedborn")) return;') }, tuning],
+  ['srl-household-skipped', { ...real, sr: real.sr.replace('int p0 = pushed, l0 = listFx;', 'if (MrpScope(lot) == CloudedMasterPushCore.kScopeHousehold) continue; int p0 = pushed, l0 = listFx;') }, tuning],
+  ['srl-household-uncounted', { ...real, sr: real.sr.replace('if (lot.Household != null) household++;', '') }, tuning],
+  ['srl-own-push', { ...real, mp: real.mp.replace('MrpPushLot(lot, id, ref pushed, ref listFx, ref noMaster);', '') }, tuning],
 ];
 for (const [tag, s, t] of wiringMutants) { if (rules(s, t).length === 0) fail(`wiring mutant ${tag} survived`); else console.log(`PASS wiring mutant ${tag} killed`); }
 // branch coverage of the core: each decision wrapped in Cov.B, outcomes seen by the cases (both outcomes of every decision = full)
