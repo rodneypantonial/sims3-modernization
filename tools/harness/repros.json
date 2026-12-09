@@ -185703,6 +185703,379 @@
     ]
   },
   {
+    "id": "pet-idle-rearm",
+    "bug": "docs/891: a standing pet briefly takes a tall, thin, Sim-like shape (EA forum 11152167, 11164158; unmodded games too). Its standing idle machine (idle.jazz \"Idle\") holds the graph defaults a_idle_neutral_loop_1 / ProductVersion 0, a name no pack has a pet clip for; EA writes the pet values (a_idle_stand_breathe_x, EP5) only in StandingPosture.SetDefaultIdleAnim, and Sim.OnLoad calls it only for a new game",
+    "fix": "ts3fixes PetIdle.cs: petidlerearm (default off; the detector logs either way), step in Sim.LoopIdle (LoopIdleHook.cs) + one pass per world load, docs/891",
+    "save": "Baseline-BP",
+    "note": "Forced repro: make_sim adds an adult cat to the active household (optional; skip it when the save has one). The check takes the first standing adult cat. \"broken\" / \"fixed\" set its standing machine to the graph defaults and run the same check the LoopIdle step runs (LoopIdle itself refuses a call from another task) and throw on the wrong outcome; \"set\" puts the defaults back while paused before the save, so \"read\" after the reload tells whether the machine keeps its parameters across a load (it does, run 2026-12-08); \"pets\" lists every pet's values (healthy: pv=512). Natural triggers (optional, not scripted): a pair animation on a cat whose machine is left undisposed; a routing push (BePushed).",
+    "expect": "off: seen >= 1 (\"petidle default: <cat> name=85DBCB44 ... from=check\" in ts3native.log), re-armed +0; after the reload: read shows the defaults kept and the world-load pass logs from=load; on: re-armed >= 1 and the cat back on a_idle_stand_breathe_x (3719A5B9) with pv=512; pets: every pet pv=512; no script error, no crash",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petidlerearm": false
+        },
+        "note": "off: detector only"
+      },
+      {
+        "cmd": "make_sim",
+        "args": {
+          "species": "Cat",
+          "age": "Adult"
+        },
+        "waitS": 10,
+        "optional": true,
+        "note": "an adult cat in the active household (optional when the save has one)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "pets"
+          ]
+        },
+        "note": "every pet: posture, name hash, pv (healthy 512)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "broken"
+          ]
+        },
+        "note": "off: seen +1, re-armed +0 (the step throws otherwise)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "paused: the cat cannot pick a new idle before the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "set"
+          ]
+        },
+        "note": "off: the defaults on the kept cat"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "PetIdle-BP"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PetIdle-BP.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PetIdle-BP.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "read"
+          ]
+        },
+        "waitS": 3,
+        "note": "after the reload: the kept cat still on the defaults = the machine keeps its parameters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "from=load counted"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petidlerearm": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "fixed"
+          ]
+        },
+        "note": "on: re-armed +1, breathe and pv 512 (the step throws otherwise)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "pets"
+          ]
+        },
+        "note": "on: every pet pv=512"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "on: re-armed >= 1, errors 0"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petidlerearm": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "pet-idle-version",
+    "bug": "docs/891 §8: EA's idle tuning tags the seven pet versions of the happy-mood idle (ac_/cc_/ad_/cd_/al_/ah_/ch_idle_stand_perkUpHappy_x) BaseGame; their clips exist only in Pets (group 0x48000000), so a pet that picks one is told the base game (petidletrace, 2026-12-08: 3 of 437 picks; filmed 2026-12-09 with that value: no Sim shape)",
+    "fix": "ts3fixes PetIdleVersion.cs: petidleversion (default off), docs/891 §8: BaseGame-tagged pet idles tagged EP5 at world load; off puts the tags back",
+    "save": "Baseline-BP",
+    "note": "In-load A/B through the check: \"version\" applies the switch at once (on: tag EP5, off: put back) and lists the pet idles still tagged BaseGame. Needs Pets (EP5). The visible part (no Sim pose) shows in play with petidletrace: ac_idle_stand_perkUpHappy_x picks then carry pv=512 and no BAD; tools/pet-idle-clips.ts checks the keys.",
+    "expect": "off: BaseGame >= 1 pet idles incl. ac_idle_stand_perkUpHappy_x (7 on a full install); on: all tagged EP5, BaseGame 0; off again: the same idles back to BaseGame; no script error",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petidleversion": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "version"
+          ]
+        },
+        "mustMatch": "^switch False; off: \\d+ pet idles back to BaseGame; pet idles now: BaseGame [1-9]\\d* .*ac_idle_stand_perkUpHappy_x",
+        "max": 600,
+        "note": "off: the BaseGame pet idles as EA parsed them"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petidleversion": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "version"
+          ]
+        },
+        "mustMatch": "^switch True; on: [1-9]\\d* pet idles tagged BaseGame now EP5 .*ac_idle_stand_perkUpHappy_x.*; pet idles now: BaseGame 0, EP5 [1-9]\\d*$",
+        "max": 600,
+        "note": "on: every pet idle EP5"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petidleversion": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "version"
+          ]
+        },
+        "mustMatch": "^switch False; off: [1-9]\\d* pet idles back to BaseGame; pet idles now: BaseGame [1-9]\\d* ",
+        "max": 600,
+        "note": "off again: EA's tags back"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petidleversion": false
+        }
+      }
+    ],
+    "regexCases": {
+      "^switch False; off: \\d+ pet idles back to BaseGame; pet idles now: BaseGame [1-9]\\d* .*ac_idle_stand_perkUpHappy_x": {
+        "match": [
+          "switch False; off: 0 pet idles back to BaseGame; pet idles now: BaseGame 7 ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x, EP5 529",
+          "switch False; off: 7 pet idles back to BaseGame; pet idles now: BaseGame 7 ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x, EP5 529"
+        ],
+        "noMatch": [
+          "switch True; on: 7 pet idles tagged BaseGame now EP5 (536 pet idles in 1121 idle rows): ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x; pet idles now: BaseGame 0, EP5 536"
+        ]
+      },
+      "^switch True; on: [1-9]\\d* pet idles tagged BaseGame now EP5 .*ac_idle_stand_perkUpHappy_x.*; pet idles now: BaseGame 0, EP5 [1-9]\\d*$": {
+        "match": [
+          "switch True; on: 7 pet idles tagged BaseGame now EP5 (536 pet idles in 1121 idle rows): ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x; pet idles now: BaseGame 0, EP5 536"
+        ],
+        "noMatch": [
+          "switch False; off: 0 pet idles back to BaseGame; pet idles now: BaseGame 7 ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x, EP5 529",
+          "switch False; off: 7 pet idles back to BaseGame; pet idles now: BaseGame 7 ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x, EP5 529"
+        ]
+      },
+      "^switch False; off: [1-9]\\d* pet idles back to BaseGame; pet idles now: BaseGame [1-9]\\d* ": {
+        "match": [
+          "switch False; off: 7 pet idles back to BaseGame; pet idles now: BaseGame 7 ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x, EP5 529"
+        ],
+        "noMatch": [
+          "switch False; off: 0 pet idles back to BaseGame; pet idles now: BaseGame 7 ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x, EP5 529",
+          "switch True; on: 7 pet idles tagged BaseGame now EP5 (536 pet idles in 1121 idle rows): ac_idle_stand_perkUpHappy_x cc_idle_stand_perkUpHappy_x ad_idle_stand_perkUpHappy_x al_idle_stand_perkUpHappy_x cd_idle_stand_perkUpHappy_x ah_idle_stand_perkUpHappy_x ch_idle_stand_perkUpHappy_x; pet idles now: BaseGame 0, EP5 536"
+        ]
+      }
+    }
+  },
+  {
+    "id": "pet-idle-reactions",
+    "bug": "docs/891 §9: EA's reaction tuning names four pet clips no pack has: CheckOut ac_checkOutNewObject_x, PantTonguePet ad_react_stand_ear_perkuplookintensley_x (typo of ad_react_stand_earPerkupLookIntensely_x), and for horses NervousPet ad_react_stand_scaredShiver_x and BlankStarePet ad_react_stand_twistHead_x (dog clips); a pet that plays one asks for a missing clip, the same failure as the perkUpHappy idle (§8)",
+    "fix": "ts3fixes PetReactionClips.cs: petreactionclips (default off), docs/891 §9: at world load those rows point at a clip that exists for every pet they serve (BlankStarePet split: cats keep twistHead, a horses-only copy gets ah_idle_stand_lookAround_x); off puts the rows back",
+    "save": "Baseline-BP",
+    "note": "In-load A/B through the check: \"reactions\" applies the switch at once and lists every reaction row naming one of the four clips or a stand-in, with the pets it serves (IdleInfo.AgeSpeciesRestrictions = the excluded species). Needs Pets (EP5). Stand-in clips checked in the package indexes for every pet they serve (tools/pet-idle-clips.ts keys).",
+    "expect": "off: EA's rows (CheckOut ac_checkOutNewObject_x, NervousPet scaredShiver for horses, PantTonguePet the typo, BlankStarePet twistHead for horses and cats); on: 3 rows renamed and BlankStarePet split (5 changes), none of the four missing names left; off again: EA's rows back; no script error",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petreactionclips": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "reactions"
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^switch False; off: \\d+ changes undone; rows now: (?!.*ah_idle_stand_lookAround_x \\(serves AllHorsesMask\\); BlankStarePet).*CheckOut: ac_checkOutNewObject_x .*NervousPet: ad_react_stand_scaredShiver_x \\(serves AllHorsesMask\\); PantTonguePet: ad_react_stand_ear_perkuplookintensley_x .*BlankStarePet: ad_react_stand_twistHead_x \\(serves AllHorsesMask, AllCatsMask\\)",
+        "note": "off: EA's rows"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petreactionclips": true
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "reactions"
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^switch True; on: [1-9]\\d* changes: .*; rows now: (?!.*(?:ac_checkOutNewObject_x|ear_perkuplookintensley)).*CheckOut: ac_idle_stand_sniffAround_x .*NervousPet: ah_react_earsBackFlickTail_x \\(serves AllHorsesMask\\); PantTonguePet: ad_react_stand_earPerkupLookIntensely_x .*BlankStarePet: ad_react_stand_twistHead_x \\(serves AllCatsMask\\); BlankStarePet: ah_idle_stand_lookAround_x \\(serves AllHorsesMask\\)",
+        "note": "on: stand-ins, BlankStarePet split"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petreactionclips": false
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetIdleCheck",
+          "args": [
+            "reactions"
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^switch False; off: \\d+ changes undone; rows now: (?!.*ah_idle_stand_lookAround_x \\(serves AllHorsesMask\\); BlankStarePet).*CheckOut: ac_checkOutNewObject_x .*NervousPet: ad_react_stand_scaredShiver_x \\(serves AllHorsesMask\\); PantTonguePet: ad_react_stand_ear_perkuplookintensley_x .*BlankStarePet: ad_react_stand_twistHead_x \\(serves AllHorsesMask, AllCatsMask\\)",
+        "note": "off again: EA's rows back"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "petreactionclips": false
+        }
+      }
+    ],
+    "regexCases": {
+      "^switch False; off: \\d+ changes undone; rows now: (?!.*ah_idle_stand_lookAround_x \\(serves AllHorsesMask\\); BlankStarePet).*CheckOut: ac_checkOutNewObject_x .*NervousPet: ad_react_stand_scaredShiver_x \\(serves AllHorsesMask\\); PantTonguePet: ad_react_stand_ear_perkuplookintensley_x .*BlankStarePet: ad_react_stand_twistHead_x \\(serves AllHorsesMask, AllCatsMask\\)": {
+        "match": [
+          "switch False; off: 0 changes undone; rows now: CheckOut: ac_checkOutNewObject_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetAggressive: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetSkittish: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePetSkittish: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NeutralPet: ad_react_stand_twistHead_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ad_react_stand_earPerkupLookIntensely_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ah_idle_stand_lookAround_x (serves AllHorsesMask); NervousPet: ad_react_stand_scaredShiver_x (serves AllHorsesMask); PantTonguePet: ad_react_stand_ear_perkuplookintensley_x (serves AllDogsMask, AllLittleDogsMask); BlankStarePet: ad_react_stand_twistHead_x (serves AllHorsesMask, AllCatsMask); TerrifiedPet: ad_react_stand_scaredShiver_x (serves None);",
+          "switch False; off: 5 changes undone; rows now: CheckOut: ac_checkOutNewObject_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetAggressive: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetSkittish: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePetSkittish: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NeutralPet: ad_react_stand_twistHead_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ad_react_stand_earPerkupLookIntensely_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ah_idle_stand_lookAround_x (serves AllHorsesMask); NervousPet: ad_react_stand_scaredShiver_x (serves AllHorsesMask); PantTonguePet: ad_react_stand_ear_perkuplookintensley_x (serves AllDogsMask, AllLittleDogsMask); BlankStarePet: ad_react_stand_twistHead_x (serves AllHorsesMask, AllCatsMask); TerrifiedPet: ad_react_stand_scaredShiver_x (serves None);"
+        ],
+        "noMatch": [
+          "switch True; on: 5 changes: ac_checkOutNewObject_x -> ac_idle_stand_sniffAround_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); ad_react_stand_scaredShiver_x -> ah_react_earsBackFlickTail_x (serves AllHorsesMask); ad_react_stand_ear_perkuplookintensley_x -> ad_react_stand_earPerkupLookIntensely_x (serves AllDogsMask, AllLittleDogsMask); ad_react_stand_twistHead_x split: AllCatsMask keep it, AllHorsesMask -> ah_idle_stand_lookAround_x;; rows now: CheckOut: ac_idle_stand_sniffAround_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetAggressive: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetSkittish: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePetSkittish: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NeutralPet: ad_react_stand_twistHead_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ad_react_stand_earPerkupLookIntensely_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ah_idle_stand_lookAround_x (serves AllHorsesMask); NervousPet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); PantTonguePet: ad_react_stand_earPerkupLookIntensely_x (serves AllDogsMask, AllLittleDogsMask); BlankStarePet: ad_react_stand_twistHead_x (serves AllCatsMask); BlankStarePet: ah_idle_stand_lookAround_x (serves AllHorsesMask); TerrifiedPet: ad_react_stand_scaredShiver_x (serves None);"
+        ]
+      },
+      "^switch True; on: [1-9]\\d* changes: .*; rows now: (?!.*(?:ac_checkOutNewObject_x|ear_perkuplookintensley)).*CheckOut: ac_idle_stand_sniffAround_x .*NervousPet: ah_react_earsBackFlickTail_x \\(serves AllHorsesMask\\); PantTonguePet: ad_react_stand_earPerkupLookIntensely_x .*BlankStarePet: ad_react_stand_twistHead_x \\(serves AllCatsMask\\); BlankStarePet: ah_idle_stand_lookAround_x \\(serves AllHorsesMask\\)": {
+        "match": [
+          "switch True; on: 5 changes: ac_checkOutNewObject_x -> ac_idle_stand_sniffAround_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); ad_react_stand_scaredShiver_x -> ah_react_earsBackFlickTail_x (serves AllHorsesMask); ad_react_stand_ear_perkuplookintensley_x -> ad_react_stand_earPerkupLookIntensely_x (serves AllDogsMask, AllLittleDogsMask); ad_react_stand_twistHead_x split: AllCatsMask keep it, AllHorsesMask -> ah_idle_stand_lookAround_x;; rows now: CheckOut: ac_idle_stand_sniffAround_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetAggressive: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetSkittish: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePetSkittish: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NeutralPet: ad_react_stand_twistHead_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ad_react_stand_earPerkupLookIntensely_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ah_idle_stand_lookAround_x (serves AllHorsesMask); NervousPet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); PantTonguePet: ad_react_stand_earPerkupLookIntensely_x (serves AllDogsMask, AllLittleDogsMask); BlankStarePet: ad_react_stand_twistHead_x (serves AllCatsMask); BlankStarePet: ah_idle_stand_lookAround_x (serves AllHorsesMask); TerrifiedPet: ad_react_stand_scaredShiver_x (serves None);"
+        ],
+        "noMatch": [
+          "switch False; off: 0 changes undone; rows now: CheckOut: ac_checkOutNewObject_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetAggressive: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetSkittish: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePetSkittish: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NeutralPet: ad_react_stand_twistHead_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ad_react_stand_earPerkupLookIntensely_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ah_idle_stand_lookAround_x (serves AllHorsesMask); NervousPet: ad_react_stand_scaredShiver_x (serves AllHorsesMask); PantTonguePet: ad_react_stand_ear_perkuplookintensley_x (serves AllDogsMask, AllLittleDogsMask); BlankStarePet: ad_react_stand_twistHead_x (serves AllHorsesMask, AllCatsMask); TerrifiedPet: ad_react_stand_scaredShiver_x (serves None);",
+          "switch False; off: 5 changes undone; rows now: CheckOut: ac_checkOutNewObject_x (serves AllHorsesMask, AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePet: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetAggressive: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NegativePetSkittish: ad_react_stand_scaredShiver_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NegativePetSkittish: ah_react_earsBackFlickTail_x (serves AllHorsesMask); NeutralPet: ad_react_stand_twistHead_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ad_react_stand_earPerkupLookIntensely_x (serves AllCatsMask, AllDogsMask, AllLittleDogsMask); NeutralPet: ah_idle_stand_lookAround_x (serves AllHorsesMask); NervousPet: ad_react_stand_scaredShiver_x (serves AllHorsesMask); PantTonguePet: ad_react_stand_ear_perkuplookintensley_x (serves AllDogsMask, AllLittleDogsMask); BlankStarePet: ad_react_stand_twistHead_x (serves AllHorsesMask, AllCatsMask); TerrifiedPet: ad_react_stand_scaredShiver_x (serves None);"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

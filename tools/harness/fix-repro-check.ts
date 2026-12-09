@@ -31,6 +31,7 @@ export const EXEMPT: Record<string, string> = {
   lanewaitspothh: 'household gate of lanewaitspot (docs/686 §49), same stair_trial A/B; rule LaneWaitSpotCore.Decide in tools/selftest/lanewaitspot',
   spotwaitattr: DIAG + ' (log and counters only, docs/641: slow lot-edge check waits split frame-bound / job-bound; read in natural play with ufplansplit)',
   gohomespot2: 'docs/802 (Dalexlol PR 481): second SafeSpot search for the GoHome shortcut, judged by his Sunset Valley and Bridgeport GoHome runs gm4 vs gm6; no forced repro',
+  petidletrace: DIAG + ' (one log line per pet idle pick, docs/891 §7; swap installed only with kPetIdleTrace True at load; read in play with tools/pet-idle-clips.ts; the fix it found has repro pet-idle-version)',
   seatsnaphh: 'household snap gate of seatsnap (docs/686 §47): pure rule DoorSeatCore.HhSnapOk with the four visibility combinations in tools/selftest/doorseat; the forced seat repro doorseat-force is exempt above',
   unseenfbgohere: 'docs/328 §7.5 (2026-11-23): natural-play switch, no forced GoHere visit repro; judged by compat-switchon-1122g-1123 bp-gohere-ab (--ab unseenfbgohere, eligibility log line)',
   standwaitsocial: 'storm proof (docs/686 §30): the Bridgeport computer-chair receiver of storms s543a / s545a / s549a (seed 152), judged by storm replays with standwaitlog; no forced repro yet',

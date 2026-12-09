@@ -966,6 +966,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReactOverlay value="True" />
     <kReactOverlayHh value="False" />
     <kReactOverlayLog value="False" />
+    <kPetIdleRearm value="False" />
+    <kPetIdleTrace value="False" />
+    <kPetIdleVersion value="False" />
+    <kPetReactionClips value="False" />
     <kReactOverlayStaleMs value="2000" />
     <kReachCache value="False" />
     <kReachCacheHh value="False" />
