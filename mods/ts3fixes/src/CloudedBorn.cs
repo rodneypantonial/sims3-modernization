@@ -2355,7 +2355,7 @@ namespace Ts3Fixes
             {
                 int j = st.Ids.IndexOf(twins[t]);
                 if (j < 0) continue;
-                st.Classes.Add(st.Classes[j]); st.Lv.Add(st.Lv[j]); st.Count++; n++;
+                st.Classes.Add(st.Classes[j]); st.Lv.Add(st.Lv[j]); st.Ids.Add(merged[t]); st.Count++; n++;
                 CbDiag(CloudedCore.TreeLeftOutLine(id, merged[t], twins[t]) + " at=pagein");
             }
             if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);

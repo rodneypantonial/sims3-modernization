@@ -167,8 +167,11 @@ console.log('round trip names differing classes ok');
   const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
   const hbs = fs2('CloudedHouseboats.cs');
   if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }
-  if (!pim.includes('if (j < 0) continue;') || !pim.includes('st.Count++') || !pim.includes('if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);') || !pim.includes('" at=pagein"')) { console.log('FAIL CbPageInTreeMerged: twin alive only, count + census recomputed, logged at=pagein'); process.exit(1); }
+  if (!pim.includes('if (j < 0) continue;') || !pim.includes('st.Ids.Add(merged[t]); st.Count++') || !pim.includes('if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);') || !pim.includes('" at=pagein"')) { console.log('FAIL CbPageInTreeMerged: twin alive only, count + census recomputed, logged at=pagein'); process.exit(1); }
   if (!born.includes('sCbMarkIds[lot.LotId] = st.Ids;') || !hbs.includes('sCbMarkIds[id] = r.St.Ids;') || !/sCbMarkClasses\.Clear\(\);[^\n]*sCbMarkIds\.Clear\(\);|sCbMarkIds\.Clear\(\);[^\n]*sCbMarkClasses\.Clear\(\);/.test(born)) { console.log('FAIL sCbMarkIds: set at both marks, cleared with sCbMarkClasses'); process.exit(1); }
+  // mutant: without the id the twin is re-added by CbLeftDuringWait (bp-treededupe 0x2859003729918A90: left-out, left-during-wait, differs 70/69)
+  const pimMut = pim.replace('st.Ids.Add(merged[t]); ', '');
+  if (pimMut === pim || pimMut.includes('st.Ids.Add(merged[t])')) { console.log('FAIL CbPageInTreeMerged mutant (id add dropped) not detectable'); process.exit(1); }
   console.log('page-in tree merge ok');
 }
 function fs2(n: string) { return readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8'); }

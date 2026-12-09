@@ -2199,7 +2199,7 @@ namespace Ts3Fixes
             if (kind == "spawnseed") return sSgChkLot;   // docs/370 §111: the lot CloudedSpawnGateCheck(seed) filled; RcOut still applies RecloudDecide
             if (kind == "spawnblock") return SgPickBlockLot();   // docs/370 §114 item 3: a lot that stays clouded for the block step
             Household hh = Household.ActiveHousehold;
-            ulong any = 0;
+            ulong any = 0, objRefused = 0;   // objRefused: a lot only its objects refuse (the rabbit hole pin) beats one a Sim refers to, which stays refused for good
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CbIndex(lot.LotId) >= 0 || hh != null && lot.Household == hh) continue;
@@ -2219,11 +2219,15 @@ namespace Ts3Fixes
                     if (any == 0) any = lot.LotId;
                     List<ulong> ids = new List<ulong>();
                     RcCensus(lot.LotId, ids);
-                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) == CloudedCore.kCloudable && RcObjectsRefusal(lot, ids) == null) return lot.LotId;
+                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) == CloudedCore.kCloudable)
+                    {
+                        if (RcObjectsRefusal(lot, ids) == null) return lot.LotId;
+                        if (objRefused == 0) objRefused = lot.LotId;
+                    }
                 }
                 catch (Exception) { }
             }
-            return any;
+            return objRefused != 0 ? objRefused : any;
         }
 
         const int kRcStarTries = 5;   // candidates tried in all (explicit + "*" picks); each pick + refusal costs up to ~0.7 s on the sim thread

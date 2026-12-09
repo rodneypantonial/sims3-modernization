@@ -194308,6 +194308,17 @@
     "note": "NOT RUN (2026-12-05). Mark game, born game + fill, then ids + dead-Sim relationship reference; re-cloud an NPC home with a car, a venue and a cemetery (rabbit hole: pinned, soft), page in, ids equal; cemetery again; save; reload; ids equal again.",
     "expect": "every idsrefs step differs 0 dangling 0 career-unresolved 0 vehicle-new 0; every deadrel step differs 0 disposed 0 lost 0 ghost-lost 0; ghost rule: ghostout, cemetery clouds after the ghost desim, held, idle alarm left > 0 after page-in, spawn alarm a later night, ghost spawns at the urn",
     "regexCases": {
+      "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)": {
+        "match": [
+          "ts3fixes: recloud refused lot=0x7D6F0014C9E07310: a Sim refers to the lot",
+          "recloud: REFUSED busy with recloud",
+          "recloud: recloud out lot=0x7D6F0014C9E07310"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:rabbithole",
+          "recloud: in asked 2 started 2 pending 2"
+        ]
+      },
       "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
@@ -194749,7 +194760,7 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=|REFUSED|.*pinned: rabbit hole)"
+              "matches": "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)"
             }
           ],
           "everyS": 2,
@@ -195181,6 +195192,17 @@
     "note": "NOT RUN (2026-12-05). Mark game, born game + fill, then ids + dead-Sim relationship reference; re-cloud an NPC home with a car, a venue and a cemetery (rabbit hole: pinned, soft), page in, ids equal; cemetery again; save; reload; ids equal again.",
     "expect": "every idsrefs step differs 0 dangling 0 career-unresolved 0 vehicle-new 0; every deadrel step differs 0 disposed 0 lost 0 ghost-lost 0",
     "regexCases": {
+      "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)": {
+        "match": [
+          "ts3fixes: recloud refused lot=0x7D6F0014C9E07310: a Sim refers to the lot",
+          "recloud: REFUSED busy with recloud",
+          "recloud: recloud out lot=0x7D6F0014C9E07310"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:rabbithole",
+          "recloud: in asked 2 started 2 pending 2"
+        ]
+      },
       "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
         "match": [
           "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
@@ -195580,7 +195602,7 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=|REFUSED|.*pinned: rabbit hole)"
+              "matches": "recloud: (recloud out lot=|REFUSED|refused|.*pinned: rabbit hole)"
             }
           ],
           "everyS": 2,
@@ -209145,6 +209167,46 @@
           },
           "all": [
             {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0xF59000345CBEA780,0xF5900033449658C0"
+          ]
+        },
+        "note": "treededupe 1209: both tree lots (0xF59000345CBEA780, 0xF5900033449658C0) were never paged in, so the left-out lines at=pagein stayed hollow: re-cloud them here, the next step pages them in",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=|REFUSED|refused)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        }
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started ",
+        "note": "treededupe 1209: page the two tree lots back in through the born page-in (left-out via=treededupe lines)"
+      },
+      {
               "path": "",
               "matches": "cloudedborn: status left [1-9]"
             }
