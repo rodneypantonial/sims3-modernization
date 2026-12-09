@@ -6730,13 +6730,13 @@ Source: EA laptop fix2 census + sweep runs (`world-census-ep-1208l-sp-fix2-ea-*`
   refuses that lot. **Rule** (`CloudedEpCensusCore.StationRemade`, ids check only, first comparison against the mark): per marked
   station (`CbStationsMark`: `mAssemblyRequired` and slot contents at the mark) the station id is in mark and now; every slot's
   `InstantiatedObjectId` is the object in that slot, distinct, on the lot; piece count = the mark's (ids differ: remade) or the mark
-  was before EA's assembly (0 pieces, pending); all `MultiGameObjectPiece`s of the lot = the slot total (no orphan / duplicate).
+  was before EA's assembly (0 pieces, pending); all `MultiGameObjectPiece`s of the lot = the slot total (no orphan / duplicate). A station not assembled yet at the compare (no slots, none at the mark) adds nothing.
   Pass: those new ids count as remade (`remade-classes ... station-pieces`), the replaced mark pieces leave the pairing. Else the
   lot stays exact. Line `clouded-ids: station lot= stations= pieces= remade=<n>|refused`. Later checks stay exact against this
   first page-in.
 
 Readiness (A-E): `tools/selftest/epcensus/run.ts` on real log lines (incl. the SU `first ... kept=9 unpaired=4` line): branch
-coverage 58/58 condition outcomes; core mutants 29/29 killed (E: duplicate parts allowed, count check dropped, pending ignored,
+coverage 60/60 condition outcomes; core mutants 30/30 killed (E: duplicate parts allowed, count check dropped, pending ignored,
 station identity / gone, links, one piece in two slots, slot piece off the lot, kept pieces counted remade, ...); shape mutants
 14/14 killed. selftest-all 0 FAIL (cloudedidentity / cloudedcensusflags glue anchors kept), native selftest ok.
 Pre-mortem for the first rerun (each closed):

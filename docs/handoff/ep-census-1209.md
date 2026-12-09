@@ -7,7 +7,7 @@ Spec: docs/370 §165 (renumbered from §162: §162-164 Steam side, §166 master-
 ## Done
 - A Spirit, B tomb treasure, C bound replay calls, D social jigs (first commit).
 - E SU station: `CloudedEpCensusCore.StationRemade` + `CbStationsMark` / `CbStationsNow` in the first ids pairing.
-- Selftest epcensus 58/58 condition outcomes, 29/29 core + 14/14 shape mutants; selftest-all 0 FAIL; native selftest ok.
+- Selftest epcensus 60/60 condition outcomes, 30/30 core + 14/14 shape mutants; selftest-all 0 FAIL; native selftest ok.
 - EA: cherry-picked, EA ts3fixes built, set `clouded-1208l-ea169-sp-fix2c` registered, queue
   `world-census-ep-fix2c-rerun-1209-ea.json` (WA census + sweeps + SU sweep) dry-run clean.
 

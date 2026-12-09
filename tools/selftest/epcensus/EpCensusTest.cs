@@ -112,7 +112,9 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.StationRemade(mk, off, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, suUn, null) == null, "E: slot piece off the lot (count still 4) refused");
         bad = st(true, new List<ulong>(), nu); bad.Contained.RemoveAt(3);
         Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null) == null, "E: slot / contained length differ refused");
-        Check(CloudedEpCensusCore.StationRemade(mk, mk, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), new List<ulong>()) }, 0, null) == null, "E: station without slots refused");
+        List<ulong> r4 = CloudedEpCensusCore.StationRemade(mk, mk, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), new List<ulong>()) }, 0, null);
+        Check(r4 != null && r4.Count == 0, "E: page-in before EA's assembly (no slots, none at the mark): nothing, not refused");
+        Check(CloudedEpCensusCore.StationRemade(mk2, mk, new List<CloudedEpCensusCore.Station> { st(false, oldP, new List<ulong>()) }, 0, null) == null, "E: slots gone after pieces at the mark refused");
         Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station>(), 0, null).Count == 0, "E: no station, no pieces: nothing");
         Check(CloudedEpCensusCore.StationRemade(mk, now, null, suUn, null) == null, "E: pieces without a station refused");
 

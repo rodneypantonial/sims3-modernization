@@ -65,7 +65,8 @@ namespace Ts3Fixes
             List<ulong> drop = new List<ulong>();
             foreach (Station s in stations)
             {
-                if (!mark.ContainsKey(s.Id) || !now.ContainsKey(s.Id) || s.Slots.Count == 0 || s.Slots.Count != s.Contained.Count) return null;
+                if (!mark.ContainsKey(s.Id) || !now.ContainsKey(s.Id) || s.Slots.Count != s.Contained.Count) return null;
+                if (s.Slots.Count == 0) { if (s.MarkPieces.Count == 0) continue; return null; }   // not assembled yet (page-in before EA's alarm): as at the mark
                 for (int i = 0; i < s.Slots.Count; i++)
                 {
                     ulong v = s.Slots[i];
