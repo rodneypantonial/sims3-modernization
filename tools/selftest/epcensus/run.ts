@@ -45,6 +45,7 @@ const CONDS: [string, string][] = [
   ['if (!before && !remade) return null;', 'if (Cov.B("e.notbefore", !before) && !remade) return null;'],
   ['if (lotPiecesNow != slots) return null;', 'if (Cov.B("e.dup", lotPiecesNow != slots)) return null;'],
   ['if (!d.ContainsKey(ids[i]))', 'if (Cov.B("e.keep", !d.ContainsKey(ids[i])))'],
+  ['return isSpirit && !parented;', 'return Cov.B("s169.spirit", isSpirit) && Cov.B("s169.parent", !parented);'],
   ['return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;', 'return Cov.B("b2.has", hasTreasure) && Cov.B("b2.adv", !adventure) && Cov.B("b2.travel", travelDone) && Cov.B("b2.born", (rowFlags & kRowPaged) == 0) && Cov.B("b2.new", !inMark);'],
 ];
 let inst = core0;
@@ -99,6 +100,8 @@ const MUTS: [string, string, string][] = [
   ['B2: travel ignored', '!adventure && travelDone && (rowFlags', '!adventure && (rowFlags'],
   ['B2: empty point keeps', 'return hasTreasure && !adventure', 'return !adventure'],
   ['3: one-sided subtract (mark keeps Sim content)', 'return raw - simHeldVec;', 'return raw;'],
+  ['169: parented Spirit out too', 'return isSpirit && !parented;', 'return isSpirit;'],
+  ['169: any unlisted object out', 'return isSpirit && !parented;', 'return !parented;'],
   ['3: subtract doubled', 'return raw - simHeldVec;', 'return raw - 2 * simHeldVec;'],
 ];
 let killed = 0;
@@ -122,12 +125,17 @@ const SHAPES: Shape[] = [
   ['CloudedEpCensus.cs', 'A/D: rule reads class and origin', /TransientOut\(o, g is Sims3\.Gameplay\.Objects\.Spawners\.Spirit, g is SocialJig\)/],
   ['CloudedSpecial.cs', 'B: roll guarded by the row flags', /uint rowFlags = CloudedIc\.Expect\(Lo\(lot\.LotId\), Hi\(lot\.LotId\), 3\);\r?\n[^\n]*\r?\n\s*if \(!CloudedEpCensusCore\.TreasureRollDue\(sSpTravelDone, lifted, rowFlags\)\)/],
   ['CloudedSpecial.cs', 'B: made objects kept', /CloudedEpCensusCore\.Made\(before, CbLotObjIds\(lot\)\)\)[^\n]*CbKeepLate\(g, lot\.LotId, false\)/],
-  ['CloudedSpecial.cs', 'B2: replay keeps each point\'s own treasure', /int made = CbTreasureKeepPoints\(sp, lot\.LotId, rowFlags, false\);/],
+  ['CloudedSpecial.cs', 'B2: replay keeps each point\'s own treasure', /int made = CbTreasureKeepPoints\(sp, lot\.LotId, rowFlags, false\) \+ /],
   ['CloudedSpecial.cs', 'B2: the rule reads the point, adventure flag, travel, row and mark ids', /CloudedEpCensusCore\.TreasureKeep\(t != null && !t\.HasBeenDestroyed, p\.IsAdventureTreasure, sSpTravelDone, rowFlags, t == null \|\| CiInMark\(lotId, t\.ObjectId\.Value\)\)/],
-  ['CloudedSpecial.cs', 'B2: check keeps with the row flags', /CbTreasureKeepPoints\(sp, id, CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\), true\)/],
+  ['CloudedSpecial.cs', 'B2: check keeps with the row flags', /CbTreasureKeepPoints\(sp, id, rowFlags, true\)/],
   ['CloudedBorn.cs', 'B2: treasure check before the page-in state', /try \{ CbTreasureCheck\(lot, id\); \}[^\n]*\r?\n[^\n]*\r?\n\s*CbLotState st = CbStateMk\(lot, id, null, "pagein"\);/],
   ['CloudedIdentity.cs', 'B2: no mark ids = in mark (fail-closed)', /return !sCiMarkSet\.TryGetValue\(lot, out set\) \|\| set\.ContainsKey\(v\);/],
   ['CloudedBorn.cs', '3: Sim content out of the count in the shared state (mark, page-in, round trip)', /s\.Count = CloudedEpCensusCore\.LotCount\(s\.Raw, s\.SimHeldVec\);/],
+  ['CloudedBorn.cs', '169: unlisted Spirit out of count and worth in the shared state', /UnlistedSpiritOut\(u is Sims3\.Gameplay\.Objects\.Spawners\.Spirit, u\.Parent != null\)\) \{ spiritOut\+\+; randValue \+= u\.Value; \}/],
+  ['CloudedBorn.cs', '169: spirit count subtracted from the native count', /CountNow\(native - s\.Fx - spiritOut, s\.Rand,/],
+  ['CloudedSpecial.cs', '169: replay keeps the chest panel the roll made', /CbTreasureKeepPoints\(sp, lot\.LotId, rowFlags, false\) \+ CbTreasureKeepChests\(lot\.GetObjects<TreasureChest>\(\), lot\.LotId, rowFlags, false\)/],
+  ['CloudedSpecial.cs', '169: check keeps chest panels', /CbTreasureKeepChests\(cs, id, rowFlags, true\)/],
+  ['CloudedSpecial.cs', '169: the panel is slot 0 content, same rule as the points', /GetContainedObject\(Slot\.ContainmentSlot_0\) as TreasureChestKeystonePanel;\r?\n[^\n]*TreasureKeep\(t != null && !t\.HasBeenDestroyed, false, sSpTravelDone, rowFlags, t == null \|\| CiInMark\(lotId, t\.ObjectId\.Value\)\)/],
   ['CloudedIdentity.cs', '4: new ids carry class names', /return CloudedIdentityCore\.AliveGone\(want, ids, sCiWhere\) \+ CiNewClasses\(want, ids\);/],
   ['CloudedSpecial.cs', 'C: SpCall binds', /try \{ CbInvoke0\(o, m\); return true; \}/],
   ['CloudedBorn.cs', 'E: stations recorded at the mark', /CiMark\(lot\.LotId, st\.Ids\); CbStationsMark\(lot\);/],

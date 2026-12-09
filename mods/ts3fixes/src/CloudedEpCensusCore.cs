@@ -41,6 +41,14 @@ namespace Ts3Fixes
             return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;
         }
 
+        // §169: a Spirit in the lot's vector that the lot query does not list and that has no parent (EA's spawner Spirit made at world
+        // load: the mark counted it, the page-in had none, 3 Egypt lots 93/92 worth 5121/5096, 494/493, 57/55; each worth diff = its value)
+        // is no lot content at any end. A listed or parented one still counts.
+        public static bool UnlistedSpiritOut(bool isSpirit, bool parented)
+        {
+            return isSpirit && !parented;
+        }
+
         // §168 3: Sim content in the lot's vector (§84, out of census and classes) leaves the count at every end alike
         public static int LotCount(int raw, int simHeldVec)
         {

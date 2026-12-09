@@ -723,7 +723,7 @@ namespace Ts3Fixes
         static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
         {
             CbLotState s = new CbLotState();
-            int randValue = 0, keptValue = 0, kept = 0, visible = 0, sims = 0;
+            int randValue = 0, keptValue = 0, kept = 0, visible = 0, sims = 0, spiritOut = 0;
             List<string> rt = new List<string>();   // §83: the classes without inventory-held objects
             List<ObjectGuid> keep;
             sCbKept.TryGetValue(id, out keep);
@@ -815,8 +815,13 @@ namespace Ts3Fixes
                 if (px)
                 {
                     if (GameObject.GetObject<Sim>(o) != null) vecSims++;
-                    else if (!queried.ContainsKey(o.Value) && s.Unlisted.Count < 8)   // §168 diag: proxied, not a Sim, not listed by the lot query
-                    { GameObject u = GameObject.GetObject<GameObject>(o); s.Unlisted.Add("0x" + o.Value.ToString("X16") + ":" + (u == null ? "none" : u.GetType().Name + " v=" + u.Value + " parent=" + (u.Parent == null ? "none" : u.Parent.GetType().Name)) + " key=" + key); }
+                    else if (!queried.ContainsKey(o.Value))   // §168 diag: proxied, not a Sim, not listed by the lot query
+                    {
+                        GameObject u = GameObject.GetObject<GameObject>(o);
+                        // §169: an unlisted, unparented Spirit is no lot content at any end (count and worth)
+                        if (u != null && CloudedEpCensusCore.UnlistedSpiritOut(u is Sims3.Gameplay.Objects.Spawners.Spirit, u.Parent != null)) { spiritOut++; randValue += u.Value; }
+                        if (s.Unlisted.Count < 8) s.Unlisted.Add("0x" + o.Value.ToString("X16") + ":" + (u == null ? "none" : u.GetType().Name + " v=" + u.Value + " parent=" + (u.Parent == null ? "none" : u.Parent.GetType().Name)) + " key=" + key);
+                    }
                     continue;
                 }
                 // §104 R1 (replaces §102's owner-less-only test): every native-only effect, slotted or not, is an owner's VisualEffect or a saved
@@ -829,7 +834,7 @@ namespace Ts3Fixes
             int native = CloudedCore.NativeLessSims(vn, vecSims);
             s.Sims = sims; s.Native = native;
             // hidden as the lot holds them now, never more (§33)
-            s.Raw = CloudedCore.CountNow(native - s.Fx, s.Rand, kept, keptOff, hidden, visible);
+            s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, hidden, visible);
             // §168: Sim content in this lot's vector (§84: out of census and classes) leaves the count too, at the mark, page-in and
             // round trip alike (replaces §143's page-in-only subtraction; the mark counted it, so a Sim there at the mark only read N+1)
             s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);
