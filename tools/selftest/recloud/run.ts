@@ -246,7 +246,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
   ['GC-7 state carried to the page-in check', (_b, r) => r.includes('sl.State = rsState;') && r.includes('rl2.State = s.State;') && r.includes('RsStateIn(r.State, k.Id)'),
     (b, r) => [b, r.replace('rl2.State = s.State;', '')]],
   // docs/370 §172 (alarmcarry fix2 1209: re-cloud ran while the lot's page-in check was queued, the check judged objects=0/45)
-  ['§172 RcOut refuses while the lot page-in check is queued, before the census and the native begin', (_b, r) => inOrder(r, ['static string RcOut(ulong id, bool sliced)', 'if (sCbChecks.Exists(ck => ck.Id == id))', ': page-in check in flight (retry)"', 'RcStage("census lot=', 'int rc = CloudedIc.OutBegin(lo, hi);']),
+  ['§172 RcOut refuses while the lot page-in check is queued, before the census and the native begin', (_b, r) => inOrder(r, ['static IEnumerator<bool> RcOutIter(ulong id, bool sliced, string[] ans, bool stepped)', 'if (sCbChecks.Exists(ck => ck.Id == id))', ': page-in check in flight (retry)"', 'RcStage("census lot=', 'int rc = CloudedIc.OutBegin(lo, hi);']),
     (b, r) => [b, r.replace('if (sCbChecks.Exists(ck => ck.Id == id))', 'if (false)')]],
   ['§172 the pending-check refusal is retried by RcStep (" in flight")', (_b, r) => r.includes(': page-in check in flight (retry)"'),
     (b, r) => [b, r.replace(': page-in check in flight (retry)"', ': page-in check pending"')]],
@@ -256,7 +256,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
   ['rerun-open-1209 RcRun reuses the kept pick and stores it', (_b, r) => inOrder(r, ['bool kept = RecloudCore.PickKept(op);', 'if (kept && sRcNpcPick != 0) id = sRcNpcPick;', 'if (id == 0) id = RcPick();', 'if (kept) sRcNpcPick = id;']),
     (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
-  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 5 yields sit behind stepped', (_b, r) => /RcOutIter\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 5 && (r.match(/if \(stepped/g) || []).length === 5,
+  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (7 stepped sites, S3 adds the Global hold)', (_b, r) => /RcOutIter\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 5 && (r.match(/if \(stepped/g) || []).length === 5,
     (b, r) => [b, r.replace('RcOutIter(id, sliced, ans, false);', 'RcOutIter(id, sliced, ans, true);')]],
 ];
 let wbad = 0;
