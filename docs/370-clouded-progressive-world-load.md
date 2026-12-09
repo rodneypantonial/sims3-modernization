@@ -7376,3 +7376,62 @@ The off speaker case (`kAddDrop`) is not exercised live (a mixed on / off pair i
   9. A playing stereo on a deferred lot is new to the SV saveload census: a `census=differs` there is a census finding to triage
      (stereo effect records are `remade` in static coverage), not a re-push verdict.
   10. EA queue lines renamed (`fx-only` -> `list-fx`): only noMatch / sample text used the old word; no require keyed on it.
+## 165. EP census fixes from the EA fix2 runs: spawner Spirit, tomb treasure, swapped-method replay calls, social jigs (2026-12-09, `bugfix/clouded-ep-census-1209`, built, NOT RUN)
+
+Source: EA laptop fix2 census + sweep runs (`world-census-ep-1208l-sp-fix2-ea-*`). No new switch: census rules under `cloudedborn`
+(default off); the hooks only record ids and run EA's body unchanged. Household / selected-Sim / unknown-scope rules unchanged
+(nothing here acts on a Sim). Rules: `CloudedEpCensusCore.cs` (pure); shells: `CloudedEpCensus.cs`, `CloudedBorn.cs`, `CloudedSpecial.cs`.
+
+- **A Spirit** (`0xB128002B61C89DB0 116/115 diff extra Spirit`, `0xADE50029CF5C2340 nativeonly=1[class=Spirit src=native]`, worth 62771/62808).
+  EA's `SpiritMaker.MakeSpiritFromSpawner` (Insect / RockGemMetal / Seed spawners; 10 % day, 25 % night) places a Spirit on the
+  spawner's lot; it then only moves within that lot (`MoveToNewLocation(this, LotCurrent)`) [verified, decompiled]. A Spirit is
+  persisted (alarm `AlwaysPersisted`, `ExportContent`) [verified], so the class alone never exempts: hooks on `MakeSpiritFromSpawner`
+  and `MakeSpirit` (4 args) record the ids made inside the spawner call this session (`sCbTransient`, cleared at world quit).
+  Recorded Spirits are random objects (`CbRandomObj`: out of count, census, worth, fingerprint); a native-only recorded one stays
+  out of the native key list (count unchanged). A Spirit from the save, a career or an interaction counts.
+- **B tomb treasure** (Egypt `0x6C11002A4B3CE350 253/230`, France `0xB128002ADF784A80`). Vanilla rolls on `GameStates.TravelComplete`
+  (`TreasureSpawnPoint.OnTravelComplete`: `SpawnTreasure` returns at once when `mSpawnedTreasure != null`, then
+  `SetupEventListening`) [verified, decompiled]: the born page-in replay is that first roll. But `CbWorldStartReplay` also runs for
+  re-cloud rows (`kFlagPaged`), whose page is EA's own per-lot serializer (§75.1): the replay re-rolled a looted chest
+  (`ResetTreasureChestSettings`) and refilled an emptied spawn point. **Exactness bug, fixed:** `TreasureRollDue` = TravelComplete
+  seen, lift on, born row only; the page already carries the tomb state (no extra carry). The born roll's new objects
+  (before/after id diff) go to `CbKeepLate` (kept beside the layer as §17 spawns).
+- **C `SetupEventListening: TargetException`** (Egypt 24, France 13 lines). Ours [verified]: `tspawninvdup` swaps
+  `TreasureSpawnPoint.SetupEventListening` and the swap moves the method's class word to the hook class, so `MethodInfo.Invoke`
+  refuses the spawner (the known pattern, `CloudedTomb.cs`, `CloudedCatchUp.cs`). Effect: the born replay skipped EA's second
+  `SetupEventListening` (vanilla: one more subscription, the EA duplicate tspawninvdup removes). Fix for every site of the pattern:
+  `CbInvoke0` binds a no-argument void instance method (`Bind`), anything else keeps `Invoke`; used by `SpCall`, the spawner alarm /
+  stereo / VelvetRopes / chest reset / tomb info / fires / spawn-gate clear calls. The selftest fails on any instance no-argument
+  `Invoke` left in those files.
+- **D social jigs** (`Varg's Tavern 0x5DE5004979805760 extra SocialJigOnePerson`). `Jig.ExportContent` returns false (never saved)
+  [verified, decompiled]; still origin-gated: a `SocialJig.OnStartup` after EA's world start records the id; recorded jigs are
+  random objects as A. A jig started during the world load counts.
+- **E SU station** (`0x29BC0050C0AD99A0`, `clouded-ids: first ... when=op kept=9 remade=0 unpaired=4`, extra `LeverOfDoom,
+  MagneticPulseArray,MindMelderModule,PadTieNode`). EA's `MultiGameObjectBase.OnStartup` adds a 0-minute `ForceAssemblyIfNeeded`
+  alarm; `GroupScienceStation.AddAttachedPieces` lists exactly these 4 pieces [verified, decompiled; V-745-1/2]. The born mark runs
+  before that alarm, so the mark has the station without pieces [inferred, I-745-3]. **Duplicates, static:** `AssembleObject`
+  creates a piece only for an empty slot and calls `AddAttachedPieces` only for an empty list, so slotted old pieces are reused,
+  never doubled; the only old + new path is `ImportContent` failing on one piece id (destroys the known ones, clears the list) while
+  an unfound piece still loads later [inferred, I-745-4]. Not a clouding change (EA's serializer), so no exactness fix; the rule
+  refuses that lot. **Rule** (`CloudedEpCensusCore.StationRemade`, ids check only, first comparison against the mark): per marked
+  station (`CbStationsMark`: `mAssemblyRequired` and slot contents at the mark) the station id is in mark and now; every slot's
+  `InstantiatedObjectId` is the object in that slot, distinct, on the lot; piece count = the mark's (ids differ: remade) or the mark
+  was before EA's assembly (0 pieces, pending); all `MultiGameObjectPiece`s of the lot = the slot total (no orphan / duplicate). A station not assembled yet at the compare (no slots, none at the mark) adds nothing.
+  Pass: those new ids count as remade (`remade-classes ... station-pieces`), the replaced mark pieces leave the pairing. Else the
+  lot stays exact. Line `clouded-ids: station lot= stations= pieces= remade=<n>|refused`. Later checks stay exact against this
+  first page-in.
+
+Readiness (A-E): `tools/selftest/epcensus/run.ts` on real log lines (incl. the SU `first ... kept=9 unpaired=4` line): branch
+coverage 60/60 condition outcomes; core mutants 30/30 killed (E: duplicate parts allowed, count check dropped, pending ignored,
+station identity / gone, links, one piece in two slots, slot piece off the lot, kept pieces counted remade, ...); shape mutants
+14/14 killed. selftest-all 0 FAIL (cloudedidentity / cloudedcensusflags glue anchors kept), native selftest ok.
+Pre-mortem for the first rerun (each closed):
+(a) a hook refused at Patch: `ts3fixes.applied` lists CbSpiritHooks 2 / CbJigHook 1 (CheckLiveMap); missing = A/D still differ,
+    read it before the census lines; (b) a Spirit spawned at world load before the hook: counts at the mark only (I-745-6);
+(c) a Spirit / jig from the save in a reload session has no record: counts (fail-closed, by design); (d) roll objects inside a
+chest inventory have no LotCurrent: not kept, check `made=` on the replay line; (e) numbering: §162-164 Steam side, §166
+master-repush, this is §165; (f) known gap, not fixed: a born lot paged in on a save reload (no TravelComplete this session) is
+never rolled, vanilla's save holds the arrival roll; (g) E: the census objdiff (count / census) may still list the 4 pieces if the
+mark count missed them: the rule covers the ids pairing only, read the SU objdiff line; (h) E refused on a re-cloud row
+(`station ... remade=refused`): the ImportContent orphan path (I-745-4) = candidate exactness fix, not a census rule; (i) a lot
+with a station marked but `GetObject` failing at compare: null = exact compare (fail-closed).

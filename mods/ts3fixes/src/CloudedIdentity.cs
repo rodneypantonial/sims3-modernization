@@ -38,7 +38,7 @@ namespace Ts3Fixes
 
         // docs/389 S3 row 22: the same ids as a set, for the per-destroy test (List.Contains walked up to 2943 ids per destroy)
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
-        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; CiEpReset(); }
+        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCbStations.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; CiEpReset(); }
 
         static void CiMark(ulong lot, List<ulong> ids)
         {
@@ -213,7 +213,11 @@ namespace Ts3Fixes
             sCiMark.TryGetValue(id, out want); sCbMarkClasses.TryGetValue(id, out markCls);
             if (!CloudedIdentityCore.PairReady(want, markCls, ids, classes)) return false;
             int kept, remade; List<string> rc = new List<string>();
-            int un = CloudedIdentityCore.Pair(want, markCls, ids, classes, out kept, out remade, rc);
+            List<ulong> pw = want, pi = ids; List<string> pwc = markCls, pic = classes;
+            List<ulong> sDrop = new List<ulong>(), sNew = CbStationsNow(id, want, ids, sDrop);   // §165 E: EA's station assembly
+            if (sNew != null && sNew.Count > 0) { CloudedEpCensusCore.Without(want, markCls, sDrop, out pw, out pwc); CloudedEpCensusCore.Without(ids, classes, sNew, out pi, out pic); }
+            int un = CloudedIdentityCore.Pair(pw, pwc, pi, pic, out kept, out remade, rc);
+            if (sNew != null && sNew.Count > 0) { remade += sNew.Count; rc.Add("station-pieces"); }
             if (un == 0) sCiEqual++; else sCiDiffer++;
             CbDiag("clouded-ids: first lot=0x" + id.ToString("X16") + " when=" + when + " kept=" + kept + " remade=" + remade + " unpaired=" + un + (rc.Count > 0 ? " remade-classes " + string.Join(",", rc.ToArray()) : ""));
             sCiRef[id] = new List<ulong>(ids);

@@ -157,11 +157,14 @@ namespace Ts3Fixes
         {
             MethodInfo m = t.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
             if (m == null) { CbDiag("cloudedborn: tomb treasure replay missing " + t.Name + "." + name); return false; }
-            try { m.Invoke(o, null); return true; } catch (Exception e) { CbDiag("cloudedborn: tomb treasure replay threw " + t.Name + "." + name + ": " + e.GetType().Name); return false; }
+            // §165 C: SetupEventListening is swapped (tspawninvdup); MethodInfo.Invoke threw TargetException there
+            try { CbInvoke0(o, m); return true; } catch (Exception e) { CbDiag("cloudedborn: tomb treasure replay threw " + t.Name + "." + name + ": " + e.GetType().Name); return false; }
         }
         static void CbTreasureReplay(Lot lot)
         {
-            if (!sSpTravelDone || (CloudedCore.SpecialLift & CloudedCore.kSpTreasure) == 0) return;
+            // §165 B: born rows only; a re-cloud page brings the tomb back as saved (looted stays looted, no second roll)
+            if (!CloudedEpCensusCore.TreasureRollDue(sSpTravelDone, (CloudedCore.SpecialLift & CloudedCore.kSpTreasure) != 0, CloudedIc.Expect(Lo(lot.LotId), Hi(lot.LotId), 3))) return;
+            List<ulong> before = CbLotObjIds(lot);
             int chests = 0, comps = 0, points = 0;
             foreach (TreasureChest c in lot.GetObjects<TreasureChest>()) if (c != null && SpCall(c, typeof(TreasureChest), "ResetTreasureChestSettings")) chests++;
             foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && g.TreasureComponent != null) { g.TreasureComponent.ResetTreasure(); comps++; }
@@ -172,7 +175,10 @@ namespace Ts3Fixes
                 try { foreach (TreasureSpawnPoint p in sp) if (p != null) { p.SpawnTreasure(); SpCall(p, typeof(TreasureSpawnPoint), "SetupEventListening"); points++; } }
                 finally { RelicStatTracking.sCollectableRelicWeightCache.Clear(); RelicStatTracking.sCollectableRelicWeightCache = null; }
             }
-            if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points);
+            // §165 B: what the roll made is EA's TravelComplete roll, not lot-file content: kept beside the layer like a script spawn
+            int made = 0;
+            foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null) { CbKeepLate(g); made++; } }
+            if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points + " made=" + made);
         }
 
         // ---- docs/370 §70.4 adventure keys -------------------------------------------------------------------------------------
