@@ -2108,6 +2108,8 @@ namespace Ts3Fixes
                     else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §78.2: RcUnitRefusal repro
                     else return 0;
                     if (!k || RcFestivalRefusal(lot) != null) continue;   // docs/370 §157 M4: never the "any" fallback either
+                    // docs/370 §157 gate 3: the vacant pick stays 250 m from the camera target and eye (a near-the-camera home is a must-load: its drop is flushed and the type change reads it STILL-OUT); EA's camera world view keeps a target 47 m from a lot on Aurora Skies, so the pick moves, not the camera
+                    if (kind == "vacant" && (CldNear(CameraController.GetTarget(), lot) || CldNear(CameraController.GetPosition(), lot))) continue;
                     if (any == 0) any = lot.LotId;
                     List<ulong> ids = new List<ulong>();
                     RcCensus(lot.LotId, ids);

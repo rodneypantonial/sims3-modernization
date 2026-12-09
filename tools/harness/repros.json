@@ -255478,6 +255478,7 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "soft": true,
         "cmd": "camera",
         "args": {
           "world": true
@@ -255736,6 +255737,7 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "soft": true,
         "cmd": "camera",
         "args": {
           "world": true
