@@ -37,7 +37,7 @@ namespace Ts3Fixes
         {
             if (lot == null || lot.IsWorldLot || !ShortcutOn("cloudedborn")) return TpGateCore.kLoaded;
             ulong id = lot.LotId;
-            return TpGateCore.State(RcSlicing(id) || (sRcJob != null && sRcClearLot == id), SpiLoading(id), CbIndex(id) >= 0 || RcIsOut(id));
+            return TpGateCore.State(RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id), SpiLoading(id), CbIndex(id) >= 0 || RcIsOut(id));
         }
 
         // R1 (docs/389 S1b): nothing clouded / loading / unloading / out = every lot Loaded, no lot lookup. sTgCost* = R2 counts.
@@ -65,6 +65,7 @@ namespace Ts3Fixes
         static int TgHold(Sim sim, Lot lot, string what)
         {
             int st = TgState(lot);
+            if (FpoArriveCancel(lot, sim)) st = TgState(lot);   // S3: a household / selected / unknown-scope Sim never waits for a freeze: F ends, the lot stays live
             if (!TpGateCore.Holds(st) || !Simulator.CheckYieldingContext(false)) return st;
             int polls = 0;
             int from = st;

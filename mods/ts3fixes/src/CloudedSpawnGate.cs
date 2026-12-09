@@ -207,7 +207,7 @@ namespace Ts3Fixes
                 GameObject g = retObj as GameObject;
                 if (g == null || g.HasBeenDestroyed || SgExcluded(g)) return;
                 ulong lot = SgLotAt(g.Position);
-                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot))) return;
+                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot))) return;
                 g.Destroy();
                 retObj = null;
                 SgBlockedAdd(lot, 0);
@@ -228,7 +228,7 @@ namespace Ts3Fixes
             try
             {
                 ulong lot = SgLotAt(sp.Position);
-                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot))) return false;
+                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot))) return false;
                 SgBlockedAdd(lot, 0);
                 return true;
             }
@@ -278,7 +278,7 @@ namespace Ts3Fixes
                         if (madeOnly && sSgMade.Count < kSgPendingMax) sSgMade[o.ObjectId] = true;
                         ulong lot = SgLotAt(o.Position);
                         bool hh;
-                        if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot)) && SgOneShotClearable(o, LotManager.GetLot(lot), out hh))
+                        if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot)) && SgOneShotClearable(o, LotManager.GetLot(lot), out hh))
                         {
                             SgDestroy(o);
                             SgBlockedAdd(lot, 1);

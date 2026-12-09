@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Ts3Fixes
+{
+    // docs/399 S1 (frozen re-cloud page-out): the pure parts, offline-tested (tools/selftest/frozenpageout). No game types.
+    // The managed glue is CloudedFrozenPageOut.cs. Decided 12-09 (Rodney, docs/399 sec. 10): every recommended option.
+    public static class FrozenPageOutCore
+    {
+        // what an interaction run / queued on an object of a lot does
+        public const int kActNone = 0;     // not frozen (or the switch is off): today's behaviour
+        public const int kActRefuse = 1;   // frozen lot, NPC actor: the insert / run is refused, autonomy picks again
+        public const int kActFlush = 2;    // frozen lot, household / selected / unknown-scope actor: vanilla insert, the drop flushes first (the lot waits)
+
+        public const long kCapUs = 30000000L;   // decision 4: freeze cap 30 s of sim-thread time
+        public const int kLineMax = 480;        // the diag line cap (docs/370 sec. 114 point 1)
+
+        // actor: 0 = NPC, 1 = household / selected / unknown scope (callers pass IsPlayerSim; a null or gone actor is unknown = 1)
+        public static int InsertAct(bool on, bool frozen, bool actorPlayerScope)
+        {
+            if (!on || !frozen) return kActNone;
+            return actorPlayerScope ? kActFlush : kActRefuse;
+        }
+
+        public static bool TimedOut(long t0Us, long nowUs) { return nowUs - t0Us > kCapUs; }
+
+        // sim ticks the lot was frozen: what a cancel (and the end of the drop) shifts each lot timer by
+        public static long ShiftTicks(long nowTicks, long freezeTicks) { return nowTicks > freezeTicks ? nowTicks - freezeTicks : 0; }
+
+        // the time left of a carried alarm counts from the freeze moment, never from "now" (docs/399 sec. 4)
+        public static long TimeLeft(long dueTicks, long freezeTicks, long nowTicks, bool frozen) { return dueTicks - (frozen ? freezeTicks : nowTicks); }
+
+        // the clock the page-in catch-up counts from (RcLot.OutT)
+        public static long OutClock(bool frozen, long freezeTicks, long nowTicks) { return frozen ? freezeTicks : nowTicks; }
+
+        // the Hook A decision for the frozen lot's alarm manager: skip unless the lot became household scope (re-read on every call)
+        public static bool SkipManager(bool frozen, bool thisLot, bool lotExempt) { return frozen && thisLot && !lotExempt; }
+
+        public class EndResult
+        {
+            public bool Ok; public int Census, Dropped; public List<string> Lines = new List<string>();
+            public List<ulong> Missing = new List<ulong>(), Extra = new List<ulong>();
+        }
+
+        // census set C against what is left on the lot after the drop (native object list): every census id must be gone
+        // (destroyed set == census set) and nothing outside C may remain (an extra id = something changed on the frozen lot)
+        public static EndResult EndCheck(ulong lot, ICollection<ulong> census, ICollection<ulong> leftOnLot)
+        {
+            EndResult r = new EndResult();
+            Dictionary<ulong, bool> c = new Dictionary<ulong, bool>(), left = new Dictionary<ulong, bool>();   // the game's runtime has no HashSet
+            foreach (ulong id in census) c[id] = true;
+            foreach (ulong id in leftOnLot) left[id] = true;
+            foreach (ulong id in c.Keys) if (left.ContainsKey(id)) r.Missing.Add(id);
+            foreach (ulong id in left.Keys) if (!c.ContainsKey(id)) r.Extra.Add(id);
+            r.Census = c.Count; r.Dropped = c.Count - r.Missing.Count;
+            r.Ok = r.Missing.Count == 0 && r.Extra.Count == 0;
+            string l = "lot=0x" + lot.ToString("X16"), counts = " census=" + r.Census + " dropped=" + r.Dropped;
+            if (r.Ok) { r.Lines.Add("recloud: frozen-check " + l + counts + " ok"); return r; }
+            string first = "recloud: FAIL frozen-check " + l + counts, cont = "recloud: FAIL frozen-check+ " + l;
+            if (r.Missing.Count > 0) r.Lines.AddRange(Split(first, cont, "missing", r.Missing));
+            if (r.Extra.Count > 0) r.Lines.AddRange(Split(r.Missing.Count > 0 ? cont : first, cont, "extra", r.Extra));
+            return r;
+        }
+
+        // "<first> <name>=[id,id,...]" cut into lines under kLineMax; a continuation line starts <cont> and names "<name>+". Never cuts an id.
+        public static List<string> Split(string first, string cont, string name, List<ulong> ids)
+        {
+            List<string> o = new List<string>();
+            StringBuilder sb = new StringBuilder(first + " " + name + "=[");
+            int n = 0;
+            foreach (ulong id in ids)
+            {
+                string t = (n > 0 ? "," : "") + id.ToString("X16");
+                if (n > 0 && sb.Length + t.Length + 1 > kLineMax) { o.Add(sb.Append(']').ToString()); sb = new StringBuilder(cont + " " + name + "+=["); n = 0; t = id.ToString("X16"); }
+                sb.Append(t); n++;
+            }
+            o.Add(sb.Append(']').ToString());
+            return o;
+        }
+
+        // "recloud: frozen done|cancel lot=0x.. step=<s> ms=<f> max-slice-ms=<f> why=<w>"
+        public static string EndLine(bool cancel, ulong lot, string step, double ms, double maxSliceMs, string why)
+        {
+            return "recloud: frozen " + (cancel ? "cancel" : "done") + " lot=0x" + lot.ToString("X16") + " step=" + step + " ms=" + ms.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                + " max-slice-ms=" + maxSliceMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + (why != null ? " why=" + why : "");
+        }
+
+
+        // ---- S2: the F steps (everything before the native begin) run in slices of kFBudgetUs per sim step ----
+        public const long kFBudgetUs = 10000L;          // S2: 10 ms per sim step for the F steps (a step is never cut: the budget is checked between steps)
+        public const long kGlobalHoldTicks = 86400000L; // S2: a held Global timer of a lot object is pushed this far out (1 sim day in ticks) and brought back
+        public delegate long FNow();   // the game's runtime has no generic delegate types
+        public delegate string FCancel();
+        public const int kRunMore = 0, kRunDone = 1, kRunCancel = 2;
+
+        // true = run another F step in this sim step: the first step always runs, then only while the budget is not used up
+        public static bool FMore(long elapsedUs, long budgetUs, int stepsRun) { return stepsRun == 0 || elapsedUs < budgetUs; }
+
+        // drives an F iterator (one MoveNext = one step; it ends after the answer is stored by the iterator itself). cancel is read before
+        // every step (household / selected / unknown-scope Sim on the lot): a non-null answer stops the run before that step.
+        public static int Drive(IEnumerator<bool> it, long budgetUs, FNow nowUs, FCancel cancel, out string cancelWhy, out int steps)
+        {
+            long t0 = nowUs();
+            steps = 0; cancelWhy = null;
+            while (FMore(nowUs() - t0, budgetUs, steps))
+            {
+                cancelWhy = cancel == null ? null : cancel();
+                if (cancelWhy != null) return kRunCancel;
+                steps++;
+                if (!it.MoveNext()) return kRunDone;
+            }
+            return kRunMore;
+        }
+
+        // the lot object ids the census took, against what the lot holds now (same ids, same order): false = the lot changed while F waited
+        public static bool SameIds(IList<ulong> census, IList<ulong> now)
+        {
+            if (census.Count != now.Count) return false;
+            for (int i = 0; i < census.Count; i++) if (census[i] != now[i]) return false;
+            return true;
+        }
+
+        // ticks a held Global timer is moved by when the hold ends: back by the hold; a cancel adds the frozen time (the timer resumes with the
+        // time left it had), a drop that goes on does not (AcCapture counts from the freeze clock, docs/399 sec. 4)
+        public static long GlobalRelease(long dtTicks, long holdTicks, bool toDrop) { return (toDrop ? 0 : (dtTicks > 0 ? dtTicks : 0)) - holdTicks; }
+
+        // the NPC readers of "clouded" (spawn gate, NPC route-around, car drop): a frozen lot counts from the freeze, F and D; the household
+        // readers keep HpClouded (the native row only), a lot in F is not clouded for them (docs/399 sec. 6.4)
+        public static bool NpcClouded(bool clouded, bool frozen) { return clouded || frozen; }
+
+
+        // ---- S3: the reset step (docs/399 sec. 3, 13) ----
+        // what the reset step does with one user Sim of a lot object (docs/399 sec. 3.2): household / selected / unknown scope refuses the
+        // whole pass (never reset, never cancelled); an NPC gets EA's cancel first, then waits (unseen kUnseenWaitUs, seen up to the 2 s
+        // ceiling kSeenCeilingUs, then EA's fade); only an unseen NPC still using the object after its wait is reset with the object
+        public const int kUsRefuse = 0, kUsCancel = 1, kUsWait = 2, kUsFade = 3, kUsReset = 4;
+        public const long kUnseenWaitUs = 1000000L, kSeenCeilingUs = 2000000L;
+        public static int UserStep(bool playerScope, bool seen, bool cancelled, long sinceCancelUs)
+        {
+            if (playerScope) return kUsRefuse;
+            if (!cancelled) return kUsCancel;
+            if (seen) return sinceCancelUs >= kSeenCeilingUs ? kUsFade : kUsWait;
+            return sinceCancelUs >= kUnseenWaitUs ? kUsReset : kUsWait;
+        }
+
+        // transient = in use, a user / reference / routing-reference Sim, a held slot (docs/399 sec. 3.3); only these are reset
+        public static bool Transient(bool inUse, int users, int refs, int routing) { return inUse || users > 0 || refs > 0 || routing > 0; }
+
+        // classes whose reset writes saved fields or re-arms alarms (CowPlant re-arms hunger alarms and revives a dead plant): never reset, an
+        // excluded transient object refuses the pass. Matched against the class and every base class name.
+        public static readonly string[] kResetNever = { "CowPlant", "BabyDragon", "MarineLifeBase", "MinorPet" };
+        public static bool ResetExcluded(IEnumerable<string> typeAndBaseNames)
+        {
+            foreach (string n in typeAndBaseNames) if (Array.IndexOf(kResetNever, n) >= 0) return true;
+            return false;
+        }
+
+        // after the reset the lot may hold no more objects than before (a reset never creates, a destroying one lowers the count)
+        public static bool PostCount(int before, int after) { return after <= before; }
+
+        // the reset step's refusal lines: "frozen: <what>" ends in " in flight (retry)" when a wait is open (the job reruns), else a refusal
+        public static string UsersWait(int n) { return "frozen: " + n + " user Sims in flight (retry)"; }
+        public static string HouseholdUser(string cls) { return "frozen: household user on " + cls; }
+        public static string ExcludedObj(string cls) { return "frozen: reset excluded " + cls + " (in use)"; }
+        public static string StillBusy(string cls) { return "frozen: reset left " + cls + " in use"; }
+        public static string Grew(int before, int after) { return "frozen: reset grew the lot " + before + " -> " + after; }
+
+        public static string PathLine(ulong lot) { return "recloud: frozen path=dirty lot=0x" + lot.ToString("X16"); }   // S1: every lot takes the exact path (clean path = S5)
+    }
+}

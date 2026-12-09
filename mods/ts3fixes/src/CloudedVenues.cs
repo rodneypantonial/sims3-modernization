@@ -213,7 +213,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii, ii.InstanceActor); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); if (FpoGate(vl, ii.InstanceActor as Sim, true)) return false; RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii, ii.InstanceActor); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -223,7 +223,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry, entry.InstanceActor); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
+                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); if (FpoGate(vl, entry.InstanceActor as Sim, false)) return false; RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry, entry.InstanceActor); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction

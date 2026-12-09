@@ -57,6 +57,7 @@ namespace Ts3Fixes
             public void SimHook()
             {
                 if (sFhGen != FarSwGen()) FhRefresh();
+                if (sFpoId != 0 && FpoSkip(this)) return;   // docs/399: the frozen re-cloud lot, before the farhold switch gate
                 if (FarHoldCore.Lots != 0 && (sFhOn || sFhShadow) && FhSkip(this)) return;
                 if (FhsAny()) FhsDue(this);  // FS-8 (FarHoldSims.cs): a held Sim leaves the park before EA fires its due alarm
                 SimOrig();

@@ -353,6 +353,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBornUrns value="False" />
     <kCloudedBornScriptState value="False" />
     <kCloudedSaveLoad value="False" />
+    <kCloudedFrozenPageOut value="False" />
     <kCloudedCensus value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />

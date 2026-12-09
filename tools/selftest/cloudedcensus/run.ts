@@ -541,7 +541,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const bad: string[] = [];
     if (!s.cx.includes('static bool CxRecloud(Lot lot, ulong id, long outT) { return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud").StartsWith("FAIL "); }')) bad.push('CxRecloud: not gated by CxOn or not from the page-out clock');
     if (!s.cx.includes('(path != null ? " path=" + path : "")')) bad.push('catch-up line: no path= tag');
-    if (!s.rc.includes('rl2.OutT = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;')) bad.push('RcOut: page-out clock not kept');
+    if (!s.rc.includes('rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);')) bad.push('RcOut: page-out clock not kept');
     const i0 = s.rc.indexOf('static void RcFinish('), fin = s.rc.slice(i0, s.rc.indexOf('\n        }', i0));
     const iL = fin.indexOf('DiagLine(l);'), iF = fin.indexOf('idl = FpRcIn('), iC = fin.indexOf('!CxRecloud(lot, k.Id, r.OutT)');
     if (iC < 0 || iL < 0 || iF < 0 || iC < iL || iC < iF) bad.push('RcFinish: catch-up missing or before the census / identity diff');
@@ -554,7 +554,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const mut: [string, keyof S, string, string][] = [
     ['re-cloud catch-up ungated', 'cx', 'return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud")', 'return lot == null || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud")'],
     ['re-cloud from the born clock', 'cx', '!CxCatchUp(lot, id, outT, "recloud")', '!CxCatchUp(lot, id, CbBornSince(1), "recloud")'],
-    ['page-out clock dropped', 'rc', 'rl2.OutT = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;', ''],
+    ['page-out clock dropped', 'rc', 'rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);', ''],
     ['re-cloud catch-up never called', 'rc', 'if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT))', 'if (false)'],
     ['re-cloud catch-up failure silent', 'rc', 'DiagLine("recloud: FAIL catch-up lot=0x"', 'DiagLine("recloud: catch-up lot=0x"'],
     ['path tag dropped', 'cx', '(path != null ? " path=" + path : "")', '""'],

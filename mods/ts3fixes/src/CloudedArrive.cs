@@ -36,7 +36,7 @@ namespace Ts3Fixes
         {
             if (lot == null || lot.IsWorldLot || !ShortcutOn("cloudedborn")) return CloudedArriveCore.kLoaded;
             ulong id = lot.LotId;
-            return CloudedArriveCore.State(RcSlicing(id) || (sRcJob != null && sRcClearLot == id), SpiLoading(id), CbIndex(id) >= 0 || RcIsOut(id));
+            return CloudedArriveCore.State(RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id), SpiLoading(id), CbIndex(id) >= 0 || RcIsOut(id));
         }
 
         static bool CaOut(Lot lot) { return CaState(lot) != CloudedArriveCore.kLoaded; }
@@ -51,6 +51,7 @@ namespace Ts3Fixes
             try
             {
                 PatchCounters()[kCaArrive]++;
+                if (FpoInF(lot.LotId)) PatchCounters()[kFpo + 25]++;   // S3: a lot in F is Unloading for the arrival (a household Sim ends F through the flush below)
                 bool hh = IsPlayerSim(sim);   // unknown scope counts as household
                 int act = CloudedArriveCore.Decide(st, hh, !hh && TownieUnseen(sim, null), UhOn());
                 long t0 = CbNowUs();

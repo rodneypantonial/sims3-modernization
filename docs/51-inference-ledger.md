@@ -9225,3 +9225,41 @@ Same columns as §3.
 | I-955-2 | 370 §182 | SU 0x29BC0050C0AD99A0 9 vs 13 is exactly the 4 pieces made after the mark | mark 9 ids, `station ... pieces=4 remade=4`, objdiff parents = the station, worth gap 4000 | EA fix2g SU census | `differs` absent, `parts ... late=4` | a `differs` with other extras | **provisional** |
 | I-955-3 | 370 §183 | The save-basis Spirit extra (Egypt 124/123, China 62/61) is a spawner Spirit EA made after the reload and listed, while the save had it unlisted | both lots `kind=extra class=Spirit owner=-`, native +0/+1, Egypt `unlisted=2` at the mark; China worth gap 37 = Spirit v=37 | EA fix2g Egypt / China roundtrip | `roundtrip listed N equal N` | a Spirit diff with `parent` set | **provisional** |
 | I-955-4 | 370 §184 | MF 0x5DE50049F4EC9F50 Nullx2 are hidden DynamicSlot route footprints made by Sim activity during the page-in window (creator not named) | key 0x37F + name `****DynamicSlot`, same pos, worth equal, `missing=0`, decompiled creators | EA fix2g MF roundtrip | page-in equal, `parts ... late=2` | `missing` rows or a visible Null extra | **provisional** |
+
+## 754. Frozen page-out S1 build (2026-12-09, docs/399 sec. 11, built, not run)
+
+Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the S1 diff; nothing run.
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-754-1 | 399 §11 | `FhAlarmHook.SimHook` is patched at apply time with no switch gate (it only needs `AlarmManager.mLotId`), so a freeze reads `RcFrozen` ahead of the farhold switch | FarHold.cs `ApplyFarHold`, `sFhIn` | read; FpoBegin refuses to freeze when `sFhIn` is false | hook present | `frozen ... Hook A is not patched` line | **verified** |
+| V-754-2 | 399 §11 | `VnQueue.InsertHook` returns false = the insert is refused, `VnInst.RunHook` false = the run is refused (the Loading-lot rule of docs/384 sec. 2.3 uses both) | CloudedVenues.cs, CloudedSliced.cs `SpiQueueHook` / `SpiRunHook` | read | NPC refused, household flush | | **verified** |
+| V-754-3 | 399 §11 | Every re-cloud census / pageset / seed / write step runs inside one `RcOut` call, so no sim tick, alarm or interaction can run between the freeze and the write in S1 | `RcOutBody` (RcOut before S2) | read | one sim step | S2 slices it | **verified** |
+| V-754-4 | 399 §11 | The carried alarms keep their time left when `RcLot.OutT` is the freeze tick: `At(ticks, now, outT, rep)` moves each by `now - outT` at the page-in | CloudedAlarmCarryCore.At, AcApply | read | time left = due - freeze | | **inferred** (offline model only: FrozenPageOutCore.TimeLeft) |
+| I-754-1 | 399 §11 | `AlarmManager.UpdateAlarmTime(handle, minutes, Minutes)` adds the shift to the due time of every timer of that handle, so one call per handle moves the lot manager by the frozen time | FarApply.cs:203 comment "adds to the current due" | game run: a lot with a day alarm, freeze 5 s in a pause, compare the time left | equal | off by the freeze | **inferred** |
+| I-754-2 | 399 §11 | A cleared timer (`mData & 0x20`) needs no shift | CloudedAlarmCarry.cs scan skips it | same run | | | **inferred** |
+| I-754-3 | 399 §11 | After `FpoEnd` (drop done) the remaining timers of the emptied lot manager are lot-level ones and shifting them is harmless | none read | game run, the frozen line lists the timer count | | | **inferred** |
+
+## 758. Frozen page-out S2 build (2026-12-09, docs/399 sec. 12, built, not run)
+
+- [verified, source] `RcOutBody` is one iterator body for the one-call and the sliced op; the result equals the one call by construction
+  and by the unit cases (5 budgets).
+- [verified, source] O6: `Patch` swaps chain per method (`sHooksOn` only refuses the same hook twice); `FoLotHook.ReactHook` (FarObj,
+  needs `kFarObj` + `kFarObjLight`) is the functional `UpdateReactions` hook, `WpLotHook` is a probe: owner for the frozen skip =
+  FoLotHook. [inferred] chain order when both patch is not read live; a frozen lot's reactions run when FarObj is not patched.
+- [verified, decompiled AlarmManager.UpdateAlarmTime] adds `ConvertToTicks(delta)` to every timer of the handle and re-queues it
+  (clone + clear): hold (+1 day) and release (-1 day, or -1 day + frozen time) are exact up to float tick rounding of the delta.
+  [inferred] a Global timer that fires during F for an owner outside the census is not ours to hold; owner-less Global timers are not held.
+- [inferred] a lot that changes during F without passing the freeze hooks (a game create) is caught by the census guard (ids + order of the
+  native list); a replaced object with the same id is not.
+
+## 759. Frozen page-out S3 build (2026-12-10, docs/399 sec. 13, built, not run)
+
+- [verified, decompiled 1.67] `GameObject.SetObjectToReset()` of a non-Sim object runs `DoRootReset` -> `DoReset` in the same call (components' `OnReset`, lot alarm
+  manager `OnReset(obj)`, parenting hierarchy, users added to the pending set, `SimLine.DoReset`, `StopAllAnimation`, one-shot functions); the extern
+  `ScriptProxy_SetResetState` is reached only from `ScriptProxy.SetObjectToReset` (O2, managed path).
+- [inferred] what native does with a `kResetRequested` flag for an object's own threaded task (not read; S3 does not set it for objects).
+- [verified, scan] world creators of lot objects: object alarms, Sim interactions, world events (fire manager, meteor shower, resort); [inferred] the verdict that
+  the census guard and the end check cover (c) (O3). Seasons weather not script objects: [inferred].
+- [verified, source + unit cases] household / selected / unknown-scope users refuse the reset pass before any cancel (`IsPlayerSim`); a seen NPC is never reset.
+- [verified, source] `CaState` / `TgState` count a frozen lot as Unloading; a household-scope Sim ends F instead of waiting.

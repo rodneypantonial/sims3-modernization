@@ -54,7 +54,7 @@ const shape: [string, boolean][] = [
   ['wish lots held unless verdict forget', /if \(HpVerdict\(hh, l, false\) != CloudedHouseholdCore\.kForget\) lots\[l\] = true;/.test(hp)],
   ['unknown household Sim position = near', /if \(s == null \|\| CldNear\(s\.Position, l\)\) \{ near = true; break; \}/.test(hp)],
   ['promised wishes never dropped', /n\.IsPromised \|\|/.test(hp) && /if \(!w\.N\.IsPromised\) \{ w\.M\.CancelDream\(w\.N\);/.test(hp)],
-  ['wishes cancelled only after the row is written', /\(lot untouched\)"; \}\s*\n(?:\s*string hullWhy = RcHullsOut\(vector\);[^\n]*\n\s*if \(hullWhy != null\)[^\n]*\n)?\s*HpCancelWishes\(wishes, id\);/.test(rcl)],  // B3's hull check may fail first (1205c merge)
+  ['wishes cancelled only after the row is written', /\(lot untouched\)"; yield break; \} \}\s*\n(?:\s*string hullWhy = RcHullsOut\(vector\);[^\n]*\n\s*if \(hullWhy != null\)[^\n]*\n)?\s*HpCancelWishes\(wishes, id\);/.test(rcl)],  // B3's hull check may fail first (1205c merge)
   ['NPC car cleanup: non-household, unseen, generated cars only', /bool player = UdPlayer\(s\);[^\n]*\n\s*if \(!CloudedHouseholdCore\.NpcCarDrop\(player, !player && HpClouded\(s\.LotHome\.LotId\), !player && UdOdd\(s, carriers\), !player && TownieUnseen\(s, null\),\s*s\.LotCurrent == LotManager\.ActiveLot, sel != null && CldNear\(/.test(hp)
     && /return !player && homeClouded && !odd && unseen && !onActiveLot && !nearSelected;/.test(core) && /c == null \|\| !c\.GeneratedOwnableForNpc/.test(hp)],
   ['GC-12 unknown description = household', /HpCarPins\(SimDescription d\) \{ return CloudedHouseholdCore\.CarPins\(HpOn\(\), d == null \|\| IsPlayerDesc\(d\), false\); \}/.test(hp)],
