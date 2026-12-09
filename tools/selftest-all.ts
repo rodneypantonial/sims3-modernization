@@ -359,7 +359,7 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
   'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)
   'tools/selftest/cloudedcensus/run.ts': 300,   // 193 s alone after the C2 random test (2026-12-08); csc build + mutations
-  'tools/selftest/epcensus/run.ts': 180,   // csc per mutant: 15 core mutants + coverage build (docs/370 §162)
+  'tools/selftest/epcensus/run.ts': 360,   // csc per mutant: 29 core mutants + coverage build (docs/370 §165)
   'tools/selftest/householdexempt/run.ts': 300, // csc per core mutant: 42 mutants + behaviour + inventory (2026-12-08)
   'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };

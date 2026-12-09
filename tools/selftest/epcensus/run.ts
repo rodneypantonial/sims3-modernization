@@ -1,4 +1,4 @@
-// Offline self-check of the EP census fixes (mods/ts3fixes/src/CloudedEpCensusCore.cs, docs/370 §162): core tests on real
+// Offline self-check of the EP census fixes (mods/ts3fixes/src/CloudedEpCensusCore.cs, docs/370 §165): core tests on real
 // log lines, branch coverage (every condition outcome seen), core mutants (each must FAIL) and source-shape checks of the
 // shells (each with a source mutant it must catch). Windows (.NET Framework csc).
 //   node tools/selftest/epcensus/run.ts
@@ -34,6 +34,16 @@ const CONDS: [string, string][] = [
   ['return travelDone && lifted && (rowFlags & kRowPaged) == 0;', 'return Cov.B("b.travel", travelDone) && Cov.B("b.lift", lifted) && Cov.B("b.born", (rowFlags & kRowPaged) == 0);'],
   ['if (!had.ContainsKey(v))', 'if (Cov.B("b.new", !had.ContainsKey(v)))'],
   ['return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return Cov.B("c.inst", !isStatic) && Cov.B("c.void", returnsVoid) && Cov.B("c.noarg", paramCount == 0) && Cov.B("c.target", hasTarget);'],
+  ['if (stations == null || stations.Count == 0) return lotPiecesNow == 0 ? r : null;', 'if (Cov.B("e.nostation", stations == null || stations.Count == 0)) return Cov.B("e.nopieces", lotPiecesNow == 0) ? r : null;'],
+  ['if (!mark.ContainsKey(s.Id) || !now.ContainsKey(s.Id) || s.Slots.Count == 0 || s.Slots.Count != s.Contained.Count) return null;', 'if (Cov.B("e.idmark", !mark.ContainsKey(s.Id)) || Cov.B("e.idnow", !now.ContainsKey(s.Id)) || Cov.B("e.noslots", s.Slots.Count == 0) || Cov.B("e.len", s.Slots.Count != s.Contained.Count)) return null;'],
+  ['if (v != s.Contained[i] || seen.ContainsKey(v) || !now.ContainsKey(v)) return null;', 'if (Cov.B("e.link", v != s.Contained[i]) || Cov.B("e.twice", seen.ContainsKey(v)) || Cov.B("e.absent", !now.ContainsKey(v))) return null;'],
+  ['if (!mark.ContainsKey(v)) r.Add(v);', 'if (Cov.B("e.new", !mark.ContainsKey(v))) r.Add(v);'],
+  ['foreach (ulong v in s.MarkPieces) if (!now.ContainsKey(v))', 'foreach (ulong v in s.MarkPieces) if (Cov.B("e.gone", !now.ContainsKey(v)))'],
+  ['bool before = s.MarkPieces.Count == 0 && s.MarkPending && gone == 0;', 'bool before = Cov.B("e.mark0", s.MarkPieces.Count == 0) && Cov.B("e.pending", s.MarkPending) && gone == 0;'],
+  ['bool remade = s.MarkPieces.Count == s.Slots.Count;', 'bool remade = Cov.B("e.count", s.MarkPieces.Count == s.Slots.Count);'],
+  ['if (!before && !remade) return null;', 'if (Cov.B("e.notbefore", !before) && !remade) return null;'],
+  ['if (lotPiecesNow != slots) return null;', 'if (Cov.B("e.dup", lotPiecesNow != slots)) return null;'],
+  ['if (!d.ContainsKey(ids[i]))', 'if (Cov.B("e.keep", !d.ContainsKey(ids[i])))'],
 ];
 let inst = core0;
 for (const [a, b] of CONDS) { if (inst.split(a).length !== 2) { fail(`coverage anchor: ${a}`); continue; } inst = inst.replace(a, b); }
@@ -65,6 +75,20 @@ const MUTS: [string, string, string][] = [
   ['C: valued binds', 'return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return !isStatic && paramCount == 0 && hasTarget;'],
   ['C: arguments bind', 'return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return !isStatic && returnsVoid && hasTarget;'],
   ['C: no target binds', 'return !isStatic && returnsVoid && paramCount == 0 && hasTarget;', 'return !isStatic && returnsVoid && paramCount == 0;'],
+  ['E: duplicate parts allowed (lot piece count ignored)', 'if (lotPiecesNow != slots) return null;', ''],
+  ['E: count check dropped', 'if (!before && !remade) return null;', ''],
+  ['E: pending ignored', 'bool before = s.MarkPieces.Count == 0 && s.MarkPending && gone == 0;', 'bool before = s.MarkPieces.Count == 0 && gone == 0;'],
+  ['E: station identity dropped', 'if (!mark.ContainsKey(s.Id) || !now.ContainsKey(s.Id) || s.Slots.Count == 0', 'if (s.Slots.Count == 0'],
+  ['E: station gone allowed', '!mark.ContainsKey(s.Id) || !now.ContainsKey(s.Id)', '!mark.ContainsKey(s.Id)'],
+  ['E: links dropped', 'v != s.Contained[i] || ', ''],
+  ['E: one piece in two slots', 'seen.ContainsKey(v) || ', ''],
+  ['E: slot piece off the lot allowed', ' || !now.ContainsKey(v)) return null;', ') return null;'],
+  ['E: no-slot station allowed', ' || s.Slots.Count == 0 || ', ' || '],
+  ['E: length check dropped', ' || s.Slots.Count != s.Contained.Count) return null;', ') return null;'],
+  ['E: kept pieces counted remade', 'if (!mark.ContainsKey(v)) r.Add(v);', 'r.Add(v);'],
+  ['E: mark drop dropped', 'if (markDrop != null) markDrop.AddRange(drop);', ''],
+  ['E: pieces without a station allowed', 'return lotPiecesNow == 0 ? r : null;', 'return r;'],
+  ['E: Without keeps all', 'if (!d.ContainsKey(ids[i]))', 'if (true)'],
 ];
 let killed = 0;
 MUTS.forEach(([name, a, b], i) => {
@@ -88,6 +112,10 @@ const SHAPES: Shape[] = [
   ['CloudedSpecial.cs', 'B: roll guarded by the row flags', /TreasureRollDue\(sSpTravelDone, [^\n]*CloudedIc\.Expect\(Lo\(lot\.LotId\), Hi\(lot\.LotId\), 3\)\)\) return;/],
   ['CloudedSpecial.cs', 'B: made objects kept', /CloudedEpCensusCore\.Made\(before, CbLotObjIds\(lot\)\)\)[^\n]*CbKeepLate\(g\)/],
   ['CloudedSpecial.cs', 'C: SpCall binds', /try \{ CbInvoke0\(o, m\); return true; \}/],
+  ['CloudedBorn.cs', 'E: stations recorded at the mark', /CiMark\(lot\.LotId, st\.Ids\); CbStationsMark\(lot\);/],
+  ['CloudedIdentity.cs', 'E: first ids check pairs without the station pieces', /sNew = CbStationsNow\(id, want, ids, sDrop\);[^\n]*\r?\n[^\n]*Without\(want, markCls, sDrop, out pw, out pwc\); CloudedEpCensusCore\.Without\(ids, classes, sNew, out pi, out pic\); \}\r?\n\s*int un = CloudedIdentityCore\.Pair\(pw, pwc, pi, pic,/],
+  ['CloudedIdentity.cs', 'E: station records cleared with the mark', /static void CiMarkClear\(\) \{ sCiMark\.Clear\(\); sCiMarkSet\.Clear\(\); sCbStations\.Clear\(\);/],
+  ['CloudedEpCensus.cs', 'E: lot piece count from every MultiGameObjectPiece of the lot', /foreach \(ulong v in ids\) if \(GameObject\.GetObject\(new ObjectGuid\(v\)\) is MultiGameObjectPiece\) pieces\+\+;/],
 ];
 let shapeKilled = 0;
 for (const [f, name, re] of SHAPES) {

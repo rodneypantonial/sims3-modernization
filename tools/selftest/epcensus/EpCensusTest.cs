@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Ts3Fixes;
 
-// Offline self-check of CloudedEpCensusCore (docs/370 §162). Fixtures are real lines of the EA fix2 census runs (2026-12-09).
+// Offline self-check of CloudedEpCensusCore (docs/370 §165). Fixtures are real lines of the EA fix2 census runs (2026-12-09).
 static class EpCensusTest
 {
     static int sFails;
@@ -54,6 +54,67 @@ static class EpCensusTest
         Check(!CloudedEpCensusCore.BindCall(false, false, 0, true), "C: valued keeps Invoke");
         Check(!CloudedEpCensusCore.BindCall(false, true, 1, true), "C: argument keeps Invoke");
         Check(!CloudedEpCensusCore.BindCall(false, true, 0, false), "C: no target keeps Invoke");
+
+
+        // E: real line (SU science park, EA fix2 sweep): "clouded-ids: first lot=0x29BC0050C0AD99A0 when=op kept=9 remade=0 unpaired=4",
+        // extra LeverOfDoom,MagneticPulseArray,MindMelderModule,PadTieNode = EA's 0-minute alarm assembled the station after the mark
+        string suLine = "ts3fixes: clouded-ids: first lot=0x29BC0050C0AD99A0 when=op kept=9 remade=0 unpaired=4";
+        Match su = Regex.Match(suLine, @"kept=(\d+) remade=(\d+) unpaired=(\d+)");
+        int suKept = int.Parse(su.Groups[1].Value), suUn = int.Parse(su.Groups[3].Value);
+        Check(suKept == 9 && suUn == 4, "fixture E line");
+        const ulong ST = 0x29BC0050C0AD99B0UL;
+        List<ulong> mk = new List<ulong> { ST };
+        for (ulong k = 1; k < (ulong)suKept; k++) mk.Add(0x29BC0050C0AD9A00UL + k);
+        List<ulong> nu = new List<ulong>(), oldP = new List<ulong>();
+        for (ulong k = 0; k < (ulong)suUn; k++) { nu.Add(0xFFD200F622C1D000UL + k); oldP.Add(0x29BC0050C0AD9B00UL + k); }
+        Func<List<ulong>, List<ulong>, List<ulong>> cat = delegate (List<ulong> a, List<ulong> b) { List<ulong> r = new List<ulong>(a); r.AddRange(b); return r; };
+        Func<bool, List<ulong>, List<ulong>, CloudedEpCensusCore.Station> st = delegate (bool pending, List<ulong> markP, List<ulong> slots)
+        {
+            CloudedEpCensusCore.Station x = new CloudedEpCensusCore.Station(); x.Id = ST; x.MarkPending = pending; x.MarkPieces = new List<ulong>(markP);
+            x.Slots = new List<ulong>(slots); x.Contained = new List<ulong>(slots); return x;
+        };
+        List<ulong> now = cat(mk, nu), drop = new List<ulong>();
+        List<ulong> r1 = CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, suUn, drop);
+        Check(r1 != null && r1.Count == suUn && drop.Count == 0, "E: first assembly after the mark = 4 remade");
+        List<string> cls = new List<string>(); foreach (ulong v in now) cls.Add("C"); List<ulong> left; List<string> leftCls;
+        CloudedEpCensusCore.Without(now, cls, r1 ?? new List<ulong>(), out left, out leftCls);
+        Check(left.Count == suKept && leftCls.Count == suKept && !left.Contains(nu[0]), "E: unpaired 4 -> 0 after the station pieces");
+        // re-assembly with new ids, same count and links: remade; the mark pieces go out of the pairing
+        List<ulong> mk2 = cat(mk, oldP); drop = new List<ulong>();
+        List<ulong> r2 = CloudedEpCensusCore.StationRemade(mk2, now, new List<CloudedEpCensusCore.Station> { st(false, oldP, nu) }, suUn, drop);
+        Check(r2 != null && r2.Count == 4 && drop.Count == 4 && drop[0] == oldP[0], "E: remade = ids differ, count and links equal");
+        // pieces kept (same ids): nothing remade
+        List<ulong> r3 = CloudedEpCensusCore.StationRemade(mk2, cat(mk, oldP), new List<CloudedEpCensusCore.Station> { st(false, oldP, oldP) }, suUn, null);
+        Check(r3 != null && r3.Count == 0, "E: kept pieces stay kept");
+        // duplicates: old pieces left on the lot plus new ones
+        Check(CloudedEpCensusCore.StationRemade(mk2, cat(mk2, nu), new List<CloudedEpCensusCore.Station> { st(false, oldP, nu) }, 2 * suUn, null) == null, "E: duplicate parts (old + new) refused");
+        Check(CloudedEpCensusCore.StationRemade(mk, cat(now, oldP), new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 2 * suUn, null) == null, "E: orphan pieces beside the first assembly refused");
+        // count differs from the mark
+        Check(CloudedEpCensusCore.StationRemade(mk2, now, new List<CloudedEpCensusCore.Station> { st(false, oldP.GetRange(0, 3), nu) }, suUn, null) == null, "E: 3 at the mark, 4 now refused");
+        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { st(false, new List<ulong>(), nu) }, suUn, null) == null, "E: 0 at the mark without pending assembly refused");
+        Check(CloudedEpCensusCore.StationRemade(mk2, now, new List<CloudedEpCensusCore.Station> { st(true, oldP, nu.GetRange(0, 3)) }, 3, null) == null, "E: pending with pieces at the mark, fewer now refused");
+        // station identity
+        CloudedEpCensusCore.Station other = st(true, new List<ulong>(), nu); other.Id = 0xFFD200F622C1E000UL;
+        Check(CloudedEpCensusCore.StationRemade(mk, cat(now, new List<ulong> { other.Id }), new List<CloudedEpCensusCore.Station> { other }, suUn, null) == null, "E: new station (not the mark's) refused");
+        CloudedEpCensusCore.Station gone = st(true, new List<ulong>(), nu);
+        Check(CloudedEpCensusCore.StationRemade(mk, new List<ulong>(nu), new List<CloudedEpCensusCore.Station> { gone }, suUn, null) == null, "E: station gone refused");
+        // links
+        CloudedEpCensusCore.Station bad = st(true, new List<ulong>(), nu); bad.Contained[2] = 0;
+        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null) == null, "E: empty slot refused");
+        bad = st(true, new List<ulong>(), nu); bad.Contained[1] = nu[2];
+        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null) == null, "E: slot holds another piece refused");
+        bad = st(true, new List<ulong>(), nu); bad.Slots[3] = nu[0]; bad.Contained[3] = nu[0];
+        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null) == null, "E: one piece in two slots refused");
+        bad = st(true, new List<ulong>(), nu); bad.Slots[0] = 0; bad.Contained[0] = 0;
+        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null) == null, "E: unassembled slot refused");
+        Check(CloudedEpCensusCore.StationRemade(mk, mk, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 0, null) == null, "E: slot piece not on the lot refused");
+        List<ulong> off = cat(mk, nu.GetRange(0, 3)); off.Add(0xFFD200F622C1D0F0UL);   // 4th slot piece gone, another piece on the lot
+        Check(CloudedEpCensusCore.StationRemade(mk, off, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, suUn, null) == null, "E: slot piece off the lot (count still 4) refused");
+        bad = st(true, new List<ulong>(), nu); bad.Contained.RemoveAt(3);
+        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station> { bad }, suUn, null) == null, "E: slot / contained length differ refused");
+        Check(CloudedEpCensusCore.StationRemade(mk, mk, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), new List<ulong>()) }, 0, null) == null, "E: station without slots refused");
+        Check(CloudedEpCensusCore.StationRemade(mk, now, new List<CloudedEpCensusCore.Station>(), 0, null).Count == 0, "E: no station, no pieces: nothing");
+        Check(CloudedEpCensusCore.StationRemade(mk, now, null, suUn, null) == null, "E: pieces without a station refused");
 
         Console.WriteLine(sFails == 0 ? "epcensus core ok" : "epcensus core FAILED " + sFails);
         return sFails == 0 ? 0 : 1;

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    // docs/370 §162: pure rules of the EP census fixes (compiles alone in tools/selftest/epcensus). No game types.
+    // docs/370 §165: pure rules of the EP census fixes (compiles alone in tools/selftest/epcensus). No game types.
     public static class CloudedEpCensusCore
     {
         public const int kOriginNone = 0, kOriginSpawnerSpirit = 1, kOriginSocialJig = 2;
@@ -37,6 +37,61 @@ namespace Ts3Fixes
         public static bool BindCall(bool isStatic, bool returnsVoid, int paramCount, bool hasTarget)
         {
             return !isStatic && returnsVoid && paramCount == 0 && hasTarget;
+        }
+
+        // E: a MultiGameObjectBase station (SU GroupScienceStation) on the lot: its slot list now and its pieces at the mark
+        public sealed class Station
+        {
+            public ulong Id;
+            public bool MarkPending;                                // mAssemblyRequired at the mark (EA's 0-minute alarm not run yet)
+            public List<ulong> MarkPieces = new List<ulong>();      // slot contents at the mark
+            public List<ulong> Slots = new List<ulong>();           // mAdditionalPieces[i].InstantiatedObjectId now
+            public List<ulong> Contained = new List<ulong>();       // GetContainedObject(slot i) now (0 = empty)
+        }
+
+        // E: the now-ids that are EA's re-assembly of a station (count as remade); markDrop gets the mark pieces they replace.
+        // EA's AssembleObject creates a piece only for an empty slot, so old pieces still slotted are reused, never doubled
+        // [verified, decompiled MultiGameObjectBase]. Remade only when the station id is the mark's, every slot holds its own
+        // piece, the piece count equals the mark's (or the mark was before EA's assembly: 0 pieces, pending) and no other piece
+        // is on the lot (an orphan old piece plus new ones = duplicates). Anything else: null, the lot stays exact (fail-closed).
+        public static List<ulong> StationRemade(List<ulong> markIds, List<ulong> nowIds, List<Station> stations, int lotPiecesNow, List<ulong> markDrop)
+        {
+            List<ulong> r = new List<ulong>();
+            if (stations == null || stations.Count == 0) return lotPiecesNow == 0 ? r : null;
+            Dictionary<ulong, bool> mark = new Dictionary<ulong, bool>(), now = new Dictionary<ulong, bool>(), seen = new Dictionary<ulong, bool>();
+            foreach (ulong v in markIds) mark[v] = true;
+            foreach (ulong v in nowIds) now[v] = true;
+            int slots = 0;
+            List<ulong> drop = new List<ulong>();
+            foreach (Station s in stations)
+            {
+                if (!mark.ContainsKey(s.Id) || !now.ContainsKey(s.Id) || s.Slots.Count == 0 || s.Slots.Count != s.Contained.Count) return null;
+                for (int i = 0; i < s.Slots.Count; i++)
+                {
+                    ulong v = s.Slots[i];
+                    if (v != s.Contained[i] || seen.ContainsKey(v) || !now.ContainsKey(v)) return null;
+                    seen[v] = true;
+                    if (!mark.ContainsKey(v)) r.Add(v);
+                }
+                slots += s.Slots.Count;
+                int gone = 0;
+                foreach (ulong v in s.MarkPieces) if (!now.ContainsKey(v)) { gone++; drop.Add(v); }
+                bool before = s.MarkPieces.Count == 0 && s.MarkPending && gone == 0;   // EA's first assembly after the mark
+                bool remade = s.MarkPieces.Count == s.Slots.Count;                      // ids differ, count equal
+                if (!before && !remade) return null;
+            }
+            if (lotPiecesNow != slots) return null;
+            if (markDrop != null) markDrop.AddRange(drop);
+            return r;
+        }
+
+        // E: ids (and their classes) without the ones in drop
+        public static void Without(List<ulong> ids, List<string> cls, List<ulong> drop, out List<ulong> ids2, out List<string> cls2)
+        {
+            Dictionary<ulong, bool> d = new Dictionary<ulong, bool>();
+            foreach (ulong v in drop) d[v] = true;
+            ids2 = new List<ulong>(); cls2 = new List<string>();
+            for (int i = 0; i < ids.Count; i++) if (!d.ContainsKey(ids[i])) { ids2.Add(ids[i]); cls2.Add(cls[i]); }
         }
     }
 }

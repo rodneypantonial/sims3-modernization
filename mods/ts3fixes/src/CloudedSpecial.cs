@@ -156,12 +156,12 @@ namespace Ts3Fixes
         {
             MethodInfo m = t.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
             if (m == null) { CbDiag("cloudedborn: tomb treasure replay missing " + t.Name + "." + name); return false; }
-            // §162 C: SetupEventListening is swapped (tspawninvdup); MethodInfo.Invoke threw TargetException there
+            // §165 C: SetupEventListening is swapped (tspawninvdup); MethodInfo.Invoke threw TargetException there
             try { CbInvoke0(o, m); return true; } catch (Exception e) { CbDiag("cloudedborn: tomb treasure replay threw " + t.Name + "." + name + ": " + e.GetType().Name); return false; }
         }
         static void CbTreasureReplay(Lot lot)
         {
-            // §162 B: born rows only; a re-cloud page brings the tomb back as saved (looted stays looted, no second roll)
+            // §165 B: born rows only; a re-cloud page brings the tomb back as saved (looted stays looted, no second roll)
             if (!CloudedEpCensusCore.TreasureRollDue(sSpTravelDone, (CloudedCore.SpecialLift & CloudedCore.kSpTreasure) != 0, CloudedIc.Expect(Lo(lot.LotId), Hi(lot.LotId), 3))) return;
             List<ulong> before = CbLotObjIds(lot);
             int chests = 0, comps = 0, points = 0;
@@ -174,7 +174,7 @@ namespace Ts3Fixes
                 try { foreach (TreasureSpawnPoint p in sp) if (p != null) { p.SpawnTreasure(); SpCall(p, typeof(TreasureSpawnPoint), "SetupEventListening"); points++; } }
                 finally { RelicStatTracking.sCollectableRelicWeightCache.Clear(); RelicStatTracking.sCollectableRelicWeightCache = null; }
             }
-            // §162 B: what the roll made is EA's TravelComplete roll, not lot-file content: kept beside the layer like a script spawn
+            // §165 B: what the roll made is EA's TravelComplete roll, not lot-file content: kept beside the layer like a script spawn
             int made = 0;
             foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null) { CbKeepLate(g); made++; } }
             if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points + " made=" + made);
