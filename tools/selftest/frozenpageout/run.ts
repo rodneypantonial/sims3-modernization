@@ -48,8 +48,8 @@ const cases: [RegExp, string, boolean][] = [
   [rePath, lines[6], true], [rePath, 'recloud: frozen path=wet lot=0x7D6F001A00D62480', false],
 ];
 for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`regex ${re} on "${l}" should be ${want}`);
-const qf = join(ROOT, 'tools', 'harness', 'queues', 'clouded-frozen-pageout-s2-1209.json');
-if (!existsSync(qf)) fail('queue clouded-frozen-pageout-s2-1209 missing');
+const qf = join(ROOT, 'tools', 'harness', 'queues', 'clouded-frozen-pageout-s3-1209.json');
+if (!existsSync(qf)) fail('queue clouded-frozen-pageout-s3-1209 missing');
 else {
   const q = JSON.parse(readFileSync(qf, 'utf8'));
   const emitted = [...lines, 'recloud: frozen refuse lot=0x7D6F001A00D62480 queue'];
