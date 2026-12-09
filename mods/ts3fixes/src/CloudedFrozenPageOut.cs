@@ -492,12 +492,17 @@ namespace Ts3Fixes
             return r;
         }
 
-        // S5 harness op recloud-dirty:<lot>: the lot is household-touched for the page-out decision (the repro of the dirty path; the mark of a real touch is FpoDirtyArrive / Run / Poll).
+        // S5 harness op recloud-dirty:<lot|*> (* = every born lot): the lot is household-touched for the page-out decision (the repro of the dirty path; the mark of a real touch is FpoDirtyArrive / Run / Poll).
         // Test code only: it changes no Sim and exempts none. Needs the switch.
         static string FpoDirtyOp(string arg)
         {
             ulong id;
             if (!FpoOn()) return "recloud: REFUSED dirty needs kCloudedFrozenPageOut and kCloudedRecloud";
+            if (arg == "*")   // every born lot of this session
+            {
+                foreach (ulong b in new List<ulong>(sRcBorn.Keys)) sFpoDirty[b] = true;
+                return "recloud: dirty marked all born lots dirty=" + sFpoDirty.Count;
+            }
             if (!RcParse(arg, out id)) return "recloud: REFUSED bad lot id";
             Lot lot = LotManager.GetLot(id);
             if (lot == null) return "recloud: REFUSED dirty lot=0x" + id.ToString("X16") + " not found";
