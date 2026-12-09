@@ -28,8 +28,10 @@ namespace Ts3Fixes
     // switch goes off or the 30 s cap runs out. Global timers of the lot's objects are held (pushed out by one sim day, brought back by
     // the hold or by the hold plus the frozen time on a cancel), Lot.UpdateReactions is skipped through FoLotHook (kFarObjLight patches
     // it), HpCloudedNpc answers yes for the spawn gate from the freeze. A census that moved while F waited refuses the op (retry).
-    // Limits (docs/399 sec. 10): no reset step (S3), no dirty / clean path (S5): every lot logs path=dirty; Global timers are held in F
-    // only (AcCapture takes them at the end of F, the drop destroys their objects). One lot at a time (sRcSlice / sRcJob are single).
+    // S3 (docs/399 sec. 13): F step 6 resets the transient lot objects (users cancelled first; a household / selected / unknown-scope user refuses
+    // the pass; a seen NPC is never reset; CowPlant / BabyDragon / MarineLifeBase / MinorPet never), the Global hold goes on to the end of the drop,
+    // CaState / TgState see a frozen lot as Unloading and a household-scope Sim ends F. Counters [6145-6152] (fixes-6145).
+    // Limits (docs/399 sec. 10): no dirty / clean path (S5): every lot logs path=dirty; no native write split (S7). One lot at a time (sRcSlice / sRcJob are single).
     // Counters [6125-6136] S1, [6137-6144] S2 (fixes-6125): started, done, cancelled in F (refused / error), flushed in D by a household-scope reader or a
     // page-in, flushed by save / quit / travel, flushed by the cap, NPC inserts refused, NPC runs refused, alarm managers skipped
     // (Hook A), timers shifted, end-check FAIL, end-check ok. S2 [6137-6144]: F steps run, F cancelled by an arrival / save / cap,

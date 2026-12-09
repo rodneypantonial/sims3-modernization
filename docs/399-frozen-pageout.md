@@ -402,3 +402,43 @@ Counters renumbered: S1's 6113-6124 clashed with speaker-reload (1208q fold), no
   arrival guards (CloudedArrive / TeleportGate) do not yet treat an F lot as "being clouded" (they see only the slice / clear-lot state;
   a household arrival cancels through the per-step re-read). S3 needs: the reset step between census and facts (its yield point),
   the O2 / O3 checks, reset of transient objects through the same iterator.
+
+## 13. S3 built (2026-12-10, branch `feature/clouded-frozen-pageout-s3-1209` off S2 @298d27a33, ledger §759, NOT RUN)
+
+Counters 6145-6152 (`fixes-6145`, registry): 6145 objects reset, 6146 NPC user interactions cancelled, 6147 resets refused (household user,
+excluded class, still busy, lot grew), 6148 unseen NPC users kicked by a reset, 6149 Global timers held again after `AcCapture`, 6150 arrivals
+at a lot in F, 6151 F cancelled by a household-scope arrival or teleport, 6152 reset steps run. Same switch `kCloudedFrozenPageOut` (default off).
+
+- **Reset step (F step 6, own yield point).** In `RcOutIter`, after the census / pose / refs / Global-hold yield and before the facts, gated on
+  `stepped` (the one-call path is unchanged: same op order, same lines, no extra call). `FpoResetIter` = scan, then one yield, then one yield per
+  reset object. Scan (`FpoResetScan`): per census object (never a Sim) that is transient (`FrozenPageOutCore.Transient`: `InUse` or a non-empty
+  user / reference / routing-reference list). Pass 1: a household, selected or unknown-scope user (`IsPlayerSim`) refuses the whole pass
+  (`frozen: household user on <class>`) before anything is cancelled. Pass 2 per NPC user (`UserStep`): `InteractionQueue.CancelAllInteractions`
+  first, then wait (unseen 1 s, seen up to the 2 s ceiling, then `UdFade`; refusal `frozen: N user Sims in flight (retry)`, the job's " in flight"
+  retry), only an unseen NPC still using the object after its wait is reset with it (seen never). Then the exclusion list
+  (`kResetNever`: CowPlant, BabyDragon, MarineLifeBase, MinorPet, class or base) refuses an excluded transient object. Reset =
+  `GameObject.SetObjectToReset()` (synchronous), once per object in the list. After: no object busy (else `frozen: reset left <class> in use`),
+  lot object count not higher (else `frozen: reset grew the lot a -> b`). If anything was reset the census / pose / refs are read again and the
+  Global hold is added for new timers (`FpoGlobalHold` is additive now). A refusal ends the op like a facts refusal: the lot is unfrozen, the job retries.
+- **Global hold to the drop end.** After `AcCapture` (which still counts from the freeze clock, hold lifted before it) `FpoGlobalRehold` pushes the
+  same timers out by one sim day again; the drop destroys the objects with their timers, a survivor (kept object) gets hold plus the frozen time back
+  at the drop end (`GlobalRelease(dt, hold, false)`), so it resumes with the time left it had at the freeze. A cancel in F is unchanged (state 1 or 2).
+- **Arrive / teleport.** `CaState` and `TgState` count `FpoFrozen(id)` as Unloading (F and D), so an NPC placement waits (`TgHold`) and an NPC arrival
+  flushes as for a lot being clouded. A household, selected or unknown-scope Sim never waits for F: `TgHold` calls `FpoArriveCancel` (F ends, the lot
+  stays live, `why=household`); `CaArrive` already flushes through `RcSliceFlushLot`, which cancels F.
+- **O2 (native reset of a threaded object's task)** [verified for the managed path, inferred for native]: `GameObject.SetObjectToReset()` for a non-Sim
+  object never calls `ScriptProxy_SetResetState` (that extern is reached only through `ScriptProxy.SetObjectToReset`, a Sim's deferred reset): `DoRootReset`
+  runs `DoReset` in the same call and touches only component `OnReset`, the lot alarm manager's `DeletedOnReset` timers, the parenting hierarchy, the user lists,
+  `SimLine`, animations and one-shot functions tied to the object id. A task the object owns on a native thread is not touched by that path. [inferred: what
+  native does with the `kResetRequested` flag of an object's own task is not read; S3 never sets it for an object, only for its Sims through the managed list walk.]
+- **O3 (world systems that create objects on a lot)** [verified: scan of `CreateObject` callers in the decompiled scripts; inferred: the verdict]: the creators
+  are (a) object alarms (fire spread / burst, leaf piles, meteor timers): lot alarms are held by Hook A, Global timers of lot objects by the hold, (b) Sim
+  interactions: refused for NPCs by `FpoGate` and cancelled by the reset step, (c) world events with no lot owner (meteor showers, emergency fires from the
+  fire manager, resort daily alarms, story progression): not held. A create in (c) moves the native list: the census guard refuses the op (`census moved`,
+  retry), and the end check names an extra id. Seasons weather (puddles, snow) is native / terrain, not script objects [inferred, not read].
+- Limits: no dirty / clean path (S5), no native write split (S7), the 30 s cap still ends F; a reset Sim is reset at its next tick, so a Sim that was kicked
+  is handled by the facts step's "desim in flight" retry. No arrive / teleport-during-F repro exists yet (F is ~10 ms slices; it needs a harness op that
+  starts a frozen op and then places a Sim): S4 / S6.
+- Selftest `tools/selftest/frozenpageout`: 133 mutants caught, core statement coverage 56/56; householdexempt sites listed (2 new). Queue
+  `clouded-frozen-pageout-s3-1209` (S2 jobs + forbids of the S3 failure lines). S4 needs: the end check lines for resets (census minus reset-destroyed ids
+  are already out of the census because the census is read again), continuation lines, and an arrive-during-F harness op.

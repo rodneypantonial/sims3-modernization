@@ -9126,3 +9126,14 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
   [inferred] a Global timer that fires during F for an owner outside the census is not ours to hold; owner-less Global timers are not held.
 - [inferred] a lot that changes during F without passing the freeze hooks (a game create) is caught by the census guard (ids + order of the
   native list); a replaced object with the same id is not.
+
+## 759. Frozen page-out S3 build (2026-12-10, docs/399 sec. 13, built, not run)
+
+- [verified, decompiled 1.67] `GameObject.SetObjectToReset()` of a non-Sim object runs `DoRootReset` -> `DoReset` in the same call (components' `OnReset`, lot alarm
+  manager `OnReset(obj)`, parenting hierarchy, users added to the pending set, `SimLine.DoReset`, `StopAllAnimation`, one-shot functions); the extern
+  `ScriptProxy_SetResetState` is reached only from `ScriptProxy.SetObjectToReset` (O2, managed path).
+- [inferred] what native does with a `kResetRequested` flag for an object's own threaded task (not read; S3 does not set it for objects).
+- [verified, scan] world creators of lot objects: object alarms, Sim interactions, world events (fire manager, meteor shower, resort); [inferred] the verdict that
+  the census guard and the end check cover (c) (O3). Seasons weather not script objects: [inferred].
+- [verified, source + unit cases] household / selected / unknown-scope users refuse the reset pass before any cancel (`IsPlayerSim`); a seen NPC is never reset.
+- [verified, source] `CaState` / `TgState` count a frozen lot as Unloading; a household-scope Sim ends F instead of waiting.
