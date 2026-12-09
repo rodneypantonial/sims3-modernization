@@ -29,7 +29,7 @@ const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')
 const cpn = readFileSync(join(ROOT, 'native', 'ts3native', 'compaction.cpp'), 'utf8');
 const ini = readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.ini'), 'utf8');
 const shape: [string, boolean][] = [
-  ['switch default off', /kCloudedPreload = false;/.test(inst) && /<kCloudedPreload value="False" \/>/.test(xml)],
+  ['switch default on', /kCloudedPreload = true;/.test(inst) && /<kCloudedPreload value="True" \/>/.test(xml)],
   ['switch gate: tuning + cloudedborn + native live', /Instantiator\.kCloudedPreload && !sPlHarnessOff && ShortcutOn\("cloudedborn"\) && CbLive\(\)/.test(pr)],
   ['harness off is set only by CloudedPreloadCheck off / on', (pr.match(/sPlHarnessOff = /g) || []).length === 1 && /if \(op == "off" \|\| op == "on"\) \{ sPlHarnessOff = op == "off";/.test(pr)],
   ['CbStep calls the ring before the pause line', /if \(CdPageOne\(\)\) return;[^\n]*\n\s*if \(PlStep\(tickMs\)\) return;[^\n]*\n\s*if \(sCbHold \|\| Sims3\.Gameplay\.Gameflow\.CurrentGameSpeed == /.test(born)],
@@ -49,7 +49,7 @@ const shape: [string, boolean][] = [
   ['seam: requests in by another path dropped', /sPsQueue\.RemoveAll\(x => CbIndex\(x\.Id\) < 0\);/.test(ps)],
   ['log lines', ['clouded-preload: start lot=0x', 'clouded-preload: done lot=0x', 'clouded-preload: cancel lot=0x', 'clouded-preload: release lot=0x'].every(t => pr.includes(t))],
   ['native cap op before the mode gate', /static u8 CpOp\(DWORD lo\) \{\r?\n\s*if \(lo >= 0x20100 && lo <= 0x20108\)/.test(cpn)],
-  ['native cap read with Compaction off', /GetPrivateProfileStringW\(L"Clouded", L"Level", L"normal"/.test(cpn) && cpn.indexOf('L"Level"') < cpn.indexOf('if (!g_cpMode) return;\r\n    if (!g_udOn')],
+  ['native cap read with Compaction off', /GetPrivateProfileStringW\(L"Clouded", L"Level", L"normal"/.test(cpn) && cpn.indexOf('L"Level"') < cpn.search(/if \(!g_cpMode\) return;\r?\n    if \(!g_udOn/)],
   // rerun-tail 1209: the harness walk plans before it queues, over every armed lot; walk-poll answers for the walked lot only
   ['walk: candidates from the core, every armed lot', /PreloadCore\.WalkTargets\(kCldFarM\)/.test(pr) && /foreach \(ulong cand in sPlTest\)/.test(pr)],
   ['walk: point kept only in band and when a route plan from the selected Sim succeeds', /if \(!PreloadCore\.WalkInBand\(CldDist\(p, l\), kCldFarM\)\) continue;/.test(pr) && /Route r = sel\.CreateRoute\(\); ok = r != null && r\.PlanToPoint\(p\)\.Succeeded\(\);/.test(pr)],

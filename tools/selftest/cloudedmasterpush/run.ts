@@ -53,8 +53,8 @@ const real: Src = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, r
 const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf(b, i + a.length)); };
 function rules(s: Src, tuning: string): string[] {
   const e: string[] = [];
-  if (!s.inst.includes('[Tunable] public static bool kCloudedMasterPush = false;')) e.push('kCloudedMasterPush must exist, default off');
-  if (!tuning.includes('<kCloudedMasterPush value="False" />')) e.push('kCloudedMasterPush missing from TUNING_XML');
+  if (!s.inst.includes('[Tunable] public static bool kCloudedMasterPush = true;')) e.push('kCloudedMasterPush must exist, default on');
+  if (!tuning.includes('<kCloudedMasterPush value="True" />')) e.push('kCloudedMasterPush missing from TUNING_XML');
   if (!s.mp.includes('Instantiator.kCloudedMasterPush && ShortcutOn("cloudedborn")')) e.push('re-push must need cloudedborn');
   if (!s.mp.includes('int scope = MrpScope(lot);') || !s.mp.includes('scope == CloudedMasterPushCore.kScopeHousehold') || !s.mp.includes('scope == CloudedMasterPushCore.kScopeLater')) e.push('re-push must check the household / selected / unknown scope');
   if (!s.mp.includes('CloudedMasterPushCore.Scope(act == null, h != null, h != null && h == act, h != null && sel != null && sel.Household == h)')) e.push('scope inputs: active household, the lot household, the selected Sim');
@@ -74,8 +74,8 @@ function rules(s: Src, tuning: string): string[] {
   if (!(det > 0 && mk > det && mk < drop)) e.push('RcOut: MrpMark once the row is written (after the detach), before the drop');
   if ((s.rc.match(/MrpWorldReset\(\);/g) ?? []).length < 2) e.push('world load / quit must drop the marks');
   // kSpeakerReloadFix (docs/370 §173): the same push after a plain save load, own switch, no clouding needed, same scope rule
-  if (!s.inst.includes('[Tunable] public static bool kSpeakerReloadFix = false;')) e.push('kSpeakerReloadFix must exist, default off');
-  if (!tuning.includes('<kSpeakerReloadFix value="False" />')) e.push('kSpeakerReloadFix missing from TUNING_XML');
+  if (!s.inst.includes('[Tunable] public static bool kSpeakerReloadFix = true;')) e.push('kSpeakerReloadFix must exist, default on');
+  if (!tuning.includes('<kSpeakerReloadFix value="True" />')) e.push('kSpeakerReloadFix missing from TUNING_XML');
   if (!s.inst.includes('try { Fixes.SpeakerReloadWorldLoad(); } catch (Exception) { }')) e.push('SpeakerReloadWorldLoad must run at World.OnWorldLoadFinished');
   const srl = between(s.sr, 'internal static void SpeakerReloadWorldLoad()', 'int[] c = PatchCounters();');
   const gate = srl.indexOf('if (!Instantiator.kSpeakerReloadFix) return;'), pu = srl.indexOf('MrpPushLot(lot, lot.LotId, ref pushed, ref listFx, ref noMaster);');
@@ -100,9 +100,9 @@ const wiringMutants: [string, Src, string][] = [
   ['later-step-removed', { ...real, born: real.born.replace('MrpLaterStep();', '') }, tuning],
   ['scope-removed', { ...real, mp: real.mp.replace('scope == CloudedMasterPushCore.kScopeHousehold', 'false') }, tuning],
   ['expect-always', { ...real, mp: real.mp.replace('on ? CloudedMasterPushCore.Expect(was) : was', 'CloudedMasterPushCore.Expect(was)') }, tuning],
-  ['default-on', { ...real, inst: real.inst.replace('kCloudedMasterPush = false;', 'kCloudedMasterPush = true;') }, tuning],
-  ['srl-default-on', { ...real, inst: real.inst.replace('kSpeakerReloadFix = false;', 'kSpeakerReloadFix = true;') }, tuning],
-  ['srl-tuning-missing', real, tuning.replace('<kSpeakerReloadFix value="False" />', '')],
+  ['default-off', { ...real, inst: real.inst.replace('kCloudedMasterPush = true;', 'kCloudedMasterPush = false;') }, tuning],
+  ['srl-default-off', { ...real, inst: real.inst.replace('kSpeakerReloadFix = true;', 'kSpeakerReloadFix = false;') }, tuning],
+  ['srl-tuning-missing', real, tuning.replace('<kSpeakerReloadFix value="True" />', '')],
   ['srl-not-hooked', { ...real, inst: real.inst.replace('try { Fixes.SpeakerReloadWorldLoad(); } catch (Exception) { }', '') }, tuning],
   ['srl-gate-removed', { ...real, sr: real.sr.replace('if (!Instantiator.kSpeakerReloadFix) return;', '') }, tuning],
   ['srl-needs-clouding', { ...real, sr: real.sr.replace('if (!Instantiator.kSpeakerReloadFix) return;', 'if (!Instantiator.kSpeakerReloadFix || !ShortcutOn("cloudedborn")) return;') }, tuning],

@@ -616,12 +616,12 @@
     "ts3fixes: cloudedborn: mark replays world-builder data yes, spawner quiet"
    ]
   },
-  "^ts3native 0.36.329-cc1208q ": {
+  "^ts3native 0.36.330-cc1208r ": {
    "match": [
-    "ts3native 0.36.329-cc1208q (built Dec  8 2026) loaded"
+    "ts3native 0.36.330-cc1208r (Steam 1.67)"
    ],
    "noMatch": [
-    "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+    "ts3native 0.36.322-cc1208k (Steam 1.67)"
    ]
   },
   "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": {
@@ -1131,23 +1131,15 @@
     "ts3fixes: cloudedborn: rhleave relocation deferred sim=A B job Political:6 by Corrections.FixCareer by=native",
     "ts3fixes: cloudedborn: rhleave deferred sim=A B job Political:6 reason kJobBecameInvalid by Corrections.FixCareer scope 2"
    ]
-  },
-  "^ts3native 0.36.329-cc1208q ": {
-   "match": [
-    "ts3native 0.36.329-cc1208q (Steam 1.67)"
-   ],
-   "noMatch": [
-    "ts3native 0.36.322-cc1208k (Steam 1.67)"
-   ]
   }
  },
  "jobs": [
   {
    "id": "sv-careers-park-all",
    "note": "docs/370 sec. 159 park-all careers + occupation gate (correctness, BP 10 min not needed: SV world run); RUN AFTER the clouded-cost-1208 chain",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1243,15 +1235,14 @@
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ],
-   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
+   ]
   },
   {
    "id": "bp-careers-park-all",
    "note": "docs/370 sec. 159 transfer case on Bridgeport (careers with more than one building) + BP 10 min ultra; correctness; RUN AFTER the clouded-cost-1208 chain",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1340,15 +1331,14 @@
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ],
-   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
+   ]
   },
   {
    "id": "sv-l1-prosports-careers",
    "note": "sec. 159.1 proof: the sv-l1 job where NRaas Overwatch's delayed-load FixCareer dropped parked careers (household Vita Alto Political:6, 1208n); rerun on careers-park-all-1209. [clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §130 kCloudedRhHhProSports: household ProSports job may park; readers lent/served; game-day window holds the stadium",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1368,7 +1358,7 @@
     "repro": "clouded-rhaway-sv-prosports"
    },
    "logRequire": {
-    "^ts3native 0.36.329-cc1208q ": 1,
+    "^ts3native 0.36.330-cc1208r ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1438,7 +1428,8 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
     "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-    "cloudedborn: rhleave hooks types=[1-9]": 1
+    "cloudedborn: rhleave hooks types=[1-9]": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -1463,22 +1454,20 @@
     "cloudedborn: rhhh (lend|tick|fixup guard|rabbit-hole read) threw": 1,
     "cloudedborn: rhhh prosports late": 1,
     "cloudedborn: rhhh wait ceiling": 1,
-    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
     "cloudedborn: rhleave (threw|step threw)": 0,
     "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0,
     "cloudedborn: rhleave (unhooked|partial) type=": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ],
-   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
+   ]
   },
   {
    "id": "sv-l1-rhquery-careers",
    "note": "sec. 159.1 proof: the sv-l1 job where NRaas Overwatch's delayed-load FixCareer dropped parked careers (household Vita Alto Political:6, 1208n); rerun on careers-park-all-1209. [clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §133 kCloudedRhqLength: class 1 Length-only sites answered padded",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1498,7 +1487,7 @@
     "repro": "clouded-rhquery-sv-parkall"
    },
    "logRequire": {
-    "^ts3native 0.36.329-cc1208q ": 1,
+    "^ts3native 0.36.330-cc1208r ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1568,7 +1557,8 @@
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
     "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-    "cloudedborn: rhleave hooks types=[1-9]": 1
+    "cloudedborn: rhleave hooks types=[1-9]": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -1591,15 +1581,13 @@
     "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
     "cloudedborn: rhhh readers not ok": 1,
     "cloudedborn: rhhh (lend|tick|fixup guard|rabbit-hole read) threw": 1,
-    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
     "cloudedborn: rhleave (threw|step threw)": 0,
     "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0,
     "cloudedborn: rhleave (unhooked|partial) type=": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ],
-   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
+   ]
   }
  ]
 }

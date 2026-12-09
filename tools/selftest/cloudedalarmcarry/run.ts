@@ -19,8 +19,8 @@ const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf(b, i + a.length)); };
 // switch: default off, in the tuning XML, needs cloudedborn
-if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarry = false;')) fail('kCloudedAlarmCarry must exist, default off');
-if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarry value="False" />')) fail('kCloudedAlarmCarry missing from TUNING_XML');
+if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarry = true;')) fail('kCloudedAlarmCarry must exist, default on');
+if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarry value="True" />')) fail('kCloudedAlarmCarry missing from TUNING_XML');
 const ac = src('CloudedAlarmCarry.cs');
 if (!ac.includes('Instantiator.kCloudedAlarmCarry && ShortcutOn("cloudedborn")')) fail('carry must need cloudedborn');
 // household / unknown scope: both entries check the scope
@@ -37,8 +37,8 @@ if (!rc.includes('AcWorldReset();')) fail('world load / quit must drop captured 
 // no double fire: the startup check runs before any restore
 if (!ac.includes('AcArmed(m, owner, r.Method)')) fail('apply must skip callbacks the startup already armed');
 // §4.2 wide carry: sibling switch default off, needs the base switch; Global scanned only under it; stale removed; restored on its own manager
-if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarryAll = false;')) fail('kCloudedAlarmCarryAll must exist, default off');
-if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarryAll value="False" />')) fail('kCloudedAlarmCarryAll missing from TUNING_XML');
+if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarryAll = true;')) fail('kCloudedAlarmCarryAll must exist, default on');
+if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarryAll value="True" />')) fail('kCloudedAlarmCarryAll missing from TUNING_XML');
 if (!ac.includes('return AcOn() && Instantiator.kCloudedAlarmCarryAll;')) fail('wide carry must need kCloudedAlarmCarry');
 if (!/if \(all && AlarmManager\.Global != null\) seen \+= AcScan\(AlarmManager\.Global/.test(ac)) fail('Global scanned only under the wide switch');
 if (!ac.includes('mgr.RemoveAlarm((AlarmHandle)sAcHandle.GetValue(t));')) fail('stale Global / owner-less timers must be removed at capture');

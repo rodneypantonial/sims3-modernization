@@ -27,7 +27,7 @@ const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8');
 const cpn = readFileSync(join(SRC, '..', '..', '..', 'native', 'ts3native', 'compaction.cpp'), 'utf8');
 const shape: [string, boolean][] = [
-  ['switch default off', /kCloudedHouseholdPlan = false;/.test(inst)],
+  ['switch default on', /kCloudedHouseholdPlan = true;/.test(inst)],
   ['switch gate + cloudedborn', /Instantiator\.kCloudedHouseholdPlan && ShortcutOn\("cloudedborn"\)/.test(hp)],
   ['household scope = IsPlayerSim (unknown = household)', /if \(s == null \|\| !IsPlayerSim\(s\)\) continue;/.test(hp)],
   ['route read from EA segments', /GetNumSegments\(\)/.test(hp) && /GetSegmentStartPoint\(i, out a\)/.test(hp) && /GetSegmentEndPoint\(i, out b\)/.test(hp)],

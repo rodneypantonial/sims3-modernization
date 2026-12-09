@@ -18,7 +18,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const fail = (m: string) => { console.log('FAIL ' + m); process.exit(1); };
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8'), cen = readFileSync(join(SRC, 'CloudedCensus.cs'), 'utf8');
 const glue = readFileSync(join(SRC, 'CloudedWorldTypes.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8');
-if (!inst.includes('[Tunable] public static bool kCloudedWorldTypes = false;')) fail('kCloudedWorldTypes must exist, default off');
+if (!inst.includes('[Tunable] public static bool kCloudedWorldTypes = true;')) fail('kCloudedWorldTypes must exist, default on');
 if (!glue.includes('ShortcutOn("cloudedborn") && Instantiator.kCloudedWorldTypes')) fail('lever must need cloudedborn');
 if (!born.includes('bool spawnerQuiet = CwtSpawnerQuiet(future);')) fail('mark spawner rule not from CloudedWorldTypes');
 if (!(born.indexOf('CwtMarkStart(future);') >= 0 && born.indexOf('CwtMarkStart(future);') < born.indexOf('CwtFutureRefuses(future, lot)'))) fail('mark must read the cause-effect dirty flag before the lot loop');
