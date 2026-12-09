@@ -73,6 +73,7 @@ namespace Ts3Fixes
             public GameObject Obj; public BuRec Rec; public Route Near; public Vector3 Origin, Goal;
             public RoutePlanResult Saved; public bool OptObjects, OptOverride, OptChecks;
             public bool Seat;  // seatreach (DoorSeat.cs, docs/686 §39): a seat case; grace replan first, snap only with seatsnap, faded on screen
+            public ReachPolicy Assist;  // reachuse2 (ReachAssist.cs, docs/626): a kitchen, food or carry case; the shared grace first, snap 2 m at most
         }
         // a Sim that was let onto a slot
         // Obj: the object whose slot it is (0 = none). Owner: 0 blockeduse, 1 woohoosnap, 2 pairsnap (WooHooSnap.cs)
@@ -248,6 +249,8 @@ namespace Ts3Fixes
             bool blockerSim = pr.mBlockerType == RouteBlockerType.Sim || (pr.mBlockerObjectId != 0 && GameObject.GetObject(new ObjectGuid(pr.mBlockerObjectId)) is Sim);
             bool kind = BlockedUseCore.Kind((int)pr.mType, blockerSim) && BuSimOk(sim) && BuObjOk(obj);
             int d = BlockedUseCore.Decide(kind, IsPlayerSim(sim), ShortcutOn("blockeduse"), ShortcutOn("blockedusehh"));
+            ReachPolicy assist = kind ? RaSlotCase(sim, obj) : null;  // reachuse2 (ReachAssist.cs, docs/626): its order and snap limit, whoever else covers the case
+            if (assist != null) d = BlockedUseCore.kGo;
             if (kind && d != BlockedUseCore.kGo && RuSlotCase(sim, obj)) d = BlockedUseCore.kGo;  // reachuse (ReachUse.cs, docs/686 §12): a chore at its target's own slots
             bool seat = kind && d != BlockedUseCore.kGo && SrSeatCase(sim, obj);  // seatreach (DoorSeat.cs, docs/686 §39): a seat's own slots
             if (seat) d = BlockedUseCore.kGo;
@@ -259,7 +262,7 @@ namespace Ts3Fixes
             { c[kBuCooling]++; return null; }
 
             BuCase k = new BuCase();
-            k.Obj = obj; k.Rec = rec; k.Saved = pr; k.Seat = seat;
+            k.Obj = obj; k.Rec = rec; k.Saved = pr; k.Seat = seat; k.Assist = assist;
             BuSlots s = BuReadSlots(sim, rec, false);
             float nearest = float.MaxValue;
             for (int i = 0; i < s.N; i++) if (s.Usable[i] && s.Dist[i] < nearest) nearest = s.Dist[i];
@@ -319,9 +322,11 @@ namespace Ts3Fixes
             float len = 0f;
             RoutePlanResult pr = k.Saved;
             if (k.Seat && here && SrGrace(sim, r, k)) return BlockedUseCore.kClip;  // the slot opened during the grace: walked as planned, options unchanged
+            if (k.Assist != null && k.Assist.Grace && here && RaGraceWait(sim, r, k.Saved)) { c[kRaGrace]++; RpArrived(k.Assist.Task); return BlockedUseCore.kClip; }  // reachuse2: the shared grace (HhGraceMs)
+            bool noClip = k.Assist != null && !k.Assist.ClipWalk;  // reachplay's slots (crib, a jig): the goal repair only, a normal walk
             if (here)
             {
-                r.SetOption(Route.RouteOption.PassThroughObjects, true);
+                if (!noClip) r.SetOption(Route.RouteOption.PassThroughObjects, true);
                 r.SetOption(Route.RouteOption.UserOverrideSlotObstruction, true);
                 r.SetOption(Route.RouteOption.DoSlotObstructionChecksUserOverride, false);
                 pr = r.Plan();
@@ -333,15 +338,17 @@ namespace Ts3Fixes
                 }
             }
             BuSlots s = BuReadSlots(sim, k.Rec, true);
-            int pick = BlockedUseCore.PickSlot(s.Dist, s.Dy, s.Usable, s.N, kBuSnapMax, kBuSnapMaxDy);
+            int pick = BlockedUseCore.PickSlot(s.Dist, s.Dy, s.Usable, s.N, k.Assist != null ? ReachAssistCore.SnapLimit(k.Assist.SnapMax) : kBuSnapMax, kBuSnapMaxDy);
             int step = BlockedUseCore.Step(here, clipOk, len, kBuClipMax, simAtGoal, pick);
+            if (step == BlockedUseCore.kSnap && k.Assist != null && ReachAssistCore.SnapLimit(k.Assist.SnapMax) <= 0f) step = BlockedUseCore.kKeep;  // a policy that never snaps
             string head = BuWho(sim) + " " + sim.FullName + " -> " + obj.GetType().Name + " 0x" + obj.ObjectId.Value.ToString("X") + " (" + k.Saved.mType + ", blocker " + k.Saved.mBlockerType + ")";
             if (step == BlockedUseCore.kClip)
             {
                 k.Goal = pr.mDestination;
                 c[kBuClip]++;
                 if (k.Seat) c[kSrClip]++;
-                BuLine(head + ": clip " + len.ToString("0.0") + " m to slot 0x" + pr.mDestSlotNameHash.ToString("X") + " at " + BuAt(k.Goal) + (k.Near != null ? ", walked up first" : ""));
+                if (k.Assist != null) RaSlotStep(sim, obj, k.Assist, step, false);
+                BuLine(head + ": " + (noClip ? "goal repaired, " : "clip ") + len.ToString("0.0") + " m to slot 0x" + pr.mDestSlotNameHash.ToString("X") + " at " + BuAt(k.Goal) + (k.Near != null ? ", walked up first" : ""));
                 return step;
             }
             BuRestoreOptions(r, k);
@@ -356,6 +363,7 @@ namespace Ts3Fixes
                 bool fade = HhSnapSeen(sim, pos);  // every snap that can be seen is faded (HhShared.cs, docs/686 §41)
                 HhSnap(sim, pos, fwd, BuValid(fwd), fade);
                 if (k.Seat) SrSnapped(fade);
+                if (k.Assist != null) RaSlotStep(sim, obj, k.Assist, step, fade);
                 RoutePlanResult ok = new RoutePlanResult();
                 ok.mType = RoutePlanResultType.Succeeded;
                 ok.mDestSlotNameHash = (uint)s.Name[pick];
@@ -372,6 +380,7 @@ namespace Ts3Fixes
             r.PlanResult = k.Saved;
             c[kBuNoSlot]++;
             BuCoolSet(sim, obj);
+            if (k.Assist != null) RaSlotStep(sim, obj, k.Assist, BlockedUseCore.kKeep, false);
             BuLine(head + ": kept, " + (here ? "no slot within " + kBuSnapMax + " m (" + s.N + " wanted)" : "the Sim is not on the object's level"));
             return step;
         }
@@ -430,6 +439,7 @@ namespace Ts3Fixes
                 Sim sim = OwnerSim;
                 int s = RouteUse(sim, r, afterWalk);
                 if (s == kStNext) s = RouteReach(sim, r, afterWalk);
+                if (s == kStNext) s = RouteReach2(sim, r, afterWalk);
                 if (s == kStNext) s = RouteView(sim, r, afterWalk);
                 if (s == kStNext) s = RouteSocial(sim, r, afterWalk);
                 if (s == kStStuck) s = RouteStuck(r);  // a failed plan the rules above leave to the game: unstuck's look first (Unstuck.cs)
@@ -471,7 +481,7 @@ namespace Ts3Fixes
                 finally { BuRestoreOptions(r, k); }
                 try
                 {
-                    if (walked) BuRemember(sim, k, false);
+                    if (walked && (k.Assist == null || k.Assist.ClipWalk)) BuRemember(sim, k, false);  // a normal walk (reachplay's no-clip slots) needs no way out
                     else PatchCounters()[kBuClipStopped]++;
                 }
                 catch (ResetException) { throw; }
@@ -514,6 +524,28 @@ namespace Ts3Fixes
                 catch (ResetException) { throw; }
                 catch (Exception e) { RuError(1, e); }
                 return arrived ? kStYes : kStStuck;
+            }
+
+            // reachuse2 (ReachAssist.cs, docs/626): a failed point plan of a kitchen, food or carry task that reachuse left
+            // alone goes through ReachAssist: the grace, the goal repair, the clip walk, the near spot, the faded snap; else the
+            // game's answer. The walk runs here, one frame under RouteHook, as reachuse's.
+            int RouteReach2(Sim sim, Route r, bool afterWalk)
+            {
+                ReachPolicy p = null;
+                try { p = RaPointCase(sim, r); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { RaError(4, e); }
+                if (p == null) return kStNext;
+                ReachResult res = ReachAssist.TryResolve(sim, r, sim.CurrentInteraction, sim.CurrentInteraction != null ? sim.CurrentInteraction.Target : null, Vector3.Invalid, p);
+                if (res.Step == ReachAssistCore.kKeep) return res.Tried ? kStStuck : kStNext;  // kept: unstuck's look, then the game; not tried: the next rule
+                bool walked = true;
+                if (res.Walk != null)
+                {
+                    try { walked = RouteOrig(res.Walk); }
+                    finally { RaRestore(r, res); }  // the clip walk's options off again at once
+                }
+                bool done = ReachAssist.Finish(sim, r, res, walked);
+                return done ? kStYes : walked ? kStStuck : kStNo;
             }
 
             // viewlenient (ViewLenient.cs, docs/686 §16): a failed plan that blockeduse and reachuse left alone. A Sim that
@@ -588,6 +620,7 @@ namespace Ts3Fixes
 
         internal static RoutePlanResult BuAfterPlan(ScriptCore.Route route, int kind, RoutePlanResult r)
         {
+            if (sRpTagOn && !r.Succeeded() && kind <= 1) r = RpTagPlan(route, r);  // reachplay (ReachPlay.cs, docs/733): a tag hunter's near place
             if (sUnRecs.Count != 0) UnPlanSeen(route, kind, r);  // unstuck (Unstuck.cs, docs/686 §18): a plan that leads away clears the Sim's count
             if (sBuExits.Count == 0 || sBuBusy) return r;
             try
