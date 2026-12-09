@@ -211,6 +211,8 @@ namespace Ts3Fixes
                 case "fightbroadcastend": return EpLive(typeof(BFbHook), 1);
                 case "fightstaycap": return EpLive(typeof(FightStayCapHook), 1);
                 case "filtergridleak": return EpLive(typeof(FglHook), 0);
+                case "fireclip": return EpJoin(EpLive(typeof(FcpRemoveHook), 0, "sFcpCur", sFcpCur, null), EpLive(typeof(FcrPlanHook), 0));
+                case "firecliphh": return EpJoin(EpLive(typeof(FcpRemoveHook), 0, "sFcpCur", sFcpCur, null), EpLive(typeof(FcrPlanHook), 0));
                 case "firecount": return EpLive(typeof(FcHook), 3, "sFcSituation", sFcSituation, null);
                 case "firedoorkeep": return EpLive(typeof(FdkJobHook), 2);
                 case "firefightercount": return EpLive(typeof(B13FcHook), 1, "sFcMax", sFcMax, 0);
@@ -233,6 +235,8 @@ namespace Ts3Fixes
                 case "fridgesharelog": return EpLive(typeof(FrsCleanHook), 0);
                 case "fridgetestnull": return EpLive(typeof(BFtHook), 1);
                 case "frolicexit": return EpLive(typeof(B12FeHook), 1, "sFeSustained", sFeSustained, typeof(long));
+                case "frontroomonce": return EpLive(typeof(FrontRoomHook), 0);
+                case "frontroomoncehh": return EpLive(typeof(FrontRoomHook), 0);
                 case "frontstageowner": return EpLive(typeof(FrontStageOwnerHook), 1);
                 case "genealogycycle": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
@@ -428,6 +432,11 @@ namespace Ts3Fixes
                 case "putdownsurfaceuse": return EpLive(typeof(PduSurfaceHook), 1);
                 case "queueproximity": return EpLive(typeof(SqPlaceHook), 1);
                 case "rainsheltercheap": return EpLive(typeof(RfHook), 1, "sRfNextField", sRfNextField, null, "sRfSchedule", sRfSchedule, 1);
+                case "reachmore": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
+                case "reachmorehh": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
+                case "reachuse2": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
+                case "reachuse2hh": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
+                case "reachuse2log": return EpJoin(EpLive(typeof(RaFridgeHook), 0), EpLive(typeof(RaSynthHook), 0));
                 case "reactioncopy": return EpLive(typeof(BRcHook), 1);
                 case "reactiongrumpy": return EpLive(typeof(BRgHook), 1, "sRgType", sRgType, null);
                 case "reaperflow": return EpJoin(EpLive(typeof(RfChessHook), 0), EpLive(typeof(RfVendingHook), 0));

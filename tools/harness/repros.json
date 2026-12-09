@@ -185703,6 +185703,2150 @@
     ]
   },
   {
+    "id": "reachuse2-force",
+    "bug": "A fridge whose routing slot an object covers: Fridge.RouteToOpen plans the walk to RoutingSlot_0 and answers the failed plan itself (balloon, false) before DoRoute, so no DoRoute rule ever helps; the meal ends with the route-fail balloon (docs/626 §2)",
+    "fix": "ts3fixes ReachAssist.cs: reachuse2 + reachuse2hh (default off), docs/626",
+    "save": "any world with a vacant empty lot of 16 x 16 tiles (Sunset Valley new game; the household is made by the repro)",
+    "note": "UNVERIFIED (2026-12-06, built from code, never run). One firing holds the four arms off, on, on, off (ABBA) on one layout: a 5x4 room, the fridge at the top wall, a toilet moved onto the fridge's front tile with put_in_front (the blockeduse-force trick). The order is FridgeBusyCheck push (EA's Fridge_Have as a player's click). blockeduse and fridgeshare are off for the whole job so only reachuse2 differs.",
+    "expect": "off arms: 'reachassist: cases' unchanged by the fridge (the early answer: no DoRoute), would 0, the routefail line of Fridge_Have. on arms: hand-overs >= 1 per arm, then 'clip walks' or 'snaps faded' up (slot route: blockeduse's steps with reachuse2's grace and 2 m snap), the Sim eats; errors 0.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Reachtwo",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ada",
+              "last": "Reachtwo",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Reachtwo",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Bookworm",
+                "Loner"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household (make_household needs 2..8 humans) on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Reachtwo"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the orders moves the Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E E E t E",
+            "E X E E E",
+            "E E E E E",
+            "n E E E E"
+          ],
+          "house": true,
+          "margin_top": 0,
+          "origin": [
+            6,
+            6
+          ],
+          "roof": false,
+          "lights": 0,
+          "legend": {
+            "t": {
+              "name": "toilet",
+              "facing": "S"
+            },
+            "n": {
+              "name": "fridge",
+              "class": "Fridge",
+              "facing": "S",
+              "loose": true
+            }
+          },
+          "sim_timeout_s": 120
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "room 5x4, top row at the top wall: a fridge facing +z and a toilet (the blocker to move)"
+      },
+      {
+        "cmd": "put_in_front",
+        "args": {
+          "target": "@type:Toilet",
+          "of": "@type:Fridge",
+          "forward": 1
+        },
+        "note": "the toilet onto the tile in front of the fridge (its routing slot RoutingSlot_0): objects close the fridge, no wall",
+        "max": 400,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2log": true,
+          "routefaillog": true,
+          "blockeduse": false,
+          "blockedusehh": false,
+          "fridgeshare": false,
+          "fridgesharehh": false
+        },
+        "note": "log lines on; blockeduse and fridgeshare off so the arms differ only by reachuse2",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "rules check (switch values read back)",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": false,
+          "reachuse2hh": false
+        },
+        "note": "arm off1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-off1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": true,
+          "reachuse2hh": true
+        },
+        "note": "arm on1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-on1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": true,
+          "reachuse2hh": true
+        },
+        "note": "arm on2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-on2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": false,
+          "reachuse2hh": false
+        },
+        "note": "arm off2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachuse2-off2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "teleport": false,
+          "autonomy": false,
+          "near": "@type:Door"
+        },
+        "note": "queue cancelled, autonomy off, the Sim by the door",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FridgeBusyCheck",
+          "args": [
+            "push Ada Reachtwo"
+          ]
+        },
+        "note": "order: Fridge_Have (a player's click) on the closed fridge",
+        "max": 600,
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 30 s: off = cases/would up (and the fridge's early answer); on = hand-overs, then clip walk (or snap) up",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUse2Check",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "active"
+        },
+        "note": "end the meal",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2": false,
+          "reachuse2hh": false
+        },
+        "note": "default off again",
+        "waitS": 1
+      }
+    ]
+  },
+  {
+    "id": "reachmore-scare-force",
+    "bug": "A scare whose ring behind the target (1-2.5 m, the target's room) objects close: Sim+BaseScare.Run plans it, falls back to RouteToDynamicObjectRadius, and both fail: the scarer gives up with the route-fail balloon and tries again (docs/624 §1: Scare 93 retry episodes in 76 logs)",
+    "fix": "ts3fixes ReachAssist.cs: reachmore + reachmorehh (default off), docs/624",
+    "save": "any world with a vacant empty lot of 16 x 16 tiles (Sunset Valley new game; the household is made by the repro)",
+    "note": "UNVERIFIED (2026-12-06; s2392-s2402 failed to force the case, see docs/624 §4). Case check [decompiled Sim+BaseScare.Run, RoutingComponent.RouteToDynamicObjectRadiusWithCondition]: (1) PlanToPointRadialRange 1-2.5 m from Ben, a 70-degree cone behind him, only in Ben's room; a failed plan never reaches DoRoute. (2) Fallback RouteToDynamicObjectRadius(Target, 1, 2.5): the same ring all round (360 degrees), only in Ben's room, MakeDynamicObjectAdjustments, DoRoute (canFail); on success the ring is planned and walked once more without the adjustments. No other retry: a false answer ends Scare.Run. So both fail when no point 1-2.5 m from Ben lies in Ben's room: a one-tile closet (its walls and door are the blocker; the plans answer 'no destination'). Plan (2) fails into DoRoute, so the off arm counts would. On: the grace and the goal repair keep EA's room rule and fail, the clip walk has no destination either; the near spot (1-2.5 m, no room rule, no wall between) lies straight out through the closet's door, so near spots counts; the policy never snaps. One firing holds the arms off, on, on, off (ABBA); Ada is ordered from 4 m outside the door to scare Ben. Offer check [decompiled BaseScare.ScareTest]: Scare is offered only when both Sims allow normal socials and neither swims, CanSocializeWith('Scare') passes (social and relationship gates), the target is not a toddler (unless Evil), neither Sim sleeps or runs a sleeping interaction, both are on one lot, the target stands or socializes (any other posture hides it), they are not strangers, the target needs no greeting, is not in a conversation with the scarer, the scarer is not Good, and the target shows socials. s2412 lost the menu entry in every arm (s2410 had it on the same build): the likeliest gates are the target's posture or sleep and a low motive or mood, so both Sims get maxed motives and cleared moodlets with every placement, and a list_interactions step before each order shows the menu.",
+    "expect": "off arms: 'reachassist: cases' and 'scare' up, would up, the routefail lines of Scare. on arms: scare up, then 'clip walks' (or 'near spots') up, snaps 0 (rings never snap); errors 0.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Reachmore",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ben",
+              "last": "Reachmore",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Loner"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ada",
+              "last": "Reachmore",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "MeanSpirited",
+                "Evil"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot; Ben (first, selected) is the target and stands at X"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Reachmore"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the orders moves the Sim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build"
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "household": "Reachmore",
+          "set": 20000
+        },
+        "note": "funds for the walls and the door",
+        "waitS": 1
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E"
+          ],
+          "house": true,
+          "margin_top": 0,
+          "origin": [
+            6,
+            20
+          ],
+          "roof": false,
+          "lights": 0,
+          "sim_timeout_s": 120,
+          "margin": 0
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "a 1x1 house (margin 0, its door on the +z wall) at lot tile 6,20: Ben's room is one tile, so no point 1-2.5 m from him lies in his room; no objects (s2402/s2404: the Buy tool refuses stoves in a block or a 1-tile hall)"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2log": true,
+          "routefaillog": true
+        },
+        "note": "log lines on",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "rules check (switch values read back)",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": false,
+          "reachmorehh": false
+        },
+        "note": "arm off1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-off1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": true,
+          "reachmorehh": true
+        },
+        "note": "arm on1",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-on1"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on1 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": true,
+          "reachmorehh": true
+        },
+        "note": "arm on2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-on2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": false,
+          "reachmorehh": false
+        },
+        "note": "arm off2",
+        "waitS": 1
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "reachmore-off2"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Reachmore"
+          ],
+          "teleport": true,
+          "autonomy": false,
+          "x": 1194.6,
+          "z": 1177.6,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "the scarer 4 m out from the closet door (world z lower = the +z side), queue cancelled, autonomy off",
+        "max": 400,
+        "waitS": 4,
+        "optional": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ben Reachmore"
+          ],
+          "x": 1194.6,
+          "z": 1181.6,
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "note": "Ben teleported into the closet, lot tile 6,20 of 18 Maywood Lane (world x = 1200.6 - tile x, z = 1201.6 - tile z, from the tiles build_layout reported in s2392-s2404)",
+        "max": 400,
+        "waitS": 4
+      },
+      {
+        "cmd": "list_interactions",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "query": "scare"
+        },
+        "note": "is Scare offered (Mean... / Scare)? Empty: BaseScare.ScareTest refused (see the note's offer check)",
+        "max": 800,
+        "waitS": 1,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Reachmore",
+          "target": "Ben Reachmore",
+          "interaction": "scare"
+        },
+        "note": "order: Scare on Ben, whose ring 1-2.5 m round him the cans close (EA's plan and its RouteToDynamicObjectRadius fallback both fail)",
+        "max": 600,
+        "waitS": 30,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 30 s: off = scare cases up, would up; on = clip walk (or near spot) up, no snap",
+        "max": 2500,
+        "waitS": 15
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachMoreCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off2 at 45 s",
+        "max": 2500,
+        "waitS": 2
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Ada Reachmore"
+        },
+        "note": "end the scare",
+        "waitS": 3,
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachmore": false,
+          "reachmorehh": false
+        },
+        "note": "default off again",
+        "waitS": 1
+      }
+    ]
+  },
+  {
+    "id": "fire-clip",
+    "bug": "A room full of fire and furniture: Fire.PlanRouteToExtinguish's goals (0.5-2.5 m, the tile's room, footprints checked) are all covered, every plan ends FailedBecauseNoDestinationSpecified, ExtinguishBase.RemoveFire finds no tile and the put-out ends; the fire department stands by its truck and leaves after six 'can't reach', household Sims stand outside (docs/629)",
+    "fix": "ts3fixes FireClip.cs: fireclip / firecliphh (default off), docs/629",
+    "save": "any world with an active household on a home lot with a bedroom",
+    "note": "start_room_fire sets every tile of the first bedroom's room on fire and calls the fire department. Package built --on kFireClip,kFireClipHh (the hook goes in from ApplyTuned only then).",
+    "expect": "off: FireClipCheck result 'cases' > 0 with 'would' = cases (no fallback). on: cases > 0, clip walks or normal places > 0, 'put out after' > 0, errors 0, snaps rare.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false
+        },
+        "waitS": 1,
+        "note": "off"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 20,
+        "optional": true
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 34,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "outside": true,
+          "pick": "smallest"
+        },
+        "waitS": 5,
+        "note": "a bedroom fully on fire, fire department called"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 140
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "on"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 20,
+        "optional": true
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 34,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "outside": true,
+          "pick": "smallest"
+        },
+        "waitS": 5,
+        "note": "a bedroom fully on fire, fire department called"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 140
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 5
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "stairstop-check",
+    "bug": "Stair stop-and-restart (docs/697): the walk to a stair, spiral stair or ladder lane start is killed by the obstacle wait when Sims stand at the lane (EA turns the destination wait off for that walk but not the obstacle wait); DoPortal answers Continue, the lane is freed, the Sim stands a wait cycle and starts over, repeatedly while the Sim stays",
+    "fix": "ts3fixes StairStop.cs: stairstop (NPCs, default off) and stairstophh (household and selected Sims, default on, acts only with stairstop), docs/697; either way every stair stop is counted by what stopped it",
+    "save": "any lot with stairs; in-game forcing: the stair_force crowd trial (four household Sims up/down one flight), spool job in docs/697 §5",
+    "note": "StairStopCheck 'run' evaluates the rules (read-only); 'result' shows counters 7880-7894: approach obstacle events and their decisions, stair stops by cause.",
+    "expect": "'rules ok' in both arms. No 'stairstop: error' line.",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stairstop": false,
+          "stairstophh": false
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stairstop": false,
+          "stairstophh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairStopCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: rules",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairstop": true,
+          "stairstophh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairStopCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: rules",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairStopCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters",
+        "max": 4000,
+        "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "reachprop-fire",
+    "bug": "A small burning room (the smallest bedroom, every tile on fire, the tile beyond its door too): Fire.PlanRouteToExtinguish's goals lie only in the tile's room and are all covered (NoDestinationSpecified); fireclip's own places counted the open door as a wall (World.WallExistsBetweenPoints counts the door) and tried the planner's one nearest place, so the firefighter gave up ('no place in reach', s2702: gave up 2 of 3 cases)",
+    "fix": "ts3fixes FireReach.cs / ReachDoor.cs: fireclip through ReachAssist (kTaskFire, NearFirst, doorway places from the door's routing slots, no ray across the door, a locked door stays a wall); reachdoor / reachprop for the older fixes and EA's come-and-see (default off), docs/642",
+    "save": "any world with a vacant empty lot of 16 x 16 tiles (Sunset Valley new game; the household is made by the repro)",
+    "switches": [],
+    "note": "Case check (docs/642): EA's every fallback for a put-out stays in the tile's room: Fire.PlanRouteToExtinguish plans 0.5-2.5 m in the tile's room with footprints checked, then 0-2.5 m in the room with that tile ignored; ExtinguishBase.RemoveFire tries every tile that way; ReactToFire.PlanToNearestFire 1.5-3 m then 0-3 m in the tile's room; FirefighterSituation.RouteCloseToFire a ring in the room. A 2x2 room with all 4 tiles burning (and the toilet on one): every goal in the room is another burning tile's or the toilet's, and the second plan's own tile is reached only through the doorway, whose inside tile and the tile beyond the door (doors: true) burn: no plan in the room succeeds. The only places in EA's reach (2.5 m + 0.25) are outside, through the door (1-2.25 m out past the burning tile beyond it). s2420 VOID for this case: pick smallest on the save's household lot took a 26-tile bedroom where the 10-fire lot cap left free tiles and Sims put every fire out normally (cases 0 in all arms). Package built --on kFireClip,kFireClipHh. Arms off, on, on, off.",
+    "expect": "off: FireClipCheck 'would' > 0. on: ReachPropCheck 'fireclip through ReachAssist' > 0 and 'from a doorway' > 0, FireClipCheck 'normal place' > 0, 'put out after' > 0; errors 0, snaps 0.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Reachprop",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ben",
+              "last": "Reachprop",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Brave"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ada",
+              "last": "Reachprop",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Brave"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Reachprop"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build"
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "household": "Reachprop",
+          "set": 20000
+        },
+        "note": "funds for the walls, the door and the toilet",
+        "waitS": 1
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "t E",
+            "E E"
+          ],
+          "house": true,
+          "margin_top": 0,
+          "origin": [
+            6,
+            20
+          ],
+          "roof": false,
+          "lights": 0,
+          "sim_timeout_s": 120,
+          "margin": 0,
+          "legend": {
+            "t": {
+              "name": "toilet",
+              "facing": "S"
+            }
+          }
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "a 2x2 house (margin 0, its door on the +z wall) at lot tile 6,20 (the s2418 closet's spot): one room of 4 tiles, a toilet in one corner facing in (start_room_fire's anchor: no bed, the first indoor object's room)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse2log": true,
+          "routefaillog": true
+        },
+        "note": "log lines on",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false,
+          "reachdoor": false,
+          "reachdoorhh": false,
+          "reachprop": false,
+          "reachprophh": false
+        },
+        "waitS": 1,
+        "note": "off"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 6000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 34,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "outside": true
+        },
+        "waitS": 5,
+        "note": "every tile of the 2x2 room on fire (toilet tile forced) and the tile beyond its door; household Sims by the mailbox; fire department called"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 140
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 8000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true,
+          "reachdoor": true,
+          "reachdoorhh": true,
+          "reachprop": true,
+          "reachprophh": true
+        },
+        "waitS": 1,
+        "note": "on"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 6000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 34,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "outside": true
+        },
+        "waitS": 5,
+        "note": "every tile of the 2x2 room on fire (toilet tile forced) and the tile beyond its door; household Sims by the mailbox; fire department called"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 140
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 8000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true,
+          "reachdoor": true,
+          "reachdoorhh": true,
+          "reachprop": true,
+          "reachprophh": true
+        },
+        "waitS": 1,
+        "note": "on"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 6000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 34,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "outside": true
+        },
+        "waitS": 5,
+        "note": "every tile of the 2x2 room on fire (toilet tile forced) and the tile beyond its door; household Sims by the mailbox; fire department called"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 140
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 8000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false,
+          "reachdoor": false,
+          "reachdoorhh": false,
+          "reachprop": false,
+          "reachprophh": false
+        },
+        "waitS": 1,
+        "note": "off"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 6000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 34,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "outside": true
+        },
+        "waitS": 5,
+        "note": "every tile of the 2x2 room on fire (toilet tile forced) and the tile beyond its door; household Sims by the mailbox; fire department called"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 140
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachPropCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 8000
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 5
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false,
+          "reachdoor": false,
+          "reachdoorhh": false,
+          "reachprop": false,
+          "reachprophh": false
+        }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "doorstop-check",
+    "bug": "Door stop (docs/737): on the walk to a door, arch or gate lane start (PortalRouteThroughAction) the obstacle wait for Sims at the door kills the walk (emergency stop), the door closes again, the lane is freed and the Sim waits and starts over; the door sibling of stairstop (docs/697)",
+    "fix": "ts3fixes StairStop.cs: doorstop (NPCs, default off) and doorstophh (household and selected Sims, default on, acts only with doorstop), docs/737; door stops counted either way",
+    "save": "any lot with a door; in-game forcing: stair_force door_trial (four household Sims both ways through the front door, agent branch post/portals-agent-1207), spool job s2480 in docs/737",
+    "note": "DoorStopCheck 'run' evaluates the rules (read-only); 'result' shows counters 8140-8149.",
+    "expect": "'rules ok' in both arms. No 'doorstop: error' line.",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "doorstop": false,
+          "doorstophh": false
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "doorstop": false,
+          "doorstophh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: DoorStopCheck run",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: DoorStopCheck result",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "doorstop": true,
+          "doorstophh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: DoorStopCheck run",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorStopCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: DoorStopCheck result",
+        "max": 4000,
+        "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "frontroomonce-world",
+    "bug": "Lot.ValidateRoomForFrontDoor (docs/737 §4, lead docs/698): the room walk marks a room visited when popped, not when pushed, so a room linked from two queued rooms is summed and counted twice; small entry areas pass the minimum and room scores rise, which can change the calculated front door",
+    "fix": "ts3fixes FrontRoom.cs: frontroomonce (NPC lots, default off; the swap installs only when on at load) and frontroomoncehh (the player's household lot, default off), docs/737",
+    "save": "any world; package built with build-fixes.ts --on kFrontRoomOnce for the on arm's hook check",
+    "note": "FrontRoomCheck 'world' scores every lot's door rooms both ways (read-only) and calls the game's method: off = must equal the game-way replica, on = must equal the once score.",
+    "expect": "'rules ok'; world: 'not 0'. No 'frontroomonce: error' line.",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "frontroomonce": false,
+          "frontroomoncehh": false
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "frontroomonce": false,
+          "frontroomoncehh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FrontRoomCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: FrontRoomCheck run",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FrontRoomCheck",
+          "args": [
+            "world"
+          ]
+        },
+        "note": "off: FrontRoomCheck world",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "frontroomonce": true,
+          "frontroomoncehh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FrontRoomCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: FrontRoomCheck run",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FrontRoomCheck",
+          "args": [
+            "world"
+          ]
+        },
+        "note": "on: FrontRoomCheck world",
+        "max": 4000,
+        "waitS": 2
+      }
+    ]
+  },
+  {
+    "id": "doorseatopen-lot",
+    "bug": "DoorSeat (docs/686 §39) finds the doors near a refused chair by the door's Position (3 m); a door's Position is not its opening (s2416: 1.1 m off; logged refusals by a 3x1 arch reach 2.99 m), so the far end of a wide door can be missed and the chair falls to seatreach's clip (docs/737 §3)",
+    "fix": "ts3fixes DoorSeat.cs: doorseatopen (default off): doors whose opening (ReachDoor.cs RaDoorOpening, routing slots) lies within 3 m are retried too",
+    "save": "a lot with dining chairs near a wide door (3x1 arch); the selected Sim on that lot",
+    "note": "DoorSeatCheck 'open' lists the seat / door pairs found by the opening only and the game's seat test for each (read-only).",
+    "expect": "No 'doorseatopen: error' line.",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "doorseatopen": false
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "doorseatopen": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorSeatCheck",
+          "args": [
+            "open"
+          ]
+        },
+        "note": "off: DoorSeatCheck open",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorSeatCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: DoorSeatCheck result",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "doorseatopen": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorSeatCheck",
+          "args": [
+            "open"
+          ]
+        },
+        "note": "on: DoorSeatCheck open",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DoorSeatCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: DoorSeatCheck result",
+        "max": 4000,
+        "waitS": 2
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
