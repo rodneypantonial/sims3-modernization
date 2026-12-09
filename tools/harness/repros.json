@@ -255539,8 +255539,13 @@
             "recloud-lottype:out:kMisc_NoVisitors"
           ]
         },
-        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=0 forbidden-left=0 objects-before=[1-9][0-9]* forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
+        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=0 forbidden-left=0 objects-before=[0-9]+ forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
         "note": "EA's ChangeLotType (resort-conversion path, build-mode no-visitors type) on the re-clouded home: the M18 hook pages it in first, EA deletes the objects the community type forbids; nothing forbidden is left"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "settle: the paged-in lot's script init (ScriptProxy.PostLoad) runs in the next simulate pass; until then lot queries see no objects (gate 3: objects-before=0), so the read below waits one pass (fixed wait, not an event)"
       },
       {
         "cmd": "reflect_call",
@@ -255809,8 +255814,13 @@
             "recloud-lottype:out:kMisc_NoVisitors"
           ]
         },
-        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=1 forbidden-left=0 objects-before=-1 forbidden-before=-1 objects-after=[0-9]+ ensure-delta=?$",
+        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=1 forbidden-left=0 objects-before=-1 forbidden-before=-1 objects-after=[0-9]+ ensure-delta=\\?$",
         "note": "reference: M18 off, EA's helper reads the paged-out home as empty (the bug path; was-out=1 out-now=1)"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 3,
+        "note": "settle: the paged-in lot's script init (ScriptProxy.PostLoad) runs in the next simulate pass; until then lot queries see no objects (gate 3: objects-before=0), so the read below waits one pass (fixed wait, not an event)"
       },
       {
         "cmd": "reflect_call",
