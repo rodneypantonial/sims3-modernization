@@ -1117,6 +1117,7 @@ static bool SpCut(const u8* world, bool read = false) {
 static volatile LONG g_spSkipDead = 1;
 static LONG g_spSkipped, g_spSkipFreed;
 static ULONGLONG g_spSkipLogT;
+static LONG SpSkipDeadIni(const wchar_t* ini) { return GetPrivateProfileIntW(L"RouteSnap", L"SkipDeadCuts", 1, ini) ? 1 : 0; }  // default on
 static bool SpHasReader() {
     const Ts3nCounters& k = ts3native_counters;
     return k.spMode || k.snP4Mode || g_spAuditEvery || g_spLot != &kSpLotNone;
@@ -1449,7 +1450,7 @@ static bool ApplySnapImages(const wchar_t* ini) {
     g_spAuditEvery = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"AuditEvery", 20, ini), 0, 100000);
     g_spCapBytes = Clamp(GetPrivateProfileIntW(L"RouteSnap", L"CapMB", 64, ini), 8, 512) << 20;
     g_spLogMis = (DWORD)Clamp(GetPrivateProfileIntW(L"RouteSnap", L"LogMismatch", 32, ini), 0, 10000);
-    g_spSkipDead = GetPrivateProfileIntW(L"RouteSnap", L"SkipDeadCuts", 1, ini) ? 1 : 0;
+    g_spSkipDead = SpSkipDeadIni(ini);
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     g_spHeap = g_spHeap ? g_spHeap : HeapCreate(0, 0, 0);
     SpKeysClear();

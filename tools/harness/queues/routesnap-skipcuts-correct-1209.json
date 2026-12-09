@@ -11,7 +11,7 @@
     "ts3native 0.36.323-csl1209 2026-12-09 12:00:00"
    ]
   },
-  "^route snapshot SkipDeadCuts=1 (image reader at start: none, cuts skip the build; Mode=0 AuditEvery=0 Lots=none)": {
+  "^route snapshot SkipDeadCuts=1 \\(image reader at start: none, cuts skip the build; Mode=0 AuditEvery=0 Lots=none\\)": {
    "match": [
     "route snapshot SkipDeadCuts=1 (image reader at start: none, cuts skip the build; Mode=0 AuditEvery=0 Lots=none)"
    ],
@@ -20,7 +20,7 @@
     "route snapshot SkipDeadCuts=1 (image reader at start: yes, cuts build; Mode=0 AuditEvery=20 Lots=none)"
    ]
   },
-  "^route snapshot SkipDeadCuts=0 (image reader at start: none, cuts build anyway; Mode=0 AuditEvery=0 Lots=none)": {
+  "^route snapshot SkipDeadCuts=0 \\(image reader at start: none, cuts build anyway; Mode=0 AuditEvery=0 Lots=none\\)": {
    "match": [
     "route snapshot SkipDeadCuts=0 (image reader at start: none, cuts build anyway; Mode=0 AuditEvery=0 Lots=none)"
    ],
@@ -85,7 +85,7 @@
    },
    "logRequire": {
     "^ts3native 0.36.323-skipcuts1209 ": 1,
-    "^route snapshot SkipDeadCuts=1 (image reader at start: none, cuts skip the build; Mode=0 AuditEvery=0 Lots=none)": 1,
+    "^route snapshot SkipDeadCuts=1 \\(image reader at start: none, cuts skip the build; Mode=0 AuditEvery=0 Lots=none\\)": 1,
     "^routesnap cuts built=0 skipped=[1-9][0-9]* ": 1
    },
    "logForbid": {
@@ -124,7 +124,7 @@
    },
    "logRequire": {
     "^ts3native 0.36.323-skipcuts1209 ": 1,
-    "^route snapshot SkipDeadCuts=0 (image reader at start: none, cuts build anyway; Mode=0 AuditEvery=0 Lots=none)": 1
+    "^route snapshot SkipDeadCuts=0 \\(image reader at start: none, cuts build anyway; Mode=0 AuditEvery=0 Lots=none\\)": 1
    },
    "logForbid": {
     "snap audit MISMATCH": 0,
@@ -162,7 +162,7 @@
    },
    "logRequire": {
     "^ts3native 0.36.323-skipcuts1209 ": 1,
-    "^route snapshot SkipDeadCuts=1 (image reader at start: none, cuts skip the build; Mode=0 AuditEvery=0 Lots=none)": 1,
+    "^route snapshot SkipDeadCuts=1 \\(image reader at start: none, cuts skip the build; Mode=0 AuditEvery=0 Lots=none\\)": 1,
     "^routesnap cuts built=0 skipped=[1-9][0-9]* ": 1
    },
    "logForbid": {

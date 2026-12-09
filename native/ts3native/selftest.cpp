@@ -10051,6 +10051,18 @@ static void TestSnapSkipDead() {
     g_spSkipDead = 0;
     SpStart();
     assert(g_spCur && k.spCuts == c1 + 2);
+    {  // the ini default (ApplySnapImages): no key = on; 0 = off; any other value = on
+        wchar_t tmp[MAX_PATH], ini[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp), GetTempFileNameW(tmp, L"sds", 0, ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        WritePrivateProfileStringW(L"RouteSnap", L"Mode", L"0", ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        WritePrivateProfileStringW(L"RouteSnap", L"SkipDeadCuts", L"0", ini);
+        assert(SpSkipDeadIni(ini) == 0);
+        WritePrivateProfileStringW(L"RouteSnap", L"SkipDeadCuts", L"1", ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        DeleteFileW(ini);
+    }
     g_spAcq = SfAcq;
     SfTeardown();
     g_spSkipDead = skip0, k.spMode = mode0, k.snP4Mode = p40, g_spDoorN = 0;
