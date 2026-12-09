@@ -2010,9 +2010,15 @@ namespace Ts3Fixes
             if (op.StartsWith("recloud:")) return RcOutList(RcParseList(op.Substring(8)));   // parsed at begin
             // the pick is kept across "in flight" retries: a re-pick after the faded Sims left took the next home with a Sim on it,
             // so bp-tpgate-refuse 1208k faded 12 homes in turn and re-clouded none (retries=14)
-            if (op == "recloud-npc") { if (sRcNpcPick == 0) sRcNpcPick = RcPickNpc(); id = sRcNpcPick; if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
-            if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
+            // rerun-open-1209: the bare and kind picks are kept too (RecloudCore.PickKept): olfxjig 1209 re-picked between two NPC
+            // homes on every "desim in flight" retry, faded Bennett Obi 4x and re-clouded neither; sv-clouded-proxy faded the
+            // Sekemotos for a pick it then dropped (their home stayed loaded, gohome-check none)
+            bool kept = RecloudCore.PickKept(op);
+            if (kept && sRcNpcPick != 0) id = sRcNpcPick;
+            else if (op == "recloud-npc") { id = RcPickNpc(); if (id == 0) return "recloud: REFUSED no loaded NPC home"; }
+            else if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
             if (id == 0) id = RcPick();
+            if (kept) sRcNpcPick = id;
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
             return RcOut(id, true);   // docs/370 §114: the drop goes on in RcStep slices
         }
@@ -2151,7 +2157,7 @@ namespace Ts3Fixes
         // no id: the first lot RecloudDecide accepts, changed lots first (RecloudCore.PickRank)
         // harness recloud-npc (docs/370 §42 D10): a loaded NPC home (a non-active household lives there), one with a Sim on it first
         static long sRcNpcT0;
-        static ulong sRcNpcPick;   // recloud-npc: this op's home (set at the first pass or by the caller right after the begin)
+        static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong RcPickNpc()
         {
             // only a home RecloudDecide + RcObjectsRefusal accept (not near a household Sim, not active, not planned): a refused pick

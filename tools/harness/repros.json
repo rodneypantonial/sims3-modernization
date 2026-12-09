@@ -182669,7 +182669,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -182681,7 +182698,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True .* via=pos",
-        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first"
+        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhomepos"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -183113,7 +183147,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -183125,7 +183176,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True .* via=pos",
-        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first"
+        "note": "docs/370 §42 D4: a second de-instantiated resident is placed by position at its born home entry point (EA SendSimHome path, base Instantiate(Vector3,..)): the hook pages the home in first; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhomepos"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -187888,7 +187956,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -188338,7 +188423,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -188835,7 +188937,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -189342,7 +189461,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -193786,7 +193922,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check (sim=.* paged=True instantiated=True|none)",
-        "note": "docs/370 §42: a de-instantiated resident of a re-clouded home is made for it (EA Instantiate(Lot)): the destination hook pages the home in first"
+        "note": "docs/370 §42: a de-instantiated resident of a re-clouded home is made for it (EA Instantiate(Lot)): the destination hook pages the home in first; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       }
     ]
   },
@@ -198288,7 +198441,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -198906,7 +199076,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -199544,7 +199731,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -200172,7 +200376,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -200926,7 +201147,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -201798,7 +202036,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -202673,7 +202928,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -203555,7 +203827,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,
@@ -204158,7 +204447,7 @@
           ]
         },
         "mustMatch": "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ",
-        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built"
+        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built; rerun-open-1209: SV was hollow on every run (EA RabbitHole.InitAmbientSounds query paged in every job lot at load, rhquery class=0 pagein=9); that site now answers not-there exactly (CloudedRhQueryCore.ExactNotThere)"
       },
       {
         "cmd": "reflect_call",
@@ -204589,7 +204878,7 @@
           ]
         },
         "mustMatch": "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ",
-        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built"
+        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built; rerun-open-1209: SV was hollow on every run (EA RabbitHole.InitAmbientSounds query paged in every job lot at load, rhquery class=0 pagein=9); that site now answers not-there exactly (CloudedRhQueryCore.ExactNotThere)"
       },
       {
         "cmd": "reflect_call",
@@ -251703,6 +251992,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -251711,7 +252013,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -252314,6 +252633,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -252322,7 +252654,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -252941,6 +253290,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -252949,7 +253311,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -253567,6 +253946,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -253575,7 +253967,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -254027,6 +254436,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -254035,7 +254457,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -254734,6 +255173,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -254742,7 +255194,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -255191,6 +255660,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -255199,7 +255681,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -255636,6 +256135,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -255644,7 +256156,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -256076,6 +256605,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -256084,7 +256626,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -256514,6 +257073,19 @@
       },
       {
         "cmd": "reflect_call",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "waitS": 5,
+        "note": "rerun-open-1209: page in every lot this world re-clouded (the step-12 lot stays out in a sample sweep; clouded-ids counts it pending)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -256522,7 +257094,24 @@
         },
         "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
         "soft": true,
-        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65); rerun-open-1209: polled until pending 0 (a sample sweep never visits the lot step 12 re-clouded: ap-static-sample-1208 pending 1)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "idsrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pending 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -258470,7 +259059,24 @@
           ]
         },
         "mustMatch": "clouded-desim: gohome-check sim=.* paged=True instantiated=True",
-        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome"
+        "note": "docs/370 §42: 20 s of live scans de-instantiate NPC residents of born homes; one is made for its home (EA Instantiate(Lot)): the destination hook pages the home in first, then EA MakeSimGoHome; rerun-open-1209: polled; a \"gohome-wait\" answer re-clouds the loaded home of one de-instantiated NPC first (sv-clouded-proxy 1209: gohome-check none (gone 4))",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimhome"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gohome-check (sim=|none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "soft": true,

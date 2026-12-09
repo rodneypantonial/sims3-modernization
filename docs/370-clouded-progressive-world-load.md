@@ -7112,3 +7112,18 @@ Lines: `cloudedborn: wbd-late lot= destroyed= kept= basis=origin|count passes=`;
 Selftests (cloudedcensus): exact count with our leftover killed; foreign surplus 163/161 back to 161 and our leftover killed; a
 pre-existing data object kept; origin unknown = §93; NPC-owned foreign out; household-owned foreign counted; unresolved owner counted.
 Expected on rerun: HS Subalpine `wbd-late ... basis=origin destroyed=1`, page-in `census=equal`, ids `unpaired=0`.
+## 163. Rerun round 1208o open items (2026-12-09, `bugfix/rerun-open-1209`, build `rerun-open-1209a`, not run yet)
+
+Queue `tools/harness/queues/clouded-rerun-open-rerun1-1209.json`. Static evidence from the 1208o job logs; every new rule has offline checks and mutations (selftests recloud, unloaddesim, rhquery, compatresolve, cloudedcensus).
+
+| Item | Cause | Fix |
+|---|---|---|
+| spawner-ol "Recover Missing Logs" (G2, §157) | [verified, log] plain `recloud` re-picked on every "desim in flight" retry, alternating two homes: Bennett Obi faded 4x, neither home re-clouded; then NRaas Overwatch/ErrorTrap `RecoverMissingSimTask` rebuilt residents of a clouded home | `RecloudCore.PickKept`: bare `recloud`, `recloud-npc`, `recloud-kind:` keep their pick across retries. `RecoverAllowed` CompatResolve kind (Overwatch + ErrorTrap `RecoverMissingSimTask.Allowed`): refused only for a de-simmed NPC (no Sim, not household/unknown scope) whose home is clouded or far-held (`UnloadDesimCore.RecoverRefused`, unloaddesim switch); log `clouded-desim: recover-refused` |
+| spawner-ol DoRoute ArgumentOutOfRange, FishHere NRE | [inferred] EA world-switch races: `mRouteActions[0]` (IL 0x247, simler90 copy) emptied while `PushHoverboardPostureIfNecessary` waits; FishHere `mCurrentStateMachine` null at world quit. No frame or field write of ours | none; known-EA entry only after a second hit |
+| sv-clouded-proxy `gohome-check none (gone 4)` | [verified, log] Sekemoto home refused "desim in flight 3" then dropped by the re-pick; Bessie Clavell home paged in by GoHome | pick kept (above); harness `desimhome` re-clouds a gone NPC's loaded home once (`UnloadDesimCore.HomeForce`), repro polls `gohome-check` |
+| sv-clouded-proxy world-builder require | SV has no world-builder data: `none in world` is normal | queue requires `(yes\|none in world)`, forbids only `unknown` |
+| sv-clouded-rhhh hollow (`parked 0`) on every SV run | [verified, log] EA `RabbitHole.InitAmbientSounds` (rhquery class=0 pagein=9) paged in every household job lot at load | site registered `kAway` with an exact not-there answer even without kCloudedRhAway (`CloudedRhQueryCore.ExactNotThere/NotThere`): sounds start only for a rabbit hole with a selectable Sim inside [verified, decompiled]; an active-household Sim on an out lot (or unreadable) keeps the page-in |
+| ap-static-sample `pending 1` | [verified] the lot step 12 re-clouded stays out in the sample | repro: `recloud-in` then idsrefs polls to `pending 0` |
+| ap-static-sample worth-only differs (3 lots) | [inferred] pre-start venue-arrival page-ins checked before StartupComplete | prestart hold of `bugfix/rerun-round-1209` (§162) |
+| BP TreeFirSmall 68/69, TreePalmDate | [verified, log 0239] the save-complete page-in check compares the post-save lot with the pre-save mark after EA's save-time merge (§120) | `CbPageInTreeMerged` in CbFinish: a merged tree whose twin is alive counts as its twin (`left-out ... at=pagein`); mark ids kept in `sCbMarkIds` |
+| bp-treedrop stale requires | arch-twins `wbd=`, apartment-replay, diag `sites=255` (placeholder-destroy site skips with SlicedPageIn=1) | rerun job requires `sites=25[35]`, forbids other SKIPs only |

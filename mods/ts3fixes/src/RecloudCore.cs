@@ -625,6 +625,13 @@ namespace Ts3Fixes
         }
         public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
 
+        // rerun-open-1209: a picking op keeps its first pick across "in flight" retries (the Sims it faded leave, then that lot goes
+        // out); a re-pick faded the next home's Sims and left the first loaded. Explicit lists ("recloud:<ids>") and units pick nothing.
+        public static bool PickKept(string op)
+        {
+            return op == "recloud" || op == "recloud-npc" || (op != null && op.StartsWith("recloud-kind:"));
+        }
+
         // docs/376 §11.10: an object in the native lot vector with no script proxy. A pre-init proxy = script init still pending
         // (its script state is not readable yet): refused, the lot stays. No proxy at all = native-only: no script alarm, listener
         // or reference can hold it (a script reference holds the proxy's target), EA's per-lot writer 0xC6F520 writes it from the

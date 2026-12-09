@@ -110,6 +110,30 @@ namespace Ts3Fixes
             return kRsYes;
         }
 
+        // docs/386 G2 (rerun-open-1209): NRaas RecoverMissingSimTask.Allowed (Overwatch's RecoverMissingSims alarm, ErrorTrap's
+        // CheckRecovery 1 sim-minute after a load) rebuilds a resident with no Sim ON its home lot; on a clouded home that is a
+        // Sim on a terrain-only lot. Refused only while the stub is on, for an NPC (scope Other; unknown = household) with no Sim
+        // whose home is clouded or whom far-Sim holds (FS-16 record). Anything else: the mod's own answer.
+        public static bool RecoverRefused(bool stubOn, bool hasSim, bool player, bool homeClouded, bool farHeld)
+        {
+            if (!stubOn || hasSim || player) return false;
+            return homeClouded || farHeld;
+        }
+
+        // harness desimhome forcing (rerun-open-1209, sv-clouded-proxy 1209 "gohome-check none (gone 4)"): no de-instantiated
+        // resident's home was still out, so the check is forced: that resident's loaded home is re-clouded first. kHfYes only for an
+        // NPC with no Sim whose home exists, is loaded, and was not tried this world.
+        public const int kHfYes = 0, kHfHasSim = 1, kHfScope = 2, kHfNoHome = 3, kHfOut = 4, kHfTried = 5;
+        public static int HomeForce(bool hasSim, bool player, bool hasHome, bool homeOut, bool tried)
+        {
+            if (hasSim) return kHfHasSim;
+            if (player) return kHfScope;
+            if (!hasHome) return kHfNoHome;
+            if (homeOut) return kHfOut;
+            if (tried) return kHfTried;
+            return kHfYes;
+        }
+
         // armed: the stub on, a save load (a new game has no de-sims) in the home world (a travel load back home counts; a
         // vacation / university / future world never)
         public static bool ArmOn(bool stubOn, bool newGame, bool awayWorld) { return stubOn && !newGame && !awayWorld; }

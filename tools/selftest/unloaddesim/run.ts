@@ -83,6 +83,15 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['recover: stub off refuses', 'if (!stubOn || hasSim || player) return false;', 'if (hasSim || player) return false;', 'core'],
+    ['recover: Sim present refuses', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || player) return false;', 'core'],
+    ['recover: household refused', 'if (!stubOn || hasSim || player) return false;', 'if (!stubOn || hasSim) return false;', 'core'],
+    ['recover: far-held ignored', 'return homeClouded || farHeld;', 'return homeClouded;', 'core'],
+    ['recover: clouded ignored', 'return homeClouded || farHeld;', 'return farHeld;', 'core'],
+    ['homeforce: scope ignored', 'if (player) return kHfScope;', '', 'core'],
+    ['homeforce: out home recloud', 'if (homeOut) return kHfOut;', '', 'core'],
+    ['homeforce: retried forever', 'if (tried) return kHfTried;', '', 'core'],
+    ['homeforce: no home', 'if (!hasHome) return kHfNoHome;', '', 'core'],
     ['household kept', 'if (player || !scopeKnown) return kKeep;', 'if (player) return kKeep;', 'core'],
     ['unknown scope = household', 'if (player || !scopeKnown) return kKeep;', 'if (!scopeKnown && player) return kKeep;', 'core'],
     ['seen walks off (no wait/destroy in view)', 'return seen ? kWalkOff : kDestroy;', 'return kDestroy;', 'core'],
