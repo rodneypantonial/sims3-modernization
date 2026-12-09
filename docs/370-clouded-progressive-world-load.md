@@ -7132,7 +7132,7 @@ homes still deferred (test case). (9) SU save now snapshots: the §82 path is th
 rows (§42, `kCloudedVacant`) are gone until a re-cloud. This pass finds them again in the same load and hands them to the §75
 re-cloud (Rodney 2026-12-09); it writes no mark row.
 
-**Switch.** `kCloudedSecondMark` (Instantiator tuning, default off; on in the clouded sets). Needs cloudedborn live. The feed also
+**Switch.** `kCloudedSecondMark` (Instantiator tuning, default ON since 12-10 (Rodney: all clouding switches ON by default; diagnostics, A/B arms and HouseholdToo stay off)). Needs cloudedborn live. The feed also
 needs `kCloudedRecloud` (its own switch, default off); without it the pass is a census only.
 
 **Design (`CloudedSecondMark.cs`).**
