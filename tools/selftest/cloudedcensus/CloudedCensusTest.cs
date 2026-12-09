@@ -163,6 +163,10 @@ static class CloudedCensusTest
         Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
         // docs/370 §188: the reload snap carries the save snap's hidden count (china 0xADE5002A7211E140 save 19, load 20): one native-only spawn, 20 native, 19 visible
         Check(CloudedCore.CountNow(20, 0, 0, 0, 1, 19) == 19 && CloudedCore.CountNow(20, 0, 0, 0, 0, 19) == 20, "carried hidden 1 with native-only 1: 19, save and load equal");
+        // docs/370 §193: the page-in compare after the reload carries the same count (page-in 20 native, vanilla 19)
+        Check(CloudedCore.CarriedHidden(true, 1) == 1 && CloudedCore.CountNow(20, 0, 0, 0, Math.Max(0, CloudedCore.CarriedHidden(true, 1)), 19) == 19, "page-in after reload: saved hidden 1 reads 19 (was 20 / 19)");
+        Check(CloudedCore.CarriedHidden(false, 1) == 0 && CloudedCore.CarriedHidden(true, 0) == 0 && CloudedCore.CarriedHidden(true, -3) == 0, "no reload, nothing saved or a bad value: no carry");
+        Check(CloudedCore.CountNow(19, 0, 0, 0, 1, 19) == 19, "carried hidden with no native-only object left: the clamp keeps 19 (a gone stone does not push the count down)");
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)

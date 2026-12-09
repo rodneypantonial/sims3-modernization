@@ -9284,3 +9284,7 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 ## 764. All-on compare 1: a replay-kept tomb-treasure spawn is a twin only at a same-class lot object's spot (2026-12-10, docs/370 §192, built, not run)
 
 - [inferred] A layer duplicate of a kept replay spawn stands at the same spot as it (0.05, the §31 arch-twin rule); a same-class object elsewhere is another spawn point's object. Basis: the arch twins are dropped by the same spot rule since §31; the China roundtrip `twins=1` had the lot's own coin piles as the only match. Check: China roundtrip on the all-on build reads `kept-settle .. twins=0` and `census=equal`; a count / census / objdiff difference still names an extra object.
+
+## 765. All-on compare 2: the 19/20 hidden-stone lot is judged by its page-in after the reload (2026-12-10, docs/370 §193, built, not run)
+
+- [inferred] The page-in compare that read 19/20 is the reload-time check of a lot paged in before the save (born at the save, or live at the save and listed at the reload), not the reload snap §188 fixed. Basis: `CbFinish` is the only compare that builds its state with no carried hidden after `CbWorldQuit` cleared `sCbHidden`; the EA log is not on this laptop. Check: the lot's `pagein` line reads `census=equal` with objects equal on the all-on China roundtrip.

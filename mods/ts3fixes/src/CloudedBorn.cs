@@ -1673,7 +1673,7 @@ namespace Ts3Fixes
             if (lot != null)
                 try { CbTreasureCheck(lot, id); }   // §170: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
                 catch (Exception x) { DiagLine("cloudedborn: treasure-check lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-            CbLotState st = CbStateMk(lot, id, null, "pagein");   // §104 R1 + R2, as the mark
+            CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryHidden(id));   // §104 R1 + R2, as the mark
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
@@ -2235,6 +2235,9 @@ namespace Ts3Fixes
         // at the save against its state right after the reload (world start, before any sim time). A lot born at the save: its
         // page-in check after the reload. The world-file row only without a save in this session: live play on a paged-in lot
         // (cars driven away, social jigs, Sims' native objects; c1205c4 18 of 19 diffs) is EA churn, not the round trip.
+        // §193: the hidden count of each lot at the save (live: its snap's, born: its earlier page-in's), carried into the page-in compare after the reload
+        static readonly Dictionary<ulong, int> sCbSaveHidden = new Dictionary<ulong, int>();
+        static int CbCarryHidden(ulong id) { int h; return CloudedCore.CarriedHidden(sCbReloaded, sCbSaveHidden.TryGetValue(id, out h) ? h : 0); }
         static readonly Dictionary<ulong, CbLotState> sCbSaveSnap = new Dictionary<ulong, CbLotState>(), sCbLoadSnap = new Dictionary<ulong, CbLotState>();
         static readonly List<ulong> sCbSaveBorn = new List<ulong>();
         static readonly Dictionary<ulong, bool> sCbReloadIn = new Dictionary<ulong, bool>();
@@ -2244,7 +2247,7 @@ namespace Ts3Fixes
         static ulong sCbSaveGuid;
         static bool sCbReloaded;
 
-        static void CbSnapClear() { sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
+        static void CbSnapClear() { sCbSaveHidden.Clear(); sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
 
         // a game save only (travel keeps its own path); never blocks a save
         static void CbSaveSnapAfterFlush(bool travel)
@@ -2260,7 +2263,8 @@ namespace Ts3Fixes
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CloudedIc.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;
-                if (CbIndex(lot.LotId) >= 0) sCbSaveBorn.Add(lot.LotId); else { CbLotState ss = CbState(lot, lot.LotId); ss.Recs = CbRecs(lot, ss); sCbSaveSnap[lot.LotId] = ss; }
+                if (CbIndex(lot.LotId) >= 0) { sCbSaveBorn.Add(lot.LotId); int hb; if (sCbHidden.TryGetValue(lot.LotId, out hb) && hb > 0) sCbSaveHidden[lot.LotId] = hb; }
+                else { CbLotState ss = CbState(lot, lot.LotId); ss.Recs = CbRecs(lot, ss); sCbSaveSnap[lot.LotId] = ss; if (ss.Hidden > 0) sCbSaveHidden[lot.LotId] = ss.Hidden; }
             }
             CbDiag("cloudedborn: save-snap live " + sCbSaveSnap.Count + " born " + sCbSaveBorn.Count + " guid " + (sCbSaveGuid != 0 ? "set" : "none"));
         }

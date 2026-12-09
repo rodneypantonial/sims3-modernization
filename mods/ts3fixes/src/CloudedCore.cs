@@ -731,6 +731,10 @@ namespace Ts3Fixes
         // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
         // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
         // appears after the page-in is counted (differs, fails closed); one that goes away was never lot content.
+        // docs/370 §193: the save's hidden count (native-only spawns hidden at the page-in, §22) for the page-in check after a reload: only after a
+        // reload (sCbHidden is cleared with the world, so this world's own page-in has the count already) and never below 0
+        public static int CarriedHidden(bool reloaded, int savedHidden) { return reloaded && savedHidden > 0 ? savedHidden : 0; }
+
         // docs/370 §41.5: the lot's content count. Kept script spawns (§17) are left out whether lot queries still see them or not:
         // keptOff = kept spawns alive on the lot that GetObjects no longer returns (gapbc SV: the settle move of a WeatherStone left
         // it in native's lot list only; the round trip then read 27/26). Both the page-in check and the round trip use this.

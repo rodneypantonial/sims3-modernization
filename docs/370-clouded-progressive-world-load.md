@@ -8172,3 +8172,13 @@ a replay-kept spawn is a twin only when another lot object, not itself and not a
 [inferred] A duplicate the layer places over a kept spawn stands at the same spot (a different spot would be a second spawn point's object); a real extra object elsewhere still fails the count / census / objdiff of the same check.
 Checks: `tools/selftest/cloudedcensus` (7 cases, 4 core mutants, wiring check with 2 source mutants); the run.ts §188 wiring check read `public int Hidden;` and failed on the Steam mirror (`Late, Hidden`), a FAIL already on the base: matched with a regex now.
 Household: born lots never hold a household; the rule only reads kept ids. Next run: China roundtrip must read `kept-settle .. twins=0`, `census=equal`.
+
+## 193. All-on compare false-FAIL 2: the page-in compare carries the save's hidden count too (2026-12-10, same branch, built, NOT RUN)
+
+Source: EA fix2j-on, a hidden script-less WeatherStone counted 19/20 at the page-in compare. §188 carried the save snap's hidden count into the reload snap only; a lot that is live at the save but listed again at the reload
+(no load snap) and a born lot paged in before the save are judged by their page-in check after the reload, where `CbWorldQuit` has cleared `sCbHidden`, so the native-only spawn was counted (20 against the 19 the save read). [verified, source] `CbFinish` read
+`CbStateMk(lot, id, null, "pagein")` with no carried hidden; `CbState` takes `max(hidden, carriedHidden)` since §188.
+Fix: `sCbSaveHidden[lot]` records the count at the save (snap `Hidden` for a live lot, `sCbHidden` for a born one, cleared by `CbSnapClear`); `CbFinish` passes `CloudedCore.CarriedHidden(sCbReloaded, saved)` (only after a reload, never below 0) to a `CbStateMk` overload. `HiddenNow` still clamps to
+min(hidden, native - visible), so a stone that is really gone does not push the count below the lot. The re-cloud reload-in compare (`RcReloadSame`, ids and a rename rule of its own, §88) is not changed: no case shows it needs the carry.
+[inferred] The 19/20 lot is one of these two kinds (the EA log is not on this laptop); the carry is exact for both, and a reload-snap lot is unchanged. Checks: selftest `CarriedHidden` cases (carry, no reload, bad value, gone stone), 3 core mutants, wiring check with 2 source mutants.
+Next run: the China roundtrip lot reads `objects` equal at its page-in line.

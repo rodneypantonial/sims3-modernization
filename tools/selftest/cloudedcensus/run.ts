@@ -116,6 +116,16 @@ console.log('hidden objects counted as they are now ok');
   if (wiredOk(born.replace('twins += CbReplayTwins(replay, objs, lotIds, lotClasses);', 'twins += 0;'), sp) || wiredOk(born, sp.replace('CbKeepLate(t, lotId, atCheck, true)', 'CbKeepLate(t, lotId, atCheck)'))) { console.log('FAIL §192 wiring mutant survived'); process.exit(1); }
   console.log('§192 replay twins by id wired, 2 mutants killed');
 }
+// docs/370 §193: the page-in check reads the save's hidden count; the save snap records it for live and born lots.
+{
+  const wt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypes.cs'), 'utf8');
+  const carryOk = (b: string, w: string) => b.includes('CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryHidden(id));') && b.includes('CloudedCore.CarriedHidden(sCbReloaded, sCbSaveHidden.TryGetValue(id, out h) ? h : 0)')
+    && b.includes('sCbSaveHidden[lot.LotId] = hb;') && b.includes('if (ss.Hidden > 0) sCbSaveHidden[lot.LotId] = ss.Hidden;') && b.includes('sCbSaveHidden.Clear(); sCbSaveSnap.Clear();')
+    && w.includes('CbState(lot, id, null, carriedHidden);');
+  if (!carryOk(born, wt)) { console.log('FAIL §193: the page-in compare must carry the save hidden count'); process.exit(1); }
+  if (carryOk(born.replace('CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))', 'CbStateMk(lot, id, null, "pagein")'), wt) || carryOk(born, wt.replace('CbState(lot, id, null, carriedHidden);', 'CbState(lot, id, null, 0);'))) { console.log('FAIL §193 wiring mutant survived'); process.exit(1); }
+  console.log('§193 page-in hidden carry wired, 2 mutants killed');
+}
 
 // docs/370 §43.4: an untagged non-residential lot gets its venue type from an object count at Lot.PostWorldLoad, so the mark
 // pins it (UntaggedVenue), and a page-in from an older list recounts it once the objects are in.
@@ -268,6 +278,9 @@ const mutants: [string, string, string][] = [
   ['replay twin: kept ids count as layer (§192)', 'twin = !kept.ContainsKey(layerIds[j]) && ', 'twin = '],
   ['replay twin: spot not compared (class heuristic, §192)', ' && SameSpot(keptPos[i], layerPos[j]);', ';'],
   ['replay twin: spot tolerance 5 m (§192)', 'Math.Abs(a[0] - b[0]) <= 0.05f', 'Math.Abs(a[0] - b[0]) <= 5f'],
+  ['page-in carry ignores the reload flag (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return savedHidden > 0 ? savedHidden : 0;'],
+  ['page-in carry takes a bad saved value (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return reloaded ? savedHidden : 0;'],
+  ['page-in carry dropped (§193)', 'return reloaded && savedHidden > 0 ? savedHidden : 0;', 'return 0;'],
   ['hidden count not subtracted (carried hidden would be moot, §188)', '- HiddenNow(hiddenAtPageIn, native, visible + keptOff);', '- 0;'],
   ['apt slots ignore the NPC door / elevator gate', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom;'],
   ['apt slots need both NPC door and elevator', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom && npcDoor && elevator;'],
@@ -643,7 +656,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const hb = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboats.cs'), 'utf8');
   const cwt = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypes.cs'), 'utf8');
   const need: [string, string][] = [
-    [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein")'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
+    [born, 'CbStateMk(lot, lot.LotId, markSp, "mark")'], [born, 'CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))'], [born, 'CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip")'],
     [born, 'CbStateMk(lot, k.Id, null, null).Count'], [ident, 'CbStateMk(lot, lot.LotId, sp ?? (sp = CbSpawned()), null)'],
     [born, 'sCbMarkNoScript[lot.LotId] = st.NoScript;'], [hb, 'sCbMarkNoScript[id] = r.St.NoScript;'], [born, 'if (sCbMarkNoScript.TryGetValue(id, out mns)) CloudedCore.AddNoScript(ma, mns);'],
     // §104.10 (bp-treedrop 1209): the hidden ids at a born page-in leave out effects and vector Sims (taken out as Fx / NativeLessSims)
