@@ -161,6 +161,8 @@ static class CloudedCensusTest
         Check(CloudedCore.CountNow(27, 0, 0, 1, 0, 26) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
         Check(CloudedCore.CountNow(31, 4, 1, 0, 0, 31) == 26, "kept spawn visible: out of the count");
         Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
+        // docs/370 §183: the reload snap carries the save snap's hidden count (china 0xADE5002A7211E140 save 19, load 20): one native-only spawn, 20 native, 19 visible
+        Check(CloudedCore.CountNow(20, 0, 0, 0, 1, 19) == 19 && CloudedCore.CountNow(20, 0, 0, 0, 0, 19) == 20, "carried hidden 1 with native-only 1: 19, save and load equal");
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)

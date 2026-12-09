@@ -717,10 +717,12 @@ namespace Ts3Fixes
             return CloudedCore.HeldKind(g.InInventory, inv != null && inv.Owner is Sim, carried);
         }
 
-        class CbLotState { public int Late; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Foreign, Raw; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
-        static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null); }
+        class CbLotState { public int Late; public int Hidden; public int Count, Rand, Sims, Native, Held, SimHeld, SimHeldVec, SimHeldVal, Outside, Fx, Spawn, Foreign, Raw; public List<string> Unlisted = new List<string>(); public List<string> SimHeldKeys = new List<string>(); public List<string> Odd = new List<string>(), NoScript = new List<string>();public uint Census, Worth, HeldCensus; public List<string> Inv = new List<string>(); public List<ulong> Ids = new List<ulong>(); public List<string> Classes = new List<string>(), Lv = new List<string>(); public List<string> Rt; public List<ulong> RtIds = new List<ulong>(), SimIds = new List<ulong>(); public List<ulong> NatIds = new List<ulong>(); public List<string> NatKeys = new List<string>(); public List<bool> NatPx = new List<bool>(); public List<ObjectGuid> Kept; public List<CloudedCore.ObjRec> Recs; }
+        static CbLotState CbState(Lot lot, ulong id) { return CbState(lot, id, null, 0); }
+        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried) { return CbState(lot, id, carried, 0); }
         // carried: kept spawn ids of the save snap (§91): the same objects after the reload stay out, as they were at the save
-        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried)
+        // carriedHidden: the save snap's hidden count (§183): CbWorldQuit clears sCbHidden, so the reload snap would count the page-in's native-only spawn (save 19, load 20)
+        static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)
         {
             CbLotState s = new CbLotState();
             int randValue = 0, keptValue = 0, kept = 0, visible = 0, sims = 0, spiritOut = 0;
@@ -800,6 +802,7 @@ namespace Ts3Fixes
             }
             int hidden;
             sCbHidden.TryGetValue(id, out hidden);   // native-only objects kept at the page-in (§22)
+            hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;
             // lot.GetObjects walks the same lot vector (docs/121), so a Sim script sees there is one native entry
             // §59 only for Sims in the native vector: a Sim the query lists through the global manager (residents at a load-time
             // venue arrival, c1207 fxjig 0x6C11001B1FD9D1B0 61/64, census and worth equal) is not in the count, so it is not subtracted
@@ -2181,7 +2184,7 @@ namespace Ts3Fixes
                 // §91: sCbKept starts empty each world load, so a spawn kept at the save (left out of the save snap) would count
                 // as lot content now (sv-smoke c1205c13 0xF57B0023FE0B9190: kept-late WeatherStone, native 4/4, objects 4/3).
                 // Matched by id only: a new object of the same class is not in the list and still differs.
-                CbLotState b = CbState(lot, e.Key, e.Value.Kept);
+                CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);
                 sCbLoadSnap[e.Key] = b;
                 if (e.Value.Kept != null && e.Value.Kept.Count > 0)
                 {

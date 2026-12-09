@@ -94,6 +94,16 @@ console.log('architecture twins dropped before the replay ok');
 const state = body('static CbLotState CbState(');
 if (!state.includes('s.Raw = CloudedCore.CountNow(native - s.Fx - spiritOut, s.Rand, kept, keptOff, hidden, visible);') || !state.includes('s.Count = CloudedEpCensusCore.LotCount(s.Raw, s.SimHeldVec);') || !state.includes('if (CloudedCore.NativeOnlyOut(kt)) { s.Fx++; continue; }') || !state.includes('s.NoScript.Add(key);') || !state.includes('visible++;') || !state.includes('g.LotCurrent != lot') || !state.includes('if (g is Sim) { sims++; continue; }') || !state.includes('CloudedCore.NativeLessSims(vn, vecSims)') || !state.includes('if (GameObject.GetObject<Sim>(o) != null) vecSims++;')) { console.log('FAIL CbState: count via CountNow with kept spawns seen and off-query (§41.5)'); process.exit(1); }
 console.log('hidden objects counted as they are now ok');
+// docs/370 §183: the reload snap gets the save snap's hidden count (CbWorldQuit clears sCbHidden); each piece is checked on the source, and
+// a mutant with the carry dropped must fail the same check.
+{
+  const carryOk = (src: string) => src.includes('public int Late; public int Hidden;') && src.includes('static CbLotState CbState(Lot lot, ulong id, List<ObjectGuid> carried, int carriedHidden)')
+    && src.includes('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;') && src.includes('CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);')
+    && src.includes('return CbState(lot, id, null, 0); }') && src.includes('return CbState(lot, id, carried, 0); }');
+  if (!carryOk(born)) { console.log('FAIL §183: reload snap must carry the save snap hidden count'); process.exit(1); }
+  if (carryOk(born.replace('hidden = Math.Max(hidden, carriedHidden); s.Hidden = hidden;', 's.Hidden = hidden;')) || carryOk(born.replace('e.Value.Kept, e.Value.Hidden);', 'e.Value.Kept, 0);'))) { console.log('FAIL §183 mutant survived'); process.exit(1); }
+  console.log('§183 hidden carry wired, 2 mutants killed');
+}
 
 // docs/370 §43.4: an untagged non-residential lot gets its venue type from an object count at Lot.PostWorldLoad, so the mark
 // pins it (UntaggedVenue), and a page-in from an older list recounts it once the objects are in.
@@ -215,6 +225,7 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  ['hidden count not subtracted (carried hidden would be moot, §183)', '- HiddenNow(hiddenAtPageIn, native, visible + keptOff);', '- 0;'],
   ['apt slots ignore the NPC door / elevator gate', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom;'],
   ['apt slots need both NPC door and elevator', 'return residential && publicRoom && (npcDoor || elevator);', 'return residential && publicRoom && npcDoor && elevator;'],
   ['apt slots on community lots', 'return residential && publicRoom && (npcDoor || elevator);', 'return publicRoom && (npcDoor || elevator);'],
@@ -596,6 +607,6 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   ];
   for (const [s, n] of need) if (!s.includes(n)) { console.log(`FAIL §104: missing ${n}`); process.exit(1); }
   // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
-  if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
+  if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept, e.Value.Hidden);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');
 }
