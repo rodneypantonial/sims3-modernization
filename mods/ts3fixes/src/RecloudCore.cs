@@ -551,7 +551,7 @@ namespace Ts3Fixes
             int i = occ == null ? -1 : occ.IndexOf(':');
             if (i <= 0) return false;
             string g = occ.Substring(0, i);
-            return g == "Singer" || g == "Magician" || g == "Acrobat" || g == "Dancer" || g == "Comedian";   // [inferred] Showtime performance careers
+            return g == "Singer" || g == "Magician";   // verified EA random (decompile); Acrobat/Dancer/Comedian removed, no EA random pick found
         }
         // docs/384 §4.1 (r2j): the absorb walks an index of the outside objects still alive, built once per lot drop; a dead one moves
         // to the baseline and leaves the index (swap-remove), so no object is tested again once dead and the dictionary is never rebuilt.

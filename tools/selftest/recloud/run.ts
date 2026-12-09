@@ -163,10 +163,7 @@ const MUTATIONS: [string, string, string][] = [
   ["1209 random pick: performance needs the school unchanged","wasSchool == nowSchool && wasJob == \"-\" && IsPerformance","wasJob == \"-\" && IsPerformance"],
   ["1209 random pick: any job from none","wasJob == \"-\" && IsPerformance(nowJob)","wasJob == \"-\""],
   ["1209 performance career Singer","g == \"Singer\" ||","false ||"],
-  ["1209 performance career Magician","|| g == \"Magician\" ||","||"],
-  ["1209 performance career Acrobat","|| g == \"Acrobat\" ||","||"],
-  ["1209 performance career Dancer","|| g == \"Dancer\" ||","||"],
-  ["1209 performance career Comedian","|| g == \"Comedian\";",";"],
+  ["1209 performance career Magician","|| g == \"Magician\";",";"],
   ["1209 same guid prefix only","return i > 0 && j > 0 && i == j &&","return i > 0 && j > 0 &&"],
   ["1209 same guid compares nothing","string.CompareOrdinal(a, 0, b, 0, i) == 0;","true;"],
 ];

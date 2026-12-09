@@ -356,7 +356,7 @@ static class RecloudTest
             Chk(!RecloudCore.RandomCareerPick(false, doc, sch1, "-", sch2), "career pick: a lost job with a school change is no pick");
             Chk(!RecloudCore.RandomCareerPick(false, doc, "-", doc, "-") && !RecloudCore.RandomCareerPick(false, "-", "-", "-", "-"), "career pick: equal rows are no pick");
             Chk(RecloudCore.RandomCareerPick(false, "-", "-", "Singer:1@x", "-") && RecloudCore.RandomCareerPick(false, "-", "-", "Magician:2@x", "-"), "career pick: Singer / Magician from none");
-            Chk(RecloudCore.RandomCareerPick(false, "-", "-", "Acrobat:1@x", "-") && RecloudCore.RandomCareerPick(false, "-", "-", "Dancer:1@x", "-") && RecloudCore.RandomCareerPick(false, "-", "-", "Comedian:1@x", "-"), "career pick: the other performance careers");
+            Chk(!RecloudCore.RandomCareerPick(false, "-", "-", "Acrobat:1@x", "-") && !RecloudCore.RandomCareerPick(false, "-", "-", "Dancer:1@x", "-") && !RecloudCore.RandomCareerPick(false, "-", "-", "Comedian:1@x", "-"), "career pick: Acrobat, Dancer, Comedian are not accepted (not verified EA random)");
             Chk(!RecloudCore.RandomCareerPick(false, "-", "-", doc, "-"), "career pick: a job from none that is no performance career is no pick");
             Chk(!RecloudCore.RandomCareerPick(false, doc, "-", "Singer:1@x", "-"), "career pick: a performance career replacing a job is no pick");
             Chk(RecloudCore.RandomCareerPick(false, "-", sch1, "Singer:1@x", sch1), "career pick: a performance career beside an unchanged school");
