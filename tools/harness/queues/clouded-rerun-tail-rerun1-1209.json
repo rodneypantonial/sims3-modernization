@@ -3,7 +3,7 @@
   "note": "rerun1 (bugfix/rerun-tail-1209, builds rerun-tail-1209: ts3native 0.36.327-rt1209 ClStemKey, ts3fixes preload walk plans its point + walk-poll, careers-stored line) of the open tail of chain clouded-cost-1208 (1208o): spawner-sv-s9, sv-saveload, preload-ring-sv hollow, bp-clouded-arrive, sv-clouded-proxy. Packages: tuning key by key equal to the 1208o variant each job used (same tuningDigest); ini and agent unchanged (clouded-cost-1208o).",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208q",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -1173,9 +1173,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.329-cc1208q ": {
+    "^ts3native 0.36.330-cc1208r ": {
       "match": [
-        "ts3native 0.36.329-cc1208q (built Dec  9 2026) loaded"
+        "ts3native 0.36.330-cc1208r (built Dec  9 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -2088,9 +2088,9 @@
     {
       "id": "spawner-sv-s9-1206-c1205d4r1",
       "note": "[rerun-tail-1209 rerun1, was ts3fixes.package.clouded-cost-1208q] [clouded-cost-1208 copy of clouded-integ-1205d4-rerun1-1207-clouded-1207r1f] [S9, Sunset Valley spring] cloudedborn + kCloudedWildflowerSkip. Forced: test_env spring, wildflower op, pagein-due op. Not forced: EA's own grow alarm.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2110,7 +2110,7 @@
         "repro": "clouded-spawner-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.329-cc1208q ": 1,
+        "^ts3native 0.36.330-cc1208r ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -2197,9 +2197,9 @@
     {
       "id": "sv-saveload",
       "note": "[rerun-tail-1209 rerun1, was ts3fixes.package.clouded-cost-1208q-s2] [clouded-cost-1208 copy of clouded-saveload-1208-clouded-1208s2] [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q-s2",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2221,7 +2221,7 @@
         "repro": "clouded-saveload-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.329-cc1208q ": 1,
+        "^ts3native 0.36.330-cc1208r ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
@@ -2278,9 +2278,9 @@
     {
       "id": "preload-ring-sv-1207",
       "note": "[rerun-tail-1209 rerun1, was ts3fixes.package.clouded-cost-1208q-sliced] [clouded-cost-1208 copy of clouded-preload-ring-1207-clouded-1207r2k] docs/384 §4 P4 correctness: the preload ring pages a re-clouded community lot in while the selected Sim walks toward it, before the household reaches the 250 m must-load radius (done line hh-m >= 250 and the Sim still routing: in before the must-load could fire); player pause 60 s: not gated (gated=0), counters flat (docs/384 §13.2); census equal; scriptErrorsMax 0. Apex baseline. NOT RUN.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q-sliced",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2304,7 +2304,7 @@
         "repro": "clouded-preload-ring-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.329-cc1208q ": 1,
+        "^ts3native 0.36.330-cc1208r ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "clouded-preload: cap 30 \\(ini\\)": 1,
         "clouded-preload: start lot=0x[0-9A-F]{16} why=(hh|dest|cam) eta-s=[0-9.]+ d-m=[0-9]+": 1,
@@ -2400,15 +2400,15 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208q",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r",
       "rerunOf": "clouded-preload-ring-1207-cost1208/preload-ring-sv-1207"
     },
     {
       "id": "bp-clouded-arrive",
       "note": "[rerun-tail-1209 rerun1, was ts3fixes.package.clouded-cost-1208q-arrive] [clouded-cost-1208 copy of clouded-arrive-1208] docs/391 MP-1 cloudedarrive + MP-2 household destination, principle smoke (not chained): clouded-1207r1f tuning with kCloudedVenues and kCloudedVenueRouteHook off. Household VisitLot to a clouded lot pages in at the queue insert (H2, lever off); a scripted NPC SetPosition and a GoHere-like forced household teleport onto re-clouded lots page in at H8 (Sim.InternalOnSetLotCurrent), one clouded-arrive line each; page-ins census=equal; no de-sim of the placed Sims.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q-arrive",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r-arrive",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2488,9 +2488,9 @@
     {
       "id": "sv-clouded-proxy",
       "note": "[rerun-tail-1209 rerun1, was ts3fixes.package.clouded-cost-1208q] [clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208] docs/370 sec. 52 reader proxy on SV",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208q",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208q",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208q",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
