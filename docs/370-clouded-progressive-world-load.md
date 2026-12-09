@@ -8153,3 +8153,11 @@ mutant; the feed waits. (12) Feed op stuck: the re-cloud's own 60 s retry ceilin
 
 [inferred, docs/51 §761] NPC homes read the same at Play as at world start (no EA Play-time placement on non-household homes);
 the census `skipped-changed` count and the next load's page-in compares prove or refute it.
+
+## 188. Round trip on fix2g: the reload snap lost the page-in's hidden count (2026-12-10, `bugfix/ea-spawner-staleref-1209` EA, `bugfix/clouded-spawner-staleref-1209` Steam, built EA, NOT RUN)
+
+Source: `china-clouded-roundtrip` on fix2g, lot 0xADE5002A7211E140: objects 20/19 (save snap 19, load snap 20; compare only, nothing lost).
+- [verified, log] A script-less WeatherStone spawn (product 319e4f1d:08000000:000000000098997c) is hidden at the page-in (`kept spawns=1 hidden=1`), so the save snap subtracts `sCbHidden` and reads 19.
+- [verified, source] `CbWorldQuit` clears `sCbHidden`, so the reload snap (built after the load, with only the kept ids carried, §91) reads hidden 0 and counts the spawn: 20.
+- Fix (`CloudedBorn.cs`, no switch, part of the existing round trip): `CbLotState.Hidden` records the hidden count used by the snap; `CbState(lot, id, carried, carriedHidden)` takes `max(hidden, carriedHidden)`; the reload snap passes the save snap's `Hidden`. `HiddenNow` still clamps to min(hidden, native - visible), so a hidden object that is really gone does not push the count below the lot. The 1-arg and 2-arg overloads pass 0.
+Checks: `tools/selftest/cloudedcensus` (CountNow 20/19 hidden 1 = 19 and hidden 0 = 20; wiring check with 2 source mutants; 1 core mutant), set `clouded-1208l-ea169-sp-fix2j-on` (fix2i-on + this, same switches), queue `world-egypt-china-fix2j-1210-ea` (Egypt sweep and roundtrip, China and France roundtrip).
