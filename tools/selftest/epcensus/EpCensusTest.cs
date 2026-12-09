@@ -170,6 +170,19 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { bad2 }) == "len", "E: why len");
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, true, 0), sw(ST, true, 4) }) == "pieces", "E: why pieces wins over pending");
 
+        // §184: pending at the mark (0 pieces), assembled now, the 4 pieces late (out of the now-ids and the lot piece count)
+        List<ulong> mkL = new List<ulong>(mk), nowL = new List<ulong>(mk);
+        List<ulong> r5 = CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 0, null, nu);
+        Check(r5 != null && r5.Count == 0, "184: late pieces missing from the now-ids, none counted: accepted");
+        Check(CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 0, null, nu.GetRange(0, 3)) == null, "184: one slot missing and not late refused");
+        Check(CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 0, null, null) == null, "184: no late list refused");
+        Check(CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(false, new List<ulong>(), nu) }, 0, null, nu) == null, "184: not pending at the mark refused");
+        Check(CloudedEpCensusCore.StationRemade(mk2, mk2, new List<CloudedEpCensusCore.Station> { st(true, oldP, nu) }, suUn, null, nu) == null, "184: pieces at the mark: late slots refused");
+        Check(CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 1, null, nu) == null, "184: an extra piece on the lot beside late slots refused");
+        Check(CloudedEpCensusCore.StationRemade(mkL, cat(nowL, nu.GetRange(0, 2)), new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 2, null, nu.GetRange(2, 2)).Count == 2, "184: two on the lot, two late: two remade");
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }) == "assembled", "184: why assembled (pending at the mark, slots now)");
+        Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { st(false, new List<ulong>(), nu) }) == "other", "184: why other (slots now, not pending)");
+
         Console.WriteLine(sFails == 0 ? "epcensus core ok" : "epcensus core FAILED " + sFails);
         return sFails == 0 ? 0 : 1;
     }

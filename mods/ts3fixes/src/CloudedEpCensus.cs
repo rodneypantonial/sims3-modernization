@@ -173,7 +173,9 @@ namespace Ts3Fixes
                 }
                 int pieces = 0;
                 foreach (ulong v in ids) if (GameObject.GetObject(new ObjectGuid(v)) is MultiGameObjectPiece) pieces++;
-                List<ulong> r = CloudedEpCensusCore.StationRemade(want, ids, now, pieces, markDrop);
+                List<ulong> late = new List<ulong>();   // §184: slot pieces the census keeps out (station late at the mark)
+                foreach (CloudedEpCensusCore.Station q in now) foreach (ulong v in q.Slots) { GameObject go = GameObject.GetObject(new ObjectGuid(v)); if (go != null && CbLateObj(go)) late.Add(v); }
+                List<ulong> r = CloudedEpCensusCore.StationRemade(want, ids, now, pieces, markDrop, late);
                 string why = r == null ? CloudedEpCensusCore.StationWhy(want, ids, now) : "";
                 int mp = 0, mpend = 0; foreach (CloudedEpCensusCore.Station q in now) { mp += q.MarkPieces.Count; if (q.MarkPending) mpend++; }
                 CbDiag("clouded-ids: station lot=0x" + id.ToString("X16") + " stations=" + now.Count + " pieces=" + pieces + " remade=" + (r != null ? r.Count.ToString() : why == "pending" && pieces == 0 ? "pending" : "refused") + (r == null ? " why=" + why + " markPieces=" + mp + " markPending=" + mpend : ""));
