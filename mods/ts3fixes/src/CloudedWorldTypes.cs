@@ -173,11 +173,11 @@ namespace Ts3Fixes
             if (via != null && st.Fx + st.Spawn > 0) CbDiag(CloudedCore.LeftOutLine(id, via, st.Fx, st.Spawn));   // null = a repeated wait probe, not a check
             // §170 diag: what the count holds beyond the listed ids and no-script keys (mark N vs page-in with equal hash), same line at both ends
             int residual = st.Count - st.Ids.Count - st.NoScript.Count;
-            if (via != null && (residual != 0 || st.SimHeldVec > 0 || st.Unlisted.Count > 0) && sCbPartsLines < 300)
+            if (via != null && (residual != 0 || st.SimHeldVec > 0 || st.Unlisted.Count > 0 || st.Late > 0) && sCbPartsLines < 300)
             {
                 sCbPartsLines++;
                 CbDiag("cloudedborn: parts lot=0x" + id.ToString("X16") + " at=" + via + " objects=" + st.Count + " raw=" + st.Raw + " ids=" + st.Ids.Count + " noscript=" + st.NoScript.Count + " residual=" + residual
-                    + " native=" + st.Native + " fx=" + st.Fx + " random=" + st.Rand + " spawn=" + st.Spawn + " outside=" + st.Outside + " held=" + st.Held + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " simheld-worth=" + st.SimHeldVal
+                    + " native=" + st.Native + " fx=" + st.Fx + " random=" + st.Rand + " late=" + st.Late + " spawn=" + st.Spawn + " outside=" + st.Outside + " held=" + st.Held + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " simheld-worth=" + st.SimHeldVal
                     + (st.SimHeldKeys.Count > 0 ? "[" + string.Join(",", st.SimHeldKeys.ToArray()) + "]" : "") + " worth=" + st.Worth + " unlisted=" + st.Unlisted.Count + "[" + string.Join("; ", st.Unlisted.ToArray()) + "]");
             }
             return st;

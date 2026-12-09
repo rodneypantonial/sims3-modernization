@@ -38,7 +38,7 @@ namespace Ts3Fixes
 
         // docs/389 S3 row 22: the same ids as a set, for the per-destroy test (List.Contains walked up to 2943 ids per destroy)
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCiMarkSet = new Dictionary<ulong, Dictionary<ulong, bool>>();
-        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCbStations.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; CiEpReset(); }
+        static void CiMarkClear() { sCiMark.Clear(); sCiMarkSet.Clear(); sCbStations.Clear(); sCbStationLate.Clear(); sCiRef.Clear(); sCiRefCls.Clear(); sCiUrns.Clear(); sCiHeld.Clear(); sCiChecks = sCiEqual = sCiDiffer = sCiAttached = sCiDangling = sCiRefused = 0; sCiVehBase = -1; CiEpReset(); }
 
         // §170: id in the lot's mark; no mark ids (identity off or not marked) = true, so origin rules keep nothing (fail-closed)
         static bool CiInMark(ulong lot, ulong v)

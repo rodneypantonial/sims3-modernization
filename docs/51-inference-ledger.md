@@ -9117,3 +9117,14 @@ Same columns as §3. Read in the decompiled Sims3GameplaySystems and the NRaas s
 | V-743-4 | 370 §169 | The 1208 rhquery-off arm ran with `kCloudedRabbitHoleDeferredQuery` on | its log's settings line | grep | on | off | **verified** |
 | I-743-5 | 370 §169 | A combo child rabbit hole exists while its parent is born, and its `CareerLocation` is not in `Career.Locations`, so EA's load fixup drops the job (P1) | census rows `@FFFF../-20000`, bornscript held combos, Career.cs:2679-2705 | load-drop line `owner=.. in` on the next run | in, lot FFFF | none / gone | **inferred** |
 | I-743-6 | 370 §169 | Born-lot BP jobs carry owner id `Invalid` in the new-game data (BP households imported per game) | new SimDescriptionIds per BP game (§77), no park line | load-drop / leave-run `owner=none` | none | gone (mask missed) | **inferred** |
+
+## 955. EP census fix2g (2026-12-09, docs/370 §173-175, `bugfix/ea-ep-census3-1209`, static + EA fix2f logs, not run)
+
+Same columns as §3.
+
+| ID | Doc | Claim | Basis | Check | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-955-1 | 370 §173 | A `MultiGameObjectBase` station assembles its slot pieces in a 0-minute alarm after `OnStartup` (`mAssemblyRequired`), `GroupScienceStation` lists 4 pieces | decompiled MultiGameObjectBase, GroupScienceStation | - | - | - | **verified** |
+| I-955-2 | 370 §173 | SU 0x29BC0050C0AD99A0 9 vs 13 is exactly the 4 pieces made after the mark | mark 9 ids, `station ... pieces=4 remade=4`, objdiff parents = the station, worth gap 4000 | EA fix2g SU census | `differs` absent, `parts ... late=4` | a `differs` with other extras | **provisional** |
+| I-955-3 | 370 §174 | The save-basis Spirit extra (Egypt 124/123, China 62/61) is a spawner Spirit EA made after the reload and listed, while the save had it unlisted | both lots `kind=extra class=Spirit owner=-`, native +0/+1, Egypt `unlisted=2` at the mark; China worth gap 37 = Spirit v=37 | EA fix2g Egypt / China roundtrip | `roundtrip listed N equal N` | a Spirit diff with `parent` set | **provisional** |
+| I-955-4 | 370 §175 | MF 0x5DE50049F4EC9F50 Nullx2 are hidden DynamicSlot route footprints made by Sim activity during the page-in window (creator not named) | key 0x37F + name `****DynamicSlot`, same pos, worth equal, `missing=0`, decompiled creators | EA fix2g MF roundtrip | page-in equal, `parts ... late=2` | `missing` rows or a visible Null extra | **provisional** |

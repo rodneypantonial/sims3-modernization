@@ -7739,3 +7739,46 @@ Effort: build ~1-2 h agent time after the run names the paths; one BP job (~25 m
 
 **Next run.** `careers-1208o-rerun1-1209` (pinned to 653a45ef1) carries load-drop and leave-run; add G-a..c first (package
 rebuild + repin) if the rerun has not started, else read load-drop / leave-run and decide shape (i) / (ii) from the owner field.
+
+## 173. EP census fix2g, SU: station pieces made after the mark (2026-12-09, `bugfix/clouded-ep-census3-1209` / `bugfix/ea-ep-census3-1209`, built, NOT RUN)
+
+Source: EA `world-ep-fix2f-all-1209-ea` SU census, sweep and roundtrip (the same lot in all three). Verdict: our bug (census), 1 lot
+`0x29BC0050C0AD99A0` (School of Science Proving Ground), [verified from the ts3native.log lines]: mark `objects=9`, page-in
+`objects=13/9 worth 6720/2720`, objdiff `extra=4` LeverOfDoom, MagneticPulseArray, MindMelderModule, PadTieNode, each `parent=GroupScienceStation:0x29BC0051BEB176D0`
+slots `0xA820F8A4-0xA820F8A7`; `clouded-ids: station ... pieces=4 remade=4` and `first ... kept=9 remade=4` (the id check already knew them).
+Cause (confirmed): `MultiGameObjectBase.OnCreation` sets `mAssemblyRequired`, `OnStartup` adds the 0-minute alarm `ForceAssemblyIfNeeded`, and
+`AssembleObject` creates one `MultiGameObjectPiece` per empty slot with `CreateObjectParentedToSlot`; `GroupScienceStation.AddAttachedPieces` lists exactly the 4 pieces
+[verified, decompiled]. The mark (world load) predates the alarm, so its station was pending with 0 pieces (`MarkPending`, `MarkPieces=0`, §165 E); the page-in sees the 4 pieces.
+§165 E fixed the id check only; the count, worth and objdiff (CbState / fingerprint) still read the pieces as new content.
+Rule `CloudedEpCensusCore.StationPieceOut(isPiece, parentIsStation, stationLate)`: a `MultiGameObjectPiece` parented to a station whose mark was pending with no piece is
+out of count, census and worth (`CbRandomObj` -> `CbLateObj`; `sCbStationLate`, set by `CbStationsMark`, cleared with the mark). A piece of a station marked assembled counts, a
+non-piece child counts, a piece of another station counts: no class-wide exclusion. Diag: `parts ... late=<n>` (the line is written whenever `late>0`).
+Side effect on `StationRemade`: the pieces are out of `ids`, so the identity check pairs without them (equal) and logs `station ... remade=refused` (fail-closed, equal anyway).
+
+## 174. EP census fix2g, save-basis round trip: the loose Spirit (2026-12-09, same branches, built, NOT RUN)
+
+Source: EA fix2f Egypt roundtrip (`0xF5900029D8C915A0`, via=save, objects 124/123, objdiff `kind=extra class=Spirit key=0x319E4F1D-0x18000000-0x0000000000989EF3 owner=-`,
+native 128/128) and China roundtrip (`0xADE500295BB04B30`, via=save, 62/61, same extra Spirit, native 78/77, id `0xFFD200F6265E8C20`). [verified from log lines]
+The save end had the Spirit unlisted (Egypt `parts at=mark unlisted=2[...Spirit v=25 / v=50 parent=none]`); §171's `UnlistedSpiritOut` took it out there. After the reload EA
+makes a new spawner Spirit that the lot query lists, so the reload counted it (`listed` Spirits were left in by §171 on purpose). Not recorded by the §165 A origin hooks
+(`owner=-`, made during the reload's world start). This is also the old China barn worth +37 (Spirit v=37): that gap is the Spirit, not a chest reset (supersedes I-954-3).
+Rule `LooseSpiritOut(isSpirit, parented)` (= `UnlistedSpiritOut`): an unparented Spirit is out of count, census and worth at every end, listed or not (`CbLateObj`, via `CbRandomObj`,
+so the save snap, the reload, the mark and the page-in agree). A parented Spirit counts. The objdiff reads the same state, so the row is gone with the count.
+
+## 175. EP census fix2g, MF: two DynamicSlot footprints (2026-12-09, same branches, built, NOT RUN)
+
+Source: EA fix2f MF roundtrip, lot `0x5DE50049F4EC9F50` (The Toadstool), `differs ... objects=229/227 worth 96365/96365 diff extra Nullx2 @L0`, objdiff `extra=2`:
+ids `0xFFD200F626184420` / `...4430`, class `Null`, `name=****DynamicSlot`, key `0x319E4F1D-0x00000000-0x000000000000037F`, same position, `missing=0`, worth equal, made in the
+page-in window (venue queue VisitCommunityLotLabLecture, 564 passes). [verified from the log] They are extras (nothing lost). `"DynamicSlot"` objects are created out of the world with
+a hidden model for route / discourage footprints: `DynamicRegionBase.UpdateFootprint`, `Sim.CreateSimJig`, `LotManager` (full-Sim jig), `PlatformPortalComponent`, `Sprinkler`,
+`PetGuardSituation` [verified, decompiled]. Which creator made these two is [inferred] (a Sim activity region after the venue arrivals; no creator line in the log).
+Verdict: transient footprints, not a clouding loss. Rule `FootprintOut(isNull, dynSlotKey, hiddenModel, parented)`: a hidden-model, unparented Null with the 0x37F key is out of
+count, census and worth at every end; any other Null, a visible one or a parented one counts. Not hidden silently: `parts ... late=<n>` counts them.
+Limit: because the rule is symmetric a footprint missing after a page-in no longer shows either; footprints are recreated by their owner's own code, so a lost one is not lot content.
+
+EA set `clouded-1208l-ea169-sp-fix2g` (Steam set: built by the Steam session; ts3fixes only; asi / ini / agent = fix2f bytes). No new switch: census rules under `cloudedborn` (default off), no Sim, household or selected-Sim
+state is read or changed (household lots are never born). Selftest `tools/selftest/epcensus/run.ts`: 88/88 condition outcomes, 47/47 core and 33/33 shape mutants.
+Pre-mortem: (a) a save-basis lot with a late station piece: the late set is per mark, a reload that clears it counts the pieces while the save snap did not (fail-closed to a differ,
+SU round trips ran via pagein); (b) `World.ObjectGetProductKey` throwing: key false, the Null counts; (c) a Spirit parented to a Sim or object counts as before.
+Queue `world-ep-fix2g-rerun-1209-ea` (RUN FIRST, correctness): SU census / sweep / roundtrip, MF roundtrip, Egypt / China / France roundtrip; no "clouded: cost fill" events rule (round trips go via save and never run the fill).
+Round-trip queue pin: the fix2f roundtrips FAILed only on `born manifest-written` / `manifest-read` not fired (0 lines in all 6 logs, France clean 5/5). Emitted by native `clouded.cpp` (same ts3native.log) only when lots are still out at the save; with `kCloudedSaveComplete` on, `clouded-savecomplete: lots=6 ... left=0` pages everything in first, so no manifest exists [verified from the logs and code]. The rule is replaced by `clouded-savecomplete: lots=[1-9]` in the fix2g roundtrip jobs (a pin fix, not a switch change).
