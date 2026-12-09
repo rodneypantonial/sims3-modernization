@@ -87,9 +87,14 @@ namespace Ts3Fixes
             public static bool HelperOrig(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType) { return false; } // receives EditTownModel.ChangeLotTypeHelper's original body
         }
 
+        // test-only (harness op recloud-lottype-m18:off, reference arm): EA's helper runs on the paged-out lot as without M18.
+        // Default on; only the op clears it, for the rest of that game session (never saved, no tunable, shipped behaviour unchanged)
+        static bool sSmM18On = true;
+
         static void SmLotTypeFirst(Lot lot, string to)
         {
             if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;
+            if (!sSmM18On) { DiagLine("cloudedborn: lot-type m18-off-test lot=0x" + lot.LotId.ToString("X16") + " to=" + to + " out"); return; }
             int[] c = PatchCounters();
             c[kSmTypeIn]++;
             CbFirst(lot, "lot type change");
@@ -241,8 +246,24 @@ namespace Ts3Fixes
         //       conversion path) on a lot id, the re-clouded lot (out) or recloud-kind:vacant's pick (vanilla arm); answers the objects
         //       the new type forbids that are left (must be 0), the lot as EA's helper saw it (objects / forbidden before; fix arm: right
         //       after the hook's page-in) and ensure-delta = after - before + forbidden (EA's ensure step; compared with the vanilla arm)
+        //   recloud-lottype-m18:<off|on>  the test-only M18 gate (reference arm: Born=1, M18 off, same re-clouded lot)
+        //   recloud-lottype-left  pages the last op's lot in (CbFirst, as any reader) and counts the objects its type forbids:
+        //       the reference arm shows them back (the bug), the fix arm 0
+        static ulong sSmLastLot;
         static string SmHarness(string op)
         {
+            if (op == "recloud-lottype-m18:off" || op == "recloud-lottype-m18:on") { sSmM18On = op.EndsWith(":on"); return "recloud-lottype-m18: " + (sSmM18On ? "on" : "off"); }
+            if (op == "recloud-lottype-left")
+            {
+                Lot l = sSmLastLot != 0 ? LotManager.GetLot(sSmLastLot) : null;
+                if (l == null) return "recloud-lottype-left: REFUSED no lot (run recloud-lottype first)";
+                CbFirst(l, "lot type left");
+                int o, b;
+                SmTypeCount(l, out o, out b);
+                string r = "recloud-lottype-left: lot=0x" + l.LotId.ToString("X16") + " type=" + l.CommercialLotSubType + " out-now=" + (CbIndex(l.LotId) >= 0 ? 1 : 0) + " objects=" + o + " forbidden=" + b;
+                DiagLine(r);
+                return r;
+            }
             if (op.StartsWith("recloud-melt:"))
             {
                 float a = float.Parse(op.Substring(13), System.Globalization.CultureInfo.InvariantCulture);
@@ -258,6 +279,7 @@ namespace Ts3Fixes
             Lot lot = lid != 0 ? LotManager.GetLot(lid) : null;
             if (lot == null) return "recloud-lottype: REFUSED no lot " + ps[0];
             if (Household.ActiveHousehold == null || lot.Household != null) return "recloud-lottype: REFUSED household or unknown scope (lot.Household set)";
+            sSmLastLot = lot.LotId;
             CommercialLotSubType sub = (CommercialLotSubType)Enum.Parse(typeof(CommercialLotSubType), ps[1], true);
             bool wasOut = CbIndex(lot.LotId) >= 0;
             sSmTypeObjs = sSmTypeBad = -1;

@@ -1795,7 +1795,7 @@ namespace Ts3Fixes
             if (op == "prosports-join") return RhAwayProSportsJoin();
             if (op == "prosports-join-result") return RhAwayProSportsJoinResult();
             if (op == "rhqstats") return RhqStats();   // docs/370 sec. 69 (CloudedRhQuery.cs)   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
-            if (op != null && (op.StartsWith("recloud-lottype:") || op.StartsWith("recloud-melt:"))) return SmHarness(op);   // docs/370 sec. 157 (also the vanilla arm, born off)
+            if (op != null && (op.StartsWith("recloud-lottype") || op.StartsWith("recloud-melt:"))) return SmHarness(op);   // docs/370 sec. 157 (both arms run Born=1; reference = recloud-lottype-m18:off)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             // re-cloud on demand (docs/370 §75, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status
