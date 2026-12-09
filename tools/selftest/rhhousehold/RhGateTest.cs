@@ -2,7 +2,28 @@ using System;
 using System.Collections.Generic;
 using Ts3Fixes;
 
-// docs/370 sec. 159: offline checks of CloudedRhGateCore (occupation gate of park-all careers). Every gate branch:
+// docs/370 sec. 159.2: a fake career tree for CloudedRhGateCore.Overrides (EA override, mod subclass of it, hiding, abstract, open generic,
+// other signature, unrelated class, skipped type, protected override)
+class FBase { public virtual void Leave(int r) { } protected virtual void LeaveP(int r) { } }
+class FMed : FBase { public override void Leave(int r) { } }
+class FMod : FMed { public override void Leave(int r) { } }
+class FNoOv : FMed { }
+abstract class FAbs : FBase { public abstract override void Leave(int r); }
+class FHide : FBase { public new virtual void Leave(int r) { } }
+class FGen<T> : FBase { public override void Leave(int r) { } }
+class FSig : FBase { public virtual void Leave(string s) { } }
+class FOther { public virtual void Leave(int r) { } }
+class FSkip : FBase { public override void Leave(int r) { } }
+class FProt : FBase { protected override void LeaveP(int r) { } }
+class FMid : FBase { public new virtual void Leave(int r) { } }
+class FLow : FMid { public override void Leave(int r) { } }
+// ActiveCareer vs Career: both under Occupation, which declares LeaveJob; only the root's subtree counts
+class FTop { public virtual void Up(int r) { } }
+class FRoot : FTop { }
+class FSibling : FTop { public override void Up(int r) { } }
+class FKid : FRoot { public override void Up(int r) { } }
+
+// docs/370 sec. 158: offline checks of CloudedRhGateCore (occupation gate of park-all careers). Every gate branch:
 // state (none / bound / parked / held) x scope (household / instantiated / unseen) x entry point x (live, worker, re-entry,
 // window due, target household). Prints the branch coverage of Gate and Need.
 static class RhGateTest
@@ -122,6 +143,38 @@ static class RhGateTest
         foreach (string rt in new string[] { null, "mscorlib", "System", "System.Xml" }) Check(CloudedRhGateCore.FrameKind(rt) == 0, "runtime frame skipped " + rt);
         foreach (string m in new string[] { "NRaasOverwatch", "NRaasStoryProgression", "NRaasErrorTrap", "Ts3Agent", "Sims3GameplaySystemsX", "nraas" })
             Check(CloudedRhGateCore.FrameKind(m) == 2, "mod assembly " + m);
+        // sec. 159.3: native CallerFrames rows -> columns -> PickCaller (the same rule for the managed StackTrace)
+        {
+            string txt = "Ts3Fixes|CloudedIc|CallerFrames\nTs3Fixes|Fixes|RhLjModCaller\nbroken row\n?|?|?\nSims3GameplaySystems|Career|LeaveJobNow\n"
+                + "NRaasOverwatch|OccupationX|LeaveJob\nmscorlib|List|ForEach\nNRaasOverwatch|Corrections|FixCareer\nSims3GameplaySystems|CareerManager|OnLoadFixup\n";
+            char[] buf = (txt + "junk-not-counted").ToCharArray();
+            string[] a = new string[32], c = new string[32], m = new string[32];
+            int n = CloudedRhGateCore.ParseFrames(buf, txt.Length, a, c, m);
+            Check(n == 8 && a[0] == "Ts3Fixes" && c[0] == "CloudedIc" && m[0] == "CallerFrames" && a[2] == "?" && m[7] == "OnLoadFixup", "frames: 8 rows parsed, the broken one skipped (" + n + ")");
+            string who;
+            Check(CloudedRhGateCore.PickCaller(a, c, m, n, "Ts3Fixes", out who) == 2 && who == "Corrections.FixCareer", "frames: NRaas FixCareer past ours, ?, the leave chain and mscorlib, got " + who);
+            Check(CloudedRhGateCore.PickCaller(a, c, m, 6, "Ts3Fixes", out who) == 0 && who == "?", "frames: no row outside the chain = 0 (fallback), got " + who);
+            a[6] = "Sims3GameplaySystems";
+            Check(CloudedRhGateCore.PickCaller(a, c, m, n, "Ts3Fixes", out who) == 1 && who == "Corrections.FixCareer", "frames: an EA caller = 1");
+            Check(CloudedRhGateCore.PickCaller(a, c, m, n, "Other", out who) == 2 && who == "CloudedIc.CallerFrames", "frames: our assembly by name only");
+            string[] n0 = new string[2];
+            Check(CloudedRhGateCore.ParseFrames(buf, txt.Length, n0, n0, n0) == 2, "frames: stops at the column capacity");
+            Check(CloudedRhGateCore.ParseFrames(buf, 0, a, c, m) == 0 && CloudedRhGateCore.ParseFrames(null, 5, a, c, m) == 0, "frames: empty / null buffer");
+            Check(CloudedRhGateCore.ParseFrames("A|b|c".ToCharArray(), 99, a, c, m) == 1 && m[0] == "c", "frames: a last row without newline, length clamped");
+            Check(CloudedRhGateCore.ParseFrames("|b|c\nA|b\n".ToCharArray(), 9, a, c, m) == 0, "frames: an empty assembly or one '|' is no row");
+        }
+        // sec. 159.2: every override found, nothing else
+        Type[] fakes = { typeof(FBase), typeof(FMed), typeof(FMod), typeof(FNoOv), typeof(FAbs), typeof(FHide), typeof(FGen<>), typeof(FSig), typeof(FOther), typeof(FSkip), typeof(FProt), typeof(FMid), typeof(FLow), null };
+        List<System.Reflection.MethodInfo> ov = CloudedRhGateCore.Overrides(fakes, typeof(FBase), "Leave", new Type[] { typeof(int) }, new Type[] { typeof(FSkip) });
+        List<string> got = new List<string>(); foreach (System.Reflection.MethodInfo m in ov) got.Add(m.DeclaringType.Name);
+        string gs = string.Join(",", got.ToArray());
+        Check(gs == "FMed,FMod", "overrides: EA override + its mod subclass only, got " + gs);
+        List<System.Reflection.MethodInfo> ovp = CloudedRhGateCore.Overrides(fakes, typeof(FBase), "LeaveP", new Type[] { typeof(int) }, null);
+        Check(ovp.Count == 1 && ovp[0].DeclaringType == typeof(FProt), "overrides: a protected override (EA's LeaveJobNow is protected)");
+        Check(CloudedRhGateCore.Overrides(new Type[] { typeof(FMed) }, typeof(FMed), "Leave", new Type[] { typeof(int) }, null).Count == 0, "overrides: the root's own declaration is not a slot");
+        List<System.Reflection.MethodInfo> ovu = CloudedRhGateCore.Overrides(new Type[] { typeof(FTop), typeof(FRoot), typeof(FSibling), typeof(FKid) }, typeof(FRoot), "Up", new Type[] { typeof(int) }, null);
+        Check(ovu.Count == 1 && ovu[0].DeclaringType == typeof(FKid), "overrides: an ancestor's virtual counts only in the root's subtree (ActiveCareer is no Career)");
+        Console.WriteLine("rhleave overrides: " + got.Count + " of 13 fake types (EA override, mod subclass), protected 1, root 0" + (gs == "FMed,FMod" ? ", ok" : ", FAIL"));
         Console.WriteLine("rhleave core: " + lCombos + " combos, LeaveNow returns " + lHit + "/" + CloudedRhGateCore.kLeavePaths + ", DeferStep outcomes " + dsHit
             + "/4, BlockReloc 16 rows, FrameKind 3/3" + (sFails == lf0 ? ", ok" : ", " + (sFails - lf0) + " FAIL"));
         return sFails == 0 ? 0 : 1;

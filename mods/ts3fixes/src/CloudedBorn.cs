@@ -82,6 +82,9 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int IndexOf(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Gen();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LotObjects(uint lo, uint hi, ulong[] buf);
+        // docs/370 §159.3 (ic version >= 10): this thread's interpreter frames, innermost first, "<assembly>|<class>|<method>\n" rows
+        // into buf; returns the chars written, -1 unreadable / no context, -2 EA 1.69 (walk verified on Steam 1.67 only, docs/51 §737)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int CallerFrames(char[] buf);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -145,6 +148,7 @@ namespace Ts3Fixes
         public static int IndexOf(uint lo, uint hi) { return Fixes.CbLive() && IcV8() ? CloudedNative.IndexOf(lo, hi) : -1; }
         public static uint Gen() { return Fixes.CbLive() && IcV8() ? CloudedNative.Gen() : 0; }
         public static int LotObjects(uint lo, uint hi, ulong[] buf) { return Fixes.CbLive() && IcV8() && buf != null ? CloudedNative.LotObjects(lo, hi, buf) : -1; }
+        public static int CallerFrames(char[] buf) { return Fixes.CbLive() && buf != null && CloudedNative.Version() >= 10 ? CloudedNative.CallerFrames(buf) : -1; }   // docs/370 §159.3: -1 = no answer, read StackTrace
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).

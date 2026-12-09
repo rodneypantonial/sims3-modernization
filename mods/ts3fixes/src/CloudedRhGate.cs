@@ -308,24 +308,38 @@ namespace Ts3Fixes
 
         static void RhLjLog(string l) { if (++sRhLjLogged <= 30) { ShortcutLog(l); DiagLine(l); } }
 
-        // the first caller frame outside the leave chain and our hooks: true = a script mod
-        static bool RhLjModCaller(out string who)
+        // the first caller frame outside the leave chain and our hooks: true = a script mod. docs/370 §159.3: the native frame walk
+        // (CloudedIc.CallerFrames, Steam 1.67) decides first; the managed StackTrace when native has no answer (EA 1.69, older
+        // ts3native, clouding off, no row outside the chain). by = "native" / "managed" / "none" (EA's rule then: gate, then run).
+        static bool RhLjModCaller(out string who, out string by)
         {
-            who = "?";
+            who = "?"; by = "none";
+            string ours = typeof(Fixes).Assembly.GetName().Name;
+            try
+            {
+                char[] buf = new char[4800];   // 32 rows of at most 3 x 48 chars + 3 separators
+                int len = CloudedIc.CallerFrames(buf);
+                if (len > 0)
+                {
+                    string[] a = new string[32], c = new string[32], m = new string[32];
+                    int k = CloudedRhGateCore.PickCaller(a, c, m, CloudedRhGateCore.ParseFrames(buf, len, a, c, m), ours, out who);
+                    if (k != 0) { by = "native"; return k == 2; }
+                }
+            }
+            catch (Exception) { }
             try
             {
                 System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
-                Assembly ours = typeof(Fixes).Assembly;
-                for (int i = 0; i < st.FrameCount; i++)
+                int n = st.FrameCount;
+                string[] a = new string[n], c = new string[n], m = new string[n];
+                for (int i = 0; i < n; i++)
                 {
-                    MethodBase m = st.GetFrame(i).GetMethod();
-                    if (m == null || m.DeclaringType == null || m.DeclaringType.Assembly == ours) continue;
-                    if (m.Name == "LeaveJob" || m.Name == "LeaveJobNow") continue;   // the EA chain (override -> base)
-                    int k = CloudedRhGateCore.FrameKind(m.DeclaringType.Assembly.GetName().Name);
-                    if (k == 0) continue;
-                    who = m.DeclaringType.Name + "." + m.Name;
-                    return k == 2;
+                    MethodBase f = st.GetFrame(i).GetMethod();
+                    if (f == null || f.DeclaringType == null) continue;
+                    a[i] = f.DeclaringType.Assembly.GetName().Name; c[i] = f.DeclaringType.Name; m[i] = f.Name;
                 }
+                int k = CloudedRhGateCore.PickCaller(a, c, m, n, ours, out who);
+                if (k != 0) { by = "managed"; return k == 2; }
             }
             catch (Exception) { }
             return false;   // unknown caller: EA's rule (gate, then run)
@@ -347,28 +361,28 @@ namespace Ts3Fixes
             try
             {
                 bool parked = RhHhParkedOcc(c);
-                string who = "-";
+                string who = "-", by = "-";
                 int a = CloudedRhGateCore.kLnRun;
                 if (parked)
                 {
-                    bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who);
+                    bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who, out by);
                     bool bindNow = mod && GameStates.IsLiveState && !OnWorker() && RhBindable(d);
                     a = CloudedRhGateCore.LeaveNow(true, d.IsValidDescription, reason, mod, bindNow);
                     RhLjPartialCheck(c);
                 }
-                else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who); CkDropLog("leave-run", c, who + " reason " + (Career.LeaveJobReason)reason); }   // diag: an unparked leave while lots are clouded
+                else if (CbCount() > 0 && sCkDropLogged < 60) { RhLjModCaller(out who, out by); CkDropLog("leave-run", c, who + " by=" + by + " reason " + (Career.LeaveJobReason)reason); }   // diag: an unparked leave while lots are clouded
                 if (a == CloudedRhGateCore.kLnResolve)
                 {
                     RhHeld h;
                     if (sRhHeld.TryGetValue(d, out h)) { sRhHeld.Remove(d); RhRebindOne(d, h); }
-                    if (RhLocValid(c)) { sRhLjResolved++; RhLjLog("cloudedborn: rhleave resolved sim=" + d.FullName + " job " + RhOcc(c) + " by " + who); sLjDepth--; return kLjSkip; }
+                    if (RhLocValid(c)) { sRhLjResolved++; RhLjLog("cloudedborn: rhleave resolved sim=" + d.FullName + " job " + RhOcc(c) + " by " + who + " by=" + by); sLjDepth--; return kLjSkip; }
                     a = CloudedRhGateCore.kLnDefer;   // the bind left it without a location: wait for RhLjStep (rerun there)
                 }
                 if (a == CloudedRhGateCore.kLnDefer)
                 {
                     sRhLjLeave[c] = reason;
                     sRhLjDeferred++;
-                    RhLjLog("cloudedborn: rhleave deferred sim=" + d.FullName + " job " + RhOcc(c) + " reason " + (Career.LeaveJobReason)reason + " by " + who + " scope " + RhScope(d));
+                    RhLjLog("cloudedborn: rhleave deferred sim=" + d.FullName + " job " + RhOcc(c) + " reason " + (Career.LeaveJobReason)reason + " by " + who + " by=" + by + " scope " + RhScope(d));
                     sLjDepth--;
                     return kLjSkip;
                 }
@@ -403,8 +417,8 @@ namespace Ts3Fixes
             if (!CloudedRhGateCore.BlockReloc(true, value == null, same, sRhGating || sRhRebind)) return false;
             sRhLjReloc[c] = value;
             sRhLjRelocs++;
-            string who; RhLjModCaller(out who);
-            RhLjLog("cloudedborn: rhleave relocation deferred sim=" + c.OwnerDescription.FullName + " job " + RhOcc(c) + " by " + who);
+            string who, by; RhLjModCaller(out who, out by);
+            RhLjLog("cloudedborn: rhleave relocation deferred sim=" + c.OwnerDescription.FullName + " job " + RhOcc(c) + " by " + who + " by=" + by);
             return true;
         }
 
@@ -449,41 +463,71 @@ namespace Ts3Fixes
             catch (Exception x) { sRhLjLeave.Remove(c); sRhLjReloc.Remove(c); ShortcutLog("cloudedborn: rhleave step threw " + x.GetType().Name); }
         }
 
-        // the outermost-frame hooks: the EA Career subclasses that work after base.LeaveJobNow, Film.LeaveJob, the CareerLoc setter
+        // docs/370 sec. 159.2: every override of a gated virtual entry, in every loaded script assembly (EA and mods alike), gets a
+        // pool slot hook (CloudedRhGateSlots.cs), so the gate runs in the outermost frame of each override. Career / School /
+        // XpBasedCareer's own declarations keep their named hooks. A type left without a hook (pool full, swap refused) keeps the
+        // `rhleave partial` ceiling log.
+        static readonly Dictionary<IntPtr, string> sRhLjHookedMethods = new Dictionary<IntPtr, string>();
+        static int sRhLjHookTypes, sRhLjHookMethods, sRhLjHookFull, sRhLjHookFailed;
         static bool RhLjInstall()
         {
             sRhLjHooked[typeof(Career)] = true; sRhLjHooked[typeof(School)] = true;   // Career / School: CloudedRabbitHoleHousehold.cs
-            Type[] lr = new Type[] { typeof(Career.LeaveJobReason) };
+            List<Type> types = new List<Type>();
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try { types.AddRange(a.GetTypes()); }
+                catch (ReflectionTypeLoadException x) { foreach (Type t in x.Types) if (t != null) types.Add(t); }
+                catch (Exception) { }
+            }
+            Type lr = typeof(Career.LeaveJobReason);
+            Dictionary<Type, bool> seen = new Dictionary<Type, bool>();
             bool ok = true;
-            ok &= RhLjHook(typeof(Business), typeof(RhLjBusiness), lr);
-            ok &= RhLjHook(typeof(Criminal), typeof(RhLjCriminal), lr);
-            ok &= RhLjHook(typeof(Education), typeof(RhLjEducation), lr);
-            ok &= RhLjHook(typeof(FortuneTellerCareer), typeof(RhLjFortune), lr);
-            ok &= RhLjHook(typeof(Journalism), typeof(RhLjJournalism), lr);
-            ok &= RhLjHook(typeof(LawEnforcement), typeof(RhLjLaw), lr);
-            ok &= RhLjHook(typeof(Medical), typeof(RhLjMedical), lr);
-            ok &= RhLjHook(typeof(ProSports), typeof(RhLjProSports), lr);
-            ok &= RhLjHook(typeof(SportsAgentCareer), typeof(RhLjAgent), lr);
-            ok &= Patch(typeof(Film), "LeaveJob", new Type[] { typeof(bool), typeof(Career.LeaveJobReason) }, typeof(RhLjFilm), "LeaveHook", "LeaveOrig");
+            ok &= RhLjHookAll(types, typeof(Career), "LeaveJobNow", new Type[] { lr }, new Type[] { typeof(School) }, kRhSlotsLjn, seen);
+            ok &= RhLjHookAll(types, typeof(Career), "LeaveJob", new Type[] { typeof(bool), lr }, null, kRhSlotsLj, seen);
+            ok &= RhLjHookAll(types, typeof(Career), "PromoteIfShould", Type.EmptyTypes, null, kRhSlotsProm, seen);
+            ok &= RhLjHookAll(types, typeof(Career), "DemoteSim", Type.EmptyTypes, null, kRhSlotsDem, seen);
+            ok &= RhLjHookAll(types, typeof(XpBasedCareer), "LevelUp", Type.EmptyTypes, null, kRhSlotsLvl, seen);
+            sRhLjHookTypes = seen.Count;
+            string sum = "cloudedborn: rhleave hooks types=" + sRhLjHookTypes + " methods=" + sRhLjHookMethods + " pool-full=" + sRhLjHookFull + " failed=" + sRhLjHookFailed;
+            ShortcutLog(sum); DiagLine(sum);
             ok &= Patch(typeof(Career), "set_CareerLoc", new Type[] { typeof(CareerLocation) }, typeof(RhLjLocHook), "SetHook", "SetOrig");
             return ok;
         }
-        static bool RhLjHook(Type t, Type hook, Type[] lr)
+        // one entry: the overrides found, each on the next free slot of its pool; false = an EA override left without a hook
+        static bool RhLjHookAll(List<Type> types, Type root, string name, Type[] args, Type[] skip, Type[] pool, Dictionary<Type, bool> seen)
         {
-            sRhLjHooked[t] = true;
-            return Patch(t, "LeaveJobNow", lr, hook, "LeaveHook", "LeaveOrig");
+            bool ok = true;
+            int next = 0;
+            foreach (MethodInfo m in CloudedRhGateCore.Overrides(types, root, name, args, skip))
+            {
+                Type t = m.DeclaringType;
+                bool ea = CloudedRhGateCore.FrameKind(t.Assembly.GetName().Name) == 1;
+                bool done = next < pool.Length && Patch(t, name, args, pool[next], "H", "O");
+                string l;
+                if (done)
+                {
+                    next++; sRhLjHookMethods++; seen[t] = true;
+                    if (name == "LeaveJobNow") sRhLjHooked[t] = true;
+                    sRhLjHookedMethods[m.MethodHandle.Value] = t.FullName + "." + name;
+                    l = "cloudedborn: rhleave hooked type=" + t.FullName + " method=" + name + " slot=" + pool[next - 1].Name + (ea ? " ea" : " mod");
+                }
+                else
+                {
+                    if (next >= pool.Length) sRhLjHookFull++; else sRhLjHookFailed++;
+                    if (ea) ok = false;   // an EA override must be covered (fail closed); a mod one keeps the partial ceiling
+                    l = "cloudedborn: rhleave unhooked type=" + t.FullName + " method=" + name + (next >= pool.Length ? " pool full" : " swap refused");
+                }
+                ShortcutLog(l); DiagLine(l);
+            }
+            return ok;
         }
-        // one class per EA override (each swap needs its own stub); the bodies are the same
-        public class RhLjBusiness { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjCriminal { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjEducation { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjFortune { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjJournalism { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjLaw { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjMedical { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjProSports { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjAgent { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
-        public class RhLjFilm { public void LeaveHook(bool showTNS, Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", true); if (l == kLjSkip) return; try { LeaveOrig(showTNS, r); } finally { RhLjExit(l); } } public void LeaveOrig(bool showTNS, Career.LeaveJobReason r) { } }
+        // a harness stand-in for a mod career type that overrides LeaveJobNow (EA's Medical underneath): the load scan must hook it
+        // like any other override (harness op rhleave-hooks: harness True). Never instantiated by the game.
+        public class RhHarnessModCareer : Medical
+        {
+            public static int sBodies;
+            protected override void LeaveJobNow(Career.LeaveJobReason reason) { sBodies++; base.LeaveJobNow(reason); }
+        }
         public class RhLjLocHook
         {
             public void SetHook(CareerLocation value) { if (RhLjBlockReloc((Career)(object)this, value)) return; SetOrig(value); }
@@ -549,6 +593,12 @@ namespace Ts3Fixes
                 + " unholds " + sRhGateUnholds + " binds " + sRhGateBinds + " lends " + sRhGateLends + " missed " + sRhGateMissed + " ok " + RhGateOk() + " park " + RhParkOn()
                 + " leave deferred " + sRhLjDeferred + " resolved " + sRhLjResolved + " rerun " + sRhLjRerun + " obsolete " + sRhLjObsolete + " reloc " + sRhLjRelocs + " pending " + (sRhLjLeave.Count + sRhLjReloc.Count) + " partial " + sRhLjPartial;
             if (op == "rhgate") return "cloudedborn: rhgate" + counts;
+            if (op == "rhgate-hooks")   // sec. 159.2: the load scan of overrides (EA + mods), the harness stand-in included
+            {
+                MethodInfo hm = typeof(RhHarnessModCareer).GetMethod("LeaveJobNow", kInstAll | BindingFlags.DeclaredOnly, null, new Type[] { typeof(Career.LeaveJobReason) }, null);
+                return "cloudedborn: rhgate hooks types " + sRhLjHookTypes + " methods " + sRhLjHookMethods + " pool-full " + sRhLjHookFull + " failed " + sRhLjHookFailed
+                    + " partial " + sRhLjPartial + " harness " + (hm != null && sRhLjHookedMethods.ContainsKey(hm.MethodHandle.Value)) + " ok " + RhGateOk();
+            }
             if (op == "rhactive")
             {
                 int n = 0, outN = 0;

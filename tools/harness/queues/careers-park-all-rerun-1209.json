@@ -1103,6 +1103,43 @@
    "noMatch": [
     "ts3fixes: cloudedborn: rhleave rerun sim=A B job Science:3 reason kJobBecameInvalid"
    ]
+  },
+  "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": {
+   "match": [
+    "ts3fixes: cloudedborn: rhleave hooks types=12 methods=14 pool-full=0 failed=0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: rhleave hooks types=12 methods=14 pool-full=1 failed=0",
+    "ts3fixes: cloudedborn: rhleave hooks types=0 methods=0 pool-full=0 failed=0"
+   ]
+  },
+  "cloudedborn: rhleave (unhooked|partial) type=": {
+   "match": [
+    "ts3fixes: cloudedborn: rhleave unhooked type=X.Y method=LeaveJobNow pool full",
+    "ts3fixes: cloudedborn: rhleave partial type=X.Y (its own LeaveJobNow ran before the gate)"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: rhleave hooked type=X.Y method=LeaveJobNow slot=RhSLjn00 mod"
+   ]
+  },
+  "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": {
+   "match": [
+    "ts3fixes: cloudedborn: rhleave deferred sim=A B job Political:6 reason kJobBecameInvalid by Corrections.FixCareer by=native scope 2",
+    "ts3fixes: cloudedborn: rhleave resolved sim=A B job Science:3 by X.Y by=native"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: rhleave deferred sim=A B job Political:6 reason kJobBecameInvalid by Corrections.FixCareer by=managed scope 2",
+    "ts3fixes: cloudedborn: rhleave relocation deferred sim=A B job Political:6 by Corrections.FixCareer by=native",
+    "ts3fixes: cloudedborn: rhleave deferred sim=A B job Political:6 reason kJobBecameInvalid by Corrections.FixCareer scope 2"
+   ]
+  },
+  "^ts3native 0.36.324-crc1209 ": {
+   "match": [
+    "ts3native 0.36.324-crc1209 (Steam 1.67)"
+   ],
+   "noMatch": [
+    "ts3native 0.36.322-cc1208k (Steam 1.67)"
+   ]
   }
  },
  "jobs": [
@@ -1167,7 +1204,9 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held \\d+": 1,
-    "cloudedborn: rhleave (deferred|resolved) sim=": 1
+    "cloudedborn: rhleave (deferred|resolved) sim=": 1,
+    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1,
+    "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -1200,11 +1239,13 @@
     "cloudedborn: rhgate (threw|missed)": 0,
     "cloudedborn: rhgate peers threw": 0,
     "cloudedborn: rhleave (threw|step threw)": 0,
-    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0
+    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0,
+    "cloudedborn: rhleave (unhooked|partial) type=": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ]
+   ],
+   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
   },
   {
    "id": "bp-careers-park-all",
@@ -1263,7 +1304,9 @@
     "^ts3fixes: cloudedborn: proxy due lot=0x[0-9A-F]{16} why=rabbit hole ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held \\d+": 1,
-    "cloudedborn: rhleave (deferred|resolved) sim=": 1
+    "cloudedborn: rhleave (deferred|resolved) sim=": 1,
+    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1,
+    "cloudedborn: rhleave (deferred|resolved) sim=.* by=native( |$)": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -1293,11 +1336,13 @@
     "cloudedborn: rhgate (threw|missed)": 0,
     "cloudedborn: rhgate peers threw": 0,
     "cloudedborn: rhleave (threw|step threw)": 0,
-    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0
+    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0,
+    "cloudedborn: rhleave (unhooked|partial) type=": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ]
+   ],
+   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
   },
   {
    "id": "sv-l1-prosports-careers",
@@ -1393,7 +1438,8 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
-    "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
+    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -1420,11 +1466,13 @@
     "cloudedborn: rhhh wait ceiling": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
     "cloudedborn: rhleave (threw|step threw)": 0,
-    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0
+    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0,
+    "cloudedborn: rhleave (unhooked|partial) type=": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ]
+   ],
+   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
   },
   {
    "id": "sv-l1-rhquery-careers",
@@ -1520,7 +1568,8 @@
     "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
-    "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1
+    "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
+    "cloudedborn: rhleave hooks types=[1-9]\\d* methods=[1-9]\\d* pool-full=0 failed=0": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -1545,11 +1594,13 @@
     "cloudedborn: rhhh (lend|tick|fixup guard|rabbit-hole read) threw": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
     "cloudedborn: rhleave (threw|step threw)": 0,
-    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0
+    "cloudedborn: rhhh read before init sim=.* why=leave (job|school)": 0,
+    "cloudedborn: rhleave (unhooked|partial) type=": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
-   ]
+   ],
+   "pinReason": "careers-park-all-1209-crc pair: package built from the 4f40afcd8 source before that commit (builds.json srcDigest = 4f40afcd8)"
   }
  ]
 }
