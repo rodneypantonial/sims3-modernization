@@ -7125,3 +7125,59 @@ residential lot stays loaded; venues the family may own come only by purchase (r
 on a community lot at the mark: held, lot refused (safe). (6) Read-back missing: the line is written after every mark, regexCase in the
 queue. (7) Worth fix on a spawn with no object left: `GetObject` null adds nothing. (8) A forced mark with a known household: travel
 homes still deferred (test case). (9) SU save now snapshots: the §82 path is the normal-save path already proven on home worlds.
+
+## 171. Second born-mark pass once the household is known (2026-12-09, `feature/clouded-second-mark-1209` / `feature/ea-second-mark-1209`, built, NOT RUN)
+
+**Why.** §167 keeps every home-capable lot loaded while the household is unknown at the new-game mark, so the vacant-home and NPC-home
+rows (§42, `kCloudedVacant`) are gone until a re-cloud. This pass wins them back in the same load.
+
+**Switch.** `kCloudedSecondMark` (Instantiator tuning, default off; on in the clouded sets). Needs cloudedborn live.
+
+**Design (`CloudedSecondMark.cs`).**
+- Pass 1 (`CbMark`): a lot the §167 rule defers (`kHomeUnknownHh`), not in a houseboat unit and not a travel-home kind (`CbTravelHome`),
+  is read now (`CbStateMk`, count / census / worth, stamped pass 1) into `sCb2Defer`. End of pass 1: armed only when the household
+  was unknown at the mark, the list is non-empty and the world is not a future world; log `born-second-pass armed world ... deferred= pending=`.
+- Due (`CloudedCore.SecondPassDue`, polled in `CbStep`): switch on, armed, same world epoch and world as the mark, `ActiveHousehold`
+  known **and** `LotHome` set (Play done / arrival placed), live mode (not CAS, Build/Buy, Edit Town, play flow, travelling), no save
+  running; then 2 s more of the same (arrival placement settles). Runs once per load.
+- Per deferred lot, the first mark's rules: `CldFacts` (household null, as the mark), `MarkFacts`, `CldScriptFact`, desim lift, counted
+  venue type, `Decide`; then `CloudedCore.SecondHomeGate` (household unknown or travel-home kind: stays deferred; household home or
+  property: `kHome`; held or held-unknown (`CldHeld`: household / selected / unknown-scope Sim, Suitcase, household car): refused);
+  then EP venue targets of pass 1, native count, world-content-only as pass 1; then the row gate `CloudedCore.SecondRowGate`: the
+  row is the lot read **in this pass** (`Cb2Read(st, 2)`; a pass-1 read refuses), the lot has no born / re-cloud row now
+  (`PagedState == -1`), and its read before the spawn gate equals the pass-1 read (`SameRead`, else `kChangedSinceMark`, logged
+  `born-second-pass changed lot=... mark c/census/worth now c/census/worth`). So every row is what a world-file load gives.
+- Rows go into the still-open native mark (`Mark(1)`; op 0 is not asked again, it would drop pass 1; native keeps `g_clMarkFor` and
+  pass-1 rows until the next op 0) and the whole list is written again (`Mark(2)`). Same per-row side data as pass 1: ext (CwtRow, adventure
+  keys, shell ext), special keys / state, mark classes / levels / outside / no-script, identity (`CiMark`, `FpMark`).
+- Plain rows only: houseboat units, keep lots (§56), reader proxies (§52) and future worlds stay loaded.
+- Read-back: `cloudedborn: born-second-pass world <w> n=<rows> skipped-hh= skipped-held= skipped-changed= skipped-other= deferred= write=`.
+
+**Races (static).**
+1. The player picks another family / Edit Town before Play: the pass waits for live mode with a home set; lots the player changed in
+   Edit Town read differently from pass 1 and are skipped (`skipped-changed`). After the pass the household may change: rows only
+   matter at the next load of the world file, where the household is unknown again and §38 G10 / the Lot.MoveIn, Play Flow and Edit
+   Town page-ins (§6) load the chosen home first, as before §167 on home worlds.
+2. Lots paged out between Play and the pass (re-cloud §75): `PagedState != -1`, skipped. Lots visited: a Sim left or took objects ->
+   read differs -> skipped; household Sims / suitcase / car still there -> held.
+3. Saves between the passes: the mark session has no born lots; the §82 snapshot (`CbSaveSnapTake`) reads the skip list at save, so
+   a save after the pass covers the new rows, one before does not (and its reload compares nothing for them). Save-load staging
+   (`CloudedSaveLoad`) decides from live facts, independent of the mark.
+4. Travel: the epoch / world check stops a pass after a world change (native's open mark would belong to the old world). On travel
+   worlds every residential lot is a travel-home kind, so the pass marks houseboats at most (Egypt census expects n=0).
+5. Household unknown at the pass (should not be due): logs n=0, every deferred lot counted skipped-hh.
+
+**Tests.** householdexempt: 23 cases (SecondHomeGate 7, SecondRowGate 4, SameRead 4, SecondPassDue 8), 9 core mutants killed (pass marks a
+household home, pass marks a lot holding owned objects, held unknown lets through, unknown household, travel home marked, row snapshot
+taken at the first mark, changed lot marked, due with household unknown, due on another epoch), 9 wiring shapes, 3 sites.
+Branch coverage: every return and every condition outcome of the four core functions has a case (listed above).
+
+**Pre-mortem (closed).** (1) A household home born: `kHome` + held gate, mutant-pinned. (2) Owned objects on a born lot: held gate,
+mutant-pinned; the §167 page-in `household-held-born` forbid still fires live. (3) Row from pass 1: pass stamp + `SecondRowGate`,
+mutant-pinned. (4) Edit Town / visited lot differs from the world file: `SameRead` skip. (5) Pass 1 dropped by the rewrite: op 0 not
+asked, native keeps the rows; the census counts all rows (queue requires the rows > pass-1 lots). (6) A second pass on the wrong world:
+epoch + world name. (7) Pass never runs (homeless household): logs nothing past `armed`; queues require the `born-second-pass world` line.
+(8) Exception mid-lot: lot stays loaded, counted skipped-other.
+
+[inferred, docs/51 §741] NPC homes read the same at Play as at world start (no EA Play-time placement on non-household homes);
+the census `skipped-changed` count and the next load's page-in compares prove or refute it.

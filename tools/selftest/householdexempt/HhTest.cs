@@ -125,6 +125,31 @@ static class HhTest
         Eq(true, CloudedCore.TransitionSave(true, true, false), "save: world change is a travel save");
         Eq(true, CloudedCore.TransitionSave(true, false, true), "save: world move is a travel save");
         Eq(false, CloudedCore.TransitionSave(false, true, false), "save: EA says no travel data: game save");
+        // ---- docs/370 §171 second mark pass (CloudedCore.SecondHomeGate / SecondRowGate / SameRead / SecondPassDue) ----
+        int N = CloudedCore.kNo, Y = CloudedCore.kYes, U = CloudedCore.kUnknown;
+        Eq(C, CloudedCore.SecondHomeGate(C, true, false, false, N), "second: NPC / vacant home, household known, nothing held: marked");
+        Eq(CloudedCore.kHome, CloudedCore.SecondHomeGate(C, true, false, true, N), "second: household home or property: refused");
+        Eq(D, CloudedCore.SecondHomeGate(C, false, false, false, N), "second: household still unknown: stays deferred");
+        Eq(D, CloudedCore.SecondHomeGate(C, true, true, false, N), "second: travel-home kind: never born");
+        Eq(CloudedCore.kHouseholdHeld, CloudedCore.SecondHomeGate(C, true, false, false, Y), "second: lot holds household Sims / owned objects: refused");
+        Eq(CloudedCore.kUnknownFact, CloudedCore.SecondHomeGate(C, true, false, false, U), "second: held unknown: refused");
+        Eq(CloudedCore.kPinned, CloudedCore.SecondHomeGate(CloudedCore.kPinned, true, false, false, N), "second: an earlier refusal stays");
+        Eq(C, CloudedCore.SecondRowGate(2, 2, true, true), "second row: read in this pass, loaded, unchanged: written");
+        Eq(CloudedCore.kUnknownFact, CloudedCore.SecondRowGate(1, 2, true, true), "second row: a read of the first mark: refused");
+        Eq(CloudedCore.kUnknownFact, CloudedCore.SecondRowGate(2, 2, false, true), "second row: lot born / re-clouded now: refused");
+        Eq(CloudedCore.kChangedSinceMark, CloudedCore.SecondRowGate(2, 2, true, false), "second row: lot changed since the first mark: refused");
+        Eq(true, CloudedCore.SameRead(5, 7, 9, 5, 7, 9), "second read: equal");
+        Eq(false, CloudedCore.SameRead(5, 7, 9, 6, 7, 9), "second read: count differs");
+        Eq(false, CloudedCore.SameRead(5, 7, 9, 5, 8, 9), "second read: census differs");
+        Eq(false, CloudedCore.SameRead(5, 7, 9, 5, 7, 10), "second read: worth differs");
+        Eq(true, CloudedCore.SecondPassDue(true, true, true, true, true, true, false), "second due: all set");
+        Eq(false, CloudedCore.SecondPassDue(false, true, true, true, true, true, false), "second due: switch off");
+        Eq(false, CloudedCore.SecondPassDue(true, false, true, true, true, true, false), "second due: nothing deferred / already ran");
+        Eq(false, CloudedCore.SecondPassDue(true, true, false, true, true, true, false), "second due: another world epoch (travel / quit)");
+        Eq(false, CloudedCore.SecondPassDue(true, true, true, false, true, true, false), "second due: household unknown");
+        Eq(false, CloudedCore.SecondPassDue(true, true, true, true, false, true, false), "second due: household not at home yet (arrival)");
+        Eq(false, CloudedCore.SecondPassDue(true, true, true, true, true, false, false), "second due: not live (CAS / Edit Town / play flow)");
+        Eq(false, CloudedCore.SecondPassDue(true, true, true, true, true, true, true), "second due: a save runs");
 
         Console.WriteLine(sFail == 0 ? "householdexempt ok" : "householdexempt FAILED " + sFail);
         return sFail == 0 ? 0 : 1;

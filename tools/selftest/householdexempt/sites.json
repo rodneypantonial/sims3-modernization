@@ -310,5 +310,8 @@
  {"file":"CloudedBorn.cs","text":"if (lot.IsBaseCampLotType || lot.IsDormitoryLot || lot.IsApartmentLot || lot.ResidentialLotSubType == ResidentialLotSubType.kEP1_PlayerOwnable) return true;","cls":"lot","test":"HhTest MarkHomeGate travelHome + mutant (base camp / dorm / apartment / WA vacation home, docs/370 sec. 167)"},
  {"file":"CloudedBorn.cs","text":"foreach (Sim s in lot.GetObjects<Sim>()) if (s != null && IsPlayerSim(s)) sim = true;","cls":"exempt","test":"HhTest Held (household Sim) + mutant"},
  {"file":"CloudedBorn.cs","text":"if (o != null && o.Household != null && (hh == null || o.Household == hh)) car = true;","cls":"exempt","test":"HhTest Held (household car; any household lot while unknown) + mutant"},
- {"file":"CloudedRecloud.cs","text":"if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold)); // docs/370 Â§167 hard check","cls":"exempt","test":"HhTest HeldGate + mutants (re-cloud hard check)"}
+ {"file":"CloudedRecloud.cs","text":"if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold)); // docs/370 Â§167 hard check","cls":"exempt","test":"HhTest HeldGate + mutants (re-cloud hard check)"},
+ {"file":"CloudedSecondMark.cs","text":"Household hh = Household.ActiveHousehold;","cls":"harness","test":"docs/370 sec. 171 second pass due check (HhTest SecondPassDue + mutant: household unknown)"},
+ {"file":"CloudedSecondMark.cs","text":"Household hh = Household.ActiveHousehold;","cls":"lot","test":"docs/370 sec. 171 second pass: null household logs and marks nothing (shape); home gate HhTest SecondHomeGate + mutants"},
+ {"file":"CloudedSecondMark.cs","text":"if (r == CloudedCore.kHouseholdHeld) { skHeld++; continue; }","cls":"harness","test":"docs/370 sec. 171 read-back counter (born-second-pass skipped-held)"}
 ]

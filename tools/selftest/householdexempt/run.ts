@@ -92,6 +92,16 @@ const SHAPES: [string, string][] = [
   ['CloudedBorn.cs', 'return lot.IsResidentialLot && t != WorldType.Base && t != WorldType.Downtown;'],
   ['CloudedBorn.cs', 'if (r == CloudedCore.kCloudable) { r = CloudedCore.HeldGate(r, CldHeld(lot, hh)); if (r != CloudedCore.kCloudable) CbHeldBorn(id, r); }'],
   ['CloudedCensus.cs', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));'],
+  // docs/370 sec. 171: second mark pass, its home / held gate, the row read in the pass, the pass-1 deferral hook
+  ['CloudedBorn.cs', 'if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);'],
+  ['CloudedSecondMark.cs', 'if (!Cb2On() || CbTravelHome(lot)) return;'],
+  ['CloudedSecondMark.cs', 'r = Cb2HomeGate(lot, r, hh);'],
+  ['CloudedSecondMark.cs', 'return CloudedCore.SecondHomeGate(r, true, CbTravelHome(lot), hhLot, CldHeld(lot, hh));'],
+  ['CloudedSecondMark.cs', 'bool hhLot = lot.Household == hh || hh.LotHome == lot;'],
+  ['CloudedSecondMark.cs', 'uint[] row = Cb2Read(st, pass);'],
+  ['CloudedSecondMark.cs', 'int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);'],
+  ['CloudedSecondMark.cs', 'if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), row[0], row[1], row[2], rowFlags) <= 0) { skOther++; continue; }'],
+  ['CloudedSecondMark.cs', 'if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }'],
 ];
 const srcN: Record<string, string> = {};
 for (const [f, s] of SHAPES) if (!(srcN[f] ??= rd(f).replace(/\r\n/g, '\n')).includes(s)) fail(`wiring shape: ${f}: ${s.split('\n')[0]}`);
@@ -150,6 +160,16 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'held gate: held lets through', 'held == kYes ? kHouseholdHeld : kUnknownFact', 'held == kYes ? kCloudable : kUnknownFact'],
   ['CloudedCore.cs', 'held gate: unknown lets through', 'held == kYes ? kHouseholdHeld : kUnknownFact', 'held == kYes ? kHouseholdHeld : kCloudable'],
   ['CloudedCore.cs', 'save: any travel-data save counted as transition', 'return saveArg && (changingWorlds || moving);', 'return saveArg;'],
+  // docs/370 sec. 171 second mark pass
+  ['CloudedCore.cs', 'second: pass marks a household home', 'if (householdLot) return kHome;', ''],
+  ['CloudedCore.cs', 'second: pass marks a lot holding owned objects', 'if (held != kNo) return held == kUnknown ? kUnknownFact : kHouseholdHeld;', 'if (held == kUnknown) return kUnknownFact;'],
+  ['CloudedCore.cs', 'second: held unknown lets through', 'if (held != kNo) return held == kUnknown ? kUnknownFact : kHouseholdHeld;', 'if (held == kYes) return kHouseholdHeld;'],
+  ['CloudedCore.cs', 'second: unknown household lets through', 'if (!householdKnown || travelHome) return kHomeUnknownHh;', 'if (travelHome) return kHomeUnknownHh;'],
+  ['CloudedCore.cs', 'second: travel home marked', 'if (!householdKnown || travelHome) return kHomeUnknownHh;', 'if (!householdKnown) return kHomeUnknownHh;'],
+  ['CloudedCore.cs', 'second: row snapshot taken at the first mark', 'if (rowPass != pass || !loaded) return kUnknownFact;', 'if (!loaded) return kUnknownFact;'],
+  ['CloudedCore.cs', 'second: changed lot marked', 'return unchanged ? kCloudable : kChangedSinceMark;', 'return kCloudable;'],
+  ['CloudedCore.cs', 'second: due with household unknown', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && sameEpoch && homeSet && live && !saving;'],
+  ['CloudedCore.cs', 'second: due on another world epoch', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && householdKnown && homeSet && live && !saving;'],
 ];
 let killed = 0;
 MUTS.forEach(([f, name, a, b], i) => {

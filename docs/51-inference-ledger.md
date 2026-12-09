@@ -9005,3 +9005,12 @@ Same columns as §3. Decompiled Sims3GameplaySystems / Sims3GameplayObjects (gam
 | I-739-3 | 370 §167 | De Anda Hall's missing AdultBicycle was ridden off by a Sim while the deferred check waited, not missed by the replay | sweep job page-in equal 379/379 on the same build; bike id alive on no lot later; `defer=0x107` | EA fix2d SU roundtrip | `left-during-wait ... class=AdultBicycle` or an equal page-in | a bike missing while no Sim used it | **inferred** |
 | I-739-4 | 370 §167 | The Abandoned Barn worth gap is exactly the value of our random pre-spawn draws (SeedSpawnerChina) | gap 638 = two spawns (Wildflower + Greenleaf) in the sweep; count and census equal | EA fix2d China sweep | barn `census=equal` with equal worth | worth still differs | **inferred** |
 | I-739-5 | 370 §167 | EA's arrival objects (`born foreign-objects ... objects=4`) on the born base camp are the travelling Sims / their arrival route, no WA luggage class | no luggage class in WA decompiled code (grep); SU makes `Suitcase` into inventory | EA fix2d Egypt census | `born-deferred-unknown-hh n=[1-9]` and base camp loaded | `household-held-born` on a base camp | **inferred** |
+
+## 741. Second born-mark pass: NPC and vacant homes read the same at Play as at world start (2026-12-09, docs/370 §171, built, not run)
+
+- [inferred] Between the new-game mark (world start) and Play, EA places nothing on residential lots that are not the chosen household's
+  home (the household's own move-in is excluded by `kHome` / held). Basis: §167 static read of the new-game flow; `PlaceRequiredEPVenues`
+  targets are kept by the pass-1 list. Check: `born-second-pass ... skipped-changed=` on the SV census (0 expected) and the next load's
+  page-in compares of the second-pass rows (no `census differs`).
+- [inferred] Native keeps the open mark (`g_clMarkFor`, `g_clMark`) after op 2 until the next op 0, so op 1 + op 2 append [verified in
+  clouded.cpp `ClMarkImpl`: only op 0 clears them; `ClQuit` does not touch them, hence the managed epoch check].

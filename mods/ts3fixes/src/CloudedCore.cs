@@ -66,7 +66,7 @@ namespace Ts3Fixes
             kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
             kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
             kScriptRefers = 19, kUntaggedVenue = 20, kSelectedNear = 21, kObjectsInUse = 22, kOpenInteractions = 23, kPendingRoutes = 24,
-            kHomeUnknownHh = 25, kHouseholdHeld = 26, kReasonCount = 27;   // docs/370 §167
+            kHomeUnknownHh = 25, kHouseholdHeld = 26, kChangedSinceMark = 27, kReasonCount = 28;   // docs/370 §167, §171
 
         static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
             "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
@@ -74,7 +74,8 @@ namespace Ts3Fixes
             "purchasable venue type", "tomb room or apartment shell", "pinned object", "no objects",
             "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)", "near the selected Sim", "an object on the lot is in use",
             "an interaction targets the lot or its objects", "a route ends on or crosses the lot",
-            "home-capable lot, household unknown at the mark", "household Sims or household-owned objects on the lot" };
+            "home-capable lot, household unknown at the mark", "household Sims or household-owned objects on the lot",
+            "lot changed between the first and the second mark" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -371,6 +372,42 @@ namespace Ts3Fixes
         {
             if (r != kCloudable) return r;
             return held == kNo ? kCloudable : held == kYes ? kHouseholdHeld : kUnknownFact;
+        }
+
+        // docs/370 §171 second mark pass, once the household is known (Play / arrival done, same load). Home gate, in place of
+        // MarkHomeGate + HeldGate for the lots the first mark deferred: unknown household or a travel-home kind stays deferred, the
+        // household's home or property refuses (kHome), held or unknown-held refuses. Unknown scope counts as household.
+        public static int SecondHomeGate(int r, bool householdKnown, bool travelHome, bool householdLot, int held)
+        {
+            if (r != kCloudable) return r;
+            if (!householdKnown || travelHome) return kHomeUnknownHh;
+            if (householdLot) return kHome;
+            if (held != kNo) return held == kUnknown ? kUnknownFact : kHouseholdHeld;
+            return kCloudable;
+        }
+
+        // §171 row gate: the row is the state read in this pass (rowPass == pass), of a lot that is loaded now (not born, not
+        // re-clouded), and that read equal at the first mark (count, census, worth): the row is what a world-file load gives
+        public static int SecondRowGate(int rowPass, int pass, bool loaded, bool unchanged)
+        {
+            if (rowPass != pass || !loaded) return kUnknownFact;
+            return unchanged ? kCloudable : kChangedSinceMark;
+        }
+
+        public static bool SameRead(uint count1, uint census1, uint worth1, uint count2, uint census2, uint worth2) { return count1 == count2 && census1 == census2 && worth1 == worth2; }
+
+        // §171 when the pass runs: switch on, a first mark of this world epoch left deferred lots, household known and at home
+        // (Play done / arrival placed), live mode, no save running
+        public static bool SecondPassDue(bool on, bool pending, bool sameEpoch, bool householdKnown, bool homeSet, bool live, bool saving)
+        {
+            return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;
+        }
+
+        // §171 read-back (queues read it)
+        public static string SecondPassLine(string world, int n, int skippedHh, int skippedHeld, int skippedChanged, int skippedOther, int deferred)
+        {
+            return "cloudedborn: born-second-pass world " + world + " n=" + n + " skipped-hh=" + skippedHh + " skipped-held=" + skippedHeld
+                + " skipped-changed=" + skippedChanged + " skipped-other=" + skippedOther + " deferred=" + deferred;
         }
 
         public static int Decide(LotFacts f) { return Decide(f, false); }

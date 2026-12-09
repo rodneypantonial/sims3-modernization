@@ -323,6 +323,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecordSkip value="False" />
     <kCloudedStableIds value="False" />
     <kCloudedPinUnderRe value="False" />
+    <kCloudedSecondMark value="False" />
     <kCloudedSpawnGate value="False" />
     <kCloudedBornIdentity value="False" />
     <kCloudedPageInCost value="False" />

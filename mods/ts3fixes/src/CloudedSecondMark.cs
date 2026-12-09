@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    // docs/370 §171 second mark pass (kCloudedSecondMark, default off). The first mark runs at world start with the active household
+    // unknown, so §167 keeps every home-capable lot loaded (born-deferred-unknown-hh). Once the household is known in the same load
+    // (Play done, travel arrival placed, live mode), the deferred lots that are not household homes / property, hold no household
+    // Sims or household-owned objects, are no travel-home kind and read as they did at the first mark get their rows, read now,
+    // with the first mark's rules; the rows go into the still-open native mark (op 1) and the skip list is written again (op 2).
+    // Unknown scope counts as household. Plain rows only: houseboat units, keep lots, reader proxies and future worlds stay loaded.
+    public static partial class Fixes
+    {
+        static bool Cb2On() { return Instantiator.kCloudedSecondMark && ShortcutOn("cloudedborn") && CbLive(); }
+
+        // first-mark reads of the deferred lots (count, census, worth), the mark's epoch and world, the EP venue targets
+        static readonly Dictionary<ulong, uint[]> sCb2Defer = new Dictionary<ulong, uint[]>();
+        static bool sCb2Pending;
+        static int sCb2Epoch = -1;
+        static long sCb2DueAt;
+        static List<ulong> sCb2EpKeep;
+
+        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; }
+
+        // pass 1, a lot the household rule deferred: travel-home kinds never come back (§167), the rest is read as the mark reads
+        static void Cb2Defer(Lot lot, Dictionary<ulong, bool> markSp)
+        {
+            if (!Cb2On() || CbTravelHome(lot)) return;
+            CbLotState st = CbStateMk(lot, lot.LotId, markSp, "second-base");
+            sCb2Defer[lot.LotId] = Cb2Read(st, 1);
+        }
+
+        // a lot read: count, census, worth and the pass that read it (the row gate refuses a read of another pass)
+        static uint[] Cb2Read(CbLotState st, int pass) { return new uint[] { (uint)st.Count, st.Census, st.Worth, (uint)pass }; }
+
+        // end of pass 1: pending only for a mark made with the household unknown (a known one defers travel homes only)
+        static void Cb2Arm(bool hhKnownAtMark, List<ulong> epKeep)
+        {
+            sCb2Pending = Cb2On() && !hhKnownAtMark && sCb2Defer.Count > 0 && !GameUtils.IsFutureWorld();
+            sCb2Epoch = sCbEpoch; sCb2EpKeep = epKeep; sCb2DueAt = 0;
+            if (Cb2On()) CbDiag("cloudedborn: born-second-pass armed world " + GameUtils.GetCurrentWorld() + " deferred=" + sCb2Defer.Count + " pending=" + sCb2Pending);
+        }
+
+        // CbStep: due once the household is known and at home in live mode; runs after 2 s of being due (arrival placement settles)
+        static void Cb2Step()
+        {
+            if (!sCb2Pending) return;
+            bool due;
+            try
+            {
+                Household hh = Household.ActiveHousehold;
+                bool live = GameStates.IsLiveState && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState
+                    && !GameStates.IsPlayFlowState && !GameStates.IsTravelling;
+                due = CloudedCore.SecondPassDue(Cb2On(), sCb2Pending, sCb2Epoch == sCbEpoch && sCbMarkedWorld == GameUtils.GetCurrentWorld().ToString(),
+                    hh != null, hh != null && hh.LotHome != null, live, sCbSaving);
+            }
+            catch (Exception) { due = false; }
+            if (sCb2Epoch != sCbEpoch) { sCb2Pending = false; return; }   // the world quit: the native mark belongs to another load
+            long now = CbNowUs();
+            if (!due) { sCb2DueAt = 0; return; }
+            if (sCb2DueAt == 0) { sCb2DueAt = now + 2000000; return; }
+            if (now < sCb2DueAt) return;
+            sCb2Pending = false;   // once per load, whatever the outcome
+            try { CbSecondMark(); }
+            catch (Exception x) { CbDiag("cloudedborn: born-second-pass threw " + x.GetType().Name + ": " + x.Message + " (deferred lots stay loaded)"); }
+        }
+
+        // the pass: per deferred lot the first mark's rules (facts, Decide, venue type), then the §171 gates, then the row as pass 1
+        static void CbSecondMark()
+        {
+            const int pass = 2;
+            Household hh = Household.ActiveHousehold;
+            string world = GameUtils.GetCurrentWorld().ToString();
+            int n = 0, skHh = 0, skHeld = 0, skChanged = 0, skOther = 0;
+            if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }   // unknown counts as household
+            Lot active = LotManager.ActiveLot;
+            Vector3 cam = CameraController.GetTarget();
+            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            bool refsKnown, scriptKnown;
+            Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
+            bool vacantOn = CbVacantOn();
+            bool wbKnown = sCbWbData >= 0 && !Sims3.SimIFace.Environment.HasEditInGameModeSwitch;
+            bool spawnerQuiet = CwtSpawnerQuiet(false);
+            uint wbFlag = wbKnown && sCbWbData == 1 ? CloudedCore.kFlagWbData : 0u;
+            CloudedCore.UrnLift = BuOn(); BuMarkStart();
+            CloudedCore.OwnablesLift = CbOwnablesOn();
+            CloudedCore.SpecialLift = CbSpecialLift();
+            CloudedCore.FutureReplaysLift = CbFutureReplaysOn();
+            CloudedCore.GenericLift = GnOn(); GnSnapReset();   // statics read at this moment
+            CloudedCore.SmallReplaysLift = ShortcutOn("cloudedborn") && Instantiator.kCloudedSmallReplays;
+            CloudedCore.TimePortalLift = TpOn();
+            if (CloudedCore.OwnablesLift) CldVehPicksFill(sims);
+            Dictionary<ulong, bool> markSp = CbSpawned();
+            foreach (KeyValuePair<ulong, uint[]> d in new List<KeyValuePair<ulong, uint[]>>(sCb2Defer))
+            {
+                Lot lot = LotManager.GetLot(d.Key);
+                if (lot == null) { skOther++; continue; }
+                try
+                {
+                    CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+                    sCldAllPins = true;
+                    sCldLiftWb = wbKnown ? 1 : 0; sCldLiftSpawner = spawnerQuiet ? 1 : 0; CldHooksReset(wbKnown, spawnerQuiet);
+                    try { CldFacts(f, lot, null, active, cam, sims, refs, refsKnown, false); } finally { sCldAllPins = false; sCldLiftWb = sCldLiftSpawner = -1; }
+                    CloudedCore.MarkFacts(f);
+                    CldScriptFact(f, lot, scriptRefs, scriptKnown);
+                    if (UdOn()) f.DesimClear = CloudedCore.kYes;
+                    int venueType = 0;
+                    if (VnOn() && f.UntaggedVenue == CloudedCore.kYes) { venueType = CbCountedVenueType(lot); if (venueType > 0) f.UntaggedVenue = CloudedCore.kNo; else venueType = 0; }
+                    int r = CloudedCore.Decide(f, vacantOn, VnOn());
+                    if (r == CloudedCore.kCloudable && HbUnitAtMark(lot.LotId) > 0) r = CloudedCore.kHouseboat;   // units mark whole, in pass 1 only
+                    r = Cb2HomeGate(lot, r, hh);
+                    if (r == CloudedCore.kHome || r == CloudedCore.kHomeUnknownHh) { skHh++; continue; }
+                    if (r == CloudedCore.kHouseholdHeld) { skHeld++; continue; }
+                    if (r != CloudedCore.kCloudable || CloudedCore.EpMarkKeep(sCb2EpKeep, lot.LotId)) { skOther++; continue; }
+                    bool vacant = CloudedCore.VacantRow(f, vacantOn);
+                    int count = CloudedIc.LotCount(Lo(lot.LotId), Hi(lot.LotId));
+                    if (count <= 0 || CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { skOther++; continue; }
+                    bool loaded = CloudedIc.PagedState(Lo(lot.LotId), Hi(lot.LotId)) == -1;   // no born / re-cloud row in this load
+                    CbLotState now = CbStateMk(lot, lot.LotId, markSp, "second-base");   // compared as pass 1 read it (before the spawn gate)
+                    bool same = CloudedCore.SameRead(d.Value[0], d.Value[1], d.Value[2], (uint)now.Count, now.Census, now.Worth);
+                    SgClear(lot, markSp, "born");   // docs/370 §106, as pass 1
+                    CbLotState st = CbStateMk(lot, lot.LotId, markSp, "second");   // the row: this lot read in this pass
+                    uint[] row = Cb2Read(st, pass);
+                    int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);
+                    if (g == CloudedCore.kChangedSinceMark) { skChanged++; CbDiag("cloudedborn: born-second-pass changed lot=0x" + lot.LotId.ToString("X16") + " mark " + d.Value[0] + "/" + d.Value[1].ToString("X8") + "/" + d.Value[2] + " now " + now.Count + "/" + now.Census.ToString("X8") + "/" + now.Worth); continue; }
+                    if (g != CloudedCore.kCloudable) { skOther++; continue; }
+                    uint rowFlags = (vacant ? 2u : 0u) | wbFlag | ((uint)venueType << CloudedCore.kFlagVenueShift);
+                    uint rowExt = CwtRow(false, lot.LotId) | (sSpKeyLots.ContainsKey(lot.LotId) ? CloudedCore.kExtAdvKeys : 0u);
+                    if (!CbShellExt(lot, ref rowExt)) { skOther++; continue; }
+                    if (CloudedIc.Mark(1, Lo(lot.LotId), Hi(lot.LotId), row[0], row[1], row[2], rowFlags) <= 0) { skOther++; continue; }
+                    if (rowExt != 0) CloudedIc.MarkExt(Lo(lot.LotId), Hi(lot.LotId), rowExt);
+                    CbSpecialMarkKeys(lot.LotId);
+                    CbSpecialState(lot, "mark");
+                    n++;
+                    if (vacant && f.Occupied == CloudedCore.kYes) sCbSumNpcHomes++;
+                    sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; CiMark(lot.LotId, st.Ids);
+                    FpMark(lot, lot.LotId, markSp);
+                    CbDiag("cloudedborn: born-second-pass marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " vacant=" + vacant + " classes " + CloudedCore.ClassList(st.Classes));
+                }
+                catch (Exception x) { skOther++; ShortcutLog("cloudedborn: second mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
+            }
+            int w = n > 0 ? CloudedIc.Mark(2, 0, 0, 0, 0, 0, 0) : 0;   // the whole list again: pass 1 rows + these
+            if (n > 0 && w >= 0) PatchCounters()[6003]++;
+            CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " write=" + w);
+        }
+
+        // §171 home gate shell: the facts of CbHomeGate, read with the household known now; unknown on error (stays loaded)
+        static int Cb2HomeGate(Lot lot, int r, Household hh)
+        {
+            if (r != CloudedCore.kCloudable) return r;
+            try
+            {
+                bool hhLot = lot.Household == hh || hh.LotHome == lot;
+                if (!hhLot) foreach (Sims3.UI.IPropertyData p in hh.RealEstateManager.AllProperties) if (p.LotId == lot.LotId) hhLot = true;
+                return CloudedCore.SecondHomeGate(r, true, CbTravelHome(lot), hhLot, CldHeld(lot, hh));
+            }
+            catch (Exception) { return CloudedCore.kUnknownFact; }
+        }
+    }
+}
