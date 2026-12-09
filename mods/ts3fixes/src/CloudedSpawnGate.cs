@@ -195,6 +195,7 @@ namespace Ts3Fixes
         }
 
         static MethodInfo sSgRemoveFromSpawner;
+        delegate void SgRemoveFn(GameObject g, bool updateSpawnAlarms);   // bound, not Invoke: RemoveObjectFromSpawner is swapped (SpawnFixHook)
 
         // docs/370 §182: a destroyed spawn leaves its spawner's set at once, through EA's own RemoveObjectFromSpawner (what ObjectDisposed
         // would call later). Destroy only queues the dispose [inferred: ClearSpawnedObjects destroys while enumerating that set], so the
@@ -216,7 +217,7 @@ namespace Ts3Fixes
                     foreach (GameObject g in gone)
                     {
                         if (!set.Contains(g)) continue;
-                        try { sSgRemoveFromSpawner.Invoke(s, new object[] { g, true }); un++; } catch (Exception) { err++; PatchCounters()[6022]++; }
+                        try { ((SgRemoveFn)Bind(typeof(SgRemoveFn), s, sSgRemoveFromSpawner))(g, true); un++; } catch (Exception) { err++; PatchCounters()[6022]++; }
                     }
                 }
             }
