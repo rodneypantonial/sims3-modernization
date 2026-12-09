@@ -6697,7 +6697,7 @@ table: `docs/clouded-mutations-objtime.md` §2.1 and §4.2.
 - Build `ts3fixes.clouded-alarmcarry-all-1209`; queue `clouded-alarmcarry-all-1209.json` (Steam SV correctness, NOT ARMED); selftest
   `tools/selftest/cloudedalarmcarry` (48 core cases + source checks).
 
-## 169. Re-cloud waits for the lot's page-in check (2026-12-09, `bugfix/clouded-recloud-pending-check-1209` Steam, `bugfix/ea-alarmcarry-fix3-1209` EA, built, NOT RUN)
+## 172. Re-cloud waits for the lot's page-in check (2026-12-09, `bugfix/clouded-recloud-pending-check-1209` Steam, `bugfix/ea-alarmcarry-fix3-1209` EA, built, NOT RUN)
 
 Trigger: EA `clouded-alarmcarry-store-fix2-1209-ea` (handoff `ea-triage-ac2-mrp-1209` item 1). The carry itself was exact
 (`restored=13 owner-gone=0 target-skip=0`, `census=equal`), but `catchuprecloud` re-clouded the pick while its page-in check was
