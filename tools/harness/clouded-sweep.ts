@@ -78,6 +78,8 @@ export function summary(world: string, rows: LotResult[], notReached: number, x:
   return `summary: clouded-sweep ${world}: lots ${rows.length + notReached} PASS ${c('PASS')} FAIL ${c('FAIL')} SKIP ${c('SKIP')} N/A ${na} not-reached ${notReached} budget ${x.budgetHit ?? notReached ? 'hit' : 'ok'}${rw}${x.stopped ? ` stopped: ${x.stopped}` : ''}`;
 }
 // per-lot table from a job log (verdict.ts): the result lines, in order (flags such as [rewound] follow the kind)
+// docs/370 §161 M4: a festival lot (SeasonalLotMarker or festival sub type) is refused by RcOut itself, not by RecloudDecide: SKIP
+export const festivalRefused = (ans: string): boolean => /^recloud: recloud refused lot=0x[0-9A-F]{16}: festival\b/.test(ans);
 export const sweepRows = (log: string): string[] => [...log.matchAll(/sweep (0x[0-9A-F]{16}): (PASS|FAIL|SKIP)\b(.*)/g)].map(m => `${m[1]} ${m[2]}${m[3].slice(0, 140)}`);
 // crash-safe progress file (one JSON record per line): begin, start <hex>, done <hex> <kind>, rwfail, resume (fresh load asked), end
 export type SweepState = { begun: boolean; done: Set<string>; open: string | null; rwFails: number; resume: string; ended: boolean };
@@ -232,6 +234,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       for (;;) { const p = await call('recloud-poll'); ans = text(p); if (p.ok && !/^recloud: running/.test(ans)) break; if (d.now() > tEnd) { ans = ''; break; } await d.sleep(poll); }
       if (!ans) return mk('FAIL', `re-cloud stalled: still running after ${recloudMs / 1000} s`);
       if (/^recloud: REFUSED/.test(ans)) return mk('SKIP', `re-cloud refused (RecloudDecide): ${one(ans.slice(17))}`);
+      if (festivalRefused(ans)) return mk('SKIP', `re-cloud refused (festival lot, docs/370 §161 M4): ${one(ans.slice(9))}`);
       if (!/^recloud: recloud out lot=/.test(ans)) return mk('FAIL', `re-cloud: ${one(ans, 300)}`);
       await lane('out');
       // 3 back in: census at re-cloud against now
@@ -299,6 +302,9 @@ async function selfTest() {
   assert.ok(recloudInOk(rin + ' differs 0 unresolved=0'));
   assert.deepEqual(badLines('clouded-ids: lot=0x00000000000000FF differs 0\ncloudedborn: differs lot=0x00000000000000FF rc=0', '00000000000000FF').length, 1);
   assert.deepEqual(fill({ a: ['x{hex}', 'y{lot}'], n: 3 }, '255', '00000000000000FF'), { a: ['x00000000000000FF', 'y255'], n: 3 });
+  assert.ok(festivalRefused('recloud: recloud refused lot=0x7D6F001A00D62480: festival (markers=1 sub=kEP8_Festival)'));
+  assert.ok(!festivalRefused('recloud: recloud refused lot=0x7D6F001A00D62480: object 00000000000000FF: script init pending'));
+  assert.ok(!festivalRefused('recloud: recloud out lot=0xF59000345CBEAA20 festival'));
   assert.deepEqual(sweepRows('09:00:00 sweep 0x00000000000000FF: PASS census=equal\n09:00:01 sweep lot 2/2 0x0000000000000100 start\n09:00:02 sweep 0x0000000000000100: FAIL page-in stalled'),
     ['0x00000000000000FF PASS census=equal', '0x0000000000000100 FAIL page-in stalled']);
   // the summary line must be kept by queue.ts verdicts() (^summary:) and a lot FAIL line must be a fail line (isFail shape)

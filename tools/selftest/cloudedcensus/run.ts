@@ -437,7 +437,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     if (!ws || /\btry\b|catch \(|step = "/.test(ws) || !ws.includes('return fail;')) bad.push('CbWorldStartReplay: one shared try (steps not isolated)');
     const own = fn(s.replay, 'static void CbOwnablesReplay('), sp = fn(s.special, 'static void CbSpecialReplay(');
     if (/step = "|\btry\b/.test(own) || (own.match(/CbReplayStep\(id, /g) || []).length !== 3) bad.push('CbOwnablesReplay: Vehicle / BikeRack / Crib not isolated');
-    if (/step = "|\btry\b/.test(sp) || (sp.match(/CbReplayStep\(id, /g) || []).length !== 4) bad.push('CbSpecialReplay: sub-steps not isolated');
+    if (/step = "|\btry\b/.test(sp) || (sp.match(/CbReplayStep\(id, /g) || []).length !== 5) bad.push('CbSpecialReplay: sub-steps not isolated (5 with festival lights)');
     if ((s.born.match(/k\.ReplayFail = CbWorldStartReplay\(lot, k\.Flags\);/g) || []).length !== 2) bad.push('callers: replay failures not kept on the check');
     if (!s.born.includes('bool ok = k.ReplayFail == 0 && (refill ||')) bad.push('CbFinish: a failed replay step must fail the census');
     if (!s.rc.includes('bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(')) bad.push('RcFinish: a failed replay step must fail the re-cloud census');
@@ -601,4 +601,30 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   // never loosened: no class-level skip beyond the effect type, no CbStateMk at the save / reload snaps
   if (!born.includes('CbLotState ss = CbState(lot, lot.LotId); ss.Recs') || !born.includes('CbLotState b = CbState(lot, e.Key, e.Value.Kept);') || cwt.includes('CwtCeSpawned')) { console.log('FAIL §104: save/reload snaps must stay plain CbState; CE-only walk replaced'); process.exit(1); }
   console.log('§104 R1/R2/R3 wiring ok');
+}
+// docs/clouded-mutations-seasons: kCloudedSeasonReplay default off and wired (re-cloud day replay M16, festival lights M3)
+{
+  const rd = (f: string) => readFileSync(join(ROOT, f), 'utf8');
+  const need: [string, string][] = [
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedSeasonReplay = false;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedSeasonReplay value="False" />'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (why == null && lot != null) CbSeasonRecloud(lot, k.Id, r.OutT);'],
+    ['mods/ts3fixes/src/CloudedSpecial.cs', 'CbFestivalLights(lot);'],
+    ['mods/ts3fixes/src/CloudedSeasonReplay.cs', 'Instantiator.kCloudedSeasonReplay && ShortcutOn("cloudedborn")'],
+    ['mods/ts3fixes/src/CloudedSeasonReplay.cs', 'Household.ActiveHousehold == null || lot.Household != null && lot.Household == Household.ActiveHousehold'],
+    ['mods/ts3fixes/src/CloudedDayReplay.cs', 'long t0 = since >= 0 ? since : CbBornSince(tph);'],
+    // docs/370 §161: M18 + M4 always on with cloudedborn, the rest behind kCloudedSeasonReplay
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'Patch(sSmEditTown, "ChangeLotTypeHelper", typeof(CbLotTypeHook), "HelperHook", "HelperOrig");'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (!CbSeasonOn()) return null;'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (Household.ActiveHousehold == null) return "unknown-scope";'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (CbSeasonOn() && h.EggHuntLot != null && CbIndex(h.EggHuntLot.LotId) >= 0)'],
+    ['mods/ts3fixes/src/CloudedBorn.cs', 'ApplyCloudedSeasonMutations();'],
+    ['mods/ts3fixes/src/CloudedBorn.cs', 'SpTravelHook(); SmWorldLoaded();'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'string fest = RcFestivalRefusal(lot);'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'if (!k || RcFestivalRefusal(lot) != null) continue;'],
+    ['mods/ts3fixes/src/CloudedSpecial.cs', 'delegate { SmMarkerReplay(lot); }'],
+  ];
+  for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL season replay: ${f} missing ${n}`); process.exit(1); }
+  console.log('season replay wiring ok');
 }

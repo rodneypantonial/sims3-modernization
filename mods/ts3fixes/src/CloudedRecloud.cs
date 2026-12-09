@@ -593,6 +593,8 @@ namespace Ts3Fixes
         // Atlas ObjectsRefusal: every object the native lot vector holds, one by one: this is the set the drop destroys
         static string RcObjectsRefusal(Lot lot, List<ulong> ids)
         {
+            string fest = RcFestivalRefusal(lot);   // docs/370 §161 M4: festival lots never re-cloud (always on, narrows only)
+            if (fest != null) return fest;
             Dictionary<ulong, bool> idSet = null;   // docs/389 S3: ids as a set for the effect-owner test, built at the first effect
             foreach (ulong id in ids)
             {
@@ -1099,6 +1101,7 @@ namespace Ts3Fixes
             if (why != null)
             {
                 c[kRcRefused]++;
+                if (why.StartsWith("festival")) c[kSmFestRefused]++;
                 string rl = "recloud refused lot=0x" + id.ToString("X16") + ": " + why;
                 DiagLine(rl);
                 return "recloud: " + rl;
@@ -1505,6 +1508,7 @@ namespace Ts3Fixes
                 if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }
                 DiagLine("recloud: FAIL catch-up lot=0x" + k.Id.ToString("X16") + " (clouded-catchup FAIL line above)");
             }
+            if (why == null && lot != null) CbSeasonRecloud(lot, k.Id, r.OutT);   // docs/clouded-mutations-seasons M16: the day replay from the page-out clock
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
@@ -2172,11 +2176,12 @@ namespace Ts3Fixes
                     if (kind == "rabbithole") k = lot.GetObjects<RabbitHole>().Length > 0;
                     else if (kind == "npccar") k = lot.Household != null && lot.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>().Length > 0;
                     else if (kind == "venue") k = lot.IsCommunityLot && lot.GetObjects<RabbitHole>().Length == 0 && lot.GetObjects<IUrnstone>().Length == 0;
+                    else if (kind == "vacant") k = lot.LotType == LotType.Residential && lot.Household == null && lot.GetObjects<GameObject>().Length >= 20;   // docs/370 sec. 161 M18 repro: a furnished vacant home
                     else if (kind == "cemetery") k = lot.GetObjects<Sims3.Gameplay.Objects.Urnstone>().Length > 0;
                     else if (kind == "far") k = HpFarLot(lot);   // hhplan-1209: a far lot nothing holds, for the household route / camera steps
                     else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §78.2: RcUnitRefusal repro
                     else return 0;
-                    if (!k) continue;
+                    if (!k || RcFestivalRefusal(lot) != null) continue;   // docs/370 §161 M4: never the "any" fallback either
                     if (any == 0) any = lot.LotId;
                     List<ulong> ids = new List<ulong>();
                     RcCensus(lot.LotId, ids);

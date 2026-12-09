@@ -648,12 +648,40 @@ namespace Ts3Fixes
 
         // docs/370 §43.6 G6: how often a daily alarm at hourOfDay fired in (t0, t1] (clock ticks, tph = ticks per hour; tick 0 is
         // a day start). EA's venue cleanup (LotManager.CleanUpLotsAndInventories) runs daily at 3:00; a born lot missed each one.
+        // docs/clouded-mutations-seasons M3: the state of the last of two daily alarms (open fires "on", close fires "off"); wraps midnight
+        public static bool InOpenHours(double hour, double open, double close)
+        {
+            if (open == close) return false;
+            return open < close ? hour >= open && hour < close : hour >= open || hour < close;
+        }
+
         public static int DailyRunsBetween(long t0, long t1, long tph, double hourOfDay)
         {
             if (tph <= 0 || t1 <= t0) return 0;
             double h0 = (double)t0 / tph - hourOfDay, h1 = (double)t1 / tph - hourOfDay;
             return (int)(Math.Floor(h1 / 24.0) - Math.Floor(h0 / 24.0));
         }
+
+        // docs/370 §161 (clouded season mutations): memory log of world events by clock tick (never saved). Index of the first entry
+        // after t0 (strictly later), or ticks.Count when none; entries are appended in clock order.
+        public static int FirstAfter(List<long> ticks, long t0)
+        {
+            int i = 0;
+            while (i < ticks.Count && ticks[i] <= t0) i++;
+            return i;
+        }
+
+        // M2: vanilla's 3:00 cleanup kicks a festival marker when the season changed since its last swap. A page-in missed that kick
+        // when a season change after t0 was followed by a 3:00 before now. lastChange = tick of the last logged season change (or -1).
+        public static bool KickMissed(long t0, long lastChange, long now, long tph)
+        {
+            if (lastChange < 0 || lastChange <= t0) return false;
+            return DailyRunsBetween(lastChange, now, tph, 3.0) > 0;
+        }
+
+        // M4: a festival lot (EA's SeasonalLotMarker on it, or the Seasons festival sub type) never re-clouds: Lot.Name and
+        // GetMetaAutonomyVenueType read the marker live, so a paged-out marker changes both (docs/370 §161)
+        public static bool FestivalRefused(int markers, bool festivalSubType) { return markers > 0 || festivalSubType; }
 
         // §54: one alarm of a paged-in object as the catch-up sees it. Key = EA's handle; LeftH = real time left now; PeriodH > 0 =
         // repeating; Allowed = its callback is on the catch-up list (others are left as EA set them at the page-in).

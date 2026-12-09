@@ -1303,7 +1303,15 @@ static class CloudedCensusTest
         Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
         // docs/370 §43.6 G6: daily 3:00 cleanup runs missed while born (tph 100 ticks per hour, tick 0 = day start)
         Check(CloudedCore.DailyRunsBetween(800, 2600, 100, 3.0) == 0, "day 0 8:00 to day 1 2:00: no 3:00 passed");
+        Check(CloudedCore.InOpenHours(20, 18, 2) && CloudedCore.InOpenHours(1, 18, 2) && !CloudedCore.InOpenHours(2, 18, 2) && !CloudedCore.InOpenHours(12, 18, 2), "festival lights: hours wrap midnight, close hour is off");
+        Check(CloudedCore.InOpenHours(10, 9, 17) && !CloudedCore.InOpenHours(17, 9, 17) && !CloudedCore.InOpenHours(8.9, 9, 17) && !CloudedCore.InOpenHours(5, 4, 4), "festival lights: same-day hours; open == close never on");
         Check(CloudedCore.DailyRunsBetween(800, 2700, 100, 3.0) == 1, "3:00 exactly at t1 counts (alarm fired)");
+        // docs/370 §161: season log helpers (M2 missed kick, M4 festival refusal)
+        List<long> slog = new List<long>(new long[] { 100, 500, 900 });
+        Check(CloudedCore.FirstAfter(slog, 0) == 0 && CloudedCore.FirstAfter(slog, 500) == 2 && CloudedCore.FirstAfter(slog, 900) == 3 && CloudedCore.FirstAfter(new List<long>(), 5) == 0, "season log: first entry strictly after t0");
+        Check(CloudedCore.KickMissed(800, 2600, 2700, 100) && !CloudedCore.KickMissed(800, 2600, 2650, 100), "kick: season change then a 3:00 before now = missed");
+        Check(!CloudedCore.KickMissed(3000, 2600, 9000, 100) && !CloudedCore.KickMissed(800, -1, 9000, 100), "kick: change before t0 or none logged = not missed");
+        Check(CloudedCore.FestivalRefused(1, false) && CloudedCore.FestivalRefused(0, true) && !CloudedCore.FestivalRefused(0, false), "festival: marker or festival sub type refuses re-cloud");
         Check(CloudedCore.DailyRunsBetween(300, 2600, 100, 3.0) == 0, "3:00 exactly at t0 does not count");
         Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");

@@ -134,7 +134,8 @@ namespace Ts3Fixes
         {
             ulong id = lot.LotId;
             CbReplayStep(id, "special state", ref fail, delegate { CbSpecialState(lot, "pagein"); });
-            CbReplayStep(id, "seasonal marker", ref fail, delegate { foreach (SeasonalLotMarker m in lot.GetObjects<SeasonalLotMarker>()) if (m != null) m.UpdateSeason(false); });
+            CbReplayStep(id, "seasonal marker", ref fail, delegate { SmMarkerReplay(lot); });   // UpdateSeason; docs/370 §161 M2/M5 missed kick first (switch)
+            CbReplayStep(id, "festival lights", ref fail, delegate { CbFestivalLights(lot); });   // docs/clouded-mutations-seasons M3
             CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });
             CbReplayStep(id, "tomb treasure", ref fail, delegate { CbTreasureReplay(lot); });
         }

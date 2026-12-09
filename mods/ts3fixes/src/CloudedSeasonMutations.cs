@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.EventSystem;
+using Sims3.Gameplay.Objects;
+using Sims3.Gameplay.Objects.Environment;
+using Sims3.Gameplay.Objects.Miscellaneous;
+using Sims3.Gameplay.Seasons;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using Sims3.SimIFace.Enums;
+
+namespace Ts3Fixes
+{
+    // docs/370 §161 (study: docs/clouded-mutations-seasons.md, ids M1-M18): world / calendar mutations a paged-out lot misses.
+    //   M18 (always on with cloudedborn, exactness): EA's lot type change (Edit Town, resort conversion and purchase, build-mode
+    //        resort) finds the objects the new type forbids with lot.GetObjects and deletes them. A paged-out lot has none, so they
+    //        came back at page-in. EditTownModel.ChangeLotTypeHelper (both ChangeLotType paths and every caller go through it before
+    //        any change) now pages the lot in first: EA then sees the lot as vanilla does. Counters 6090 page-ins, 6091 still out (must 0).
+    //   M4  (always on, only narrows re-cloud): a festival lot (SeasonalLotMarker on it, or the kEP8_Festival sub type) is refused
+    //        by re-cloud ("recloud refused lot=..: festival ..."); Lot.Name and the venue type read the marker live. Counter 6092.
+    //        That also closes M1-M3, M5 and M17 for re-cloud (no festival lot is ever re-clouded).
+    //   kCloudedSeasonReplay (default off), page-in steps from a memory-only log of kSeasonTransition and kWorldFreezingOrMelting
+    //   events (this session, never saved; no mod data in saves):
+    //   M2/M5 born festival page-in: a season change + 3:00 since the mark = vanilla's kick: EA's IsKickNeeded (notification,
+    //        kFestivalStarted, venue preferences), then UpdateSeason, then ChangeSeason's egg-hunt step (Sims part skipped: no Sim on
+    //        a just-paged-in lot is reset or sent home). EggHuntController.RefreshEggs on a paged-out lot pages it in first.
+    //   M6 wildflowers fade (a Winter transition since t0), M8 leaf piles rot (any transition), M13 face-paint booths take the
+    //        current season's parts (any transition; one draw, random-equal), M12 snowmen / igloos get each missed freeze / melt
+    //        event in order (EA's handler), M10 World.LotSnowUpdate. All by EA's own private methods.
+    // Household / selected / unknown: the household lot never clouds; the active household's lot and an unknown scope (no active
+    // household) are skipped and logged. No Sim is touched except EA's own kick events to the active household (vanilla's 3:00).
+    public static partial class Fixes
+    {
+        const int kSmTypeIn = 6090, kSmTypeOut = 6091, kSmFestRefused = 6092, kSmKick = 6093, kSmEggs = 6094, kSmFlowers = 6095,
+            kSmPiles = 6096, kSmMelt = 6097, kSmBooths = 6098, kSmSnow = 6099;
+        const int kSmLogMax = 4096;
+        static readonly List<long> sSmSeasonT = new List<long>(), sSmMeltT = new List<long>();
+        static readonly List<int> sSmSeasonS = new List<int>();
+        static readonly List<float> sSmMeltA = new List<float>();
+        static EventListener sSmSeasonL, sSmMeltL;
+
+        // CbWorldLoaded: this world's log starts empty; listeners only while the switch is on
+        static void SmWorldLoaded()
+        {
+            sSmSeasonT.Clear(); sSmSeasonS.Clear(); sSmMeltT.Clear(); sSmMeltA.Clear();
+            try { if (sSmSeasonL != null) EventTracker.RemoveListener(sSmSeasonL); if (sSmMeltL != null) EventTracker.RemoveListener(sSmMeltL); } catch (Exception) { }
+            sSmSeasonL = sSmMeltL = null;
+            if (!CbSeasonOn()) return;
+            try
+            {
+                sSmSeasonL = EventTracker.AddListener(EventTypeId.kSeasonTransition, SmOnSeason);
+                sSmMeltL = EventTracker.AddListener(EventTypeId.kWorldFreezingOrMelting, SmOnMelt);
+            }
+            catch (Exception x) { CbDiag("cloudedborn: season-log listeners threw " + x.GetType().Name); }
+        }
+
+        static ListenerAction SmOnSeason(Event e)
+        {
+            SeasonTransitionEvent s = e as SeasonTransitionEvent;
+            if (s != null) { SmAdd(sSmSeasonT, SimClock.CurrentTicks); SmAdd(sSmSeasonS, (int)s.CurrentSeason); }
+            return ListenerAction.Keep;
+        }
+
+        static ListenerAction SmOnMelt(Event e)
+        {
+            WorldFreezingOrMeltingEvent m = e as WorldFreezingOrMeltingEvent;
+            if (m != null) { SmAdd(sSmMeltT, SimClock.CurrentTicks); SmAdd(sSmMeltA, m.Amount); }
+            return ListenerAction.Keep;
+        }
+
+        static void SmAdd<T>(List<T> l, T v) { if (l.Count >= kSmLogMax) l.RemoveAt(0); l.Add(v); }
+
+        // ---- M18 ---------------------------------------------------------------------------------------------------------------
+        public static class CbLotTypeHook
+        {
+            public static bool HelperHook(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType)
+            {
+                try { SmLotTypeFirst(lot, newType + "/" + commercialSubType + "/" + residentialSubType); }
+                catch (Exception x) { ShortcutLog("cloudedborn: lot-type page-in threw " + x.GetType().Name); }
+                return HelperOrig(lot, deleteInvalidObjects, newType, commercialSubType, residentialSubType);
+            }
+            public static bool HelperOrig(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType) { return false; } // receives EditTownModel.ChangeLotTypeHelper's original body
+        }
+
+        static void SmLotTypeFirst(Lot lot, string to)
+        {
+            if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;
+            int[] c = PatchCounters();
+            c[kSmTypeIn]++;
+            CbFirst(lot, "lot type change");
+            bool still = CbIndex(lot.LotId) >= 0;
+            if (still) c[kSmTypeOut]++;
+            else SmTypeCount(lot, out sSmTypeObjs, out sSmTypeBad);   // what EA's helper sees now (harness read-back)
+            DiagLine("cloudedborn: lot-type page-in lot=0x" + lot.LotId.ToString("X16") + " to=" + to + (still ? " STILL-OUT (EA reads an empty lot)" : " ok"));
+        }
+
+        static readonly Type sSmEditTown = typeof(Lot).Assembly.GetType("Sims3.Gameplay.EditTownModel");   // internal class
+        static int sSmTypeObjs = -1, sSmTypeBad = -1;
+        static void SmTypeCount(Lot lot, out int objs, out int bad)
+        {
+            MethodInfo m = sSmEditTown.GetMethod("IsNotValidCommunityLotObject", kStaticAll);
+            GameObject[] all = lot.GetObjects<GameObject>();
+            objs = all.Length; bad = m == null ? -1 : 0;
+            if (m != null) foreach (GameObject g in all) if (g != null && (bool)m.Invoke(null, new object[] { g })) bad++;
+        }
+
+        // ---- M4 ----------------------------------------------------------------------------------------------------------------
+        static string RcFestivalRefusal(Lot lot)
+        {
+            int markers = 0; bool sub = false;
+            try { markers = lot.GetObjects<SeasonalLotMarker>().Length; sub = lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival; }
+            catch (Exception) { return "festival check threw (unknown)"; }
+            if (!CloudedCore.FestivalRefused(markers, sub)) return null;
+            return "festival (markers=" + markers + " sub=" + lot.CommercialLotSubType + ")";
+        }
+
+        // ---- M2 / M5 -----------------------------------------------------------------------------------------------------------
+        // CbSpecialReplay's marker step: UpdateSeason as EA's PostWorldLoad; with the switch on and a missed 3:00 kick, the kick first
+        static void SmMarkerReplay(Lot lot)
+        {
+            SeasonalLotMarker[] ms = lot.GetObjects<SeasonalLotMarker>();
+            bool kicked = false;
+            if (ms.Length > 0 && ms[0] != null && CbSeasonOn() && Household.ActiveHousehold != null && sSmSeasonT.Count > 0)
+            {
+                long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours);
+                if (CloudedCore.KickMissed(CbBornSince(tph), sSmSeasonT[sSmSeasonT.Count - 1], SimClock.CurrentTicks, tph))
+                {
+                    kicked = ms[0].IsKickNeeded();   // EA's own: notification alarm, kFestivalStarted, venue preferences (vanilla's 3:00)
+                    if (kicked) PatchCounters()[kSmKick]++;
+                    CbDiag("cloudedborn: festival-kick lot=0x" + lot.LotId.ToString("X16") + " kicked=" + (kicked ? 1 : 0));
+                }
+            }
+            foreach (SeasonalLotMarker m in ms) if (m != null) m.UpdateSeason(false);
+            if (!kicked) return;
+            // Lot.ChangeSeason's tail (its Sim part is skipped: no Sim is reset or sent home at page-in)
+            if (lot.GetMetaAutonomyVenueType() == Sims3.Gameplay.Autonomy.MetaAutonomyVenueType.SpringFestival)
+            {
+                if (lot.CurrEggHuntController == null) lot.CurrEggHuntController = new EggHuntController(lot);
+            }
+            else if (lot.CurrEggHuntController != null) { lot.CurrEggHuntController.StopAndCleanEggHunt(); lot.CurrEggHuntController = null; }
+        }
+
+        public class CbEggHook
+        {
+            public void RefreshHook()
+            {
+                try
+                {
+                    EggHuntController h = (EggHuntController)(object)this;
+                    if (CbSeasonOn() && h.EggHuntLot != null && CbIndex(h.EggHuntLot.LotId) >= 0) { PatchCounters()[kSmEggs]++; CbFirst(h.EggHuntLot, "egg refresh"); }
+                }
+                catch (Exception x) { ShortcutLog("cloudedborn: egg refresh page-in threw " + x.GetType().Name); }
+                RefreshOrig();
+            }
+            public void RefreshOrig() { } // receives EggHuntController.RefreshEggs's original body
+        }
+
+        static void ApplyCloudedSeasonMutations()
+        {
+            Patch(sSmEditTown, "ChangeLotTypeHelper", typeof(CbLotTypeHook), "HelperHook", "HelperOrig");   // M18
+            Patch(typeof(EggHuntController), "RefreshEggs", typeof(CbEggHook), "RefreshHook", "RefreshOrig");   // M5, inert while off
+        }
+
+        // ---- M6 M8 M10 M12 M13: page-in season step (CbDayReplay, born and re-cloud) -----------------------------------------
+        static string SmSeasonStep(Lot lot, long t0)
+        {
+            if (!CbSeasonOn()) return null;
+            if (Household.ActiveHousehold == null) return "unknown-scope";
+            if (lot.Household != null && lot.Household == Household.ActiveHousehold) return "household";
+            int[] c = PatchCounters();
+            int si = CloudedCore.FirstAfter(sSmSeasonT, t0), seasons = sSmSeasonT.Count - si;
+            bool winter = false;
+            for (int i = si; i < sSmSeasonS.Count; i++) if (sSmSeasonS[i] == (int)Season.Winter) winter = true;
+            int flowers = 0, piles = 0, booths = 0, meltObjs = 0, snow = 0;
+            if (winter)
+                foreach (Wildflower w in lot.GetObjects<Wildflower>())
+                    if (w != null && !w.HasBeenDestroyed && SmCall(w, typeof(Wildflower), "OnBaseLifespanEnded", null)) flowers++;
+            if (seasons > 0)
+            {
+                foreach (LeafPile p in lot.GetObjects<LeafPile>())
+                {
+                    if (p == null || p.HasBeenDestroyed || SmField(typeof(LeafPile), "mIsRotten", p) is bool && (bool)SmField(typeof(LeafPile), "mIsRotten", p)) continue;
+                    EventListener l = SmField(typeof(LeafPile), "mOnSeasonTransitionEvent", p) as EventListener;
+                    if (!SmCall(p, typeof(LeafPile), "OnSeasonTransitioned", new object[] { null })) continue;
+                    if (l != null) try { EventTracker.RemoveListener(l); } catch (Exception) { }   // EA's handler answers Remove
+                    piles++;
+                }
+                Season now = SeasonsManager.CurrentSeason;
+                foreach (FacePaintingBooth b in lot.GetObjects<FacePaintingBooth>())
+                    if (b != null && SmCall(b, typeof(FacePaintingBooth), "UpdateParts", new object[] { now })) booths++;
+            }
+            int mi = CloudedCore.FirstAfter(sSmMeltT, t0);
+            if (mi < sSmMeltT.Count)
+            {
+                foreach (Snowman s in lot.GetObjects<Snowman>()) if (s != null && SmMeltReplay(s, typeof(Snowman), mi)) meltObjs++;
+                foreach (Sims3.Gameplay.Objects.Beds.Igloo g in lot.GetObjects<Sims3.Gameplay.Objects.Beds.Igloo>()) if (g != null && SmMeltReplay(g, g.GetType(), mi)) meltObjs++;
+            }
+            if (SeasonsManager.Enabled) { World.LotSnowUpdate(lot.LotId); snow = 1; }
+            c[kSmFlowers] += flowers; c[kSmPiles] += piles; c[kSmBooths] += booths; c[kSmMelt] += meltObjs; c[kSmSnow] += snow;
+            return "seasons=" + seasons + " winter=" + (winter ? 1 : 0) + " melts=" + (sSmMeltT.Count - mi) + " wildflowers=" + flowers + " leafpiles=" + piles
+                + " melt-objs=" + meltObjs + " booths=" + booths + " snow=" + snow;
+        }
+
+        // each missed freeze / melt event in order through EA's handler; stops when the handler answers Remove (melted away)
+        static bool SmMeltReplay(GameObject o, Type t, int from)
+        {
+            MethodInfo h = t.GetMethod("OnWorldFreezingOrMeltingListener", kInstAll);
+            FieldInfo lf = t.GetField("mMeltingListener", kInstAll);
+            if (h == null) { CbDiag("cloudedborn: season-step missing " + t.Name + ".OnWorldFreezingOrMeltingListener"); return false; }
+            for (int i = from; i < sSmMeltT.Count && !o.HasBeenDestroyed; i++)
+            {
+                EventListener l = lf != null ? lf.GetValue(o) as EventListener : null;
+                object r;
+                try { r = h.Invoke(o, new object[] { new WorldFreezingOrMeltingEvent(sSmMeltA[i]) }); }
+                catch (Exception x) { CbDiag("cloudedborn: season-step " + t.Name + " melt threw " + x.GetType().Name); return false; }
+                if (r is ListenerAction && (ListenerAction)r == ListenerAction.Remove)
+                {
+                    if (l != null) try { EventTracker.RemoveListener(l); } catch (Exception) { }
+                    break;
+                }
+            }
+            return true;
+        }
+
+        static bool SmCall(object o, Type t, string name, object[] args)
+        {
+            MethodInfo m = t.GetMethod(name, kInstAll);
+            if (m == null) { CbDiag("cloudedborn: season-step missing " + t.Name + "." + name); return false; }
+            try { m.Invoke(o, args); return true; } catch (Exception x) { CbDiag("cloudedborn: season-step " + t.Name + "." + name + " threw " + x.GetType().Name); return false; }
+        }
+
+        // harness (docs/370 §161 repros; stress, labelled as such in the queues):
+        //   (season changes: the agent's test_env season step)
+        //   recloud-melt:<amount>                        one kWorldFreezingOrMelting event (>0 melt, <0 freeze), as SeasonsManager sends
+        //   recloud-lottype:<hex|out|vacant>:<CommercialLotSubType>  EA's EditTownModel.ChangeLotType(lot, Commercial, sub) (resort
+        //       conversion path) on a lot id, the re-clouded lot (out) or recloud-kind:vacant's pick (vanilla arm); answers the objects
+        //       the new type forbids that are left (must be 0), the lot as EA's helper saw it (objects / forbidden before; fix arm: right
+        //       after the hook's page-in) and ensure-delta = after - before + forbidden (EA's ensure step; compared with the vanilla arm)
+        static string SmHarness(string op)
+        {
+            if (op.StartsWith("recloud-melt:"))
+            {
+                float a = float.Parse(op.Substring(13), System.Globalization.CultureInfo.InvariantCulture);
+                EventTracker.SendEvent(new WorldFreezingOrMeltingEvent(a));
+                return "recloud-melt: sent " + a + " logged=" + sSmMeltT.Count;
+            }
+            string[] ps = op.Substring(16).Split(':');
+            if (ps.Length != 2) return "recloud-lottype: REFUSED want <hex>:<CommercialLotSubType>";
+            ulong lid = 0;
+            if (ps[0] == "out") { foreach (ulong k in sRcLots.Keys) lid = k; }
+            else if (ps[0] == "vacant") lid = RcPickKind("vacant");
+            else lid = Convert.ToUInt64(ps[0].Replace("0x", ""), 16);
+            Lot lot = lid != 0 ? LotManager.GetLot(lid) : null;
+            if (lot == null) return "recloud-lottype: REFUSED no lot " + ps[0];
+            if (Household.ActiveHousehold == null || lot.Household != null) return "recloud-lottype: REFUSED household or unknown scope (lot.Household set)";
+            CommercialLotSubType sub = (CommercialLotSubType)Enum.Parse(typeof(CommercialLotSubType), ps[1], true);
+            bool wasOut = CbIndex(lot.LotId) >= 0;
+            sSmTypeObjs = sSmTypeBad = -1;
+            if (!wasOut) SmTypeCount(lot, out sSmTypeObjs, out sSmTypeBad);   // vanilla arm: the lot as EA's helper sees it
+            MethodInfo ct = sSmEditTown.GetMethod("ChangeLotType", kStaticAll, null, new Type[] { typeof(Lot), typeof(LotType), typeof(CommercialLotSubType), typeof(ResidentialLotSubType) }, null);
+            if (ct == null) return "recloud-lottype: REFUSED no EditTownModel.ChangeLotType(Lot, ..)";
+            bool ok = (bool)ct.Invoke(null, new object[] { lot, LotType.Commercial, sub, ResidentialLotSubType.kResidentialUndefined });
+            int after, left;
+            SmTypeCount(lot, out after, out left);
+            string res = "recloud-lottype: lot=0x" + lot.LotId.ToString("X16") + " to=" + lot.CommercialLotSubType + " ok=" + (ok ? 1 : 0) + " was-out=" + (wasOut ? 1 : 0)
+                + " out-now=" + (CbIndex(lot.LotId) >= 0 ? 1 : 0) + " forbidden-left=" + left + " objects-before=" + sSmTypeObjs + " forbidden-before=" + sSmTypeBad
+                + " objects-after=" + after + " ensure-delta=" + (sSmTypeObjs < 0 ? "?" : (after - sSmTypeObjs + sSmTypeBad).ToString());
+            DiagLine(res);
+            return res;
+        }
+
+        static object SmField(Type t, string name, object o)
+        {
+            FieldInfo f = t.GetField(name, kInstAll);
+            return f != null ? f.GetValue(o) : null;
+        }
+    }
+}
