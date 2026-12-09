@@ -194321,14 +194321,18 @@
       },
       "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 ": {
         "match": [
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 29 equal 0 differs 0 disposed 0 lost 0 urns 29 ghost 29 ghost-lost 0 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 5 equal 0 differs 0 disposed 0 lost 0 urns 5 ghost 5 ghost-lost 0 hash 6F9C6401"
         ],
         "noMatch": [
           "clouded-ids: deadrel dead 0 new 0 equal 0 differs 0 disposed 0 lost 0 urns 0 ghost 0 ghost-lost 0 hash 00000000",
           "clouded-ids: deadrel dead 4 new 0 equal 3 differs 1 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 1 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 3 new 0 equal 3 differs 0 disposed 0 lost 1 urns 3 ghost 3 ghost-lost 0 hash 1A2B3C4D",
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 0 equal 29 differs 0 disposed 0 lost 0 urns 28 ghost 28 ghost-lost 1 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 0 equal 5 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 1 hash 6F9C6401"
         ]
       },
       "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ": {
@@ -195190,14 +195194,18 @@
       },
       "clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 ": {
         "match": [
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 29 equal 0 differs 0 disposed 0 lost 0 urns 29 ghost 29 ghost-lost 0 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 5 equal 0 differs 0 disposed 0 lost 0 urns 5 ghost 5 ghost-lost 0 hash 6F9C6401"
         ],
         "noMatch": [
           "clouded-ids: deadrel dead 0 new 0 equal 0 differs 0 disposed 0 lost 0 urns 0 ghost 0 ghost-lost 0 hash 00000000",
           "clouded-ids: deadrel dead 4 new 0 equal 3 differs 1 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 1 lost 0 urns 4 ghost 4 ghost-lost 0 hash 1A2B3C4D",
           "clouded-ids: deadrel dead 3 new 0 equal 3 differs 0 disposed 0 lost 1 urns 3 ghost 3 ghost-lost 0 hash 1A2B3C4D",
-          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D"
+          "clouded-ids: deadrel dead 4 new 0 equal 4 differs 0 disposed 0 lost 0 urns 4 ghost 3 ghost-lost 1 hash 1A2B3C4D",
+          "clouded-ids: deadrel dead 29 new 0 equal 29 differs 0 disposed 0 lost 0 urns 28 ghost 28 ghost-lost 1 hash E28A96DE",
+          "clouded-ids: deadrel dead 5 new 0 equal 5 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 1 hash 6F9C6401"
         ]
       },
       "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 ": {

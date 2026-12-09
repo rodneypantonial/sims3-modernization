@@ -145,6 +145,12 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.UrnAlarmAtIn(true, -1, 1) == 0, "daily spawn alarm at page-out: spawn alarm at page-in");
         Check(CloudedIdentityCore.UrnAlarmAtIn(true, 24, 2) == 22, "required idle 24 h, 2 h out: 22 h idle left");
         Check(CloudedIdentityCore.UrnAlarmAtIn(true, 5, 30) == 0, "idle over while out: the daily spawn alarm");
+        // deadrel census: a held urn's alarm counts (SV 1209: ref 29, 28 live + 1 held = 0 lost)
+        Check(CloudedIdentityCore.GhostLost(29, 28, 1) == 0, "held urn alarm counts as present");
+        Check(CloudedIdentityCore.GhostLost(29, 28, 0) == 1, "alarm gone from live and held: lost 1");
+        Check(CloudedIdentityCore.GhostLost(5, 3, 1) == 1, "one held, one gone: lost 1");
+        Check(CloudedIdentityCore.GhostLost(4, 4, 1) == 0, "more than the reference: never negative");
+        Check(CloudedIdentityCore.GhostLost(-1, 0, 0) == 0, "no reference yet: 0");
         Check(!CloudedIdentityCore.DeadDescPlayer(true, true, false, false, true), "dead, homeless, no Sim: known non-player");
         Check(CloudedIdentityCore.DeadDescPlayer(false, true, false, false, false), "no active household: unknown = player");
         Check(CloudedIdentityCore.DeadDescPlayer(true, true, true, false, true), "dead but still in a household: the player check decides");
