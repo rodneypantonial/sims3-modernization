@@ -44,5 +44,54 @@ namespace Ts3Fixes
 
         // second phase, after the page-in: bind when the building's CareerLocation exists, else lend for the EA call
         public static int Finish(bool buildingReady) { return buildingReady ? kBind : kLend; }
+
+        // ---- docs/370 sec. 158.1: a leave or relocation of a parked career before its building is initialised ----
+        // NRaas Corrections.FixCareer (Overwatch load cleanup, OnDelayedWorldLoadFinished) reads CareerLoc == null on a parked
+        // career and calls LeaveJobNow(kJobBecameInvalid), or moves the job to the closest loaded building of the career. Its
+        // reason is "no location": once the building is in and bound the reason is gone. EA's own kJobBecameInvalid callers
+        // (boarding school, university) have other reasons and keep the vanilla gate (page in, bind or lend, run).
+        public const int kReasonInvalid = 9;   // Career.LeaveJobReason.kJobBecameInvalid [verified enum order]
+        public const int kLnRun = 0, kLnGate = 1, kLnResolve = 2, kLnDefer = 3;
+        public static int LastLeave;   // offline branch coverage; kLeavePaths returns in LeaveNow
+        public const int kLeavePaths = 5;
+
+        // outermost LeaveJob / LeaveJobNow frame: run (bound, or a description being disposed), gate (page in, bind or lend, run),
+        // resolve (bind now; skip the call when the location is then valid) or defer (skip; RhLjStep decides after the bind)
+        public static int LeaveNow(bool parked, bool ownerValid, int reason, bool modCaller, bool bindNow)
+        {
+            if (!parked) { LastLeave = 0; return kLnRun; }
+            if (!ownerValid) { LastLeave = 1; return kLnRun; }   // SimDescription.Dispose: the leave must happen now (lend)
+            if (reason != kReasonInvalid || !modCaller) { LastLeave = 2; return kLnGate; }
+            if (bindNow) { LastLeave = 3; return kLnResolve; }
+            LastLeave = 4; return kLnDefer;   // never dropped: kept with its reason until the bind decides
+        }
+
+        // a relocation (Career.CareerLoc setter) of a parked career to another building, outside our own bind / gate: deferred
+        public static bool BlockReloc(bool parked, bool valueNull, bool sameOwner, bool ours)
+        {
+            return parked && !valueNull && !sameOwner && !ours;
+        }
+
+        // one deferred leave / relocation per tick: wait while parked; once bound its reason ("no location") is gone (resolved);
+        // when the bind left it without a location the reason holds (rerun the call); a job the Sim no longer has is obsolete
+        public const int kDsWait = 0, kDsResolved = 1, kDsObsolete = 2, kDsRerun = 3;
+        public static int DeferStep(bool ownerValid, bool current, bool parked, bool locValid)
+        {
+            if (!ownerValid || !current) return kDsObsolete;
+            if (parked) return kDsWait;
+            return locValid ? kDsResolved : kDsRerun;
+        }
+
+        // the caller frame's assembly: 0 skip (runtime), 1 EA, 2 a mod (NRaas, StoryProgression, any other script mod)
+        public static int FrameKind(string assembly)
+        {
+            if (assembly == null || assembly == "mscorlib" || assembly == "System" || assembly == "System.Xml") return 0;
+            switch (assembly)
+            {
+                case "Sims3GameplaySystems": case "Sims3GameplayObjects": case "ScriptCore": case "SimIFace": case "UI":
+                case "Sims3Metadata": case "Sims3StoreObjects": return 1;
+            }
+            return 2;
+        }
     }
 }

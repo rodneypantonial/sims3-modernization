@@ -282,5 +282,6 @@
  { "file":"CloudedRhGate.cs","text":"if ((want == \"hh\" && !player) || (want == \"npc\" && player) || k.CareerManager == null) continue;","cls":"harness","test":"pin (harness)" },
  { "file":"CloudedRhGate.cs","text":"if (kase == \"marry\" && (Household.ActiveHousehold == null || k.Household == Household.ActiveHousehold)) continue;","cls":"harness","test":"pin (harness)" },
  { "file":"CloudedRhGate.cs","text":"if (act == null || d.Household == act) return \"cloudedborn: rhgate marry no NPC / no active household\" + counts;","cls":"harness","test":"pin (harness)" },
- { "file":"CloudedRhGate.cs","text":"if (d.Household != null) d.Household.Remove(d);","cls":"harness","test":"pin (harness: repro moves an NPC into the household)" }
+ { "file":"CloudedRhGate.cs","text":"if (d.Household != null) d.Household.Remove(d);","cls":"harness","test":"pin (harness: repro moves an NPC into the household)" },
+ { "file":"CloudedRhGate.cs","text":"RhLjLog(\"cloudedborn: rhleave deferred sim=\" + d.FullName + \" job \" + RhOcc(c) + \" reason \" + (Career.LeaveJobReason)reason + \" by \" + who + \" scope \" + RhScope(d));","cls":"read","test":"pin (log only: the scope of a deferred pre-init leave, docs/370 sec. 158.1; the deferral has no scope rule, every scope keeps its job)" }
 ]

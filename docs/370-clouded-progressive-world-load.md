@@ -6756,3 +6756,39 @@ Second job `bp-careers-park-all` (repro `careers-park-all-bp`, Bridgeport, caree
 `RhGateTarget`), switch, age-up, T4, rabbit-hole re-cloud refused, 10 min ultra, `missed 0`, no Sim lost a job.
 Open: a re-cloud wiring that lifts the
 rabbit-hole object pin (then `RhRecloudRowBits` must mark the row, else the parked jobs read "no out row may host it").
+
+### 158.1 Pre-init leave and relocation (NRaas Overwatch delayed-load cleanup; 2026-12-09, built, not run)
+
+**Bug [verified in sv-l1 1208n logs + NRaas source, read only].** A household Sim lost Political:6 and 5 NPCs lost Science / Grocery
+jobs; all were parked, none held. Overwatch's load cleanup (`CleanupCareers.OnDelayedWorldLoadFinished` ->
+`Corrections.FixCareer`) reads `CareerLoc == null` on a parked career, finds no closer building and calls
+`LeaveJobNow(kJobBecameInvalid)` directly. `LeaveJobNow` is not a gate entry; the Career-level lend came inside EA's body with the
+building not created yet (`rhhh read before init ... why=leave job`), so EA left the job. FixCareer can also move the job to the
+closest loaded building of the career (`CareerLoc` setter, then `Workers.Add`): on Bridgeport that silently relocates a parked job.
+
+**Fix.** Every outermost leave frame decides once before EA's body (`RhLjEnter`, `CloudedRhGateCore.LeaveNow`): `Career.LeaveJob`,
+`Career.LeaveJobNow`, `School.LeaveJobNow`, the EA overrides that work after `base.LeaveJobNow` (Business, Criminal, Education,
+FortuneTellerCareer, Journalism, LawEnforcement, Medical, ProSports, SportsAgentCareer: one hook class each) and `Film.LeaveJob`;
+inner frames of the chain only lend (depth counter). For a parked career:
+- a mod caller (first frame outside our hooks and the EA leave chain is not an EA assembly, `FrameKind`) with `kJobBecameInvalid`
+  (the "no location" reason): resolve = bind now when the building is ready on the live sim thread, then skip the call when the
+  location is valid (the reason is gone); else defer = skip and keep the call with its reason;
+- every other leave (EA's own `kJobBecameInvalid` callers, boarding school and university, included): the gate (page in, bind or
+  lend), then EA as before;
+- a description being disposed: run now (lend).
+A `CareerLoc` setter on a parked career to another building, outside our bind / gate / rebind, is held back the same way (only a career with its owner id: a new career EA assigns has none)
+(`BlockReloc`). `RhLjStep` (every `RhTick`) settles each deferred call once its career is no longer parked (`DeferStep`): bound with a
+location = resolved (a held-back relocation's stray `Workers` entry is removed); bound without one = rerun (the most-derived
+`LeaveJobNow` with the kept reason, or the relocation); Sim gone or job changed = obsolete. Never dropped; nothing saved (script
+statics). The new hooks are required for park (`RhGateOk`, fail closed). Mod career types with their own unhooked `LeaveJobNow`
+override still run their part before our frame (logged once, `rhleave partial type=`).
+
+**Tests.** `RhGateTest`: LeaveNow 160 combos, returns 5/5; DeferStep outcomes 4/4; BlockReloc 16 rows; FrameKind EA / runtime /
+mod. Core mutants 32/32 (17 new), game mutants 51/51 (22 new: an outermost hook missing or running on skip, depth leak, mod caller
+ignored, resolve off thread or without a location, deferred call forgotten, step never runs or reruns while parked, rerun without
+its reason, own bind or a new AssignJob career blocked, reset keeps calls, ...). Harness ops `rhgate-leaveinvalid[:hh|npc]` (FixCareer's leave from a
+non-EA frame: `kept True`) and `rhgate-reloc` (FixCareer's relocation: `unmoved True`); `rhgate` adds
+`leave deferred / resolved / rerun / obsolete / reloc / pending / partial`. Queue `careers-park-all-rerun-1209.json` adds the steps
+to both repros and the two sv-l1 jobs (`sv-l1-prosports-careers`, `sv-l1-rhquery-careers` on repro `clouded-rhquery-sv-parkall`,
+its hold-design `held 0` counts relaxed), forbidding `rhleave threw` and `rhhh read before init ... why=leave job|school`.
+Ledger docs/51 §736.

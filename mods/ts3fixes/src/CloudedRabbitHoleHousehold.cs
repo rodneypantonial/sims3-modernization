@@ -1018,11 +1018,12 @@ namespace Ts3Fixes
             }
             public void HolidayOrig() { }
             // EA unlinks the location's workers, adds the rabbit-hole map tag and clears CareerLoc (setter: owner id too, as vanilla)
+            // docs/370 sec. 158.1: the outermost leave frame decides (resolve / defer a mod's pre-init leave, else gate); inner frames lend
             public void LeaveHook(Career.LeaveJobReason reason)
             {
-                Career c = (Career)(object)this;
-                List<RhHhLent> l = RhHhParkedOcc(c) ? RhHhLend(c.OwnerDescription, "leave job") : null;
-                try { LeaveOrig(reason); } finally { RhHhUnlend(l); }
+                List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);
+                if (l == kLjSkip) return;
+                try { LeaveOrig(reason); } finally { RhLjExit(l); }
             }
             public void LeaveOrig(Career.LeaveJobReason reason) { }
         }
@@ -1031,9 +1032,9 @@ namespace Ts3Fixes
         {
             public void LeaveHook(Career.LeaveJobReason reason)
             {
-                Career c = (Career)(object)this;
-                List<RhHhLent> l = RhHhParkedOcc(c) ? RhHhLend(c.OwnerDescription, "leave school") : null;
-                try { LeaveOrig(reason); } finally { RhHhUnlend(l); }
+                List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 158.1
+                if (l == kLjSkip) return;
+                try { LeaveOrig(reason); } finally { RhLjExit(l); }
             }
             public void LeaveOrig(Career.LeaveJobReason reason) { }
         }

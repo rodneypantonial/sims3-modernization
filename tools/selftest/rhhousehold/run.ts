@@ -161,6 +161,23 @@ const gCoreMutants: [string, string, string][] = [
   ['household creation skipped', 'return scope == CloudedRhLiveCore.kHousehold || windowDue;', 'return windowDue;'],
   ['NPC creation storms', 'return scope == CloudedRhLiveCore.kHousehold || windowDue;', 'return true;'],
   ['unknown entry pages in', 'return entry >= 0 && entry < kEntries;', 'return true;'],
+  ['leave: bound career deferred', 'if (!parked) { LastLeave = 0; return kLnRun; }', 'if (false) { LastLeave = 0; return kLnRun; }'],
+  ['leave: disposing description deferred', 'if (!ownerValid) { LastLeave = 1; return kLnRun; }', 'if (false) { LastLeave = 1; return kLnRun; }'],
+  ['leave: EA invalid reason deferred', 'if (reason != kReasonInvalid || !modCaller)', 'if (reason != kReasonInvalid)'],
+  ['leave: any mod reason deferred', 'if (reason != kReasonInvalid || !modCaller)', 'if (!modCaller)'],
+  ['leave: mod pre-init leave runs', 'if (reason != kReasonInvalid || !modCaller)', 'if (true)'],
+  ['leave: resolve without a building', 'if (bindNow) { LastLeave = 3; return kLnResolve; }', 'if (true) { LastLeave = 3; return kLnResolve; }'],
+  ['leave: never resolves', 'if (bindNow) { LastLeave = 3; return kLnResolve; }', 'if (false) { LastLeave = 3; return kLnResolve; }'],
+  ['leave: defer drops (runs)', 'LastLeave = 4; return kLnDefer;', 'LastLeave = 4; return kLnRun;'],
+  ['reloc: our bind blocked', 'return parked && !valueNull && !sameOwner && !ours;', 'return parked && !valueNull && !sameOwner;'],
+  ['reloc: same building blocked', 'return parked && !valueNull && !sameOwner && !ours;', 'return parked && !valueNull && !ours;'],
+  ['reloc: never blocked', 'return parked && !valueNull && !sameOwner && !ours;', 'return false;'],
+  ['defer: obsolete ignored', 'if (!ownerValid || !current) return kDsObsolete;', 'if (!ownerValid) return kDsObsolete;'],
+  ['defer: rerun while parked', 'if (parked) return kDsWait;', 'if (false) return kDsWait;'],
+  ['defer: rerun after a good bind', 'return locValid ? kDsResolved : kDsRerun;', 'return kDsRerun;'],
+  ['defer: dropped when the reason holds', 'return locValid ? kDsResolved : kDsRerun;', 'return kDsResolved;'],
+  ['frames: EA counted as a mod', 'case "Sims3Metadata": case "Sims3StoreObjects": return 1;', 'case "Sims3Metadata": case "Sims3StoreObjects": return 2;'],
+  ['frames: runtime counted', 'if (assembly == null || assembly == "mscorlib" || assembly == "System" || assembly == "System.Xml") return 0;', 'if (assembly == null) return 0;'],
   ['bind before the building is made', 'return buildingReady ? kBind : kLend;', 'return kBind;'],
   ['never binds', 'return buildingReady ? kBind : kLend;', 'return kLend;'],
 ];
@@ -189,7 +206,40 @@ function gatePins(x: Src): string[] {
   const pin = (ok: boolean, what: string) => { if (!ok) bad.push(what); };
   // the gate runs before EA's body at every change entry (a gate after the body would let EA drop / misread the career)
   pin(before(x.gate, 'kEnAcquire', 'AcqOrig'), 'AcquireOccupation gated before EA');
-  pin(before(x.gate, 'kEnLeave', 'LeaveOrig'), 'Career.LeaveJob gated before EA');
+  // docs/370 sec. 158.1: every outermost leave frame decides before EA's body (LeaveJob gate inside RhLjEnter)
+  const enter = (code: string, call: string, orig: string) =>
+    code.split(`List<RhHhLent> l = RhLjEnter(${call});`).slice(1).some(t => /^[^\n]*\n\s*if \(l == kLjSkip\) return;\n\s*try \{ /.test(t) && t.split('\n')[2].includes(`try { ${orig}; } finally { RhLjExit(l); }`));
+  pin(/sRhLjDeferred\+\+;\s*RhLjLog\(/.test(x.gate), 'defer path leaves the depth alone until its skip');
+  pin(enter(x.gate, '(Career)(object)this, (int)reason, "leave job", true', 'LeaveOrig(showTNS, reason)'), 'Career.LeaveJob: outermost decision + gate before EA');
+  pin(enter(x.hh, '(Career)(object)this, (int)reason, "leave job", false', 'LeaveOrig(reason)'), 'Career.LeaveJobNow: outermost decision before EA');
+  pin(enter(x.hh, '(Career)(object)this, (int)reason, "leave school", false', 'LeaveOrig(reason)'), 'School.LeaveJobNow: outermost decision before EA');
+  for (const [t, h] of [['Business', 'RhLjBusiness'], ['Criminal', 'RhLjCriminal'], ['Education', 'RhLjEducation'], ['FortuneTellerCareer', 'RhLjFortune'], ['Journalism', 'RhLjJournalism'], ['LawEnforcement', 'RhLjLaw'], ['Medical', 'RhLjMedical'], ['ProSports', 'RhLjProSports'], ['SportsAgentCareer', 'RhLjAgent']]) {
+    pin(x.gate.includes(`ok &= RhLjHook(typeof(${t}), typeof(${h}), lr);`), 'outermost LeaveJobNow hooked: ' + t);
+    pin(x.gate.includes(`public class ${h} { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } }`), 'override hook decides before EA: ' + h);
+  }
+  pin(x.gate.includes('ok &= Patch(typeof(Film), "LeaveJob"') && x.gate.includes('List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", true); if (l == kLjSkip) return; try { LeaveOrig(showTNS, r); }'), 'Film.LeaveJob outermost');
+  pin(x.gate.includes('ok &= Patch(typeof(Career), "set_CareerLoc"') && x.gate.includes('public void SetHook(CareerLocation value) { if (RhLjBlockReloc((Career)(object)this, value)) return; SetOrig(value); }'), 'relocation setter hooked before EA');
+  pin(/sHkGateLjn = RhLjInstall\(\);/.test(x.gate) && /sHkGateCreate && sHkGateLjn; \}/.test(x.gate), 'pre-init leave hooks required for park (fail closed)');
+  // inner frames only lend; the depth always comes back
+  pin(/if \(sLjDepth > 0 \|\| d == null\) \{ sLjDepth\+\+; return RhHhParkedOcc\(c\) \? RhHhLend\(d, why\) : null; \}/.test(x.gate), 'inner leave frames lend only');
+  pin(/static void RhLjExit\(List<RhHhLent> l\) \{ if \(sLjDepth > 0\) sLjDepth--; RhHhUnlend\(l\); \}/.test(x.gate), 'exit restores depth and unlends');
+  pin((x.gate.match(/sLjDepth--;\s*return kLjSkip;/g) || []).length === 2, 'both skip paths restore the depth');
+  // the pre-init caller: a mod's invalid-location leave of a parked career; deferred, never dropped
+  pin(/bool mod = reason == CloudedRhGateCore\.kReasonInvalid && RhLjModCaller\(out who\);/.test(x.gate), 'mod caller read for kJobBecameInvalid');
+  pin(/bool bindNow = mod && GameStates\.IsLiveState && !OnWorker\(\) && RhBindable\(d\);/.test(x.gate), 'resolve binds only on the live sim thread with the building ready');
+  pin(/a = CloudedRhGateCore\.LeaveNow\(true, d\.IsValidDescription, reason, mod, bindNow\);/.test(x.gate), 'LeaveNow decides');
+  pin(/if \(RhLocValid\(c\)\) \{ sRhLjResolved\+\+;[^\n]*sLjDepth--; return kLjSkip; \}\s*a = CloudedRhGateCore\.kLnDefer;/.test(x.gate), 'resolve skips only with a valid location, else defers');
+  pin(/sRhLjLeave\[c\] = reason;/.test(x.gate), 'defer keeps the call with its reason');
+  pin(/if \(a == CloudedRhGateCore\.kLnGate \|\| leaveJob\) l = RhGate\(d, CloudedRhGateCore\.kEnLeave, false\);/.test(x.gate), 'other leaves: the gate as before');
+  pin(/RhLjStep\(\);[^\n]*\n\s*if \(sRhHeld\.Count == 0\) return;/.test(x.proxy), 'deferred step runs every RhTick, before the held check');
+  pin(/int s = CloudedRhGateCore\.DeferStep\(d != null && d\.IsValidDescription, current, parked, RhLocValid\(c\)\);\s*if \(s == CloudedRhGateCore\.kDsWait\) return;/.test(x.gate), 'deferred step waits while parked');
+  pin(/bool current = held \|\| \(cm != null && \(cm\.Occupation == c \|\| cm\.School == c\)\);/.test(x.gate) && /bool parked = held \|\| RhHhParkedOcc\(c\);/.test(x.gate), 'held careers count as current and parked');
+  pin(/MethodInfo m = c\.GetType\(\)\.GetMethod\("LeaveJobNow"[^\n]*\n[^\n]*Bind\(typeof\(Action<Career\.LeaveJobReason>\), c, m\)\)\(\(Career\.LeaveJobReason\)reason\);/.test(x.gate), 'rerun calls the most-derived LeaveJobNow with the kept reason');
+  pin(/else c\.CareerLoc = to;/.test(x.gate) && /to\.Workers\.Remove\(d\);/.test(x.gate), 'relocation rerun / stray Workers entry removed');
+  pin(/if \(g == ObjectGuid\.InvalidObjectGuid\) return false;\s*bool same = /.test(x.gate), 'a new career EA assigns (no owner id) is never held back');
+  pin(/if \(!CloudedRhGateCore\.BlockReloc\(true, value == null, same, sRhGating \|\| sRhRebind\)\) return false;/.test(x.gate), 'relocation: our own bind / gate pass');
+  pin(/RhLjReset\(\); \}/.test(x.gate) && /sRhLjLeave\.Clear\(\); sRhLjReloc\.Clear\(\); sLjDepth = 0;/.test(x.gate), 'reset clears the deferred calls (statics only, nothing saved)');
+  pin(/if \(m\.Name == "LeaveJob" \|\| m\.Name == "LeaveJobNow"\) continue;/.test(x.gate) && /m\.DeclaringType\.Assembly == ours\) continue;/.test(x.gate), 'caller frame skips our hooks and the EA leave chain');
   pin(before(x.gate, 'kEnLevel', 'PromOrig') && before(x.gate, 'kEnLevel', 'DemOrig') && before(x.gate, 'kEnLevel', 'XpOrig'), 'promote / demote / level-up gated before EA');
   pin(before(x.gate, 'kEnHouseholdAdd', 'AddOrig'), 'Household.Add gated before EA');
   pin(/List<RhHhLent> l = RhGate\(d, CloudedRhGateCore\.kEnActiveChange, true\);[\s\S]{0,200}try \{ ActiveOrig\(newHousehold, bForce\); \}/.test(x.gate), 'active household change gated before EA');
@@ -232,13 +282,35 @@ const gNow = gatePins(srcNow);
 for (const b of gNow) { fails++; console.log('FAIL gate pin: ' + b); }
 const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'delete the acquire gate', 'List<RhHhLent> l = RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false);', 'List<RhHhLent> l = null;'],
-  ['gate', 'delete the leave gate', 'List<RhHhLent> l = RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLeave, false);', 'List<RhHhLent> l = null;'],
+  ['hh', 'Career.LeaveJobNow lends only again', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhHhParkedOcc((Career)(object)this) ? RhHhLend(((Career)(object)this).OwnerDescription, "leave job") : null;'],
+  ['hh', 'School.LeaveJobNow skip ignored', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 158.1\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 158.1'],
+  ['gate', 'Medical override not hooked', 'ok &= RhLjHook(typeof(Medical), typeof(RhLjMedical), lr);', ''],
+  ['gate', 'LawEnforcement override runs on skip', 'public class RhLjLaw { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return;', 'public class RhLjLaw { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false);'],
+  ['gate', 'relocation setter not hooked', 'ok &= Patch(typeof(Career), "set_CareerLoc"', 'ok &= true || Patch(typeof(Career), "set_CareerLoc"'],
+  ['gate', 'park without the pre-init leave hooks', 'sHkGateCreate && sHkGateLjn; }', 'sHkGateCreate; }'],
+  ['gate', 'inner frame decides again', 'if (sLjDepth > 0 || d == null) { sLjDepth++;', 'if (d == null) { sLjDepth++;'],
+  ['gate', 'depth leak on defer', 'sRhLjDeferred++;', 'sRhLjDeferred++; sLjDepth++;'],
+  ['gate', 'mod caller ignored', 'bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who);', 'bool mod = false; who = "-";'],
+  ['gate', 'resolve off the sim thread', 'bool bindNow = mod && GameStates.IsLiveState && !OnWorker() && RhBindable(d);', 'bool bindNow = mod && RhBindable(d);'],
+  ['gate', 'resolve skips without a location', 'if (RhLocValid(c)) { sRhLjResolved++;', 'if (true) { sRhLjResolved++;'],
+  ['gate', 'deferred call forgotten', 'sRhLjLeave[c] = reason;', ''],
+  ['gate', 'LeaveJob no longer gated', 'if (a == CloudedRhGateCore.kLnGate || leaveJob) l = RhGate(d, CloudedRhGateCore.kEnLeave, false);', 'if (leaveJob) l = RhGate(d, CloudedRhGateCore.kEnLeave, false);'],
+  ['proxy', 'deferred step never runs', 'RhLjStep();   // docs/370 sec. 158.1', '//'],
+  ['gate', 'deferred step reruns while parked', 'if (s == CloudedRhGateCore.kDsWait) return;', ''],
+  ['gate', 'held career counted as gone', 'bool current = held || (cm != null', 'bool current = (cm != null'],
+  ['gate', 'rerun drops the reason', '((Career.LeaveJobReason)reason);', '(Career.LeaveJobReason.kNone);'],
+  ['gate', 'stray Workers entry kept', 'to.Workers.Remove(d);', 'to.Workers.Contains(d);'],
+  ['gate', 'AssignJob of a parked Sim blocked', 'if (g == ObjectGuid.InvalidObjectGuid) return false;\n            bool same', 'bool same'],
+  ['gate', 'own bind blocked','same, sRhGating || sRhRebind)) return false;', 'same, false)) return false;'],
+  ['gate', 'reset keeps deferred calls', 'sRhLjLeave.Clear(); sRhLjReloc.Clear(); sLjDepth = 0;', 'sLjDepth = 0;'],
+  ['gate', 'caller is our own hook frame', 'm.DeclaringType.Assembly == ours) continue;', 'false) continue;'],
+  ['gate', 'delete the leave gate', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);', 'List<RhHhLent> l = null;'],
   ['gate', 'delete the household-add gate', 'List<RhHhLent> l = RhGate(simDescription, CloudedRhGateCore.kEnHouseholdAdd,', 'List<RhHhLent> l = RhNo(simDescription, CloudedRhGateCore.kEnHouseholdAdd,'],
   ['gate', 'delete the active-household gate', 'List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnActiveChange, true);', 'List<RhHhLent> l = null;'],
   ['gate', 'delete the creation gate', 'RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));', ''],
   ['hh', 'delete the assign-job gate', 'RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignJob, false)', 'null'],
   ['hh', 'delete the desc-school gate', 'List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);', 'List<RhHhLent> l = null;'],
-  ['gate', 'rebind after the EA body (leave)', 'List<RhHhLent> l = RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLeave, false);\n                try { LeaveOrig(showTNS, reason); } finally { RhHhUnlend(l); }', 'LeaveOrig(showTNS, reason);\n                RhHhUnlend(RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLeave, false));'],
+  ['gate', 'rebind after the EA body (leave)', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);   // sec. 158.1: the gate inside\n                if (l == kLjSkip) return;\n                try { LeaveOrig(showTNS, reason); } finally { RhLjExit(l); }', 'LeaveOrig(showTNS, reason);\n                RhLjExit(RhLjEnter((Career)(object)this, (int)reason, "leave job", true));'],
   ['gate', 'rebind after the EA body (acquire)', 'List<RhHhLent> l = RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false);\n                try { return AcqOrig(p); } finally { RhHhUnlend(l); }', 'bool r = AcqOrig(p); RhHhUnlend(RhGate(RhCmOwner((CareerManager)(object)this), CloudedRhGateCore.kEnAcquire, false)); return r;'],
   ['gate', 'creation gate before FixHook', 'CreateOrig();\n                Sim s = (Sim)(object)this;\n                RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));', 'Sim s = (Sim)(object)this;\n                RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));\n                CreateOrig();'],
   ['hh', 'invert the scope test (household rule)', 'if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return "rabbit hole bound job";', 'if (!RhHhOn() && RhScope(d) != CloudedRhLiveCore.kHousehold) return "rabbit hole bound job";'],

@@ -161,6 +161,7 @@ namespace Ts3Fixes
         // CbStep, once a frame: every held job is rebound once no rabbit-hole row is out and every page-in finished its replay
         static void RhTick()
         {
+            RhLjStep();   // docs/370 sec. 158.1: deferred pre-init leaves / relocations, once their career is bound
             if (sRhHeld.Count == 0) return;
             long now = CbNowUs();
             if (sRhSince == 0) sRhSince = now;

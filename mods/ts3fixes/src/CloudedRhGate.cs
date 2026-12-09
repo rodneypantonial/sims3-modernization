@@ -51,7 +51,7 @@ namespace Ts3Fixes
         // ---- the gate ----
         static bool sRhGating;
         static int sRhGateRuns, sRhGateYields, sRhGateUnholds, sRhGateBinds, sRhGateLends, sRhGateMissed;
-        static void RhGateReset() { sRhParkLot.Clear(); sRhGating = false; sRhGateRuns = sRhGateYields = sRhGateUnholds = sRhGateBinds = sRhGateLends = sRhGateMissed = 0; }
+        static void RhGateReset() { sRhParkLot.Clear(); sRhGating = false; sRhGateRuns = sRhGateYields = sRhGateUnholds = sRhGateBinds = sRhGateLends = sRhGateMissed = 0; RhLjReset(); }
 
         static readonly string[] kRhGateNames = { "acquire", "assign job", "assign school", "desc school", "leave job", "level", "household add", "active household", "creation" };
 
@@ -192,7 +192,7 @@ namespace Ts3Fixes
         }
 
         // ---- gate hooks (before EA's body; creation after it) ----
-        static bool sHkGateAcq, sHkGateLeave, sHkGateLevel, sHkGateHh, sHkGateActive, sHkGateCreate;
+        static bool sHkGateAcq, sHkGateLeave, sHkGateLevel, sHkGateHh, sHkGateActive, sHkGateCreate, sHkGateLjn;
         static void RhGateInstall()
         {
             sHkGateAcq = Patch(typeof(CareerManager), "AcquireOccupation", new Type[] { typeof(AcquireOccupationParameters) }, typeof(RhGateManagerHook), "AcqHook", "AcqOrig");
@@ -203,10 +203,11 @@ namespace Ts3Fixes
             sHkGateHh = Patch(typeof(Household), "Add", new Type[] { typeof(SimDescription) }, typeof(RhGateHouseholdHook), "AddHook", "AddOrig");
             sHkGateActive = Patch(typeof(PlumbBob), "CheckForChangeInActiveHousehold", new Type[] { typeof(Household), typeof(bool) }, typeof(RhGateStaticHooks), "ActiveHook", "ActiveOrig");
             sHkGateCreate = Patch(typeof(Sim), "OnCreation", Type.EmptyTypes, typeof(RhGateSimHook), "CreateHook", "CreateOrig");
-            TunedLog("rhgate", RhGateOk(), "occupation gate hooks acquire " + sHkGateAcq + " leave " + sHkGateLeave + " level " + sHkGateLevel + " household " + sHkGateHh + " active " + sHkGateActive + " creation " + sHkGateCreate);
+            sHkGateLjn = RhLjInstall();
+            TunedLog("rhgate", RhGateOk(), "occupation gate hooks acquire " + sHkGateAcq + " leave " + sHkGateLeave + " level " + sHkGateLevel + " household " + sHkGateHh + " active " + sHkGateActive + " creation " + sHkGateCreate + " pre-init leave " + sHkGateLjn);
         }
         // a gate hook that did not install: no career parks (RhParkOn, fail closed: the old hold)
-        static bool RhGateOk() { return sHkGateAcq && sHkGateLeave && sHkGateLevel && sHkGateHh && sHkGateActive && sHkGateCreate; }
+        static bool RhGateOk() { return sHkGateAcq && sHkGateLeave && sHkGateLevel && sHkGateHh && sHkGateActive && sHkGateCreate && sHkGateLjn; }
 
         public class RhGateManagerHook
         {
@@ -221,8 +222,9 @@ namespace Ts3Fixes
         {
             public void LeaveHook(bool showTNS, Career.LeaveJobReason reason)
             {
-                List<RhHhLent> l = RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLeave, false);
-                try { LeaveOrig(showTNS, reason); } finally { RhHhUnlend(l); }
+                List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);   // sec. 158.1: the gate inside
+                if (l == kLjSkip) return;
+                try { LeaveOrig(showTNS, reason); } finally { RhLjExit(l); }
             }
             public void LeaveOrig(bool showTNS, Career.LeaveJobReason reason) { }
             public bool PromHook()
@@ -286,6 +288,207 @@ namespace Ts3Fixes
             public void CreateOrig() { }
         }
 
+        // ---- docs/370 sec. 158.1: leave / relocation of a parked career before its building is initialised ----
+        // NRaas Overwatch's load cleanup (Corrections.FixCareer, OnDelayedWorldLoadFinished) reads CareerLoc == null on a parked
+        // career and calls LeaveJobNow(kJobBecameInvalid) directly, or moves the job to the closest loaded building of the career
+        // (CareerLoc setter) [verified NRaas source, read only]. The LeaveJob gate never saw it and the Career-level lend came too late
+        // (rhhh read before init, sv-l1 1208n: a household Sim lost Political:6). Every outermost LeaveJob / LeaveJobNow frame (Career,
+        // School, the EA overrides that do their own work after base, Film.LeaveJob) decides once (CloudedRhGateCore.LeaveNow): a mod's
+        // invalid-location leave of a parked career is resolved (bind now, skip: the reason is gone) or deferred (skip; RhLjStep after
+        // the bind: resolved, or rerun when the career is still without a location); every other leave is gated (page in, bind or
+        // lend) and runs as before. A blocked relocation waits the same way (its stray Workers entry is removed when it resolves).
+        // Never dropped, nothing saved: a deferred call lives in script statics; the career is EA's object unchanged.
+        static readonly List<RhHhLent> kLjSkip = new List<RhHhLent>();   // RhLjEnter answer: skip EA's body (deferred / resolved)
+        static readonly Dictionary<Career, int> sRhLjLeave = new Dictionary<Career, int>();                 // career -> LeaveJobReason
+        static readonly Dictionary<Career, CareerLocation> sRhLjReloc = new Dictionary<Career, CareerLocation>();   // career -> blocked target
+        static readonly Dictionary<Type, bool> sRhLjPartialLogged = new Dictionary<Type, bool>();
+        static readonly Dictionary<Type, bool> sRhLjHooked = new Dictionary<Type, bool>();
+        static int sLjDepth, sRhLjDeferred, sRhLjResolved, sRhLjRerun, sRhLjObsolete, sRhLjRelocs, sRhLjPartial, sRhLjLogged;
+        static void RhLjReset() { sRhLjLeave.Clear(); sRhLjReloc.Clear(); sLjDepth = 0; sRhLjDeferred = sRhLjResolved = sRhLjRerun = sRhLjObsolete = sRhLjRelocs = sRhLjPartial = sRhLjLogged = 0; }
+
+        static void RhLjLog(string l) { if (++sRhLjLogged <= 30) { ShortcutLog(l); DiagLine(l); } }
+
+        // the first caller frame outside the leave chain and our hooks: true = a script mod
+        static bool RhLjModCaller(out string who)
+        {
+            who = "?";
+            try
+            {
+                System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(1, false);
+                Assembly ours = typeof(Fixes).Assembly;
+                for (int i = 0; i < st.FrameCount; i++)
+                {
+                    MethodBase m = st.GetFrame(i).GetMethod();
+                    if (m == null || m.DeclaringType == null || m.DeclaringType.Assembly == ours) continue;
+                    if (m.Name == "LeaveJob" || m.Name == "LeaveJobNow") continue;   // the EA chain (override -> base)
+                    int k = CloudedRhGateCore.FrameKind(m.DeclaringType.Assembly.GetName().Name);
+                    if (k == 0) continue;
+                    who = m.DeclaringType.Name + "." + m.Name;
+                    return k == 2;
+                }
+            }
+            catch (Exception) { }
+            return false;   // unknown caller: EA's rule (gate, then run)
+        }
+
+        static bool RhLocValid(Career c)
+        {
+            CareerLocation l = c == null ? null : sRhLoc.GetValue(c) as CareerLocation;
+            return l != null && l.Owner != null;
+        }
+
+        // the outermost leave frame decides; inner frames of the chain only lend (as before). kLjSkip = skip EA's body.
+        static List<RhHhLent> RhLjEnter(Career c, int reason, string why, bool leaveJob)
+        {
+            SimDescription d = c == null ? null : c.OwnerDescription;
+            if (sLjDepth > 0 || d == null) { sLjDepth++; return RhHhParkedOcc(c) ? RhHhLend(d, why) : null; }
+            sLjDepth++;
+            List<RhHhLent> l = null;
+            try
+            {
+                bool parked = RhHhParkedOcc(c);
+                string who = "-";
+                int a = CloudedRhGateCore.kLnRun;
+                if (parked)
+                {
+                    bool mod = reason == CloudedRhGateCore.kReasonInvalid && RhLjModCaller(out who);
+                    bool bindNow = mod && GameStates.IsLiveState && !OnWorker() && RhBindable(d);
+                    a = CloudedRhGateCore.LeaveNow(true, d.IsValidDescription, reason, mod, bindNow);
+                    RhLjPartialCheck(c);
+                }
+                if (a == CloudedRhGateCore.kLnResolve)
+                {
+                    RhHeld h;
+                    if (sRhHeld.TryGetValue(d, out h)) { sRhHeld.Remove(d); RhRebindOne(d, h); }
+                    if (RhLocValid(c)) { sRhLjResolved++; RhLjLog("cloudedborn: rhleave resolved sim=" + d.FullName + " job " + RhOcc(c) + " by " + who); sLjDepth--; return kLjSkip; }
+                    a = CloudedRhGateCore.kLnDefer;   // the bind left it without a location: wait for RhLjStep (rerun there)
+                }
+                if (a == CloudedRhGateCore.kLnDefer)
+                {
+                    sRhLjLeave[c] = reason;
+                    sRhLjDeferred++;
+                    RhLjLog("cloudedborn: rhleave deferred sim=" + d.FullName + " job " + RhOcc(c) + " reason " + (Career.LeaveJobReason)reason + " by " + who + " scope " + RhScope(d));
+                    sLjDepth--;
+                    return kLjSkip;
+                }
+                if (a == CloudedRhGateCore.kLnGate || leaveJob) l = RhGate(d, CloudedRhGateCore.kEnLeave, false);
+                if (RhHhParkedOcc(c)) { List<RhHhLent> l2 = RhHhLend(d, why); if (l == null) l = l2; else if (l2 != null) l.AddRange(l2); }
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: rhleave threw " + x.GetType().Name + " " + why); if (l == null && RhHhParkedOcc(c)) l = RhHhLend(d, why); }
+            return l;
+        }
+        static void RhLjExit(List<RhHhLent> l) { if (sLjDepth > 0) sLjDepth--; RhHhUnlend(l); }
+
+        // a mod career type with its own LeaveJobNow / LeaveJob override we did not hook: its own code ran before our frame (logged once)
+        static void RhLjPartialCheck(Career c)
+        {
+            Type t = c.GetType();
+            if (sRhLjHooked.ContainsKey(t) || sRhLjPartialLogged.ContainsKey(t)) return;
+            MethodInfo m = t.GetMethod("LeaveJobNow", kInstAll, null, new Type[] { typeof(Career.LeaveJobReason) }, null);
+            if (m == null || m.DeclaringType == typeof(Career) || sRhLjHooked.ContainsKey(m.DeclaringType)) { sRhLjHooked[t] = true; return; }
+            sRhLjPartialLogged[t] = true; sRhLjPartial++;
+            RhLjLog("cloudedborn: rhleave partial type=" + t.FullName + " (its own LeaveJobNow ran before the gate)");
+        }
+
+        // Career.CareerLoc setter: a parked career moved to another building by a caller outside our bind / gate waits like a leave
+        static bool RhLjBlockReloc(Career c, CareerLocation value)
+        {
+            if (sRhHhParked.Count == 0 || c == null) return false;
+            if (!RhHhParkedOcc(c)) return false;
+            ObjectGuid g = (ObjectGuid)sRhOwner.GetValue(c);
+            // a new career EA is assigning (AssignJob: no owner id yet) or one under FixHook's mask is not a parked job
+            if (g == ObjectGuid.InvalidObjectGuid) return false;
+            bool same = value != null && value.Owner != null && value.Owner.ObjectId == g;
+            if (!CloudedRhGateCore.BlockReloc(true, value == null, same, sRhGating || sRhRebind)) return false;
+            sRhLjReloc[c] = value;
+            sRhLjRelocs++;
+            string who; RhLjModCaller(out who);
+            RhLjLog("cloudedborn: rhleave relocation deferred sim=" + c.OwnerDescription.FullName + " job " + RhOcc(c) + " by " + who);
+            return true;
+        }
+
+        // RhTick, every frame: each deferred leave / relocation once its career is no longer parked
+        static void RhLjStep()
+        {
+            if (sRhLjLeave.Count == 0 && sRhLjReloc.Count == 0) return;
+            foreach (Career c in new List<Career>(sRhLjLeave.Keys)) RhLjStepOne(c, true);
+            foreach (Career c in new List<Career>(sRhLjReloc.Keys)) RhLjStepOne(c, false);
+        }
+        static void RhLjStepOne(Career c, bool leave)
+        {
+            try
+            {
+                SimDescription d = c.OwnerDescription;
+                CareerManager cm = d == null ? null : d.CareerManager;
+                RhHeld h = null;
+                bool held = d != null && sRhHeld.TryGetValue(d, out h) && h != null && (h.Job == c || h.School == c);
+                bool current = held || (cm != null && (cm.Occupation == c || cm.School == c));
+                bool parked = held || RhHhParkedOcc(c);
+                int s = CloudedRhGateCore.DeferStep(d != null && d.IsValidDescription, current, parked, RhLocValid(c));
+                if (s == CloudedRhGateCore.kDsWait) return;
+                int reason = 0; CareerLocation to = null;
+                if (leave) { reason = sRhLjLeave[c]; sRhLjLeave.Remove(c); } else { to = sRhLjReloc[c]; sRhLjReloc.Remove(c); }
+                string name = d == null ? "?" : d.FullName;
+                if (s == CloudedRhGateCore.kDsRerun)
+                {
+                    sRhLjRerun++;
+                    RhLjLog("cloudedborn: rhleave rerun sim=" + name + " job " + RhOcc(c) + (leave ? " reason " + (Career.LeaveJobReason)reason : " relocation"));
+                    if (leave)
+                    {
+                        MethodInfo m = c.GetType().GetMethod("LeaveJobNow", kInstAll, null, new Type[] { typeof(Career.LeaveJobReason) }, null);
+                        ((Action<Career.LeaveJobReason>)Bind(typeof(Action<Career.LeaveJobReason>), c, m))((Career.LeaveJobReason)reason);
+                    }
+                    else c.CareerLoc = to;   // the mod's own Workers.Add stays (vanilla with the mod)
+                    return;
+                }
+                if (s == CloudedRhGateCore.kDsResolved) sRhLjResolved++; else sRhLjObsolete++;
+                if (!leave && to != null && to.Workers != null && d != null && sRhLoc.GetValue(c) != to) to.Workers.Remove(d);   // the mod's stray Workers.Add
+                RhLjLog("cloudedborn: rhleave " + (s == CloudedRhGateCore.kDsResolved ? "resolved" : "obsolete") + " sim=" + name + " job " + RhOcc(c) + (leave ? "" : " relocation"));
+            }
+            catch (Exception x) { sRhLjLeave.Remove(c); sRhLjReloc.Remove(c); ShortcutLog("cloudedborn: rhleave step threw " + x.GetType().Name); }
+        }
+
+        // the outermost-frame hooks: the EA Career subclasses that work after base.LeaveJobNow, Film.LeaveJob, the CareerLoc setter
+        static bool RhLjInstall()
+        {
+            sRhLjHooked[typeof(Career)] = true; sRhLjHooked[typeof(School)] = true;   // Career / School: CloudedRabbitHoleHousehold.cs
+            Type[] lr = new Type[] { typeof(Career.LeaveJobReason) };
+            bool ok = true;
+            ok &= RhLjHook(typeof(Business), typeof(RhLjBusiness), lr);
+            ok &= RhLjHook(typeof(Criminal), typeof(RhLjCriminal), lr);
+            ok &= RhLjHook(typeof(Education), typeof(RhLjEducation), lr);
+            ok &= RhLjHook(typeof(FortuneTellerCareer), typeof(RhLjFortune), lr);
+            ok &= RhLjHook(typeof(Journalism), typeof(RhLjJournalism), lr);
+            ok &= RhLjHook(typeof(LawEnforcement), typeof(RhLjLaw), lr);
+            ok &= RhLjHook(typeof(Medical), typeof(RhLjMedical), lr);
+            ok &= RhLjHook(typeof(ProSports), typeof(RhLjProSports), lr);
+            ok &= RhLjHook(typeof(SportsAgentCareer), typeof(RhLjAgent), lr);
+            ok &= Patch(typeof(Film), "LeaveJob", new Type[] { typeof(bool), typeof(Career.LeaveJobReason) }, typeof(RhLjFilm), "LeaveHook", "LeaveOrig");
+            ok &= Patch(typeof(Career), "set_CareerLoc", new Type[] { typeof(CareerLocation) }, typeof(RhLjLocHook), "SetHook", "SetOrig");
+            return ok;
+        }
+        static bool RhLjHook(Type t, Type hook, Type[] lr)
+        {
+            sRhLjHooked[t] = true;
+            return Patch(t, "LeaveJobNow", lr, hook, "LeaveHook", "LeaveOrig");
+        }
+        // one class per EA override (each swap needs its own stub); the bodies are the same
+        public class RhLjBusiness { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjCriminal { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjEducation { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjFortune { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjJournalism { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjLaw { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjMedical { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjProSports { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjAgent { public void LeaveHook(Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { LeaveOrig(r); } finally { RhLjExit(l); } } public void LeaveOrig(Career.LeaveJobReason r) { } }
+        public class RhLjFilm { public void LeaveHook(bool showTNS, Career.LeaveJobReason r) { List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", true); if (l == kLjSkip) return; try { LeaveOrig(showTNS, r); } finally { RhLjExit(l); } } public void LeaveOrig(bool showTNS, Career.LeaveJobReason r) { } }
+        public class RhLjLocHook
+        {
+            public void SetHook(CareerLocation value) { if (RhLjBlockReloc((Career)(object)this, value)) return; SetOrig(value); }
+            public void SetOrig(CareerLocation value) { }
+        }
+
         // ---- G4 active careers: the ActiveCareerLotID lot of a household or instantiated Sim stays in (CbScan) ----
         static readonly Dictionary<ulong, string> sAcLots = new Dictionary<ulong, string>();
         static readonly Dictionary<ulong, bool> sAcLogged = new Dictionary<ulong, bool>();
@@ -342,7 +545,8 @@ namespace Ts3Fixes
                 if (sc == CloudedRhLiveCore.kHousehold) hh++; else if (sc == CloudedRhLiveCore.kInstantiated) inst++; else unseen++;
             }
             string counts = " parked hh " + hh + " inst " + inst + " unseen " + unseen + " held " + held + " runs " + sRhGateRuns + " yields " + sRhGateYields
-                + " unholds " + sRhGateUnholds + " binds " + sRhGateBinds + " lends " + sRhGateLends + " missed " + sRhGateMissed + " ok " + RhGateOk() + " park " + RhParkOn();
+                + " unholds " + sRhGateUnholds + " binds " + sRhGateBinds + " lends " + sRhGateLends + " missed " + sRhGateMissed + " ok " + RhGateOk() + " park " + RhParkOn()
+                + " leave deferred " + sRhLjDeferred + " resolved " + sRhLjResolved + " rerun " + sRhLjRerun + " obsolete " + sRhLjObsolete + " reloc " + sRhLjRelocs + " pending " + (sRhLjLeave.Count + sRhLjReloc.Count) + " partial " + sRhLjPartial;
             if (op == "rhgate") return "cloudedborn: rhgate" + counts;
             if (op == "rhactive")
             {
@@ -384,6 +588,9 @@ namespace Ts3Fixes
                 if (kase == "ageup" ? k.CareerManager.School == null && sRhHeld[k].School == null : k.CareerManager.Occupation == null && sRhHeld[k].Job == null) continue;
                 // switch / transfer: a Sim whose job has a loaded target (transfer = same career, another building; Bridgeport has several)
                 if ((kase == "switch" || kase == "transfer") && RhGateTarget(kase, sRhHeld[k].Job ?? k.CareerManager.Occupation) == null) continue;
+                // sec. 158.1: a parked (in the manager, unbound) job; reloc also needs another loaded building of the career
+                if ((kase == "leaveinvalid" || kase == "reloc") && !RhHhParkedOcc(k.CareerManager.Occupation)) continue;
+                if (kase == "reloc" && RhGateTarget("transfer", k.CareerManager.Occupation) == null) continue;
                 d = k; break;
             }
             if (d == null) return "cloudedborn: rhgate " + kase + " no waiting Sim (" + want + ")" + counts;
@@ -431,6 +638,25 @@ namespace Ts3Fixes
                     Lot home = act == null ? null : act.LotHome;
                     Sim s = home == null ? null : d.Instantiate(home.Position);
                     r = " sim " + (s != null) + " job " + RhOcc(cm.Occupation) + " same " + (cm.Occupation == old);
+                }
+                else if (kase == "leaveinvalid" || kase == "reloc")
+                {
+                    // sec. 158.1: what NRaas Corrections.FixCareer does to a career with no location, called from outside EA (the agent)
+                    Career c = cm.Occupation as Career;
+                    int d0 = sRhLjDeferred, r0 = sRhLjResolved, l0 = sRhLjRelocs;
+                    if (kase == "leaveinvalid")
+                    {
+                        MethodInfo m = c.GetType().GetMethod("LeaveJobNow", kInstAll, null, new Type[] { typeof(Career.LeaveJobReason) }, null);
+                        ((Action<Career.LeaveJobReason>)Bind(typeof(Action<Career.LeaveJobReason>), c, m))(Career.LeaveJobReason.kJobBecameInvalid);
+                    }
+                    else
+                    {
+                        CareerLocation to = RhGateTarget("transfer", c);
+                        c.CareerLoc = to;
+                        if (!to.Workers.Contains(d)) to.Workers.Add(d);
+                    }
+                    r = " job " + RhOcc(cm.Occupation) + " kept " + (cm.Occupation == c) + " deferred " + (sRhLjDeferred - d0) + " resolved " + (sRhLjResolved - r0)
+                        + " reloc " + (sRhLjRelocs - l0) + " unmoved " + (sRhLoc.GetValue(c) == null || RhLocValid(c) && ((CareerLocation)sRhLoc.GetValue(c)).Owner.ObjectId == (ObjectGuid)sRhOwner.GetValue(c));
                 }
                 else return "cloudedborn: rhgate unknown case " + kase;
             }

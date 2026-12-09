@@ -456,6 +456,9 @@ RhGateXpHook.XpHook,XpBasedCareer,LevelUp,CloudedRhGate.cs,XpOrig,yes,XpBasedCar
 RhGateHouseholdHook.AddHook,Household,Add,CloudedRhGate.cs,AddOrig,yes,Household::Add > Situation::Exit > .. 2 .. > StateMachineClient::RequestState,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"
 RhGateStaticHooks.ActiveHook,PlumbBob,CheckForChangeInActiveHousehold,CloudedRhGate.cs,ActiveOrig,yes,PlumbBob::CheckForChangeInActiveHousehold > Party::CancelAllHouseParties > .. 3 .. > StateMachineClient::RequestState,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"
 RhGateSimHook.CreateHook,Sim,OnCreation,CloudedRhGate.cs,CreateOrig,yes,Sim::OnCreation > Sim::SacsInit > .. 2 .. > StateMachineClient::RequestState,"Sim.OnCreation runs CareerManager.OnLoadFixup (FixHook) itself [verified]: the gate follows it, so a far wake","keep, stub remap (SavedStacks.cs)"
+RhLjFilm.LeaveHook,Film,LeaveJob,CloudedRhGate.cs,LeaveOrig,yes,Film::LeaveJob > Career::LeaveJob > .. 4 .. > StateMachineClient::RequestState,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"
+RhLjLocHook.SetHook,Career,set_CareerLoc,CloudedRhGate.cs,SetOrig,no,no path to a yield in 1 overload(s),CloudedRhGate,keep
+hook.LeaveHook,t,LeaveJobNow,CloudedRhGate.cs,LeaveOrig,?,not found in the index: t::LeaveJobNow,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"
 RhHhPsHook.SeasonHook,ProSports,get_GamesTillSeasonEnds,CloudedRhHhProSports.cs,SeasonOrig,no,no path to a yield in 1 overload(s),CloudedRhHhProSports,keep
 RhHhPsHook.CarpoolHook,ProSports,ScheduleGameDayCarpool,CloudedRhHhProSports.cs,CarpoolOrig,yes,ProSports::ScheduleGameDayCarpool > CarpoolManager::ScheduleCarpool > .. 7 .. > StateMachineClient::RequestState,CloudedRhHhProSports,"keep, stub remap (SavedStacks.cs)"
 RhHhPsHook.StartHook,ProSports,StartGame,CloudedRhHhProSports.cs,StartOrig,yes,ProSports::StartGame > EventTracker::SendEvent > .. 9 .. > Simulator::Sleep,CloudedRhHhProSports,"keep, stub remap (SavedStacks.cs)"

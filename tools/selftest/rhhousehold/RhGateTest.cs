@@ -69,6 +69,61 @@ static class RhGateTest
         Check(needBranches == 5, "every Need branch reached (" + needBranches + "/5)");
         Console.WriteLine("rhgate core: " + combos + " combos, Gate returns " + hit + "/" + CloudedRhGateCore.kPaths + ", Need branches " + needBranches + "/5, Finish 2/2"
             + (sFails == 0 ? ", ok" : ", " + sFails + " FAIL"));
+
+        // ---- docs/370 sec. 158.1: leave / relocation of a parked career before its building is initialised ----
+        int lf0 = sFails, lCombos = 0;
+        bool[] lPaths = new bool[CloudedRhGateCore.kLeavePaths];
+        foreach (bool parked in tf) foreach (bool valid in tf) foreach (bool mod in tf) foreach (bool bindNow in tf)
+            for (int reason = 0; reason <= 9; reason++)
+            {
+                lCombos++;
+                int a = CloudedRhGateCore.LeaveNow(parked, valid, reason, mod, bindNow);
+                lPaths[CloudedRhGateCore.LastLeave] = true;
+                string w = "parked " + parked + " valid " + valid + " reason " + reason + " mod " + mod + " bindNow " + bindNow;
+                // a bound career, or a description being disposed: EA's leave runs now (vanilla; the lend covers the parked one)
+                if (!parked || !valid) { Check(a == CloudedRhGateCore.kLnRun, "bound / disposing: run (" + w + ")"); continue; }
+                // the pre-init caller: a mod's "no location" cleanup (kJobBecameInvalid) never reaches EA's body while parked
+                if (reason == CloudedRhGateCore.kReasonInvalid && mod)
+                {
+                    Check(a == (bindNow ? CloudedRhGateCore.kLnResolve : CloudedRhGateCore.kLnDefer), "mod invalid-location leave: resolve when bindable, else defer (" + w + ")");
+                    Check(a != CloudedRhGateCore.kLnRun && a != CloudedRhGateCore.kLnGate, "mod invalid-location leave never runs on the parked career (" + w + ")");
+                    continue;
+                }
+                // EA's own reasons (boarding school / university kJobBecameInvalid included) and every other reason: the gate, then EA
+                Check(a == CloudedRhGateCore.kLnGate, "real leave reason: gate then run (" + w + ")");
+            }
+        int lHit = 0; foreach (bool p in lPaths) if (p) lHit++;
+        Check(lHit == CloudedRhGateCore.kLeavePaths, "every LeaveNow return reached (" + lHit + "/" + CloudedRhGateCore.kLeavePaths + ")");
+        // deferred step: never a drop while parked; resolved once bound with a location; rerun only when the reason still holds
+        bool[] dsSeen = new bool[4];
+        foreach (bool valid in tf) foreach (bool cur in tf) foreach (bool parked in tf) foreach (bool loc in tf)
+        {
+            int s = CloudedRhGateCore.DeferStep(valid, cur, parked, loc);
+            dsSeen[s] = true;
+            string w = "valid " + valid + " current " + cur + " parked " + parked + " loc " + loc;
+            if (!valid || !cur) Check(s == CloudedRhGateCore.kDsObsolete, "Sim gone / job changed: obsolete (" + w + ")");
+            else if (parked) Check(s == CloudedRhGateCore.kDsWait, "still parked: wait, never rerun (" + w + ")");
+            else Check(s == (loc ? CloudedRhGateCore.kDsResolved : CloudedRhGateCore.kDsRerun), "bound: resolved with a location, rerun without (" + w + ")");
+        }
+        int dsHit = 0; foreach (bool p in dsSeen) if (p) dsHit++;
+        Check(dsHit == 4, "every DeferStep outcome reached (" + dsHit + "/4)");
+        // relocation: only a parked career moved to another building by a caller outside our bind / gate is held back
+        int rlBlocked = 0, rlPassed = 0;
+        foreach (bool parked in tf) foreach (bool vnull in tf) foreach (bool same in tf) foreach (bool ours in tf)
+        {
+            bool b = CloudedRhGateCore.BlockReloc(parked, vnull, same, ours);
+            if (b) rlBlocked++; else rlPassed++;
+            Check(b == (parked && !vnull && !same && !ours), "relocation rule parked " + parked + " null " + vnull + " same " + same + " ours " + ours);
+        }
+        Check(rlBlocked == 1 && rlPassed == 15, "relocation: exactly one blocked row (" + rlBlocked + "/" + rlPassed + ")");
+        // caller frames
+        foreach (string ea in new string[] { "Sims3GameplaySystems", "Sims3GameplayObjects", "ScriptCore", "SimIFace", "UI", "Sims3Metadata", "Sims3StoreObjects" })
+            Check(CloudedRhGateCore.FrameKind(ea) == 1, "EA assembly " + ea);
+        foreach (string rt in new string[] { null, "mscorlib", "System", "System.Xml" }) Check(CloudedRhGateCore.FrameKind(rt) == 0, "runtime frame skipped " + rt);
+        foreach (string m in new string[] { "NRaasOverwatch", "NRaasStoryProgression", "NRaasErrorTrap", "Ts3Agent", "Sims3GameplaySystemsX", "nraas" })
+            Check(CloudedRhGateCore.FrameKind(m) == 2, "mod assembly " + m);
+        Console.WriteLine("rhleave core: " + lCombos + " combos, LeaveNow returns " + lHit + "/" + CloudedRhGateCore.kLeavePaths + ", DeferStep outcomes " + dsHit
+            + "/4, BlockReloc 16 rows, FrameKind 3/3" + (sFails == lf0 ? ", ok" : ", " + (sFails - lf0) + " FAIL"));
         return sFails == 0 ? 0 : 1;
     }
 }
