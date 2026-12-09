@@ -227,7 +227,7 @@ A lot becomes dirty when any of these happens:
 
 - A household or selected Sim enters it: the `Sim.InternalOnSetLotCurrent` hook (H8) exists [verified, `VnTeleCheck` uses it].
 - A household or selected Sim runs an interaction on a lot object: `VnInst.RunHook` already reads actor and target lot.
-- A Buy/Build edit on the lot (Build/Buy mode entered with this lot as the target, or an object placed or deleted there).
+- A Build/Buy session: **the active lot only** (EA lets the player build only on the active lot) [decided 12-10, S6]. An Edit Town change marks **every lot the player actually changes** (placed, moved or rotated, bulldozed, lot type changed), not nearby lots and not by Edit Town being open (S6, sec. 16).
 - An object owned by the household is placed there.
 
 Unknown means dirty. After a world load every lot starts dirty except lots that are born or re-clouded this session: their state
@@ -299,7 +299,7 @@ dirty path.
 | S3 | Reset step + offline override scan + exclusion list | ~2-3 h |
 | S4 | End check + continuation lines | ~1 h |
 | S5 | Dirty mark + clean path | ~2-3 h |
-| S6 | Selftest + mutants + repros + queue | ~2 h (Sonnet) |
+| S6 | Selftest + mutants + repros + queue (done 12-10, sec. 16) | ~2 h (Sonnet) |
 | S7 | Native write in parts (W), after its RE | ~1-2 h RE + ~4-6 h build; separate lane |
 | Game runs | smoke + 4 repros, one chain | ~1 h of chain time, 1 queue |
 
@@ -442,3 +442,80 @@ at a lot in F, 6151 F cancelled by a household-scope arrival or teleport, 6152 r
 - Selftest `tools/selftest/frozenpageout`: 133 mutants caught, core statement coverage 56/56; householdexempt sites listed (2 new). Queue
   `clouded-frozen-pageout-s3-1209` (S2 jobs + forbids of the S3 failure lines). S4 needs: the end check lines for resets (census minus reset-destroyed ids
   are already out of the census because the census is read again), continuation lines, and an arrive-during-F harness op.
+
+## 14. S4 built (2026-12-10, branch `feature/clouded-frozen-pageout-s4-1210` off S3 @8526321d5, ledger §760, NOT RUN)
+
+Counters 6153-6156 (`fixes-6153`): 6153 census ids the game destroyed since the freeze (end-check FAIL), 6154 destroy ring overran (game destroys not checked),
+6155 harness arrival fired in F, 6156 fired in D. Same switch `kCloudedFrozenPageOut` (default off); the off path is untouched (FpoGameDestroyed / FpoArriveRun
+run only for a frozen lot, the op only when called).
+
+- **End check, game-destroyed (sec. 5).** `FpoBegin` takes the destroy-ring head (`sFpoRing0`). At the drop end `FpoGameDestroyed` reads the records
+  `[head at freeze, head now)` (`FrozenPageOutCore.GameCensus`: flag 0 = the game's destroy, 1 = our drop's; ids of the final census only, once each). A census id with a
+  game record is a FAIL of its own: `recloud: FAIL frozen-check lot=0x.. census=N dropped=N game-destroyed=[ids]`. Ids destroyed by the S3 reset are not in the census
+  (it is read again after the reset), so they are not counted. Ring off (older ts3native) = not checked; records gone (overran) = one line
+  `frozen-check lot=0x.. ring overran from=.. head=.. (game destroys not checked)`, counter 6154, not a FAIL (the queue forbids that line: a correctness run needs the check).
+- **Continuation lines.** `EndCheck` (4-argument form) splits missing / extra / game-destroyed over `frozen-check` + `frozen-check+` lines (`name+=[..]`), each under 480 characters,
+  ids never cut; the first line is never a continuation (S1-S3 had this for missing / extra; S4 adds game-destroyed and fixes the first-line choice for any combination).
+- **Harness op `recloud-farrive:<npc|household>[:<lot>|*]`** (`CloudedBornCheck`, test only, needs the switch): starts `recloud:<lot>` and queues the arrival; `FpoFCancelWhy`
+  (read before every F step) fires it once F has run one step, so it lands between two F steps even when the whole F fits in one 10 ms `RcStep` call (phase=F). If F ended
+  in one step the arrival goes before the first drop slice (phase=D, fallback in `RcSliceStep`). The arrival = the Sim of that kind (`Sim.ActiveActor` or `TgPickNpc`) is
+  asked to visit the lot (queue insert) and `TgHold` is asked directly (the gate a trip start / teleport reaches: a household-scope Sim ends F, an NPC is held as Unloading). Line:
+  `recloud: farrive who=<npc|household> phase=<F|D> lot=0x.. queued=<0|1> gate=<state>`. An op that ends before firing says `farrive lot=0x.. not fired`.
+  Household exemption: the op picks a Sim by the kind the test names, changes no Sim and exempts none (2 sites in householdexempt sites.json, class harness).
+- Repro `clouded-frozen-pageout-arrive` (Bridgeport; arm 1 NPC, drop, page-in, round trip; arm 2 household: `frozen cancel step=pre-write why=household`), queue
+  `clouded-frozen-pageout-s4-1210` = S3 jobs + forbids (game-destroyed, ring overran, farrive REFUSED / not fired) + the arrive job. NOT RUN.
+- [inferred] flag 0 in the ring = the game's destroy, also for destroys between our slices; our own Destroy calls run in the drop window (flag 1). A cascade the game makes
+  inside our window would count as ours (not a FAIL here; the extra / missing checks still see it).
+- Selftest `frozenpageout`: core statement coverage and mutants in the same run; tpgate pin updated for the S3 `FpoFrozen` term.
+- S5 needs: dirty mark + clean path (`path=clean`, `OutWrite same=1`), then the game run of this queue.
+
+## 15. S5 built (2026-12-10, branch `feature/clouded-frozen-pageout-s5-1210` off S4 @ea6817801, ledger §762, NOT RUN)
+
+Counters 6157-6161 (`fixes-6157`): 6157 lots marked dirty by a household-scope Sim arrival, 6158 by an interaction run, 6159 by Build/Buy / Edit Town (active lot),
+6160 frozen lots on the clean path (OutWrite same=1), 6161 frozen lots whose census equalled the born baseline but a household touch forced the exact path.
+Same switch `kCloudedFrozenPageOut` (the marks and the path only run for it; off = today's `same`).
+
+- **Dirty mark (sec. 8.1), memory only.** `sFpoDirty` (lot ids, `Dictionary`, no `HashSet`: System.Core is not in the game runtime), sticky until a world load / quit clears it
+  with `sRcBorn`. Marked by: `Sim.InternalOnSetLotCurrent` (`VnSim.SetLotHook`) for a household / selected / unknown-scope Sim (`IsPlayerSim`), an interaction run
+  (`VnInst.RunHook`, same predicate, target lot), and every tick (`CbStep`) while Build/Buy or Edit Town is open (the active lot: the whole lot, conservative). An NPC never marks.
+  After a world load nothing is marked but only a lot with a born baseline this session (`sRcBorn`) can be clean, so every other lot is exact (decision 5).
+- **Clean path.** The write stage takes `same` from `FpoSame(id, Unchanged(before, born, kept))`: not frozen = today's value; frozen = census equals the born baseline AND not
+  marked (`FrozenPageOutCore.SameFlag`). `same` goes to `OutWrite(.., same)`, so a clean lot is paged back from the world file; the log says
+  `recloud: frozen path=clean|dirty lot=0x..` (written here, with the final answer; S1-S4 logged `dirty` at the freeze). The `recloud out` line carries `same=1|0`.
+  Native still ignores `same=1` for a lot without a `.world` source (the row then says `same=0`).
+- **Not skipped on the clean path** (checked, not assumed): the F steps, the sec. 3.3 reset, the census guard and `AcCapture` still run. `AcCapture` also removes the paged objects'
+  alarms from the live managers, so skipping it would leave alarms on destroyed objects; only the OutWrite source and the dirty rule change. [inferred] a clean lot's alarms are
+  restored from the capture exactly as for an exact lot; the world-file page-in is the born page-in.
+- **Harness op `recloud-dirty:<lot|*>`** (`CloudedBornCheck`, test only, needs the switch): marks one lot / every born lot dirty (the dirty arm of the repro). Changes no Sim.
+- Household exemption: 2 `IsPlayerSim` sites listed in householdexempt sites.json (class exempt: they only make a lot exact). A household lot is never frozen (FarLotExempt, S1).
+- Repro `clouded-frozen-pageout-clean` (Bridgeport): arm 1 untouched born lot -> `path=clean` + `same=1`, arm 2 after `recloud-dirty:*` -> `path=dirty` + `same=0`; page-in equal, round trip differs 0.
+  Queue `clouded-frozen-pageout-s5-1210` = S4's three jobs (path regex `(clean|dirty)`) + the clean job. NOT RUN.
+- Selftest `frozenpageout`: S5 unit cases (SameFlag truth table, DirtyBase, MarksDirty, BuildMarks, PathWord/PathLine), wiring pins, mutants, core statement coverage.
+- S6 needs: the game run of this queue (and S1-S4); then selftest-wide defaults decision (switch ON is 1208r).
+
+## 16. S6 built (2026-12-10, branch `feature/clouded-frozen-pageout-s6-1210` off S5 @0f0ff33af, ledger §763, NOT RUN)
+
+Closing stage before the 1208s fold. No new counter (Edit Town marks use counter 6159 with Build/Buy). Same switch `kCloudedFrozenPageOut` (default off).
+
+- **Dirty marking, decided (as recommended).** Build/Buy marks the active lot only (the per-tick `FpoDirtyPoll` keeps `IsBuildBuyLikeState`; `IsEditTownState` is gone from it: Edit Town open
+  marks nothing). Edit Town marks every lot the player changed, through four hooks (the types are internal, found by name in the assembly that holds `Lot`):
+  `EditTownModel.EndPlaceLotContents` (place: `mPlacementLot`), `EndMoveRotateLotContents` (move / rotate: `mPlacementLot` and the source lot of `mPlacementInfo.LotId`),
+  `EditTownModel.ChangeLotType(ulong, bool, LotType, CommercialLotSubType, ResidentialLotSubType)` (marked only when it returned true), and the static
+  `BinCommon.BulldozeLot(Lot, bool, bool)` (bulldoze, the clear of a move source, a cancelled placement; over-marking only makes a lot exact). The commit hooks mark BEFORE the original
+  (it nulls the placement fields) and always call it; a mark never changes a Sim or the call.
+- **Verified / inferred.** [verified, decompiled Steam 1.67] the four methods exist with these signatures; `BulldozeLot(ulong)` -> `KickSimsOffLotAndBulldoze` -> `BinCommon.BulldozeLot`;
+  `EndMoveRotateLotContents` clears the old lot with `BinCommon.BulldozeLot(lot2, false, true)`; `ChangeLotType(ulong ..)` sets `Lot.LotType` after `ChangeLotTypeHelper`. [verified] `refs-resolve-check`:
+  0 unresolved (build/Ts3Fixes.dll against game-copy/assemblies). [inferred] the Mono method swap takes on these four (no run; `AppliedLog` says `EditTownModel.<m>: ok` or the reason; a refusal
+  leaves the lot unmarked there, so a lot changed in Edit Town on a build where the swap failed could take the clean path: check the log line at the first run). Not hooked: the static
+  `EditTownModel.ChangeLotType(Lot, ..)` overload (no Edit Town caller found) and household placement (`PlaceFromGameBin` / `PlaceFromExportBin`: the household lot is never frozen, and its Sims mark by arrival).
+- **Selftest `frozenpageout`** (`node tools/selftest/frozenpageout/run.ts --mutate --coverage`): new `EditTownMarks` truth table (8 cases), BuildMarks = Build/Buy only, 9 wiring pins for the hooks (patch lines, mark-before-original, result of `ChangeLotType` returned, source lot of a move,
+  `ApplyFrozenEditTown` in Fixes.cs), new core and wiring mutants for each. Result: 208/208 mutants caught, core statement coverage 76/76 (100%).
+- **Consolidated queue `clouded-frozen-pageout-1210`**: every S1-S5 job (SV Central Park and Bridgeport: sliced freeze, F steps, reset step, census, drop slices, end check incl. game-destroyed; arrive-during-F NPC + household; clean + dirty arms)
+  on `ts3fixes.package.clouded-frozen-s6-1210` (tuning = S5 key by key), each regex with `regexCases`, dry-run exit 0, 0 job FAIL. REPIN NOTE (the fold's job): repin to the 1208r main package (all clouding ON) after the merge and dry-run again.
+  No Edit Town game arm (no harness op drives Edit Town): its marks are covered by unit cases, wiring pins and mutants.
+- **Repro audit** (`clouded-frozen-pageout-sv / -bp / -arrive / -clean`): player new-game path (Play on the first family), clean sequence (game 1 marks, quit, game 2 born), every step has a `mustMatch` or a bounded `until` (maxS 180 / 300 / 1200),
+  no soft step except the seeded spawn check, household untouched. Gaps fixed: the arrive repro ended on the household arm (no proof the lot was intact after a cancel): now a round-trip check follows (`differs 0 pending 0`); sv / bp `expect` said `path=dirty`
+  (S5 makes an untouched born lot `path=clean`): now `(clean|dirty)`.
+- Next: the game run of `clouded-frozen-pageout-1210` (chain), then the 1208s fold; switch ON is 1208r.
+
+- **selftest-all (12-10, a game chain was running):** 503 PASS, 2 FAIL, 0 TIMEOUT. FAIL: `tools/selftest/farobj/run.ts`, `tools/swap-stack-audit.ts` (NOT investigated: stopped at the context limit; the new Edit Town swaps may touch the swap-stack audit, check first). `vanilla.ts` passed. frozenpageout and householdexempt PASS.

@@ -133,7 +133,7 @@ namespace Ts3Fixes
         {
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceFlushAny("quit");   // docs/370 §114: the row is written; the drop ends as the one-call drop would
-            sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
+            sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset();
         }
@@ -1166,7 +1166,7 @@ namespace Ts3Fixes
             List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);   // §98: out of `before` before its hash goes in the row
             List<string> born;
             sRcBorn.TryGetValue(id, out born);
-            bool same = RecloudCore.Unchanged(before, born, kept.Count);
+            bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));   // docs/399 S5: a frozen lot with a household touch takes the exact path
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
             List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
@@ -2026,6 +2026,8 @@ namespace Ts3Fixes
             if (op == "recloud-move") return RcMove();
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
             if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
+            if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));   // docs/399 S5: marks a lot dirty (test only)
+            if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
@@ -2102,6 +2104,7 @@ namespace Ts3Fixes
             string r = null;
             try
             {
+                if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);   // docs/399 S4 harness: F ended in one step, the arrival goes before the first slice
                 string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now
                 if (fw != null) { RcSliceFlush(s.Id, fw); return; }
                 if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }

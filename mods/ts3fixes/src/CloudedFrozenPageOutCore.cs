@@ -40,12 +40,16 @@ namespace Ts3Fixes
         public class EndResult
         {
             public bool Ok; public int Census, Dropped; public List<string> Lines = new List<string>();
-            public List<ulong> Missing = new List<ulong>(), Extra = new List<ulong>();
+            public List<ulong> Missing = new List<ulong>(), Extra = new List<ulong>(), Game = new List<ulong>();
         }
 
         // census set C against what is left on the lot after the drop (native object list): every census id must be gone
         // (destroyed set == census set) and nothing outside C may remain (an extra id = something changed on the frozen lot)
-        public static EndResult EndCheck(ulong lot, ICollection<ulong> census, ICollection<ulong> leftOnLot)
+        public static EndResult EndCheck(ulong lot, ICollection<ulong> census, ICollection<ulong> leftOnLot) { return EndCheck(lot, census, leftOnLot, null); }
+
+        // S4: gameDestroyed = census ids with a destroy-ring record of the GAME (not our drop) from the freeze to the drop end: the lot changed
+        // under the freeze, a FAIL of its own (docs/399 sec. 5). null = no ring (older ts3native / ring off): not checked.
+        public static EndResult EndCheck(ulong lot, ICollection<ulong> census, ICollection<ulong> leftOnLot, ICollection<ulong> gameDestroyed)
         {
             EndResult r = new EndResult();
             Dictionary<ulong, bool> c = new Dictionary<ulong, bool>(), left = new Dictionary<ulong, bool>();   // the game's runtime has no HashSet
@@ -53,14 +57,44 @@ namespace Ts3Fixes
             foreach (ulong id in leftOnLot) left[id] = true;
             foreach (ulong id in c.Keys) if (left.ContainsKey(id)) r.Missing.Add(id);
             foreach (ulong id in left.Keys) if (!c.ContainsKey(id)) r.Extra.Add(id);
+            if (gameDestroyed != null) foreach (ulong id in gameDestroyed) if (c.ContainsKey(id) && !r.Game.Contains(id)) r.Game.Add(id);
             r.Census = c.Count; r.Dropped = c.Count - r.Missing.Count;
-            r.Ok = r.Missing.Count == 0 && r.Extra.Count == 0;
+            r.Ok = r.Missing.Count == 0 && r.Extra.Count == 0 && r.Game.Count == 0;
             string l = "lot=0x" + lot.ToString("X16"), counts = " census=" + r.Census + " dropped=" + r.Dropped;
             if (r.Ok) { r.Lines.Add("recloud: frozen-check " + l + counts + " ok"); return r; }
             string first = "recloud: FAIL frozen-check " + l + counts, cont = "recloud: FAIL frozen-check+ " + l;
-            if (r.Missing.Count > 0) r.Lines.AddRange(Split(first, cont, "missing", r.Missing));
-            if (r.Extra.Count > 0) r.Lines.AddRange(Split(r.Missing.Count > 0 ? cont : first, cont, "extra", r.Extra));
+            bool used = false;
+            if (r.Missing.Count > 0) { r.Lines.AddRange(Split(used ? cont : first, cont, "missing", r.Missing)); used = true; }
+            if (r.Extra.Count > 0) { r.Lines.AddRange(Split(used ? cont : first, cont, "extra", r.Extra)); used = true; }
+            if (r.Game.Count > 0) r.Lines.AddRange(Split(used ? cont : first, cont, "game-destroyed", r.Game));
             return r;
+        }
+
+        // S4: the census ids the GAME destroyed in the destroy-ring window [from, head) (flag 0 = the game's, 1 = our drop's, < 0 = gone).
+        // False = a record is gone (the ring overran): the caller skips the check and says so. found gets each id once.
+        public static bool GameCensus(int from, int head, Converter<int, int> flag, Converter<int, ulong> idOf, ICollection<ulong> census, List<ulong> found)
+        {
+            Dictionary<ulong, bool> c = new Dictionary<ulong, bool>();
+            foreach (ulong id in census) c[id] = true;
+            for (int q = from; q < head; q++)
+            {
+                int f = flag(q); ulong id = idOf(q);
+                if (f < 0 || id == 0) return false;
+                if (f == 0 && c.ContainsKey(id) && !found.Contains(id)) found.Add(id);
+            }
+            return true;
+        }
+
+        // S4 harness op recloud-farrive:<npc|household>[:<lot>]: 0 = unknown, 1 = an NPC, 2 = a household Sim is sent to the lot while it is frozen
+        public const int kArriveNone = 0, kArriveNpc = 1, kArriveHousehold = 2;
+        public static int ArriveWho(string a) { return a == "npc" ? kArriveNpc : a == "household" ? kArriveHousehold : kArriveNone; }
+        // the arrival fires once, before the F step number kArriveAfterSteps + 1 (so F has run at least that many steps and still has more)
+        public const int kArriveAfterSteps = 1;
+        public static bool ArriveDue(bool pending, int stepsRun) { return pending && stepsRun >= kArriveAfterSteps; }
+        // "recloud: farrive who=<npc|household> phase=<F|D> lot=0x.. queued=<0|1> gate=<state>" (gate = the arrival gate's answer for the lot)
+        public static string ArriveLine(int who, bool inF, ulong lot, bool queued, string gate)
+        {
+            return "recloud: farrive who=" + (who == kArriveHousehold ? "household" : "npc") + " phase=" + (inF ? "F" : "D") + " lot=0x" + lot.ToString("X16") + " queued=" + (queued ? 1 : 0) + " gate=" + gate;
         }
 
         // "<first> <name>=[id,id,...]" cut into lines under kLineMax; a continuation line starts <cont> and names "<name>+". Never cuts an id.
@@ -166,6 +200,19 @@ namespace Ts3Fixes
         public static string StillBusy(string cls) { return "frozen: reset left " + cls + " in use"; }
         public static string Grew(int before, int after) { return "frozen: reset grew the lot " + before + " -> " + after; }
 
-        public static string PathLine(ulong lot) { return "recloud: frozen path=dirty lot=0x" + lot.ToString("X16"); }   // S1: every lot takes the exact path (clean path = S5)
+        // docs/399 sec. 8 (S5). clean = the lot may page out as "reset to the world file" (OutWrite same = 1); everything else is the exact path.
+        // dirty-marked: a household / selected / unknown-scope Sim entered the lot, ran an interaction on it, or Build/Buy / Edit Town was open on it.
+        // Unknown means dirty: only a lot with a born baseline this session (sRcBorn) can be clean.
+        public static bool DirtyBase(bool marked, bool bornKnown) { return marked || !bornKnown; }
+        // OutWrite's same flag. Switch off or not frozen: today's value (census = born baseline). Frozen: and the lot is not dirty-marked.
+        public static bool SameFlag(bool frozen, bool marked, bool unchanged) { return unchanged && !(frozen && marked); }
+        // a household-scope Sim (or an unknown one) in or on the lot marks it; an NPC never does
+        public static bool MarksDirty(bool simPlayerScope) { return simPlayerScope; }
+        // S6: Build/Buy marks the active lot only (EA lets the player build only there); Edit Town marks no lot by being open
+        public static bool BuildMarks(bool on, bool buildBuyActive) { return on && buildBuyActive; }
+        // S6: an Edit Town change the player made (place / move / bulldoze / lot type) marks exactly the lot it changed; a lot of null, or the switch off, marks nothing
+        public static bool EditTownMarks(bool on, bool lotKnown, bool changed) { return on && lotKnown && changed; }
+        public static string PathWord(bool same) { return same ? "clean" : "dirty"; }
+        public static string PathLine(ulong lot, bool same) { return "recloud: frozen path=" + PathWord(same) + " lot=0x" + lot.ToString("X16"); }
     }
 }

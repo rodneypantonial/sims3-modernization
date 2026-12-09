@@ -265080,7 +265080,7 @@
     "fix": "kCloudedFrozenPageOut (docs/399 S1): the lot is frozen from before the census to the last slice: alarm manager held, NPC interactions refused, end check census == dropped",
     "save": "menu",
     "note": "docs/399 S1 correctness repro, Sunset Valley Central Park (0x7D6F001A00D62480, the festival lot, the busiest): clone of clouded-pagein-cost-sv with ONE re-cloud cycle (sliced drop) and its page-in, then the round trip. NOT RUN (2026-12-09). Pass = frozen path / frozen-check ok / frozen done lines, no FAIL frozen-check, recloud in census=equal, scriptErrorsMax 0. Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim.",
-    "expect": "frozen path=dirty, frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
+    "expect": "frozen path=(clean|dirty), frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -265489,7 +265489,7 @@
     "fix": "kCloudedFrozenPageOut (docs/399 S1): the lot is frozen from before the census to the last slice: alarm manager held, NPC interactions refused, end check census == dropped",
     "save": "menu",
     "note": "docs/399 S1 correctness repro, Bridgeport (recloud:* picks the first lot the checks accept; a busy venue when one is): clone of clouded-pagein-cost-sv with ONE re-cloud cycle (sliced drop) and its page-in, then the round trip. NOT RUN (2026-12-09). Pass = frozen path / frozen-check ok / frozen done lines, no FAIL frozen-check, recloud in census=equal, scriptErrorsMax 0. Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim.",
-    "expect": "frozen path=dirty, frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
+    "expect": "frozen path=(clean|dirty), frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -269385,5 +269385,881 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-frozen-pageout-arrive",
+    "bug": "a Sim sent to a lot while its re-cloud page-out is frozen: an NPC is held as for a lot being clouded, a household / selected Sim ends the freeze and the lot stays live (docs/399 sec. 7 / 13: the arrive-during-F carry-over of S3)",
+    "fix": "kCloudedFrozenPageOut (docs/399 S4): the harness op recloud-farrive:<npc|household>:<lot|*> re-clouds the lot and, between two F steps (or before the first drop slice when F ends in one step), sends one Sim of that kind to it",
+    "save": "menu",
+    "note": "docs/399 S4 correctness repro, Bridgeport (recloud:* picks the first lot the checks accept): arm 1 an NPC is sent to the lot while it is frozen (recloud-farrive:npc:*), the drop finishes (frozen-check ok, frozen done), the lot pages back in and the round trip is equal; arm 2 the household Sim is sent to the lot while it is frozen (recloud-farrive:household:*): the freeze is cancelled (frozen cancel why=household), the lot stays live, no household Sim is refused. The farrive line names the phase (F = between two F steps, D = before the first drop slice when F ended in one step). NOT RUN (2026-12-10). Household untouched: the op only queues a visit and asks the arrival gate; the freeze never refuses a household-scope Sim.",
+    "expect": "farrive who=npc phase=(F|D) queued=1; frozen-check census=N dropped=N ok; frozen done max-slice-ms under 16; recloud in census=equal; round trip differs 0; then farrive who=household phase=F; frozen cancel why=household; REFUSED frozen lot cancelled (household)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: the sliced page-in status line (p2= native slicer present); 'sliced-pagein: off' when kCloudedSlicedPageIn is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off members=[0-9]+$",
+        "note": "the preload ring stops for the cycles: Central Park is 278 m from Villa Alto, the ring joins it after a re-cloud and then refuses the next re-cloud (p2gc-recloud-sv-1207 c1207r2c, cycle 3)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
+          "args": [
+            "seed"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawngate check seed ok lot=0x[0-9A-F]{16} spawns=[1-9][0-9]* oneshot=[01] spawner=\\w+$",
+        "note": "forced spawn: EA's ForceAnUnscheduledSpawnAttempt on a community-lot spawner (class A) plus an AshPile (class B), on a lot RecloudDecide accepts",
+        "hollow": "no community lot with a spawner RecloudDecide accepts in this world"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-farrive:npc:*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:\\*$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "arm 1: Central Park / first accepted lot re-cloud (sliced drop) with an NPC sent to it while it is frozen, answered after the last slice"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "cycle 1/3: the festival lot is special due and pages straight back in (asked may be 0 when it already did)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "on"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness on members=[0-9]+$",
+        "note": "the preload ring runs again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip equal after page-in (also on the seeded lot)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-farrive:household:*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:\\*$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (REFUSED frozen lot cancelled \\(household\\)|recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |FAIL)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "arm 2: the household Sim is sent to the lot while it is frozen: F is cancelled, the lot stays live (a drop that already started flushes: recloud out is accepted too, the log tells the phase)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "S6 audit: after the household arm (cancelled F, or a flushed drop) every born lot still equals its baseline: nothing was lost and no Sim was refused or moved"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 5 marks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 5 marks 0"
+        ]
+      },
+      "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x7D6F001A00D62480 objects=725 census=0x1",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud:*"
+        ]
+      },
+      "recloud: in asked [0-9]+ started [0-9]+": {
+        "match": [
+          "recloud: in asked 0 started 0",
+          "recloud: in asked 1 started 1"
+        ],
+        "noMatch": [
+          "recloud: in asked none"
+        ]
+      },
+      "^clouded-preload: harness on members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness on members=1"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op on",
+          "clouded-preload: harness off members=1"
+        ]
+      },
+      "^recloud: begun recloud:\\*$": {
+        "match": [
+          "recloud: begun recloud:*"
+        ],
+        "noMatch": [
+          "recloud: begun recloud:0x7D6F001A00D62480"
+        ]
+      },
+      "^cloudedborn: spawngate check seed ok lot=0x[0-9A-F]{16} spawns=[1-9][0-9]* oneshot=[01] spawner=\\w+$": {
+        "match": [
+          "cloudedborn: spawngate check seed ok lot=0x7D6F001A00D62480 spawns=2 oneshot=1 spawner=Fish"
+        ],
+        "noMatch": [
+          "cloudedborn: spawngate check seed ok lot=0x7D6F001A00D62480 spawns=0 oneshot=1 spawner=Fish"
+        ]
+      },
+      "cloudedborn: status left 0 marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 3"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 4 marks 3"
+        ]
+      },
+      "^clouded-preload: harness off members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness off members=0",
+          "clouded-preload: harness off members=3"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op off",
+          "clouded-preload: harness on members=0"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: ": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F001A00D62480: busy"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x7D6F001A00D6248: busy"
+        ]
+      },
+      "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": {
+        "match": [
+          "cloudedborn: roundtrip listed 12 equal 12 differs 0 pending 0"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 12 equal 11 differs 1 pending 0"
+        ]
+      },
+      "^recloud: (REFUSED frozen lot cancelled \\(household\\)|recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |FAIL)": {
+        "match": [
+          "recloud: REFUSED frozen lot cancelled (household)",
+          "recloud: recloud out lot=0x7D6F001A00D62480 objects=53 census=0x1A2B3C4D"
+        ],
+        "noMatch": [
+          "recloud: REFUSED frozen lot cancelled (save)",
+          "recloud: running recloud:*",
+          "recloud: idle"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-frozen-pageout-clean",
+    "bug": "a frozen re-cloud page-out of an untouched born lot takes the clean path (reset to the world file, OutWrite same=1); a household-touched lot keeps the exact path (docs/399 sec. 8)",
+    "fix": "kCloudedFrozenPageOut (docs/399 S5): dirty mark (household-scope Sim arrival, interaction, Build/Buy) + clean path; harness op recloud-dirty:<lot|*> marks lots for the dirty arm",
+    "save": "menu",
+    "note": "docs/399 S5 correctness repro, Bridgeport: arm 1 recloud:* of an untouched born lot: frozen path=clean, recloud out same=1, page-in census=equal, round trip differs 0. Arm 2 recloud-dirty:* marks every born lot household-touched, recloud:* again: frozen path=dirty, recloud out same=0 (exact path), page-in equal, round trip differs 0. NOT RUN (2026-12-10). Household untouched: the mark changes no Sim; the freeze never refuses a household-scope Sim.",
+    "expect": "frozen path=clean; recloud out same=1; frozen-check ok; frozen done; recloud in census=equal; round trip differs 0; then dirty marked all born lots; frozen path=dirty; recloud out same=0; round trip differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: the sliced page-in status line (p2= native slicer present); 'sliced-pagein: off' when kCloudedSlicedPageIn is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off members=[0-9]+$",
+        "note": "the preload ring stops for the cycles: Central Park is 278 m from Villa Alto, the ring joins it after a re-cloud and then refuses the next re-cloud (p2gc-recloud-sv-1207 c1207r2c, cycle 3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:\\*$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "arm 1: first accepted born lot, untouched: clean path"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip equal after page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-dirty:*"
+          ]
+        },
+        "mustMatch": "^recloud: dirty marked all born lots dirty=[1-9][0-9]*$",
+        "note": "arm 2: every born lot counts as household-touched"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:\\*$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "arm 2: the same re-cloud now takes the exact path"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip equal after page-in"
+      }
+    ],
+    "regexCases": {
+      "^recloud: dirty marked all born lots dirty=[1-9][0-9]*$": {
+        "match": [
+          "recloud: dirty marked all born lots dirty=12"
+        ],
+        "noMatch": [
+          "recloud: dirty marked all born lots dirty=0",
+          "recloud: REFUSED dirty needs kCloudedFrozenPageOut and kCloudedRecloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 5 marks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 5 marks 0"
+        ]
+      }
+    }
   }
 ]

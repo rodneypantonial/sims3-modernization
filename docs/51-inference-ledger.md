@@ -9280,3 +9280,24 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] A second-pass candidate that `RecloudDecide` accepts at the feed re-clouds and pages back in equal, like any §75 lot:
   NPC and vacant homes carry no state the §75 page set misses. Check: per fed lot `born-second-pass recloud lot=... answer` names an
   out, its later page-in has no `census differs` / `page-in differs`, counter 5232 stays 0.
+
+## 760. Frozen page-out S4 build (2026-12-10, docs/399 sec. 14, built, not run)
+
+- [inferred] destroy-ring flag 0 for a census id between the freeze and the drop end means the game destroyed it (flag 1 = our drop window); not seen in a run.
+- [inferred] `FpoFCancelWhy` is read before every F step, so an arrival fired there lands inside F even when F is one `RcStep` call; not run.
+- [verified, source + unit cases] game-destroyed ids are counted only for the final census; reset-destroyed ids are not in it; an overran ring is counted, not a FAIL.
+
+## 762. Frozen page-out S5 build (2026-12-10, docs/399 sec. 15, built, not run)
+
+- [inferred] a lot whose census equals the born baseline and that no household-scope Sim entered, ran an interaction on, or had open in Build/Buy / Edit Town this session has the world file's state (the born page-in) as its exact state; the mark cannot see NPC moves, the census check still does. Not run.
+- [inferred] `AcCapture` must still run on the clean path: it removes the paged objects' alarms from the live managers. Not run.
+- [verified, source] `OutWrite(.., same)` already received `Unchanged(...)`; S5 only adds the dirty term for a frozen lot. Selftest cases + mutants.
+- [inferred] Build/Buy and Edit Town can only edit the active lot, which `FarLotExempt` never lets freeze; the mark covers a lot visited by camera only.
+
+## 763. Frozen page-out S6 build (2026-12-10, docs/399 sec. 16, built, not run)
+
+- [verified, source] Edit Town changes a lot through `EditTownModel.EndPlaceLotContents`, `EndMoveRotateLotContents` (source lot via `mPlacementInfo.LotId`), `ChangeLotType(ulong, ..)` and `BinCommon.BulldozeLot(Lot, ..)`; the hooks mark exactly those lots. Supersedes the S5 line "Edit Town can only edit the active lot": it can change any lot (Build/Buy is the one tied to the active lot).
+- [inferred] the Mono method swap takes on the four internal-type methods (found by name); a refusal is only visible in the applied log. Not run.
+- [inferred] marking a lot for a bulldoze that is part of a cancelled placement over-marks (exact path); never under-marks.
+- [verified, selftest] 208/208 mutants caught, core statement coverage 76/76.
+
