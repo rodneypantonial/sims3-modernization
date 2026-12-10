@@ -2056,6 +2056,7 @@ namespace Ts3Fixes
             if (op == "prosports-join-result") return RhAwayProSportsJoinResult();
             if (op == "rhqstats") return RhqStats();   // docs/370 sec. 69 (CloudedRhQuery.cs)   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs)   // docs/370 sec. 52.5 (CloudedProxy.cs)
             if (op != null && (op.StartsWith("recloud-lottype") || op.StartsWith("recloud-melt:"))) return SmHarness(op);   // docs/370 sec. 161 (both arms run Born=1; reference = recloud-lottype-m18:off)
+            if (op != null && op.StartsWith("edittown-lottype")) return FpoEtOp(op);   // docs/399 sec. 16 (CloudedFrozenPageOut.cs): Edit Town lot type through the UI entry
             if (op == "masterpush-setup") return MrpSetup();   // docs/370 §166.6 harness: stereo + broken wall speaker on a deferrable lot
             if (op != null && op.StartsWith("masterpush:")) return MrpOp(op);   // docs/370 §166 (CloudedMasterPush.cs; also with born off)
             if (op != null && op.StartsWith("festival-")) return FlHarness(op);   // docs/370 §164

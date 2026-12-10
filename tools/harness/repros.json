@@ -266675,10 +266675,10 @@
   {
     "id": "clouded-frozen-pageout-clean",
     "bug": "a frozen re-cloud page-out of an untouched born lot takes the clean path (reset to the world file, OutWrite same=1); a household-touched lot keeps the exact path (docs/399 sec. 8)",
-    "fix": "kCloudedFrozenPageOut (docs/399 S5): dirty mark (household-scope Sim arrival, interaction, Build/Buy) + clean path; harness op recloud-dirty:<lot|*> marks lots for the dirty arm",
+    "fix": "kCloudedFrozenPageOut (docs/399 S5): dirty mark (household-scope Sim arrival, interaction, Build/Buy) + clean path; harness op recloud-dirty:<lot|*> marks lots for the dirty arm; harness ops edittown-lottype:<hex|venue>:<sub> / edittown-lottype-back drive the Edit Town lot type entry (docs/399 sec. 16)",
     "save": "menu",
-    "note": "docs/399 S5 correctness repro, Bridgeport: arm 1 recloud:* of an untouched born lot: frozen path=clean, recloud out same=1, page-in census=equal, round trip differs 0. Arm 2 recloud-dirty:* marks every born lot household-touched, recloud:* again: frozen path=dirty, recloud out same=0 (exact path), page-in equal, round trip differs 0. NOT RUN (2026-12-10). Household untouched: the mark changes no Sim; the freeze never refuses a household-scope Sim.",
-    "expect": "frozen path=clean; recloud out same=1; frozen-check ok; frozen done; recloud in census=equal; round trip differs 0; then dirty marked all born lots; frozen path=dirty; recloud out same=0; round trip differs 0",
+    "note": "docs/399 S5 correctness repro, Bridgeport: arm 1 recloud:* of an untouched born lot: frozen path=clean, recloud out same=1, page-in census=equal, round trip differs 0. Arm 2 recloud-dirty:* marks every born lot household-touched, recloud:* again: frozen path=dirty, recloud out same=0 (exact path), page-in equal, round trip differs 0. Arm 3 (docs/399 sec. 16, before arm 2: a dirty mark lasts until the world resets): edittown-lottype:venue:kMisc_NoVisitors changes the type of a clean venue lot through the Edit Town model's ChangeLotType (the hooked UI entry): dirty=1 at once, recloud-kind:venue takes frozen path=dirty and same=0, page-in equal, round trip differs 0, then edittown-lottype-back restores it. NOT RUN (2026-12-10). Household untouched: the mark changes no Sim; the freeze never refuses a household-scope Sim.",
+    "expect": "frozen path=clean; recloud out same=1; frozen-check ok; frozen done; recloud in census=equal; round trip differs 0; then Edit Town lot type change marks the lot dirty; frozen path=dirty; recloud out same=0; round trip differs 0; type restored; then dirty marked all born lots; frozen path=dirty; recloud out same=0; round trip differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -266973,6 +266973,112 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "edittown-lottype:venue:kMisc_NoVisitors"
+          ]
+        },
+        "mustMatch": "^edittown: lottype lot=0x[0-9A-F]{16} was=\\w+ to=kMisc_NoVisitors ok=1 dirty=1 back=0$",
+        "note": "arm 3 (docs/399 sec. 16): Edit Town changes the lot type of a clean venue lot through IEditTownModel.ChangeLotType (the UI entry; non-household lot, refused otherwise); the hook marks it dirty"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:venue"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:venue$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "arm 3: the same venue lot, re-cloud after the Edit Town type change"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "arm 3: re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in done",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "round trip equal after page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "edittown-lottype-back"
+          ]
+        },
+        "mustMatch": "^edittown: lottype lot=0x[0-9A-F]{16} was=kMisc_NoVisitors to=\\w+ ok=1 dirty=1 back=1$",
+        "note": "arm 3: the lot type is put back (the world is a new game per job, nothing saved)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud-dirty:*"
           ]
         },
@@ -267080,6 +267186,34 @@
         ],
         "noMatch": [
           "cloudedborn: status left 5 marks 0"
+        ]
+      },
+      "^edittown: lottype lot=0x[0-9A-F]{16} was=\\w+ to=kMisc_NoVisitors ok=1 dirty=1 back=0$": {
+        "match": [
+          "edittown: lottype lot=0x7D6F001A00D62480 was=kCommercialUndefined to=kMisc_NoVisitors ok=1 dirty=1 back=0"
+        ],
+        "noMatch": [
+          "edittown: lottype lot=0x7D6F001A00D62480 was=kCommercialUndefined to=kMisc_NoVisitors ok=1 dirty=0 back=0",
+          "edittown: lottype lot=0x7D6F001A00D62480 was=kCommercialUndefined to=kMisc_NoVisitors ok=0 dirty=1 back=0",
+          "edittown: REFUSED household, active, world or unknown-scope lot"
+        ]
+      },
+      "^edittown: lottype lot=0x[0-9A-F]{16} was=kMisc_NoVisitors to=\\w+ ok=1 dirty=1 back=1$": {
+        "match": [
+          "edittown: lottype lot=0x7D6F001A00D62480 was=kMisc_NoVisitors to=kBeach ok=1 dirty=1 back=1"
+        ],
+        "noMatch": [
+          "edittown: lottype lot=0x7D6F001A00D62480 was=kBeach to=kMisc_NoVisitors ok=1 dirty=1 back=0",
+          "edittown: lottype lot=0x7D6F001A00D62480 was=kMisc_NoVisitors to=kBeach ok=0 dirty=1 back=1"
+        ]
+      },
+      "^recloud: begun recloud-kind:venue$": {
+        "match": [
+          "recloud: begun recloud-kind:venue"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:venuex",
+          "recloud: REFUSED no loaded lot of kind venue"
         ]
       }
     }
