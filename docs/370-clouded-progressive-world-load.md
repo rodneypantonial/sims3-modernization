@@ -8651,6 +8651,12 @@ With no rabbit-hole row ever out, `CbRhOut()` is false for the whole session and
 - `none-hooked` rows of BP 1208s (40) are explained only [inferred] by the same fault (12 keep rows, combo children of kept rabbit holes); the BP whole-tier job decides.
 - Decision for Rodney: keep tier ON after its two jobs pass (recommended), or stay on the whole tier.
 
+### 201.8 First run (1208v chain, 2026-12-10): `bp-careers-settle-whole` FAIL triaged
+
+- **`careers differs 1` = EA's work-location pick, a harness compare artifact** [verified, logs]: Odine Perry `Culinary:2` at the diner `F59000329F015050/306,1494` in the control game, at the off-world Bistro combo part `FFFFFFFFFFFFFFFF/-20000,-20000` in the born game; the 12-09 vanilla baseline already had her at the Bistro, `src=none-hooked` (no drop of ours). Fix: `RecloudCore.RandomCareerPick` also takes a work-location change of an NPC with the same career and level, the school unchanged and both locations bound (`WorkLocationPick`); household, selected and unknown scope and an empty (`none`) location on either side still differ. `tools/selftest/recloud` (5 cases, 3 mutants).
+- **`rhsettle ... ok=True` never fired: a cascade, no own fault** [verified, repro + job log]: `careers-settle-bp` stops at its first failed step (12, careers); the three `rhsettle` steps are 13, 18 and 22, so none ran and the required log event was missing. Fixed with the careers compare; no change to `rhsettle`.
+- Rerun on `clouded-cost-1208v-krh2` (keep identity §56.5 + this fix): `clouded-careers-settle-rerun1-1210`.
+
 ## 202. China roundtrip SV 45/44: the kept stone stands in for the marked stone (2026-12-10, branch bugfix/clouded-hidden-savecomplete-1210, built, NOT RUN)
 
 Source: China save-complete round trip, lot with the marked stone `0xFFD200F62ACC2C40` (key `0x319E4F1D-0x78000000-0x000000000098B0AA`, pos 1660,104.3,945.1): after the page-in the marked id is gone (`twins=0 unpaired=1`, defer `0x107` without `0x400`), the kept stone (`spawns=1`) is alive; count 45 vs 44.

@@ -3,9 +3,9 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
   "regexCases": {
-    "^ts3native 0.36.335-cc1208v ": {
+    "^ts3native 0.36.336-krh1210 ": {
       "match": [
-        "ts3native 0.36.335-cc1208v (built Steam 1.67) loaded"
+        "ts3native 0.36.336-krh1210 (built Steam 1.67) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.334-cc1208u (Steam 1.67)"
@@ -391,9 +391,9 @@
     {
       "id": "sv-clouded-secondpass-1209",
       "note": "docs/370 sec. 187: second mark pass + feed to the sec. 75 re-cloud after Play (new game SV, save after the feed)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v-krh2",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v-krh",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v-krh2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -414,7 +414,7 @@
         "repro": "clouded-secondpass-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.335-cc1208v ": 1,
+        "^ts3native 0.36.336-krh1210 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
