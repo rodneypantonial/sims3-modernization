@@ -436,6 +436,11 @@ namespace Ts3Fixes
         [Tunable] public static int kStandWaitLogLines = 300;  // standwaitlog lines per session
         [Tunable] public static bool kStandWaitLocked = true;   // standwaitlocked (docs/686 §7): a blocked obstacle stand-and-wait whose destination room is privacy-locked for the Sim ends after kStandWaitLockedCycles cycles the way the game's own timeout ends it (route failed), instead of standing out the 20 sim-minutes
         [Tunable] public static bool kStandWaitLockedHousehold = true;   // standwaitlockedhh: standwaitlocked for household and selected Sims too (never a player's own order: the game does not privacy-lock those)
+        [Tunable] public static bool kStandWaitLockWay = false;   // standwaitlockway (docs/686 §7a): standwaitlocked also ends a wait whose replan was locked only by privacy situations of rooms on the way (an occupied bathroom passed through), not of the destination room; door rules, engine locks and other handlers keep the game's wait
+        [Tunable] public static bool kStandWaitLockWayHousehold = false;   // standwaitlockwayhh: standwaitlockway for household and selected Sims too (acts only with standwaitlockway and standwaitlockedhh)
+        [Tunable] public static bool kStandWaitDead = false;   // standwaitdead (docs/686 §7b): a blocked obstacle stand-and-wait whose replan answers no destination or no path without a blocker, also without people, ends after kStandWaitDeadCycles cycles the way the game's timeout ends it; an unseen townie is clipped to its goal after the grace instead
+        [Tunable] public static bool kStandWaitDeadHousehold = false;   // standwaitdeadhh: standwaitdead for household and selected Sims too (acts only with standwaitdead; never clips them)
+        [Tunable] public static int kStandWaitDeadCycles = 2;  // dead blocked cycles in a row before standwaitdead ends the wait (0 = never)
         [Tunable] public static int kStandWaitLockedCycles = 2;  // privacy-locked blocked cycles in a row before the wait ends (0 = never; a cycle is about 1.6 sim-minutes)  // standwaitlog lines per session
         [Tunable] public static bool kShareLanes = true;   // sharelanes (docs/686 §8): a lane of stairs, a door, a gate or a ladder that another Sim holds from the other end is given to the arriving Sim as well (the game shares a lane only in one direction and sends the Sim to a waiting spot for up to 20 sim-minutes); a stand-and-wait whose plan calls a portal locked plans without people at once
         [Tunable] public static bool kShareLanesHousehold = false;  // sharelaneshh: sharelanes for household and selected Sims too, as the arriving Sim and as a Sim that holds the lane
@@ -570,6 +575,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kFridgeFfUnseen = false;  // fridgeffunseen: the same for household Sims other than the selected Sim, off screen and away from viewers (the player's opt-in)
         [Tunable] public static bool kFridgeFfLog = false;  // fridgefflog: one ts3native.log line per fast grab
         [Tunable] public static bool kReadWalk = true;  // readwalk (docs/686 §22, ON since the 2026-11-28 import): the parent of a bedtime story walks straight to the sit slot of the child's bed part once it is known, not 3-5 m away first and then again once the child is in bed; every Sim
+        [Tunable] public static bool kReadLane = false;  // readlane (docs/686 §22.8): a bedtime story's parent that idles on a door or stair lane end while the child walks to the bed steps to a free spot of its room first (EA moves it off the bed's routing slots only)
+        [Tunable] public static bool kReadLaneHousehold = false;  // readlanehh: readlane for household and selected parents too (acts only with readlane)
         [Tunable] public static bool kReadWalkLog = false;  // readwalklog: one ts3native.log line per act
         [Tunable] public static bool kSocialReachHousehold = false;  // socialreachhh: socialreach for pairs with a household or selected Sim (stands alone)
         [Tunable] public static bool kSocialReachLog = false;  // socialreachlog: one ts3native.log line per act

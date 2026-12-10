@@ -6171,16 +6171,7 @@
         "cmd": "tool_drag",
         "args": {
           "tiles": true,
-          "points": [
-            [
-              1,
-              2
-            ],
-            [
-              3,
-              4
-            ]
-          ]
+          "points": [[1.5, 2.5], [3.5, 4.5]]
         },
         "waitS": 5,
         "optional": true,
@@ -6239,16 +6230,7 @@
         "cmd": "tool_drag",
         "args": {
           "tiles": true,
-          "points": [
-            [
-              1,
-              2
-            ],
-            [
-              2,
-              3
-            ]
-          ]
+          "points": [[1.5, 2.5], [2.5, 3.5]]
         },
         "waitS": 5,
         "optional": true,
@@ -6268,12 +6250,7 @@
         "cmd": "tool_drag",
         "args": {
           "tiles": true,
-          "points": [
-            [
-              3,
-              2
-            ]
-          ]
+          "points": [[3.5, 2.5]]
         },
         "waitS": 5,
         "optional": true,
@@ -165400,6 +165377,832 @@
           "standwaitlocked": false,
           "standwaitlockedhh": false,
           "standwaitlog": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "standwaitlockway-check",
+    "bug": "A household Sim on its way through a room that goes private (an occupied pass-through bathroom) and then meets an obstacle stands for EA's whole 20 sim-min obstacle stand-and-wait: each replan fails DestinationPortalLocked from PrivacySituation.OnPortalPathPlan of a room on the way, which standwaitlocked (destination / target room only) classes as 'other' (Collins, Isla Paradiso, s2526/s2690/s2691; docs/686 §7a)",
+    "fix": "ts3fixes StandWaitLocked.cs + RouteCausePortal.cs: standwaitlockway (+ standwaitlockwayhh for household and selected Sims), default off, docs/686 §7a",
+    "save": "any world (pure check)",
+    "note": "UNVERIFIED (2026-12-09, offline controls only; in-game ON soak s2692 queued). StandWaitLockedCheck 'run' now also checks the per-plan lock record rule. Natural case: IP save (any), Collins household, s2526 soak steps with standwaitlog + routecauselog.",
+    "expect": "off arm: 'standwaitlockway (switch off' and 'controls ok=True'. on arm: 'standwaitlockway (switch on, household on' and 'controls ok=True'. The verdict word is standwaitlocked's (ON in both arms).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlocked": true,
+          "standwaitlockedhh": true,
+          "standwaitlockway": false,
+          "standwaitlockwayhh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: EA's path",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlocked": true,
+          "standwaitlockedhh": true,
+          "standwaitlockway": true,
+          "standwaitlockwayhh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: the fix",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlocked": true,
+          "standwaitlockedhh": true,
+          "standwaitlockway": false,
+          "standwaitlockwayhh": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlockway": false,
+          "standwaitlockwayhh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "standwaitlockway-force",
+    "bug": "A Sim whose only way runs through a bathroom another Sim is using (EA's privacy lock, PrivacySituation.OnPortalPathPlan) stands the whole stand-and-wait on DestinationPortalLocked: standwaitlocked ends privacy waits only when the private room is the destination or the target's room (docs/686 §7a)",
+    "fix": "ts3fixes StandWaitLocked.cs + RouteCausePortal.cs: standwaitlockway (+ standwaitlockwayhh for household and selected Sims), default off, docs/686 §7a",
+    "save": "any world with a vacant empty lot (the household is made by the repro)",
+    "switches": [],
+    "note": "Forced case for the 12-07 Collins lead (s2690-s2693 were hollow: the soak did not recur). Case check (ilspycmd): PrivacySituation.OnPortalPathPlan locks the bathroom's room (RoomTo = the toilet's room) for a Sim whose current interaction is autonomous at priority <= Privacy, or non-autonomous below UserDirected, unless OtherSimCanIgnorePrivacy (ToiletSituation: a toddler, an imaginary friend's owner, or a romantic partner of the user); a player's own Go Here is UserDirected and never locked, so Bo's walk is queued autonomous (go_here autonomous: true). With the toilet free Bo plans through B (gate); his walk starts before Ada sits, so the lock appears on the way (the soak shape: the same plan from a standstill fails at once, no stand-wait). C has no other way in: outer walls on three sides, B's door on the fourth; the inner doors are real doors (build_layout map D, 2026-12-10) because a wall gap is an archway, which no privacy situation locks. Package built --on kStandWaitLockWay,kStandWaitLockWayHousehold (standwaitlocked + hh default on). 2026-12-10 (s2850: no standwait line, one 'routecause portal: ... initial open' for Bo, so Bo was never held at a locked door): Ada is teleported to the toilet in every arm and a setup check before the arms proves the lock exists (doors privacy_for: a live ToiletSituation Bo may not ignore), else VOID before arms; in each arm Bo still plans first (through free B: PrivacySituation.OnPortalPathPlan locks at plan time, so a plan made after Ada sits fails FailedBecauseDestinationPortalLocked at once, SimRoutingComponent.DoRouteFailureBehavior, no stand-and-wait), then Ada's order and a 20 s gate that B is locked for Bo while he walks. Lead: a route planned through B is not replanned at the door unless something obstructs it, so the wait may still need an obstacle (docs/686 §7a's cases began with a Sim in the doorway).",
+    "expect": "gates: three doors, Bo's plan into C Succeeded. off: Bo's standwait line 'lock other (... standwaitlockway off): N locked cycles, 0 privacy, ... kept (not a privacy lock for this Sim)' (the wait runs until Ada leaves or EA's timeout). on: 'lock privacy (ToiletSituation of Ada Lockway on the way, room R): ..., fix on: gave up cycle 2' and Bo's wait ends early; no teleport, no door opened; errors 0.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Lockway",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ada",
+              "last": "Lockway",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Neat"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "Lockway",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Loner"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two young adults, no romance (CanIgnoreNormalPrivacySituationsWith is false between them), Ada first, selected"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Lockway"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nothing but the orders moves the Sims"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build (its Go Here to X needs a running clock)"
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "household": "Lockway",
+          "set": 20000
+        },
+        "waitS": 1,
+        "note": "funds for the walls, three doors and the toilet"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E E E",
+            "E E E",
+            "w D w",
+            "t E E",
+            "E E E",
+            "w D w",
+            "E E E",
+            "E X E"
+          ],
+          "house": true,
+          "margin": 0,
+          "margin_top": 0,
+          "roof": false,
+          "lights": 0,
+          "legend": {
+            "t": {
+              "name": "toilet",
+              "class": "Toilet",
+              "facing": "S"
+            }
+          },
+          "sim_timeout_s": 120
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 400
+        },
+        "note": "3x6 house: C (rows z0-z1, destination, no fixtures) | door | B (z2-z3, pass-through bathroom, toilet on tile 0,2 facing S) | door | A (z4-z5, house door on the +z wall). C is reachable only through B; both inner doors are real doors (map D, the Build door tool), not archways"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "Build and Buy paused the clock"
+      },
+      {
+        "cmd": "lot_layout",
+        "args": {
+          "query": "door"
+        },
+        "max": 400,
+        "note": "setup gate: three doors on the lot (house door and the two map doors), else the job ends FAIL before any arm",
+        "until": {
+          "cmd": "lot_layout",
+          "args": {
+            "query": "door"
+          },
+          "all": [
+            {
+              "path": "objects.2.position.y",
+              "atLeast": -10000
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6
+        }
+      },
+      {
+        "cmd": "sim_route_to",
+        "args": {
+          "sim": "Bo Lockway",
+          "layout_tile": [
+            1,
+            0
+          ]
+        },
+        "waitS": 1,
+        "max": 400,
+        "mustMatch": "\"plan\":\"Succeeded\"",
+        "hollow": "Bo has no plan into room C with the bathroom free: the doors are missing or blocked, so a locked wait proves nothing",
+        "note": "gate: with the toilet free Bo plans into C (through B)"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Lockway"
+          ],
+          "near": "@type:Toilet",
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "max": 400,
+        "waitS": 3,
+        "note": "Ada teleported to the toilet, so her Use reaches the slot in seconds (ToiletSituation.Create runs after RouteToSlotAndCheckInUse; s2850: she walked from where she stood and the lock never came while Bo passed)",
+        "setup": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Lockway",
+          "target": "@type:Toilet",
+          "interaction": "def:Toilet+UseToilet"
+        },
+        "max": 4000,
+        "waitS": 1,
+        "setup": true,
+        "note": "pre-arm check: Ada uses the toilet"
+      },
+      {
+        "cmd": "doors",
+        "args": {
+          "privacy_for": "Bo Lockway"
+        },
+        "max": 400,
+        "waitS": 1,
+        "until": {
+          "cmd": "doors",
+          "args": {
+            "privacy_for": "Bo Lockway"
+          },
+          "all": [
+            {
+              "path": "privacy_locked",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60
+        },
+        "mustMatch": "\"privacy_locked\":[1-9]",
+        "hollow": "no privacy lock for Bo at B's doors with Ada on the toilet (ToiletSituation missing or Bo may ignore it): every arm would be hollow",
+        "note": "setup gate (VOID before the arms): with Ada on the toilet a door of B reports a live privacy situation Bo may not ignore (doors privacy_for: OnPortalPathPlan's rule)",
+        "setup": true
+      },
+      {
+        "cmd": "cancel_interactions",
+        "setup": true,
+        "args": {
+          "sim": "Ada Lockway"
+        },
+        "waitS": 2,
+        "note": "Ada off the toilet again"
+      },
+      {
+        "cmd": "doors",
+        "setup": true,
+        "args": {
+          "privacy_for": "Bo Lockway"
+        },
+        "max": 400,
+        "waitS": 1,
+        "until": {
+          "cmd": "doors",
+          "args": {
+            "privacy_for": "Bo Lockway"
+          },
+          "all": [
+            {
+              "path": "privacy_locked",
+              "atMost": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "B unlocked before the arms"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "routecauselog": true,
+          "standwaitlog": true,
+          "standwaitlocked": true,
+          "standwaitlockedhh": true,
+          "standwaitlockway": false,
+          "standwaitlockwayhh": false
+        },
+        "waitS": 1,
+        "note": "arm off: standwaitlockway + standwaitlockwayhh off; standwaitlocked + hh, routecauselog (keeps the per-Sim lock records), standwaitlog on in every arm"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "standwaitlockway-off"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "note": "off before"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Bo Lockway"
+          ],
+          "near": "@far",
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "Bo to the far end of the lot: his walk to room C is long enough for Ada to sit first"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Lockway"
+          ],
+          "near": "@type:Toilet",
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "max": 400,
+        "waitS": 3,
+        "note": "Ada teleported to the toilet, so her Use reaches the slot in seconds (ToiletSituation.Create runs after RouteToSlotAndCheckInUse; s2850: she walked from where she stood and the lock never came while Bo passed)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Bo Lockway",
+          "layout_tile": [
+            1,
+            0
+          ],
+          "exact": true,
+          "autonomous": true
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "Bo's own walk (Autonomous priority and flag) to room C: PrivacySituation.OnPortalPathPlan locks an occupied bathroom only for such walks, never for a player's order; planned now, before the toilet is in use, so it runs through B"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Lockway",
+          "target": "@type:Toilet",
+          "interaction": "def:Toilet+UseToilet"
+        },
+        "max": 4000,
+        "waitS": 1,
+        "note": "Ada uses the toilet in B right after Bo's plan (through B, still free): ToiletSituation locks B's doors for Bo (no romance, not a toddler) while he is on the way"
+      },
+      {
+        "cmd": "doors",
+        "args": {
+          "privacy_for": "Bo Lockway"
+        },
+        "max": 400,
+        "waitS": 39,
+        "until": {
+          "cmd": "doors",
+          "args": {
+            "privacy_for": "Bo Lockway"
+          },
+          "all": [
+            {
+              "path": "privacy_locked",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 1,
+          "maxS": 20
+        },
+        "mustMatch": "\"privacy_locked\":[1-9]",
+        "hollow": "Ada is not on the toilet while Bo walks: no privacy lock, the arm proves nothing (VOID)",
+        "note": "gate: B locked for Bo within 20 s of the order (Bo's walk from the far end is longer); then the arm's result steps"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 30,
+        "note": "off at 40 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "note": "off at 70 s: the standwait line of Bo's wait"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "routecauselog": true,
+          "standwaitlog": true,
+          "standwaitlocked": true,
+          "standwaitlockedhh": true,
+          "standwaitlockway": true,
+          "standwaitlockwayhh": true
+        },
+        "waitS": 1,
+        "note": "arm on: standwaitlockway + standwaitlockwayhh on; standwaitlocked + hh, routecauselog (keeps the per-Sim lock records), standwaitlog on in every arm"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "standwaitlockway-on"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "note": "on before"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Bo Lockway"
+          ],
+          "near": "@far",
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "Bo to the far end of the lot: his walk to room C is long enough for Ada to sit first"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Ada Lockway"
+          ],
+          "near": "@type:Toilet",
+          "teleport": true,
+          "autonomy": false,
+          "motives": true,
+          "moodlets": true
+        },
+        "max": 400,
+        "waitS": 3,
+        "note": "Ada teleported to the toilet, so her Use reaches the slot in seconds (ToiletSituation.Create runs after RouteToSlotAndCheckInUse; s2850: she walked from where she stood and the lock never came while Bo passed)"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Bo Lockway",
+          "layout_tile": [
+            1,
+            0
+          ],
+          "exact": true,
+          "autonomous": true
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "Bo's own walk (Autonomous priority and flag) to room C: PrivacySituation.OnPortalPathPlan locks an occupied bathroom only for such walks, never for a player's order; planned now, before the toilet is in use, so it runs through B"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Ada Lockway",
+          "target": "@type:Toilet",
+          "interaction": "def:Toilet+UseToilet"
+        },
+        "max": 4000,
+        "waitS": 1,
+        "note": "Ada uses the toilet in B right after Bo's plan (through B, still free): ToiletSituation locks B's doors for Bo (no romance, not a toddler) while he is on the way"
+      },
+      {
+        "cmd": "doors",
+        "args": {
+          "privacy_for": "Bo Lockway"
+        },
+        "max": 400,
+        "waitS": 39,
+        "until": {
+          "cmd": "doors",
+          "args": {
+            "privacy_for": "Bo Lockway"
+          },
+          "all": [
+            {
+              "path": "privacy_locked",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 1,
+          "maxS": 20
+        },
+        "mustMatch": "\"privacy_locked\":[1-9]",
+        "hollow": "Ada is not on the toilet while Bo walks: no privacy lock, the arm proves nothing (VOID)",
+        "note": "gate: B locked for Bo within 20 s of the order (Bo's walk from the far end is longer); then the arm's result steps"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 30,
+        "note": "on at 40 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitLockedCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 4000,
+        "waitS": 1,
+        "note": "on at 70 s: the standwait line of Bo's wait"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitlockway": false,
+          "standwaitlockwayhh": false
+        },
+        "note": "default off again",
+        "waitS": 1
+      }
+    ]
+  },
+  {
+    "id": "standwaitdead-check",
+    "bug": "The obstacle stand-and-wait keeps a Sim standing for EA's whole 20 sim-min wait on a replan answer no Sim stepping aside can change: FailedBecauseNoDestinationSpecified, or FailedBecauseNoPathToDestination with blocker None after a plan without people failed too (IP soak s2784: unseen townie 1 m from its goal, 9 of 10 cycles, 20.8 sim-min, ten ~300 ms replans; Collins birthday guest 13 of 14 cycles, 21.6 sim-min; docs/686 §7b)",
+    "fix": "ts3fixes StandWaitDead.cs: standwaitdead (+ standwaitdeadhh for household and selected Sims), default off, docs/686 §7b",
+    "save": "any world (pure check)",
+    "note": "UNVERIFIED (2026-12-10, built from code, offline controls only, not yet run in game). Natural case: IP save, Collins household, soak with standwaitlog: count standwait: lines with 'NoPathToDestination blocker None' / 'NoDestinationSpecified' and 'end timeout' (off) vs 'gave up (waiting cannot help)' / 'clipped to the goal' (on).",
+    "expect": "off arm: 'standwaitdead check (switch off' and 'controls ok=True'. on arm: 'standwaitdead check (switch on, household on' and 'verdict: FIXED'. off arm verdict: BROKEN.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitdead": false,
+          "standwaitdeadhh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitDeadCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: EA's path",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitDeadCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitdead": true,
+          "standwaitdeadhh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitDeadCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: the fix",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StandWaitDeadCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitdead": false,
+          "standwaitdeadhh": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "standwaitdead": false,
+          "standwaitdeadhh": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "readlane-check",
+    "bug": "A bedtime story's parent idles on a door's lane end while the child walks to the bed; the child's stand-and-wait replans fail DestinationPortalLocked with no blocker and both wait until the timeout (IP soak s2852: Martina Collins 3 x 21 sim-min, Rosemarie on the bedroom door's lane end; docs/686 §22.8)",
+    "fix": "ts3fixes ReadWalk.cs: readlane (+ readlanehh for household and selected parents), default off, docs/686 §22.8",
+    "save": "any world (pure check)",
+    "note": "UNVERIFIED (2026-12-10, built from code, offline controls only, not yet run in game). No forced repro: the parent's spot is EA's (book fetch, 3-5 m walk). Natural case: IP save, Collins household, soak with readlane, readlanehh, readwalklog, standwaitlog, routecauselog: ON arm must show 'readwalk: readlane stepped off:' and no 'for Bed_BeReadToSleep' standwait line ending 'end timeout'.",
+    "expect": "both arms: 'readwalk check (switch' and 'controls ok' text with the readlane controls true ('control: ... kept=True'); result line names 'readlane (parent on a lane end): cases'. errors 0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "readlane": false,
+          "readlanehh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReadWalkCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: rules and controls",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReadWalkCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "readlane": true,
+          "readlanehh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReadWalkCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: rules and controls",
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReadWalkCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: counters",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "readlane": false,
+          "readlanehh": false
+        },
+        "note": "back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "readlane": false,
+          "readlanehh": false
         }
       }
     ]
