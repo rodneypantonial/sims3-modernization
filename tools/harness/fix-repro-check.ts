@@ -35,8 +35,6 @@ export const EXEMPT: Record<string, string> = {
   snowcatchnosm: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   careerbeeper: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   chessstage: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
-  castquick: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
-  castcolornow: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   wildstuck: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   wildstucklog: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   petfloor: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
