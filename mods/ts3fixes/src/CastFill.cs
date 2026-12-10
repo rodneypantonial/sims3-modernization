@@ -201,7 +201,7 @@ namespace Ts3Fixes
     // except for the timer (tool active, design object not processing, colour accepted: mColorFinalized set), does what
     // OnTick does at the timer's end now: ApplyColor() and mPatternUpdateTimer.Reset(). Drag updates keep EA's throttle;
     // a busy design object leaves it to OnTick as before. Counters: [5366] finished picks applied at once, [5367] left to
-    // OnTick (busy).
+    // OnTick (busy), [5365] errors caught (shared with the castquick spare slot).
     public static partial class Fixes
     {
         static FieldInfo sCcnTimer, sCcnActive, sCcnObject, sCcnFinal;
@@ -229,8 +229,9 @@ namespace Ts3Fixes
             public void FinalHook()
             {
                 FinalOrig();
-                if (!ShortcutOn("castcolornow") || !CastColorBind()) return;
-                CastColorNow(this);
+                if (!ShortcutOn("castcolornow")) return;
+                // an exception here (ApplyColor via reflection, a failed unbox, a destroyed controller) must not escape into EA's colour-picker event; [5365] counts it
+                FixGateCore.Guard(delegate { if (CastColorBind()) CastColorNow(this); }, delegate { PatchCounters()[5365]++; });
             }
 
             public void FinalOrig() { } // receives OnColorFinalized's original header
