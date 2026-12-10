@@ -978,6 +978,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 6174-6175 | reserved (bugfix/fpo-dispose-cascade-1210, `fixes-6174`) | frozen page-out Dispose cascade (docs/399 sec. 14.4): 6174 owner kids noted before our Destroy, 6175 game destroys forgiven as a cascade. Built 2026-12-10, NOT RUN |
 | 6176-6177 | reserved (bugfix/clouded-native-event-defer-1210, `fixes-6176`) | docs/405 native event defer: deferred, run |
 | 6178-6189 | reserved (mod-guard-1210, `fixes-6178`) | docs/402 frozen-lot mod guard: M dirty-why counters, G1 cancel/flush per entry, G2 tombstones |
+| 6190-6197 | `CloudedCatchUp.cs` (docs/370 §54.10, `fixes-6190`, branch `feature/catchup-cost-1210`), `kCloudedCatchUpCost` | catch-up cost: 6190 runs deferred to later frames, 6191 later slices, 6192 timer-cache hits, 6193 timer-cache reads (full), 6194 timer-cache evicts, 6195 runs drained (save / travel / page-out / again), 6196 runs cancelled (lot gone, household, unknown scope), 6197 runs whose cache outlived a timer (must stay 0) |
 | 6198-6200 | coop eggs catch-up (feature/coop-eggs-catchup-1210, `fixes-6198`) | docs/403 §1b, CloudedCatchUpCoop.cs: 6198 AddEggs batches set by the catch-up, 6199 coops caught up (owners of an allowed AddEggs alarm), 6200 coops left untouched on the active household lot or with unknown scope |
 | 6206 | reserved (feature/native-reentry-gate2-1210, `fixes-6206`) | kCloudedNativeEventDefer: deferred asks raised by the extended dispatchers (0x13, lot add/remove, video, route, SACS) |
 | **6207+** | next free | reserve here  |

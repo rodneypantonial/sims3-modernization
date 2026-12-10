@@ -303,6 +303,178 @@ static class CloudedCensusTest
         f.OnFire = delegate { if (rearm > 0) live.Add(Chain(live, key, rearm, rearm, window, owner, group, cap)); };
         return f;
     }
+    // docs/370 §54.10 catch-up cost: the run in slices (CatchUpStep) and the timer-list cache (CatchUpCache). elapsed[i] = real
+    // hours since Begin at slice i (anchored time left: an alarm a callback adds then is read eH longer); perSlice = fires a slice.
+    static int RunFakeSliced(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order,
+        int perSlice, double[] elapsed, out int slices, CloudedCore.CatchUpCache cache)
+    {
+        double eNow = 0;
+        CloudedCore.CatchUpSnapshot snap = delegate
+        {
+            List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
+            if (cache != null) cache.BeginPass();
+            foreach (FakeAlarm f in live)
+            {
+                object hit;
+                if (cache != null && cache.TryGet(f.Key, f, out hit)) { CloudedCore.CatchUpAlarm c = (CloudedCore.CatchUpAlarm)hit; c.LeftH = f.Left; l.Add(c); continue; }
+                CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; a.Steps = f.Steps; a.SpanH = f.Span;
+                if (cache != null) cache.Put(f.Key, f, a);
+                l.Add(a);
+            }
+            if (cache != null) cache.EndPass(null);
+            return l;
+        };
+        CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
+        {
+            order.Add(a.Key + "@" + a.Next.ToString("F0"));
+            FakeAlarm f = live.Find(delegate(FakeAlarm x) { return x.Key == (string)a.Key; });
+            if (f == null) return;
+            if (f.Period <= 0) live.Remove(f);
+            if (f.OnFire != null) f.OnFire(a);
+            if (eNow > 0) foreach (FakeAlarm n in live) if ((n.Period <= 0 || n.Period % 24.0 != 0) && n.Owner == "new@e") { n.Left += eNow; n.Owner = null; }   // set at the real clock: read eH longer
+        };
+        CloudedCore.CatchUpState s = new CloudedCore.CatchUpState(dt, cap);
+        CloudedCore.CatchUpBegin(s, snap);
+        slices = 0;
+        while (slices < 10000)
+        {
+            eNow = elapsed != null && slices < elapsed.Length ? elapsed[slices] : 0;
+            int n = 1;
+            CloudedCore.CatchUpMore more = delegate { return n++ < perSlice; };
+            slices++;
+            if (CloudedCore.CatchUpStep(s, snap, fire, perSlice > 0 ? more : null, eNow)) break;
+        }
+        CloudedCore.CatchUpShifts(s, shifts);
+        capped = s.Capped;
+        return s.Done ? s.Fires : -1;
+    }
+
+    static void CatchUpCost()
+    {
+        bool capped, c2; int slices; Dictionary<object, double> sh = new Dictionary<object, double>(), sh2 = new Dictionary<object, double>();
+        List<string> order = new List<string>(), order2 = new List<string>();
+        // every §54 / §54.7 case in one fire per slice (and three a slice) gives the same fires, order and moves as the one-frame run
+        for (int scen = 0; scen < 6; scen++)
+            foreach (int per in new int[] { 1, 3 })
+            {
+                List<FakeAlarm> a = CostScenario(scen), b = null;
+                sh.Clear(); sh2.Clear(); order.Clear(); order2.Clear();
+                int whole = RunFake(a, 100, scen == 5 ? 10 : 100, sh, out capped, order);
+                b = CostScenario(scen);
+                int sliced = RunFakeSliced(b, 100, scen == 5 ? 10 : 100, sh2, out c2, order2, per, null, out slices, null);
+                bool same = whole == sliced && capped == c2 && string.Join(",", order.ToArray()) == string.Join(",", order2.ToArray()) && sh.Count == sh2.Count;
+                foreach (KeyValuePair<object, double> kv in sh) { double v; same = same && sh2.TryGetValue(kv.Key, out v) && Math.Abs(v - kv.Value) < 1e-9; }
+                Check(same && whole > 0, "cost: scenario " + scen + " in slices of " + per + " = the one-frame run (same fires in the same order: none doubled or lost)");
+                Check(per != 1 || scen == 4 || slices >= whole, "cost: one fire a slice takes a slice per fire (scenario " + scen + ")");
+            }
+        // the cap holds across slices
+        {
+            List<FakeAlarm> l = CostScenario(5); sh2.Clear(); order2.Clear();
+            Check(RunFakeSliced(l, 24, 10, sh2, out c2, order2, 1, null, out slices, null) == 10 && c2 && slices >= 10, "cost: cap 10 over ten slices, capped");
+        }
+        // an alarm a callback adds in a later slice (real clock 3 h on) counts from its virtual fire, not from the real clock
+        {
+            List<FakeAlarm> l = new List<FakeAlarm>();
+            l.Add(new FakeAlarm { Key = "a", Left = 1, Allowed = true });
+            l.Add(new FakeAlarm { Key = "b", Left = 2, Allowed = true, OnFire = delegate(CloudedCore.CatchUpAlarm x) { l.Add(new FakeAlarm { Key = "c", Left = 5, Allowed = true, Owner = "new@e" }); l.Add(new FakeAlarm { Key = "d", Left = 20, Allowed = true, Owner = "new@e" }); } });
+            sh2.Clear(); order2.Clear();
+            int f = RunFakeSliced(l, 9, 100, sh2, out c2, order2, 1, new double[] { 0, 3, 3, 3 }, out slices, null);
+            Check(f == 3 && string.Join(",", order2.ToArray()) == "a@1,b@2,c@7", "cost: added in a later slice: c fires at 2 + 5, not 2 + 8");
+            Check(sh2.ContainsKey("d") && Math.Abs(sh2["d"] - -10) < 1e-9, "cost: the not-due added alarm moves from its anchored 23 h to vanilla's 13 h (22 - 9)");
+        }
+        Check(CloudedCore.CatchUpLeftAt(8, 0, 3) == 5 && CloudedCore.CatchUpLeftAt(8, 6, 3) == 5 && CloudedCore.CatchUpLeftAt(8, 24, 3) == 8 && CloudedCore.CatchUpLeftAt(8, 0, 0) == 8 && CloudedCore.CatchUpLeftAt(2, 0, 3) == 0,
+            "cost: left at a later slice: non-day minus the real hours (not below 0), whole-day alarms keep the anchored phase");
+        // parking: alarms still in the replay that come due within an hour of the real clock; a run 0.5 h old finishes at once
+        {
+            CloudedCore.CatchUpState s = new CloudedCore.CatchUpState(100, 100);
+            CloudedCore.CatchUpAlarm p1 = new CloudedCore.CatchUpAlarm(); p1.Key = "soon"; p1.LeftH = 0.5;
+            CloudedCore.CatchUpAlarm p2 = new CloudedCore.CatchUpAlarm(); p2.Key = "later"; p2.LeftH = 3;
+            s.Known["soon"] = p1; s.Known["later"] = p2;
+            Check(string.Join(",", CloudedCore.CatchUpParkKeys(s, 0).ConvertAll<string>(delegate(object o) { return (string)o; }).ToArray()) == "soon", "cost: park only the alarm due within an hour");
+            Check(CloudedCore.CatchUpParkKeys(s, 2.5).Count == 2, "cost: park reads the real clock (3 h left, 2.5 h on = due in 0.5 h)");
+            Check(!CloudedCore.CatchUpMustDrain(0.49) && CloudedCore.CatchUpMustDrain(0.5) && CloudedCore.kParkH > CloudedCore.kDrainAfterH + CloudedCore.kParkWithinH - 1,
+                "cost: a run half an hour old finishes in its slice; parked time outlasts it");
+        }
+        // timer-list cache: same Timer object = hit; replaced (UpdateAlarmTime clone) = read again; gone = evicted; off = always read
+        {
+            CloudedCore.CatchUpCache c = new CloudedCore.CatchUpCache(true);
+            object t1 = new object(), t2 = new object(), t3 = new object(), v;
+            c.BeginPass(); Check(!c.TryGet("k1", t1, out v), "cache: first read misses"); c.Put("k1", t1, "A"); Check(!c.TryGet("k2", t2, out v), "cache: second key misses"); c.Put("k2", t2, "B"); c.EndPass(null);
+            c.BeginPass(); Check(c.TryGet("k1", t1, out v) && (string)v == "A", "cache: same identity hits");
+            Check(!c.TryGet("k2", t3, out v), "cache: a replaced timer (new identity) is read again"); c.Put("k2", t3, "C");
+            List<object> ev = new List<object>(); Check(c.EndPass(ev) == 0 && c.Count == 2 && c.Leak == 0, "cache: hit and re-read keys both stay");
+            c.BeginPass(); c.TryGet("k2", t3, out v); ev.Clear();
+            Check(c.EndPass(ev) == 1 && ev.Count == 1 && (string)ev[0] == "k1" && c.Count == 1 && c.Leak == 0, "cache: a timer gone from the list is evicted (no leak)");
+            Check(c.Hits == 2 && c.Reads == 3 && c.Evicts == 1 && c.Peak == 2, "cache: hit / read / evict / peak counted");
+            CloudedCore.CatchUpCache lk = new CloudedCore.CatchUpCache(true);
+            lk.BeginPass(); lk.Put("stray", t1, "S");
+            Check(lk.Leak == 1, "cache: the leak count sees an entry no read of the pass saw");
+            CloudedCore.CatchUpCache off = new CloudedCore.CatchUpCache(false);
+            off.BeginPass(); off.TryGet("k1", t1, out v); off.Put("k1", t1, "A"); off.EndPass(null); off.BeginPass();
+            Check(!off.TryGet("k1", t1, out v) && off.Count == 0 && off.Reads == 2, "cache: off = every pass reads every timer (the §54.7 run)");
+        }
+        // the cache in the run: same result as reading every timer per fire, far fewer reads
+        for (int scen = 0; scen < 6; scen++)
+        {
+            List<FakeAlarm> a = CostScenario(scen), b = null;
+            sh.Clear(); sh2.Clear(); order.Clear(); order2.Clear();
+            CloudedCore.CatchUpCache on = new CloudedCore.CatchUpCache(true), off = new CloudedCore.CatchUpCache(false);
+            int x = RunFakeSliced(a, 100, scen == 5 ? 10 : 100, sh, out capped, order, 2, null, out slices, off);
+            b = CostScenario(scen);
+            int y = RunFakeSliced(b, 100, scen == 5 ? 10 : 100, sh2, out c2, order2, 2, null, out slices, on);
+            bool same = x == y && string.Join(",", order.ToArray()) == string.Join(",", order2.ToArray()) && sh.Count == sh2.Count;
+            foreach (KeyValuePair<object, double> kv in sh) { double v; same = same && sh2.TryGetValue(kv.Key, out v) && Math.Abs(v - kv.Value) < 1e-9; }
+            Check(same && on.Leak == 0 && on.Count <= b.Count + 0, "cache: scenario " + scen + " same fires and moves with the cache, no leak");
+            Check(on.Reads < off.Reads || off.Reads <= b.Count + 1, "cache: scenario " + scen + " reads fewer timers (" + on.Reads + " vs " + off.Reads + ")");
+        }
+    }
+
+    // §54.10 scenarios: 0 daily + fruit timeout + a not-allowed alarm, 1 spoil chain, 2 window plants + spawner chain, 3 negative
+    // damping, 4 GC-9 once daily, 5 a half-hour tick (cap)
+    static List<FakeAlarm> CostScenario(int n)
+    {
+        sChain = 0;   // chain keys restart, so two builds of a scenario name their re-armed alarms alike
+        List<FakeAlarm> l = new List<FakeAlarm>();
+        switch (n)
+        {
+            case 0:
+                {
+                    bool added = false;
+                    l.Add(new FakeAlarm { Key = "grow", Left = 17, Period = 24, Allowed = true, OnFire = delegate(CloudedCore.CatchUpAlarm a) { if (!added) { added = true; l.Add(new FakeAlarm { Key = "timeout", Left = 10, Allowed = true }); } } });
+                    l.Add(new FakeAlarm { Key = "other", Left = 1, Allowed = false });
+                    l.Add(new FakeAlarm { Key = "late", Left = 140, Allowed = true });
+                    break;
+                }
+            case 1:
+                {
+                    int step = 0; CloudedCore.CatchUpFire spoil = null;
+                    spoil = delegate(CloudedCore.CatchUpAlarm a) { step++; if (step < 6) l.Add(new FakeAlarm { Key = "spoil" + step, Left = 8, Allowed = true, OnFire = spoil }); };
+                    l.Add(new FakeAlarm { Key = "spoil0", Left = 8, Allowed = true, OnFire = spoil });
+                    l.Add(new FakeAlarm { Key = "honey", Left = 6, Period = 6, Allowed = true });
+                    break;
+                }
+            case 2:
+                l.Add(new FakeAlarm { Key = "plantA", Left = 17, Period = 24, Allowed = true, Window = 48 });
+                l.Add(new FakeAlarm { Key = "plantB", Left = 5, Period = 24, Allowed = true, Window = 48 });
+                l.Add(Chain(l, "spawn", 3, 4, 24, "spawner", null, 0));
+                break;
+            case 3:
+                l.Add(Chain(l, "spoilA", 8, 8, 0, "foodA", "spoil", 2));
+                l.Add(Chain(l, "spoilB", 4, 8, 0, "foodB", "spoil", 2));
+                l.Add(new FakeAlarm { Key = "nectar", Left = 2, Period = 24, Allowed = true });
+                break;
+            case 4:
+                l.Add(new FakeAlarm { Key = "sale", Left = 12, Period = 24, Allowed = true, Once = true });
+                l.Add(new FakeAlarm { Key = "tankdirt", Left = 3, Period = 12, Allowed = true, Once = true, Steps = 4 });
+                l.Add(new FakeAlarm { Key = "grow", Left = 7, Period = 24, Allowed = true });
+                break;
+            default:
+                l.Add(new FakeAlarm { Key = "tick", Left = 0.5, Period = 0.5, Allowed = true });
+                break;
+        }
+        return l;
+    }
+
     static void CatchUpPlausible()
     {
         bool capped; Dictionary<object, double> sh = new Dictionary<object, double>(); List<string> order = new List<string>();
@@ -1528,6 +1700,7 @@ static class CloudedCensusTest
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");
         CatchUp();
         CatchUpPlausible();
+        CatchUpCost();
         Hooks();
         CreateDetect();
         // re-cloud on demand (docs/370 §75): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not

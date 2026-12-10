@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
@@ -90,8 +91,24 @@ namespace Ts3Fixes
         }
 
         // page-in entry (CbFinish). Re-cloud (§54.3) calls the same with the page-out clock as t0 (CxRecloud).
-        // false = the catch-up itself threw (logged as FAIL; CbFinish fails the lot's check)
-        static bool CxCatchUp(Lot lot, ulong id) { return lot == null || !CxOn() || !CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours))).StartsWith("FAIL "); }
+        // late = the catch-up threw (logged as FAIL; CbFinish fails the lot's check), called once: now, or when a later slice fails
+        // (§54.10: the run went on over frames). then = the page-in steps that must see the finished catch-up (§54.10 ordering:
+        // CtsReplay + SwPageIn here, CbSeasonRecloud on a re-cloud), run once after late when the run ends: now, in a later slice,
+        // at a drain (save / travel / re-cloud page-out) or at a household / unknown-scope cancel; never for a lot gone.
+        static void CxCatchUp(Lot lot, ulong id, CxFail late, CxThen then) { CxAfter(lot == null || !CxOn() ? "off" : CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours)), null, late, then), lot, id, late, then); }
+        static void CxAfter(string r, Lot lot, ulong id, CxFail late, CxThen then)
+        {
+            if (r == "pending") return;   // the run owns late and then now (CxDone / CxPump cancel)
+            if (r.StartsWith("FAIL ") && late != null) late();
+            CxThenRun(then, lot, id);
+        }
+        // take-once: a job's then is cleared before it runs, so a drain after a pump (or a second drain) never applies it twice
+        static void CxThenRun(CxJob j) { CxThen t = j.Then; j.Then = null; CxThenRun(t, j.Lot, j.Id); }
+        static void CxThenRun(CxThen then, Lot lot, ulong id)
+        {
+            if (then == null || lot == null || lot.HasBeenDestroyed) return;
+            try { then(); } catch (Exception x) { DiagLine("clouded-catchup: after lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
+        }
 
         // a page-in whose catch-up threw fails its check after the fact (the census ran first, §54 order): counted as differs once,
         // no reload verdict "equal", no re-cloud D3 baseline; the differs line is what every clouded queue forbids
@@ -104,24 +121,66 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=0 catchup-fail (clouded-catchup FAIL line above)");
         }
 
-        internal static string CxCatchUp(Lot lot, ulong id, long t0) { return CxCatchUp(lot, id, t0, null); }
+        internal static string CxCatchUp(Lot lot, ulong id, long t0) { return CxCatchUp(lot, id, t0, null, null, null); }
 
-        // path: null = born (line unchanged); "recloud" = docs/370 §54.3, t0 = the page-out clock (memory only, RcLot.OutT)
-        internal static string CxCatchUp(Lot lot, ulong id, long t0, string path)
+        // path: null = born (line unchanged); "recloud" = docs/370 §54.3, t0 = the page-out clock (memory only, RcLot.OutT).
+        // "pending" = §54.10: the run goes on in later frames (CxPump); its line is logged when it ends
+        internal static string CxCatchUp(Lot lot, ulong id, long t0, string path, CxFail late, CxThen then)
         {
             string r;
-            try { r = CxRun(lot, t0); } catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; }
+            CxJob j = null;
+            try { r = CxRun(lot, id, t0, path, late, out j); }
+            catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; CxUnpark(j); }
+            if (r == null) { j.Then = then; sCxJobs.Add(j); PatchCounters()[6190]++; return "pending"; }
             CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r + (path != null ? " path=" + path : ""));
             return r;
         }
 
         // docs/370 §54.3: a re-clouded lot's page-in (RcFinish, after its census and identity diff) replays the same alarms from its
         // page-out moment, not the born clock. Same gates as the born path (CxOn, CxRun's household / unknown-scope exits).
-        // false = the catch-up threw (FAIL line logged)
-        static bool CxRecloud(Lot lot, ulong id, long outT) { return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud").StartsWith("FAIL "); }
+        // late and then as CxCatchUp
+        static void CxRecloud(Lot lot, ulong id, long outT, CxFail late, CxThen then) { CxAfter(lot == null || !CxOn() || outT <= 0 ? "off" : CxCatchUp(lot, id, outT, "recloud", late, then), lot, id, late, then); }
 
-        static string CxRun(Lot lot, long t0)
+        // ---- docs/370 §54.10 catch-up cost: a run over frames (CloudedCore.CatchUpState) and the timer-list cache (CatchUpCache) ----
+        // Switch kCloudedCatchUpCost (ON in the clouding fold; kill switch ts3native.ini [Clouded] CatchUpCost=0, asked once through
+        // GetOption2 q 17). Off or killed = one unbounded slice and a full timer read per fire (the §54.7 run). On: each slice fires
+        // until kCloudedCatchUpFrameUs is used (at least one fire), then the alarms still in the replay that come due within
+        // CloudedCore.kParkWithinH are parked (UpdateAlarmTime +kParkH) so the lot's own AlarmManager cannot fire them in between,
+        // and CxPump (CbStep, one run a frame) goes on. Saves, travel, re-cloud page-outs and non-live states finish a run at once
+        // (CxDrain); a lot gone, the lot now the active household's or no active household cancels it (alarms unparked, no move).
+        // Counters 6190-6197 (docs/registry.md fixes-6190): runs deferred, slices, cache hits, cache reads, cache evicts, drains,
+        // cancels, cache leaks.
+        public delegate void CxFail();
+        public delegate void CxThen();
+        sealed class CxJob
         {
+            public Lot Lot; public ulong Id; public string Path; public CxFail Late; public CxThen Then;
+            public AlarmManager Mgr; public long Now0, Tph; public double Dt; public string Head;
+            public CloudedCore.CatchUpState St; public CloudedCore.CatchUpCache Cache;
+            public CloudedCore.CatchUpSnapshot Snap; public CloudedCore.CatchUpFire Fire;
+            public readonly Dictionary<string, int> Fired = new Dictionary<string, int>();
+            public readonly Dictionary<GameObject, bool> PlantAlarms = new Dictionary<GameObject, bool>();
+            public readonly Dictionary<GameObject, bool> Coops = new Dictionary<GameObject, bool>();   // docs/403 §1b
+            public readonly Dictionary<object, int> ProdCalls = new Dictionary<object, int>();   // docs/403 §1b: across slices
+            public bool Sj, Cost;
+            public int Threw, SjSkip, SjGrow, SjUpd, ObjsIn, FiresOut, FishFires, Stale, Timers, ParkMax;
+            public readonly List<object> Parked = new List<object>();
+        }
+        static readonly List<CxJob> sCxJobs = new List<CxJob>();
+        static int sCxCostKill = -1;   // ts3native [Clouded] CatchUpCost=0 (q 17), asked once a session; an older ts3native answers 0
+        static bool CxCostOn()
+        {
+            if (!Instantiator.kCloudedCatchUpCost) return false;
+            if (sCxCostKill < 0) { try { sCxCostKill = HcWould(sYieldProbe, 17) ? 1 : 0; } catch (Exception) { sCxCostKill = 0; } if (sCxCostKill == 1) DiagLine("clouded-catchup: cost killed by ts3native.ini [Clouded] CatchUpCost=0"); }
+            return sCxCostKill == 0;
+        }
+        // a run that must end in this call: no save hook to drain it, a save or travel under way, not live mode (Edit Town, CAS)
+        static bool CxSyncNow() { return !sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState; }
+
+        // null = the run goes on in a later frame (j set); else the line (exits as before, or the end of a one-slice run)
+        static string CxRun(Lot lot, ulong id, long t0, string path, CxFail late, out CxJob j)
+        {
+            j = null;
             long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours), now = SimClock.CurrentTicks;
             double dt = (double)(now - t0) / tph;
             string head = "dt=" + dt.ToString("F1") + "h";
@@ -131,35 +190,52 @@ namespace Ts3Fixes
             AlarmManager mgr = lot.AlarmManager;
             if (mgr == null) return "mechanisms=none " + head + " no-alarm-manager";
             if (!CxReflect()) return "mechanisms=none " + head + " reflect-failed";
-            int objsIn = lot.GetObjects<GameObject>().Length;
-            int firesOut = Instantiator.kCloudedCatchUpFireDamp ? CxFireDamp(lot) : 0;   // §54.7: before the replay, so no fire alarm once-fires
+            CxDrain(id, "again");   // a lot paged in again while its last run was open (never expected: RcOut drains first)
+            CxJob job = new CxJob();
+            job.Lot = lot; job.Id = id; job.Path = path; job.Late = late; job.Mgr = mgr; job.Now0 = now; job.Tph = tph; job.Dt = dt; job.Head = head;
+            job.Cost = CxCostOn();
+            job.Cache = new CloudedCore.CatchUpCache(job.Cost);
+            job.ObjsIn = lot.GetObjects<GameObject>().Length;
+            job.FiresOut = Instantiator.kCloudedCatchUpFireDamp ? CxFireDamp(lot) : 0;   // §54.7: before the replay, so no fire alarm once-fires
             Dictionary<object, AlarmTimerCallback> cbs = new Dictionary<object, AlarmTimerCallback>();
-            Dictionary<string, int> fired = new Dictionary<string, int>();
-            Dictionary<GameObject, bool> plantAlarms = new Dictionary<GameObject, bool>();
-            int threw = 0;
-            // docs/370 §54.7: fishing-spot alarms are not replayed; their net state is set once after the run (CloudedCore.FishNet)
+            Dictionary<string, int> fired = job.Fired;
+            Dictionary<GameObject, bool> plantAlarms = job.PlantAlarms;
+            // docs/370 §54.7: fishing-spot alarms are not replayed; their net state is set once after the first read (CloudedCore.FishNet)
             Dictionary<GameObject, CxFish> fish = new Dictionary<GameObject, CxFish>();
             // docs/370 §54.8: plant growth days read the season of the replayed day (CxSjAction); owners = alarm key -> plant
-            bool sj = Instantiator.kCloudedCatchUpSeasonJump && sCxAutoGrow != null && sPfDormant != null && sPrLeafless != null && SeasonsOn();
+            bool sj = job.Sj = Instantiator.kCloudedCatchUpSeasonJump && sCxAutoGrow != null && sPfDormant != null && sPrLeafless != null && SeasonsOn();
             Dictionary<object, GameObject> owners = new Dictionary<object, GameObject>();
-            Dictionary<GameObject, bool> coops = new Dictionary<GameObject, bool>();   // docs/403 §1b: owners of an allowed AddEggs alarm
-            Dictionary<object, int> prodCalls = new Dictionary<object, int>();   // docs/403 §1b: producer calls per owner (the storage cap is per coop, not per alarm)
-            int sjSkip = 0, sjGrow = 0, sjUpd = 0;
+            Dictionary<GameObject, bool> coops = job.Coops;   // docs/403 §1b: owners of an allowed AddEggs alarm
+            Dictionary<object, int> prodCalls = job.ProdCalls;   // docs/403 §1b: producer calls per owner (the storage cap is per coop, not per alarm)
+            CloudedCore.CatchUpCache cache = job.Cache;
+            List<object> evicted = new List<object>();
+            // time left is read from the run's start clock (anchored, §54.10): equal to the old read inside one frame
             CloudedCore.CatchUpSnapshot snap = delegate
             {
                 List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
                 IDictionary timers = sCxTimers.GetValue(mgr) as IDictionary;
                 if (timers == null) return l;
-                cbs.Clear();
-                long nowT = SimClock.CurrentTicks;
+                cache.BeginPass();
                 foreach (DictionaryEntry e in timers)
                 {
                     IList ts = e.Value as IList;
                     if (ts == null || ts.Count == 0) continue;
                     object t = ts[0];
+                    object hit;
+                    if (cache.TryGet(e.Key, t, out hit))   // §54.10: same Timer object = same alarm; only its clock and liveness are read
+                    {
+                        CloudedCore.CatchUpAlarm c = hit as CloudedCore.CatchUpAlarm;
+                        if (c == null || !c.Allowed) continue;   // a Sim's or an ownerless alarm, or one never replayed
+                        if ((bool)sCxCleared.GetValue(t, null)) continue;
+                        GameObject co = c.Owner as GameObject;
+                        if (co == null || co.Proxy == null) continue;
+                        c.LeftH = Math.Max(0, (double)(((DateAndTime)sCxTicks.GetValue(t)).Ticks - now) / tph);
+                        l.Add(c);
+                        continue;
+                    }
                     if ((bool)sCxCleared.GetValue(t, null)) continue;
                     GameObject owner = sCxOwner.GetValue(t) as GameObject;
-                    if (owner == null || owner is Sim) continue;   // object alarms only; never a Sim's
+                    if (owner == null || owner is Sim) { cache.Put(e.Key, t, null); continue; }   // object alarms only; never a Sim's
                     if (owner.Proxy == null) continue;   // Simulate drops a destroyed object's alarm without calling it
                     Delegate cb = sCxCb.GetValue(t) as Delegate;
                     string name = CxAllowed(cb);
@@ -171,11 +247,10 @@ namespace Ts3Fixes
                     long ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks;
                     double period = rep ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) / tph : 0;
                     CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm();
-                    a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - nowT) / tph);
+                    a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - now) / tph);
                     a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
-                    a.Once = once; a.Steps = endSteps;
+                    a.Once = once; a.Steps = endSteps; a.Owner = owner;   // §54.10: the cache hit checks the owner is still live (NegCap 0 = never damped)
                     a.Producer = endSteps > 0 && CloudedCore.IsProducer(name);   // docs/403 §1b: undamped batches (coop eggs)
-                    if (a.Producer) a.Owner = owner;
                     if (a.Producer && a.Allowed && name == kCoopEggsCb) coops[owner] = true;
                     if (once && Instantiator.kCloudedCatchUpStaleOnce) a.SpanH = CloudedCore.OnceSpanH(ApKey(cb));   // docs/404 rank 3: a missed daily alarm fires only inside its active span
                     if (a.Allowed && CloudedCore.CatchUpItem(name) == "fishingspot")
@@ -188,11 +263,16 @@ namespace Ts3Fixes
                     if (a.Allowed && !once && Instantiator.kCloudedCatchUpPlausible)
                     {
                         a.WindowH = CloudedCore.CatchUpWindowH(name);
-                        a.Owner = owner; a.NegCap = CloudedCore.CatchUpNegCap(name, out a.NegGroup);
+                        a.NegCap = CloudedCore.CatchUpNegCap(name, out a.NegGroup);
                     }
                     if (a.Allowed) cbs[e.Key] = (AlarmTimerCallback)cb;
+                    cache.Put(e.Key, t, a);
                     l.Add(a);
                 }
+                evicted.Clear();
+                cache.EndPass(evicted);
+                foreach (object k in evicted) { cbs.Remove(k); owners.Remove(k); }
+                job.Timers = cache.Live;
                 return l;
             };
             CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
@@ -205,11 +285,11 @@ namespace Ts3Fixes
                     int act = CxSjAction(po as Plant, a.Next, dt, tph, now);
                     int fc; fired.TryGetValue(a.Name, out fc);
                     if (act != CloudedCore.kSjCall) fired[a.Name] = fc + 1;   // the mechanism stays visible in the line
-                    if (act == CloudedCore.kSjSkip) { sjSkip++; return; }
+                    if (act == CloudedCore.kSjSkip) { job.SjSkip++; return; }
                     if (act == CloudedCore.kSjGrow)
                     {
-                        sjGrow++;
-                        try { CxSjGrow((Plant)po); } catch (Exception) { threw++; }
+                        job.SjGrow++;
+                        try { CxSjGrow((Plant)po); } catch (Exception) { job.Threw++; }
                         return;
                     }
                 }
@@ -224,34 +304,152 @@ namespace Ts3Fixes
                 try { cb(); }
                 catch (Exception)
                 {
-                    threw++;
+                    job.Threw++;
                     if (a.PeriodH > 0) mgr.RemoveAlarm((AlarmHandle)a.Key);   // as Simulate does with a repeating alarm that threw
                 }
             };
-            Dictionary<object, double> shifts = new Dictionary<object, double>();
-            bool capped;
+            job.Snap = snap; job.Fire = fire;
+            job.St = new CloudedCore.CatchUpState(dt, kCxCapFires);
             CloudedCore.StaleSkips = 0;
-            int fires = CloudedCore.CatchUpRun(snap, fire, dt, kCxCapFires, shifts, out capped);
-            foreach (KeyValuePair<object, double> s in shifts) mgr.UpdateAlarmTime((AlarmHandle)s.Key, (float)s.Value, TimeUnit.Hours);
-            foreach (CxFish f in fish.Values)
+            CloudedCore.CatchUpBegin(job.St, snap);
+            foreach (CxFish f in fish.Values)   // §54.7 net state: the spots are not in the replay, so it is set from the first read
             {
                 int bits = CloudedCore.FishNet(f.ActLeft, f.DeactLeft, f.DepLeft, dt);
-                if ((bits & CloudedCore.kFnDeactivate) != 0) fires += CxNet(f.Deact, "FishingSpot.DeactivateSpawner", fired, ref threw);
-                if ((bits & CloudedCore.kFnActivate) != 0) fires += CxNet(f.Act, "FishingSpot.ActivateSpawner", fired, ref threw);
-                if ((bits & CloudedCore.kFnDeplete) != 0) fires += CxNet(f.Dep, "FishingSpotData.DepleteSpot", fired, ref threw);
+                int th = job.Threw;
+                if ((bits & CloudedCore.kFnDeactivate) != 0) job.FishFires += CxNet(f.Deact, "FishingSpot.DeactivateSpawner", fired, ref th);
+                if ((bits & CloudedCore.kFnActivate) != 0) job.FishFires += CxNet(f.Act, "FishingSpot.ActivateSpawner", fired, ref th);
+                if ((bits & CloudedCore.kFnDeplete) != 0) job.FishFires += CxNet(f.Dep, "FishingSpotData.DepleteSpot", fired, ref th);
+                job.Threw = th;
             }
-            if (sj)   // the seasonal state of today, once, EA's own (UpdateVisuals = UpdateSeasonalState + material): dormant / leafless, fruit of a leafless tree fades as on a loaded lot
-                foreach (Plant sp in lot.GetObjects<Plant>()) { try { if (sp != null) { sp.UpdateVisuals(); sjUpd++; } } catch (Exception) { threw++; } }
+            j = job;
+            return CxSlice(job, true);
+        }
+
+        // one slice of a run: null = it goes on (parked), else its line
+        static string CxSlice(CxJob j, bool first)
+        {
+            long cur = SimClock.CurrentTicks;
+            double eH = (double)(cur - j.Now0) / j.Tph;
+            CxUnpark(j);
+            bool sync = !j.Cost || CxSyncNow() || CloudedCore.CatchUpMustDrain(eH);
+            long us0 = CbNowUs(), end = us0 + Math.Max(1, Instantiator.kCloudedCatchUpFrameUs);
+            CloudedCore.CatchUpMore more = null;
+            if (!sync) more = delegate { return CbNowUs() < end; };
+            int stale0 = CloudedCore.StaleSkips;
+            CloudedCore.StaleSkips = 0;
+            bool done;
+            try { done = CloudedCore.CatchUpStep(j.St, j.Snap, j.Fire, more, eH); }
+            finally { j.Stale += CloudedCore.StaleSkips; CloudedCore.StaleSkips = stale0 + CloudedCore.StaleSkips; }
+            if (!first) PatchCounters()[6191]++;
+            if (!done) { CxPark(j, eH); return null; }
+            return CxEnd(j);
+        }
+
+        static void CxPark(CxJob j, double eH)
+        {
+            foreach (object k in CloudedCore.CatchUpParkKeys(j.St, eH)) { j.Mgr.UpdateAlarmTime((AlarmHandle)k, (float)CloudedCore.kParkH, TimeUnit.Hours); j.Parked.Add(k); }
+            if (j.Parked.Count > j.ParkMax) j.ParkMax = j.Parked.Count;
+        }
+        static void CxUnpark(CxJob j)
+        {
+            if (j == null || j.Parked.Count == 0) return;
+            foreach (object k in j.Parked) { try { j.Mgr.UpdateAlarmTime((AlarmHandle)k, -(float)CloudedCore.kParkH, TimeUnit.Hours); } catch (Exception) { } }   // a removed handle is a no-op in EA
+            j.Parked.Clear();
+        }
+
+        static string CxEnd(CxJob j)
+        {
+            Lot lot = j.Lot;
+            Dictionary<object, double> shifts = new Dictionary<object, double>();
+            CloudedCore.CatchUpShifts(j.St, shifts);
+            foreach (KeyValuePair<object, double> s in shifts) j.Mgr.UpdateAlarmTime((AlarmHandle)s.Key, (float)s.Value, TimeUnit.Hours);
+            if (j.Sj)   // the seasonal state of today, once, EA's own (UpdateVisuals = UpdateSeasonalState + material): dormant / leafless, fruit of a leafless tree fades as on a loaded lot
+                foreach (Plant sp in lot.GetObjects<Plant>()) { try { if (sp != null) { sp.UpdateVisuals(); j.SjUpd++; } } catch (Exception) { j.Threw++; } }
             int plants = 0, noAlarm = 0;
-            foreach (Plant p in lot.GetObjects<Plant>()) { plants++; if (!plantAlarms.ContainsKey(p)) noAlarm++; }
+            foreach (Plant p in lot.GetObjects<Plant>()) { plants++; if (!j.PlantAlarms.ContainsKey(p)) noAlarm++; }
             int objsNow = lot.GetObjects<GameObject>().Length;
             List<string> mech = new List<string>();
-            foreach (KeyValuePair<string, int> f in fired) mech.Add(f.Key + ":" + f.Value);
+            foreach (KeyValuePair<string, int> f in j.Fired) mech.Add(f.Key + ":" + f.Value);
             mech.Sort(StringComparer.Ordinal);
-            return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + head + " fires=" + fires + " moved=" + shifts.Count
-                + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + objsIn + "->" + objsNow + " lost=" + Math.Max(0, objsIn - objsNow)
-                + (sj ? " season-skip=" + sjSkip + " season-grow=" + sjGrow + " season-upd=" + sjUpd : "") + (firesOut > 0 ? " fires-out=" + firesOut : "") + (CloudedCore.StaleSkips > 0 ? " stale-skipped=" + CloudedCore.StaleSkips : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "") + CeTail(coops.Count, fired);
+            int fires = j.St.Fires + j.FishFires;
+            return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + j.Head + " fires=" + fires + " moved=" + shifts.Count
+                + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + j.ObjsIn + "->" + objsNow + " lost=" + Math.Max(0, j.ObjsIn - objsNow)
+                + (j.Sj ? " season-skip=" + j.SjSkip + " season-grow=" + j.SjGrow + " season-upd=" + j.SjUpd : "") + (j.FiresOut > 0 ? " fires-out=" + j.FiresOut : "") + (j.Stale > 0 ? " stale-skipped=" + j.Stale : "") + (j.St.Capped ? " capped" : "") + (j.Threw > 0 ? " threw=" + j.Threw : "") + CeTail(j.Coops.Count, j.Fired)
+                + CxCostTail(j);
         }
+
+        // §54.10 light key logging: slices, the most alarms parked at once, cache reads / hits / evicts, size against the live list
+        static string CxCostTail(CxJob j)
+        {
+            CloudedCore.CatchUpCache c = j.Cache;
+            int[] k = PatchCounters();
+            k[6192] += c.Hits; k[6193] += c.Reads; k[6194] += c.Evicts;
+            if (c.Leak > 0) k[6197]++;
+            if (!j.Cost) return " cost=off";
+            return " slices=" + j.St.Slices + (j.ParkMax > 0 ? " parked=" + j.ParkMax : "") + " cache=hit:" + c.Hits + ",read:" + c.Reads + ",evict:" + c.Evicts + ",size:" + c.Count + "/" + j.Timers + " cache-leak=" + c.Leak;
+        }
+
+        static void CxDone(CxJob j, string r, string why)
+        {
+            CbDiag("clouded-catchup: lot=0x" + j.Id.ToString("X16") + " " + r + (j.Path != null ? " path=" + j.Path : "") + (why != null ? " ended=" + why : ""));
+            if (r.StartsWith("FAIL ") && j.Late != null) { try { j.Late(); } catch (Exception) { } }
+            CxThenRun(j);   // §54.10 ordering: the waiting page-in steps, after the failure verdict
+        }
+
+        // CbStep, once a frame: the oldest open run gets one slice (cancelled when its lot is gone or is now household / unknown scope)
+        static void CxPump()
+        {
+            if (sCxJobs.Count == 0) return;
+            CxJob j = sCxJobs[0];
+            string cancel = j.Lot == null || j.Lot.HasBeenDestroyed || LotManager.GetLot(j.Id) != j.Lot ? "lot-gone"
+                : Household.ActiveHousehold == null ? "unknown-scope" : j.Lot.Household != null && j.Lot.Household == Household.ActiveHousehold ? "household" : null;
+            if (cancel != null)
+            {
+                sCxJobs.RemoveAt(0);
+                CxUnpark(j);
+                PatchCounters()[6196]++;
+                CbDiag("clouded-catchup: lot=0x" + j.Id.ToString("X16") + " mechanisms=none " + j.Head + " cancelled=" + cancel + " fires=" + j.St.Fires + " slices=" + j.St.Slices + (j.Path != null ? " path=" + j.Path : ""));
+                if (cancel != "lot-gone") CxThenRun(j);   // household / unknown scope: the steps still run, as after a sync "none" run
+                return;
+            }
+            string r;
+            try { r = CxSlice(j, false); }
+            catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; CxUnpark(j); }
+            if (r == null) return;
+            sCxJobs.RemoveAt(0);
+            CxDone(j, r, null);
+        }
+
+        // finish one lot's open run now (re-cloud page-out, a second page-in), or every run (save, travel): never a parked alarm saved
+        static void CxDrain(ulong id, string why)
+        {
+            for (int i = 0; i < sCxJobs.Count; i++)
+                if (sCxJobs[i].Id == id) { CxJob j = sCxJobs[i]; sCxJobs.RemoveAt(i); CxFinishNow(j, why); return; }
+        }
+        static void CxDrainAll(string why)
+        {
+            while (sCxJobs.Count > 0) { CxJob j = sCxJobs[0]; sCxJobs.RemoveAt(0); CxFinishNow(j, why); }
+        }
+        static void CxFinishNow(CxJob j, string why)
+        {
+            PatchCounters()[6195]++;
+            string r;
+            try
+            {
+                CxUnpark(j);
+                if (j.Lot == null || j.Lot.HasBeenDestroyed) r = "mechanisms=none " + j.Head + " cancelled=lot-gone";
+                else
+                {
+                    int stale0 = CloudedCore.StaleSkips; CloudedCore.StaleSkips = 0;
+                    try { CloudedCore.CatchUpStep(j.St, j.Snap, j.Fire, null, (double)(SimClock.CurrentTicks - j.Now0) / j.Tph); }
+                    finally { j.Stale += CloudedCore.StaleSkips; CloudedCore.StaleSkips = stale0 + CloudedCore.StaleSkips; }
+                    r = CxEnd(j);
+                }
+            }
+            catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; CxUnpark(j); }
+            CxDone(j, r, why);
+        }
+        static void CxJobsReset() { sCxJobs.Clear(); }   // world quit: the lots are gone with the world, nothing to unpark
 
         static readonly MethodInfo sCxAutoGrow = typeof(Plant).GetMethod("AutoGrow", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
 

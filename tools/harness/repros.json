@@ -276456,5 +276456,375 @@
         ]
       }
     }
+  },
+  {
+    "id": "clouded-catchup-cost",
+    "bug": "docs/370 §54.7: a clouded lot's page-in catch-up runs every fire in one frame and re-reads the lot's whole AlarmManager timer list by reflection after each fire (fires x timers per page-in frame)",
+    "fix": "ts3fixes CloudedCatchUp.cs kCloudedCatchUpCost (docs/370 §54.10): the run goes on over frames (kCloudedCatchUpFrameUs a frame, due alarms parked between slices, drained at save / travel / page-out, cancelled for household / unknown scope) and a timer-list cache reads each timer once per change",
+    "save": "menu",
+    "note": "docs/370 §54.10 (catchup-cost-1210): the §54.5 plant catch-up repro (Sunset Valley, control game 1, born game 2, page-in, state compare) with kCloudedCatchUpFrameUs set to 1 us before the page-in, so every fire is its own slice (many frames), and back to 2000 after the state line. With the kill switch ([Clouded] CatchUpCost=0) the same steps run the §54.7 one-frame path.",
+    "expect": "pick lot found; control state plants=[1-9]; page-in born=True; clouded-catchup line with slices= > 1 and cache-leak=0 (or cost=off with the kill switch); state after page-in plants=[1-9] born=False",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppick"
+          ]
+        },
+        "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
+        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot with plants"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9]",
+        "note": "vanilla control: the lot after two days loaded (born=False, on=True: the switch is on, nothing was born)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} no-lot|clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* born=True",
+        "soft": true,
+        "note": "game 2: the picked lot is still born after two days (no objects)"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFrameUs",
+          "value": 1
+        },
+        "waitS": 1,
+        "note": "docs/370 §54.10: 1 us a frame = one fire a slice, so the run spans many frames (parking, cache, pump)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppage"
+          ]
+        },
+        "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
+        "note": "page the picked lot in (why=catchup): census check, day replay, then the catch-up of its own alarms"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 40,
+        "note": "the page-in check passes run and the catch-up runs one fire a frame to its end (the fill stays held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* born=False",
+        "note": "after the page-in: compare with the control state line (stages within one or two steps per plant, dead=0, weeds=0, spoiled equal)"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFrameUs",
+          "value": 2000
+        },
+        "waitS": 1,
+        "note": "budget back to the default"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   }
 ]

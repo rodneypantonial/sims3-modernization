@@ -323,6 +323,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedProtestPage value="True" />
     <kCloudedHolidayLights value="True" />
     <kCloudedCatchUpStaleOnce value="True" />
+    <kCloudedCatchUpCost value="True" />
+    <kCloudedCatchUpFrameUs value="2000" />
     <kWeatherStoneBind value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />

@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.335-cc1208v"  // clouded-cost-1208v = 1208u + careers settle (why 13), season jump, timed catch-up, China stone pairing, arrival + native-event defer, fpo cascade, left0 race, sliced stale; before: 0.36.334-cc1208u; clouded-cost-1208u = 1208t + urnstone rhleave, vacate/edittown ops, S7 timing, plausible + fish tank catch-up, M18 late (ts3fixes + harness; native code unchanged); before: 0.36.333-cc1208t; clouded-cost-1208t = 1208s + TB rims (ts3fixes only) + precheck harness; before: 0.36.332-cc1208s; clouded-cost-1208s = 1208r + frozen page-out S4-S6 + 1209f fixes (ClRowsIn) + station late pieces; before: 0.36.331-cc1209f; clouded-1209f-fixes-1210 (1208r + save-load deferred bind rows, docs/370 §189); clouded-cost-1208r fold (1208q + triage fixes, census3, recloud dangling, sweep retry; ini PkgLock Mode=1 DestroyRecord=1 LotJournal=1 PoolChunkMB=16 EpochHeap=1 restored)
+#define TS3NATIVE_VERSION "0.36.335-cu1210"  // catchup-cost-1210 = 1208v + [Clouded] CatchUpCost kill switch (GetOption2 q 17, docs/370 §54.10); before: 0.36.335-cc1208v; clouded-cost-1208v = 1208u + careers settle (why 13), season jump, timed catch-up, China stone pairing, arrival + native-event defer, fpo cascade, left0 race, sliced stale; before: 0.36.334-cc1208u; clouded-cost-1208u = 1208t + urnstone rhleave, vacate/edittown ops, S7 timing, plausible + fish tank catch-up, M18 late (ts3fixes + harness; native code unchanged); before: 0.36.333-cc1208t; clouded-cost-1208t = 1208s + TB rims (ts3fixes only) + precheck harness; before: 0.36.332-cc1208s; clouded-cost-1208s = 1208r + frozen page-out S4-S6 + 1209f fixes (ClRowsIn) + station late pieces; before: 0.36.331-cc1209f; clouded-1209f-fixes-1210 (1208r + save-load deferred bind rows, docs/370 §189); clouded-cost-1208r fold (1208q + triage fixes, census3, recloud dangling, sweep retry; ini PkgLock Mode=1 DestroyRecord=1 LotJournal=1 PoolChunkMB=16 EpochHeap=1 restored)
 // was "0.36.325-cwarm1209"  // clouded-jit-warm-1209: [MonoJit] CloudWarm (docs/396), the clouding-path warm rows, queued off the load screen and drained a tick at a time; was 0.36.323-csl1209, clouded-saveload-source-1209: [Clouded] SaveLoad page-in source = the save .nhd recorded at its open (DBPF slot +0x18) + snapshot at the defer match, MemoryDB lots no longer refused (docs/370 §10.3); was 0.36.322-cc1208k, clouded-cost-1208k: 0.36.321 + PageInSliced(4) sliced-live query for the floor-sliced fill (docs/370 §154, EA ea-floor-sliced-1208); was 0.36.321-cc1208j, clouded-cost-1208j: born Mark 5 hint minus the kept objects (ClHintBeside); was 0.36.320-cc1208b, clouded-cost-1208b: 0.36.319 + ea-rerun1 (RcSeed token maps kept, born Mark 5 spawn hint, -7 log per lot) + TS3A wrap of 7 save-load addresses; was 0.36.319: r1f batch 3: [UserDiag] cap per line kind (prefix + first word), "cloudedborn: hold left" no longer dropped
 // was "0.36.327-rt1209"  // rerun-tail-1209: ClStemKey strips a save working copy suffix _0x<1-16 hex> (1208o sv-saveload: 8 hex, defer list never read); was 0.36.323-csl1209, clouded-saveload-source-1209: [Clouded] SaveLoad page-in source = the save .nhd recorded at its open (DBPF slot +0x18) + snapshot at the defer match, MemoryDB lots no longer refused (docs/370 §10.3); was 0.36.322-cc1208k, clouded-cost-1208k: 0.36.321 + PageInSliced(4) sliced-live query for the floor-sliced fill (docs/370 §154, EA ea-floor-sliced-1208); was 0.36.321-cc1208j, clouded-cost-1208j: born Mark 5 hint minus the kept objects (ClHintBeside); was 0.36.320-cc1208b, clouded-cost-1208b: 0.36.319 + ea-rerun1 (RcSeed token maps kept, born Mark 5 spawn hint, -7 log per lot) + TS3A wrap of 7 save-load addresses; was 0.36.319: r1f batch 3: [UserDiag] cap per line kind (prefix + first word), "cloudedborn: hold left" no longer dropped
 // was "0.36.323-skipcuts1209"  // bugfix/routesnap-skipcuts-1209: [RouteSnap] SkipDeadCuts=1 (default on), no image build at a route START while nothing reads images (docs/66 §8.2)
@@ -6293,6 +6293,7 @@ static bool HhExempt(bool hh) {
     InterlockedIncrement(&ts3native_counters.hhTooLift);
     return false;
 }
+static int g_clCatchUpKill;  // docs/370 §54.10 [Clouded] CatchUpCost (default 1; 0 = kill switch): ts3fixes asks it once through q 17
 static int g_farOn;      // docs/900 FX-1 [Far] Surface (default 0): the far call surface (far.cpp); ts3fixes asks it once through q 16
 static bool g_farValid;  // far.cpp: a mirror generation is open; a not-live state push (LhOp, lotstream.cpp) ends it
 static int g_ipOn;  // docs/325 [InstProbe] Enabled (default 0): ts3fixes instprobe times Sim instantiate / destroy from game start; asked once through q 15
@@ -6320,6 +6321,7 @@ static u8 ArWould(DWORD handle, DWORD q) {
         case 14: return g_hhToo == 1;                  // docs/271 [Experimental] HouseholdToo (ts3fixes HouseholdTooOn)
         case 15: return g_ipOn == 1;                   // docs/325 [InstProbe] Enabled (ts3fixes IpNativeOn), measurement only
         case 16: return g_farOn == 1;                  // docs/900 FX-1 [Far] Surface (ts3fixes FarSurface.cs FxSurface)
+        case 17: return g_clCatchUpKill == 1;          // docs/370 §54.10 [Clouded] CatchUpCost=0 kills ts3fixes kCloudedCatchUpCost (CxCostOn)
     }
     return 0;
 }
@@ -7247,6 +7249,8 @@ static void Run(HMODULE self) {
         if (g_fscOn) Log("OK   far sidecar (docs/343): [Far] Sidecar=1, ts3fixes far state is kept in ts3native\\far\\<save key>.far.jsonl (needs [UserDiag] Enabled=1)");
         g_ipOn = Clamp(GetPrivateProfileIntW(L"InstProbe", L"Enabled", 0, ini), 0, 1);  // docs/325, measurement only
         g_farOn = Clamp(GetPrivateProfileIntW(L"Far", L"Surface", 0, ini), 0, 1);  // docs/900 FX-1 (far.cpp)
+        g_clCatchUpKill = GetPrivateProfileIntW(L"Clouded", L"CatchUpCost", 1, ini) == 0 ? 1 : 0;  // docs/370 §54.10
+        if (g_clCatchUpKill) Log("OK   clouded: catch-up cost killed ([Clouded] CatchUpCost=0): ts3fixes runs each page-in catch-up in one frame with a full timer read per fire");
         if (g_farOn) {
             ts3native_far.version = 1;
             InterlockedIncrement(&g_simStateWant);  // the mirror answers only in live mode: ts3fixes pushes the game state (LotHub.cs)

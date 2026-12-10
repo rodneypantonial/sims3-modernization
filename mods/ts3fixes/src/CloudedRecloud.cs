@@ -1644,12 +1644,16 @@ namespace Ts3Fixes
             // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
             if (why == null && lot != null) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
-            if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT))
+            CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {
                 if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }
                 DiagLine("recloud: FAIL catch-up lot=0x" + k.Id.ToString("X16") + " (clouded-catchup FAIL line above)");
-            }
-            if (why == null && lot != null) CbSeasonRecloud(lot, k.Id, r.OutT);   // docs/clouded-mutations-seasons M16: the day replay from the page-out clock
+            };
+            // docs/clouded-mutations-seasons M16: the day replay from the page-out clock, after the catch-up ends (§54.10 ordering: its
+            // UpdateSeason re-adds alarms the replay must not fire again)
+            long raT = r.OutT; ulong raId = k.Id;   // values now: the run may end frames later
+            CxThen ra = delegate { CbSeasonRecloud(lot, raId, raT); };
+            if (why == null && lot != null) CxRecloud(lot, k.Id, r.OutT, rf, ra);
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
