@@ -112793,6 +112793,332 @@
         },
         "optional": true
       },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "pausesClock": false
+      },
+      {
+        "cmd": "travel_state",
+        "args": {},
+        "waitS": 1,
+        "note": "still on vacation in Al Simhara after the reload"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "near": "@type:Sarcophagus"
+        },
+        "waitS": 5,
+        "note": "back at the sarcophagus (the Sim may have moved before the save)"
+      },
+      {
+        "cmd": "tomb_mummy",
+        "args": {
+          "action": "state"
+        },
+        "waitS": 1,
+        "note": "after reload: no stale on-arm mummy in NpcHousehold, household the same",
+        "until": {
+          "cmd": "tomb_mummy",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "on_in_npc",
+              "equals": 0
+            },
+            {
+              "path": "mummy_out",
+              "equals": false
+            },
+            {
+              "path": "hh_same",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        }
+      },
+      {
+        "cmd": "tomb_mummy",
+        "args": {
+          "action": "spawn",
+          "tag": "reload",
+          "reset": true
+        },
+        "waitS": 3,
+        "note": "the sarcophagus still spawns its mummy after the reload; spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)",
+        "until": {
+          "cmd": "tomb_mummy",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "mummy_out",
+              "equals": false
+            },
+            {
+              "path": "reload_in_npc",
+              "equals": 0
+            },
+            {
+              "path": "c3391",
+              "atLeast": 1
+            },
+            {
+              "path": "c3393",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "sarcmummynpc": false
+        },
+        "waitS": 1,
+        "note": "OFF arm (session override)",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "sarcmummynpc",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        }
+      },
+      {
+        "cmd": "tomb_mummy",
+        "args": {
+          "action": "spawn",
+          "tag": "off",
+          "reset": true
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "tomb_mummy",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "mummy_out",
+              "equals": false
+            },
+            {
+              "path": "off_in_npc_no_sim",
+              "equals": 1
+            },
+            {
+              "path": "c3392",
+              "atLeast": 1
+            },
+            {
+              "path": "hh_same",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        },
+        "note": "spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 1,
+        "pausesClock": true
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SarcMummy-OldOff"
+        },
+        "waitS": 5,
+        "note": "save 2: an old save (switch off) that carries the leftover; optional only for the reply (the game may not answer while it unloads or saves): its until gates the step",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "sarcmummynpc": true
+        },
+        "waitS": 1,
+        "note": "back ON before the old save loads",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "sarcmummynpc",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        }
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "optional": true,
+        "note": "optional only for the reply (the game may not answer while it unloads or saves): its until gates the step"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "SarcMummy-OldOff.sims3"
+        },
+        "waitS": 10,
+        "note": "old save with a leftover loads with the switch ON; optional only for the reply (the game may not answer while it unloads or saves): its until gates the step",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "SarcMummy-OldOff.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "pausesClock": false
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "near": "@type:Sarcophagus"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "tomb_mummy",
+        "args": {
+          "action": "state"
+        },
+        "waitS": 1,
+        "note": "log only: off_in_npc_no_sim 1 = the pre-existing leftover stays (no load cleanup in the fix); 0 = something cleaned it",
+        "until": {
+          "cmd": "tomb_mummy",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "mummy_out",
+              "equals": false
+            },
+            {
+              "path": "hh_same",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        }
+      },
+      {
+        "cmd": "tomb_mummy",
+        "args": {
+          "action": "spawn",
+          "tag": "old",
+          "reset": true
+        },
+        "waitS": 3,
+        "note": "the sarcophagus works in the old save with ON; spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)",
+        "until": {
+          "cmd": "tomb_mummy",
+          "args": {
+            "action": "state"
+          },
+          "all": [
+            {
+              "path": "mummy_out",
+              "equals": false
+            },
+            {
+              "path": "old_in_npc",
+              "equals": 0
+            },
+            {
+              "path": "c3393",
+              "equals": 0
+            },
+            {
+              "path": "hh_same",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 30
+        }
+      },
+      {
+        "cmd": "remove_sims",
+        "args": {},
+        "waitS": 5,
+        "optional": true
+      }
+    ]
+  },
   {
     "id": "playpenflags-check",
     "bug": "A playpen busy mark (pick-up, outside play, toddler sync) stays set after a reset or exception mid-run, so the toddler and later adults wait for good (household-visible) (docs/500)",
@@ -113195,332 +113521,6 @@
         "args": {
           "horselotentry": false
         }
-      }
-    ]
-  },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5,
-        "pausesClock": false
-      },
-      {
-        "cmd": "travel_state",
-        "args": {},
-        "waitS": 1,
-        "note": "still on vacation in Al Simhara after the reload"
-      },
-      {
-        "cmd": "setup_sims",
-        "args": {
-          "sims": [
-            "active"
-          ],
-          "near": "@type:Sarcophagus"
-        },
-        "waitS": 5,
-        "note": "back at the sarcophagus (the Sim may have moved before the save)"
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "state"
-        },
-        "waitS": 1,
-        "note": "after reload: no stale on-arm mummy in NpcHousehold, household the same",
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "on_in_npc",
-              "equals": 0
-            },
-            {
-              "path": "mummy_out",
-              "equals": false
-            },
-            {
-              "path": "hh_same",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "spawn",
-          "tag": "reload",
-          "reset": true
-        },
-        "waitS": 3,
-        "note": "the sarcophagus still spawns its mummy after the reload; spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)",
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": false
-            },
-            {
-              "path": "reload_in_npc",
-              "equals": 0
-            },
-            {
-              "path": "c3391",
-              "atLeast": 1
-            },
-            {
-              "path": "c3393",
-              "equals": 0
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "sarcmummynpc": false
-        },
-        "waitS": 1,
-        "note": "OFF arm (session override)",
-        "until": {
-          "cmd": "patches",
-          "all": [
-            {
-              "path": "sarcmummynpc",
-              "equals": false
-            }
-          ],
-          "everyS": 2,
-          "maxS": 10
-        }
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "spawn",
-          "tag": "off",
-          "reset": true
-        },
-        "waitS": 3,
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": false
-            },
-            {
-              "path": "off_in_npc_no_sim",
-              "equals": 1
-            },
-            {
-              "path": "c3392",
-              "atLeast": 1
-            },
-            {
-              "path": "hh_same",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        },
-        "note": "spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "waitS": 1,
-        "pausesClock": true
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "SarcMummy-OldOff"
-        },
-        "waitS": 5,
-        "note": "save 2: an old save (switch off) that carries the leftover; optional only for the reply (the game may not answer while it unloads or saves): its until gates the step",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "save_in_progress",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 300
-        },
-        "optional": true
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "sarcmummynpc": true
-        },
-        "waitS": 1,
-        "note": "back ON before the old save loads",
-        "until": {
-          "cmd": "patches",
-          "all": [
-            {
-              "path": "sarcmummynpc",
-              "equals": true
-            }
-          ],
-          "everyS": 2,
-          "maxS": 10
-        }
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "optional": true,
-        "note": "optional only for the reply (the game may not answer while it unloads or saves): its until gates the step"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "SarcMummy-OldOff.sims3"
-        },
-        "waitS": 10,
-        "note": "old save with a leftover loads with the switch ON; optional only for the reply (the game may not answer while it unloads or saves): its until gates the step",
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "load_file",
-              "equals": "SarcMummy-OldOff.sims3"
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 900
-        },
-        "optional": true
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5,
-        "pausesClock": false
-      },
-      {
-        "cmd": "setup_sims",
-        "args": {
-          "sims": [
-            "active"
-          ],
-          "near": "@type:Sarcophagus"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "state"
-        },
-        "waitS": 1,
-        "note": "log only: off_in_npc_no_sim 1 = the pre-existing leftover stays (no load cleanup in the fix); 0 = something cleaned it",
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": false
-            },
-            {
-              "path": "hh_same",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "tomb_mummy",
-        "args": {
-          "action": "spawn",
-          "tag": "old",
-          "reset": true
-        },
-        "waitS": 3,
-        "note": "the sarcophagus works in the old save with ON; spawn + Reset Object in one call while the mummy is out (EA wander/return otherwise removes it cleanly within seconds, rerun1 1119)",
-        "until": {
-          "cmd": "tomb_mummy",
-          "args": {
-            "action": "state"
-          },
-          "all": [
-            {
-              "path": "mummy_out",
-              "equals": false
-            },
-            {
-              "path": "old_in_npc",
-              "equals": 0
-            },
-            {
-              "path": "c3393",
-              "equals": 0
-            },
-            {
-              "path": "hh_same",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 30
-        }
-      },
-      {
-        "cmd": "remove_sims",
-        "args": {},
-        "waitS": 5,
-        "optional": true
       }
     ]
   },
