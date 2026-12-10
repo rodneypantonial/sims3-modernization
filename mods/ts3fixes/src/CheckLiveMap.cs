@@ -89,7 +89,7 @@ namespace Ts3Fixes
                 case "buffremovemerge": return EpJoin(EpJoin(EpLive(typeof(BBrdHook), 1), EpLive(typeof(BuffParseHook), 0)), EpLive(typeof(BuffRemoveHook), 0, "sBrCountList", sBrCountList, null));
                 case "buffremovenoop": return EpJoin(EpLive(typeof(BuffParseHook), 0), EpLive(typeof(BuffRemoveHook), 0, "sBrCountList", sBrCountList, null));
                 case "buffsrcempty": return EpLive(typeof(MdHook), 1, "sMdTarget", sMdTarget, null, "sMdValues", sMdValues, null);
-                case "buffstate": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BsDownHook), 0, "sBsDownAlarm", sBsDownAlarm, null), EpLive(typeof(BsDragonHook), 0)), EpLive(typeof(BsFertHook), 1)), EpLive(typeof(BsHypHook), 2)), EpLive(typeof(BsQueasyHook), 0)), EpLive(typeof(BsVoodooHook), 0));
+                case "buffstate": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BsDownHook), 0, "sBsDownAlarm", sBsDownAlarm, null), EpLive(typeof(BsDragonHook), 0)), EpLive(typeof(BsFertHook), 1)), EpLive(typeof(BsHypHook), 2)), EpLive(typeof(BsQueasyHook), 0)), EpLive(typeof(BsVoodooHook), 0)), EpLive(typeof(ShFbHook), 0));
                 case "buffupdate": return EpLive(typeof(BuffUpdateHook), 1);
                 case "burglarapt": return EpLive(typeof(BaHook), 1);
                 case "burglaridle": return EpLive(typeof(BiHook), 1);
@@ -662,7 +662,7 @@ namespace Ts3Fixes
                 case "tspawninvdup": return EpLive(typeof(TspHook), 1);
                 case "turnjigskip": return EpLive(typeof(FpYieldHook), 3);
                 case "tvdisclisten": return EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null);
-                case "tvdisclistener": return EpLive(typeof(BTdHook), 1, "sTdListener", sTdListener, null);
+                case "tvdisclistener": return EpJoin(EpLive(typeof(BTdHook), 1, "sTdListener", sTdListener, null), EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null));
                 case "tvdisclistenhh": return EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null);
                 case "tvsyncalarm": return EpJoin(EpLive(typeof(BTsMsHook), 1), EpLive(typeof(BTsTvHook), 1));
                 case "tvwatchskill": return EpLive(typeof(BTwHook), 2, "sTwList", sTwList, null);
