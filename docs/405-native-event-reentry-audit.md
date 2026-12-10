@@ -237,3 +237,25 @@ The fix is to move the depth counter from `LotManager.OnWorldEvent` to the share
 Ledger §782 follow-up rows. Open: whether `Patch` on a `RegisterCallbackMethod` target is reached when native invokes it by method
 lookup (`0x7896D0` + slot `+0x138`) [inferred yes: the swap replaces the method's code, not the delegate]; the vector at SACS
 `[this+0x10]`; agent removal vs the `[mgr+0x48]` cursor.
+
+## 7. Built 2026-12-10: the §6 gate at the shared dispatchers (branch `feature/native-reentry-gate2-1210`, build `ts3fixes.native-reentry-gate2-1210`, NOT RUN in game)
+
+- **Does the swap reach native callers? Yes [verified, disassembly]**: `World_FireEvent 0x78F2B0` calls host slot `+0x138` (`0x78F363`) =
+  `0xD7D2F0`, which resolves the registered type + method name to a MonoMethod (`0xD7C660`, `0xD7D53A`) and calls `mono_runtime_invoke
+  0xEA1090` (`0xD7D5AC`). `Patch` rewrites that MonoMethod in place and keeps its name, so the lookup finds the hook body. Delegate
+  targets (route handlers, `EventQueue.OnNativeEvent`) go through the MonoMethod the same way. Condition: target not compiled at
+  tuning time (Patch refuses and logs; the fallbacks bind then).
+- **Swaps** (`CloudedVenues.cs`, same switch `kCloudedNativeEventDefer`, default as §5): World `OnObjectLotUpdate`,
+  `OnObjectPendingDestruction` (0x13), `OnLotAdded`, `OnLotRemoved`, `OnObjectVideoStopped`; `LotManager.OnRoutingEventHandler`,
+  `OnRoutingEvent_ObstaclesEncountered_Handler`; `ScriptCore.EventQueue.OnNativeEvent` (SACS). Fallbacks: `LotManager.OnWorldEvent` (only if
+  0x11 or 0x13 failed), `StateMachineClient.OnSynchronousEvent`. Hook = `NativeEvDepth.Enter(src)` / try / finally `Leave(prev)`, nothing
+  else (hot path). Log line `cloudedborn: native-gate bound=...`; probe lines carry `src=`.
+- **Counter** [6206] (`fixes-6206`): defers raised by the extended sources. Harness op `CloudedBornCheck("nevforce:world13|video")`.
+- **Audit tool** `tools/native-reentry-audit.ts` (+ `--self-check`, 6 mutants killed): managed call chains from each native dispatcher to
+  heavy work. Real run: 44 chains, 0 FAIL, 2 REVIEWED (both from `OnRoutingEvent_ObstaclesEncountered_Handler` via overrides).
+- **Selftest** `tools/selftest/cloudinggates`: 10 sources x depth / nesting / exception; 120/120 core mutants killed; shape and signature pins.
+- **Queue** `tools/harness/queues/clouded-nevgate-1210.json` (correctness, BP, repro `clouded-nevgate-bp`, not started). Dry-run clean; 4 WARNs
+  on regexes over run-time-joined strings (not checkable offline).
+- **Pre-mortem**: Patch refused on a compiled target (`EventQueue.OnNativeEvent` if a queue fired before tuning): bound line lacks `sacs`,
+  fallback `sacs-smc` binds, and the queue's bound regex FAILs on purpose.
+- **EA 1.69**: managed only, no address involved.

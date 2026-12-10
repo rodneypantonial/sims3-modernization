@@ -9473,3 +9473,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
 - [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
 
+
+### 782 gate at the shared dispatchers (2026-12-10, docs/405 §7, built, NOT RUN)
+
+- [verified, disassembly] `World_FireEvent` -> host slot `+0x138` `0xD7D2F0` -> name lookup `0xD7C660` -> `mono_runtime_invoke 0xEA1090`: a `Patch` swap of the method is what native fires reach.
+- [inferred] whether `0xD7C660` caches the MonoMethod pointer is irrelevant: the swap rewrites the same MonoMethod in place. Check: queue `clouded-nevgate-1210` bound line and counter 6206 > 0 on forced 0x13 / video.
+- [inferred] `EventQueue.OnNativeEvent` is not yet compiled at tuning time; if it is, Patch refuses and the `StateMachineClient.OnSynchronousEvent` fallback binds.
