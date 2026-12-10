@@ -130,7 +130,83 @@ namespace Ts3Fixes
         }
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); }   // world reset / quit: the world ends, no shift needed
+
+        // S4 addendum (docs/399 sec. 14.4): the game's Dispose of an object our drop destroyed destroys its kids (Plant.Dispose: soil, seed) at
+        // the ScriptTick drain, after the drop window; the ring then holds those as the game's. Kids are noted before our Destroy of the owner
+        // (fields / collections of GameObjects, the Parent) and a game destroy of one with that owner's Dispose on the stack is the drop's.
+        const int kFpoCasc = 6174;   // 6174 kids noted, 6175 game destroys forgiven as a cascade (registry fixes-6174)
+        const int kFpoOwnMax = 50000, kFpoCollMax = 64;   // shortcut: a full table or a longer collection notes no more; a miss only keeps the FAIL
+        static readonly Dictionary<ulong, Type> sFpoOwn = new Dictionary<ulong, Type>();   // kid id -> runtime type of the owner our drop destroyed
+        static readonly Dictionary<ulong, bool> sFpoCasc = new Dictionary<ulong, bool>();   // kid ids the game destroyed inside the owner's Dispose
+        static readonly Dictionary<Type, FieldInfo[]> sFpoFields = new Dictionary<Type, FieldInfo[]>();
+
+        static FieldInfo[] FpoOwnFields(Type t)
+        {
+            List<FieldInfo> r = new List<FieldInfo>();
+            for (Type b = t; b != null && b != typeof(object); b = b.BaseType)
+                foreach (FieldInfo f in b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    if (!f.FieldType.IsValueType && f.FieldType != typeof(string) && !typeof(Delegate).IsAssignableFrom(f.FieldType)) r.Add(f);
+            return r.ToArray();
+        }
+
+        // RcSliceTick, frozen drop only, before g.Destroy(): who this object owns
+        static void FpoOwnNote(GameObject g)
+        {
+            try
+            {
+                Type t = g.GetType(); FieldInfo[] fs;
+                if (!sFpoFields.TryGetValue(t, out fs)) { fs = FpoOwnFields(t); sFpoFields[t] = fs; }
+                for (int i = 0; i < fs.Length; i++) FpoOwnAdd(g, fs[i].GetValue(g), t);
+                FpoOwnAdd(g, g.Parent, t);   // Plant.Dispose reaches its soil through the parent
+            }
+            catch (Exception) { }
+        }
+
+        static void FpoOwnAdd(GameObject owner, object v, Type ownerType)
+        {
+            if (v == null || v is string) return;
+            GameObject k = v as GameObject;
+            if (k != null) { FpoOwnKid(owner, k, ownerType); return; }
+            IEnumerable e = v as IEnumerable;
+            IDictionary d = v as IDictionary;
+            if (d != null) e = d.Values;
+            if (e == null) return;
+            int n = 0;
+            foreach (object x in e) { if (n++ >= kFpoCollMax) break; k = x as GameObject; if (k != null) FpoOwnKid(owner, k, ownerType); }
+        }
+
+        static void FpoOwnKid(GameObject owner, GameObject kid, Type ownerType)
+        {
+            if (kid == owner || sFpoOwn.Count >= kFpoOwnMax) return;
+            ulong id = kid.ObjectId.Value;
+            if (id == 0 || sFpoOwn.ContainsKey(id)) return;
+            sFpoOwn[id] = ownerType; PatchCounters()[kFpoCasc]++;
+        }
+
+        // GameObject.Destroy hook (DeadRefsPerLot.cs): a noted kid destroyed with its owner's Dispose on the stack is the cascade
+        static void FpoCascadeSeen(ulong id)
+        {
+            Type owner;
+            if (!sFpoOwn.TryGetValue(id, out owner) || sFpoCasc.ContainsKey(id)) return;
+            if (FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owner))) sFpoCasc[id] = true;
+        }
+
+        static bool FpoDisposeOnStack(Type owner)
+        {
+            try
+            {
+                System.Diagnostics.StackTrace st = new System.Diagnostics.StackTrace(false);
+                for (int i = 0; i < st.FrameCount && i < 24; i++)
+                {
+                    MethodBase m = st.GetFrame(i).GetMethod();
+                    Type dt = m == null ? null : m.DeclaringType;
+                    if (dt != null && m.Name == "Dispose" && dt != typeof(GameObject) && dt.Name != "ScriptObject" && dt.IsAssignableFrom(owner)) return true;   // the base chain frames are not the owner's own
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
 
         // S4 state: the destroy-ring head at the freeze (-1 = ring off), the pending arrive-during-F harness arrival (0 none) and the F steps seen since
         static int sFpoRing0 = -1, sFpoArriveWho, sFpoArriveSteps;
@@ -179,7 +255,7 @@ namespace Ts3Fixes
             if (!sFhIn) { if (sFpoLines++ < 4) DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " not frozen: alarm Hook A is not patched"); return false; }
             Lot lot = LotManager.GetLot(id);
             if (lot == null || FarLotExempt(lot)) return false;   // household / selected / unknown scope or no lot: RcOut's own gates answer
-            sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
+            sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
             sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
             c[kFpo]++;
             return true;
@@ -192,7 +268,7 @@ namespace Ts3Fixes
             if (!FpoFrozen(id)) return;
             if (sFpoArriveWho != 0) { DiagLine("recloud: farrive lot=0x" + id.ToString("X16") + " not fired (the op ended first)"); sFpoArriveWho = 0; }
             long dt = FrozenPageOutCore.ShiftTicks(SimClock.CurrentTicks, sFpoTicks);
-            sFpoId = 0;
+            sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();
             FpoGlobalEnd(dt, dropped);
             if (dt <= 0) return;
             try
@@ -235,7 +311,7 @@ namespace Ts3Fixes
             List<ulong> remain = new List<ulong>();
             uint lo = Lo(id), hi = Hi(id);
             for (int i = 0; i < left; i++) remain.Add(CloudedIc.LotObject(lo, hi, i));
-            List<ulong> game = FpoGameDestroyed(id, census);   // S4: null = ring off or overran (said in the log), not checked
+            List<ulong> game = FpoGameDestroyed(id, census, s.RingOn ? s.Seq0 : int.MaxValue);   // S4: null = ring off or overran (said in the log), not checked
             FrozenPageOutCore.EndResult er = FrozenPageOutCore.EndCheck(id, census, remain, game);
             if (game != null) c[kFpo + 28] += game.Count;
             foreach (string l in er.Lines) DiagLine(l);
@@ -251,15 +327,23 @@ namespace Ts3Fixes
 
         // S4 (docs/399 sec. 5): census ids the GAME destroyed (destroy-ring flag 0) since the freeze. null = not checked: ring off (older ts3native) or
         // the records since the freeze are gone (counted 6154, one line)
-        static List<ulong> FpoGameDestroyed(ulong id, List<ulong> census)
+        static List<ulong> FpoGameDestroyed(ulong id, List<ulong> census, int seq0)
         {
             if (sFpoRing0 < 0) return null;
             int head = CloudedIc.DestroyRec(0, 0);
             List<ulong> found = new List<ulong>();
-            if (head >= 0 && RecloudCore.RingIntact(sFpoRing0, head, CloudedIc.DestroyRec(3, 0)) && FrozenPageOutCore.GameCensus(sFpoRing0, head, sRcRecFlag, sRcRecId, census, found)) return found;
+            if (head >= 0 && RecloudCore.RingIntact(sFpoRing0, head, CloudedIc.DestroyRec(3, 0)) && FrozenPageOutCore.GameCensus(sFpoRing0, seq0, head, sRcRecFlag, sRcRecId, census, FpoForgive, found)) return found;
             PatchCounters()[kFpo + 29]++;
             DiagLine("recloud: frozen-check lot=0x" + id.ToString("X16") + " ring overran from=" + sFpoRing0 + " head=" + head + " (game destroys not checked)");
             return null;
+        }
+
+        // S4 addendum: after the drop start (seq0) a game record of a Dispose-cascade kid is the drop's (counted 6175)
+        static bool FpoForgive(ulong id)
+        {
+            if (!sFpoCasc.ContainsKey(id)) return false;
+            PatchCounters()[kFpoCasc + 1]++;
+            return true;
         }
 
         // RcSliceStep, before a slice: flush the rest of the drop when the cap ran out or the lot became household scope

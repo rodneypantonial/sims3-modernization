@@ -168,6 +168,39 @@ static class FrozenTest
             got.Clear();
             FrozenPageOutCore.GameCensus(10, 16, delegate (int q) { return 1; }, delegate (int q) { return 0x100UL + (ulong)(q - 10); }, Ids(5, 0x100), got);
             Check(got.Count == 0, "our own records of census ids are never the game's");
+            // S4 addendum (docs/399 sec. 14.4): Dispose cascade after the drop start. Ring q10.., seq0 = 10, ids 0x100.. census (0x100 soil, 0x101 seed)
+            {
+                Predicate<ulong> casc = delegate (ulong x) { return x == 0x100 || x == 0x101; };
+                List<ulong> r = new List<ulong>();
+                int[] f2 = { 1, 0 }; ulong[] i2 = { 0x100, 0x100 };
+                bool ok2 = FrozenPageOutCore.GameCensus(10, 10, 12, delegate (int q) { return f2[q - 10]; }, delegate (int q) { return i2[q - 10]; }, Ids(5, 0x100), casc, r);
+                Check(ok2 && r.Count == 0, "our census id then the game's cascade record after the drop start = nothing found");
+                Check(FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), r).Ok, "that end check passes");
+                r.Clear();
+                f2 = new int[] { 0 }; i2 = new ulong[] { 0x101 };
+                FrozenPageOutCore.GameCensus(10, 10, 11, delegate (int q) { return f2[q - 10]; }, delegate (int q) { return i2[q - 10]; }, Ids(5, 0x100), casc, r);
+                Check(r.Count == 0 && FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), r).Ok, "a seed recorded only as the game's after the drop start, a cascade kid = pass");
+                r.Clear();
+                f2 = new int[] { 1, 0 }; i2 = new ulong[] { 0x100, 0x102 };
+                FrozenPageOutCore.GameCensus(10, 10, 12, delegate (int q) { return f2[q - 10]; }, delegate (int q) { return i2[q - 10]; }, Ids(5, 0x100), casc, r);
+                Check(r.Count == 1 && r[0] == 0x102 && !FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), r).Ok, "a game destroy after the drop start that is no cascade kid = FAIL");
+                r.Clear();
+                f2 = new int[] { 0, 1 }; i2 = new ulong[] { 0x100, 0x100 };
+                FrozenPageOutCore.GameCensus(10, 11, 12, delegate (int q) { return f2[q - 10]; }, delegate (int q) { return i2[q - 10]; }, Ids(5, 0x100), casc, r);
+                Check(r.Count == 1 && r[0] == 0x100 && !FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), r).Ok, "a game record before the drop start = FAIL, even for a cascade-noted id");
+                r.Clear();
+                f2 = new int[] { 0, 0, 0 }; i2 = new ulong[] { 0x101, 0x103, 0x101 };
+                FrozenPageOutCore.GameCensus(10, 10, 13, delegate (int q) { return f2[q - 10]; }, delegate (int q) { return i2[q - 10]; }, Ids(5, 0x100), casc, r);
+                Check(r.Count == 1 && r[0] == 0x103, "a cascade kid does not hide another id's game destroy");
+                r.Clear();
+                FrozenPageOutCore.GameCensus(10, 10, 11, delegate (int q) { return 0; }, delegate (int q) { return 0x101UL; }, Ids(5, 0x100), null, r);
+                Check(r.Count == 1, "no cascade predicate = the plain S4 rule");
+                r.Clear();
+                FrozenPageOutCore.GameCensus(10, int.MaxValue, 11, delegate (int q) { return 0; }, delegate (int q) { return 0x101UL; }, Ids(5, 0x100), casc, r);
+                Check(r.Count == 1, "ring off (seq0 = max): nothing is forgiven");
+                Check(!FrozenPageOutCore.GameCensus(10, 10, 12, delegate (int q) { return q == 11 ? -1 : 0; }, delegate (int q) { return 0x100UL; }, Ids(5, 0x100), casc, new List<ulong>()), "a gone record is still false with a cascade predicate");
+                Check(FrozenPageOutCore.CascadeKid(true, true) && !FrozenPageOutCore.CascadeKid(true, false) && !FrozenPageOutCore.CascadeKid(false, true) && !FrozenPageOutCore.CascadeKid(false, false), "a cascade kid needs the owner link and the owner's Dispose on the stack");
+            }
             // end check with game destroys
             FrozenPageOutCore.EndResult g1 = FrozenPageOutCore.EndCheck(lot, Ids(5, 0x100), new List<ulong>(), new List<ulong> { 0x101 });
             Check(!g1.Ok && g1.Game.Count == 1 && g1.Missing.Count == 0 && g1.Extra.Count == 0 && g1.Dropped == 5 && g1.Lines.Count == 1, "a game-destroyed census id alone is a FAIL");

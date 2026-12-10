@@ -9338,7 +9338,7 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] it is not a stack overflow (that would be a guard-page fault, not an AV write from an eip in the stack).
 - [inferred] EA 1.69 has the same event path at shifted addresses (the 1.67 addresses only were read).
 
-## 781. fix2l France rt EA crash: the sim thread ran its own main stack after a nested sliced page-in flush (2026-12-10, triage, queue sv-sliced-nested-flush-1210-ea, not run)
+## 783. fix2l France rt EA crash: the sim thread ran its own main stack after a nested sliced page-in flush (2026-12-10, triage, queue sv-sliced-nested-flush-1210-ea, not run)
 
 - [verified, log] The crash (xcpt 11:48:08.124 PHT, AV writing 0xFD510035 at eip 0x35A3F85A, thread 6100) came 8 s before the `travel_vacation` step (job log 03:48:16Z): travel and world unload are not involved. It happened in Sunset Valley live mode (third game of the job, born SV after the France trip).
 - [verified, log] eip and esp are on the sim thread's main stack: `mono thread: GC table at first tick ... tid 6100 (sim) base 35A40000`; heapcall's `[stack]` tag reads the current TIB range, and no sliced page-in was in flight (last `sliced-pagein: done` before the fault, no later `begin`). The bytes at eip (`A3 35 00 51 FD` = `mov [0xFD510035], eax`) are stack data run as code; esp 0x35A3C745 and ebp 0x35A3F7A5 are misaligned, so control reached the stack through a corrupt transfer, not a normal call.
@@ -9350,3 +9350,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, counted] no world file in the census holds a WeatherStone (only the Rivervue save); the China marked stone is the test save's harness stone
 - [verified, source] the `cloudedborn: spawn ... WeatherStone` line is `CbForceSpawn` (CloudedBorn.cs); EA's `TrySpawnWeatherStone` is tagged by `WsMade` (§194), the harness one was not
 - [inferred] EA's `TrySpawnWeatherStone` returns at once in travel worlds, China counting as one (follows from the script's travel-world check; not run in China). Check: a China live-mode entry logs no EA stone; the round trip reads `stone-paired` for the harness stone only
+## 781. Frozen page-out end check: Dispose cascade kids are the drop's (2026-12-10, docs/399 sec. 14.4, built, not run)
+
+- [verified, source] `Plant.Dispose()` destroys its soil (`GetSoil().Destroy()`) and `Seed`; 67 EA `Dispose()` overrides destroy kids they hold in a field, a collection or the parent. The engine runs Dispose after our drop window (ScriptTick drain), so the ring records the cascade as the game's (EA 1208t TB sweep, 186 ids: 90 soils, 96 seeds, `dropped=577 left=0`).
+- [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
+- [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
+

@@ -146,6 +146,7 @@ namespace Ts3Fixes
                 ulong id = 0;
                 try { id = ObjectId.Value; } catch (Exception) { }
                 CiMarkDestroy(this, id);  // docs/370 §102 diag (CloudedIdentity.cs)
+                if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);   // docs/399 sec. 14.4
                 DestroyOrig();
                 SdiUrnDestroy(this, id);  // docs/359 (SimDescIndex.cs)
                 if (id == 0 || !sPl.Seeded || !sPl.Has(id)) return;
