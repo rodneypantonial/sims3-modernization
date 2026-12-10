@@ -224301,9 +224301,9 @@
             "go"
           ]
         },
-        "note": "on: GoToVirtualHomeInternal queued while seen",
+        "note": "on: GoToVirtualHomeInternal queued while seen (1 s, not 10: a 23 m walk plus EA's fade ended inside 11 s on EA earc1210)",
         "max": 2500,
-        "waitS": 10,
+        "waitS": 1,
         "mustMatch": "queued=True.*seen=True"
       },
       {
@@ -224314,10 +224314,28 @@
             "state"
           ]
         },
-        "note": "on: walking off (an ordinary walk)",
+        "note": "on: walking off (an ordinary walk), polled every 1 s while the walk runs",
         "max": 2500,
-        "waitS": 1,
-        "mustMatch": "gone=False, moved ([3-9]|[1-9][0-9]+)\\."
+        "waitS": 0,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gone=False, moved ([3-9]|[1-9][0-9]+)\\."
+            }
+          ],
+          "failOn": "error",
+          "everyS": 1,
+          "maxS": 30
+        },
+        "mustMatch": "^state: "
       },
       {
         "cmd": "reflect_call",
@@ -224340,7 +224358,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "gone=True"
             }
           ],
