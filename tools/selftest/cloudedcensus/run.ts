@@ -700,7 +700,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedDayReplay.cs', 'long t0 = since >= 0 ? since : CbBornSince(tph);'],
     // docs/370 §161: M18 + M4 always on with cloudedborn, the rest behind kCloudedSeasonReplay
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'Patch(sSmEditTown, "ChangeLotTypeHelper", typeof(CbLotTypeHook), "HelperHook", "HelperOrig");'],
-    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return false;'],
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (!CbSeasonOn()) return null;'],
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (Household.ActiveHousehold == null) return "unknown-scope";'],
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (CbSeasonOn() && h.EggHuntLot != null && CbIndex(h.EggHuntLot.LotId) >= 0)'],
