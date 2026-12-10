@@ -1458,13 +1458,14 @@
         "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0 started=0 floor-started=0 floor-lots-per-min=3"
       ]
     },
-    "^OK   pkglock: ": {
+    "^SKIP pkglock": {
       "match": [
-        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it",
-        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)"
+        "SKIP pkglock: [PkgLock] Mode=3 unknown (0, 1, 2)",
+        "SKIP pkglock: x not installed: slot 0x00000001 holds 0x00000002 (want 0x00000003 with EA's bytes)"
       ],
       "noMatch": [
-        "SKIP pkglock: [PkgLock] Mode=3 unknown (0, 1, 2)",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it",
+        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)",
         "pkglock: Mode 0, idle closes run 4, deferred 0"
       ]
     },
@@ -1560,7 +1561,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
         "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
-        "^OK   pkglock: ": 0,
+        "^SKIP pkglock": 0,
         "sliced-pagein: fault": 0
       },
       "clearUserDirs": [

@@ -63,6 +63,13 @@ namespace Ts3Fixes
             return isPiece && parentIsStation && stationLate;
         }
 
+        // §197: an object made inside a counted parent's own OnStartup (tagged at create) is that parent's, no lot content of its own at any end.
+        // Untagged, or the parent gone: it still counts (an unpaired rim FAILs).
+        public static bool StartupChildOut(bool taggedByParentStartup, bool parentCounted)
+        {
+            return taggedByParentStartup && parentCounted;
+        }
+
         // §183: an unparented Spirit is no lot content at any end, listed or not (a save-basis round trip: the save had the Spirit
         // unlisted (§171), the reload lists a new one, 124/123). A parented Spirit still counts.
         public static bool LooseSpiritOut(bool isSpirit, bool parented)

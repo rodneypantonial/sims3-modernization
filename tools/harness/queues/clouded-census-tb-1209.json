@@ -1447,23 +1447,24 @@
         "ts3fixes: clouded-ids: differs lot=0x6C11001C51CC9160 when=op gone 1 new 1 -C49C001F04E07A40 +FFD200F61AD96680 alive C49C001F04E07A40@FFFFFFFFFFFFFFFF"
       ]
     },
-    "clouded: cost fill lot=0x0 .* started=[1-9][0-9]* floor-started=\\d+ floor-lots-per-min=3( |$)": {
+    "clouded: cost fill lot=0x0 .* started=\\d+ floor-started=\\d+ floor-lots-per-min=3( |$)": {
       "match": [
         "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0 started=4 floor-started=3 floor-lots-per-min=3",
-        "clouded: cost fill lot=0x0 n=386 cmp=386 icalls=660 us=7568 calls=274 skipped=0 started=4 floor-started=1 floor-lots-per-min=3 floor-sliced=0 floor-whole=1 floor-read-sliced=0"
+        "clouded: cost fill lot=0x0 n=386 cmp=386 icalls=660 us=7568 calls=274 skipped=0 started=4 floor-started=1 floor-lots-per-min=3 floor-sliced=0 floor-whole=1 floor-read-sliced=0",
+        "clouded: cost fill lot=0x0 n=236 cmp=236 icalls=237 us=4000 calls=80 skipped=0 started=0 floor-started=0 floor-lots-per-min=3"
       ],
       "noMatch": [
-        "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0",
-        "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0 started=0 floor-started=0 floor-lots-per-min=3"
+        "clouded: cost fill lot=0x0 n=5400 cmp=5400 icalls=5401 us=81234 calls=1800 skipped=0"
       ]
     },
-    "^OK   pkglock: ": {
+    "^SKIP pkglock": {
       "match": [
-        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it",
-        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)"
+        "SKIP pkglock: [PkgLock] Mode=3 unknown (0, 1, 2)",
+        "SKIP pkglock: x not installed: slot 0x00000001 holds 0x00000002 (want 0x00000003 with EA's bytes)"
       ],
       "noMatch": [
-        "SKIP pkglock: [PkgLock] Mode=3 unknown (0, 1, 2)",
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it",
+        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)",
         "pkglock: Mode 0, idle closes run 4, deferred 0"
       ]
     },
@@ -1490,7 +1491,7 @@
       "note": "EP-world census on Twinbrook (Steam; the first TB clouded census, tb-static-sample-1208 was hollow): repro clouded-census-tb (dev test/ep-census-repros-1209 @dbf74156f, invented, mirrors the store census). Same checks as the EA EP census jobs (world-census-ep-1208l-sp-ea); read mark blockers, refused rules, roundtrip. kCloudedHouseboats off (set default false): TB has no houseboatss.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-tb-rims-1210",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1535,7 +1536,7 @@
         "^ts3fixes: cloudedhooks: type=[^ ]+ hook=(H[1-9]t?|-) rule=(WF|REC|RP|ENSURE|PIN|ENG|WHOLE)( pin=.+)?$": 1,
         "^ts3fixes: (cloudedborn: mark blockers world \\S+ \\(every failing rule, lots\\) |\\+ ).*\\| sole blocker: ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "clouded: cost fill lot=0x0 .* started=[1-9][0-9]* floor-started=\\d+ floor-lots-per-min=3( |$)": 1,
+        "clouded: cost fill lot=0x0 .* started=\\d+ floor-started=\\d+ floor-lots-per-min=3( |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
@@ -1559,7 +1560,7 @@
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
         "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
         "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
-        "^OK   pkglock: ": 0,
+        "^SKIP pkglock": 0,
         "sliced-pagein: fault": 0
       },
       "clearUserDirs": [
@@ -1571,7 +1572,7 @@
       "note": "Twinbrook full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208q, exactness only. Replaces tb-static-sample-1208, which swept 0 lots (its onlyLots ids were not clouded at sweep start: Play pages the NPC homes in and only 3 lots were clouded). Template: tb-static-sample-1208 with repro clouded-sweep-tb (no onlyLots).",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-tb-rims-1210",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

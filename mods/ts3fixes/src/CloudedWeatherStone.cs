@@ -26,6 +26,7 @@ namespace Ts3Fixes
         {
             if (g == ObjectGuid.InvalidObjectGuid) return;
             if (sWsScope > 0 && sWsTags.Count < 64) sWsTags[g.Value] = true;
+            if (sFpPole != 0 && sFpKids.Count < 512) sFpKids[g.Value] = sFpPole;   // §197; shortcut: 512 per session, a miss only keeps the FAIL
             if (sMtScope > 0 && sMtTags.Count < 64) sMtTags[g.Value] = true;   // shortcut: 64 ids per world session (a meteor makes ~10); a miss only keeps the FAIL
         }
         // docs/370 §196: same mechanism for Meteor.MeteorCollisionCallback (rocks, fires made at the impact, up to 15 m away, maybe on a re-clouding lot)
