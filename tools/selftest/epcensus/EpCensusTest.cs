@@ -61,6 +61,13 @@ static class EpCensusTest
         Check(!CloudedEpCensusCore.TreasureKeep(true, true, true, born, false), "B2: adventure treasure counts");
         Check(!CloudedEpCensusCore.TreasureKeep(true, false, false, born, false), "B2: no TravelComplete this session, no roll");
         Check(!CloudedEpCensusCore.TreasureKeep(false, false, true, born, false), "B2: empty point keeps nothing");
+        // §195: remade chest panels pair with the mark panels the roll destroyed (France 64/66 missing PanelX2)
+        Check(CloudedEpCensusCore.RemadeRelease(2, 0, 2) == 2, "195: two panels destroyed, two remade = both paired");
+        Check(CloudedEpCensusCore.RemadeRelease(2, 0, 3) == 2, "195: never more than the lost ones");
+        Check(CloudedEpCensusCore.RemadeRelease(2, 0, 1) == 1, "195: never more than the kept ones");
+        Check(CloudedEpCensusCore.RemadeRelease(2, 2, 2) == 0, "195: no panel lost = a kept panel is an extra");
+        Check(CloudedEpCensusCore.RemadeRelease(1, 3, 2) == 0, "195: lot has more than the mark = nothing lost");
+        Check(CloudedEpCensusCore.RemadeRelease(2, 0, 0) == 0, "195: nothing kept");
         // §170 3: mark N with a Sim's in-vector item vs a page-in without it (0xF5900029194B7BF0 shape): equal at both ends
         Check(CloudedEpCensusCore.LotCount(24, 2) == CloudedEpCensusCore.LotCount(22, 0), "3: Sim content out of the mark count");
         Check(CloudedEpCensusCore.LotCount(23, 1) == CloudedEpCensusCore.LotCount(24, 2), "3: Sim content out of both ends");
@@ -170,7 +177,7 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { bad2 }) == "len", "E: why len");
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, true, 0), sw(ST, true, 4) }) == "pieces", "E: why pieces wins over pending");
 
-        // §192: pending at the mark (0 pieces), assembled now, the 4 pieces late (out of the now-ids and the lot piece count)
+        // §196: pending at the mark (0 pieces), assembled now, the 4 pieces late (out of the now-ids and the lot piece count)
         List<ulong> mkL = new List<ulong>(mk), nowL = new List<ulong>(mk);
         List<ulong> r5 = CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 0, null, nu);
         Check(r5 != null && r5.Count == 0, "184: late pieces missing from the now-ids, none counted: accepted");

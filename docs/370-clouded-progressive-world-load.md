@@ -8072,7 +8072,7 @@ Change (diag and log text only, the result of `StationRemade` is unchanged, no n
 
 Checks: `tools/selftest/epcensus` (7 new cases, 4 new mutants; 51/51 core mutants), set `clouded-1208l-ea169-sp-fix2h-ac` (fix2g-ac + this change), queue `world-su-station-fix2h-1209-ea` (su sweep + alarmcarry + recloudpend).
 
-## 192. Station check refused a late-assembled station (2026-12-10, `bugfix/ea-station-late-1210` EA, `bugfix/clouded-station-pending-1209` Steam, built EA, NOT RUN)
+## 196. Station check refused a late-assembled station (2026-12-10, `bugfix/ea-station-late-1210` EA, `bugfix/clouded-station-pending-1209` Steam, built EA, NOT RUN)
 
 Source: `su-clouded-sweep` on fix2h, `clouded-ids: station lot=0x29BC0050C0AD99A0 stations=1 pieces=0 remade=refused why=other markPieces=0 markPending=1`; page-in `random=4 late=4`. The sweep rows read `census=equal`; the job FAILed only on the forbidden-log rule `remade=refused`.
 - [verified, source] The station was pending with 0 pieces at the mark, so its pieces are late (§173): `CbRandomObj` keeps them out of `s.Ids`, hence out of the now-ids and out of the `pieces` count (0). EA has assembled the station by the check (4 slots).
@@ -8229,3 +8229,38 @@ spawn, arch-twins and summary requires moved to the BP job (bp already had most;
 forbid keeps `unknown`. alarmcarry: paused through the clock sweeps so recloud-in (synchronous) finds the lot still clouded.
 bp-saveload stays hollow-prone: BP lists 0 deferrable lots (`mark source=save lots=0 vacant=0`, no vacant home); a repro step that
 makes a vacant home is the open fix (no agent command for it yet).
+
+## 192. All-on compare false-FAIL 1: kept tomb-treasure spawns are twins by id and spot, not by class (2026-12-10, `bugfix/clouded-allon-compare-1210`, built, NOT RUN)
+
+Source: EA fix2j-on China roundtrip, `kept-settle .. twins=1` (page-in `differs`, fails closed at `CbFinish`). With `kCloudedKeepObjects` ON the tomb-treasure replay keeps `AncientCoinPile` / `HarvestMoneyBag` spawns
+(`CbKeepLate`, §170/§180), and `CloudedCore.SpawnTwins` counted one whenever the lot also holds the class (the lot's own coin piles). [verified, source] `SpawnTwins` compares class counts only; no id is read.
+No duplicate was shown (the lot's piles are other spawn points' piles).
+Fix: the three tomb-replay callers pass `replay=true` to `CbKeepLate`, which records the kept id in `sCbReplayKept`. `CbSettleKept` splits the kept list: plain kept spawns (WeatherStone, role spawns) keep the class rule unchanged;
+a replay-kept spawn is a twin only when another lot object, not itself and not another kept id, of the same class stands within 0.05 of it (`CloudedCore.ReplayTwins`, the §31 arch-twin spot rule). Ids are available, so there is no class exemption.
+[inferred] A duplicate the layer places over a kept spawn stands at the same spot (a different spot would be a second spawn point's object); a real extra object elsewhere still fails the count / census / objdiff of the same check.
+Checks: `tools/selftest/cloudedcensus` (7 cases, 4 core mutants, wiring check with 2 source mutants); the run.ts §188 wiring check read `public int Hidden;` and failed on the Steam mirror (`Late, Hidden`), a FAIL already on the base: matched with a regex now.
+Household: born lots never hold a household; the rule only reads kept ids. Next run: China roundtrip must read `kept-settle .. twins=0`, `census=equal`.
+
+## 193. All-on compare false-FAIL 2: the page-in compare carries the save's hidden count too (2026-12-10, same branch, built, NOT RUN)
+
+Source: EA fix2j-on, a hidden script-less WeatherStone counted 19/20 at the page-in compare. §188 carried the save snap's hidden count into the reload snap only; a lot that is live at the save but listed again at the reload
+(no load snap) and a born lot paged in before the save are judged by their page-in check after the reload, where `CbWorldQuit` has cleared `sCbHidden`, so the native-only spawn was counted (20 against the 19 the save read). [verified, source] `CbFinish` read
+`CbStateMk(lot, id, null, "pagein")` with no carried hidden; `CbState` takes `max(hidden, carriedHidden)` since §188.
+Fix: `sCbSaveHidden[lot]` records the count at the save (snap `Hidden` for a live lot, `sCbHidden` for a born one, cleared by `CbSnapClear`); `CbFinish` passes `CloudedCore.CarriedHidden(sCbReloaded, saved)` (only after a reload, never below 0) to a `CbStateMk` overload. `HiddenNow` still clamps to
+min(hidden, native - visible), so a stone that is really gone does not push the count below the lot. The re-cloud reload-in compare (`RcReloadSame`, ids and a rename rule of its own, §88) is not changed: no case shows it needs the carry.
+[inferred] The 19/20 lot is one of these two kinds (the EA log is not on this laptop); the carry is exact for both, and a reload-snap lot is unchanged. Checks: selftest `CarriedHidden` cases (carry, no reload, bad value, gone stone), 3 core mutants, wiring check with 2 source mutants.
+Next run: the China roundtrip lot reads `objects` equal at its page-in line.
+
+## 194. All-on compare false-FAIL 3: the stone EA spawns during a re-cloud-out is counted by tag, not by class (2026-12-10, same branch, built, NOT RUN)
+
+Source: EA fix2j-on Egypt re-cloud sweep, page-in `grew +8` on a lot that was out while EA's live-mode `WeatherStone.TrySpawnWeatherStone` ran. [verified, source] `TrySpawnWeatherStone` creates one script object (`CreateObjectOutOfWorld("WeatherStone")`), places it with `FindGoodLocation` near a drawn community lot and calls `AddToWorld`; it creates no other script object. The other seven census lines are the stone's own native parts (effects it owns, objects slotted to it) [inferred: the EA log is not on this laptop, so the part list is not named].
+Fix (no class exemption): while a lot is in re-cloud-out (`sRcLots.Count > 0`) `CbStoneHook.SpawnHook` (the call path of EA's and our spawn, harness call included) opens a scope; `Simulator.CreateObject` / `Objects.Clone` results made inside it and the final `WeatherStone.Instance` id go into `sWsTags` (64 bound, cleared at world load). `RcFinish` runs `LiveMadeJoined` once more with `RecloudCore.StoneMade`: a line new since the page-out is expected only when its id is tagged, it is an FX line whose owner is tagged, or its slot parent is tagged. Each accepted line logs `recloud stone-made lot=.. line=..=WeatherStone.spawn|part|fx` and counts in `live-made=`. Any other new line stays in `grew` and the census diff and FAILs as before.
+Needs `kCloudedWeatherStone` (the hook) ON; with it off nothing is tagged, so the behaviour is the old strict one. Household: born lots are community lots only; the rule reads ids only.
+Checks: `tools/selftest/recloud` (9 `StoneMade` cases, 4 mutants). Next run: Egypt re-cloud sweep reads `stone-made` lines and no `grew`; a `grew` with other ids still FAILs.
+
+## 195. All-on compare false-FAIL 4: a roll-remade chest panel replaces the mark panel it destroyed (2026-12-10, same branch, built, NOT RUN)
+
+Source: EA fix2j-on France, page-in `differs lot=0xB128002A0B0B08A0 objects=64/66 missing TreasureChestKeystonePanelx2`, `clouded-ids remade=4`. [verified, source] `TreasureChest.ResetTreasureChestSettings` (EA's TravelComplete handler, and our §171 replay calls it) unparents and destroys the slot-0 panel and parents a new `TreasureChestKeystonePanel` (visible and locked rolls only). §171 keeps that new panel as a late spawn (`CbKeepLate(.., replay=true)`), so it is out of count and census, while the mark still holds the destroyed original: the lot reads 2 panels short.
+Fix (fallback route, pairing): `CbPairRemade` runs at the end of `CbTreasureCheck`, i.e. in `CbFinish` before `CbStateMk`. It counts the mark's panels (`sCbMarkClasses`) against the non-kept panels now on the lot; `CloudedEpCensusCore.RemadeRelease(mark, now, kept)` = the lost ones, never more than the kept replay-recorded panels, never below 0. Those panels leave `sCbKept` and `sCbReplayKept` (content again, as in vanilla), logged `cloudedborn: remade-paired lot= class=TreasureChestKeystonePanel paired= mark= now= kept= unlisted=`. A kept panel with no lost mark panel (the §171 extra) stays kept; any other class is untouched.
+Preferred route (compare after the late spawns attach, by an attach signal) not built: [inferred] the kept panel is already in the lot vector at the check (the §171 231/230 case counted it), so the compare time is not what reads 64; the pairing is what is missing. `unlisted=` in the line tells the next run if a paired panel is not yet listed on the lot (then the attach signal route is needed).
+Checks: `tools/selftest/epcensus` (6 `RemadeRelease` cases, 3 core mutants, 3 wiring checks); two older shape checks (§192/§193 call shapes) repinned. Household: born lots only. Next run: France roundtrip reads `remade-paired paired=2` and the page-in `census=equal`.

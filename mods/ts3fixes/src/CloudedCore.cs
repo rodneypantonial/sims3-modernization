@@ -731,6 +731,10 @@ namespace Ts3Fixes
         // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
         // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that
         // appears after the page-in is counted (differs, fails closed); one that goes away was never lot content.
+        // docs/370 §193: the save's hidden count (native-only spawns hidden at the page-in, §22) for the page-in check after a reload: only after a
+        // reload (sCbHidden is cleared with the world, so this world's own page-in has the count already) and never below 0
+        public static int CarriedHidden(bool reloaded, int savedHidden) { return reloaded && savedHidden > 0 ? savedHidden : 0; }
+
         // docs/370 §41.5: the lot's content count. Kept script spawns (§17) are left out whether lot queries still see them or not:
         // keptOff = kept spawns alive on the lot that GetObjects no longer returns (gapbc SV: the settle move of a WeatherStone left
         // it in native's lot list only; the round trip then read 27/26). Both the page-in check and the round trip use this.
@@ -888,6 +892,29 @@ namespace Ts3Fixes
             foreach (string s in keptClasses) { int n; kept.TryGetValue(s, out n); kept[s] = n + 1; }
             int twins = 0;
             foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
+            return twins;
+        }
+
+        // docs/370 §192: a kept spawn made by the tomb-treasure replay has a known id. It is a twin only when another lot object
+        // (not itself, not another kept id) of the same class stands at the same spot (0.05, the §31 arch-twin rule): a duplicate
+        // placed over it. A coin pile of the layer elsewhere (the China roundtrip `kept-settle twins=1`) is not one. layerPos[i] is null
+        // for a layer object of another class (not read). Positions are x, y, z.
+        public static bool SameSpot(float[] a, float[] b)
+        {
+            return a != null && b != null && Math.Abs(a[0] - b[0]) <= 0.05f && Math.Abs(a[1] - b[1]) <= 0.05f && Math.Abs(a[2] - b[2]) <= 0.05f;
+        }
+        public static int ReplayTwins(List<ulong> keptIds, List<string> keptCls, List<float[]> keptPos, List<ulong> layerIds, List<string> layerCls, List<float[]> layerPos)
+        {
+            Dictionary<ulong, bool> kept = new Dictionary<ulong, bool>();
+            foreach (ulong k in keptIds) kept[k] = true;
+            int twins = 0;
+            for (int i = 0; i < keptIds.Count; i++)
+            {
+                bool twin = false;
+                for (int j = 0; j < layerIds.Count && !twin; j++)
+                    twin = !kept.ContainsKey(layerIds[j]) && layerCls[j] == keptCls[i] && SameSpot(keptPos[i], layerPos[j]);
+                if (twin) twins++;
+            }
             return twins;
         }
 

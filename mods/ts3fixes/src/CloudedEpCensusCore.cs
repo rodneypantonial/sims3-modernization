@@ -36,6 +36,13 @@ namespace Ts3Fixes
         // point holds a non-adventure treasure, this world's TravelComplete was seen (EA's roll or our replay), the row is born (a
         // re-cloud page brings looted / saved state back as it was) and the id is not in the mark (made this session). No mark ids
         // for the lot: inMark = true (nothing kept, exact compare).
+        // §195: a roll-remade chest panel (kept as a late spawn) that stands in for a mark panel the roll destroyed is that panel's
+        // replacement, not an extra: as many kept ones as the mark has panels the lot no longer has (never more than kept, never below 0)
+        public static int RemadeRelease(int markN, int nowN, int keptN)
+        {
+            int miss = markN - nowN;
+            return miss <= 0 || keptN <= 0 ? 0 : miss < keptN ? miss : keptN;
+        }
         public static bool TreasureKeep(bool hasTreasure, bool adventure, bool travelDone, uint rowFlags, bool inMark)
         {
             return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;
@@ -121,7 +128,7 @@ namespace Ts3Fixes
                     ulong v = s.Slots[i];
                     if (v != s.Contained[i] || seen.ContainsKey(v) || (!now.ContainsKey(v) && !LateSlot(s, v, late))) return null;
                     seen[v] = true;
-                    if (!now.ContainsKey(v)) lateN++;   // §192: late piece, out of the census at every end: not an id, not a piece now
+                    if (!now.ContainsKey(v)) lateN++;   // §196: late piece, out of the census at every end: not an id, not a piece now
                     else if (!mark.ContainsKey(v)) r.Add(v);
                 }
                 slots += s.Slots.Count;
@@ -136,7 +143,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        // §192: a slot piece missing from the now-ids is fine only when the census keeps it out as late (§173): the caller lists those
+        // §196: a slot piece missing from the now-ids is fine only when the census keeps it out as late (§173): the caller lists those
         // slot ids in late. The `before` check below still needs the station pending with no piece at the mark. Missing and not late: refused.
         static bool LateSlot(Station s, ulong v, List<ulong> late)
         {
@@ -159,7 +166,7 @@ namespace Ts3Fixes
                 if (s.Slots.Count != s.Contained.Count) return "len";
                 if (s.MarkPieces.Count != 0) why = "pieces";
                 else if (!s.MarkPending) { if (why == "pending" || why == "assembled") why = "other"; }
-                else if (s.Slots.Count != 0) { if (why == "pending") why = "assembled"; }   // §192: pending at the mark, assembled now
+                else if (s.Slots.Count != 0) { if (why == "pending") why = "assembled"; }   // §196: pending at the mark, assembled now
             }
             return why;
         }

@@ -9301,3 +9301,18 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] marking a lot for a bulldoze that is part of a cancelled placement over-marks (exact path); never under-marks.
 - [verified, selftest] 208/208 mutants caught, core statement coverage 76/76.
 
+## 764. All-on compare 1: a replay-kept tomb-treasure spawn is a twin only at a same-class lot object's spot (2026-12-10, docs/370 §192, built, not run)
+
+- [inferred] A layer duplicate of a kept replay spawn stands at the same spot as it (0.05, the §31 arch-twin rule); a same-class object elsewhere is another spawn point's object. Basis: the arch twins are dropped by the same spot rule since §31; the China roundtrip `twins=1` had the lot's own coin piles as the only match. Check: China roundtrip on the all-on build reads `kept-settle .. twins=0` and `census=equal`; a count / census / objdiff difference still names an extra object.
+
+## 765. All-on compare 2: the 19/20 hidden-stone lot is judged by its page-in after the reload (2026-12-10, docs/370 §193, built, not run)
+
+- [inferred] The page-in compare that read 19/20 is the reload-time check of a lot paged in before the save (born at the save, or live at the save and listed at the reload), not the reload snap §188 fixed. Basis: `CbFinish` is the only compare that builds its state with no carried hidden after `CbWorldQuit` cleared `sCbHidden`; the EA log is not on this laptop. Check: the lot's `pagein` line reads `census=equal` with objects equal on the all-on China roundtrip.
+
+## 766. All-on compare 3: the Egypt +8 is the stone and its parts (2026-12-10, docs/370 §194, built, not run)
+
+- [inferred] The 8 new census lines at the re-cloud page-in are the WeatherStone EA spawned while the lot was out plus its native parts (owned effects, objects slotted to it). Basis: `TrySpawnWeatherStone` creates exactly one script object [verified, source]; the part list is not read from a log (EA log not on this laptop). Check: Egypt re-cloud sweep logs `recloud stone-made` for the lines and none remains in `grew`; a part not slotted to / owned by the stone stays growth and names itself.
+
+## 767. All-on compare 4: the France panels are remade, not extra (2026-12-10, docs/370 §195, built, not run)
+
+- [inferred] The `objects=64/66 missing TreasureChestKeystonePanelx2` lot read short because the roll destroyed the mark's two panels and the remade ones are kept (out of count and census). Basis: `ResetTreasureChestSettings` destroys and re-parents a panel [verified, source]; the kept panel being already in the lot vector at the check is [inferred] from the §171 231/230 case. Check: France roundtrip logs `remade-paired paired=2 unlisted=0` and `census=equal`; `unlisted>0` means the attach timing matters and the attach-signal route is needed.

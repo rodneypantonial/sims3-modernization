@@ -188,7 +188,7 @@ namespace Ts3Fixes
             // §180: a spawn point's roll is read from the point itself (the new object is not in the lot vector yet: made=0 spawn=22);
             // the id diff stays for chests and treasure components
             int made = CbTreasureKeepPoints(sp, lot.LotId, rowFlags, false) + CbTreasureKeepChests(lot.GetObjects<TreasureChest>(), lot.LotId, rowFlags, false);
-            foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null && CbKeepLate(g, lot.LotId, false)) made++; }
+            foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null && CbKeepLate(g, lot.LotId, false, true)) made++; }
             if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points + " made=" + made);
         }
 
@@ -203,7 +203,7 @@ namespace Ts3Fixes
                 if (!CloudedEpCensusCore.TreasureKeep(t != null && !t.HasBeenDestroyed, p.IsAdventureTreasure, sSpTravelDone, rowFlags, t == null || CiInMark(lotId, t.ObjectId.Value))) continue;
                 List<ObjectGuid> keep;
                 bool had = sCbKept.TryGetValue(lotId, out keep) && keep.Contains(t.ObjectId);
-                if (!had && CbKeepLate(t, lotId, atCheck)) n++;
+                if (!had && CbKeepLate(t, lotId, atCheck, true)) n++;
             }
             return n;
         }
@@ -219,7 +219,7 @@ namespace Ts3Fixes
                 if (!CloudedEpCensusCore.TreasureKeep(t != null && !t.HasBeenDestroyed, false, sSpTravelDone, rowFlags, t == null || CiInMark(lotId, t.ObjectId.Value))) continue;
                 List<ObjectGuid> keep;
                 bool had = sCbKept.TryGetValue(lotId, out keep) && keep.Contains(t.ObjectId);
-                if (!had && CbKeepLate(t, lotId, atCheck)) n++;
+                if (!had && CbKeepLate(t, lotId, atCheck, true)) n++;
             }
             return n;
         }
@@ -234,7 +234,38 @@ namespace Ts3Fixes
             if (sSpTreasureF == null) { CbDiag("cloudedborn: tomb treasure replay missing TreasureSpawnPoint.mSpawnedTreasure"); return; }
             uint rowFlags = CloudedIc.Expect(Lo(id), Hi(id), 3);
             int n = CbTreasureKeepPoints(sp, id, rowFlags, true) + CbTreasureKeepChests(cs, id, rowFlags, true);   // §171: chest panels too
+            try { CbPairRemade(lot, id); } catch (Exception x) { DiagLine("cloudedborn: remade-pair lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §195
             if (n > 0) CbDiag("cloudedborn: tomb treasure check lot=0x" + id.ToString("X16") + " points=" + sp.Length + " chests=" + cs.Length + " kept=" + n + " travel=" + (sSpTravelDone ? 1 : 0));
+        }
+
+        // §195: the roll destroys a chest's old keystone panel and parents a new one (kept as a late spawn, so out of count and census):
+        // the mark's panel is then "missing" (France 0xB128002A0B0B08A0 objects=64/66 missing TreasureChestKeystonePanelx2). The remade
+        // panels, up to the mark panels the lot lost, are released from the kept list (content again, as in vanilla where the remade
+        // panel is the lot's). Replay-kept ids only (the late-spawn record); a panel not listed on the lot yet is logged unlisted=
+        static void CbPairRemade(Lot lot, ulong id)
+        {
+            string cls = typeof(TreasureChestKeystonePanel).FullName;
+            List<string> mark; List<ObjectGuid> keep; Dictionary<ObjectGuid, bool> rk;
+            if (lot == null || !sCbMarkClasses.TryGetValue(id, out mark) || !sCbKept.TryGetValue(id, out keep) || !sCbReplayKept.TryGetValue(id, out rk)) return;
+            List<ObjectGuid> kp = new List<ObjectGuid>();
+            foreach (ObjectGuid o in keep)
+            {
+                GameObject g = rk.ContainsKey(o) ? GameObject.GetObject<GameObject>(o) : null;
+                if (g != null && !g.HasBeenDestroyed && g.GetType().FullName == cls) kp.Add(o);
+            }
+            if (kp.Count == 0) return;
+            int markN = 0, nowN = 0, unlisted = 0;
+            foreach (string c in mark) if (c == cls) markN++;
+            Dictionary<GameObject, bool> listed = new Dictionary<GameObject, bool>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null) { listed[g] = true; if (g.GetType().FullName == cls && !keep.Contains(g.ObjectId)) nowN++; }
+            int rel = CloudedEpCensusCore.RemadeRelease(markN, nowN, kp.Count);
+            for (int i = 0; i < rel; i++)
+            {
+                GameObject g = GameObject.GetObject<GameObject>(kp[i]);
+                if (g == null || !listed.ContainsKey(g)) unlisted++;
+                keep.Remove(kp[i]); rk.Remove(kp[i]);
+            }
+            CbDiag("cloudedborn: remade-paired lot=0x" + id.ToString("X16") + " class=TreasureChestKeystonePanel paired=" + rel + " mark=" + markN + " now=" + nowN + " kept=" + kp.Count + " unlisted=" + unlisted);
         }
 
         // ---- docs/370 §70.4 adventure keys -------------------------------------------------------------------------------------

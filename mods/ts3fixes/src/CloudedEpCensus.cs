@@ -173,7 +173,7 @@ namespace Ts3Fixes
                 }
                 int pieces = 0;
                 foreach (ulong v in ids) if (GameObject.GetObject(new ObjectGuid(v)) is MultiGameObjectPiece) pieces++;
-                List<ulong> late = new List<ulong>();   // §192: slot pieces the census keeps out (station late at the mark)
+                List<ulong> late = new List<ulong>();   // §196: slot pieces the census keeps out (station late at the mark)
                 foreach (CloudedEpCensusCore.Station q in now) foreach (ulong v in q.Slots) { GameObject go = GameObject.GetObject(new ObjectGuid(v)); if (go != null && CbLateObj(go)) late.Add(v); }
                 List<ulong> r = CloudedEpCensusCore.StationRemade(want, ids, now, pieces, markDrop, late);
                 string why = r == null ? CloudedEpCensusCore.StationWhy(want, ids, now) : "";
