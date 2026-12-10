@@ -31,7 +31,8 @@ namespace Ts3Fixes
         //                  ClassifyHooks community argument (role givers pin community lots only)
         // 19 (2026-12-05): root creation detector helpers (CreateVerdict, VectorVerdict, CreatorOf, CreateLine, CreateSummary, docs/370 §49)
         // 20 (2026-12-09): EpMarkKeep (B4 targets stay loaded on a new game, docs/370 §60)
-        public const int kApiVersion = 20;
+        // 21 (2026-12-10): SpawnCandidate / BesideKept / KeptHint (keep identity, docs/370 §56.5)
+        public const int kApiVersion = 21;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -673,6 +674,14 @@ namespace Ts3Fixes
         // retry (§22): after the first -7 and its backoff (5 s, script init long done) a native object script still does not see is
         // no layer object either (the layer was never loaded, §19.3), so it stays beside the layer too. rerun14: the reloaded
         // WeatherStone lot read native 2 / script 1 for 20 min and never paged in. Script seeing more than native still refuses.
+        // docs/370 §56.5 keep identity: an object the born keep load created (native Mark op 12) is lot content, never a script
+        // spawn, whatever its kind (rabbit hole, role giver, a slotted child or an object the lot query missed). The page-in's
+        // spawn list, its foreign check and its Mark 5 hint read these three; the hint counts kept objects too (native subtracts
+        // its own identity count, ClHintBeside).
+        public static bool SpawnCandidate(bool ensureOrPond, bool keptId) { return !ensureOrPond && !keptId; }
+        public static int BesideKept(int objects, int kept) { return kept <= 0 ? objects : kept >= objects ? 0 : objects - kept; }
+        public static int KeptHint(int spawns, int kept, int lotCount) { return spawns > 0 && kept >= 0 && spawns + kept == lotCount ? spawns + kept : -1; }
+
         public static bool KeepBeside(int objects, int ensure, int ponds, int spawns, bool retry)
         {
             int seen = ensure + ponds + spawns;

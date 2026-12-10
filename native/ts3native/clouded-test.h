@@ -239,9 +239,34 @@ static void TestClouded() {
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, CL_CLOUD_MAX) == 2 && g_clCloud[0].obj == 0xA1 && g_clCloud[1].obj == 0xA2);
         g_clCloudN = 2;
         assert(ClClouds(7, 0xA1) && !ClClouds(7, 0xA3) && !ClClouds(8, 0xA1) && ClCloudCount(7) == 2 && ClCloudCount(8) == 0);
-        assert(ClGateAct(1, true) == 1 && ClGateAct(1, false) == 0);   // born: cloud ids flagged, kept load
-        assert(ClGateAct(2, false) == 2 && ClGateAct(2, true) == 0);   // page-in: kept records twin, cloud records load
-        assert(ClGateAct(0, true) == 0 && ClGateAct(0, false) == 0);   // off: EA as is
+        assert(ClGateAct(1, true, false) == 1 && ClGateAct(1, false, false) == 0);   // born: cloud ids flagged, kept load
+        assert(ClGateAct(2, false, true) == 2 && ClGateAct(2, true, true) == 0 && ClGateAct(2, true, false) == 0);   // page-in: kept records twin, cloud records load
+        assert(ClGateAct(2, false, false) == 0);   // §56.5: a record on neither list, not live, loads (EA's own load)
+        assert(ClGateAct(0, true, true) == 0 && ClGateAct(0, false, false) == 0);   // off: EA as is
+        // §56.5 keep identity: the kept count is the kept ids live on the lot, never row count minus cloud list. China diner 1210:
+        // census count 5 (a spawn set and effects left out), cloud list 13 -> old formula 5 - 13 = -8 kept, the lot never paged in.
+        // Three kept kinds: rabbit hole 0xB1 (+ its slotted child 0xB2), role giver 0xB3, a generic object the lot query missed 0xB4.
+        {
+            ClKeptReset();
+            const ClU64 lot = 9;
+            ClKeptAdd(lot, 0xB1), ClKeptAdd(lot, 0xB2), ClKeptAdd(lot, 0xB3), ClKeptAdd(lot, 0xB4), ClKeptAdd(lot, 0xB1), ClKeptAdd(lot, 0);
+            assert(g_clKeptN == 4 && ClKeptCount(lot) == 4 && ClKeptCount(8) == 0);  // no duplicate, no id 0
+            assert(ClKept(lot, 0xB3) && !ClKept(8, 0xB3) && !ClKept(lot, 0xC1) && !ClKept(lot, 0));
+            // page-in: lot holds kept 0xB1 0xB3 0xB4 (0xB2 destroyed by the game), a script spawn 0xC1 and a pond 0xC2
+            const ClU64 live[] = {0xB1, 0xC1, 0xB3, 0xC2, 0xB4};
+            const int kept = ClKeptLive(lot, live, 5);
+            assert(kept == 3 && kept >= 0 && kept <= 5);
+            assert(ClBeforeOk(5 - kept, ClHintBeside(5, kept)));  // the hint (every object left, kept included) matches the rest
+            const ClU64 none[] = {0xC1};
+            assert(ClKeptLive(lot, none, 1) == 0 && ClKeptLive(lot, live, 0) == 0);
+            // identity full: further ids are refused, the assert counts once, the page-in falls back to twin every non-cloud record
+            const LONG asserts = g_clKeepAssert;
+            g_clKeptN = CL_CLOUD_MAX;
+            ClKeptAdd(lot, 0xD1), ClKeptAdd(lot, 0xD2);
+            assert(g_clKeptFull && g_clKeepAssert == asserts + 1 && g_clKeptN == CL_CLOUD_MAX);
+            ClKeptReset();
+            assert(g_clKeptN == 0 && !g_clKeptFull && !ClKept(lot, 0xB1));
+        }
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;
     }

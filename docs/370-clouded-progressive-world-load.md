@@ -2815,6 +2815,33 @@ Builds `native.clouded-rhskip-1205`, `ts3fixes.clouded-rhskip-1205` (`--on kClou
 Queue `clouded-rhskip-1205` (SV + BP, repros `clouded-rhskip-sv` / `-bp`), dry-run clean, **NOT ARMED**.
 Proposed docs/51 rows (ids at merge): N1+N2 (V), N4 (V), N5 (V), M2 door jigs / combo parts (V/I), K1 (I).
 
+### 56.5 Keep identity (2026-12-10, `bugfix/keep-rabbit-hole-1210`, built, not run)
+
+The careers-settle 1210 triage found two keep-load bugs and dropped RabbitHole from the kept kinds. Both hit every kept kind
+(role-giver keep lots too), so they are fixed at the source and the rabbit hole is a kept kind again (§201 rule 1 holds: it loads
+at world load).
+
+- **Kept objects read as script spawns.** The page-in's `CbSpawns` took every non-ensure, non-pond object on a born lot for a
+  script spawn, so a keep lot's kept objects went to `sCbKept`: left out of the census (census differs), moved by kept-settle.
+  Now native records each object the born keep load creates (a record not on the cloud list, gate 1) in an identity set by id
+  (`g_clKept`, `ClKeptAdd`); ts3fixes asks it (`Mark` op 12, `CloudedIc.IsKept`) and `CbSpawns` holds kept objects out
+  (`CloudedCore.SpawnCandidate`). `CbClearEnsure` judges the objects beside the kept ones (`BesideKept`, native live count
+  `Mark` op 13), `CbSpawnHint` puts the kept count in its Mark 5 hint (`KeptHint`) [verified in code].
+- **kept < 0 (China diner `kept=-8`, lot never paged in).** The page-in computed kept = row count - cloud list. The row count is
+  the mark's census count (`CbStateMk`: spawn-set objects, effects, random objects left out) while the cloud list holds every
+  `lot.GetObjects` object outside the keep set, so the two sets differ and the difference can go negative [verified in code;
+  which objects made the 8 on that lot: inferred, docs/51 §796]. Now kept = kept ids live on the lot now (`ClKeptOn`: lot vector ∩
+  identity set), so 0 <= kept <= objects by construction.
+- **Twin rule at the page-in (gate 2):** a record not on the cloud list twins only when its id is a kept object, live now, or the
+  identity table is full (old rule); a record on neither list that was never created loads as EA's load would.
+- **Asserts:** native `clouded: keep-assert` line (census count < cloud list at a born keep load, identity table full;
+  `keep identity at quit` summary); ts3fixes slot 6246 + `cloudedborn: keep-assert` (a kept id reached a spawn list or kept-settle;
+  stays 0 by construction), slot 6245 kept objects held out of spawn lists.
+- ts3native 0.36.336-krh1210, `CL_IC_VERSION` 12 (managed asks only from 12 on), CloudedCore api 21. Switch unchanged:
+  `[Clouded] KeepObjects` (native, default 0) + `kCloudedKeepObjects`.
+- Selftests: `tools/selftest/keepidentity/run.ts` (three kept kinds, both bugs, 8 core mutants killed, site pins), native
+  `clouded-test.h` (identity add / dedupe / live count / full + assert / gate rule).
+
 ## 57. Record skip: per-object load and unload on world-file loads (2026-12-05, static + built, not run)
 
 Option B of §51.2, the base for per-object streaming. Switch `[Clouded] RecordSkip=1` (native, default 0, needs `Born=1`) +
