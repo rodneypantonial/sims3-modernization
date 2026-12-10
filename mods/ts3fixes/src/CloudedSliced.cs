@@ -83,7 +83,13 @@ namespace Ts3Fixes
         static bool SpiFloorDue(long now) { return SlackFloorLive() && CloudedCore.SlackFloor(sSpiFloorLastUs, now); }
 
         static bool SpiP2() { int v = CloudedIc.Version(); if (v >= 5) return true; if (!sSpiFallbackLogged) { sSpiFallbackLogged = true; PatchCounters()[6028]++; DiagLine(CloudedSlicedCore.FallbackLine(v)); } return false; }
-        static bool SpiPipeline(ulong id) { return sSpiLoading.ContainsKey(id) || sSpiFlight == id || sSpiQueue.Exists(w => w.Id == id); }
+        static readonly SpiIdOf<SpiWant> sSpiWantId = w => w.Id;
+        static readonly SpiPred sSpiCloudedNow = id => CbIndex(id) >= 0;
+        static readonly SpiPred sSpiQueuedLive = id => CbIndex(id) >= 0 && LotManager.GetLot(id) != null;
+        // a queued entry whose row left the clouded set is stale and does not count (every reader: recloud refusal, SpiOwnsDest, SpiRunHook, edge wait, arm checks)
+        static bool SpiPipeline(ulong id) { return CloudedSlicedCore.Pipeline(sSpiLoading.ContainsKey(id), sSpiFlight == id, sSpiQueue, sSpiWantId, id, sSpiCloudedNow); }
+        // drops queued entries whose lot is no longer clouded; CbStep runs it before its early return (no clouded row left)
+        static void SpiPurgeStale() { if (sSpiQueue.Count != 0) CloudedSlicedCore.Purge(sSpiQueue, sSpiWantId, sSpiQueuedLive); }
         static bool SpiLoading(ulong id) { return sSpiLoading.ContainsKey(id) || sSpiFlight == id; }   // HpClouded term
 
         static void SpiReset()
@@ -316,7 +322,7 @@ namespace Ts3Fixes
                 return true;
             }
             if (paused && CbNowUs() < sSpiPausedNextUs) return false;
-            sSpiQueue.RemoveAll(x => CbIndex(x.Id) < 0 || LotManager.GetLot(x.Id) == null);
+            SpiPurgeStale();
             if (sSpiQueue.Count == 0) return false;
             int[] pr = new int[sSpiQueue.Count]; long[] dl = new long[pr.Length]; float[] ds = new float[pr.Length];
             for (int i = 0; i < pr.Length; i++) { SpiWant q = sSpiQueue[i]; pr[i] = CbBackedOff(q.Id) || (paused && HbUnitBorn(q.Id) > 0) ? int.MaxValue : q.Prio; dl[i] = q.DeadlineUs; ds[i] = q.Dist; }
@@ -389,12 +395,12 @@ namespace Ts3Fixes
             if (!SpiOn()) return;
             SpiWantLot(id, prio, etaMs < 0 ? long.MaxValue : CbNowUs() + (long)(etaMs * 1000), distM, etaMs < 0, why);
         }
-        public static bool SpiCancel(ulong id) { return sSpiQueue.RemoveAll(w => w.Id == id) > 0; }
+        public static bool SpiCancel(ulong id) { return CloudedSlicedCore.Cancel(sSpiQueue, sSpiWantId, id) > 0; }
         public static int SpiState(ulong id)
         {
             if (sSpiLoading.ContainsKey(id)) return 3;
             if (sSpiFlight == id) return 2;
-            if (sSpiQueue.Exists(w => w.Id == id)) return 1;
+            if (CloudedSlicedCore.Queued(sSpiQueue, sSpiWantId, id, sSpiCloudedNow)) return 1;
             return sSpiLoadedAt.ContainsKey(id) ? 4 : 0;
         }
         public static long SpiLoadedAtUs(ulong id) { long t; return sSpiLoadedAt.TryGetValue(id, out t) ? t : -1; }
@@ -480,7 +486,7 @@ namespace Ts3Fixes
                     sSpiWaiters[id] = st;
                     SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs(), 0, false, "hh " + why);
                     if (st >= 2 && !ceilingLogged) { ceilingLogged = true; PatchCounters()[6026]++; DiagLine(CloudedSlicedCore.CeilingLine(id, Math.Max(0, SpiWorkMs(id) - (sSpiFlight == id ? sSpiFlightRec.NativeMs : 0)))); }
-                    if (st >= 2 && sSpiFlight != id && !sSpiQueue.Exists(w => w.Id == id)) { SpiActivate(id, "ceiling"); break; }   // native part in: visible, go on
+                    if (st >= 2 && sSpiFlight != id && !CloudedSlicedCore.Queued(sSpiQueue, sSpiWantId, id, sSpiCloudedNow)) { SpiActivate(id, "ceiling"); break; }   // native part in: visible, go on
                     if (st == 3) { SpiBeforeSync(id); SpiActivate(id, "hard-cap"); break; }
                     Simulator.Sleep(0);
                     long now = CbNowUs();

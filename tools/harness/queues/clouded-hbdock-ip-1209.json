@@ -670,7 +670,7 @@
       "note": "docs/370 §174 (NOT RUN): docked non-household houseboat units on clouded-cost-1208o + kCloudedHouseboats + kCloudedAlarmCarry, [Clouded] HouseboatVisual=1, ImposterVeto=1. Census (game 1 mark), born visual, unit round trip with live visual capture, ports while clouded, pairing after page-in and after save/reload, departure gate. Visual by screenshot is manual (not asserted).",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.sliced-stale-1210",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -686,7 +686,8 @@
         "Clouded.ReserveIds": 1,
         "Clouded.KeepScriptState": 1,
         "Clouded.HouseboatVisual": 1,
-        "Clouded.ImposterVeto": 1
+        "Clouded.ImposterVeto": 1,
+        "Clouded.SlicedPageIn": 1
       },
       "run": {
         "repro": "clouded-hbdock-ip"
