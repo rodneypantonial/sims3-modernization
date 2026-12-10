@@ -919,7 +919,7 @@
       "note": "docs/406 §8.8 far-Sim career step correctness on Bridgeport: an NPC with a job goes far (FS-16 T4 via the far take), 4 sim days through the closed form, back by camera: level / pay plausible, alarms re-armed, household untouched [est 15 min]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210",
+      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1037,7 +1037,7 @@
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0
       },
-      "pinReason": "feature/far-career-step-1210 on merge/clouded-cost-1208v: ts3native / ini of the 1208v set, agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), repinned 12-10 with the ts3fixes of far-rh-l1-1210 (adds the farcareer job op), ts3fixes with FarCareer.cs (kFarCareer ON, kUnloadDesimFar ON)"
+      "pinReason": "feature/far-career-step-1210 on merge/clouded-cost-1208v: ts3native / ini of the 1208v set, agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), repinned 12-10 with the ts3fixes of far-rh-l1-1210 (ts3fixes.far-rh-l1-1210c, creation hand-back; adds the farcareer job op), ts3fixes with FarCareer.cs (kFarCareer ON, kUnloadDesimFar ON)"
     }
   ]
 }

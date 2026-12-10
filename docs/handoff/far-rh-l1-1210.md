@@ -42,3 +42,10 @@ Left (next agent):
 1. Selftest: tools/selftest/farcareer FarCareerTest.cs rules for CreationRule / SetupNeeded / Runners / ReattachRule handed, one case per caller class C1-C12 (class a/d: no record -> HNone + playerNoop; b/c: HBack, Runners 1; C12 SafeStore second OnLoadFixup: EA set idempotent, SetupNeeded false); mutants in run.ts; shape pins (the `re-arm` regex at run.ts must change to the SetupNeeded line; add hook + install pins); counters row in docs/registry.md.
 2. docs/406 §9.7: pre-mortem + static review of the hand-back; ledger entry (reserve via tools/registry.ts), PLAN.md line.
 3. Build ts3fixes, `node tools/builds.ts add build/ts3fixes.package --name ts3fixes.far-rh-l1-1210 --commit <c>`, repin queue, dry-run queue far-rh-l1-1210 (and far-career-step-1210), native selftest, selftest-all (no --changed on this branch), commit, push dev.
+
+## Status 12-10 (fourth pass: pay deferred to the next frame, context cap)
+Done: WIP pushed to dev; master merged (selftest `--changed` + lock + hook fix); decision on pre-mortem 8 built (docs/406 §9.8, ledger §794, registry 6242-6244 filled, PLAN, index): creation computes the due only, next frame applies pay / performance / levels / re-arm once the Sim is set up (30-frame bound then anyway + log; Sim gone = no pay, log). Selftest farcareer 85 rules (C1-C12), shape 25/25, mutants 41/41, coverage 27/27; farrhl1 16/16, 39/39. Build `ts3fixes.far-rh-l1-1210c` (sha256 dee5d699...edfa, commit ab870b6a3) registered, staged as game-copy/ts3fixes.package.far-rh-l1-1210c; both queues repinned, dry-run clean (90/89 ok). Agent source unchanged: `ts3agent.package.far-rh-l1-1210` (950a6ac6...) kept.
+Left (next agent):
+1. Native selftest: from a cmd shell in native/ts3native run `build.cmd <worktree>\build\native-st` (the Git Bash `cmd //c "build.cmd ..."` call did not find build.cmd; use PowerShell with the cwd set or the full path).
+2. `node tools/selftest-all.ts --changed`, then one full locked run (a game job was running at 12-10 ~17:00: vanilla.ts fails while it runs; selftest.cpp timing may flake, rerun once).
+3. Push dev with the token helper.

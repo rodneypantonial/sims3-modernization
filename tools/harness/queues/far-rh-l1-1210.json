@@ -1091,7 +1091,7 @@
       "note": "docs/406 §9.6 far-rh L1 on Sunset Valley: far ProSports NPC, strip checked, go-live by camera, re-arm checked (no double alarm), household untouched [est 15 min]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210",
+      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1210,7 +1210,7 @@
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0
       },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210 (kFarRhL1 and kFarCareer ON)"
+      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210c (creation hand-back, kFarRhL1 and kFarCareer ON)"
     }
   ]
 }
