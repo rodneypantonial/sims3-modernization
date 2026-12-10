@@ -158,6 +158,9 @@ const PINS: [string, string, string][] = [
   ['create: the vector check once a second', 'CloudedCreate.cs', 'if (now >= sCdNextVec) { sCdNextVec = now + 1000000; CdVector(); }'],
   ['create: one detector page-in per frame', 'CloudedCreate.cs', 'if (CbPageIn(id, "clouded-create")) sCdPageIns++;\r\n                return true;'],
   ['create: born set has the id', 'CloudedCreate.cs', 'return id != 0 && sCdBorn.ContainsKey(id);'],
+  ['m18 late: re-run only on a known non-household lot', 'CloudedSeasonMutations.cs', 'bool known = lot.Household == null && Household.ActiveHousehold != null;'],
+  ['m18 late: re-run decision from the core', 'CloudedSeasonMutations.cs', 'if (!CloudedCore.LotTypeRerun(known, bad, p.Passes - 1)) { if (!known) sSmPend.RemoveAt(i); continue; }'],
+  ['m18 late: the helper body, not the hook', 'CloudedSeasonMutations.cs', 'CbLotTypeHook.HelperOrig(lot, true, p.T, p.C, p.R);'],
 ];
 const src: Record<string, string> = {};
 for (const [name, file, line0] of PINS) {
@@ -273,6 +276,9 @@ const MUTS: [string, string, string, string, string][] = [
   ['LOT', 'CloudedCore.cs', 'save drain: no ceiling', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return !travel && pending > 0;'],
   ['LOT', 'CloudedCore.cs', 'save drain: travel waits', 'return !travel && pending > 0 && frames < kSaveDrainFrames;', 'return pending > 0 && frames < kSaveDrainFrames;'],
   ['LOT', 'CloudedCore.cs', 'settle: no ceiling', '&& tries < kSettleMaxTries;', ';'],
+  ['LOT', 'CloudedCore.cs', 'm18 late: household reruns', 'return knownNonHousehold && forbidden > 0 && passes >= 0', 'return forbidden > 0 && passes >= 0'],
+  ['LOT', 'CloudedCore.cs', 'm18 late: reruns with nothing forbidden', 'return knownNonHousehold && forbidden > 0 && passes >= 0', 'return knownNonHousehold && passes >= 0'],
+  ['LOT', 'CloudedCore.cs', 'm18 late: no ceiling', 'passes < kLotTypeLatePasses; }', 'true; }'],
   ...(hasCsl ? [
     ['CSL', 'CloudedCore.cs', 'hold: unknown proxy held', 'return scriptLogic && proxyBound == kNo; }', 'return scriptLogic && proxyBound != kYes; }'],
     ['CSL', 'CloudedCore.cs', 'hold: any object', 'return scriptLogic && proxyBound == kNo; }', 'return proxyBound == kNo; }'],

@@ -2034,7 +2034,7 @@ namespace Ts3Fixes
                     if (lot == null || CloudedCore.CheckReady(k.Passes, vis, nat)) break;
                     try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
                 }
-                if (k != null && sCbChecks.Remove(k)) CbFinish(k, lot);   // the task may have finished this check in the yield
+                if (k != null && sCbChecks.Remove(k)) { CbFinish(k, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
                 int n = CloudedIc.LotCount(Lo(id), Hi(id));
                 sRcSaved[id] = RcCensus(id, null);
                 if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page
@@ -2368,6 +2368,8 @@ namespace Ts3Fixes
                     else if (kind == "houseboat") k = HbUnitAtMark(lot.LotId) > 0 || lot.IsPortLot() || lot.GetHouseboat() != null;   // docs/370 §78.2: RcUnitRefusal repro
                     else return 0;
                     if (!k || kind != "festival" && RcFestivalRefusal(lot) != null) continue;   // a festival pick answers its own refusal (RcOut)   // docs/370 §161 M4: never the "any" fallback either
+                    // docs/370 §157 gate 3: the vacant pick stays 250 m from the camera target and eye (a near-the-camera home is a must-load: its drop is flushed and the type change reads it STILL-OUT); EA's camera world view keeps a target 47 m from a lot on Aurora Skies, so the pick moves, not the camera
+                    if (kind == "vacant" && (CldNear(CameraController.GetTarget(), lot) || CldNear(CameraController.GetPosition(), lot))) continue;
                     if (any == 0) any = lot.LotId;
                     List<ulong> ids = new List<ulong>();
                     RcCensus(lot.LotId, ids);

@@ -752,6 +752,11 @@ namespace Ts3Fixes
             return open < close ? hour >= open && hour < close : hour >= open || hour < close;
         }
 
+        // M18 late (docs/370 sec. 200): the lot-type helper paged a lot in, but its script objects (and late kept spawns) attach after it ran;
+        // it is re-run on that lot while forbidden objects remain, at most kLotTypeLatePasses times. Unknown scope (not a known non-household lot) never re-runs.
+        public const int kLotTypeLatePasses = 8;
+        public static bool LotTypeRerun(bool knownNonHousehold, int forbidden, int passes) { return knownNonHousehold && forbidden > 0 && passes >= 0 && passes < kLotTypeLatePasses; }
+
         public static int DailyRunsBetween(long t0, long t1, long tph, double hourOfDay)
         {
             if (tph <= 0 || t1 <= t0) return 0;

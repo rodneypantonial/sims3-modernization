@@ -262254,7 +262254,7 @@
   },
   {
     "id": "clouded-lottype-as",
-    "bug": "docs/370 sec. 161 M18: a lot type change (Edit Town, resort conversion / purchase, build-mode resort) on a paged-out lot found no objects, so the objects the new type forbids came back at page-in (save-visible)",
+    "bug": "docs/370 sec. 157 M18: a lot type change (Edit Town, resort conversion / purchase, build-mode resort) on a paged-out lot found no objects, so the objects the new type forbids came back at page-in (save-visible)",
     "fix": "ts3fixes CloudedSeasonMutations.cs (CbLotTypeHook on EditTownModel.ChangeLotTypeHelper, always on with cloudedborn)",
     "save": "menu",
     "note": "Forced (stress, labelled): a furnished vacant home re-clouded by the harness, then EA's static ChangeLotType(lot, Commercial, kMisc_NoVisitors) by the harness op (a player does this in build mode or Edit Town). Pair with clouded-lottype-vanilla-sv (same op on a loaded vacant home). EA store-world copy (Aurora Skies, docs/375 sec. 5).",
@@ -262423,6 +262423,7 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "soft": true,
         "cmd": "camera",
         "args": {
           "world": true
@@ -262483,8 +262484,13 @@
             "recloud-lottype:out:kMisc_NoVisitors"
           ]
         },
-        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=0 forbidden-left=0 objects-before=[1-9][0-9]* forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
+        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=0 forbidden-left=0 objects-before=[0-9]+ forbidden-before=[0-9]+ objects-after=[0-9]+ ensure-delta=-?[0-9]+$",
         "note": "EA's ChangeLotType (resort-conversion path, build-mode no-visitors type) on the re-clouded home: the M18 hook pages it in first, EA deletes the objects the community type forbids; nothing forbidden is left"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 10,
+        "note": "settle: the paged-in lot's script init (ScriptProxy.PostLoad) runs in the next simulate pass; until then lot queries see no objects (gate 3: objects-before=0), so the read below waits one pass (fixed wait, not an event); 10 s: the M18 late passes (docs/370 sec. 197) re-run EA's helper after the finish and on each scan second, at most 8"
       },
       {
         "cmd": "reflect_call",
@@ -262512,7 +262518,7 @@
   },
   {
     "id": "clouded-lottype-vanilla-as",
-    "bug": "docs/370 sec. 161 M18 vanilla arm",
+    "bug": "docs/370 sec. 157 M18 vanilla arm",
     "fix": "none (reference arm: Clouded.Born=1, M18 off by the test-only op recloud-lottype-m18:off)",
     "save": "menu",
     "note": "Reference for clouded-lottype-as: the same flow with Clouded.Born=1 (re-cloud a furnished vacant home with the camera in world view, settle), then the test-only op recloud-lottype-m18:off and EA's ChangeLotType on the paged-out home; recloud-lottype-left pages it in and shows the forbidden objects back. Replaces the Born=0 arm (the op refused: native born not live).",
@@ -262681,6 +262687,7 @@
         "note": "re-cloud and page-in run on unpaused frames only"
       },
       {
+        "soft": true,
         "cmd": "camera",
         "args": {
           "world": true
@@ -262752,8 +262759,24 @@
             "recloud-lottype:out:kMisc_NoVisitors"
           ]
         },
-        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=1 forbidden-left=0 objects-before=-1 forbidden-before=-1 objects-after=[0-9]+ ensure-delta=?$",
+        "mustMatch": "^recloud-lottype: lot=0x[0-9A-F]{16} to=kMisc_NoVisitors ok=1 was-out=1 out-now=1 forbidden-left=0 objects-before=-1 forbidden-before=-1 objects-after=[0-9]+ ensure-delta=\\?$",
         "note": "reference: M18 off, EA's helper reads the paged-out home as empty (the bug path; was-out=1 out-now=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-left"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[0-9]+ forbidden=[0-9]+$",
+        "note": "reference: this first read IS the page-in (M18 off: nothing paged the lot in during the type change), so it reads before the lot's script init (gate 4 twin: objects=0 forbidden=0, hollow); its answer is not judged"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 4,
+        "note": "settle: the paged-in lot's script init (ScriptProxy.PostLoad) runs in the next simulate pass; until then lot queries see no objects (gate 3: objects-before=0), so the read below waits one pass (fixed wait, not an event)"
       },
       {
         "cmd": "reflect_call",

@@ -3186,6 +3186,31 @@ mutations, 16/16 killed). Under `kCloudedStableIds` only:
   `CbEpVenues` uses the shared `CbEpTargetList` and passes `sEpAlwaysMissing`; `CbMark` keeps new-game targets loaded (`EpMarkKeep`).
   Steam builds from 1208o carry both; EA-only queue and set rows of the fix1 commit stay on the EA branch.
 
+### 65.14 EA 1208l census: §65.13 never fired; B4 targets stay loaded on a new game (2026-12-09, bugfix/ea-1208l-store-1209, built, not run)
+
+- A (RV 0x59800024D0497630 `gone 161 new 643`, BB 0x7880003337782DF0 `gone 141 new 595`, set clouded-1208l-ea169-sp): the
+  §65.13 exemption read the live `GameStates.IsNewGame`, which EA's `PlayFlowState.Shutdown` sets false before the end-of-run op
+  [verified, decompiled + both logs]. Fix: `CiEpExempt` takes the flag recorded at B4 only (`CloudedIdentityCore.EpVenueNewGame`);
+  `CiMarkClear` clears `sCiEpBefore` / `sCiEpNew`. Selftest: live false + B4 true exempts, B4 false + live true does not.
+- B (ST BigPark target 0xAE66004A85972190, page-in check `objects=815/251`, 223 of 251 world-file objects beside EA's new venue):
+  our bug [verified order, ts3native.log of the st job]: B4 `CbFirst` ran the native page-in (`born pagein-native ... rc=-21
+  objects=252`) before `ep venue placement ... born=4` and EA's `PlaceRequiredEPVenues`, but the managed half (pairing `path=defer`,
+  replay, script init, the check) ran frames later, after EA's bulldoze + placement. Why the bulldoze missed 223 objects: they were
+  not yet in the lot's object vector (no script init, LotCurrent unset) [inferred, docs/51 §957]. On a save this keeps both layers.
+- Fix (option b, narrows clouding only, no switch): `CbMark` keeps every lot of `CbEpTargetList` (the B4 target list, shared with
+  `CbEpVenues`) loaded when `ShouldPlaceRequiredEPVenues()` holds at the mark (`CloudedCore.EpMarkKeep`, api 20). EA then
+  bulldozes a fully loaded lot, as vanilla. Unknown targets or a non-placing load: marked as before. Lines
+  `cloudedborn: ep-venue target lot=<id> kept loaded` and `cloudedborn: ep-venue mark world <w> targets <n> kept-loaded <n>`.
+  Option a (finish the page-in check before `RequiredOrig`) needs several frames of script init inside `PlayFlowState.Startup`:
+  rejected as riskier. The old save wizard path (`PlaceLotWizardCheck`, player-driven) is unchanged.
+- Vanilla baseline queue `st-epvenue-vanilla-count-1209-ea` (repro `st-epvenue-vanilla-count`, agent `lot_objects`): the vanilla
+  object count of the lot after Play. Not run.
+- Diag only (RH log `cloudedhooks: disagree type=Sims3.Gameplay.Objects.HiddenRoomMarker classlist=TombRoomMarker hooks=none`):
+  `CldPinOf` walked the base class TombRoomMarker and asked only `CldLifted`; at the mark it now also asks
+  `CloudedCore.SpecialLifted` as the hooks do (outside a mark CldPinOf stays the authority). Selftest row + shape mutation.
+- Build: set clouded-1208l-ea169-sp-fix1 = clouded-1208l-ea169-sp with this ts3fixes; queue
+  `world-census-store-1208l-sp-ea-rerun1-1209` (12 jobs incl. the triage agent's dv hs lp ll mh mv st sweeps and the rh sweep) repinned to it.
+
 ## 71. Born cemeteries: where a world-file urn's dead Sim lives (2026-12-05; §71.6 built, NOT RUN)
 
 Rodney 2026-12-05 ~11:00 PHT chose option B (urn lots born at world load, the dead Sims' descriptions held and served, links
@@ -8391,3 +8416,54 @@ Source: §191 (careers-park-all-rerun-1209 sv-careers-park-all, `rhhh read befor
 **Fix.** `RhLjExit` calls `RhLjOrphanLeave` before the unlend: for each lent career whose stand-in had no `Owner` and which left the leaver's manager (`CloudedRhGateCore.OrphanLeaveOwed`), every other waiting career (parked Sims' manager slots and held careers, `sRhHhParked` + `sRhHeld`) with the same career guid and owner id (`CloudedRhGateCore.SameWorkplace`; vanilla's `Workers` of the out building) gets EA's `RemoveCoworker(dead)` and boss reset. Line `cloudedborn: rhleave orphan cleanup sim= job coworkers bosses` (RhLjLog cap). Any scope; nothing saved; a throw is logged and the leave stays as EA ran it.
 
 **Checks.** `tools/selftest/rhhousehold`: `OrphanLeaveOwed` 4-row matrix and 5 `SameWorkplace` cases, 6 core mutants; game pins on the exit order, the parked + held walk, the guid + owner match and the EA step, 5 game mutants. Next run: careers-park-all SV shows `rhleave orphan cleanup` after each `rhhh read before init`, and the careers compare stays equal.
+## 157-EA. Lane A exactness fixes on EA 1.69 (2026-12-09, `bugfix/ea-seasonmut-gate-1209`, built, NOT RUN)
+
+Port by hand of M18 and M4 only from `feature/clouded-mutation-catchup-seasons-1209` @dde9fc673 (study `docs/clouded-mutations-seasons.md`)
+onto the EA fix1 line (`bugfix/ea-1208l-store-1209` @d0ea9762f). Not ported: `kCloudedSeasonReplay` (M2, M3, M5, M6, M8, M10, M12, M13, M16) and
+its log / day-replay hooks.
+
+- **M18 (always on with cloudedborn, exactness).** Pre-hook on `EditTownModel.ChangeLotTypeHelper` pages a paged-out lot in first, so EA's
+  helper sees the objects the new type forbids and deletes them [verified in the lane A read of EditTownModel; EA run pending].
+  Counters 6090 page-ins, 6091 still out (must 0). Line `cloudedborn: lot-type page-in lot=0x.. to=.. ok`.
+- **M4 (always on, only narrows).** Re-cloud refuses festival lots (SeasonalLotMarker or kEP8_Festival): `recloud refused lot=..: festival`,
+  counter 6092; `RcPickKind` skips them (also new kind `vacant`); `clouded-sweep.ts` reports the refusal as SKIP (self-test cases).
+- **Harness.** Op `recloud-lottype:<hex|out|vacant>:<sub>` (answers forbidden-left, objects before / after, ensure-delta); repros
+  `clouded-lottype-as` / `clouded-lottype-vanilla-as` (Aurora Skies, stress, labelled).
+- **Build set `clouded-1208l-ea169-sp-fix1-sm`** = fix1 with only ts3fixes swapped (EA 1.69 refs, tunings key by key = fix1; asi / ini / agent
+  bytes of fix1). Queues (EA laptop, `TS3_MACHINE=ea-laptop TS3_LAUNCH=ea`, correctness, about 15 min each): `clouded-seasonmut-gate-1209-ea`
+  (fix arm) and `clouded-seasonmut-gate-vanilla-1209-ea` (Clouded.Born=0 reference; needs no `TS3_AGENT_PACKAGE`, the queue pins the agent).
+  Pass bar is exactness: no STILL-OUT (6091 = 0), forbidden-left=0, census=equal at page-in, no differs / ids lines, scriptErrorsMax 0;
+  ensure-delta compared with the vanilla arm by hand.
+- **Gate 1 (2026-12-09 05:52 / 05:58, EA): both arms FAIL, repro design (no M18 code fault).** Fix arm: the `vacant` pick sat near the
+  camera, its sliced drop was flushed by a must-load page-in and the type change ran in the same second, inside
+  `RecloudCore.kFlushSettleUs` (1 s): `pagein-after-flush ... deferred`, `lot-type page-in ... STILL-OUT (EA reads an empty lot)`, answer
+  `was-out=1 out-now=1 objects-before=-1`. Reference arm: `cloudedborn: REFUSED native born not live` (the op sat behind the Born check).
+- **Gate 2 (`bugfix/ea-seasonmut-gate2-1209`, set `clouded-1208l-ea169-sp-fix1-sm2`, NOT RUN).** Repros: camera world view before the
+  re-cloud, 3 s settle, `recloud-status out >= 1` check, new op `recloud-lottype-left` (pages the lot in, counts the forbidden objects).
+  Reference arm = Born=1 with the test-only op `recloud-lottype-m18:off` (static flag, default on, no tunable: shipped behaviour
+  unchanged): EA reads the home empty (`was-out=1 out-now=1`), `left` must show forbidden >= 1; fix arm `left` forbidden=0. Queues
+  `clouded-seasonmut-gate2-1209-ea` / `clouded-seasonmut-gate2-vanilla-1209-ea`. Same change on Steam: `bugfix/clouded-seasonmut-m18-1209`.
+
+## 200. M18 late cleanup and the hollow vanilla twin (2026-12-10, `bugfix/ea-m18-late-1210`, EA laptop, built, NOT RUN)
+
+Gate 4 (`clouded-seasonmut-gate4-1210-ea`, set sm3, lot 0xAE66005049690B20 on Aurora Skies, EA 1.69).
+- **Fix arm:** hook fired (`lot-type page-in ... ok`) but `recloud-lottype: ... objects-before=0 objects-after=0`, then after the 3 s settle
+  `recloud-lottype-left: ... objects=182 forbidden=4`. Cause [verified in ts3native.log order]: `CbPageIn` is the native load only; the lot's script objects
+  attach in the check's finish (`recloud in-why ... why=lot type change`, `recloud in ... kept=18/18`, `cloudedmodplaced: done`), which runs
+  after EA's `ChangeLotTypeHelper` returned. The helper (`lot.GetObjects(IsNotValidCommunityLotObject)`, destroy, idempotent) therefore ran on an empty
+  lot [verified in the helper's source], and what it should have deleted attached afterwards. Which 4 objects and in which pass: unknown until
+  the new diag lines run [inferred: late kept spawns / EnsureLotObjects].
+- **Twin:** hollow, `objects=0 forbidden=0`, from the repro, not the code [verified]: with M18 off nothing pages the lot in during the type change, so
+  `recloud-lottype-left` (it calls `CbFirst`) IS the page-in and counts before the script init (`born pagein-native ... objects=200`, `left=5` came after the read).
+- **Fix:** `CloudedSeasonMutations.cs`: the hook queues `{lot, type, sub types}` when it paged the lot in and `deleteInvalidObjects`; `SmLateRun` re-runs EA's helper
+  body (`HelperOrig`, bypasses the hook) after `CbFinish` (both callers) and on each 1 s `CbScan`, while `CloudedCore.LotTypeRerun(knownNonHousehold,
+  forbidden, passes)` (forbidden > 0, `lot.Household == null` and an active household known, passes < `kLotTypeLatePasses` = 8). Unknown scope never re-runs;
+  clouded lots are never household lots. Lines: `cloudedborn: lot-type forbidden-left tag=<late-finish-N|late-tick-N|left-op> lot=.. class=.. id=.. parent=..`
+  (one per forbidden object, max 12; the tag names the pass, so the attach time is read against the cleanup) and `cloudedborn: lot-type late cleanup lot=.. why=.. pass=N
+  objects=a->b forbidden=c->d`. No new switch or counter (M18 stays always on with cloudedborn; slots 6093-6099 stay with lane A). The `recloud-lottype-m18:off` test op is unchanged.
+- **Repro:** twin reads twice (page-in read, not judged; 4 s settle; read must show forbidden >= 1); fix arm settles 10 s.
+  `census=differs` on the type-changed lot is expected (mailbox / trash can missing in both arms, objdiff missing=2; EA does not ensure them for
+  kMisc_NoVisitors [inferred]), so the queue forbids only `pagein ... census=differs` and any `forbidden-left tag=left-op` in the fix arm.
+- **Tests:** `tools/selftest/cloudinggates` area LOT (`LotTypeRerun` cases, 3 core mutants); recloud + selftest-all.
+- **Build / queue.** Set `clouded-1208l-ea169-sp-fix1-m18` (= sm3 with only ts3fixes changed, tunings key by key = sm3). Queue `clouded-seasonmut-gate5-1210-ea`
+  (fix arm + twin, correctness, ~15 min each): fix arm needs `recloud-lottype-left ... objects=[1-9].. forbidden=0`; twin `forbidden=[1-9]`. NOT RUN.
