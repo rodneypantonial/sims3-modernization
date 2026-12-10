@@ -2046,7 +2046,7 @@ namespace Ts3Fixes
             if (op == "careers-picks") { CkNotePicks(sCbPickSeen); return "cloudedborn: careers picks seen " + sCbPickSeen.Count; }   // before a repro step changes a household job
             if (op == "rhhh" || op == "rhhhreaders" || op == "commute" || op == "commute-base") return RhHhCheck(op);   // docs/370 sec. 74 (CloudedRabbitHoleHousehold.cs)
             if (op == "rhlive" || op == "rhquery" || op == "rhjoblist" || op == "rhrecloud") return RhLiveCheck(op);
-            if (op == "rhgate" || op == "rhactive" || op.StartsWith("rhgate-") || op.StartsWith("rhjoin:")) return RhGateCheck(op);   // docs/370 sec. 159 (CloudedRhGate.cs)
+            if (op == "rhgate" || op == "rhactive" || op.StartsWith("rhgate-") || op.StartsWith("rhunseen") || op.StartsWith("rhjoin:")) return RhGateCheck(op);   // docs/370 sec. 159 (CloudedRhGate.cs)
             if (op == "secondpass") return Cb2Status();   // docs/370 sec. 187 (CloudedSecondMark.cs)
             if (op == "maptagstats") return MtStats();   // docs/370 sec. 62 (CloudedMapTag.cs)
             if (op == "maptagprobe") return MtProbe();
