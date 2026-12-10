@@ -284,6 +284,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFamilyBath value="True" />
     <kFamilyBathHh value="True" />
     <kFamilyBathLog value="False" />
+    <kTendSkip value="False" />
+    <kTendSkipHh value="False" />
+    <kTendClip value="False" />
+    <kTendClipHh value="False" />
+    <kChoreClip value="False" />
+    <kChoreClipHh value="False" />
+    <kFridgeSkip value="False" />
+    <kFridgeSkipHh value="False" />
+    <kRakeSkip value="False" />
+    <kRakeSkipHh value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
     <kWildLotSkipWalkHours value="8" />
