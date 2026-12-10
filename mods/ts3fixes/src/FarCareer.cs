@@ -137,6 +137,7 @@ namespace Ts3Fixes
                 AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c));
                 f.SetValue(c, AlarmHandle.kInvalidHandle);
             }
+            FcL1Strip(id, d, c);   // FarCareerL1.cs (farrhl1): ProSports game days, demotion, carpool
             FC.Rec rec = new FC.Rec();
             rec.Id = id; rec.FromH = now; rec.Perf = c.Performance;
             sFc[id] = rec; sFcDesc[id] = d; sFcJob[id] = c;
@@ -181,6 +182,7 @@ namespace Ts3Fixes
             if (why == FC.AGone)
             {
                 if (r.Pending != 0) FcCount(FcLost, 1);
+                FcL1Rearm(id, d, c, false);   // FarCareerL1.cs: forget the stripped kinds (job or description gone)
                 FcLog("drop sim=" + (d != null ? d.FullName : "?") + " (job or description gone) " + FC.Line(r));
                 return;
             }
@@ -199,6 +201,7 @@ namespace Ts3Fixes
                 else if (r.Pending != 0) FcCount(FcLost, 1);
                 bool armed = false;
                 if (c.CareerLoc != null && d.Occupation == c) { sFcSetupM.Invoke(c, new object[] { false }); armed = true; FcCount(FcRearmed, 1); }
+                FcL1Rearm(id, d, c, armed);   // FarCareerL1.cs: game days, demotion, carpool, go-to-work one-shot
                 FcCount(FcReattached, 1);
                 string line = "reattach sim=" + d.FullName + " why=" + FC.kAName[why] + " level=" + from + "->" + c.CurLevel.Level + " " + FC.Line(r) + " rearmed=" + armed;
                 sFcBack[id] = line;
@@ -209,7 +212,7 @@ namespace Ts3Fixes
 
         static void FcReset()
         {
-            sFc.Clear(); sFcDesc.Clear(); sFcJob.Clear(); sFcSeenRefused.Clear(); sFcBack.Clear();
+            sFc.Clear(); sFcDesc.Clear(); sFcJob.Clear(); sFcSeenRefused.Clear(); sFcBack.Clear(); FcL1Reset();
             sFcPassH = -1; sFcSeenCount = -1; sFcDue = false; sFcLines = 0; sFcPick = 0;
         }
 
