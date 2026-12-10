@@ -954,7 +954,7 @@
       "match": [
         "ts3fixes: recloud: frozen dirty-why lot=0x7D6F001A00D62480 why=census mark=- base=1 census-add=2(mod=1,ea=0,unknown=1) census-gone=1 frozen-moved=0"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: frozen dirty-why lot=0x7D6F001A00D62480 why=census mark=- base=1 census-add=2 census-gone=1 frozen-moved=0"
       ]
     },
@@ -962,7 +962,7 @@
       "match": [
         "ts3native 0.36.335-cc1208v (built"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3native 0.36.328-cc1208p (built"
       ]
     },
@@ -970,7 +970,7 @@
       "match": [
         "ts3fixes: recloud: guard act=cancel entry=E2 by=mod phase=F lot=0x7D6F001A00D62480"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard act=cancel entry=E2 by=mod phase=W lot=0x7D6F001A00D62480"
       ]
     },
@@ -978,7 +978,7 @@
       "match": [
         "ts3fixes: recloud: guard act=flush entry=E2 by=mod phase=D lot=0x7D6F001A00D62480"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard act=flush entry=E2 by=mod phase=W lot=0x7D6F001A00D62480"
       ]
     },
@@ -986,7 +986,7 @@
       "match": [
         "ts3fixes: recloud: guard act=cancel entry=E5 by=mod phase=F lot=0x7D6F001A00D62480"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard act=cancel entry=E5 by=mod phase=W lot=0x7D6F001A00D62480"
       ]
     },
@@ -994,7 +994,7 @@
       "match": [
         "ts3fixes: recloud: guard act=tombstone entry=E5 by=mod phase=D lot=0x7D6F001A00D62480"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard act=tombstone entry=E5 by=mod phase=W lot=0x7D6F001A00D62480"
       ]
     },
@@ -1002,7 +1002,7 @@
       "match": [
         "ts3fixes: recloud: guard act=tombstone entry=E5 by=hh phase=D lot=0x7D6F001A00D62480"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard act=tombstone entry=E5 by=mod phase=D lot=0x7D6F001A00D62480"
       ]
     },
@@ -1010,7 +1010,7 @@
       "match": [
         "ts3fixes: recloud: guard tombstone lot=0x7D6F001A00D62480 ids=1 destroyed=1"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard tombstone lot=0x7D6F001A00D62480 ids=1 destroyed=0"
       ]
     },
@@ -1018,7 +1018,7 @@
       "match": [
         "ts3fixes: recloud: frozen cancel lot=0x7D6F001A00D62480 step=pre-write ms=12.5 max-slice-ms=0.0 why=guard-E2"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: frozen cancel lot=0x7D6F001A00D62480 step=pre-write ms=12.5 max-slice-ms=0.0 why=household"
       ]
     },
@@ -1026,7 +1026,7 @@
       "match": [
         "ts3fixes: recloud: guard-test kind=move phase=F lot=0x7D6F001A00D62480 obj=ChairDining"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard-test REFUSED no plain object lot=0x7D6F001A00D62480"
       ]
     },
@@ -1034,7 +1034,7 @@
       "match": [
         "ts3fixes: recloud: guard-test REFUSED no plain object lot=0x7D6F001A00D62480"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard-test kind=move phase=F lot=0x7D6F001A00D62480 obj=X"
       ]
     },
@@ -1042,7 +1042,7 @@
       "match": [
         "ts3fixes: recloud: guard tombstone 00000000000000FF Destroy threw NullReferenceException"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: recloud: guard tombstone lot=0x7D6F001A00D62480 ids=1 destroyed=1"
       ]
     },
@@ -1051,7 +1051,7 @@
         "ts3fixes: settings on: kA, kCloudedModGuardLog, kZ",
         "ts3fixes: settings on: kCloudedModGuardLog"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: settings on: kCloudedModGuardLogX"
       ]
     },
@@ -1060,7 +1060,7 @@
         "ts3fixes: settings on: kA, kCloudedModGuardG1, kZ",
         "ts3fixes: settings on: kCloudedModGuardG1"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: settings on: kCloudedModGuardG1X"
       ]
     },
@@ -1069,7 +1069,7 @@
         "ts3fixes: settings on: kA, kCloudedModGuardG2, kZ",
         "ts3fixes: settings on: kCloudedModGuardG2"
       ],
-      "nomatch": [
+      "noMatch": [
         "ts3fixes: settings on: kCloudedModGuardG2X"
       ]
     }
@@ -1195,7 +1195,6 @@
         "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0,
         "clouded-preload: scan threw": 0,
         "clouded-preload: cancel lot=": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
         "FAIL frozen-check": 0,
         "^ts3fixes: recloud: frozen lot=0x[0-9A-F]{16} timer shift threw": 0,
         "^ts3fixes: recloud: frozen (lot=0x[0-9A-F]{16} global (hold|release) threw|global end threw)": 0,
@@ -1332,7 +1331,6 @@
         "pagein-cost: act lot=0x[0-9A-F]{16} threw ": 0,
         "clouded-preload: scan threw": 0,
         "clouded-preload: cancel lot=": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
         "FAIL frozen-check": 0,
         "^ts3fixes: recloud: frozen lot=0x[0-9A-F]{16} timer shift threw": 0,
         "^ts3fixes: recloud: frozen (lot=0x[0-9A-F]{16} global (hold|release) threw|global end threw)": 0,

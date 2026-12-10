@@ -1,6 +1,6 @@
 # 402. Frozen-lot mod guard: keep other mods from changing a lot while it pages out
 
-Date: 2026-12-10. Status: M, G1, G2 built (sec. 9), selftests green, NOT RUN in game; M default ON (log only), G1 / G2 default OFF until M counts pass the sec. 9.1 threshold. Ledger §771, §784. Builds on docs/399 (frozen page-out, S1-S6, `kCloudedFrozenPageOut`).
+Date: 2026-12-10. Status: M, G1, G2 built (sec. 9), selftests green, NOT RUN in game; both packages registered in builds.json (default sha db9ed82fb3d1..., -g 259cc61a625c...), both queues dry-run ok (stale kCloudedHouseboats logForbid dropped: houseboats default ON in the fold); M default ON (log only), G1 / G2 default OFF until M counts pass the sec. 9.1 threshold. Ledger §771, §784. Builds on docs/399 (frozen page-out, S1-S6, `kCloudedFrozenPageOut`).
 Ask (Rodney, 12-10): our clouding sits under other mods, runs before they change a lot, stops them changing a lot while it pages
 out (or cancels the change and resets the object), so page-outs get faster.
 
