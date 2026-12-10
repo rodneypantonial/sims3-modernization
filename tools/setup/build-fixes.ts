@@ -315,6 +315,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedTimePortal value="True" />
     <kCloudedSpawnerCatchUp value="True" />
     <kCloudedCatchUpFishingSpots value="True" />
+    <kCloudedCatchUpPlausible value="True" />
+    <kCloudedCatchUpFireDamp value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
