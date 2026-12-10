@@ -1,5 +1,5 @@
 {
-  "note": "1208t world sweeps SV, BP, IP, AP, OL on set clouded-cost-1208t (all clouding switches ON). Pattern: clouded-census-tb-1209 sweep job; census for AP/OL/IP is in clouded-census-ep-1209, TB in clouded-census-tb-1209, no SV/BP census repro exists. Exactness only. (SV and BP jobs only; IP/AP/OL moved to clouded-worlds-sweeps-ipaool-1208t, run on the EA laptop first)",
+  "note": "1208t world sweeps SV, BP, IP, AP, OL on set clouded-cost-1208t (all clouding switches ON). Pattern: clouded-census-tb-1209 sweep job; census for AP/OL/IP is in clouded-census-ep-1209, TB in clouded-census-tb-1209, no SV/BP census repro exists. Exactness only. (SV and BP jobs only; IP/AP/OL moved to clouded-worlds-sweeps-ipaool-1208u, run on the EA laptop first)",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
   "regexCases": {
