@@ -24,7 +24,7 @@ function retrying<T>(f: () => T, tries = 4, wait: (ms: number) => void = (ms) =>
     try { return f(); } catch (e) { if (i >= tries || !transient(e)) throw e; wait(500 * i); }
   }
 }
-const rd = (f: string) => readFileSync(join(SRC, f), 'latin1');
+const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r?\n/g, '\r\n');
 
 const hasCsl = rd('CloudedCore.cs').includes('public static bool HoldObject(');
 const AREAS: Record<string, string[]> = {

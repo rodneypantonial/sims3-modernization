@@ -256,7 +256,7 @@ if (gh.indexOf('CbWildflowerPick(') < 0 || gh.indexOf('CbWildflowerPick(') > gh.
 console.log('wildflower spring pick pages in first ok');
 
 // mutations: each must turn the selftest red (proves the tests see the rule)
-const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8').replace(/\r?\n/g, '\r\n');
 // docs/370 §54: the catch-up skips the household lot and an unknown scope before it fires anything, fires object alarms only,
 // removes a one-shot before its callback (as AlarmManager.Simulate), never replays a yielding alarm, and is switch-gated.
 const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8');
