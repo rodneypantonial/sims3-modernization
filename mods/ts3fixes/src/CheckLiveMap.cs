@@ -227,7 +227,10 @@ namespace Ts3Fixes
                 case "fearfaintundo": return EpLive(typeof(B12FfHook), 1, "sFfJig", sFfJig, null);
                 case "fertilitybuff": return EpLive(typeof(ShFbHook), 0);
                 case "fertilitybuffhh": return EpLive(typeof(ShFbHook), 0);
+                case "fglcensus": return EpJoin(EpLive(typeof(FgpPoolHook), 1), EpLive(typeof(SpkPlaceHook), 2));
                 case "fglinbound": return EpLive(typeof(FibNearbyHook), 0);
+                case "fglropfloor": return EpLive(typeof(FgpPoolHook), 1);
+                case "fglropfloorhh": return EpLive(typeof(FgpPoolHook), 1);
                 case "fieldtripadult": return EpLive(typeof(FtaHook), 2, "sFtaSchoolLot", sFtaSchoolLot, null, "sFtaFailed", sFtaFailed, null, "sFtaCarpool", sFtaCarpool, typeof(bool), "sFtaCarpool", sFtaCarpool, null);
                 case "fightbroadcastend": return EpLive(typeof(BFbHook), 1);
                 case "fightstaycap": return EpLive(typeof(FightStayCapHook), 1);
