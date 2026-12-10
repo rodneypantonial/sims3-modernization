@@ -317,7 +317,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCatchUpFishingSpots value="True" />
     <kCloudedCatchUpPlausible value="True" />
     <kCloudedCatchUpFireDamp value="True" />
-    <kCloudedCatchUpSeasonJump value="True" />
+    <kCloudedCatchUpSeasonJump value="False" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />

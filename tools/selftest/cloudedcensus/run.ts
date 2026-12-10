@@ -744,7 +744,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (a.Allowed && !once && Instantiator.kCloudedCatchUpPlausible)'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'try { f.ExtinguishFire(); n++; } catch (Exception) { }'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpSeasonJump = false;'],
-    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpSeasonJump value="True" />'],
+    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpSeasonJump value="False" />'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'int act = CxSjAction(po as Plant, a.Next, dt, tph, now);'],
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', '!Instantiator.kCloudedCatchUpSeasonJump) return;'],
   ];
