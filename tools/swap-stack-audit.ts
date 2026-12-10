@@ -228,15 +228,9 @@ async function graphJudge(index: string): Promise<(p: Patch) => [string, string]
     ms.forEach((m, i) => { if (re.test(m.k)) hits.push(i); });
     return hits;
   };
-  const old = new Map<string, Row>();
-  try { for (const r of parseCsv(readFileSync(CSV, 'utf8'))) old.set(`${r.hook}|${r.target}|${r.method}`, r); } catch { /* first run */ }
-  const rows: Row[] = sourcePatches(SRC).map((p) => {
-    const was = old.get(`${p.hook}|${p.target}|${p.method}`);
-    const rowOf = (yields: string, proof: string): Row => ({ ...p, yields, proof, purpose: was?.purpose || purposeOf(p), action: was?.action || (yields === 'no' ? 'keep' : 'keep, stub remap (SavedStacks.cs)') });
-    if (p.target.startsWith('mod')) return rowOf('mod', 'mod target, not in the game index; stub covers it');
-    if (kHookYields.has(p.hook)) return rowOf('yes', kHookYields.get(p.hook)!);
   return (p) => {
     if (p.target.startsWith('mod')) return ['mod', 'mod target, not in the game index; stub covers it'];
+    if (kHookYields.has(p.hook)) return ['yes', kHookYields.get(p.hook)!];
     const hits = byKey(p);
     if (!hits.length) return ['?', `not found in the index: ${p.target}::${p.method}`];
     const hit = hits.find((i) => next.has(i));
