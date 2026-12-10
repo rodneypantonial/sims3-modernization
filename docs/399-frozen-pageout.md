@@ -576,6 +576,17 @@ The parts of `RcSeed` that need no open cycle move before `OutBegin` into the fr
   statics ms (diag only, no switch), pinned into a copy of `clouded-frozen-pageout-sv` (`recloud seed-split` line required, `regexCases`), one
   game run; build F1 only if walk + statics is a clear share (recommend > ~0.2 s).
 
+**Measure step built (2026-12-10, `ts3fixes.package.fpo-s7-timing-1210`, S6 sources + one line, no switch):** every re-cloud seed now logs
+`recloud-seed: lot=0x<id> ms=<f> sliceable=<f> open=<f> write=<f> objs=<n>` (always on, one Stopwatch-style timer pair per `AddObject`, no
+per-object logging). `ms` = whole `RcSeed`; `open` = the `AddObject` replay inside it (needs the open cycle); `sliceable` = `ms - open` = statics
+build, world walk, classification and token build (what W0 could do before `OutBegin`); `write` = `OutWrite` alone (needs the open cycle).
+Required (min 1) in job `frozen-pageout-sv-1210` of `clouded-frozen-pageout-1210` (that job repinned to the new package; the other jobs keep
+their pins and print the line only after the fold's repin). **Decision rule** (read over all lots of a run, p50 and max): F1 is worth building
+when `sliceable` is above ~150 ms p50 on busy lots (Central Park, Bridgeport residential lots); then the W1 step shrinks to about `open + write`.
+If `sliceable` is under ~150 ms p50, the 0.6 s seed is mostly `AddObject` + `OutWrite`: F1 gains little, keep the one-step seed and look at
+S7b or at native cost instead. [inferred until the run] The `open` share also says whether a per-slice `AddObject` into a not-yet-open writer
+could ever work (it cannot: needs the cycle open), so `open` is the floor of any F1.
+
 ### 17.4 Option S7b (not recommended now): hold the cycle open, guarded
 
 Seed slices with the cycle open need an abort-first guard on **every** foreign cycle start: a Mono method swap (or native detour) on

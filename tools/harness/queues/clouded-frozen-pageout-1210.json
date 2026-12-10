@@ -989,6 +989,15 @@
       "noMatch": [
         "ts3fixes: recloud: dirty marked all born lots dirty=0"
       ]
+    },
+    "^ts3fixes: recloud-seed: lot=0x[0-9A-F]{16} ms=\\d+\\.\\d sliceable=\\d+\\.\\d open=\\d+\\.\\d write=\\d+\\.\\d objs=\\d+$": {
+      "match": [
+        "ts3fixes: recloud-seed: lot=0x7D6F001A00D62480 ms=612.4 sliceable=281.0 open=331.4 write=47.3 objs=726"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud-seed: lot=0x7D6F001A00D62480 ms=612 sliceable=281.0 open=331.4 write=47.3 objs=726",
+        "ts3fixes: recloud-seed: lot=0x1 ms=1.0 sliceable=1.0 open=1.0 write=1.0 objs=1"
+      ]
     }
   },
   "jobs": [
@@ -997,7 +1006,7 @@
       "note": "docs/399 S6 consolidated (S3 job + the S4 end-check forbids) (clouded-frozen-s6-1210, kCloudedFrozenPageOut ON): Sunset Valley Central Park (0x7D6F001A00D62480, festival lot) re-cloud, sliced drop, then its page-in and the round trip. The lot is frozen from before the census to the last slice: path line, frozen-check census=dropped ok, a done / cancel line with max-slice-ms under 16, no FAIL frozen-check, no differs, scriptErrorsMax 0. NOT RUN (2026-12-10). Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim; a household arrival flushes the drop (cancel why=household).",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.fpo-s7-timing-1210",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1081,7 +1090,8 @@
         "^ts3fixes: recloud: frozen path=(clean|dirty) lot=0x[0-9A-F]{16}$": 1,
         "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} census=([1-9][0-9]*) dropped=\\1 ok$": 1,
         "^ts3fixes: recloud: frozen (cancel|done) lot=0x[0-9A-F]{16} step=drop ms=[0-9]+(\\.[0-9])? max-slice-ms=([0-9]|1[0-5])\\.[0-9]( why=[\\w-]+)?$": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: recloud-seed: lot=0x[0-9A-F]{16} ms=\\d+\\.\\d sliceable=\\d+\\.\\d open=\\d+\\.\\d write=\\d+\\.\\d objs=\\d+$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

@@ -1005,8 +1005,12 @@ namespace Ts3Fixes
         // declared on RefTableHook.
         // shortcut: every outside object gets a token record whether the lot refers to it or not (Atlas P1 the same); prune
         // unreferenced tokens when page size matters.
-        static string RcSeed(Dictionary<ulong, int> kinds)
+        // tm (docs/399 §17.3): [0] total us, [1] AddObject replay us (needs the open cycle), [2] objects replayed. The rest of [0] is
+        // the cycle-free part (walk, classification, token build, statics reads) a frozen slice could do before OutBegin.
+        static string RcSeed(Dictionary<ulong, int> kinds, long[] tm)
         {
+            long t0 = CbNowUs(), tAdd = 0, ta;
+            long nAdd = 0;
             FieldInfo wf = typeof(ScriptCore.LoadSaveManager).GetField("mObjectGroupWriter", BindingFlags.Static | BindingFlags.NonPublic);
             ScriptCore.PersistWriter writer = wf == null ? null : wf.GetValue(null) as ScriptCore.PersistWriter;
             if (writer == null) throw new InvalidOperationException("no current writer (mObjectGroupWriter " + (wf == null ? "not found" : "null") + ")");
@@ -1043,7 +1047,9 @@ namespace Ts3Fixes
                 }
                 RcToken k = RcTokenFor(o);
                 if (k == null) continue;
+                ta = CbNowUs();
                 add(o, RecloudCore.VisitedIndex(writer.AddObject(k)));
+                tAdd += CbNowUs() - ta; nAdd++;
                 if (!proved)
                 {
                     if (!(bool)containsM.Invoke(visited, new object[] { o })) throw new InvalidOperationException("token map not filled: Add on " + addM.DeclaringType.FullName);
@@ -1054,11 +1060,23 @@ namespace Ts3Fixes
             foreach (Household h in Household.sHouseholdList)
             {
                 if (h == null) continue;
-                add(h, RecloudCore.VisitedIndex(writer.AddObject(RcTokenFor(h)))); hhs++;
-                foreach (SimDescription d in h.AllSimDescriptions) if (d != null) { add(d, RecloudCore.VisitedIndex(writer.AddObject(RcTokenFor(d)))); descs++; }
+                RcToken hk = RcTokenFor(h);
+                ta = CbNowUs();
+                add(h, RecloudCore.VisitedIndex(writer.AddObject(hk))); hhs++;
+                tAdd += CbNowUs() - ta; nAdd++;
+                foreach (SimDescription d in h.AllSimDescriptions) if (d != null)
+                {
+                    RcToken dk = RcTokenFor(d);
+                    ta = CbNowUs();
+                    add(d, RecloudCore.VisitedIndex(writer.AddObject(dk))); descs++;
+                    tAdd += CbNowUs() - ta; nAdd++;
+                }
             }
-            foreach (KeyValuePair<object, RcToken> e in sRcStatics) add(e.Key, RecloudCore.VisitedIndex(writer.AddObject(e.Value)));
+            ta = CbNowUs();
+            foreach (KeyValuePair<object, RcToken> e in sRcStatics) { add(e.Key, RecloudCore.VisitedIndex(writer.AddObject(e.Value))); nAdd++; }
+            tAdd += CbNowUs() - ta;
             if (!proved) throw new InvalidOperationException("token map not proved: no outside object");
+            tm[0] = CbNowUs() - t0; tm[1] = tAdd; tm[2] = nAdd;
             return "object " + objects + " sim " + sims + " lot " + lots + " description " + descs + " household " + hhs + " " + statics;
         }
 
@@ -1190,7 +1208,8 @@ namespace Ts3Fixes
             if (rc != 0) { CiReattach(id); c[kRcRefused]++; string bl = "recloud " + (rc > -9 ? "refused" : "fail") + " lot=0x" + id.ToString("X16") + ": native begin " + rc + " (lot untouched)"; DiagLine(bl); { ans[0] = "recloud: " + bl; yield break; } }
             RcStage("seed");
             string seeded;
-            try { seeded = RcSeed(kinds); }
+            long[] seedTm = new long[3];
+            try { seeded = RcSeed(kinds, seedTm); }
             catch (Exception x) { seeded = "seed threw " + x.GetType().Name + ": " + x.Message; }
             // the cycle is open: it must be ended whatever the seeding did. Native contract (RC1b native half): a managed exception
             // between OutBegin and OutWrite ends the cycle through OutAbort (no row, no page); else OutWrite.
@@ -1203,7 +1222,12 @@ namespace Ts3Fixes
                 { ans[0] = "recloud: FAIL " + seeded; yield break; }
             }
             RcStage("write");
+            long tw0 = CbNowUs();
             rc = CloudedIc.OutWrite(before.Count, census, same ? 1 : 0);
+            // docs/399 §17.3: one light line per seed (always on, no per-object logging): sliceable = cycle-free share, open = AddObject replay
+            double tk = 0.001;   // CbNowUs = microseconds
+            DiagLine("recloud-seed: lot=0x" + id.ToString("X16") + " ms=" + (seedTm[0] * tk).ToString("F1") + " sliceable=" + ((seedTm[0] - seedTm[1]) * tk).ToString("F1")
+                + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2]);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); { ans[0] = "recloud: FAIL write " + rc + " (lot untouched)"; yield break; } }
             string hullWhy = RcHullsOut(vector);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
