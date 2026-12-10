@@ -25,3 +25,9 @@ Full selftest-all (923 s): 508 PASS, 3 FAIL, 0 TIMEOUT. Native compile gate ok (
 FAIL lines:
 - tools/harness/fix-repro-check.ts: `farcareer` and `farrhl1`: ts3fixes switch missing from the agent's names list (PatchHandlers.cs). MINE TO FIX NEXT: add both names to the agent's PatchHandlers.cs, rebuild the agent package, else the `patches` step with farcareer/farrhl1 cannot set them.
 - tools/harness/interaction-sweep-report.ts --self-check, tools/swap-stack-audit.ts --self-check: not touched by this lane (likely pre-existing; check on master).
+
+## Status 12-10 (second pass: merge + job op)
+- Merged career-step dev tip f39a65d4b (conflicts: PLAN, builds.json, repros.json; both kept). `farrhl1` added to the agent names list; agent registered `ts3agent.package.far-rh-l1-1210`; ts3fixes `ts3fixes.far-rh-l1-1210` rebuilt (job op, `Fixes.Bind` for the game-day alarm callbacks) and re-registered. Both queues (far-rh-l1-1210, far-career-step-1210) repinned to that agent; far-career-step-1210 also to that ts3fixes (it carries the `job` op the repro now uses; it also carries farrhl1, which its repro leaves at its own patches value).
+- Test tooling `FarCareerCheck job <ProSports|any|OccupationName>` (run with reflect_call_async) + `job-result`: gives one far (held, no Sim) human teen-or-above NPC with a home and no job the career; refuses household, selectable, unknown-scope (`FcPlayer`). Used in `farcareer-bp` (any) and `farrhl1-sv` (ProSports). The pick step keeps its clear fail line when no eligible far NPC exists. [inferred] AcquireOccupation on a far description works without a Sim (same call as the roommate-job fix); not run.
+- selftest FAILs: interaction-sweep-report (farrhl1-sv sat after the sweep-* block) and swap-stack-audit (Delegate.CreateDelegate in FarCareerL1.cs) were MINE, not pre-existing; both fixed. fix-repro-check farcareer/farrhl1 names fixed by the agent names list.
+- Native build + selftest ok.

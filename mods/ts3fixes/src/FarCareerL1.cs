@@ -182,7 +182,7 @@ namespace Ts3Fixes
                 "Pro Sports: Game start time", "Pro Sports: Hour after game start time" };
             for (int i = 0; i < sL1Gd.Length; i++)
             {
-                AlarmTimerCallback cb = (AlarmTimerCallback)Delegate.CreateDelegate(typeof(AlarmTimerCallback), ps, sL1GdM[i]);
+                AlarmTimerCallback cb = (AlarmTimerCallback)Fixes.Bind(typeof(AlarmTimerCallback), ps, sL1GdM[i]);
                 sL1Gd[i].SetValue(ps, g.AddAlarmDay(at[i], days, cb, nm[i], AlarmType.AlwaysPersisted, ps.OwnerDescription));
             }
         }

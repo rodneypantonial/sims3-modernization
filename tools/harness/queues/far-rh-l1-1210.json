@@ -1115,7 +1115,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
+      "agentPackage": "game-copy/ts3agent.package.far-rh-l1-1210",
       "logRequire": {
         "^ts3native 0[.]36[.]335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
@@ -1210,7 +1210,7 @@
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0
       },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent of the 1208v set, ts3fixes ts3fixes.far-rh-l1-1210 (kFarRhL1 and kFarCareer ON)"
+      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210 (kFarRhL1 and kFarCareer ON)"
     }
   ]
 }
