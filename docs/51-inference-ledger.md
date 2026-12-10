@@ -9322,3 +9322,10 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, source] `Meteor.MeteorCollisionCallback` creates SpaceRockSmall ("MeteorMedium") and SpaceRockMedium ("MeteorLarge") rocks within 15 m of the impact via `CreateAtGoodLocation`; it is not an ObjectSpawner. [inferred] key 0x319E4F1D = SpaceRockSmall (name only), and that the impact happened while the lot was in re-cloud-out (the lot is near the selected Sim's impact; not logged). Check: next all-on run reads `stone-made ... =Meteor.spawn`; a Rock not tagged still FAILs.
 - [inferred] `dropped=64` in the create summary were age-outs of unplaced creates, not the 4096 cap (pending=998). Check: the new `clouded-create: dropped lot=` lines.
 - [verified, source] no script code creates a Falcon (only the `MinorPetSpecies.BirdFalcon` enum); its creator is unknown (native or data), no exemption.
+
+## 772. Uncloud catch-up: fishing spots replay every fire (2026-12-10, docs/370 §54.6, built, not run)
+
+- [verified, source] `FishingSpot.SetupAlarms` (from `OnStartup`) arms `ActivateSpawner`, `DeactivateSpawner` and `FishingSpotData.DepleteSpot` as `AddAlarmDay`, NeverPersisted, on the spot's lot manager; the bodies only set `mActive` / `mDepleteCount`, call `SpawnerBase.CollectionHelper.Refresh` and start / stop the spot's VFX. No Sim, household or global alarm is touched.
+- [verified, unit case] the GC-9 once-fire ends on the first-fire order: out 9:00 day 1 to 21:00 day 2 leaves the spot active where vanilla has it inactive; the full replay ends on the last deactivate.
+- [inferred] Isla Paradiso's kFishingSpot venue lots hold spots with an active window (`HourActive` != -1, tuning not read). Check: the repro's `pick lot=` line (none = no active-window spot on that world).
+- [inferred] `CollectionHelper.Refresh` per fire is cheap (two per sim day per spot). Check: `clouded-catchup` line `fires=` against the page-in cost line.

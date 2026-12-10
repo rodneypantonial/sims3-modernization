@@ -855,6 +855,20 @@ namespace Ts3Fixes
         }
 
 
+        // docs/370 §54.6 (uncloud catch-up 1210): §54.4's open lot-local alarms, each item behind its own switch. On = full replay
+        // (every virtual fire, like §54.2's list); off = the GC-9 once-fire as before. Row: item, then EA declaring type . callback.
+        public static readonly string[][] kCatchUpItems = {
+            new string[] { "fishingspot", "FishingSpot.ActivateSpawner", "FishingSpot.DeactivateSpawner", "FishingSpotData.DepleteSpot" },
+        };
+        // the item a "Type.Method" callback key belongs to, or null
+        public static string CatchUpItem(string key)
+        {
+            if (key == null) return null;
+            foreach (string[] row in kCatchUpItems)
+                for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];
+            return null;
+        }
+
         // docs/370 §59: Sims on the lot sit in the lot vector (script sees them there) but are no lot content; an unreadable count stays -1
         public static int NativeLessSims(int native, int sims)
         {

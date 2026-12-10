@@ -2557,6 +2557,26 @@ why=catchup) and logs the catch-up line and its state (`born=False` after the pa
 within one or two steps per plant (p = 0.5 a day), `dead=0`, `weeds=0`, food spoiled equal. Self-test: `CatchUpRun` / `CatchUpFirst`
 cases (day phase, one-shot chain, alarm added by a fire, removed alarm, cap) and source shape; 4 new mutants (14/14 killed).
 
+### 54.6 Uncloud catch-up items (2026-12-10, `feature/clouded-uncloud-catchup-1210`, static + built, NOT RUN, queues NOT chained)
+
+Gap pass 12-10 over §54.4, §63, docs/376 D3 / §11.7, docs/380 S13 / S21-S23, docs/clouded-mutations-objtime.md F5 and
+docs/clouded-mutations-seasons.md: every §54.1 row is replayed, once-fired (GC-9), carried (re-cloud) or needs nothing, except the
+lot-local alarms the docs left for "add to the replay list after reading the callbacks". Each such item gets its own FEATURE switch
+(ON in source and sets, all-on rule 12-10) in `CloudedCore.kCatchUpItems` / `CxItemOn`: on = every virtual fire through EA's own
+callback (as the §54.2 list), off = the GC-9 once-fire as before. CxRun's exits are unchanged: the active household's lot and
+unknown scope fire nothing, Sim-owned alarms never fire, yielding alarms stay out, cap 2000 fires.
+
+| item | switch | callbacks (read in the Steam 1.67 decompile) | why once is not enough | result |
+|---|---|---|---|---|
+| fishing spots | `kCloudedCatchUpFishingSpots` | `FishingSpot.ActivateSpawner` / `DeactivateSpawner`, `FishingSpotData.DepleteSpot` (`AddAlarmDay` from `SetupAlarms` in `OnStartup`, NeverPersisted; bodies set `mActive` / `mDepleteCount`, refresh the collection helper, start / stop the active VFX) [verified] | once fires each alarm at its first virtual fire, so the final state follows the first-fire order, not the last: out 9:00 day 1 to 21:00 day 2 with active 8:00-20:00 ends active once-fired, inactive in vanilla (unit case) | deterministic: equal to vanilla's state at page-in |
+
+Harness: `catchuppick:<item>` picks the lowest marked non-household, tagged lot holding that item's alarm (game 1, every lot
+loaded); `catchupstate` adds `spots=<active>/<count>`. Repro `clouded-catchup-fishingspot` (Isla Paradiso, kFishingSpot venues;
+a `pick lot=none` means no spot there has an active window: rerun on Moonlight Falls). Queue
+`tools/harness/queues/clouded-catchup-fishingspot-1210.json` (1208s pins + `ts3fixes.package.uncloud-catchup-1210a`, dry-run OK,
+NOT chained). Self-test `tools/selftest/cloudedcensus`: item map cases, full-vs-once order case, wiring checks (every item row has a
+switch case), 4 mutants. Ledger docs/51 §772.
+
 ## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
 
 One layout for every clouded skip-list / manifest row bit (native `clouded.cpp` `CL_*` comment block, managed `CloudedCore`

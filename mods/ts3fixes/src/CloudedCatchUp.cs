@@ -58,8 +58,19 @@ namespace Ts3Fixes
                 string k = t.Name + "." + cb.Method.Name;
                 if (Array.IndexOf(kCxAllow, k) >= 0) return k;
                 if (Instantiator.kCloudedSpawnerCatchUp && Array.IndexOf(kCxAllowSpawner, k) >= 0) return k;
+                if (CxItemOn(CloudedCore.CatchUpItem(k))) return k;   // docs/370 §54.6: full replay per item switch
             }
             return null;
+        }
+
+        // docs/370 §54.6: one FEATURE switch per catch-up item (CloudedCore.kCatchUpItems); off = GC-9 once-fire
+        static bool CxItemOn(string item)
+        {
+            switch (item)
+            {
+                case "fishingspot": return Instantiator.kCloudedCatchUpFishingSpots;
+                default: return false;
+            }
         }
 
         static bool CxReflect()
@@ -185,8 +196,9 @@ namespace Ts3Fixes
         // control: the lot loaded since the new game) and after its page-in in the born game; the two state lines are compared.
         static string CxCheck(string op)
         {
-            if (op == "catchuppick")
+            if (op == "catchuppick" || op.StartsWith("catchuppick:"))
             {
+                string item = op.Length > 12 ? op.Substring(12) : null;   // docs/370 §54.6: a lot holding that item's alarm
                 List<ulong> ids = new List<ulong>(sCbMarkClasses.Keys);
                 ids.Sort();
                 sCxPick = 0;
@@ -195,7 +207,7 @@ namespace Ts3Fixes
                     Lot l = LotManager.GetLot(id);
                     // an untagged venue is must-load at world load (docs/376): its page-in never waits, so the lot is never clouded in game 2
                     if (l != null && l.Household == null && !(l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
-                        && l.GetObjects<Plant>().Length > 0) { sCxPick = id; break; }
+                        && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0)) { sCxPick = id; break; }
                 }
                 string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
                 DiagLine(r);
@@ -222,6 +234,24 @@ namespace Ts3Fixes
             return "clouded-catchup: unknown op " + op;
         }
 
+        // harness: alarms on the lot's own manager whose callback belongs to a catch-up item (switch state ignored)
+        static int CxItemAlarms(Lot lot, string item)
+        {
+            if (lot.AlarmManager == null || !CxReflect()) return 0;
+            IDictionary timers = sCxTimers.GetValue(lot.AlarmManager) as IDictionary;
+            int n = 0;
+            if (timers != null)
+                foreach (DictionaryEntry e in timers)
+                {
+                    IList ts = e.Value as IList;
+                    Delegate cb = ts != null && ts.Count > 0 ? sCxCb.GetValue(ts[0]) as Delegate : null;
+                    if (cb == null || cb.Method == null) continue;
+                    for (Type t = cb.Method.DeclaringType; t != null && t != typeof(object); t = t.BaseType)
+                        if (CloudedCore.CatchUpItem(t.Name + "." + cb.Method.Name) == item) { n++; break; }
+                }
+            return n;
+        }
+
         static string CxState(Lot lot)
         {
             int[] stages = new int[8];
@@ -238,16 +268,18 @@ namespace Ts3Fixes
             }
             List<string> st = new List<string>();
             for (int i = 0; i < stages.Length; i++) if (stages[i] > 0) st.Add((PlantGrowthState)i + ":" + stages[i]);
-            int food = 0, spoiled = 0;
+            int food = 0, spoiled = 0, spots = 0, spotsOn = 0;
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
+                Sims3.Gameplay.Objects.Fishing.FishingSpot fs = g as Sims3.Gameplay.Objects.Fishing.FishingSpot;   // docs/370 §54.6
+                if (fs != null) { spots++; if (fs.HasActiveSpawnedObject) spotsOn++; }
                 Sims3.Gameplay.Objects.CookingObjects.PreparedFood f = g as Sims3.Gameplay.Objects.CookingObjects.PreparedFood;
                 if (f == null) continue;
                 food++;
                 if (f.IsSpoiled) spoiled++;
             }
             return "plants=" + plants + " stages=" + (st.Count > 0 ? string.Join(",", st.ToArray()) : "none") + " dead=" + dead + " weeds=" + weeds + " fruit=" + fruit
-                + " food=" + food + " spoiled=" + spoiled;
+                + " food=" + food + " spoiled=" + spoiled + " spots=" + spotsOn + "/" + spots;
         }
     }
 }

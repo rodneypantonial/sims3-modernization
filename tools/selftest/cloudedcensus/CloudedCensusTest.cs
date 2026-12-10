@@ -242,6 +242,20 @@ static class CloudedCensusTest
         live.Clear(); sh.Clear(); order.Clear();
         live.Add(new FakeAlarm { Key = "late", Left = 40, Period = 0, Allowed = true, Once = true });
         Check(RunFake(live, 13, 100, sh, out capped, order) == 0 && Math.Abs(sh["late"] - -13) < 1e-9, "once: not due, moved by dt");
+        // docs/370 §54.6 catch-up items: callback key -> item; the item name itself and unknown keys map to nothing
+        Check(CloudedCore.CatchUpItem("FishingSpot.ActivateSpawner") == "fishingspot" && CloudedCore.CatchUpItem("FishingSpot.DeactivateSpawner") == "fishingspot"
+            && CloudedCore.CatchUpItem("FishingSpotData.DepleteSpot") == "fishingspot", "item: fishing-spot callbacks");
+        Check(CloudedCore.CatchUpItem("fishingspot") == null && CloudedCore.CatchUpItem("Plant.EvaluatePlantGrowth") == null && CloudedCore.CatchUpItem(null) == null, "item: name, other and null keys are no callback");
+        // §54.6 why full replay: out 9:00 day 1 -> 21:00 day 2 (dt 36 h), activate daily at 8:00 (11 h left), deactivate at 20:00 (23 h left).
+        // Full replay ends on the 20:00 day 2 deactivate (vanilla: inactive); the once-fire ends on the 8:00 day 2 activate (wrong)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "act", Left = 11, Period = 24, Allowed = true });
+        live.Add(new FakeAlarm { Key = "deact", Left = 23, Period = 24, Allowed = true });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 3 && string.Join(",", order.ToArray()) == "deact@11,act@23,deact@35", "item: full replay ends on the last deactivate");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "act", Left = 11, Period = 24, Allowed = true, Once = true });
+        live.Add(new FakeAlarm { Key = "deact", Left = 23, Period = 24, Allowed = true, Once = true });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 2 && string.Join(",", order.ToArray()) == "deact@11,act@23", "item: the once-fire ends active (the gap the switch closes)");
         Check(Math.Abs(CloudedCore.CatchUpFirst(17, 24, 0, 52) - 21) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(4, 24, 0, 52) - 8) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(20, 24, 0, 52) - 24) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(3, 0, 10, 52) - 13) < 1e-9, "first fire: day phase kept, at 24 not 0; one-shot from its set time");
     }
 
