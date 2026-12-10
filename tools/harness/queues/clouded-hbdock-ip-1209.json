@@ -686,7 +686,8 @@
         "Clouded.ReserveIds": 1,
         "Clouded.KeepScriptState": 1,
         "Clouded.HouseboatVisual": 1,
-        "Clouded.ImposterVeto": 1
+        "Clouded.ImposterVeto": 1,
+        "Clouded.SlicedPageIn": 1
       },
       "run": {
         "repro": "clouded-hbdock-ip"

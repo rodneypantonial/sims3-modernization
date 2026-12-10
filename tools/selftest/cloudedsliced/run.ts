@@ -1,7 +1,7 @@
 // Offline self-check of the sliced page-in P1 / P3 (mods/ts3fixes/src/CloudedSliced*.cs, docs/384). Windows (.NET Framework csc).
 //   node tools/selftest/cloudedsliced/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -87,6 +87,43 @@ if (!between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'RcStage
 // P4 interface (docs/384 §12.2)
 for (const sig of ['public static void SpiRequest(ulong id, int prio, double etaMs, float distM, string why)', 'public static bool SpiCancel(ulong id)', 'public static int SpiState(ulong id)', 'public static long SpiLoadedAtUs(ulong id)'])
   if (!sl.includes(sig)) fail('interface: ' + sig);
+
+// stale queued entry (docs/370, 1208t hbdock): the readers go through SpiPipeline, whole page-ins cancel, the purge runs before CbStep's early return
+if (!sl.includes('static bool SpiPipeline(ulong id) { return CloudedSlicedCore.Pipeline(sSpiLoading.ContainsKey(id), sSpiFlight == id, sSpiQueue, sSpiWantId, id, sSpiCloudedNow); }')) fail('SpiPipeline: queued entries count only while their row is clouded');
+if (!sl.includes('public static bool SpiCancel(ulong id) { return CloudedSlicedCore.Cancel(sSpiQueue, sSpiWantId, id) > 0; }')) fail('SpiCancel: queued entries only');
+if (!/SpiOwnsDest\(Lot lot\) \{ return lot != null && SpiEtaOn\(\) && SpiPipeline\(lot\.LotId\); \}/.test(sl) || !between(sl, 'static bool SpiRunHook(', 'static void SpiRouteHook(').includes('!SpiPipeline(lot.LotId)')) fail('SpiOwnsDest and SpiRunHook read SpiPipeline (stale entries ignored through it)');
+if (/sSpiQueue\.Exists\(/.test(sl.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n'))) fail('no reader may test the raw queue (stale entries): use SpiPipeline / Queued');
+if (!pin.includes('if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }')) fail('CbPageIn: an already-whole lot cancels its queued entry');
+if (!/sCbChecks\.Add\(k\);\s+SpiCancel\(id\);[^\n]*\n\s+return true;/.test(pin)) fail('CbPageIn success branch: SpiCancel(id) (unit partner, sync, every whole page-in)');
+{
+  const hb = src('CloudedHouseboats.cs');
+  if (!between(hb, 'static bool HbPageUnit(', 'static void HbSplitCheck()').includes('CbPageIn(ids[i], why')) fail('HbPageUnit pages every member through CbPageIn (the cancel point)');
+  const early = born.indexOf('static void CbStep(double tickMs)'), sp = born.indexOf('SpiPurgeStale();', early), ret = born.indexOf('if (n <= 0 || sCbSaving) return;', early);
+  if (sp < 0 || sp > ret) fail('CbStep: SpiPurgeStale before the early return');
+  if (!between(sl, 'static bool SpiStep(double tickMs, bool paused)', 'static bool SpiStart(').includes('SpiPurgeStale();')) fail('SpiStep purges stale entries');
+}
+{
+  // mutants of the pure half: each must turn cloudedsliced-test red
+  const coreSrc = src('CloudedSlicedCore.cs');
+  const mutants: [string, string, string][] = [
+    ['stale entry counts', 'return clouded(id);', 'return true;'],
+    ['loading ignored', 'if (loading || flight) return true;', 'if (flight) return true;'],
+    ['flight ignored', 'if (loading || flight) return true;', 'if (loading) return true;'],
+    ['cancel drops every entry', 'if (idOf(q[i]) == id) { q.RemoveAt(i); n++; }', '{ q.RemoveAt(i); n++; }'],
+    ['cancel misses', 'if (idOf(q[i]) == id) { q.RemoveAt(i); n++; }', 'if (idOf(q[i]) == id) { n++; }'],
+    ['purge keeps stale', 'if (!live(idOf(q[i]))) { q.RemoveAt(i); n++; }', 'if (false) { q.RemoveAt(i); n++; }'],
+    ['purge drops live', 'if (!live(idOf(q[i]))) { q.RemoveAt(i); n++; }', 'if (live(idOf(q[i]))) { q.RemoveAt(i); n++; }'],
+  ];
+  let killed = 0;
+  for (const [name, from, to] of mutants) {
+    if (!coreSrc.includes(from)) { fail('mutant anchor missing: ' + name); continue; }
+    const mf = join(out, 'CloudedSlicedCore.mutant.cs'), me = join(out, 'cloudedsliced-mutant.exe');
+    writeFileSync(mf, coreSrc.replace(from, to));
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, join(import.meta.dirname, 'CloudedSlicedTest.cs'), mf], { stdio: 'ignore' });
+    try { execFileSync(me, [], { stdio: 'ignore' }); fail('mutant survived: ' + name); } catch { killed++; }
+  }
+  console.log(`cloudedsliced stale-queue mutants killed ${killed}/${mutants.length}`);
+}
 
 // queue regexes match the lines the code writes
 const reAct = /^sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[0-9]+ total-ms=[0-9]+ path=(single|sliced)$/;

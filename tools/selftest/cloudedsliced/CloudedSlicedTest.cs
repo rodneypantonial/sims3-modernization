@@ -42,6 +42,25 @@ static class CloudedSlicedTest
         int[] o = CloudedSlicedCore.RevealAppendOrder(new[] { 1, -1, 3, 1 });
         Check(o.Length == 4 && o[0] == 2 && o[1] == 3 && o[2] == 0 && o[3] == 1, "append order: fill, then camera (first parked nearer the end), household last (" + string.Join(",", Array.ConvertAll(o, x => x.ToString())) + ")");
         Check(CloudedSlicedCore.RevealAppendOrder(new int[0]).Length == 0, "reveal order: empty");
+        // stale queued entry (docs/370, 1208t hbdock): the unit partner is queued, then paged whole by its unit
+        {
+            const ulong A = 0xA1, B = 0xB2, F = 0xF3, L = 0xC4;
+            System.Func<ulong, ulong> idOf = x => x;
+            System.Collections.Generic.HashSet<ulong> clouded = new System.Collections.Generic.HashSet<ulong> { A, B };
+            System.Func<ulong, bool> isClouded = x => clouded.Contains(x);
+            System.Collections.Generic.List<ulong> q = new System.Collections.Generic.List<ulong> { A, B };
+            Check(CloudedSlicedCore.Pipeline(false, false, q, idOf, B, isClouded) && CloudedSlicedCore.Queued(q, idOf, A, isClouded), "queued clouded lot is in the pipeline");
+            clouded.Remove(B);   // paged whole by the unit: row gone, entry still queued
+            Check(!CloudedSlicedCore.Pipeline(false, false, q, idOf, B, isClouded), "stale queued entry (row gone) is not in the pipeline: no refusal, no SpiOwnsDest");
+            Check(CloudedSlicedCore.Pipeline(false, false, q, idOf, A, isClouded), "the other queued clouded lot stays in the pipeline");
+            Check(CloudedSlicedCore.Pipeline(true, false, q, idOf, B, isClouded) && CloudedSlicedCore.Pipeline(false, true, q, idOf, F, isClouded), "frozen (Loading) and in-flight lots count whatever the row says");
+            Check(CloudedSlicedCore.Cancel(q, idOf, F) == 0 && CloudedSlicedCore.Cancel(q, idOf, L) == 0 && q.Count == 2, "cancel of the in-flight / frozen lot touches nothing (never queued)");
+            Check(CloudedSlicedCore.Cancel(q, idOf, B) == 1 && q.Count == 1 && q[0] == A, "cancel drops only the paged lot's queued entry");
+            Check(CloudedSlicedCore.Cancel(q, idOf, B) == 0, "cancel twice is a no-op");
+            q.Add(B); q.Add(0xD5);   // two stale entries (B: no row, D5: no row), A still clouded
+            Check(CloudedSlicedCore.Purge(q, idOf, isClouded) == 2 && q.Count == 1 && q[0] == A, "purge drops every stale entry, keeps the live one (runs even with CbStep returning early)");
+            Check(CloudedSlicedCore.Purge(q, idOf, isClouded) == 0, "purge of a clean queue drops nothing");
+        }
         // lines (queue regexes in run.ts)
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 1840, "single"));
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 5020, "ceiling"));
