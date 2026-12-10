@@ -8964,3 +8964,25 @@ Same columns as §3.
 | I-OBJT-2 | clouded-mutations-objtime F3 | The 60 persisted Global-manager alarms of lot objects are cosmetic (fades, VFX) | callbacks named in the census | read each callback | open |
 | I-OBJT-3 | clouded-mutations-objtime §4 | A re-cloud page-in keeps object ids, so the carry finds the owners by id | the identity diff (docs/370 §145.7) compares ids | `clouded-alarmcarry: in ... owner-gone=0` in clouded-alarmcarry-sv | open |
 | I-OBJT-6 | 370 §172 | A re-cloud pick's queued page-in check is judged inside RcStep's 60 s retry window, so the §172 guard delays the re-cloud and does not end it as a refusal (provisional) | fix2-1209 had the check still queued after the fixed 20 s wait; checks need unpaused sim frames | `recloud retries=[1-9]` then `recloud: recloud out` / `recloud in ... census=equal` in st-clouded-recloudpend-1209-ea | open |
+
+## 764. All-on compare 1: a replay-kept tomb-treasure spawn is a twin only at a same-class lot object's spot (2026-12-10, docs/370 §192, built, not run)
+
+- [inferred] A layer duplicate of a kept replay spawn stands at the same spot as it (0.05, the §31 arch-twin rule); a same-class object elsewhere is another spawn point's object. Basis: the arch twins are dropped by the same spot rule since §31; the China roundtrip `twins=1` had the lot's own coin piles as the only match. Check: China roundtrip on the all-on build reads `kept-settle .. twins=0` and `census=equal`; a count / census / objdiff difference still names an extra object.
+
+## 765. All-on compare 2: the 19/20 hidden-stone lot is judged by its page-in after the reload (2026-12-10, docs/370 §193, built, not run)
+
+- [inferred] The page-in compare that read 19/20 is the reload-time check of a lot paged in before the save (born at the save, or live at the save and listed at the reload), not the reload snap §188 fixed. Basis: `CbFinish` is the only compare that builds its state with no carried hidden after `CbWorldQuit` cleared `sCbHidden`; the EA log is not on this laptop. Check: the lot's `pagein` line reads `census=equal` with objects equal on the all-on China roundtrip.
+
+## 766. All-on compare 3: the Egypt +8 is the stone and its parts (2026-12-10, docs/370 §194, built, not run)
+
+- [inferred] The 8 new census lines at the re-cloud page-in are the WeatherStone EA spawned while the lot was out plus its native parts (owned effects, objects slotted to it). Basis: `TrySpawnWeatherStone` creates exactly one script object [verified, source]; the part list is not read from a log (EA log not on this laptop). Check: Egypt re-cloud sweep logs `recloud stone-made` for the lines and none remains in `grew`; a part not slotted to / owned by the stone stays growth and names itself.
+
+## 767. All-on compare 4: the France panels are remade, not extra (2026-12-10, docs/370 §195, built, not run)
+
+- [inferred] The `objects=64/66 missing TreasureChestKeystonePanelx2` lot read short because the roll destroyed the mark's two panels and the remade ones are kept (out of count and census). Basis: `ResetTreasureChestSettings` destroys and re-parents a panel [verified, source]; the kept panel being already in the lot vector at the check is [inferred] from the §171 231/230 case. Check: France roundtrip logs `remade-paired paired=2 unlisted=0` and `census=equal`; `unlisted>0` means the attach timing matters and the attach-signal route is needed.
+
+## 768. All-on compare 5: the three Tiny_Space_Rock on the recloudpend lot are the meteor impact's rocks (2026-12-10, docs/370 §196, built, not run)
+
+- [verified, source] `Meteor.MeteorCollisionCallback` creates SpaceRockSmall ("MeteorMedium") and SpaceRockMedium ("MeteorLarge") rocks within 15 m of the impact via `CreateAtGoodLocation`; it is not an ObjectSpawner. [inferred] key 0x319E4F1D = SpaceRockSmall (name only), and that the impact happened while the lot was in re-cloud-out (the lot is near the selected Sim's impact; not logged). Check: next all-on run reads `stone-made ... =Meteor.spawn`; a Rock not tagged still FAILs.
+- [inferred] `dropped=64` in the create summary were age-outs of unplaced creates, not the 4096 cap (pending=998). Check: the new `clouded-create: dropped lot=` lines.
+- [verified, source] no script code creates a Falcon (only the `MinorPetSpecies.BirdFalcon` enum); its creator is unknown (native or data), no exemption.

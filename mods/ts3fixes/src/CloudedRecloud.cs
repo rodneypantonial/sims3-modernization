@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset();
+            sWsTags.Clear(); sWsScope = 0; sMtTags.Clear(); sMtScope = 0; sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sRcFlushedAt.Clear(); AcWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -1458,6 +1458,9 @@ namespace Ts3Fixes
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
             List<string> nowLive = now; ulong liveLot = k.Id;
             List<string> liveMade = RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RcLiveMaker(liveLot, s, nowLive); }, out now);   // §152
+            liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.StoneMade(s, sWsTags.Keys, RcSlotParent); }, out now));   // §194
+            liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.MeteorMade(s, sMtTags.Keys, RcSlotParent); }, out now));   // §196
+            foreach (string lm in liveMade) if (lm.Contains("=WeatherStone.") || lm.Contains("=Meteor.")) DiagLine("recloud stone-made lot=0x" + k.Id.ToString("X16") + " " + lm);
             bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(was, now);   // a failed replay step fails the census too
             // §83 duplicate guard: an id on the lot now that was neither on it at the page-out nor a kept item = created by the page-in
             List<ulong> keptIds = new List<ulong>();
@@ -1531,6 +1534,7 @@ namespace Ts3Fixes
         // mReservedJig / mDancingJig); (2) a JunkPile twinkle the pile's own mFullVFX holds, slotted to it, pile not empty, once on
         // the lot (EA's UpdateVisualState state). One diag line per checked line; reads only, changes nothing
         static FieldInfo sRcJigA, sRcJigB, sRcJunkFx;
+        static ulong RcSlotParent(ulong id) { try { return Slots.GetParentId(new ObjectGuid(id)).Value; } catch (Exception) { return 0; } }
         static string RcLiveMaker(ulong lotId, string line, List<string> now)
         {
             string head = "recloud live-made lot=0x" + lotId.ToString("X16") + " line=" + line + " ";

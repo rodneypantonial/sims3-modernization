@@ -19,12 +19,34 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static int sCbStonePaged, sCbStonePlaced;
+        // docs/370 §194: ids made inside TrySpawnWeatherStone while a lot is in re-cloud-out (the stone, script objects made in the call)
+        internal static int sWsScope;
+        internal static readonly Dictionary<ulong, bool> sWsTags = new Dictionary<ulong, bool>();
+        internal static void WsMade(ObjectGuid g)
+        {
+            if (g == ObjectGuid.InvalidObjectGuid) return;
+            if (sWsScope > 0 && sWsTags.Count < 64) sWsTags[g.Value] = true;
+            if (sMtScope > 0 && sMtTags.Count < 64) sMtTags[g.Value] = true;   // shortcut: 64 ids per world session (a meteor makes ~10); a miss only keeps the FAIL
+        }
+        // docs/370 §196: same mechanism for Meteor.MeteorCollisionCallback (rocks, fires made at the impact, up to 15 m away, maybe on a re-clouding lot)
+        internal static int sMtScope;
+        internal static readonly Dictionary<ulong, bool> sMtTags = new Dictionary<ulong, bool>();
+        public class CbMeteorHook
+        {
+            public static void CollisionHook()
+            {
+                bool tag = sRcLots.Count > 0; if (tag) sMtScope++;
+                try { CollisionOrig(); } finally { if (tag) sMtScope--; }
+            }
+            public static void CollisionOrig() { } // receives Meteor.MeteorCollisionCallback's original body
+        }
 
         static bool CbStoneOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedWeatherStone && CbCount() > 0; }
 
         static void ApplyCloudedWeatherStone()
         {
             Patch(typeof(WeatherStone), "TrySpawnWeatherStone", Type.EmptyTypes, typeof(CbStoneHook), "SpawnHook", "SpawnOrig");
+            Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.Meteor), "MeteorCollisionCallback", Type.EmptyTypes, typeof(CbMeteorHook), "CollisionHook", "CollisionOrig");   // §196 (tag only)
         }
 
         // true = handled here; false = EA's body runs (guards fail, no candidate out, or a reflection miss)
@@ -75,9 +97,11 @@ namespace Ts3Fixes
             public static void SpawnHook()
             {
                 bool done = false;
+                bool tag = sRcLots.Count > 0; if (tag) sWsScope++;
                 try { done = CbStoneOn() && CbStoneSpawn(); }
                 catch (Exception x) { DiagLine("cloudedborn: weather stone threw " + x.GetType().Name + ": " + x.Message); done = WeatherStone.Instance != null; }
-                if (!done) SpawnOrig();
+                if (!done) { try { SpawnOrig(); } catch (Exception) { if (tag) sWsScope--; throw; } }
+                if (tag) { try { WeatherStone w = WeatherStone.Instance; if (w != null && !w.HasBeenDestroyed) WsMade(w.ObjectId); } catch (Exception) { } sWsScope--; }
                 try { CbKeepLate(WeatherStone.Instance); } catch (Exception) { }   // a stone placed on a lot whose check is pending
             }
             public static void SpawnOrig() { } // receives WeatherStone.TrySpawnWeatherStone's original body

@@ -240,6 +240,28 @@ namespace Ts3Fixes
             }
             return r;
         }
+        // docs/370 §194: a census line new since the page-out is the made part of EA's WeatherStone.TrySpawnWeatherStone when it is
+        // the stone or an object made inside that call (tags), an effect owned by a tagged id, or an object slotted to a tagged id.
+        // Anything else stays growth. Returns the reason or null (not proven)
+        public static string StoneMade(string line, ICollection<ulong> tags, Converter<ulong, ulong> parentOf)
+        {
+            if (line == null || tags == null || tags.Count == 0) return null;
+            ulong owner; uint inst;
+            if (FxLineParts(line, out owner, out inst)) return tags.Contains(owner) ? "WeatherStone.fx" : null;
+            int i = line.IndexOf(':');
+            ulong id;
+            if (i != 16 || !ulong.TryParse(line.Substring(0, 16), System.Globalization.NumberStyles.HexNumber, null, out id)) return null;
+            if (tags.Contains(id)) return "WeatherStone.spawn";
+            ulong par = parentOf == null ? 0 : parentOf(id);
+            return par != 0 && tags.Contains(par) ? "WeatherStone.part" : null;
+        }
+        // docs/370 §196: the same proof for EA's Meteor.MeteorCollisionCallback (meteor impact world event): its tagged ids (the space rocks,
+        // fires, jigs made inside the call), effects they own and parts slotted to them are made by the event; reason "Meteor.*"
+        public static string MeteorMade(string line, ICollection<ulong> tags, Converter<ulong, ulong> parentOf)
+        {
+            string r = StoneMade(line, tags, parentOf);
+            return r == null ? null : "Meteor" + r.Substring("WeatherStone".Length);
+        }
         // docs/370 §121: FNV-1 (32-bit, case as given) of an effect name = the effect object's product instance (EffectLine key)
         public static uint Fnv1(string s)
         {

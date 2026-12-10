@@ -36,6 +36,13 @@ namespace Ts3Fixes
         // point holds a non-adventure treasure, this world's TravelComplete was seen (EA's roll or our replay), the row is born (a
         // re-cloud page brings looted / saved state back as it was) and the id is not in the mark (made this session). No mark ids
         // for the lot: inMark = true (nothing kept, exact compare).
+        // §195: a roll-remade chest panel (kept as a late spawn) that stands in for a mark panel the roll destroyed is that panel's
+        // replacement, not an extra: as many kept ones as the mark has panels the lot no longer has (never more than kept, never below 0)
+        public static int RemadeRelease(int markN, int nowN, int keptN)
+        {
+            int miss = markN - nowN;
+            return miss <= 0 || keptN <= 0 ? 0 : miss < keptN ? miss : keptN;
+        }
         public static bool TreasureKeep(bool hasTreasure, bool adventure, bool travelDone, uint rowFlags, bool inMark)
         {
             return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;

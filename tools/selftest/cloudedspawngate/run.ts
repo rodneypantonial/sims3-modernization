@@ -21,9 +21,9 @@ const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf(b, i + a.length)); };
 
-// switch: default off, needs cloudedborn, in the tuning XML
-if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedSpawnGate = false;')) fail('kCloudedSpawnGate must exist, default off');
-if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedSpawnGate value="False" />')) fail('kCloudedSpawnGate missing from TUNING_XML');
+// switch: default on, needs cloudedborn, in the tuning XML
+if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedSpawnGate = true;')) fail('kCloudedSpawnGate must exist, default on');
+if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedSpawnGate value="True" />')) fail('kCloudedSpawnGate missing from TUNING_XML');
 const gate = src('CloudedSpawnGate.cs');
 if (!gate.includes('Instantiator.kCloudedSpawnGate && ShortcutOn("cloudedborn")')) fail('gate must need cloudedborn');
 // order on the born path: clear, then the mark census

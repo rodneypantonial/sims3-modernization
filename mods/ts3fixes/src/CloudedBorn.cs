@@ -414,7 +414,7 @@ namespace Ts3Fixes
         {
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); ScReset(); sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit();
-            sCbChecks.Clear(); sCbKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbHidden.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -929,6 +929,7 @@ namespace Ts3Fixes
         // round trip both leave them out, §22); bounded by the born lots, cleared at world load
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
         static readonly Dictionary<ulong, int> sCbHidden = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCbReplayKept = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();   // §192: kept ids the tomb-treasure replay made (twins by id); cleared with sCbKept
         // architecture objects (Stairs, Pool) the lot load's build managers made on a born lot before its page-in (docs/370 §31):
         // lot content, not spawns; the layer's copy at the same spot is dropped after the page-in. Bounded by the born lots.
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbArch = new Dictionary<ulong, List<ObjectGuid>>();
@@ -1054,6 +1055,12 @@ namespace Ts3Fixes
         }
         // §168: by lot id (a just-parented roll object may not have its LotCurrent yet); atCheck = called by the lot's own CbFinish
         // (its check already left sCbChecks), else only while the lot's check is queued (a finished lot keeps it as content, vanilla)
+        static bool CbKeepLate(GameObject g, ulong id, bool atCheck, bool replay)
+        {
+            if (!CbKeepLate(g, id, atCheck)) return false;
+            if (replay) { Dictionary<ObjectGuid, bool> rk; if (!sCbReplayKept.TryGetValue(id, out rk)) sCbReplayKept[id] = rk = new Dictionary<ObjectGuid, bool>(); rk[g.ObjectId] = true; }
+            return true;
+        }
         static bool CbKeepLate(GameObject g, ulong id, bool atCheck)
         {
             if (g == null || g.HasBeenDestroyed) return false;
@@ -1078,7 +1085,7 @@ namespace Ts3Fixes
         // after a page-in: the kept spawns were placed on an empty lot, so one the layer now overlaps is moved to the nearest
         // spot EA's FindGoodLocation accepts (its SamePosition pass tests the current spot first, so a free one stays put); a
         // spawn in use, slotted, a vehicle or no longer in the world is left. Returns the twins (SpawnTwins against the lot's classes).
-        static int CbSettleKept(Lot lot, ulong id, List<string> lotClasses)
+        static int CbSettleKept(Lot lot, ulong id, List<string> lotClasses, List<ulong> lotIds)
         {
             List<ObjectGuid> keep;
             if (!sCbKept.TryGetValue(id, out keep)) return 0;   // the entry stays: the round trip leaves the spawns out too (§22)
@@ -1097,13 +1104,42 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { stuck++; }
             }
-            List<string> keptClasses = CbClassesOf(objs), all = new List<string>(lotClasses);
+            // §192: a spawn the tomb-treasure replay made is judged by id and spot, the others by class as before
+            Dictionary<ObjectGuid, bool> rk; sCbReplayKept.TryGetValue(id, out rk);
+            List<GameObject> plain = new List<GameObject>(), replay = new List<GameObject>();
+            foreach (GameObject g in objs) (rk != null && rk.ContainsKey(g.ObjectId) ? replay : plain).Add(g);
+            List<string> keptClasses = CbClassesOf(plain), all = new List<string>(lotClasses);
             all.AddRange(keptClasses);
             int twins = lot != null ? CloudedCore.SpawnTwins(all, keptClasses) : 0;
+            if (lot != null && replay.Count > 0) twins += CbReplayTwins(replay, objs, lotIds, lotClasses);
             sCbSumTwins += twins;
             if (moved + stuck + twins > 0)
                 CbDiag("cloudedborn: kept-settle lot=0x" + id.ToString("X16") + " moved=" + moved + " stuck=" + stuck + " twins=" + twins);
             return twins;
+        }
+
+        // §192: replay-kept spawns that have a same-class lot object at their spot (CloudedCore.ReplayTwins); layer positions are read
+        // only for the lot objects of a kept class
+        static int CbReplayTwins(List<GameObject> replay, List<GameObject> allKept, List<ulong> lotIds, List<string> lotClasses)
+        {
+            List<ulong> kIds = new List<ulong>(), lIds = new List<ulong>(allKept.Count + lotIds.Count);
+            List<string> kCls = new List<string>(), lCls = new List<string>();
+            List<float[]> kPos = new List<float[]>(), lPos = new List<float[]>();
+            Dictionary<string, bool> want = new Dictionary<string, bool>();
+            foreach (GameObject g in replay) { kIds.Add(g.ObjectId.Value); string c = g.GetType().FullName; kCls.Add(c); want[c] = true; Vector3 p = g.Position; kPos.Add(new float[] { p.x, p.y, p.z }); }
+            foreach (GameObject g in allKept) if (!kIds.Contains(g.ObjectId.Value)) { lIds.Add(g.ObjectId.Value); lCls.Add(""); lPos.Add(null); }   // plain kept ones are not a layer object
+            for (int i = 0; i < lotIds.Count && i < lotClasses.Count; i++)
+            {
+                float[] pos = null;
+                if (want.ContainsKey(lotClasses[i]))
+                {
+                    GameObject l = null;
+                    try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lotIds[i])); } catch (Exception) { }
+                    if (l != null && !l.HasBeenDestroyed) { Vector3 p = l.Position; pos = new float[] { p.x, p.y, p.z }; }
+                }
+                lIds.Add(lotIds[i]); lCls.Add(lotClasses[i]); lPos.Add(pos);
+            }
+            return CloudedCore.ReplayTwins(kIds, kCls, kPos, lIds, lCls, lPos);
         }
 
         // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
@@ -1592,11 +1628,11 @@ namespace Ts3Fixes
             if (lot != null)
                 try { CbTreasureCheck(lot, id); }   // §168: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content
                 catch (Exception x) { DiagLine("cloudedborn: treasure-check lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
-            CbLotState st = CbStateMk(lot, id, null, "pagein");   // §104 R1 + R2, as the mark
+            CbLotState st = CbStateMk(lot, id, null, "pagein", CbCarryHidden(id));   // §104 R1 + R2, as the mark
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited
-            int twins = CbSettleKept(lot, id, st.Classes);
+            int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;
@@ -2140,6 +2176,9 @@ namespace Ts3Fixes
         // at the save against its state right after the reload (world start, before any sim time). A lot born at the save: its
         // page-in check after the reload. The world-file row only without a save in this session: live play on a paged-in lot
         // (cars driven away, social jigs, Sims' native objects; c1205c4 18 of 19 diffs) is EA churn, not the round trip.
+        // §193: the hidden count of each lot at the save (live: its snap's, born: its earlier page-in's), carried into the page-in compare after the reload
+        static readonly Dictionary<ulong, int> sCbSaveHidden = new Dictionary<ulong, int>();
+        static int CbCarryHidden(ulong id) { int h; return CloudedCore.CarriedHidden(sCbReloaded, sCbSaveHidden.TryGetValue(id, out h) ? h : 0); }
         static readonly Dictionary<ulong, CbLotState> sCbSaveSnap = new Dictionary<ulong, CbLotState>(), sCbLoadSnap = new Dictionary<ulong, CbLotState>();
         static readonly List<ulong> sCbSaveBorn = new List<ulong>();
         static readonly Dictionary<ulong, bool> sCbReloadIn = new Dictionary<ulong, bool>();
@@ -2149,7 +2188,7 @@ namespace Ts3Fixes
         static ulong sCbSaveGuid;
         static bool sCbReloaded;
 
-        static void CbSnapClear() { sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
+        static void CbSnapClear() { sCbSaveHidden.Clear(); sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
 
         // a game save only (travel keeps its own path); never blocks a save
         static void CbSaveSnapAfterFlush(bool travel)
@@ -2165,7 +2204,8 @@ namespace Ts3Fixes
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null || lot.IsWorldLot || CloudedIc.ListRow(Lo(lot.LotId), Hi(lot.LotId), 0) == uint.MaxValue) continue;
-                if (CbIndex(lot.LotId) >= 0) sCbSaveBorn.Add(lot.LotId); else { CbLotState ss = CbState(lot, lot.LotId); ss.Recs = CbRecs(lot, ss); sCbSaveSnap[lot.LotId] = ss; }
+                if (CbIndex(lot.LotId) >= 0) { sCbSaveBorn.Add(lot.LotId); int hb; if (sCbHidden.TryGetValue(lot.LotId, out hb) && hb > 0) sCbSaveHidden[lot.LotId] = hb; }
+                else { CbLotState ss = CbState(lot, lot.LotId); ss.Recs = CbRecs(lot, ss); sCbSaveSnap[lot.LotId] = ss; if (ss.Hidden > 0) sCbSaveHidden[lot.LotId] = ss.Hidden; }
             }
             CbDiag("cloudedborn: save-snap live " + sCbSaveSnap.Count + " born " + sCbSaveBorn.Count + " guid " + (sCbSaveGuid != 0 ? "set" : "none"));
         }
