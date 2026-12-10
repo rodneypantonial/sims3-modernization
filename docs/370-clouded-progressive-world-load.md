@@ -8298,3 +8298,92 @@ Source: §191 (careers-park-all-rerun-1209 sv-careers-park-all, `rhhh read befor
 **Fix.** `RhLjExit` calls `RhLjOrphanLeave` before the unlend: for each lent career whose stand-in had no `Owner` and which left the leaver's manager (`CloudedRhGateCore.OrphanLeaveOwed`), every other waiting career (parked Sims' manager slots and held careers, `sRhHhParked` + `sRhHeld`) with the same career guid and owner id (`CloudedRhGateCore.SameWorkplace`; vanilla's `Workers` of the out building) gets EA's `RemoveCoworker(dead)` and boss reset. Line `cloudedborn: rhleave orphan cleanup sim= job coworkers bosses` (RhLjLog cap). Any scope; nothing saved; a throw is logged and the leave stays as EA ran it.
 
 **Checks.** `tools/selftest/rhhousehold`: `OrphanLeaveOwed` 4-row matrix and 5 `SameWorkplace` cases, 6 core mutants; game pins on the exit order, the parked + held walk, the guid + owner match and the EA step, 5 game mutants. Next run: careers-park-all SV shows `rhleave orphan cleanup` after each `rhhh read before init`, and the careers compare stays equal.
+
+## 200. Careers under clouding, settled: a rabbit hole is never out (2026-12-10, `bugfix/clouded-careers-settle-1210`, built, selftests, NOT RUN)
+
+Rodney 12-10: settle the career clouding issues once and for all. Replaces the model of §68, §74, §159, §169, §199 (hold, park, mask, lend, gate). Ledger docs/51 §779.
+
+### 200.1 What the 1208s runs really showed [verified, logs + source]
+
+`clouded-1209f-fixes-1210` SV: `mark world SunsetValley lots 27 keep-lots 14 proxy-lots 0`, and ts3native logged `KeepObjects=0`. `kCloudedKeepObjects` (managed, on since the all-on defaults) marks a rabbit-hole lot as a keep row (§56) before the reader proxy is tried, so the row carries no proxy record, no career map and no owner record. ts3native with `KeepObjects=0` (its default; no queue log has ever had 1) cleared the keep flag and skipped the lot whole (`clouded.cpp`, "an ordinary born lot"). The rabbit hole itself was unloaded with nothing recorded: `careers load-drop ... owner=... gone rec-lot=0x0`, 35 rows on SV. "Records registered too late" (triage, inferred) is refuted: there was no record to register. BP: 12 keep rows + 4 proxy rows, the same fault under 40 `none-hooked` rows [inferred for those rows]. The park / gate layers never saw these lots.
+
+### 200.2 EA path matrix (static, decompiled Steam 1.67; EA 1.69 script DLLs are not in game-copy, not compared)
+
+Needs: RH = the RabbitHole object (`CareerLoc.Owner`), LOC = an entry in `Career.Locations`, WRK = `CareerLocation.Workers`, LOT = other content or routing of a lot, SIM = an instantiated Sim. "1208t, building out" = what the path met when the rabbit hole was unloaded. All rows [verified] in the decompiled body unless marked (i).
+
+| # | Path (EA method) | Needs | 1208t, building out | Settle |
+|---|---|---|---|---|
+| 1-3 | `RabbitHole.OnStartup` / `OnLoad`, `CareerLocation` ctor / `OnLoadFixup`, `ComboRabbitHole.AddComboPiece` (children made by the parent, register in their own startup (i)) | RH | never ran: no location | runs as vanilla |
+| 4-6 | `RabbitHole.Dispose` -> `CareerLocation.Dispose` -> `RepairLocation`; `ComboRabbitHole.Dispose`; `NukeZombieRabbitHoles` (orphan combo child) | RH, WRK | needed `RhRecloudDetach` | never called by us: re-cloud refused |
+| 7-8 | `Career.CareerLoc` setter, `Export` / `ImportContent` (owner id) | RH / none | owner id masked and restored | untouched |
+| 9-12 | `Career.OnLoadFixup`, `CareerManager.OnLoadFixup`, `SimDescription.Fixup`, `Sim.OnCreation` | LOC, WRK | own building gone: moved to `Locations[0]` or job nulled without `LeaveJob` (the load-drops); mask when a record existed | vanilla |
+| 13-15 | `Household.ImportContent`, `FixUpCareersAndCareerLocations` (build/buy exit, Edit Town), `Career.RepairLocation` | LOC, WRK | `LeaveJob(kDebug)` (`Career.RepairOrig` rows) | vanilla |
+| 16-18 | `CharacterImportOnGameLoad.SetSimCareer`, `ActiveCareer.FixUpActiveCareers`, `AfterschoolActivity.CheckForValidSchool` | LOC, RH / LOT | career skipped, activities cleared | vanilla (17: see 61-62) |
+| 19-21 | `AcquireOccupation`, `SetAttributesForNewJob`, `TransferBetweenCareerLocations` | LOC, RH, WRK | gate + lend | vanilla |
+| 22-23 | `AssignJob` / `AssignSchool`, `SimDescription.AssignSchool` -> `FindClosestCareerLocation` | none / LOC, RH | lend peers; no school | vanilla |
+| 24-27 | `GetJobInRabbitHole`, job lists (`ValidRabbitHoleCareers`, `FindJobTest`, `ShowRandomJobs`), story progression `GetJob`, roommates | RH, LOC, WRK | career hidden, page-in hooks | vanilla |
+| 28-32 | age-up, `DoTransfer`, beg for job back, opportunity Sims in a career, PrivateEye police workers | RH, LOC, WRK | guards | vanilla |
+| 33-35 | `Career.LeaveJob` / `LeaveJobNow`, `Occupation` / `School.LeaveJobNow`, `LeaveAllJobs` (death, Urnstone world-builder deaths, `SimDescription.Dispose`) | WRK / none | leave gate, lend, orphan cleanup (§199) | vanilla |
+| 36-39 | `FireSim` / `DemoteSim` / `FireWorker`, story progression `LeaveJob`, `Retire` + pension, `InvalidateAllJobsOnLot` | RH, WRK / none / SIM | gate | vanilla |
+| 40-43 | `PromoteIfShould`, `PromoteSim` / `DemoteSim`, `XpBasedCareer.LevelUp`, `CheckForHolidayBonus` (reads `CareerLoc.Owner` unguarded) | SIM / none / RH | gate; NRE risk at 43 (i) | vanilla |
+| 44-46 | `SetCoworkersAndBoss`, `ChooseBoss` / `AddCoworker`, `RemoveCoworker`, School and LawEnforcement partners | RH, WRK, LOC | stand-in with empty `Workers` | vanilla |
+| 47, 50-51 | work-day alarms (global, per description), day start / end bookkeeping, PTO, demotion check | none (+RH for the fake-sick text) | ran on the unbound career | vanilla |
+| 48-49, 52-53 | go-to-work handle, walk-style alarms, `StartWorking` / `FinishWorking`, `CreateWorkInteractionInstance` | SIM, RH, WRK | page-in by the commute window | vanilla |
+| 54-55 | `WorkInRabbitHole` / `GoToSchoolInRabbitHole`, `RouteNearEntranceAndEnterRabbitHole` (proxy slots, door footprints, lot routing) | RH, LOT, SIM | lot paged in first | whole tier: vanilla. Keep tier: rabbit hole and jigs live, the rest of the lot pages in by the §56 destination rule before the Sim is on it |
+| 56-57 | `ScheduleCarpool`, `CarpoolManager` (destination = the proxy's lot; street parking of the start lot) | RH, SIM / LOT route | carpool guard | vanilla |
+| 58-59 | `ShouldPushOnSim`, exit routing, Astronomer, beepers | RH, SIM | guards | vanilla |
+| 60, 63 | `ActiveCareerLotID` (nearest commercial lot by lot type), Lifeguard, `SkillBasedCareer`, `XpBasedCareer` (`CareerLoc` always null) | none | active-career pin | no rabbit hole involved; unchanged |
+| 61-62 | Firefighter / Stylist `RepairLocation` and availability (FireStationAlarm, FireEngine, styling station on their own lots) | LOT (not a rabbit-hole lot) | active-career pin (§159 G4) | unchanged: the pin stays, Edit Town pages every born lot in before it exits |
+| 64-65 | ProSports game day, `Stadium.StartNewGame` / win rate | RH, SIM, WRK | `kCloudedRhHhProSports` | vanilla |
+| 66 | `Stadium.StartSearchLights` (search lights on the stadium lot) | LOT | lot in on game day | whole tier: vanilla. Keep tier: lights off until the lot pages in (cosmetic) |
+| 67-71 | school hours text, field trips (`IFieldTrippable`), graduation, `AcademicCareer` courses (direct rabbit-hole reference + dispose listener), enrol / drop out | RH, SIM / none | queries paged lots in; course moved on dispose | vanilla |
+| 72-74 | career events, Criminal / Political events, opportunity targets (`CareerLoc.Owner`) | RH, LOC, SIM | guards | vanilla |
+| 75 | `Opportunity.CheckRequirement` (object counts per community lot) | RH, LOT | undercount on any clouded lot | whole tier: vanilla for rabbit-hole lots. Keep tier: as any clouded community lot (not a career path) |
+| 76 | `WorkMapTag`, `Sim.CareerLocation` | RH | map-tag design C (§62) | vanilla |
+| 77-78 | phone, teleporter, car, restaurant cost, rewards, Business, maintenance, debug interactions and cheats | RH, WRK | guards or NRE | vanilla |
+
+78 EA paths; 48 need the rabbit-hole object, 18 a `Locations` entry, 20 `Workers`, 9 lot content, 18 an instantiated Sim, 14 nothing. No path resolves a building by `GetObject(mCareerLocOwnerGuid)`: the id is only compared with `Owner.ObjectId` inside `Locations`. Rows correct by construction under the whole tier: 78 of 78 (the rabbit-hole lot is a vanilla lot). Under the keep tier: 75 by construction, 54-55 by the destination page-in, 66 and 75 differ only in lot content that is not a career (cosmetic lights, an object count). Order: every managed caller of `CareerManager.OnLoadFixup` is `SimDescription.Fixup`, `Household.ImportContent` or `Sim.OnCreation`; whether the engine creates a Sim before the last `RabbitHole.OnLoad` is not traced (i), and does not matter here: whatever the order is, it is vanilla's. NRaas (read only): `Corrections.FixCareer` leaves a job only when no location of the career exists, which no longer happens through us.
+
+### 200.3 Options weighed against the matrix
+
+| Option | Rows correct by construction | Household rule | Saves | Cost | Verdict |
+|---|---|---|---|---|---|
+| (a) stand-in record: a persistent `CareerLocation` (Workers, owner, location) registered before EA's load steps, no rabbit-hole object | Only the rows that need a `Locations` entry or `Workers`. Every row that needs the rabbit-hole object itself (`CareerLoc.Owner` reads, map tags, routing, the work interaction's target) still needs a guard or a page-in: the §74 census counted 50 of 55 `CareerLoc.Owner` sites without a null check. A script-only `RabbitHole` without its engine object is not safe (position, id and slots are engine calls) [inferred, §68.1] | Needs a scope rule at every guarded reader | A stand-in `CareerLocation` reachable from a career is saved with it unless stripped: mod data in saves | No object kept | Rejected: it is the lend model with an earlier start, and keeps the guard layer |
+| (b) the rabbit hole is never out: its lot loads whole, or only the rabbit hole and its linked objects load (per-object keep, §56) | All: EA's own `RabbitHole.OnLoad` registers every location before the first career fixup, as vanilla; nothing of ours is on any career path | None needed: no Sim, career, alarm or route is touched, every scope equals vanilla | Nothing of ours in a save; a keep lot's rabbit hole is an ordinary saved object | Whole tier: the rabbit-hole lots stay loaded (measured at the 1208s marks: SV 14 lots / 280 of 1263 marked objects, BP 12 lots / 389 of 1579). Keep tier: SV 15, BP 59 objects stay, the other 265 / 330 cloud | **Chosen** |
+| (c) the lend / park model completed (§74, §159, §169 design, §199) | No. Each round found a new path (load mask, lend, gate, Urnstone, `Corrections.FixCareer`, `Career.RepairOrig`, 40-59 `none-hooked` rows per run); every EA or mod path that reads a career while its building is out needs its own guard, and mods (NRaas) add paths we cannot enumerate | 73 guards, each with a scope rule | Clean | No object kept | Rejected: not correct by construction |
+
+### 200.4 Design: a rabbit hole is never out
+
+One invariant, enforced where the lot is loaded, before any EA career step:
+
+1. **ts3native** (`clouded.cpp` `ClStaysIn`, refusal reason 13 in `ClWhy`, version 0.36.334-cs1210). A listed row loads whole at EA's own lot load when it is a reader-proxy row of the rabbit-hole kind (lists written by builds up to 1208t) or a keep row whose keep load cannot run (`KeepObjects=0`, call site not patched, no cloud list). The lot never enters the born set, so managed code sees an ordinary loaded lot. One line per world load: `clouded: born stays-in lots=N`.
+2. **Mark** (`CbProxyRecord`): a rabbit-hole pin never gets a reader-proxy record (`CloudedCareersSettleCore.ProxyAllowed`). A rabbit-hole lot is marked only as a keep row (`CbKeepCloud`, §56: the rabbit hole is in the keep set by `KeepPlan`, or the lot stays pinned).
+3. **Live scan** (`CbProxyMust`): a rabbit-hole proxy row that is still out (old list under an older ts3native) is must-load at once (`MustLoad`).
+4. **Re-cloud** (`RhRecloudGate`): a lot holding a rabbit hole is refused (`RecloudRefusal`); the old detach is unreachable.
+
+Two tiers, same invariant:
+- **Whole** (shipping default, `[Clouded] KeepObjects=0`): rabbit-hole lots load whole. This is vanilla for those lots.
+- **Keep** (`KeepObjects=1`): the rabbit hole and its linked objects load at EA's lot load, the rest of the lot clouds and pages in by the §56 destination rule (a Sim on the lot or bound for one of its objects). The native keep load has never run in a game (no log of any queue has `KeepObjects=1`), so this tier is switched on only after its RUN FIRST job.
+
+Load order (world load #2, the born game): step 1 is inside EA's lot load, the first thing that happens to a lot; `RabbitHole.OnLoad` and every career fixup come later. Our managed records are not read by any EA career step any more, so when they are registered no longer matters. The offline simulation (`tools/selftest/careerssettle`, 288 combinations of row kind x keep on/off x cloud list x registration order) loses no career; the 1208t rule loses them (the SV 1208s case is one of its cases).
+
+Household, selected and unknown scope: nothing is decided per Sim. The rule reads a row's flags and whether a lot holds a rabbit hole. No switch: the change only narrows what is clouded (toward vanilla).
+
+### 200.5 Superseded layers
+
+With no rabbit-hole row ever out, `CbRhOut()` is false for the whole session and these layers never act: the hold (`RhTake` / `RhTick`, `CloudedProxy.cs`), the live rule and career map (`CloudedRabbitHoleLive.cs`, `CloudedRhLiveCore.cs`), the park, mask, lend and 73 reader guards (`CloudedRabbitHoleHousehold.cs`, `CloudedRhHouseholdCore.cs`, `CloudedRhHhProSports.cs`), the occupation gate (`CloudedRhGate*.cs`), the deferred queries (`CloudedRhQuery*.cs`), "clouded = away" (`CloudedRhAway.cs`), the rabbit-hole part of the map tags (`CloudedMapTag.cs`) and the active-career pin's rabbit-hole reads. **Not deleted in this commit** (about 4400 lines, their three selftest suites and the harness ops `rhgate*`, `rhhh*`, `rhlive`, `rhquery`): their hooks still install and pass through. Deleting them, retiring the seven switches (`kCloudedRabbitHoleHold`, `-Live`, `-Household`, `-DeferredQuery`, `kCloudedRhAway`, `kCloudedRhHhProSports`, `kCloudedRhqLength`) and their queue read-backs is the follow-up in `docs/handoff/careers-settle-1210.md`; it is mechanical once the whole-tier jobs are green. The harness op `rhsettle` reports `waiting=` (held + parked careers) and the queue requires 0, so a layer that still acted would fail the job.
+
+### 200.6 Built, tests, queue
+
+- Build set `careers-settle-1210`: `ts3native.asi` 0.36.334-cs1210, `ts3fixes.package`, `ts3agent.package` (with `vacate_home`, docs/401), ini = 1208t.
+- `tools/selftest/careerssettle`: one case group per rule (mark, scan, re-cloud, native parity, lot states), the load-order simulation, 14/14 core mutants, text pins of the three managed call sites and the native rule; native `clouded-test.h`: `ClStaysIn` cases and `ClWhy == 13` for a proxy rabbit-hole row and a keep row.
+- Harness op `rhsettle` (`CloudedCareersSettle.cs`): rabbit holes and locations in the world, rabbit-hole rows out, jobs / schools that name a building, owner gone, unbound, waiting; `ok=True` only when all are clean.
+- Repros `careers-settle-sv`, `careers-settle-bp` (control game, born game, careers equal, `rhsettle`, `rhunseen:advance` and its work hours, joins, rabbit-hole re-cloud refused, one sim-day, `rhsettle`), `careers-settle-saveload-bp` (`vacate_home`, careers at the save = careers after each load).
+- Queue `clouded-careers-settle-1210` (correctness, `needs: cloudableLots`, `scriptErrorsMax 0`, NOT STARTED, dry-run 5 jobs OK): `sv-` / `bp-careers-settle-whole`, `bp-careers-settle-saveload` (default tier); `sv-` / `bp-careers-settle-keep` (RUN FIRST for the keep tier). No timing queue: the point is correctness; the cost is an object count (200.3).
+
+### 200.7 Open, risks, decisions
+
+- Keep tier unproven in game (first run = `sv-careers-settle-keep`). Role-giver keep rows had the same fault as rabbit-hole ones (kept objects unloaded with `KeepObjects=0`); reason 13 loads those lots whole too, so fewer lots are born than the 1208t marks say until the keep tier is on.
+- An older ts3native with this package: old rabbit-hole rows are still skipped at load and paged in at the first scan; the old hold covers the gap as before. Ship the pair together.
+- `none-hooked` rows of BP 1208s (40) are explained only [inferred] by the same fault (12 keep rows, combo children of kept rabbit holes); the BP whole-tier job decides.
+- Decision for Rodney: keep tier ON after its two jobs pass (recommended), or stay on the whole tier.
