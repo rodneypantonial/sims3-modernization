@@ -106,9 +106,12 @@
 # autonomy quality PR #575 (import 2026-11-20): fightorphanwait poolnolane autonomyfailcooldown venuepicktime default ON; still off, no verdict (timing only):
 #   venuepickfast
 # built 2026-12-07 (docs/698 census, post/census-1207), default off; live check s2460 Sunset Valley off BROKEN 36/47 lots, on FIXED 47 (no timing verdict yet):
-#   frontdoornullhh (frontdoornull moved to default ON in the v0.3.4 RC, so no longer listed)
+# frontdoornull moved to default ON in the v0.3.4 RC (no longer listed); its household variant stays off:
+#   frontdoornullhh
 # docs/500 (PR #583): fired in a 40-min natural run only, no off/on check, default off in the v0.3.4 RC:
 #   lotentrypet horselotentry
+# household variant of stairstop (#963) and the two off parts of #496 (no in-game proof): default off in the v0.3.4 RC:
+#   stairstophh fakemetabackoff placeholderunseen
 # built 2026-12-07 (docs/712 load hitch, post/loadhitch-1207), default off, NOT RUN in game (needs the CI ts3native with ImageShaAsync):
 # imageshaasync (#1006) moved to default ON in the v0.3.4 RC (offline-proven, native selftest), so no longer listed
 # built 2026-11-19 (docs/661 lot gameplay, contributor PR), default off, NOT RUN in game (pure checks only: barcloseorphan-check, venueintensity-check):
