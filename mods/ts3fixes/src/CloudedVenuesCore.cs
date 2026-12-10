@@ -31,10 +31,19 @@ namespace Ts3Fixes
         public sealed class NativeEvDepth
         {
             int mD;
+            string mSrc = "";
             public int Depth { get { return mD; } }
+            public string Src { get { return mSrc; } }   // innermost dispatcher on the stack (docs/405 §7), "" outside
             public void Enter() { mD++; }
             public void Leave() { if (mD > 0) mD--; }
+            // a hook names its dispatcher and gets the outer one back for its finally (nesting restores it)
+            public string Enter(string src) { string p = mSrc; mSrc = src; mD++; return p; }
+            public void Leave(string prev) { Leave(); mSrc = mD > 0 ? prev : ""; }
             public void Run(Body body) { Enter(); try { body(); } finally { Leave(); } }
+            public void Run(string src, Body body) { string p = Enter(src); try { body(); } finally { Leave(p); } }
         }
+
+        // counter [6206]: the ask came from a dispatcher the §5 swap did not cover (0x13 PlumbBob / PaperBoy, video, route, SACS ...)
+        public static bool ExtendedSrc(string src) { return src != null && src != "" && src != "world11" && src != "lmworld"; }
     }
 }

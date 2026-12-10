@@ -142,6 +142,35 @@ static class GatesTest
             d.Enter(); d.Enter(); d.Leave();
             Eq(1, d.Depth, "depth: Enter twice, Leave once = 1");
         }
+        // docs/405 §7: one source per dispatcher swap (depth 0 / 1 / nested, an exception resets depth and source)
+        foreach (string src in new string[] { "world11", "world13", "lotadd", "lotrem", "video", "route", "obst", "sacs", "sacs-smc", "lmworld" })
+        {
+            CloudedVenuesCore.NativeEvDepth d = new CloudedVenuesCore.NativeEvDepth();
+            Eq(false, CloudedVenuesCore.NativeEventDefers(true, false, d.Depth), "native defer " + src + ": depth 0 runs in place");
+            Eq("", d.Src, "src " + src + ": empty outside");
+            int depth1 = -1, depth2 = -1; string s1 = null, s2 = null, sBack = null;
+            d.Run(src, delegate {
+                depth1 = d.Depth; s1 = d.Src;
+                d.Run("sacs", delegate { depth2 = d.Depth; s2 = d.Src; });
+                sBack = d.Src;
+            });
+            Eq(1, depth1, "native defer " + src + ": depth 1 inside");
+            Eq(true, CloudedVenuesCore.NativeEventDefers(true, false, depth1), "native defer " + src + ": defers at depth 1");
+            Eq(src, s1, "src " + src + ": named inside");
+            Eq(2, depth2, "native defer " + src + ": nested depth 2");
+            Eq("sacs", s2, "src " + src + ": inner dispatcher named while nested");
+            Eq(src, sBack, "src " + src + ": outer source back after the inner one");
+            Eq(0, d.Depth, "native defer " + src + ": 0 after");
+            Eq("", d.Src, "src " + src + ": empty after");
+            bool threw = false;
+            try { d.Run(src, delegate { d.Run("route", delegate { throw new System.InvalidOperationException("handler"); }); }); } catch (System.InvalidOperationException) { threw = true; }
+            Eq(true, threw, "src " + src + ": exception propagates");
+            Eq(0, d.Depth, "native defer " + src + ": depth reset after an exception");
+            Eq("", d.Src, "src " + src + ": source reset after an exception");
+            Eq(src != "world11" && src != "lmworld", CloudedVenuesCore.ExtendedSrc(src), "extended counter " + src);
+        }
+        Eq(false, CloudedVenuesCore.ExtendedSrc(""), "extended counter: outside any event");
+        Eq(false, CloudedVenuesCore.ExtendedSrc(null), "extended counter: null");
         // the crash-class callers of the audit: each asks the gate inside the event (depth 1) and defers; outside it runs
         foreach (string caller in new string[] { "GoHomeHook", "LeaveHook", "WorklotHook", "LocHook", "CleanupHook" })
         {

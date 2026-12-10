@@ -9454,9 +9454,28 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - Recommendation (not built): one native-event depth counter (swap on `LotManager.OnWorldEvent`) and a gate at the top of `CbPageIn` that defers through the existing `sCbAfterFlush` queue (`CbAfterFlushStep` in `CbStep`), plus the same check before `RcSliceFlush` / `FpoBegin` callers outside `CbPageIn`.
 - [built 12-10, `kCloudedNativeEventDefer`, docs/405 §5, NOT RUN] The §782 recommendation is built: depth counter by one swap on `LotManager.OnWorldEvent` (finally-safe), `CbPageIn` and `RcSliceFlushLot` defer to `CbStep` while depth > 0 ([inferred] that it closes the GoHomeHook / LeaveHook / WorklotHook / LocHook / CleanupHook chains; check: the visitor-leaves-lot-with-clouded-home repro shows `native-defer kind=pagein` and no crash).
 
+### 782 follow-up (2026-12-10, docs/405 §6, static only)
+
+- [verified, Ghidra + byte scan, Steam 1.67] World event 0x13 `OnObjectPendingDestruction` is fired only by `0xC8A3F0` (`0xC8A473`), reached from `ObjectService_DestroyById 0x939420` object event 5 (`0x939461`) through the handler `0xC8A5B0` registered for event 5 by `0xC8B2D0` (`0xC8B329`); synchronous, before the hash erase, object referenced. Refutes docs/88 §2 "no handlers registered for events 5 / 6".
+- [verified, decompile] `PlumbBob`, `PaperBoySituation`, `AcademicSituationBase`, `PieMenu` and `LotManager` all subscribe the same multicast behind `World.OnObjectPendingDestruction` (World.cs 1823); the §5 swap on `LotManager.OnWorldEvent` does not cover PlumbBob or PaperBoy.
+- [verified] Callers of `0x939420`: lot owner unload loops `0xC71310` / `0xC71A90` and `Animation_DrainDeferred 0x571A50` re-read begin / end each pass (re-entry tolerant); `0x84CE30` keeps a raw list node across the destroy.
+- [verified, decompile] Route callbacks run synchronously inside world event 0x39: `World.OnRoutingEvent` -> `LotManager.OnRoutingEventHandler` -> `RoutingComponent.RoutingDelegate` -> `SteeringAdaptor.HandleRouteEvent` -> `Route.EvaluateCallbacks` (closes docs/82 §1 "managed receivers of 0x39 / 0x3A", which was name-only).
+- [verified, disassembly] `0x7521B0` holds `Lock_Acquire` on `listener+0xB0` across the 0x39 fire (`0x752405`); `Locomotion_UpdateAgent 0x957210` reads its unreferenced agent after the behaviour (`0x847390`, 0x39) and around the 0x3A fire (`0x9573DB`).
+- [inferred] a de-instantiate or page-out inside a route callback that frees the routing agent is a use-after-free in `0x957210`; agent removal advancing the `Locomotion_Update` cursor `[mgr+0x48]` (`0x83CF3D`) is not read. Check: read the agent-list unlink for a write to `[mgr+0x48]`.
+- [verified, disassembly] Synchronous SACS events: `0x804580` loops over `[this+0x10]..[this+0x14]` with a raw element pointer and a cached end across `0x801D90` -> `0x742710` -> script host `+0x134` (`0x8046F2`, `0x80472E`); `EventQueue.OnNativeEvent` runs `PermissiveOnEvent` (= `StateMachineClient.OnSynchronousEvent`) and `OnEvent` in place.
+- [inferred] a sync handler that resets the actor or changes the state machine's actor list leaves that loop on stale pointers; which vector `[this+0x10]` is is not named. Check: name the field from the `0x804580` constructor.
+- [inferred] `Patch` on `World.OnObjectPendingDestruction` / `OnObjectLotUpdate` (native invokes them by method lookup `0x7896D0` + slot `+0x138`) is reached, since the swap replaces the method's code. Check: first `native-defer` probe line with `src=world13` in the gate-swap build.
+- Verdict: all three dispatchers need the gate (docs/405 §6.6); build brief `docs/handoff/native-reentry-followup-1210.md`.
+
 ## 781. Frozen page-out end check: Dispose cascade kids are the drop's (2026-12-10, docs/399 sec. 14.4, built, not run)
 
 - [verified, source] `Plant.Dispose()` destroys its soil (`GetSoil().Destroy()`) and `Seed`; 67 EA `Dispose()` overrides destroy kids they hold in a field, a collection or the parent. The engine runs Dispose after our drop window (ScriptTick drain), so the ring records the cascade as the game's (EA 1208t TB sweep, 186 ids: 90 soils, 96 seeds, `dropped=577 left=0`).
 - [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
 - [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
 
+
+### 782 gate at the shared dispatchers (2026-12-10, docs/405 §7, built, NOT RUN)
+
+- [verified, disassembly] `World_FireEvent` -> host slot `+0x138` `0xD7D2F0` -> name lookup `0xD7C660` -> `mono_runtime_invoke 0xEA1090`: a `Patch` swap of the method is what native fires reach.
+- [inferred] whether `0xD7C660` caches the MonoMethod pointer is irrelevant: the swap rewrites the same MonoMethod in place. Check: queue `clouded-nevgate-1210` bound line and counter 6206 > 0 on forced 0x13 / video.
+- [inferred] `EventQueue.OnNativeEvent` is not yet compiled at tuning time; if it is, Patch refuses and the `StateMachineClient.OnSynchronousEvent` fallback binds.
