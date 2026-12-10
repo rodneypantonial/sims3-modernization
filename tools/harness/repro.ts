@@ -261,7 +261,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
       // a dialog that stays up fails the wait in ~60 s with its title, not after maxS (c13 sv-smoke: World.OnWorldLoadFailed, 900 s)
       const stuck = s.cmd === 'load_world' || u.modalMaxS ? modalStuck(seenModal, last?.result, Date.now(), u.modalMaxS ?? MODAL_MAX_S) : '';
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
-      // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §207), not after maxS
+      // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
       if (same && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)}: ${same}`)) { met = false; break; }
       // "retryOn": {"path","matches","maxS"}: a failOn answer whose text at path matches is a transient refusal (P1 page-out of a lot a Sim is routing near): re-send the step every everyS until maxS, then FAIL as before; without failOn the text match alone retries (recloud: a final refusal "in use" re-begins the re-cloud)

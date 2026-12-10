@@ -91,7 +91,7 @@ export function modalStuck(seen: { title?: string; since?: number }, res: any, n
   if (t !== seen.title) { seen.title = t; seen.since = now; return ''; }
   return now - seen.since! > maxS * 1000 ? `dialog up ${Math.round((now - seen.since!) / 1000)} s: ${t}` : '';
 }
-// fail-fast on an answer that stops moving (docs/370 §207: France born lot left 1 for the whole 1200 s CloudedBornLeft wait, every
+// fail-fast on an answer that stops moving (docs/370 §210: France born lot left 1 for the whole 1200 s CloudedBornLeft wait, every
 // retry -7): "sameMaxS" on an until fails the wait once the polled value at all[0].path has stayed the same for that long. A changed
 // value restarts the clock. Returns the FAIL text or ''.
 export function sameStuck(seen: { v?: string; since?: number }, v: unknown, now: number, maxS: number): string {

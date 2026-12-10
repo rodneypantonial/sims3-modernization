@@ -1440,7 +1440,7 @@ static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (befor
 // CbClearEnsure: native LotCount minus placeholders), while the check above compares the count beside the kept ones: the hint
 // loses the kept count. Fewer hinted than kept: no hint (fail closed, -7 unless the lot holds only its kept objects).
 static DWORD ClHintBeside(DWORD pre, int kept) { return kept <= 0 ? pre : pre > (DWORD)kept ? pre - (DWORD)kept : 0; }
-// docs/370 §207: the row count leaves out what the mark check leaves out (random fruit, effects, ...), the cloud list does not, so
+// docs/370 §210: the row count leaves out what the mark check leaves out (random fruit, effects, ...), the cloud list does not, so
 // count - cloud is the kept count minus those objects. Positive, the hint and the check lose the same number; negative (France
 // Nectary 1774 - 1806 = -32) the check added 32 the hint never had: -7 forever. Below 0 counts as no kept objects.
 static int ClKeptOf(DWORD count, int cloud) { return (int)count > cloud ? (int)count - cloud : 0; }

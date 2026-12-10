@@ -1,5 +1,5 @@
 {
-  "note": "EA rerun of the 1208w France round trip FAIL (docs/370 §207, branch bugfix/ea-france-rc7-1210): Nectary keep row rc=-7 forever. One job, after chain ea-1208w-1210.",
+  "note": "EA rerun of the 1208w France round trip FAIL (docs/370 §210, branch bugfix/ea-france-rc7-1210): Nectary keep row rc=-7 forever. One job, after chain ea-1208w-1210.",
   "stopQueueOnFail": false,
   "repin": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-1208w-ea169-on",
@@ -1100,7 +1100,7 @@
   "jobs": [
     {
       "id": "france-clouded-roundtrip-rc7-ea169",
-      "note": "docs/370 §207 rerun: France round trip with ts3native 0.36.337-cc1208wrc7 (ClKeptOf: keep row with a negative kept count no longer -7 forever; Nectary 0xB128002996900480). Rest of set clouded-1208w-ea169-on unchanged. Run after chain ea-1208w-1210. | was: EA 1208w proof (set clouded-1208w-ea169-on, ts3native 0.36.337-cc1208wea = Steam 1208w + EA lineage, StateCtlCheck dropped). France round trip (fix2l crash: arrival + native-event defer). Not run. | was: NATDEFER proof (set clouded-1208t-ea169-natdefer-on): France round trip; native-defer lines (pro",
+      "note": "docs/370 §210 rerun: France round trip with ts3native 0.36.337-cc1208wrc7 (ClKeptOf: keep row with a negative kept count no longer -7 forever; Nectary 0xB128002996900480). Rest of set clouded-1208w-ea169-on unchanged. Run after chain ea-1208w-1210. | was: EA 1208w proof (set clouded-1208w-ea169-on, ts3native 0.36.337-cc1208wea = Steam 1208w + EA lineage, StateCtlCheck dropped). France round trip (fix2l crash: arrival + native-event defer). Not run. | was: NATDEFER proof (set clouded-1208t-ea169-natdefer-on): France round trip; native-defer lines (pro",
       "asi": "game-copy/ts3native.asi.ea-france-rc7-1210",
       "iniBase": "game-copy/ts3native.ini.clouded-1208w-ea169-on",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-1208w-ea169-on",
