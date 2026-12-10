@@ -1,9 +1,9 @@
 {
   "name": "clouded-saveload-source-1209",
-  "note": "docs/370 §10.3 (2026-12-09): save-load born clouding with the page-in source fixed (a save load gives every lot World/MemoryDB, no path; ts3native 0.36.330-cc1208r records the .nhd the load opens and snapshots it at the defer match). Set = clouded-cost-1208n + this branch (asi, ts3fixes -s2 with CslStage refusal line + saveload-pageone). Correctness only: switch read-back, scriptErrorsMax 0, recorder line, source open, snapshot ok, mark source=save, defer-match yes, hold, bind, pageone equal, round trip differs 0, household deferred 0. rv needs Saves/Baseline-Rivervue.sims3 (N/A without it; the repro now switches to a household first). NOT RUN.",
+  "note": "docs/370 §10.3 (2026-12-09): save-load born clouding with the page-in source fixed (a save load gives every lot World/MemoryDB, no path; ts3native 0.36.332-cc1208s records the .nhd the load opens and snapshots it at the defer match). Set = clouded-cost-1208n + this branch (asi, ts3fixes -s2 with CslStage refusal line + saveload-pageone). Correctness only: switch read-back, scriptErrorsMax 0, recorder line, source open, snapshot ok, mark source=save, defer-match yes, hold, bind, pageone equal, round trip differs 0, household deferred 0. rv needs Saves/Baseline-Rivervue.sims3 (N/A without it; the repro now switches to a household first). NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
   "regexCases": {
     "clouded: native fault": {
       "match": [
@@ -1031,9 +1031,9 @@
         "OK   clouded: sliced page-in SlicedGcStress=1 (GC_gcollect 0xE4A0B0 after each served create and once per slice on the fiber)"
       ]
     },
-    "^ts3native 0.36.330-cc1208r ": {
+    "^ts3native 0.36.332-cc1208s ": {
       "match": [
-        "ts3native 0.36.330-cc1208r (Steam 1.67) loaded"
+        "ts3native 0.36.332-cc1208s (Steam 1.67) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.322-cc1208k (Steam 1.67) loaded"
@@ -1110,9 +1110,9 @@
     {
       "id": "sv-saveload",
       "note": "[clouded-saveload-source-1209] [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1148,7 +1148,7 @@
         "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-        "^ts3native 0.36.330-cc1208r ": 1,
+        "^ts3native 0.36.332-cc1208s ": 1,
         "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
@@ -1198,9 +1198,9 @@
     {
       "id": "bp-saveload",
       "note": "[clouded-saveload-source-1209] Bridgeport copy of sv-saveload (docs/370 §10.3): new game -> census + save -> save load deferred -> pageone equal -> save (all page in) -> round trip equal -> reload -> live -> save.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1236,7 +1236,7 @@
         "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-        "^ts3native 0.36.330-cc1208r ": 1,
+        "^ts3native 0.36.332-cc1208s ": 1,
         "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,
@@ -1286,9 +1286,9 @@
     {
       "id": "rv-saveload",
       "note": "[clouded-saveload-source-1209] same on Rivervue from Saves/Baseline-Rivervue.sims3 (town kept in the save, docs/387). Missing save = N/A with a clear message.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-Rivervue",
@@ -1324,7 +1324,7 @@
         "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
-        "^ts3native 0.36.330-cc1208r ": 1,
+        "^ts3native 0.36.332-cc1208s ": 1,
         "^OK   clouded: saveload source recorder \\(DBPF vtable 0x00FB2600 slot \\+0x18 -> \\.nhd open\\): read back ok": 1,
         "clouded: saveload source open .*\\.nhd \\(read, no world up\\)": 1,
         "clouded: saveload source snapshot ok size=[1-9]": 1,

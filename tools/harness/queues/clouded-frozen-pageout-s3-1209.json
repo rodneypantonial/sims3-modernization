@@ -675,9 +675,9 @@
         "ts3fixes: pagein-cost lot=0x37020057BB38CB80 objects=726 path=recloud open=1.20 script-read=48.10 create=120.55 drain=33.02 init-frames=3 init-ms=95.40 checks=12.30 finish=40.10 census=22.00 catchup=5.50 tail=0.80 frame-max=61.20 over16=4 total=410.20 f0=24.10 init-work=88.00 names-scene=3.10 ea-script=170.20 checks-max=6.10 passes=4 pagein=210.00 act=9.80 act-n=700"
       ]
     },
-    "^ts3native 0.36.330-cc1208r ": {
+    "^ts3native 0.36.332-cc1208s ": {
       "match": [
-        "ts3native 0.36.330-cc1208r (built Dec  8 2026) loaded"
+        "ts3native 0.36.332-cc1208s (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -898,9 +898,9 @@
     {
       "id": "frozen-pageout-sv-s3-1209",
       "note": "docs/399 S3 correctness (clouded-frozen-s3-1209, kCloudedFrozenPageOut ON): Sunset Valley Central Park (0x7D6F001A00D62480, festival lot) re-cloud, sliced drop, then its page-in and the round trip. The lot is frozen from before the census to the last slice: path line, frozen-check census=dropped ok, a done / cancel line with max-slice-ms under 16, no FAIL frozen-check, no differs, scriptErrorsMax 0. NOT RUN (2026-12-09). Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim; a household arrival flushes the drop (cancel why=household).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -924,7 +924,7 @@
         "repro": "clouded-frozen-pageout-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.330-cc1208r ": 1,
+        "^ts3native 0.36.332-cc1208s ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -1024,14 +1024,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s"
     },
     {
       "id": "frozen-pageout-bp-s3-1209",
       "note": "docs/399 S3 correctness (clouded-frozen-s3-1209, kCloudedFrozenPageOut ON): Bridgeport, one re-cloud of the first lot the checks accept (recloud:*), then its page-in and the round trip. The lot is frozen from before the census to the last slice: path line, frozen-check census=dropped ok, a done / cancel line with max-slice-ms under 16, no FAIL frozen-check, no differs, scriptErrorsMax 0. NOT RUN (2026-12-09). Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim; a household arrival flushes the drop (cancel why=household).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1055,7 +1055,7 @@
         "repro": "clouded-frozen-pageout-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.330-cc1208r ": 1,
+        "^ts3native 0.36.332-cc1208s ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -1155,7 +1155,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s"
     }
   ]
 }

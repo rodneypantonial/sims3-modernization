@@ -1,11 +1,11 @@
 {
   "note": "clouded travel home 1209 (Steam, correctness, RUN FIRST before the 1208p fold): docs/370 sec. 167 household rule at the mark. Pinned to clouded-cost-1208o asi/ini/agent + ts3fixes clouded-travel-home-1209 (1208o tunings); repin to clouded-cost-1208p once folded. scriptErrorsMax 0, household home / base camp never born (no household-born), status left 0 after each arrival.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
   "regexCases": {
-    "^ts3native 0.36.330-cc1208r ": {
+    "^ts3native 0.36.332-cc1208s ": {
       "match": [
-        "ts3native 0.36.330-cc1208r (built Dec  8 2026) loaded"
+        "ts3native 0.36.332-cc1208s (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -333,9 +333,9 @@
     {
       "id": "sv-egypt-clouded-travelhome-1209",
       "note": "travel round trip SV -> Egypt x2 -> SV with new-game household selection after the mark (docs/370 sec. 167)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -356,7 +356,7 @@
         "repro": "clouded-travelhome-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.330-cc1208r ": 1,
+        "^ts3native 0.36.332-cc1208s ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -401,14 +401,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s"
     },
     {
       "id": "su-clouded-integ-travelhome-1209",
       "note": "SU travel: dorm / house arrival never born, normal SU save is a game save (roundtrip listed >= 1) (docs/370 sec. 167)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208r",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -429,7 +429,7 @@
         "repro": "clouded-integ-su"
       },
       "logRequire": {
-        "^ts3native 0.36.330-cc1208r ": 1,
+        "^ts3native 0.36.332-cc1208s ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -474,7 +474,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208r"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s"
     }
   ]
 }
