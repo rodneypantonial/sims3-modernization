@@ -151,7 +151,7 @@ Effect: no EA alarm path (rows 29-31, 40-43, 47-53, 56-59) runs for the far Sim;
 
 Why a stand-in and not null: `CareerManager.FixUpCareersAndCareerLocations` runs at **every** build/buy exit (`Sims3.Gameplay.Core/LotManager.cs:1514`) and Edit Town exit (`EditTownModel.cs:1343`) over **every** household (`CareerManager.cs:620-650`): a career with a null `CareerLoc` gets `RepairLocation` (moved, or `LeaveJob(kDebug)` when its career has no location: job lost), a child or teen with a null school location gets `LeaveJob` + `AssignSchool`. A non-null stand-in skips both (`Career.cs:2754-2758`, `CareerManager.cs:644`). `LeaveJob` on a stand-in is safe: it null-checks `Owner` and walks the stand-in's `Workers` for coworker and boss clean-up (`Career.cs:3665-3700`). This also corrects ledger I-660-58b (null is not safe while a build/buy exit can run).
 
-Readers that still see a detached far Sim (stand-in, `Owner` null): any path that walks every description's career and reads `CareerLoc.Owner`. 55 `CareerLoc.Owner` reads in 26 EA files and 33 location / owner reads in the NRaas sources; most need an instantiated Sim (no far Sim has one) or an alarm (off by L1). The rest must be listed before a build (§8.7, open).
+Readers that still see a detached far Sim (stand-in, `Owner` null): any path that walks every description's career and reads `CareerLoc.Owner`. 55 `CareerLoc.Owner` reads in 26 EA files and 33 location / owner reads in the NRaas sources; most need an instantiated Sim (no far Sim has one) or an alarm (off by L1). Census done in §9 (56 reads in 26 EA files, 60 NRaas lines; L2 no-go until the instantiation gate G1).
 
 ### 8.3 Reattach at page-in or go-live
 
@@ -205,7 +205,7 @@ Modernization build list:
 3. Triggers (deferred): household job search, household hire / transfer at an out rabbit hole, school / field-trip keep rule, household opportunity, real estate (§3 rows; two exist).
 4. Far-Sim hook: go-live of a far worker bound for an out rabbit hole waits for page-in + reattach; mid-shift go-live ends the shift in the far model.
 5. Post-load pass: L1 then L2 at a safe tick after load-up mods; no load-path change (reason 13 stays).
-6. Census (static, before the build): every `CareerLoc.Owner` / `Career.Locations` read (55 EA sites in 26 files, 33 NRaas hits) classified: needs a Sim / needs an alarm / walks all descriptions / household-scoped. The last two classes become guards or triggers; an unclassifiable NRaas path keeps its rabbit holes in.
+6. Census (static, before the build; done, §9): every `CareerLoc.Owner` / `Career.Locations` read (55 EA sites in 26 files, 33 NRaas hits) classified: needs a Sim / needs an alarm / walks all descriptions / household-scoped. The last two classes become guards or triggers; an unclassifiable NRaas path keeps its rabbit holes in.
 7. Harness op `rhfar` (detach / unload / reattach counts, `no-location`, gained-location) and a save-reload job.
 
 Effort: census 1-2 hours; build 1-7 about 4-6 hours of agent build with selftests; game runs: SV and BP correctness (detach, build/buy exit with stand-ins, household job search, save-reload), then one large world on the Atlas ladder.
@@ -216,3 +216,123 @@ Risks:
 - Object id after page-in (i): the reattach falls back to lot + class + career; a CC rabbit hole that changes class or lot falls to EA's repair rule.
 - Uncleared per-career alarms (hunger solver, demotion, skipping work) on a far Sim (i): list before build.
 - Household rule for mod readers in (i): not equal unless each is triggered (§8.4).
+
+## 9. Read census 12-10: every read that a detached far Sim can reach (static, `docs/far-rh-census-1210`)
+
+The census §8.7 item 6 asks for before any build. Static only: Steam 1.67 decompile (`game-copy/decompiled`: Sims3GameplaySystems, Sims3GameplayObjects, Sims3StoreObjects, UI) and the NRaas sources (`game-copy/nraas-src`, read and cited, nothing copied). Nothing built or run. Ledger docs/51 §785.
+
+### 9.1 Counts [verified by grep]
+
+| Set | Pattern | Lines | Files |
+|---|---|---|---|
+| EA direct | `CareerLoc.Owner` / `CareerLoc?.Owner` | 56 | 26 |
+| EA direct | `mCurrentCareerLocation.Owner` (`CareerSelectionModel.cs:317`, `361`) | 2 | 1 |
+| EA indirect | `.Owner` on a local `CareerLocation` (`location`, `careerLoc`) | 18 | 8 |
+| EA list reads | `Career.Locations` / `SharedData.Locations` walks and counts | 25 | 9 |
+| NRaas | `CareerLoc.Owner`, `.Locations`, `CareerLocations` | 60 | 31 |
+| NRaas indirect | `.Owner` on a local location not in the line above | 5 | 4 |
+
+So the §8.2 estimates were close: 56 `CareerLoc.Owner` reads in 26 EA files (not 55), 60 NRaas lines (26 of them `CareerLoc.Owner`, not 33). The 2 + 18 extra EA reads and the 25 list reads are new.
+
+Only **L2** changes what these reads see. L1 keeps the bound `CareerLocation` and its live `Owner`, so every read below sees vanilla data under L1 [verified: L1 touches alarms and carpool only, §8.2]. Under L2 the far worker's `CareerLoc` is a stand-in whose `Owner` is null (`CareerLocation.Owner` is a `readonly` field set only by the two-argument constructor, `CareerLocation.cs:13`, `26`), and the out rabbit hole's locations are missing from `Career.Locations` and from `GetObjects<RabbitHole>`.
+
+Run classes (when the read runs, who it runs for):
+- **S** needs an instantiated Sim (an `Actor`, `CreatedSim`, an interaction or a live target). A far Sim has none, so S reads reach a stand-in only if some path instantiates a detached description before reattach.
+- **A** runs from a work-day alarm, a game-day alarm or a carpool, all removed at L1.
+- **H** runs for the active household or a selectable Sim only; household Sims are never detached.
+- **G** walks descriptions or careers that can include a far Sim (story progression, graduation, repair).
+- **V** reads live locations only (`Career.Locations`, a rabbit hole object, the location just bound); it never sees a stand-in, but it sees the smaller in-process set (§8.4).
+- **L** runs at world load, before the post-load L1/L2 pass (§8.5).
+
+Null tolerance: **T** = null-checked or `is` / `==` test (safe), **N** = dereferences `Owner` (NRE on a stand-in). Risk if reached under L2: crash (NRE; in a mod, a caught script error that aborts the scenario), wrong (different but valid behaviour), harmless.
+
+### 9.2 EA reads (76 owner lines plus the list reads, 37 groups) [verified unless marked]
+
+| # | Type.method (file:line) | Reads | Class | Null | Risk if reached under L2 | Needs |
+|---|---|---|---|---|---|---|
+| E1 | `Phone` call-in-sick `OnCallFinished` (`Phone.cs:5287`) | actor's job rabbit-hole id | S | N | crash | G1 |
+| E2 | `Restaurant.GetCostForSim` (`Restaurant.cs:391`) | `== this` (work discount) | S | T | harmless | none |
+| E3 | `Stadium.PlayerWinPercentage` (`Stadium.cs:1267`) | `== this` | S | T | harmless | none |
+| E4 | `Teleporter.DoTeleport` (`Teleporter.cs:145`), `RoutineMachine.DoTeleport` (`RoutineMachine.cs:919`, `923`) | school owner / `OfficeLocation` as destination | S | N (null target) | crash or failed teleport [inferred] | G1 |
+| E5 | `RabbitHole` interactions: fake-sick exit (`RabbitHole.cs:548`), `ShouldPushOnSim` (`2456`), `InRabbitHole` (`3290`); `RecipeShoppingRabbitHole` (`:94`), `ShoppingRabbitHole` (`:289`) `InRabbitHole` | `== Target` | S | T | wrong (no workplace branch) | G1 |
+| E6 | `Sim.CareerLocation` meta object (`Sim.cs:46667`) | owner as `IMetaObject` | S | T (returns null) | wrong [inferred: callers not traced] | G1 |
+| E7 | `Sim.SetDefaultGraduatedStateIfNeccessary` (`Sim.cs:52249-52251`), `Sim.IsScenarioForSetObjectWorklotBonus` (`Sim.cs:54035`) | owner name / lot | S | T | harmless | none |
+| E8 | `AgeUp.RunNonPersistable` (`AgeUp.cs:427-430`), `AgeUpNpcSituation` ctor (`AgeUpNpcSituation.cs:172-175`) | Film job's owner matched against Film locations | S | T (no match, no transfer) | wrong | G1 |
+| E9 | `TraitFunctions.AddToInventory` kleptomaniac steal (`TraitFunctions.cs:2373`) | owner as steal source | S | N [inferred] | crash | G1 |
+| E10 | `Astronomer.StartWorking` / `FinishWorking` (`Astronomer.cs:194`, `203`) | `is IStellarObservatory` | S | T | harmless | none |
+| E11 | `Career.CarpoolLotEndLocation` (`Career.cs:2122`) | owner proxy lot | A (carpool) | N | crash (NRaas notes this script error, `OmniCareer.cs:1938`) | L1 `RemoveCarpool` |
+| E12 | `Career.CreateWorkInteractionInstance` (`Career.cs:2238`), `Career.StartWorking` (`3068`) | work interaction target, went-to-work event | S / A | N (2238) / T (3068) | crash | L1 + G1 |
+| E13 | `Career.GetNewOccupationTnsText` (`Career.cs:3229`) | owner name; called by `CareerManager` right after binding a live location (`CareerManager.cs:488`) | V | N | harmless (never a stand-in) | none |
+| E14 | `Career.LeaveJobNow` (`Career.cs:3669`) | owner for clean-up | G (fire, retire, repair) | T (`Career.cs:3667`) | harmless | none |
+| E15 | `Career.CheckForHolidayBonus` (`Career.cs:3878`) from `HolidayManager.OnGiveHolidayBuff` over `Household.ActiveHousehold.Sims` (`HolidayManager.cs:361-367`) | owner id | H | N | crash only if a household Sim were detached (never) | household rule |
+| E16 | `Career.OnLoadFixup` (`Career.cs:2681-2695`), `RepairLocation` (`2768`), `FindClosestCareerLocation` (`3558-3569`) | every live location of the career | V / L | n/a | wrong (subset pick, §8.4) | §8.4 triggers |
+| E17 | `Career.TransferBetweenCareerLocations` (`Career.cs:2796-2833`) | old location's owner for map tag and opportunity retarget | G (repair, NRaas transfers) | T (map tag only with `CreatedSim`; `2816` null check) | harmless | none |
+| E18 | `Career` boss / coworker fallback over the other locations (`Career.cs:4555`, `4654`) | workers of every other live location | V, **household path** | n/a | wrong: far workers moved to stand-ins are not candidates; a household Sim whose own location has no candidate boss or coworker picks from a smaller pool than vanilla | R2 |
+| E19 | `CareerEventManager.IsValidToTriggerCareerEvent` (`CareerEventManager.cs:214`) | owner proxy vs Sim's current rabbit hole | S (`CreatedSim`, at work) | N | crash | G1 |
+| E20 | `CareerSelectionModel` (`CareerSelectionModel.cs:89`, `317`, `361`) | job UI over live locations | H / V | n/a | wrong (subset; household job UI) | §8.4 trigger (exists) |
+| E21 | `Criminal.GetArrested.RunEvent` (`Criminal.cs:182`) | owner | S (career event at work) | N [inferred] | crash | G1 |
+| E22 | `LawEnforcement` / `Medical` beeper handlers (`LawEnforcement.cs:960`, `Medical.cs:1071`) | work interaction target | S (`CreatedSim`) | N | crash | G1 |
+| E23 | `Occupation.OfficeLocation` (`Occupation.cs:390`), read by `PickUpFoodAtRabbitholeJob` (`:69`), E4 | `CareerLoc?.Owner` | S | T (returns null) | wrong (no target) | G1 |
+| E24 | `Occupation.RegularWorkDayEndAlarmHandler` (`Occupation.cs:3227`, `3250`) | owner id for the fake-sick TNS | A | N | crash | L1 `Cleanup` |
+| E25 | `Occupation.CheckForReward` anniversary sculpture (`Occupation.cs:3296`) | owner name | S | N | crash | G1 |
+| E26 | `Occupation.ScheduleCarpoolDebug` (`Occupation.cs:4017`, `4021`) | owner proxy lot; selectable only (`4003`) | H | N | crash only for a household Sim (never) | household rule |
+| E27 | `ProSports.GamesTillSeasonEnds` (`ProSports.cs:483`) | `is IStadium` | G / UI | T | harmless | none |
+| E28 | `ProSports.GameDayEndAlarmHandler` (`ProSports.cs:678-683`), `ScheduleGameDayCarpool` (`746`, `750`) | stadium scores, carpool lot | A (game-day alarms removed by `ProSports.Cleanup`, `ProSports.cs:1000-1008`; carpool by the `RemoveCarpool` override, `754-760`) | N | crash | L1 (covered by `Cleanup` + `RemoveCarpool`) |
+| E29 | `ProSports.StartGame` (`ProSports.cs:850`) | event target | S | T | harmless | none |
+| E30 | `School.ApplyGraduation` (`School.cs:2213-2215`), run over every graduating Sim (`School.cs:2080`) | school owner name for alma mater | G | T | wrong (generic alma mater name instead of the school's) | R3 |
+| E31 | `WorkMapTag.Target` (`WorkMapTag.cs:75`) | owner proxy | H | N | household never detached | household rule |
+| E32 | `CarOwnable.AddInteractions` (`CarOwnable.cs:571-580`) | drive-to-work/school target | S | N (null target pair) | wrong / crash [inferred] | G1 |
+| E33 | `Opportunity.MapTagTarget` (`Opportunity.cs:904`), `CheckRequirement` (`3124-3126`); `OpportunityManager` event / completion / setup targets (`OpportunityManager.cs:3087`, `3092`, `3611`, `3616`, `4618-4628`) | actor's job / school owner; rabbit holes of a type | H (opportunity owner) | N | household never detached; type lists are the subset | §8.4 trigger (exists) |
+| E34 | `Tablet.ShowShoppingDialog` (`Tablet.cs:2210`) | `== bookstore` | S | T | harmless | none |
+| E35 | `Business` meeting interactions (`Business.cs:636-653`, `729-731`) | live locations, null-checked | V / S | T | harmless | none |
+| E36 | `FieldTripSituation` ctor (`FieldTripSituation.cs:330-332`) | school owner of the trip's (household) school | H | N | crash only if the household's school were out | §8.4 school keep rule |
+| E37 | `CharacterImportCommands` (`CharacterImportCommands.cs:502-504`), `CharacterImportOnGameLoad` (`:1211-1253`), dreams / challenge `Locations.Count` (6 lines), `GetJob` (`GetJob.cs:177`, `197`) | live locations or counts | L / V / G | n/a | wrong (a career with every location out looks absent, §8.4) | §8.4 (i) |
+
+By class (the 58 direct lines): S 30, A 6, H 14, V 3, G/T 5. If a stand-in reached them: 27 are null-tolerant, 31 dereference `Owner` or hand it on as a target. After the design's guards (L1, household rule, school keep rule) only S lines and the 5 G/T lines can still reach a stand-in, and every G/T line is null-tolerant.
+
+### 9.3 NRaas reads (65 lines in 24 groups) [verified unless marked; read and cited only]
+
+| # | Type.method (file:line) | Reads | Class | Null | Risk if reached under L2 | Needs |
+|---|---|---|---|---|---|---|
+| N1 | `Corrections.FixCareer` (`NRaas/Helpers/Corrections.cs:60-137`) | null owner, proxy or slots: "Missing Rabbithole", then closest location transfer or `LeaveJobNow(kJobBecameInvalid)` | L (Overwatch `CleanupCareers`, `allowDrop` true, `NRaasOverwatch/.../Loadup/CleanupCareers.cs:41`, `45`); `SafeStore.cs:133` passes `allowDrop` false (no replace branch) | T | wrong (job moved or dropped) if it ever ran with a stand-in; it runs at load only (`DelayedLoadupOption`, `OnDelayedWorldLoadFinished`) | L2 after the load-up mods (§8.5, as designed) |
+| N2 | Overwatch `CleanupCareers` worker loop (`CleanupCareers.cs:57-66`) | live rabbit holes' workers | L | n/a | harmless | none |
+| N3 | `CareerRabbitholeMatchScoring` (`NRaas/Scoring/CareerRabbitholeMatchScoring.cs:27`) | owner returned | G | T | harmless | none |
+| N4 | `CareerRabbitholeScoring.IsHit` (`NRaas/Scoring/CareerRabbitholeScoring.cs:51`, `59`) | `CareerLoc.Owner.Guid`, no null check | G (story-progression scoring over descriptions) | N | crash (mod) | R4 |
+| N5 | NRaas Career `CareersBooter` (`CareersBooter.cs:202-214`), StoryProgression `Retired.OnWorldLoadFinished` (`Retired.cs:298-303`) | add NRaas career locations to live rabbit holes at world load | L | n/a | wrong: a rabbit hole re-made by EA startup at page-in lacks these locations, so their workers cannot reattach and fall to the gone-rabbit-hole rule [inferred: depends on whether page-in restores the saved `CareerLocations` dictionary] | R5 |
+| N6 | NRaas Career `GetJobInRabbitHoleEx` (`:102-104`), `PlayGame` (`:146`), `WorkInRabbitHoleEx` (`:177`) | target rabbit hole's locations | S | T | harmless | none |
+| N7 | `HomeSchooling` (`NRaasCareer/.../HomeSchooling.cs:215`) | owner proxy lot | dead code (inside the comment block 206-248) | | none | none |
+| N8 | `OmniCareer` (`OmniCareer.cs:374`, `808-810`, `855`, `1940`) | shared locations, live rabbit holes, null-checked carpool lot | V / A | T | harmless | none |
+| N9 | MasterController `ChooseCareerOption` (`ChooseCareerOption.cs:89`, `193`) | live locations, user menu; transfer from the stand-in | V / G (any Sim the user picks), **household path** | T (E17) | wrong (subset menu for a household Sim) | R2 + trigger |
+| N10 | MasterController Cheats `ChangeAlmaMater` (`:85`), `GotoSchool` (`:66`), `GotoWork` (`:63`) | live rabbit holes; owner as interaction target via `CreatedSim` | V / S | N (66, 63) | crash | G1 |
+| N11 | Shooless Routine Machine `TeleportToWorkOrSchoolEx` (`:56`) | school owner proxy | S | N | crash | G1 |
+| N12 | StoryProgression `ManagerCareer` (`ManagerCareer.cs:316`, `496-498`) | deed owner (`ManagerMoney.GetDeedOwner` null-safe, `ManagerMoney.cs:139`); `ValidCareer` returns false for a null owner | G | T | wrong: 13 career scenarios skip the far Sim (`ValidCareer` callers, e.g. `ManageCareerScenario.cs:87`, `CareerPushScenario.cs:85`); plausible, the far model owns the job | none |
+| N13 | `ManagerCareer` rabbit-hole walk (`:1133-1135`) | live rabbit holes | V | n/a | wrong (subset) | §8.4 (i) |
+| N14 | `CareerHiredBaseScenario` (`:105-112`) | owner, null-checked | G | T | harmless | none |
+| N15 | `FindJobScenario` (`:248-251`, `406-411`, `597`, `615`) | owner of a closest live location; push to the job's rabbit hole | G / V / S | T (248), live (411), S (597) | wrong (subset pick, household path when it manages household members) | §8.7 risk (exists), G1 |
+| N16 | StoryProgression Career `GoToSchoolInRabbitHoleEx` (`:456`) | owner as target via `CreatedSim` | S | N | crash | G1 |
+| N17 | `AssignSchoolScenario` (`:131-145`, `236-238`) | school `Locations`, live rabbit holes | V | n/a | wrong (subset) | R3 |
+| N18 | `CoworkerBaseScenario` (`:169`), `NewBossScenario` (`:151`, `165`) | other locations' workers; deed owner (null-safe) | V / G | T | wrong (smaller candidate pool) | R2 |
+| N19 | `PrivateAssignSchoolScenario.Allow` (`:74`), `PublicAssignSchoolScenario.Allow` (`:71`) | `school.CareerLoc.Owner.LotCurrent`, no null check | G (every child description) | N | crash (mod) | R3 |
+| N20 | `PrivateAssignSchoolScenario` (`:103-107`, `254`), `PublicAssignSchoolScenario` (`:118`), `HomeAssignSchoolScenario` (`:80`) | live locations, null-checked | V | T | harmless | none |
+| N21 | `SchoolFeesScenario` (`:95-104`) | null-checked | G | T | harmless | none |
+| N22 | `MeetTheWorkerScenario` (`:77-96`) | null-checked | G | T | harmless | none |
+| N23 | StoryProgression Money `BossyScenario`, `HonchoScenario` (`:45`) | null-checked | G | T | harmless | none |
+| N24 | Woohooer `VisitRabbitholeEx` (`:184`, `254`), `TakeElevatorToTopEx` (`:143`) | `== Target` | S | T | harmless | none |
+
+NRaas lines that crash on a stand-in from a non-Sim path: 4 (N4 two, N19 two). S-class NRaas lines that crash: 4 (N10 two, N11, N16).
+
+### 9.4 Findings
+
+1. **G1, instantiation gate (new, blocks L2).** 30 of the 58 direct EA reads are S-class (12 NRaas lines too): they need a Sim object, and 12 S groups dereference `Owner` (E1, E4, E9, E12, E19, E21, E22, E25, E32; N10, N11, N16). They are safe only if no path instantiates a detached far worker before reattach. §8.3 covers our own go-live, but EA instantiates descriptions on many paths (visitors, services, situations, story progression, NRaas): every one funnels into the `SimDescription.Instantiate` overloads (`SimDescription.cs:4709-4807`). A reattach there needs the rabbit hole in, and a page-in is deferred (§3), so the gate must either refuse or defer the instantiation, or keep L2 only for workers that EA cannot instantiate. Not designed yet [inferred: no existing instantiation hook in ts3fixes reattaches careers].
+2. **R2, household career locations (household rule).** E18 (`Career.cs:4555`, `4654`) and N9 / N18 read the workers of every other location of a career. A household Sim's boss or coworker pick falls back to those, so a stand-in worker missing from them makes the household result differ from vanilla. Rule: L2 never unloads any location of a career that a household member holds, nor of the school career while the household has a school-age member. This is a new §8.4 precondition.
+3. **R3, schools stay in.** N19 (NRaas `Private` / `PublicAssignSchoolScenario.Allow`) throws for a far child whose school is a stand-in, and E30 / N17 give a different result. Schools are 1 rabbit hole per world: keep every school rabbit hole in (drops 1 from the §8.6 counts).
+4. **R4, NRaas StoryProgression present.** N4 throws inside NRaas scoring for any scored far worker on a stand-in. A NRaas fix is not ours to ship. Until NRaas reads are handled (upstream PR per memory other-mod-bugs-upstream-pr), L2 stays off when NRaas StoryProgression is loaded. N12 (13 scenarios skip a far Sim with a null owner) is wrong but plausible.
+5. **R5, NRaas-added locations.** NRaas Career and StoryProgression `Retired` add locations to rabbit holes at world load (N5). Reattach must snapshot the rabbit hole's `CareerLocations` keys at L2 and re-add a missing key after page-in the way EA's two-argument constructor does, or those workers fall to the gone-rabbit-hole rule [inferred: depends on whether page-in restores the saved dictionary, I-784-9 family].
+6. **L1 is clean.** Every read sees the live `Owner` under L1. L1's own A-class reads (E11, E12, E24, E28) are covered by `Cleanup` + `RemoveCarpool`, including the ProSports game-day alarms and carpools (`ProSports.cs:754-760`, `1000-1008`).
+7. **Correction to §8.1 / V-784-2.** Not every work-day alarm is `NeverPersisted`. The one-shot go-to-work alarm is `AlwaysPersisted` (`Occupation.cs:3413`, removed by `CleanUpAlarmHandles`), and the demotion alarm (`Career.cs:4206`, removed only by `RemoveDemotionAlarm`, `4210`) and the ProSports game-day alarms (`ProSports.cs:897-900`, armed only from `SetLevel` with a `CreatedSim`, `888`) are also `AlwaysPersisted`. A save taken while a far worker is under L1 lacks the go-to-work one-shot and the ProSports game-day alarms, so it is not byte-equal to vanilla. Reattach must re-arm the game-day alarms (`OnSetupWorkDayAlarms` does not), and §8.5 "save stays vanilla" holds only in the sense of no mod data.
+
+### 9.5 Go / no-go for the 4-6 h build
+
+- **L1 (logic detach) with the far-Sim career step: GO**, with finding 7 added to its build item (ProSports game-day re-arm at reattach; the missing persisted alarms accepted for far Sims, plausible).
+- **L2 + option (i): NO-GO** until G1 is designed (finding 1). Then add R2-R5 as preconditions. With G1 designed and R2-R5 in, every remaining read is null-tolerant or reads the live subset that §8.4 already accepts. Gain on SV / BP stays 10-50 objects (§8.6), so L2 waits for the Atlas ladder anyway.
+- Build list change (§8.7): item 1 gets R2-R5; item 4 becomes G1 at the `SimDescription.Instantiate` funnel; item 6 is done (this section).
