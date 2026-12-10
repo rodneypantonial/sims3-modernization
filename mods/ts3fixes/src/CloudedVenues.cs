@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
@@ -253,23 +254,55 @@ namespace Ts3Fixes
         {
             public void SetLotHook(Lot lot)
             {
+                // docs/370 §203: this runs inside EA's native lot-membership event (World event 0x11, fired from the object transform
+                // update mid-animation / mid-SetPosition); a native page-in or slice flush there re-enters EA's lot load under live native
+                // frames (EA 1.69 crash fix2l 12-10). Natural arrivals are handled at the next CbStep; harness arms keep the old order.
+                bool defer = CloudedVenuesCore.ArrivalDefers(Instantiator.kCloudedArrivalDefer, sVnTeleArm || sCaArm);
                 try
                 {
                     if (lot != null && VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0)
                     {
                         // "-load": a Sim placed while the world loads (before EA's world start, docs/370 §146: residents on their born
                         // homes, a load path no H1-H6 hook can see); the natural-flow forbid stays on play-time misses only
-                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed" + (sVnTeleArm ? "-tele" : !sCbWorldStarted ? "-load" : "") + " lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
-                        VnDest(lot, "arrival");
+                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed" + (sVnTeleArm ? "-tele" : !sCbWorldStarted ? "-load" : "") + " lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName + (defer ? " deferred" : ""));
+                        if (!defer) VnDest(lot, "arrival");
                     }
                 }
                 catch (Exception) { }
                 try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }   // docs/399 S5
-                try { CaArrive((Sim)(object)this, lot, sVnTeleArm || sCaArm ? "harness" : "arrival"); } catch (Exception) { }   // docs/391 MP-1 cloudedarrive: every clouded state, lever or not
+                if (defer) VnArrivalQueue((Sim)(object)this, lot);
+                else try { CaArrive((Sim)(object)this, lot, sVnTeleArm || sCaArm ? "harness" : "arrival"); } catch (Exception) { }   // docs/391 MP-1 cloudedarrive: every clouded state, lever or not
                 SetLotOrig(lot);
             }
             public void SetLotOrig(Lot lot) { } // receives Sim.InternalOnSetLotCurrent(Lot)
         }
+
+        // >>> docs/370 §203 cloudedarrivaldefer: H8 arrivals (venue backstop + cloudedarrive) queued in the native event, run at CbStep
+        const int kVnArrDeferred = 6172, kVnArrRun = 6173;
+        const int kVnArrMax = 256;   // a burst past it (mass placement) keeps the oldest; the CbScan must-load and H1 / H2 still page those lots in
+        static readonly List<KeyValuePair<Sim, Lot>> sVnArrivals = new List<KeyValuePair<Sim, Lot>>();
+        static void VnArrivalQueue(Sim s, Lot lot)
+        {
+            if (lot == null || CbCount() <= 0 || sVnArrivals.Count >= kVnArrMax) return;   // no clouded lot: nothing to page in, nothing queued
+            sVnArrivals.Add(new KeyValuePair<Sim, Lot>(s, lot));
+            PatchCounters()[kVnArrDeferred]++;
+        }
+        // CbStep, every tick before CaStep: the same work the hook did in place, in queue order, on our task's stack
+        static void VnArrivalStep()
+        {
+            if (sVnArrivals.Count == 0) return;
+            KeyValuePair<Sim, Lot>[] q = sVnArrivals.ToArray();
+            sVnArrivals.Clear();
+            foreach (KeyValuePair<Sim, Lot> a in q)
+            {
+                Sim s = a.Key; Lot lot = a.Value;
+                PatchCounters()[kVnArrRun]++;
+                try { if (VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0) VnDest(lot, "arrival"); } catch (Exception) { }
+                // the arrival still holds only while the Sim stands on that lot (it may have walked on or gone since the event)
+                try { if (CloudedVenuesCore.ArrivalHolds(s != null && !s.HasBeenDestroyed, s != null && s.LotCurrent == lot)) CaArrive(s, lot, "arrival"); } catch (Exception) { }
+            }
+        }
+        // <<< docs/370 §203
 
         public class VnRealEstate
         {

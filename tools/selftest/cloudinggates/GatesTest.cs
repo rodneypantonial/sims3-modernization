@@ -111,6 +111,14 @@ static class GatesTest
             int want = !born || off || own ? 0 : on ? 1 : act && cb && pl ? 2 : 0;
             Eq(want, CloudedVenuesCore.Dest(on, act, cb, born, off, own, pl), "dest row " + i);
         }
+        // docs/370 sec. 203: H8 arrival work leaves EA's native lot event (deferred) unless the switch is off or a harness arm reads it in place
+        Eq(true, CloudedVenuesCore.ArrivalDefers(true, false), "arrival defer on: natural arrival deferred");
+        Eq(false, CloudedVenuesCore.ArrivalDefers(false, false), "arrival defer off: in place (old order)");
+        Eq(false, CloudedVenuesCore.ArrivalDefers(true, true), "harness arm: in place (reads the result in the same call)");
+        Eq(false, CloudedVenuesCore.ArrivalDefers(false, true), "off + harness: in place");
+        Eq(true, CloudedVenuesCore.ArrivalHolds(true, true), "queued arrival: live Sim still on the lot runs cloudedarrive");
+        Eq(false, CloudedVenuesCore.ArrivalHolds(true, false), "queued arrival: Sim walked on, nothing arrived");
+        Eq(false, CloudedVenuesCore.ArrivalHolds(false, true), "queued arrival: Sim gone");
 #endif
 #if CREATE
         // ---- creation detector (CloudedCreateCore) ----
