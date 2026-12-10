@@ -127,13 +127,15 @@ namespace Ts3Fixes
             }
         }
 
-        // the router's footprint class: species and age of a Sim; anything else is not memoised
+        // the router's footprint class: species and age of a Sim; anything else (and every household, selected or unknown-scope Sim) is not memoised
         static bool ShoreClass(IScriptProxy h, out uint cls)
         {
             cls = 0;
             Sim s = h != null ? h.Target as Sim : null;
             SimDescription d = s != null ? s.SimDescription : null;
             if (d == null) return false;
+            // a cached answer is not an EA fix: household, selected and unknown-scope Sims always get EA's own call (#908 review)
+            if (!FixGateCore.Cap(true, HouseholdExempt(s))) return false;
             cls = (uint)d.Species | (uint)d.Age;
             return true;
         }
