@@ -9344,3 +9344,21 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, docs/370 §53.1 W3] `0xC6F520` is one pass with back-patched header / shared-section / side-table fields: no resume point without re-implementing it.
 - [inferred] F1 (slice the walk, classification and statics before `OutBegin`, replay `AddObject` in one step) gives a page equal to the unsliced seed when the native object generation and the static values did not move. Check: F1 exactness gate + the RUN FIRST seed-split timing.
 - [inferred] a Mono method swap on `BeginSaveObjects` / `BeginLoadObjects` would not catch native calls through the cached handle at `ctx+0x3C` (S7b). Check: static read of the swap mechanism before any S7b build.
+
+## 772. Uncloud catch-up: fishing spots replay every fire (2026-12-10, docs/370 §54.6, built, not run)
+
+- [verified, source] `FishingSpot.SetupAlarms` (from `OnStartup`) arms `ActivateSpawner`, `DeactivateSpawner` and `FishingSpotData.DepleteSpot` as `AddAlarmDay`, NeverPersisted, on the spot's lot manager; the bodies only set `mActive` / `mDepleteCount`, call `SpawnerBase.CollectionHelper.Refresh` and start / stop the spot's VFX. No Sim, household or global alarm is touched.
+- [verified, unit case] the GC-9 once-fire ends on the first-fire order: out 9:00 day 1 to 21:00 day 2 leaves the spot active where vanilla has it inactive; the full replay ends on the last deactivate.
+- [inferred] Isla Paradiso's kFishingSpot venue lots hold spots with an active window (`HourActive` != -1, tuning not read). Check: the repro's `pick lot=` line (none = no active-window spot on that world).
+- [inferred] `CollectionHelper.Refresh` per fire is cheap (two per sim day per spot). Check: `clouded-catchup` line `fires=` against the page-in cost line.
+
+## 776. Plausible uncloud catch-up: windows, negative damping, fishing net state, fire damp (2026-12-10, docs/370 §54.7, built, not run)
+
+- [inferred] I-776-1: an `ObjectSpawner` reaches `MaxSpawnCapacity` inside 24 h (spawn delay `SpawnFrequency` min..max not read per spawner tuning); at capacity it only prunes every `DeleteUntakenObjectFrequency` (3 h default) and respawns, so the last 24 h stand for any dt. Check: `spawner` op items = capacity after a long dt.
+- [inferred] I-776-2: auto-grow (p = 0.5 a stage a day, no wilting on a born lot) takes a plant from Planted to Harvest in ~8 days; 240 h covers it and the fruit cycle after. Check: `catchupstate` stages after a 30-day outage vs a 10-day one.
+- [inferred] I-776-3: a fishing spot whose activate and deactivate hours tie ends inactive (EA's fire order for equal times not read). EA adds 0.01 h only to the deplete hour.
+- [inferred] I-776-4: no pest / roach mechanism runs on lot objects without a Sim (none in the §54.1 catalogue or the docs/clouded-mutations-objtime census).
+- [inferred] I-776-5: a `Fire` alive at a re-cloud page-out pages with the lot and resumes through the alarm carry; either way `CxFireDamp` puts out any `Fire` present at page-in. Check: a forced fire before `recloud-out`, then `fires=0` and `fires-out=1` after the page-in.
+- [verified, Fire.cs] spread every 5 min (`kSpreadFrequency`), lifetime 180 min, up to 35 fires per lot; `StateChangeObjects` destroys burnt objects and leaves `AshPile`s; `ExtinguishFire` destroys the fire and the spread fires on its burning objects' tiles.
+- [verified, BeekeepingBox.cs] `ProduceHoney` every 5 h up to `kHoneyStorageLimit` 5; at the limit it removes the alarm from `AlarmManager.Global`, but the alarm lives on the lot manager (an EA bug: it keeps firing and returning).
+- [verified, FishingSpotData.cs] `ActivateSpot` sets active and clears the deplete flag and the catch count; `DepleteSpot` only sets the flag; `DeactivateSpot` clears active and stops the VFX: the net state is the last of each.

@@ -170,13 +170,13 @@ static class CloudedCensusTest
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
-    sealed class FakeAlarm { public string Key; public double Left, Period; public bool Allowed, Once; public CloudedCore.CatchUpFire OnFire; }
+    sealed class FakeAlarm { public string Key; public double Left, Period, Window; public bool Allowed, Once; public CloudedCore.CatchUpFire OnFire; public string Owner, Group; public int Cap; }
     static int RunFake(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order)
     {
         CloudedCore.CatchUpSnapshot snap = delegate
         {
             List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
-            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; l.Add(a); }
+            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; l.Add(a); }
             return l;
         };
         CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
@@ -242,7 +242,83 @@ static class CloudedCensusTest
         live.Clear(); sh.Clear(); order.Clear();
         live.Add(new FakeAlarm { Key = "late", Left = 40, Period = 0, Allowed = true, Once = true });
         Check(RunFake(live, 13, 100, sh, out capped, order) == 0 && Math.Abs(sh["late"] - -13) < 1e-9, "once: not due, moved by dt");
+        // docs/370 §54.6 catch-up items: callback key -> item; the item name itself and unknown keys map to nothing
+        Check(CloudedCore.CatchUpItem("FishingSpot.ActivateSpawner") == "fishingspot" && CloudedCore.CatchUpItem("FishingSpot.DeactivateSpawner") == "fishingspot"
+            && CloudedCore.CatchUpItem("FishingSpotData.DepleteSpot") == "fishingspot", "item: fishing-spot callbacks");
+        Check(CloudedCore.CatchUpItem("fishingspot") == null && CloudedCore.CatchUpItem("Plant.EvaluatePlantGrowth") == null && CloudedCore.CatchUpItem(null) == null, "item: name, other and null keys are no callback");
+        // §54.6 why full replay: out 9:00 day 1 -> 21:00 day 2 (dt 36 h), activate daily at 8:00 (11 h left), deactivate at 20:00 (23 h left).
+        // Full replay ends on the 20:00 day 2 deactivate (vanilla: inactive); the once-fire ends on the 8:00 day 2 activate (wrong)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "act", Left = 11, Period = 24, Allowed = true });
+        live.Add(new FakeAlarm { Key = "deact", Left = 23, Period = 24, Allowed = true });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 3 && string.Join(",", order.ToArray()) == "deact@11,act@23,deact@35", "item: full replay ends on the last deactivate");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "act", Left = 11, Period = 24, Allowed = true, Once = true });
+        live.Add(new FakeAlarm { Key = "deact", Left = 23, Period = 24, Allowed = true, Once = true });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 2 && string.Join(",", order.ToArray()) == "deact@11,act@23", "item: the once-fire ends active (the gap the switch closes)");
         Check(Math.Abs(CloudedCore.CatchUpFirst(17, 24, 0, 52) - 21) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(4, 24, 0, 52) - 8) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(20, 24, 0, 52) - 24) < 1e-9 && Math.Abs(CloudedCore.CatchUpFirst(3, 0, 10, 52) - 13) < 1e-9, "first fire: day phase kept, at 24 not 0; one-shot from its set time");
+    }
+
+    // docs/370 §54.7 plausible catch-up: windows, negative caps, fishing net state (plausibility, not equality with vanilla)
+    static int sChain;
+    static FakeAlarm Chain(List<FakeAlarm> live, string key, double left, double rearm, double window, string owner, string group, int cap)
+    {
+        FakeAlarm f = new FakeAlarm { Key = key + "#" + (sChain++), Left = left, Allowed = true, Window = window, Owner = owner, Group = group, Cap = cap };
+        f.OnFire = delegate { if (rearm > 0) live.Add(Chain(live, key, rearm, rearm, window, owner, group, cap)); };
+        return f;
+    }
+    static void CatchUpPlausible()
+    {
+        bool capped; Dictionary<object, double> sh = new Dictionary<object, double>(); List<string> order = new List<string>();
+        List<FakeAlarm> live = new List<FakeAlarm>();
+        // plant growth, 30 clouded days, window 240 h: 10 fires (one per day of the window), not 30; the 5:00 phase is kept
+        live.Add(new FakeAlarm { Key = "plant", Left = 17, Period = 24, Allowed = true, Window = CloudedCore.CatchUpWindowH("Plant.EvaluatePlantGrowth") });
+        Check(RunFake(live, 720 + 52, 100, sh, out capped, order) == 10 && sh.Count == 0 && order[0] == "plant@549", "window: 30 days of plant growth replay the last 10 days only, hour kept");
+        // dt shorter than the window = the full replay (exact for short outages)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "plant", Left = 17, Period = 24, Allowed = true, Window = 240 });
+        Check(RunFake(live, 52, 100, sh, out capped, order) == 2 && string.Join(",", order.ToArray()) == "plant@21,plant@45", "window: dt under the window = full replay");
+        // spawner chain (one-shot re-armed every 4 h), 200 h out, window 24 h: starts at 176 + 3, 6 fires, not 50
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(Chain(live, "spawn", 3, 4, CloudedCore.CatchUpWindowH("ObjectSpawner.TriggerSpawn"), "spawner", null, 0));
+        Check(RunFake(live, 200, 100, sh, out capped, order) == 6 && order[0].EndsWith("@179"), "window: spawner chain replays its last 24 h only");
+        Check(CloudedCore.CatchUpWindowH("NectarRack.GenerateDailyBottles") == 24 && CloudedCore.CatchUpWindowH("BeekeepingBox.ProduceHoney") >= 25
+            && CloudedCore.CatchUpWindowH("PreparedFood.ForceSpoil") == 0 && CloudedCore.CatchUpWindowH(null) == 0, "window: nectar one day, honey fills its 5 jars (5 x 5 h), spoil and unknown not windowed");
+        // negative damping: fresh food re-arming its 8 h spoil step, 100 h out: 2 steps per food (mid-range), not 12 (Horrifying)
+        live.Clear(); sh.Clear(); order.Clear();
+        string g; int cap = CloudedCore.CatchUpNegCap("PreparedFood.ForceSpoil", out g);
+        live.Add(Chain(live, "spoilA", 8, 8, 0, "foodA", g, cap));
+        live.Add(Chain(live, "spoilB", 4, 8, 0, "foodB", g, cap));
+        Check(cap == 2 && g == "spoil" && RunFake(live, 100, 100, sh, out capped, order) == 4, "negative: spoil damped to 2 steps per food");
+        // trash pile: fresh -> old fires, old -> ancient (same group) is held: one ageing step at most
+        live.Clear(); sh.Clear(); order.Clear();
+        string tg; int tc = CloudedCore.CatchUpNegCap("TrashPile.AlarmCallbackFreshToOld", out tg);
+        FakeAlarm t = new FakeAlarm { Key = "fresh", Left = 10, Allowed = true, Owner = "pile", Group = tg, Cap = tc };
+        t.OnFire = delegate { live.Add(new FakeAlarm { Key = "old", Left = 20, Allowed = true, Owner = "pile", Group = tg, Cap = tc }); };
+        live.Add(t);
+        Check(tc == 1 && RunFake(live, 200, 100, sh, out capped, order) == 1 && string.Join(",", order.ToArray()) == "fresh@10", "negative: trash takes one ageing step");
+        string ng; Check(CloudedCore.CatchUpNegCap("Plant.EvaluatePlantGrowth", out ng) == 0 && ng == null, "negative: growth (positive) has no cap");
+        // fire at page-out: the damp runs before the replay, so the fire's spread / burn alarms (lot-local, once-fired by GC-9) are
+        // gone with the extinguished fire: nothing fires, nothing burns (CxFireDamp order is a wiring check in run.ts)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "TestSpread", Left = 0.05, Period = 5.0 / 60, Allowed = true, Once = true });
+        live.Add(new FakeAlarm { Key = "StateChangeObjects", Left = 0.2, Allowed = true, Once = true });
+        Check(RunFake(live, 6, 100, sh, out capped, order) == 2, "fire: undamped, the spread and burn alarms fire at page-in");
+        live.RemoveAll(delegate(FakeAlarm f) { return f.Key == "TestSpread" || f.Key == "StateChangeObjects"; });   // ExtinguishFire disposes them
+        order.Clear();
+        Check(RunFake(live, 6, 100, sh, out capped, order) == 0, "fire: damped first, no burn fire at page-in");
+        // fishing spot net state: active 8:00, deplete 10:00, inactive 20:00. Out 9:00 day 1 -> 21:00 day 2 (dt 36): inactive, deplete set
+        Check(CloudedCore.FishNet(11, 23, 13, 36) == (CloudedCore.kFnDeactivate | CloudedCore.kFnDeplete), "fish: ends on the 20:00 deactivate, deplete after the last activate");
+        // out 9:00 day 1 -> 15:00 day 2 (dt 30): last activate 8:00 day 2 after the 20:00 deactivate; deplete 10:00 day 2 after it
+        Check(CloudedCore.FishNet(17, 5, 19, 30) == (CloudedCore.kFnActivate | CloudedCore.kFnDeplete), "fish: active window, deplete after activate");
+        // out 9:00 day 1 -> 8:30 day 2 (dt 23.5): deplete 10:00 day 1 came before the 8:00 activate, which clears it
+        Check(CloudedCore.FishNet(23.5, 11.5, 1.5, 23.5) == CloudedCore.kFnActivate, "fish: a deplete before the last activate is cleared");
+        // out 9:00 -> 9:30 same day (dt 0.5): nothing fired, state untouched
+        Check(CloudedCore.FishNet(22.5, 10.5, 0.5, 0.5) == 0, "fish: no fire in dt = no change");
+        // out 7:00 -> 9:00 (dt 2): activate fired at 8:00, deplete (10:00) not yet: active, not depleted
+        Check(CloudedCore.FishNet(23, 11, 1, 2) == CloudedCore.kFnActivate, "fish: activate only");
+        Check(CloudedCore.FishNet(-1, -1, -1, 50) == 0 && CloudedCore.FishNet(10, -1, -1, 50) == CloudedCore.kFnActivate, "fish: absent alarms, no deactivate alarm = stays active");
+        Check(CloudedCore.DailyLastFire(17, 52) == 45 && CloudedCore.DailyLastFire(5, 2) == -1 && CloudedCore.DailyLastFire(-1, 52) == -1, "fish: last daily fire in (0, dt]");
     }
 
     // docs/370 sec. 49: root creation detector
@@ -1364,6 +1440,7 @@ static class CloudedCensusTest
         Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");
         CatchUp();
+        CatchUpPlausible();
         Hooks();
         CreateDetect();
         // re-cloud on demand (docs/370 §75): every never-re-cloud fact refuses at yes and at unknown; pins and residential do not

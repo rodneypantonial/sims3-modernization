@@ -264,6 +264,19 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/370 §54.6 catch-up items
+  ['catch-up item matches the item name', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 0; i < row.Length; i++) if (row[i] == key) return row[0];'],
+  ['catch-up item skips its first callback', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 2; i < row.Length; i++) if (row[i] == key) return row[0];'],
+  ['catch-up item returns the key', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return key;'],
+  // docs/370 §54.7 plausible catch-up
+  ['catch-up window ignored', 'a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0;', 'a.Off = 0;'],
+  ['catch-up window applied to short dt', 'a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0;', 'a.Off = a.WindowH > 0 ? dtH - a.WindowH : 0;'],
+  ['catch-up negative cap ignored', 'if (c >= due.NegCap) { known.Remove(due.Key); damped[due.Key] = true; continue; }', 'if (false) { }'],
+  ['catch-up negative cap per lot not per object', 'if (!neg.TryGetValue(due.Owner, out m)) neg[due.Owner] = m', 'if (!neg.TryGetValue("lot", out m)) neg["lot"] = m'],
+  ['fish net activate on a tie or absent', 'if (a > d) r |= kFnActivate;', 'if (a >= d) r |= kFnActivate;'],
+  ['fish net deplete before the activate', 'if (p > 0 && p > a) r |= kFnDeplete;', 'if (p > 0) r |= kFnDeplete;'],
+  ['fish net last fire before dt 0', 'return x > 0 ? x : -1;', 'return x;'],
+  ['catch-up item drops fishing deplete', '"FishingSpot.DeactivateSpawner", "FishingSpotData.DepleteSpot" }', '"FishingSpot.DeactivateSpawner" }'],
   // docs/370 §146 pre-start hold (rerun-round-1209): ends at world start, time ceiling with the hook, pass ceiling without
   ['pre-start hold back on the pass cap', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return held < kWbdMaxPasses;'],
   ['pre-start hold without a ceiling', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return true;'],
@@ -701,4 +714,37 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   ];
   for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL season replay: ${f} missing ${n}`); process.exit(1); }
   console.log('season replay wiring ok');
+}
+
+// docs/370 §54.6 catch-up items: each switch ON in source and TUNING_XML, gated in CxAllowed after the §54 lists, CxRun's exits unchanged
+{
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
+  const cu = rd('mods/ts3fixes/src/CloudedCatchUp.cs');
+  const need: [string, string][] = [
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFishingSpots = true;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpFishingSpots value="True" />'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (CxItemOn(CloudedCore.CatchUpItem(k))) return k;'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'case "fishingspot": return Instantiator.kCloudedCatchUpFishingSpots;'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (Household.ActiveHousehold == null) return "mechanisms=none " + head + " unknown-scope";'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (lot.Household != null && lot.Household == Household.ActiveHousehold) return "mechanisms=none " + head + " household";'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) continue;'],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpPlausible = true;'],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFireDamp = true;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpPlausible value="True" />'],
+    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpFireDamp value="True" />'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (a.Allowed && !once && Instantiator.kCloudedCatchUpPlausible)'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'try { f.ExtinguishFire(); n++; } catch (Exception) { }'],
+  ];
+  for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL catch-up items: ${f} missing ${n}`); process.exit(1); }
+  // a switch whose case is missing would silently stay on the once-fire: every item row needs its case
+  const core = rd('mods/ts3fixes/src/CloudedCore.cs');
+  const items = [...core.matchAll(/new string\[\] \{ "([a-z]+)", "[A-Z]/g)].map(m => m[1]);
+  for (const it of items) if (!cu.includes(`case "${it}": return Instantiator.kCloudedCatchUp`)) { console.log(`FAIL catch-up item ${it} has no switch case`); process.exit(1); }
+  if (items.length < 1) { console.log('FAIL catch-up items: table not found'); process.exit(1); }
+  // §54.7: the fire damp runs after the household / unknown-scope exits and before the replay (no fire alarm once-fires)
+  const iHh = cu.indexOf('" household";'), iDamp = cu.indexOf('? CxFireDamp(lot) : 0;'), iRun = cu.indexOf('int fires = CloudedCore.CatchUpRun(');
+  if (!(iHh > 0 && iDamp > iHh && iRun > iDamp)) { console.log('FAIL catch-up: CxFireDamp not between the exits and CatchUpRun'); process.exit(1); }
+  // fishing-spot alarms leave the replay and get their net state once (no per-day VFX churn)
+  if (!/f\.Set\(name, a\.LeftH, \(AlarmTimerCallback\)cb\);\s*a\.Allowed = false;/.test(cu)) { console.log('FAIL catch-up: fishing alarms still replayed'); process.exit(1); }
+  console.log(`catch-up items wiring ok (${items.length})`);
 }

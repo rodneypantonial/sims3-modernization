@@ -789,6 +789,62 @@ namespace Ts3Fixes
             public object Key; public double LeftH, PeriodH; public bool Allowed; public string Name;
             public bool Once;   // docs/376 GC-9: a parked lot-local alarm, fired at most once over dt (random-equal), then moved to vanilla's phase
             public double Off, Next;   // set by CatchUpRun: virtual time it was set at, virtual time of its next fire (0 = born, dt = now)
+            public double WindowH;   // docs/370 §54.7: > 0 = replay only the last WindowH of dt (CatchUpWindowH); 0 = all of dt
+            public object Owner; public string NegGroup; public int NegCap;   // §54.7 negative damping: at most NegCap fires per owner and group
+        }
+
+        // docs/370 §54.7 plausible catch-up: callbacks whose end state after dt is reached (or forgotten) within a bounded window,
+        // so only the last window of dt is replayed. dt shorter than the window = the full replay (exact for short outages).
+        //   spawner: at capacity it only prunes (3 h) and respawns, the set after 24 h is the stationary one [inferred, I-776-1]
+        //   plant: auto-grow p = 0.5 a stage a day, Planted -> Harvest in ~8 days, then the fruit cycle repeats (240 h) [inferred, I-776-2]
+        //   honey: 5 h per jar, storage limit 5, so 30 h fills it; later fires return at the limit [verified BeekeepingBox.ProduceHoney]
+        //   nectar: GenerateDailyBottles empties and refills the rack, only the last fire survives [verified]
+        public static double CatchUpWindowH(string key)
+        {
+            switch (key)
+            {
+                case "ObjectSpawner.TriggerSpawn": case "ObjectSpawner.DeleteOldestUntakenObject": return 24;
+                case "Plant.EvaluatePlantGrowth": return 240;
+                case "BeekeepingBox.ProduceHoney": return 30;
+                case "NectarRack.GenerateDailyBottles": return 24;
+                default: return 0;
+            }
+        }
+
+        // docs/370 §54.7 fishing spot net state: the three daily alarms (activate, deactivate, deplete) only set flags, so the state at
+        // page-in is the last activate vs the last deactivate, and a deplete after the last activate. left < 0 = alarm absent; left =
+        // real hours to its next fire (a daily alarm, as CatchUpFirst). Returns kFn* bits; the caller calls deactivate or activate,
+        // then deplete (ActivateSpot clears the deplete flag). Tie activate = deactivate: deactivate wins [inferred, I-776-3].
+        // docs/370 §54.7 negative damping: decay steps an object may take in one catch-up (group, cap per object). Spoil: 2 of EA's
+        // 8 h steps (fresh food ends mid-range, never Horrifying from catch-up alone); trash, shreds: one ageing step. 0 = no cap.
+        public static int CatchUpNegCap(string key, out string group)
+        {
+            group = null;
+            switch (key)
+            {
+                case "PreparedFood.ForceSpoil": case "PreparedFood.FoodSpoilageAlarmHandler": group = "spoil"; return 2;
+                case "TrashPile.AlarmCallbackFreshToOld": case "TrashPile.AlarmCallbackOldToAncient": group = "trash"; return 1;
+                case "HarvestableShreds.AlarmCallbackDecay": group = "shreds"; return 1;
+                default: return 0;
+            }
+        }
+
+        public const int kFnActivate = 1, kFnDeactivate = 2, kFnDeplete = 4;
+        public static double DailyLastFire(double leftH, double dtH)
+        {
+            if (leftH < 0 || dtH <= 0) return -1;
+            double x = dtH + leftH - 24;
+            while (x > dtH) x -= 24;
+            return x > 0 ? x : -1;
+        }
+        public static int FishNet(double actLeft, double deactLeft, double depLeft, double dtH)
+        {
+            double a = DailyLastFire(actLeft, dtH), d = DailyLastFire(deactLeft, dtH), p = DailyLastFire(depLeft, dtH);
+            int r = 0;
+            if (a > d) r |= kFnActivate;
+            else if (d > 0) r |= kFnDeactivate;
+            if (p > 0 && p > a) r |= kFnDeplete;
+            return r;
         }
 
         // §54: virtual first fire of an alarm set at virtual time off whose real time left is leftH, now = virtual dt. A repeating
@@ -816,8 +872,10 @@ namespace Ts3Fixes
         {
             capped = false;
             Dictionary<object, CatchUpAlarm> known = new Dictionary<object, CatchUpAlarm>();
+            Dictionary<object, bool> damped = new Dictionary<object, bool>();   // §54.7: over its negative cap, left as EA set it
+            Dictionary<object, Dictionary<string, int>> neg = new Dictionary<object, Dictionary<string, int>>();
             foreach (CatchUpAlarm a in snapshot())
-                if (a.Allowed) { a.Off = 0; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, 0, dtH); known[a.Key] = a; }
+                if (a.Allowed) { a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, a.Off, dtH); known[a.Key] = a; }
             int fires = 0;
             while (true)
             {
@@ -825,6 +883,14 @@ namespace Ts3Fixes
                 foreach (CatchUpAlarm a in known.Values) if (a.Next <= dtH && (due == null || a.Next < due.Next)) due = a;
                 if (due == null) break;
                 if (fires >= cap) { capped = true; break; }
+                if (due.NegCap > 0 && due.Owner != null && due.NegGroup != null)
+                {
+                    Dictionary<string, int> m;
+                    if (!neg.TryGetValue(due.Owner, out m)) neg[due.Owner] = m = new Dictionary<string, int>();
+                    int c; m.TryGetValue(due.NegGroup, out c);
+                    if (c >= due.NegCap) { known.Remove(due.Key); damped[due.Key] = true; continue; }
+                    m[due.NegGroup] = c + 1;
+                }
                 double tau = due.Next;
                 fire(due);
                 if (due.PeriodH > 0) { due.Next += due.PeriodH; if (due.Once) while (due.Next <= dtH) due.Next += due.PeriodH; }   // GC-9: once, then vanilla's phase
@@ -838,6 +904,7 @@ namespace Ts3Fixes
                     CatchUpAlarm k;
                     if (known.TryGetValue(a.Key, out k)) { k.LeftH = a.LeftH; continue; }
                     if (a.Key.Equals(due.Key)) continue;   // the one-shot just fired, if the snapshot still lists it
+                    if (damped.ContainsKey(a.Key)) continue;
                     if (a.Once) continue;   // GC-9: an alarm a once-fire set stays as EA set it (counts from now): one fire per parked alarm
                     a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH); known[a.Key] = a;
                 }
@@ -854,6 +921,20 @@ namespace Ts3Fixes
             return fires;
         }
 
+
+        // docs/370 §54.6 (uncloud catch-up 1210): §54.4's open lot-local alarms, each item behind its own switch. On = full replay
+        // (every virtual fire, like §54.2's list); off = the GC-9 once-fire as before. Row: item, then EA declaring type . callback.
+        public static readonly string[][] kCatchUpItems = {
+            new string[] { "fishingspot", "FishingSpot.ActivateSpawner", "FishingSpot.DeactivateSpawner", "FishingSpotData.DepleteSpot" },
+        };
+        // the item a "Type.Method" callback key belongs to, or null
+        public static string CatchUpItem(string key)
+        {
+            if (key == null) return null;
+            foreach (string[] row in kCatchUpItems)
+                for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];
+            return null;
+        }
 
         // docs/370 §59: Sims on the lot sit in the lot vector (script sees them there) but are no lot content; an unreadable count stays -1
         public static int NativeLessSims(int native, int sims)

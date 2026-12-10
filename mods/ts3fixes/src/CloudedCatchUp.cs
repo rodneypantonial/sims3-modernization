@@ -58,8 +58,19 @@ namespace Ts3Fixes
                 string k = t.Name + "." + cb.Method.Name;
                 if (Array.IndexOf(kCxAllow, k) >= 0) return k;
                 if (Instantiator.kCloudedSpawnerCatchUp && Array.IndexOf(kCxAllowSpawner, k) >= 0) return k;
+                if (CxItemOn(CloudedCore.CatchUpItem(k))) return k;   // docs/370 §54.6: full replay per item switch
             }
             return null;
+        }
+
+        // docs/370 §54.6: one FEATURE switch per catch-up item (CloudedCore.kCatchUpItems); off = GC-9 once-fire
+        static bool CxItemOn(string item)
+        {
+            switch (item)
+            {
+                case "fishingspot": return Instantiator.kCloudedCatchUpFishingSpots;
+                default: return false;
+            }
         }
 
         static bool CxReflect()
@@ -118,10 +129,14 @@ namespace Ts3Fixes
             AlarmManager mgr = lot.AlarmManager;
             if (mgr == null) return "mechanisms=none " + head + " no-alarm-manager";
             if (!CxReflect()) return "mechanisms=none " + head + " reflect-failed";
+            int objsIn = lot.GetObjects<GameObject>().Length;
+            int firesOut = Instantiator.kCloudedCatchUpFireDamp ? CxFireDamp(lot) : 0;   // §54.7: before the replay, so no fire alarm once-fires
             Dictionary<object, AlarmTimerCallback> cbs = new Dictionary<object, AlarmTimerCallback>();
             Dictionary<string, int> fired = new Dictionary<string, int>();
             Dictionary<GameObject, bool> plantAlarms = new Dictionary<GameObject, bool>();
             int threw = 0;
+            // docs/370 §54.7: fishing-spot alarms are not replayed; their net state is set once after the run (CloudedCore.FishNet)
+            Dictionary<GameObject, CxFish> fish = new Dictionary<GameObject, CxFish>();
             CloudedCore.CatchUpSnapshot snap = delegate
             {
                 List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
@@ -150,6 +165,18 @@ namespace Ts3Fixes
                     a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - nowT) / tph);
                     a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
                     a.Once = once;
+                    if (a.Allowed && CloudedCore.CatchUpItem(name) == "fishingspot")
+                    {
+                        CxFish f;
+                        if (!fish.TryGetValue(owner, out f)) fish[owner] = f = new CxFish();
+                        f.Set(name, a.LeftH, (AlarmTimerCallback)cb);
+                        a.Allowed = false;
+                    }
+                    if (a.Allowed && !once && Instantiator.kCloudedCatchUpPlausible)
+                    {
+                        a.WindowH = CloudedCore.CatchUpWindowH(name);
+                        a.Owner = owner; a.NegCap = CloudedCore.CatchUpNegCap(name, out a.NegGroup);
+                    }
                     if (a.Allowed) cbs[e.Key] = (AlarmTimerCallback)cb;
                     l.Add(a);
                 }
@@ -172,21 +199,68 @@ namespace Ts3Fixes
             bool capped;
             int fires = CloudedCore.CatchUpRun(snap, fire, dt, kCxCapFires, shifts, out capped);
             foreach (KeyValuePair<object, double> s in shifts) mgr.UpdateAlarmTime((AlarmHandle)s.Key, (float)s.Value, TimeUnit.Hours);
+            foreach (CxFish f in fish.Values)
+            {
+                int bits = CloudedCore.FishNet(f.ActLeft, f.DeactLeft, f.DepLeft, dt);
+                if ((bits & CloudedCore.kFnDeactivate) != 0) fires += CxNet(f.Deact, "FishingSpot.DeactivateSpawner", fired, ref threw);
+                if ((bits & CloudedCore.kFnActivate) != 0) fires += CxNet(f.Act, "FishingSpot.ActivateSpawner", fired, ref threw);
+                if ((bits & CloudedCore.kFnDeplete) != 0) fires += CxNet(f.Dep, "FishingSpotData.DepleteSpot", fired, ref threw);
+            }
             int plants = 0, noAlarm = 0;
             foreach (Plant p in lot.GetObjects<Plant>()) { plants++; if (!plantAlarms.ContainsKey(p)) noAlarm++; }
+            int objsNow = lot.GetObjects<GameObject>().Length;
             List<string> mech = new List<string>();
             foreach (KeyValuePair<string, int> f in fired) mech.Add(f.Key + ":" + f.Value);
             mech.Sort(StringComparer.Ordinal);
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + head + " fires=" + fires + " moved=" + shifts.Count
-                + " plants=" + plants + " plants-without-alarm=" + noAlarm + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "");
+                + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + objsIn + "->" + objsNow + " lost=" + Math.Max(0, objsIn - objsNow)
+                + (firesOut > 0 ? " fires-out=" + firesOut : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "");
+        }
+
+        // docs/370 §54.7 hazard damping: a fire still burning on an unseen lot at page-in has burnt out by then (EA: 5 min spread,
+        // 180 min lifetime). EA's own ExtinguishFire per fire (also drops the spread fires on its burning objects' tiles), then the
+        // lot's RemoveAllFires for any left on the record. Objects keep the burn state they already had; nothing new burns.
+        static int CxFireDamp(Lot lot)
+        {
+            int n = 0;
+            foreach (Sims3.Gameplay.Objects.Fire f in lot.GetObjects<Sims3.Gameplay.Objects.Fire>())
+            {
+                if (f == null || f.HasBeenDestroyed) continue;
+                try { f.ExtinguishFire(); n++; } catch (Exception) { }
+            }
+            if (n > 0) CbInvoke0(lot, typeof(Lot).GetMethod("RemoveAllFires", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null));
+            return n;
+        }
+
+        // docs/370 §54.7: one fishing spot's three daily alarms as the snapshot saw them (left < 0 = absent)
+        sealed class CxFish
+        {
+            public double ActLeft = -1, DeactLeft = -1, DepLeft = -1;
+            public AlarmTimerCallback Act, Deact, Dep;
+            public void Set(string name, double left, AlarmTimerCallback cb)
+            {
+                if (name == "FishingSpot.ActivateSpawner") { ActLeft = left; Act = cb; }
+                else if (name == "FishingSpot.DeactivateSpawner") { DeactLeft = left; Deact = cb; }
+                else if (name == "FishingSpotData.DepleteSpot") { DepLeft = left; Dep = cb; }
+            }
+        }
+
+        // one net-state call through EA's own callback (counted as a fire of that callback)
+        static int CxNet(AlarmTimerCallback cb, string name, Dictionary<string, int> fired, ref int threw)
+        {
+            if (cb == null) return 0;
+            int n; fired.TryGetValue(name, out n); fired[name] = n + 1;
+            try { cb(); } catch (Exception) { threw++; }
+            return 1;
         }
 
         // harness (queue clouded-catchup-1205): pick a born-candidate lot with plants in the mark game, log its state there (vanilla
         // control: the lot loaded since the new game) and after its page-in in the born game; the two state lines are compared.
         static string CxCheck(string op)
         {
-            if (op == "catchuppick")
+            if (op == "catchuppick" || op.StartsWith("catchuppick:"))
             {
+                string item = op.Length > 12 ? op.Substring(12) : null;   // docs/370 §54.6: a lot holding that item's alarm
                 List<ulong> ids = new List<ulong>(sCbMarkClasses.Keys);
                 ids.Sort();
                 sCxPick = 0;
@@ -195,7 +269,7 @@ namespace Ts3Fixes
                     Lot l = LotManager.GetLot(id);
                     // an untagged venue is must-load at world load (docs/376): its page-in never waits, so the lot is never clouded in game 2
                     if (l != null && l.Household == null && !(l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
-                        && l.GetObjects<Plant>().Length > 0) { sCxPick = id; break; }
+                        && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0)) { sCxPick = id; break; }
                 }
                 string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
                 DiagLine(r);
@@ -222,10 +296,28 @@ namespace Ts3Fixes
             return "clouded-catchup: unknown op " + op;
         }
 
+        // harness: alarms on the lot's own manager whose callback belongs to a catch-up item (switch state ignored)
+        static int CxItemAlarms(Lot lot, string item)
+        {
+            if (lot.AlarmManager == null || !CxReflect()) return 0;
+            IDictionary timers = sCxTimers.GetValue(lot.AlarmManager) as IDictionary;
+            int n = 0;
+            if (timers != null)
+                foreach (DictionaryEntry e in timers)
+                {
+                    IList ts = e.Value as IList;
+                    Delegate cb = ts != null && ts.Count > 0 ? sCxCb.GetValue(ts[0]) as Delegate : null;
+                    if (cb == null || cb.Method == null) continue;
+                    for (Type t = cb.Method.DeclaringType; t != null && t != typeof(object); t = t.BaseType)
+                        if (CloudedCore.CatchUpItem(t.Name + "." + cb.Method.Name) == item) { n++; break; }
+                }
+            return n;
+        }
+
         static string CxState(Lot lot)
         {
             int[] stages = new int[8];
-            int plants = 0, dead = 0, weeds = 0, fruit = 0;
+            int plants = 0, dead = 0, weeds = 0, fruit = 0, fruitOff = 0;
             foreach (Plant p in lot.GetObjects<Plant>())
             {
                 plants++;
@@ -234,20 +326,22 @@ namespace Ts3Fixes
                 if (!p.Alive) dead++;
                 if (p.HasWeeds) weeds++;
                 HarvestPlant h = p as HarvestPlant;
-                if (h != null) foreach (Slot sl in h.GetContainmentSlots()) if (h.GetContainedObject(sl) != null) fruit++;
+                if (h != null) foreach (Slot sl in h.GetContainmentSlots()) if (h.GetContainedObject(sl) != null) { fruit++; if (!p.Alive || p.GrowthState != PlantGrowthState.Harvest) fruitOff++; }   // §54.7: fruit only on a live Harvest plant
             }
             List<string> st = new List<string>();
             for (int i = 0; i < stages.Length; i++) if (stages[i] > 0) st.Add((PlantGrowthState)i + ":" + stages[i]);
-            int food = 0, spoiled = 0;
+            int food = 0, spoiled = 0, spots = 0, spotsOn = 0, fires = lot.GetObjects<Sims3.Gameplay.Objects.Fire>().Length;
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
+                Sims3.Gameplay.Objects.Fishing.FishingSpot fs = g as Sims3.Gameplay.Objects.Fishing.FishingSpot;   // docs/370 §54.6
+                if (fs != null) { spots++; if (fs.HasActiveSpawnedObject) spotsOn++; }
                 Sims3.Gameplay.Objects.CookingObjects.PreparedFood f = g as Sims3.Gameplay.Objects.CookingObjects.PreparedFood;
                 if (f == null) continue;
                 food++;
                 if (f.IsSpoiled) spoiled++;
             }
-            return "plants=" + plants + " stages=" + (st.Count > 0 ? string.Join(",", st.ToArray()) : "none") + " dead=" + dead + " weeds=" + weeds + " fruit=" + fruit
-                + " food=" + food + " spoiled=" + spoiled;
+            return "plants=" + plants + " stages=" + (st.Count > 0 ? string.Join(",", st.ToArray()) : "none") + " dead=" + dead + " weeds=" + weeds + " fruit=" + fruit + " fruit-off-harvest=" + fruitOff
+                + " food=" + food + " spoiled=" + spoiled + " spots=" + spotsOn + "/" + spots + " fires=" + fires;
         }
     }
 }
