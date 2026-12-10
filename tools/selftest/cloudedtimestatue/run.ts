@@ -26,7 +26,7 @@ if (!wt.includes('return p != null && CtsLift(g) ? null : p;')) fail('mark pin m
 if (!wt.includes('| CtsRow(id);')) fail('row ext word must carry the statue types');
 if (!wt.includes('sCwtPick.Clear(); sCwtCeLots.Clear(); sCtsMark.Clear();')) fail('mark start must clear the statue marks');
 if (!born.includes('ApplyCloudedTimeStatue();')) fail('hook not applied');
-if (!born.includes('if (rc == 0 && lot != null) CtsReplay(lot, id);')) fail('replay must run after the census check (the sculpture is not world-file content)');
+if (!born.includes('CxThen after = delegate { CtsReplay(lot, id); SwPageIn(lot); }; CxCatchUp(lot, id, cf, after);')) fail('replay must run after the census check and the catch-up run (the sculpture is not world-file content; docs/370 §54.10 ordering)');
 if (!born.includes('CtsTick();  // docs/370 §61')) fail('holder-change tick missing from CbStep');
 const flush = born.slice(born.indexOf('static void CbSaveFlush('));
 if (!(flush.indexOf('CtsTick();') >= 0 && flush.indexOf('CtsTick();') < flush.indexOf('if (sCbChecks.Count == 0 || !CbLive()) return;'))) fail('save must run the holder check before its early return');

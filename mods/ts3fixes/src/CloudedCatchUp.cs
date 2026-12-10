@@ -90,9 +90,24 @@ namespace Ts3Fixes
         }
 
         // page-in entry (CbFinish). Re-cloud (§54.3) calls the same with the page-out clock as t0 (CxRecloud).
-        // false = the catch-up itself threw (logged as FAIL; CbFinish fails the lot's check). late = the same failure when it comes
-        // in a later slice (§54.10: the run went on over frames), called once then instead of this false.
-        static bool CxCatchUp(Lot lot, ulong id, CxFail late) { return lot == null || !CxOn() || !CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours)), null, late).StartsWith("FAIL "); }
+        // late = the catch-up threw (logged as FAIL; CbFinish fails the lot's check), called once: now, or when a later slice fails
+        // (§54.10: the run went on over frames). then = the page-in steps that must see the finished catch-up (§54.10 ordering:
+        // CtsReplay + SwPageIn here, CbSeasonRecloud on a re-cloud), run once after late when the run ends: now, in a later slice,
+        // at a drain (save / travel / re-cloud page-out) or at a household / unknown-scope cancel; never for a lot gone.
+        static void CxCatchUp(Lot lot, ulong id, CxFail late, CxThen then) { CxAfter(lot == null || !CxOn() ? "off" : CxCatchUp(lot, id, CbBornSince(SimClock.ConvertToTicks(1f, TimeUnit.Hours)), null, late, then), lot, id, late, then); }
+        static void CxAfter(string r, Lot lot, ulong id, CxFail late, CxThen then)
+        {
+            if (r == "pending") return;   // the run owns late and then now (CxDone / CxPump cancel)
+            if (r.StartsWith("FAIL ") && late != null) late();
+            CxThenRun(then, lot, id);
+        }
+        // take-once: a job's then is cleared before it runs, so a drain after a pump (or a second drain) never applies it twice
+        static void CxThenRun(CxJob j) { CxThen t = j.Then; j.Then = null; CxThenRun(t, j.Lot, j.Id); }
+        static void CxThenRun(CxThen then, Lot lot, ulong id)
+        {
+            if (then == null || lot == null || lot.HasBeenDestroyed) return;
+            try { then(); } catch (Exception x) { DiagLine("clouded-catchup: after lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
+        }
 
         // a page-in whose catch-up threw fails its check after the fact (the census ran first, §54 order): counted as differs once,
         // no reload verdict "equal", no re-cloud D3 baseline; the differs line is what every clouded queue forbids
@@ -105,25 +120,25 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=0 catchup-fail (clouded-catchup FAIL line above)");
         }
 
-        internal static string CxCatchUp(Lot lot, ulong id, long t0) { return CxCatchUp(lot, id, t0, null, null); }
+        internal static string CxCatchUp(Lot lot, ulong id, long t0) { return CxCatchUp(lot, id, t0, null, null, null); }
 
         // path: null = born (line unchanged); "recloud" = docs/370 §54.3, t0 = the page-out clock (memory only, RcLot.OutT).
         // "pending" = §54.10: the run goes on in later frames (CxPump); its line is logged when it ends
-        internal static string CxCatchUp(Lot lot, ulong id, long t0, string path, CxFail late)
+        internal static string CxCatchUp(Lot lot, ulong id, long t0, string path, CxFail late, CxThen then)
         {
             string r;
             CxJob j = null;
             try { r = CxRun(lot, id, t0, path, late, out j); }
             catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; CxUnpark(j); }
-            if (r == null) { sCxJobs.Add(j); PatchCounters()[6190]++; return "pending"; }
+            if (r == null) { j.Then = then; sCxJobs.Add(j); PatchCounters()[6190]++; return "pending"; }
             CbDiag("clouded-catchup: lot=0x" + id.ToString("X16") + " " + r + (path != null ? " path=" + path : ""));
             return r;
         }
 
         // docs/370 §54.3: a re-clouded lot's page-in (RcFinish, after its census and identity diff) replays the same alarms from its
         // page-out moment, not the born clock. Same gates as the born path (CxOn, CxRun's household / unknown-scope exits).
-        // false = the catch-up threw (FAIL line logged); late as CxCatchUp
-        static bool CxRecloud(Lot lot, ulong id, long outT, CxFail late) { return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud", late).StartsWith("FAIL "); }
+        // late and then as CxCatchUp
+        static void CxRecloud(Lot lot, ulong id, long outT, CxFail late, CxThen then) { CxAfter(lot == null || !CxOn() || outT <= 0 ? "off" : CxCatchUp(lot, id, outT, "recloud", late, then), lot, id, late, then); }
 
         // ---- docs/370 §54.10 catch-up cost: a run over frames (CloudedCore.CatchUpState) and the timer-list cache (CatchUpCache) ----
         // Switch kCloudedCatchUpCost (ON in the clouding fold; kill switch ts3native.ini [Clouded] CatchUpCost=0, asked once through
@@ -135,9 +150,10 @@ namespace Ts3Fixes
         // Counters 6190-6197 (docs/registry.md fixes-6190): runs deferred, slices, cache hits, cache reads, cache evicts, drains,
         // cancels, cache leaks.
         public delegate void CxFail();
+        public delegate void CxThen();
         sealed class CxJob
         {
-            public Lot Lot; public ulong Id; public string Path; public CxFail Late;
+            public Lot Lot; public ulong Id; public string Path; public CxFail Late; public CxThen Then;
             public AlarmManager Mgr; public long Now0, Tph; public double Dt; public string Head;
             public CloudedCore.CatchUpState St; public CloudedCore.CatchUpCache Cache;
             public CloudedCore.CatchUpSnapshot Snap; public CloudedCore.CatchUpFire Fire;
@@ -364,6 +380,7 @@ namespace Ts3Fixes
         {
             CbDiag("clouded-catchup: lot=0x" + j.Id.ToString("X16") + " " + r + (j.Path != null ? " path=" + j.Path : "") + (why != null ? " ended=" + why : ""));
             if (r.StartsWith("FAIL ") && j.Late != null) { try { j.Late(); } catch (Exception) { } }
+            CxThenRun(j);   // §54.10 ordering: the waiting page-in steps, after the failure verdict
         }
 
         // CbStep, once a frame: the oldest open run gets one slice (cancelled when its lot is gone or is now household / unknown scope)
@@ -379,6 +396,7 @@ namespace Ts3Fixes
                 CxUnpark(j);
                 PatchCounters()[6196]++;
                 CbDiag("clouded-catchup: lot=0x" + j.Id.ToString("X16") + " mechanisms=none " + j.Head + " cancelled=" + cancel + " fires=" + j.St.Fires + " slices=" + j.St.Slices + (j.Path != null ? " path=" + j.Path : ""));
+                if (cancel != "lot-gone") CxThenRun(j);   // household / unknown scope: the steps still run, as after a sync "none" run
                 return;
             }
             string r;

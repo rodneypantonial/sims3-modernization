@@ -31,7 +31,7 @@ const rc = src('CloudedRecloud.cs');
 const cap = rc.indexOf('AcCapture(lot, id, vector);'), drop = rc.indexOf('RcSlice sl = new RcSlice();');
 if (!(cap > 0 && cap < drop)) fail('RcOut: AcCapture must run before the drop');
 const fin = between(rc, 'static void RcFinish(CbCheck k, Lot lot)', 'RcHullRebind();');
-const ap = fin.indexOf('AcApply(lot, k.Id, r.OutT);'), cx = fin.indexOf('CxRecloud(lot, k.Id, r.OutT)');
+const ap = fin.indexOf('AcApply(lot, k.Id, r.OutT);'), cx = fin.indexOf('CxRecloud(lot, k.Id, r.OutT');
 if (!(ap > 0 && ap < cx)) fail('RcFinish: AcApply must run before CxRecloud');
 if (!rc.includes('AcWorldReset();')) fail('world load / quit must drop captured alarms');
 // no double fire: the startup check runs before any restore

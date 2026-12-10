@@ -24,15 +24,10 @@ Branch `feature/catchup-cost-1210` from dev `merge/clouded-cost-1208v` @de0c4f51
 - Repro `clouded-catchup-cost` in repros.json. Queue `tools/harness/queues/clouded-catchup-cost-1210.json`: dry-run OK
   (49 / 48 ok, 0 warn), NOT chained.
 
-## Left
-1. selftest-all finished, but its result was NOT read (the context-cap hook blocked it). Read the end of the log and fix any
-   FAIL. Log: `C:\Users\rodne\AppData\Local\Temp\claude\s\232753893578\scratchpad\sa.log`, which may be cleared; if it is
-   gone, rerun `node tools/selftest-all.ts`.
-2. Rebuild the package from the committed tree (`node tools/setup/build-fixes.ts --tag catchup-cost-1210`), copy it again
-   to `game-copy/ts3fixes.package.catchup-cost-1210`, then register both builds:
-   - `node tools/builds.ts add <file> --name ts3fixes.catchup-cost-1210 --commit <sha>`
-   - `node tools/builds.ts add <file> --name ts3native.asi.catchup-cost-1210 --commit <sha>`
+- Ordering (second session): `CtsReplay`, `SwPageIn` and `CbSeasonRecloud` wait for the run's end as its continuation
+  (`CxThen`, docs/370 §54.10 Ordering; I-785-2 resolved). 12 ordering mutants are killed. The three FAILs in selftest-all
+  (cloudedalarmcarry, savecomplete and householdexempt pins) are fixed.
 
-   Then dry-run the queue again.
-3. Fix-ledger entry, if the merger wants one (`propagate.ts`).
-4. Chain the queue after the exact-page-in chains. Tune the frame budget from the `slices=` field.
+## Left
+1. Chain the queue `clouded-catchup-cost-1210` after the exact-page-in chains. Tune the frame budget from the `slices=` field.
+2. Fix-ledger entry, if the merger wants one (`propagate.ts`).

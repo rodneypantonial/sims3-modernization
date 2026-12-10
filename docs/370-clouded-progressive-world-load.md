@@ -2738,8 +2738,27 @@ or travel, or outside live mode (Edit Town, CAS, Build/Buy). Cancelled (unparked
 there is no active household (unknown scope), or the lot is now the active household's. World quit drops open runs (the lots go with
 the world). A failure in a later slice logs the usual `FAIL` line and calls the page-in's failure handler then (born: `CbCatchUpFailed`,
 re-cloud: the `kRcInOk` -> `kRcInDiffer` move), exactly once. Fishing-spot net state (§54.7) is set right after `Begin` (it is not in
-the replay); `UpdateVisuals` (§54.8) and the line run at the end. `CtsReplay`, `SwPageIn` and `CbSeasonRecloud` still run in the
-page-in frame, so with an open run they come before its later fires [inferred, I-785-2: none of them reads an alarm in the replay].
+the replay); `UpdateVisuals` (§54.8) and the line run at the end.
+
+**Ordering (static review, 2026-12-10).** Each snapshot pass re-reads the lot's timer list, so an alarm added between slices joins
+the replay and is fired from the run's start clock [verified, our code: `CxRun` snapshot, a new Timer is read in full]. The page-in
+steps that ran after the catch-up in the one-frame run were reviewed one by one:
+- `CtsReplay` (§72): builds the time-statue sculpture (`CreateStatue`, a new object). Its alarms, if any, would be replayed; and
+  the sculpture must be in a save made right after the page-in. **Waits.**
+- `SwPageIn` (docs/380 S5 / S9): `SwCeCatchUp` clears and repopulates cause-effect spawners and re-arms their spawn alarm
+  (`DoUpdateSpawnAlarm`, an alarm that can already be in the replay = double apply); `SwWfPlace` places wildflowers (new plants
+  with growth alarms); `TlLightsIn` sets holiday lights that light alarms in the replay may switch. **Waits.**
+- `CbSeasonRecloud` (M16): the re-cloud day replay runs `UpdateSeason`, which re-adds alarms (festival searchlights, M3) and
+  sets seasonal state the replay's season jump (§54.8) reads. **Waits**, with the page-out clock and lot id read in the page-in frame.
+- Before the catch-up and unchanged: `CbDayReplay` (born), `AcApply` (§4 alarm carry: puts alarms back before the run reads them),
+  `CiPageIn`. After it and order-free: `RcHullRebind` / `RcDropTokens` (no alarm, no object), `PcFinish` (timing only).
+
+So the waiting steps are a continuation (`CxThen`) owned by the run: `CxCatchUp(lot, id, late, then)` / `CxRecloud(..., late, then)`
+run it at once when the run ends in the page-in frame (or the switch is off), else `CxDone` runs it when the run ends: a later
+slice, a drain (save / travel before the write, re-cloud page-out before the census read, a page-in again) or a household /
+unknown-scope cancel (the steps have their own scope rules and ran after a sync `none` run too). Never for a lot gone; take-once
+(`CxThenRun` clears it before the call), so a drain after a pump never applies it twice; always after the failure verdict (`late`).
+World quit drops it with the run. A throw in it logs `clouded-catchup: after lot=... threw`.
 
 **Timer-list cache** (`CloudedCore.CatchUpCache`, one per run). Key = EA's handle, identity = the `Timer` object in the handle's list.
 EA replaces the Timer on `UpdateAlarmTime` / `SetNewAlarmTime` and removes the entry on `RemoveAlarm` [verified AlarmManager.cs], so
@@ -2765,7 +2784,10 @@ window plants + spawner chain, negative damping, GC-9 once + end-state steps, ha
 run = no cache, fewer reads, no leak. 13 new CloudedCore mutants (progress, slice count, fires carried, budget, left-at, day phase,
 park clock, drain edge, identity, off caching, eviction, hit pass, leak) and 12 wiring mutants (park order, cancel unpark, household
 cancel, save / travel / page-out drains, pump, kill switch, no budget while saving, cache hit liveness, cache off with the switch,
-default ON), plus the §54 wiring checks updated for the new signatures (late failure handler).
+default ON), plus the §54 wiring checks updated for the new signatures (late failure handler). Ordering block: 12 wiring mutants
+(time statues / spawner catch-ups / re-cloud day replay before the run end, a later clock, steps run while pending, not kept on the
+job, run end skips them, scope cancel drops them, lot gone runs them, not take-once, destroyed lot runs them, steps before the
+failure verdict), all killed.
 
 **Pre-mortem** (what could make the first run fail, and what the queue checks):
 1. A live fire doubles a virtual one between slices: an alarm due within the hour not parked, or the clock jumps past 0.5 h in a
@@ -2777,7 +2799,9 @@ default ON), plus the §54 wiring checks updated for the new signatures (late fa
    `threw=`, `lost=` and the per-mechanism counts would differ from the kill-switch job.
 4. `UpdateAlarmTime` round trip not exact (float hours): +2 / -2 h through `SimClock.ConvertToTicks` is the same tick count both ways
    for whole hours [verified SimClock.cs, I-785-4: 4500 ticks both ways]; a drift would show as `moved=` changes between the two jobs.
-5. Order: `SwPageIn` / `CtsReplay` / `CbSeasonRecloud` before the later fires (I-785-2).
+5. Order: resolved by construction (`CxThen`, I-785-2). Remaining risk: a waiting step that never runs because the run never ends
+   (no pump: the run ends at the latest at the next save, travel, page-out or 0.5 h game clock); the queue requires the
+   `clouded-catchup:` end line, which comes before the steps.
 6. Household / selected: the cancel exits are checked every slice; Sim alarms are never fired (cached as skips).
 7. Budget too small for big lots (many frames open, more parking churn): `slices=` and counter 6191 in the log.
 
