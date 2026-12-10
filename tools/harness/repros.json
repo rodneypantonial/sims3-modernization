@@ -267420,7 +267420,7 @@
     "bug": "a re-cloud page-out of a busy lot runs sliced with nothing holding the lot: lot alarms and NPC interactions change it between slices (docs/399 sec. 1 G2)",
     "fix": "kCloudedFrozenPageOut (docs/399 S1): the lot is frozen from before the census to the last slice: alarm manager held, NPC interactions refused, end check census == dropped",
     "save": "menu",
-    "note": "docs/399 S1 correctness repro, Sunset Valley Central Park (0x7D6F001A00D62480, the festival lot, the busiest): clone of clouded-pagein-cost-sv with ONE re-cloud cycle (sliced drop) and its page-in, then the round trip. NOT RUN (2026-12-09). Pass = frozen path / frozen-check ok / frozen done lines, no FAIL frozen-check, recloud in census=equal, scriptErrorsMax 0. Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim.",
+    "note": "docs/399 S1 correctness repro, Sunset Valley, the first community venue the checks accept (recloud-kind:venue; Central Park was refused all 180 s on festival day, triage 1208t 12-10): clone of clouded-pagein-cost-sv with ONE re-cloud cycle (sliced drop) and its page-in, then the round trip. NOT RUN (2026-12-09). Pass = frozen path / frozen-check ok / frozen done lines, no FAIL frozen-check, recloud in census=equal, scriptErrorsMax 0. Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim.",
     "expect": "frozen path=(clean|dirty), frozen-check census=N dropped=N ok, frozen done with max-slice-ms under 16; recloud in census=equal; round trip differs 0",
     "steps": [
       {
@@ -267502,7 +267502,7 @@
             "status"
           ]
         },
-        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step) (left may be > 0: kCloudedSecondMark feeds its candidates to the re-cloud in this mark game once Play is done, frozen-pageout-arrive-1210 status left 1 at 04:40; game 1 is still the mark game: marks [1-9])",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -267645,10 +267645,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x7D6F001A00D62480"
+            "recloud-kind:venue"
           ]
         },
-        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "mustMatch": "^recloud: begun recloud-kind:venue$",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -267660,18 +267660,18 @@
           "all": [
             {
               "path": "",
-              "matches": "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |REFUSED|FAIL)"
+              "matches": "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)"
             }
           ],
           "retryOn": {
             "path": "",
-            "matches": "^recloud: recloud refused lot=0x7D6F001A00D62480: ",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: ",
             "maxS": 150
           },
           "everyS": 2,
           "maxS": 180
         },
-        "note": "cycle 1/3: Central Park re-cloud (sliced drop), answered after the last slice"
+        "note": "cycle 1/3: re-cloud of the first community venue (no rabbit hole) RecloudDecide accepts, festival lots skipped (sliced drop), answered after the last slice. Was Central Park 0x7D6F001A00D62480: on new-game Sunday 08:00 its Seasons festival is due (special due kind=festival), so roles / festival window / the household walk reaching the lot refuse it for good (frozen-pageout-sv-1210, 180 s of refusals)"
       },
       {
         "cmd": "set_speed",
@@ -267690,7 +267690,7 @@
           ]
         },
         "mustMatch": "recloud: in asked [0-9]+ started [0-9]+",
-        "note": "cycle 1/3: the festival lot is special due and pages straight back in (asked may be 0 when it already did)"
+        "note": "cycle 1/3: the venue pages back in (asked may be 0 when it already did)"
       },
       {
         "cmd": "reflect_call",
@@ -267740,37 +267740,12 @@
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 5 marks 2",
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
-          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
           "cloudedborn: status left 5 marks 0",
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
-        ]
-      },
-      "^recloud: recloud refused lot=0x7D6F001A00D62480: ": {
-        "match": [
-          "recloud: recloud refused lot=0x7D6F001A00D62480: busy"
-        ],
-        "noMatch": [
-          "recloud: recloud refused lot=0x0000000000000001: busy"
-        ]
-      },
-      "recloud: (recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ |REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud out lot=0x7D6F001A00D62480 objects=725 census=0x1"
-        ],
-        "noMatch": [
-          "recloud: running recloud:0x7D6F001A00D62480"
-        ]
-      },
-      "^recloud: begun recloud:0x7D6F001A00D62480$": {
-        "match": [
-          "recloud: begun recloud:0x7D6F001A00D62480"
-        ],
-        "noMatch": [
-          "recloud: begun recloud:0x0000000000000001",
-          "recloud: begun recloud:0x7D6F001A00D62480 again"
         ]
       },
       "recloud: in asked [0-9]+ started [0-9]+": {
@@ -267815,6 +267790,33 @@
         ],
         "noMatch": [
           "cloudedborn: roundtrip listed 12 equal 11 differs 1 pending 0"
+        ]
+      },
+      "^recloud: begun recloud-kind:venue$": {
+        "match": [
+          "recloud: begun recloud-kind:venue"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:venuex",
+          "recloud: REFUSED no loaded lot of kind venue"
+        ]
+      },
+      "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001C82372890 objects=179 census=0x8B32EE74 same=0",
+          "recloud: REFUSED no lot"
+        ],
+        "noMatch": [
+          "recloud: running recloud-kind:venue"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: ": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F001A00D62480: a Sim is on the lot"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x7D6F001A00D62480 objects=137 ",
+          "recloud: recloud refused lot=0x7D6F: busy"
         ]
       }
     }
@@ -267906,7 +267908,7 @@
             "status"
           ]
         },
-        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step) (left may be > 0: kCloudedSecondMark feeds its candidates to the re-cloud in this mark game once Play is done, frozen-pageout-arrive-1210 status left 1 at 04:40; game 1 is still the mark game: marks [1-9])",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -268144,8 +268146,8 @@
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 5 marks 2",
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
-          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
           "cloudedborn: status left 5 marks 0",
@@ -268618,7 +268620,7 @@
             "status"
           ]
         },
-        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step) (left may be > 0: kCloudedSecondMark feeds its candidates to the re-cloud in this mark game once Play is done, frozen-pageout-arrive-1210 status left 1 at 04:40; game 1 is still the mark game: marks [1-9])",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -268900,8 +268902,8 @@
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 5 marks 2",
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
-          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
           "cloudedborn: status left 5 marks 0",
@@ -269077,7 +269079,7 @@
             "status"
           ]
         },
-        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step) (left may be > 0: kCloudedSecondMark feeds its candidates to the re-cloud in this mark game once Play is done, frozen-pageout-arrive-1210 status left 1 at 04:40; game 1 is still the mark game: marks [1-9])",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -269501,8 +269503,8 @@
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 5 marks 2",
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
-          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
           "cloudedborn: status left 5 marks 0",

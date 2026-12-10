@@ -210,6 +210,16 @@ namespace Ts3Fixes
 
         // S4 state: the destroy-ring head at the freeze (-1 = ring off), the pending arrive-during-F harness arrival (0 none) and the F steps seen since
         static int sFpoRing0 = -1, sFpoArriveWho, sFpoArriveSteps;
+        // diag (triage 1208t allon-compare, docs/399 sec. 14.5): class of every managed Destroy while a lot is frozen, so a FAIL game-destroyed line names
+        // what the game destroyed. Cleared at FpoBegin; capped. shortcut: diag only, remove once the cascade check is proven green in game
+        static readonly Dictionary<ulong, string> sFpoDestroyCls = new Dictionary<ulong, string>();
+        static void FpoDestroyNote(object o, ulong id) { if (sFpoId != 0 && id != 0 && sFpoDestroyCls.Count < 4096) sFpoDestroyCls[id] = o.GetType().Name; }
+        static string FpoDestroyClasses(List<ulong> ids)
+        {
+            System.Text.StringBuilder b = new System.Text.StringBuilder();
+            for (int i = 0; i < ids.Count && i < 16; i++) { string n; b.Append(i == 0 ? "" : ",").Append(ids[i].ToString("X16")).Append('=').Append(sFpoDestroyCls.TryGetValue(ids[i], out n) ? n : "?"); }
+            return b.ToString();
+        }
         // S2 state: the F iterator of the one frozen op in F (RcOutIter), its answer cell, the hold of the Global timers
         static IEnumerator<bool> sFpoIt; static string[] sFpoAns; static ulong sFpoItId; static bool sFpoRunning; static string sFpoCancelWhy;
         static readonly List<object> sFpoHeld = new List<object>(); static int sFpoHeldState;   // 0 none, 1 held (+kGlobalHoldTicks), 2 released for the drop
@@ -257,6 +267,7 @@ namespace Ts3Fixes
             if (lot == null || FarLotExempt(lot)) return false;   // household / selected / unknown scope or no lot: RcOut's own gates answer
             sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
             sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
+            sFpoDestroyCls.Clear();
             c[kFpo]++;
             return true;
         }
@@ -315,6 +326,7 @@ namespace Ts3Fixes
             FrozenPageOutCore.EndResult er = FrozenPageOutCore.EndCheck(id, census, remain, game);
             if (game != null) c[kFpo + 28] += game.Count;
             foreach (string l in er.Lines) DiagLine(l);
+            if (er.Game.Count > 0) DiagLine("recloud: frozen-check lot=0x" + id.ToString("X16") + " game-destroyed classes=[" + FpoDestroyClasses(er.Game) + "] (?=no managed Destroy seen)");
             c[kFpo + (er.Ok ? 11 : 10)]++;
             double ms = (CbNowUs() - sFpoUs) / 1000.0;
             string why = s.Cancel == null ? null : s.Cancel == "run" || s.Cancel == "queue" ? "household" : s.Cancel;
