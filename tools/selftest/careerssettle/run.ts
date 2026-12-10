@@ -32,7 +32,7 @@ must(/catch \(Exception\) \{ return CloudedCareersSettleCore\.RecloudRefusal\(0,
 // keep identity 1210 (docs/370 sec. 56.5): the two keep-load bugs that made the 1210 triage drop RabbitHole are fixed at the
 // source (tools/selftest/keepidentity), so a rabbit hole is a kept kind again: loaded at world load, sec. 201 rule 1 holds
 const keepKind = /static bool CbKeepKind\(GameObject g\)\s*\{[\s\S]*?\n        \}/.exec(rd('CloudedBorn.cs'))?.[0] ?? '';
-must(/if \(!CbKeepOn\(\) \|\| !\(g is RabbitHole \|\| g is Sims3\.Gameplay\.Interfaces\.IRoleGiver\)\) return false;/.test(keepKind), 'mark: a rabbit hole is a kept kind');
+must(/if \(!CbKeepOn\(\) \|\| !\(g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig \|\| g is Sims3\.Gameplay\.Interfaces\.IRoleGiver\)\) return false;/.test(keepKind), 'mark: a rabbit hole (and its door jigs) is a kept kind');
 // native: the rule sits in ClWhy before the residential / capacity checks, with the managed bit value
 must(/static const DWORD CL_PX_RH = 0x40;/.test(native) && /public const uint kPxRabbitHole = 64,/.test(rd('CloudedCore.cs')), 'native bit = managed kPxRabbitHole');
 must(/if \(k < 0\) return 6;\r?\n    if \(ClStaysIn\(g_clSkip\[k\]\.flags, g_clKeepOn, ClCloudCount\(\*id\)\)\) return 13;/.test(native), 'native: why 13 right after the list lookup');
