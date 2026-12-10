@@ -120,6 +120,9 @@ namespace Ts3Fixes
             h.Alarm = AlarmHandle.kInvalidHandle;
         }
 
+        // world load (Instantiator): the cars of the old world are gone with their alarms
+        public static void ElevHoldWorldLoad() { sEhdHolds.Clear(); }
+
         static void EhdDropAll()
         {
             foreach (KeyValuePair<ulong, EhdHold> kv in new List<KeyValuePair<ulong, EhdHold>>(sEhdHolds)) EhdDrop(kv.Key, kv.Value);

@@ -15,6 +15,7 @@ static class BathTwinTest
     static int Main()
     {
         // Decide(on, inScope, facility, human, autonomous, found)
+        Check(BathTwinCore.Candidate(false) && !BathTwinCore.Candidate(true), "free twin search: only objects outside the locked room are candidates (#914)");
         Check(BathTwinCore.Decide(true, true, true, true, true, true) == BathTwinCore.kGo, "turned away, free twin: go");
         Check(BathTwinCore.Decide(false, true, true, true, true, true) == BathTwinCore.kWould, "off: would");
         Check(BathTwinCore.Decide(true, false, true, true, true, true) == BathTwinCore.kExempt, "household without bathtwinhh: exempt");

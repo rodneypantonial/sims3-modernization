@@ -51,7 +51,7 @@ namespace Ts3Fixes
                     LswWait w = new LswWait();
                     w.Ia = ia; w.Target = t; w.Start = SimClock.CurrentTicks;
                     bool refused;
-                    to = LswFind(sim, w, kind, out repl, out refused);
+                    to = LswFind(sim, w, kind, true, out repl, out refused);
                     if (to != null && to.RoomId == t.RoomId) { to = null; repl = null; }  // the locked room itself
                 }
                 int d = BathTwinCore.Decide(ShortcutOn("bathtwin"), ShortcutOn("bathtwinhh") || !IsPlayerSim(sim), facility, human, auto, to != null);

@@ -126,7 +126,7 @@ namespace Ts3Fixes
             if (kind == typeof(Bookshelf)) return lot.GetObjects<Bookshelf>();
             if (kind == typeof(WorkoutBench)) return lot.GetObjects<WorkoutBench>();
             if (kind == typeof(Treadmill)) return lot.GetObjects<Treadmill>();
-            // docs/953 (BathTwin.cs) uses these two lookups; LswKind answers them only with lineswitchaio on (docs/967 §4), so lineswitch's own lines are unchanged
+            // docs/953 (BathTwin.cs) uses these two lookups; LswKind answers them only with lineswitchaio on (docs/967 ï¿½4), so lineswitch's own lines are unchanged
             if (kind == typeof(AllInOneBathroom)) return lot.GetObjects<AllInOneBathroom>();
             if (kind == typeof(SonicShower)) return lot.GetObjects<SonicShower>();
             IShowerable[] s = lot.GetObjects<IShowerable>();
@@ -209,6 +209,12 @@ namespace Ts3Fixes
         // kind: the object kind to search (BathTwin.cs passes the two kinds LswKind leaves out).
         static GameObject LswFind(Sim sim, LswWait w, Type kind, out InteractionInstance repl, out bool refused)
         {
+            return LswFind(sim, w, kind, false, out repl, out refused);
+        }
+
+        // otherRoomOnly: bathtwin (BathTwinCore.Candidate) leaves the objects of the target's own room out before the plan cap.
+        static GameObject LswFind(Sim sim, LswWait w, Type kind, bool otherRoomOnly, out InteractionInstance repl, out bool refused)
+        {
             repl = null; refused = false;
             GameObject t = w.Target;
             Lot lot = t.LotCurrent;
@@ -223,6 +229,7 @@ namespace Ts3Fixes
                 if (o == null || object.ReferenceEquals(o, t) || o.HasBeenDestroyed || !o.InWorld || o.InUse || o.ActorsUsingMe.Count > 0) continue;
                 SimQueue line = o.SimLine;
                 if (line != null && line.HasMembers()) continue;
+                if (otherRoomOnly && !BathTwinCore.Candidate(o.RoomId == t.RoomId)) continue;
                 free.Add(o);
             }
             // best first; at most two plans per check

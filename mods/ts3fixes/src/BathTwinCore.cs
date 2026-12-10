@@ -11,6 +11,10 @@ namespace Ts3Fixes
         // bathtwin takes them for their use interactions only (not repair, vomit, put out self, woohoo).
         public const int kKindNone = 0, kKindLsw = 1, kKindAllInOne = 2, kKindSonic = 3;
 
+        // #914 review: a twin to send the Sim to must not stand in the locked room (the ranking puts the same room first and
+        // the search tries only two plans, so a free twin in the second bathroom was never tried).
+        public static bool Candidate(bool inLockedRoom) { return !inLockedRoom; }
+
         public static int Kind(bool lswBath, bool allInOne, bool sonic, string interactionName)
         {
             if (lswBath) return kKindLsw;
