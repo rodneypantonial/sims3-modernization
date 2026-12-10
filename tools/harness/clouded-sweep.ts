@@ -64,6 +64,9 @@ export const BAD_RE = /census=differs|cloudedborn: differs lot=|\bFAIL\b|Danglin
 export const pageInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `));
 // [UserDiag] LinesPerPrefix (400) drops every later cloudedborn line: the page-in may have passed, the line is just not in the log
 export const capNote = (log: string) => /ts3fixes: cloudedborn lines capped at \d+/.test(log) ? ' (log cut: cloudedborn lines capped, set UserDiag.LinesPerPrefix 8000)' : '';
+// a first try that lags (rc=-7, census=none: preload or placeholders in flight, docs/370 sec. 58) is retried by the game on its backoff: judge the retry, not the lag
+export const pageInLag = (l: string) => / rc=-7 /.test(l) && /census=none\b/.test(l);
+export const pageInFinalLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l));
 export const recloudInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`recloud in lot=0x${hex} `));
 export const badLines = (log: string, hex: string) => log.split(/\r?\n/).filter(l => l.includes(`0x${hex}`) && BAD_RE.test(l));
 // "recloud in" PASS: census and pose equal, nothing nulled / dangling / unresolved / incomplete / no problem
@@ -257,7 +260,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
         return mk('FAIL', `page-in refused: ${one(text(pi))}`);
       }
       // a lot re-clouded before the sweep (the repro's own recloud step) answers with the "recloud in" line, never "pagein" (CbFinish -> RcFinish)
-      const l1 = isRetry ? 'retry' : await waitLine(from, log => pageInLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
+      const l1 = isRetry ? 'retry' : await waitLine(from, log => pageInFinalLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
       if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}`);
       if (!pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
       }
@@ -344,6 +347,12 @@ async function selfTest() {
   const pin = '12:00:01 cloudedborn: pagein lot=0x00000000000000FF why=recloud-in rc=0 ms=12.5 passes=2 objects=40 vanilla=40 random=0 worth=100 vanilla-worth=100 census=equal';
   assert.ok(pageInOk(pin) && pageInLine(pin, '00000000000000FF') === pin);
   assert.ok(!pageInOk(pin.replace('census=equal', 'census=differs')) && !pageInOk(pin.replace('rc=0', 'rc=-7')));
+  // EA fold china-quit-stone 12-10: a lagging first try (real line) is not the verdict; the retry's line is
+  const lag = 'ts3fixes: cloudedborn: pagein lot=0xADE50029638144F0 why=recloud-in rc=-7 ms=0.4 objects=-1 vanilla=949 worth=0 vanilla-worth=393488 census=none';
+  const retry = 'ts3fixes: cloudedborn: pagein lot=0xADE50029638144F0 why=must-load: near a household Sim rc=0 ms=0.5 passes=61 objects=949 vanilla=949 random=0 worth=393488 vanilla-worth=393488 census=equal';
+  assert.ok(pageInLag(lag) && !pageInLag(retry) && !pageInLag(pin));
+  assert.equal(pageInFinalLine(lag, 'ADE50029638144F0'), undefined);
+  assert.equal(pageInFinalLine(lag + '\n' + retry, 'ADE50029638144F0'), retry);
   const rin = 'recloud in lot=0x00000000000000FF census=equal objects=40/40 same=1 kept=2/2 tokens=3 byref=0 ms=9.0 passes=1 pose=equal';
   assert.ok(recloudInOk(rin));
   for (const bad of [rin.replace('census=equal', 'census=differs'), rin.replace('pose=equal', 'pose=differs'), rin + ' nulled=1 repaired=0 [x]', rin + ' Dangling=2', rin + ' walk-incomplete', rin + ' unresolved=1 first x', rin + ' problem: page-in rc -3'])
