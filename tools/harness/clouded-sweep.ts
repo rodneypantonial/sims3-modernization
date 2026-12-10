@@ -135,6 +135,12 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   const world = a.world ?? '?', pageInMs = (a.pageInS ?? 120) * 1000, recloudMs = (a.recloudS ?? 120) * 1000, budgetMs = (a.budgetS ?? 2700) * 1000;
   const poll = (a.pollS ?? 2) * 1000, t0 = d.now(), call = (op: string) => d.ag('reflect_call', { path: CHECK, args: [op] });
   const pg = d.progress, prev = a.resume && pg ? sweepState(pg.read()) : null;
+  // a busy sim thread (arrival fly-through, two big sliced page-ins) answers late: "no reply" after the agent's 8 s, then
+  // "previous request still pending" until it lands; asked again for up to 60 s (EA fold china-quit-stone 12-10: one late
+  // CbIndex reply stopped the sweep at lot 1 as "game not answering" while the game ran on)
+  const busy = (r: AgRes | null) => !r?.ok && /no reply|still pending/.test(String(r?.error ?? ''));
+  const settled = async (cmd: string, args?: object) => { let r = await d.ag(cmd, args); for (let i = 0; busy(r) && i < 12; i++) { await d.sleep(5000); r = await d.ag(cmd, args); } return r; };
+  const aliveSettled = async () => { for (let i = 0; i < 12; i++) { if (await d.alive!()) return true; await d.sleep(5000); } return false; };
   if (!a.resume) pg?.reset();
   pg?.append({ t: 'begin', world, resume: !!a.resume });
   // lots and households (ids as decimal strings: JSON numbers lose 64-bit ids)
@@ -245,7 +251,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       const pi = await call(`recloud-in:${hex}`);
       if (!pi.ok || !/started 1/.test(text(pi))) {
         const hh = d.logSince(from).includes(`household-born lot=0x${hex}`);
-        const still = await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [lot.id] });
+        const still = await settled('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [lot.id] });
         if (hh) return mk('SKIP', 'household-born: held, never re-clouded');
         if (still.ok && Number(still.result) < 0) return mk('SKIP', 'paged in before its turn (fill, move-in or a reader)');
         return mk('FAIL', `page-in refused: ${one(text(pi))}`);
@@ -278,7 +284,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (!pi2.ok || !startedOrDeferred(text(pi2))) {
         // started 0 with the lot no longer clouded: play paged it back in first (12-08 EA RV gym, a venue visit); its own
         // "recloud in" line is judged below. Still clouded = a real refusal.
-        const still = pi2.ok ? await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [lot.id] }) : null;
+        const still = pi2.ok ? await settled('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [lot.id] }) : null;
         if (!still?.ok || Number(still.result) >= 0) return mk('FAIL', `re-cloud page-in refused: ${one(text(pi2))}`);
       }
       const l2 = await waitLine(fromB, log => recloudInLine(log, hex), pageInMs);
@@ -296,7 +302,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
     if (r0 === 'retry') { retried.add(lot.id); work.push(lot); d.out(`sweep 0x${hex}: re-cloud refused, retry later: ${one(refNote, 100)}`); continue; }
     const r = r0;
     // a FAIL with the game gone is a crash: the lot stays open in the progress file, the resume job records it (FAIL crash)
-    if (r.kind === 'FAIL' && d.alive && !await d.alive()) { stopped = `game not answering in lot 0x${hex} (crash?)`; d.out(`sweep 0x${hex}: ${stopped}: left open for the resume job`); break; }
+    if (r.kind === 'FAIL' && d.alive && !await aliveSettled()) { stopped = `game not answering in lot 0x${hex} (crash?)`; d.out(`sweep 0x${hex}: ${stopped}: left open for the resume job`); break; }
     if (resumed) r.flags.push(resumed);
     if (!rw && rwFails >= 2) { r.flags.push('tainted-possible'); tainted++; }
     const dirty = r.kind === 'FAIL', every = !dirty && !!a.rewindEvery && ++clean >= a.rewindEvery;
@@ -449,6 +455,22 @@ async function selfTest() {
     assert.deepEqual(rr.rows.map(x => x.kind), [want], JSON.stringify(rr.rows));
     clouded.clear(); for (const x of keep) clouded.add(x);
   }
+  // busy sim (EA fold china-quit-stone 12-10): play paged lot 1 in first, the CbIndex check answers "no reply" then
+  // "still pending" before it lands, and alive() is false once: still a PASS, the sweep goes on
+  { const keep = [...clouded];
+    clouded.clear(); clouded.add('1');
+    let asks = 0, late = 0, down = 1;
+    const agBusy = async (cmd: string, args?: any): Promise<AgRes> => {
+      if (args?.args?.[0] === `recloud-in:${hx(1)}` && ++asks === 2) {
+        log += `ts3fixes: recloud in lot=0x${hx(1)} census=equal objects=73/73 same=0 kept=0/0 tokens=0 byref=0 ms=154.2 passes=61 pose=equal state=equal fields=420\n`;
+        return { ok: true, result: 'recloud: in asked 1 started 0 pending 1 deferred 0' };
+      }
+      if (asks === 2 && args?.path === 'Ts3Fixes.Fixes.CbIndex' && late++ < 2) return { ok: false, error: late === 1 ? "no reply to 'reflect_call' (game paused, loading or blocked?)" : 'RPCException: Error: previous request still pending' };
+      return ag(cmd, args);
+    };
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agBusy, out: () => {}, alive: async () => down-- <= 0 });
+    assert.deepEqual(rr.rows.map(x => x.kind), ['PASS'], JSON.stringify(rr.rows)); assert.equal(late, 3);
+    clouded.clear(); for (const x of keep) clouded.add(x); }
   // transient refusal of lot 1: persists = SKIP with the reason counted in the summary; clears on the retry = PASS; a lot after it runs between
   for (const [persist, want] of [[true, 'SKIP'], [false, 'PASS']] as const) {
     const keep = [...clouded];
