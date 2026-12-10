@@ -21,12 +21,13 @@ import { parseArgs } from 'node:util';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
-const SCAN = ['tools', 'mods'];
+const SCAN = ['tools', 'mods', '.claude/hooks'];
 const EXT = /\.(ts|mts|cts|js|mjs|cjs)$/;
 const SKIP_DIRS = new Set(['node_modules', 'bin', 'obj', 'build', 'out']);
 
 // Self-checks not started with --self-check / --self-test: the args that run them.
 const ARGS: Record<string, string[]> = {
+  '.claude/hooks/orchestrator-guard.ts': ['--self-check'],
   'tools/local-re/run.ts': ['--selftest'],
   'tools/local-re/coverage.ts': ['--selftest'],
   'tools/local-re/score.ts': ['--selftest'],

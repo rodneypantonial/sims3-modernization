@@ -1,0 +1,252 @@
+// PreToolUse hook: enforces AGENTS.md "Main agent orchestrates, sub-agents do the work".
+//   Registered in .claude/settings.json (Bash|PowerShell|Edit|Write|NotebookEdit|Read|Grep|Glob).
+//   node .claude/hooks/orchestrator-guard.ts --self-check    regex + full-JSON cases, exit 1 on a failure
+// Main vs subagent [verified by capture 2026-12-10, Claude Code PreToolUse input]: a subagent call carries `agent_id`
+// and `agent_type`; a main-session call has neither. Fallback (no field): env ORCHESTRATOR_GUARD_SUBAGENT=1 (briefs may set it).
+// Override: .claude/orchestrator-off (gitignored, only the user creates it) allows everything.
+// Fail open: any hook error or unknown input allows, with a stderr note.
+// Turn budget: main's Bash/PowerShell/Read calls per user turn (input `prompt_id`), above BUDGET all tools but memory writes deny.
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const BUDGET = 8;
+const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
+const BUDGET_REASON = `orchestrator: turn budget of ${BUDGET} Bash/PowerShell/Read calls reached; delegate to an agent (AGENTS.md: Main agent orchestrates)`;
+
+type Input = { session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; tool_input?: Record<string, any> };
+type Ctx = { off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number };
+type Verdict = { allow: true } | { allow: false; reason: string };
+const ALLOW: Verdict = { allow: true };
+const deny = (reason = REASON): Verdict => ({ allow: false, reason });
+
+const norm = (p: string) => p.replace(/\\/g, '/').replace(/^~(?=\/|$)/, '$HOME').replace(/^\$\{?HOME\}?/, '$HOME');
+
+// Path regexes the main session may read through the shell (normalized, forward slashes, no '..').
+export const READ_PATHS: RegExp[] = [
+  /(^|\/)docs\/handoff[^\s]*$/i,
+  /(^|\/)docs\/data\/results(\/[^\s]*)?$/i,
+  /(^|\/)probe-out\/queue\/[^\s/]*\.(out|md)$/i,
+  /(^|\/)probe-out\/queue\/\*\.(out|md)$/i,
+  /(^|\/)\.claude\/projects\/[^/\s]+\/memory(\/[^\s]*)?$/i,
+];
+export const pathOk = (p: string) => !/(^|\/)\.\.(\/|$)/.test(norm(p)) && READ_PATHS.some((r) => r.test(norm(p)));
+
+// Quote-aware scan: split on unquoted '|', null when a forbidden shell construct is present (; & < > ` newline, $( anywhere but single quotes).
+export function splitPipeline(cmd: string): string[] | null {
+  const c = cmd.trim().replace(/\s2>&1|\s2>\/dev\/null|\s2>\$null/g, '');
+  const segs: string[] = [];
+  let cur = '', q = '';
+  for (let i = 0; i < c.length; i++) {
+    const ch = c[i];
+    if (q === "'") { cur += ch; if (ch === "'") q = ''; continue; }
+    if (ch === '$' && c[i + 1] === '(') return null;
+    if (ch === '`') return null;
+    if (q === '"') { cur += ch; if (ch === '"') q = ''; continue; }
+    if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+    if (/[;&<>\n\r]/.test(ch)) return null;
+    if (ch === '|') { segs.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (q) return null;
+  segs.push(cur.trim());
+  return segs.every((s) => s) ? segs : null;
+}
+
+export function tokens(seg: string): string[] {
+  const out: string[] = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(seg))) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
+
+const BAD_FLAGS = /^(--apply|--fix|--write|--delete|--force|-Recurse)$/i;
+const GIT_SUB = /^((status|log|show|merge-base|worktree list|diff --stat)(\s|$)|branch( (-a|-r|-v|-vv|--list|--show-current|--all|--remotes))*$)/;
+const HARNESS = /^node (\.\/)?tools\/(harness\/)?(triage-diff|run-verdict|verdict|status|open-items)\.ts(\s|$)/;
+const HARNESS_SUB = /^node (\.\/)?tools\/(harness\/)?(chain|track)\.ts (status|list)(\s|$)/;
+const CAT: Record<string, string> = { cat: 'cat', head: 'cat', tail: 'cat', 'get-content': 'cat', gc: 'cat', type: 'cat', grep: 'grep', 'select-string': 'grep', sls: 'grep' };
+const FILTERS = new Set(['head', 'tail', 'grep', 'wc', 'sort', 'uniq', 'cut', 'select-object', 'measure-object', 'select-string']);
+
+// One pipeline head segment. Returns true when allowlisted.
+export function headOk(seg: string): boolean {
+  const t = tokens(seg);
+  if (!t.length) return false;
+  const cmd = t[0].toLowerCase();
+  const flat = t.join(' ');
+  if (cmd === 'git') {
+    const rest = flat.replace(/^git( -C \S+)? /i, '');
+    return rest !== flat && !t.some((x) => /^--output/.test(x)) && GIT_SUB.test(rest);
+  }
+  if (cmd === 'node') {
+    if (t.some((x) => /^--apply$/.test(x))) return false;
+    return HARNESS.test(flat) || HARNESS_SUB.test(flat);
+  }
+  if (['df', 'tasklist', 'date', 'get-date'].includes(cmd)) return !/[\\/]/.test(flat.slice(cmd.length));
+  if (['ls', 'dir', 'get-childitem', 'gci'].includes(cmd)) return !t.slice(1).some((x) => /^(-R|-r|--recursive|-Recurse)$/i.test(x) || /^-[a-zA-Z]*R[a-zA-Z]*$/.test(x));
+  if (CAT[cmd]) {
+    const args = t.slice(1);
+    const hasE = args.some((a) => /^-e$/.test(a));
+    if (args.some((a) => /^(-f|--file|-Path|-LiteralPath)$/i.test(a) && cmd !== 'get-content' && cmd !== 'gc')) return false;
+    const nonFlag: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if ((CAT[cmd] === 'grep' ? /^-(e|m|A|B|C|Pattern)$/i : /^-(n|c|TotalCount|Tail|Head)$/i).test(a)) { if (/^-(e|Pattern)$/i.test(a)) nonFlag.push('\0pat'); i++; continue; }
+      if (/^-/.test(a)) continue;
+      nonFlag.push(a);
+    }
+    let paths = nonFlag.filter((x) => x !== '\0pat');
+    if (CAT[cmd] === 'grep' && !hasE && !nonFlag.includes('\0pat')) paths = paths.slice(1); // first positional = pattern
+    return paths.length > 0 && paths.every(pathOk);
+  }
+  return false;
+}
+
+// Filter segment after a pipe: no file arguments.
+export function filterOk(seg: string): boolean {
+  const t = tokens(seg);
+  const cmd = (t[0] ?? '').toLowerCase();
+  if (!FILTERS.has(cmd)) return false;
+  const rest = t.slice(1).filter((a) => !/^-/.test(a) && !/^\d+$/.test(a));
+  return cmd === 'grep' || cmd === 'select-string' ? rest.length <= 1 : rest.length === 0;
+}
+
+export function shellOk(cmd: string): boolean {
+  const segs = splitPipeline(cmd);
+  if (!segs) return false;
+  if (segs.some((s) => tokens(s).some((x) => BAD_FLAGS.test(x)))) return false;
+  return headOk(segs[0]) && segs.slice(1).every(filterOk);
+}
+
+export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boolean {
+  if (!file) return false;
+  const p = norm(resolve(file));
+  const home = norm(ctx.home);
+  const tmp = norm(ctx.tmp);
+  if (new RegExp('^' + home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/\\.claude/projects/[^/]+/memory/', 'i').test(p)) return true;
+  return p.toLowerCase().startsWith(tmp.toLowerCase() + '/') && /\/claude[^/]*\//i.test(p.slice(tmp.length)) && /\/scratchpad\//i.test(p);
+}
+
+export function decide(input: Input, ctx: Ctx): Verdict {
+  if (ctx.off) return ALLOW;
+  if (input.agent_id || input.agent_type || ctx.env.ORCHESTRATOR_GUARD_SUBAGENT === '1') return ALLOW;
+  const tool = input.tool_name ?? '';
+  const ti = input.tool_input ?? {};
+  const counted = tool === 'Bash' || tool === 'PowerShell' || tool === 'Read';
+  const over = counted && ctx.bump(input.session_id ?? 'nosession', input.prompt_id ?? 'noprompt') > BUDGET;
+  if (over) return deny(BUDGET_REASON);
+  switch (tool) {
+    case 'Bash': case 'PowerShell':
+      return shellOk(String(ti.command ?? '')) ? ALLOW : deny();
+    case 'Edit': case 'Write': case 'NotebookEdit':
+      return writePathOk(String(ti.file_path ?? ti.notebook_path ?? ''), ctx) ? ALLOW : deny();
+    case 'Read': {
+      if (typeof ti.limit === 'number' && ti.limit <= 200) return ALLOW;
+      const n = ctx.lines(String(ti.file_path ?? ''));
+      return n === null || n < 200 ? ALLOW : deny();
+    }
+    case 'Grep': case 'Glob':
+      return ALLOW;
+    default:
+      return ALLOW;
+  }
+}
+
+const out = (v: Verdict) => {
+  if (!v.allow) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: v.reason } }));
+};
+
+function realCtx(): Ctx {
+  const root = resolve(import.meta.dirname, '..', '..');
+  const dir = join(tmpdir(), 'orchestrator-guard');
+  return {
+    off: existsSync(join(root, '.claude', 'orchestrator-off')) || (!!process.env.CLAUDE_PROJECT_DIR && existsSync(join(process.env.CLAUDE_PROJECT_DIR, '.claude', 'orchestrator-off'))),
+    home: homedir(), tmp: tmpdir(), env: process.env,
+    lines: (f) => { try { if (statSync(f).size > 4_000_000) return 1e9; return readFileSync(f, 'utf8').split('\n').length; } catch { return null; } },
+    bump: (s, p) => {
+      mkdirSync(dir, { recursive: true });
+      const f = join(dir, s.replace(/[^\w-]/g, '_') + '.json');
+      let st = { prompt: '', n: 0 };
+      try { st = JSON.parse(readFileSync(f, 'utf8')); } catch { /* new */ }
+      if (st.prompt !== p) st = { prompt: p, n: 0 };
+      st.n++;
+      writeFileSync(f, JSON.stringify(st));
+      return st.n;
+    },
+  };
+}
+
+function selfCheck(): number {
+  let fail = 0;
+  const t = (name: string, ok: boolean) => { if (!ok) { fail++; console.error('FAIL ' + name); } };
+  const H = 'C:/Users/u', TMP = 'C:/Users/u/AppData/Local/Temp';
+  const mk = (over: Partial<Ctx> = {}): Ctx => { let n = 0; return { off: false, home: H, tmp: TMP, env: {}, lines: () => 50, bump: () => ++n, ...over }; };
+  // allowlist: [command, expected]
+  const sh: [string, boolean][] = [
+    ['git status', true], ['git -C C:/x/y status', true], ['git log --oneline -5', true], ['git show abc123', true], ['git diff --stat', true],
+    ['git diff', false], ['git branch', true], ['git branch -a', true], ['git branch newfeature', false], ['git branch -D x', false],
+    ['git worktree list', true], ['git worktree add a b', false], ['git merge-base a b', true], ['git commit -m x', false], ['git push', false],
+    ['git status && rm -rf x', false], ['git status; ls', false], ['git log | head -5', true], ['git log | tee x', false], ['git status > out.txt', false],
+    ['git log $(rm x)', false], ['git log `id`', false],
+    ['node tools/harness/triage-diff.ts a b', true], ['node tools/harness/verdict.ts q', true], ['node tools/harness/status.ts', true], ['node tools/harness/open-items.ts', true],
+    ['node tools/harness/chain.ts status x', true], ['node tools/harness/chain.ts stop x', false], ['node tools/harness/chain.ts start x q', false],
+    ['node tools/harness/track.ts status', true], ['node tools/harness/track.ts stop', false], ['node tools/harness/verdict.ts q --apply', false],
+    ['node tools/harness/cleanup.ts worktrees --apply', false], ['node tools/selftest-all.ts', false], ['node x.ts', false],
+    ['df', true], ['df -h', true], ['tasklist', true], ['date', true], ['ls', true], ['ls -la docs', true], ['ls -R /', false], ['ls -lR', false], ['dir -Recurse', false],
+    ['msbuild x.sln', false], ['meson compile', false], ['ninja', false], ['dotnet build', false], ['cmake --build .', false],
+    ['rm -rf x', false], ['Remove-Item -Recurse x', false], ['find / -name x', false],
+    ['cat docs/handoff-1210.md', true], ['cat docs/handoff/a.md', true], ['head -n 20 docs/data/results/2026-12-05-x.md', true], ['tail -50 probe-out/queue/a.out', true],
+    ['cat probe-out/queue/a.md', true], ['cat probe-out/queue/a.json', false], ['cat docs/index.md', false], ['cat src/a.cpp', false], ['cat docs/handoff/../../x.md', false],
+    ['grep -n FAIL probe-out/queue/a.out', true], ['grep -rn foo docs/data/results', true], ['grep -n foo docs/index.md', false], ['grep foo', false],
+    ['grep -e foo docs/handoff-1.md', true], ['cat C:\\x\\docs\\handoff-2.md', true], ['cat ~/.claude/projects/p/memory/MEMORY.md', true], ['cat $HOME/.claude/projects/p/memory/a.md', true],
+    ['cat ~/.claude/settings.json', false], ['cat docs/handoff-1.md | grep x', true], ['cat docs/handoff-1.md | grep x y.txt', false], ['cat docs/handoff-1.md | xargs rm', false],
+    ['grep "a;b" docs/handoff-1.md', true], ['grep "$(x)" docs/handoff-1.md', false], ["grep '$(x)' docs/handoff-1.md", true],
+    ['Get-Content docs/handoff-1.md -Tail 20', true], ['Get-Content src/a.cpp', false], ['Select-String -Path docs/index.md -Pattern x', false], ['Get-Date', true],
+    ['git status 2>&1', true], ['', false], ['git status |', false], ['echo "unterminated', false],
+  ];
+  for (const [c, want] of sh) t(`shellOk(${JSON.stringify(c)}) = ${want}`, shellOk(c) === want);
+  // write paths
+  const wr: [string, boolean][] = [
+    ['C:/Users/u/.claude/projects/p/memory/a.md', true], ['C:\\Users\\u\\.claude\\projects\\p\\memory\\x\\b.md', true], ['C:/Users/u/.claude/projects/p/other/a.md', false],
+    ['C:/Users/u/.claude/settings.json', false], ['C:/Users/u/AppData/Local/Temp/claude/s/1/scratchpad/a.txt', true], ['C:/Users/u/AppData/Local/Temp/other/a.txt', false],
+    ['C:/Users/u/AppData/Local/Temp/claude/s/1/notscratch/a.txt', false], ['C:/Users/u/repo/docs/a.md', false], ['C:/Users/u/AppData/Local/Temp/claude/s/1/scratchpad/../../a.txt', false], ['', false],
+  ];
+  for (const [p, want] of wr) t(`writePathOk(${p}) = ${want}`, writePathOk(p, mk()) === want);
+  // full input cases
+  const main = (tool_name: string, tool_input: any, extra: Partial<Input> = {}): Input => ({ session_id: 's', prompt_id: 'p1', tool_name, tool_input, ...extra });
+  t('main build denied', !decide(main('Bash', { command: 'msbuild x.sln' }), mk()).allow);
+  t('main PowerShell build denied', !decide(main('PowerShell', { command: 'dotnet build' }), mk()).allow);
+  t('subagent build allowed', decide(main('Bash', { command: 'msbuild x.sln' }, { agent_id: 'a1', agent_type: 'general-purpose' }), mk()).allow);
+  t('env fallback allowed', decide(main('Bash', { command: 'msbuild x.sln' }), mk({ env: { ORCHESTRATOR_GUARD_SUBAGENT: '1' } })).allow);
+  t('main git status allowed', decide(main('Bash', { command: 'git status' }), mk()).allow);
+  t('main memory write allowed', decide(main('Write', { file_path: 'C:/Users/u/.claude/projects/p/memory/a.md' }), mk()).allow);
+  t('main repo edit denied', !decide(main('Edit', { file_path: 'C:/Users/u/repo/docs/a.md' }), mk()).allow);
+  t('main notebook edit denied', !decide(main('NotebookEdit', { notebook_path: 'C:/Users/u/repo/a.ipynb' }), mk()).allow);
+  t('off file allows', decide(main('Bash', { command: 'msbuild x.sln' }), mk({ off: true })).allow);
+  t('read limit 200 allowed', decide(main('Read', { file_path: 'x', limit: 200 }), mk({ lines: () => 5000 })).allow);
+  t('read limit 201 big denied', !decide(main('Read', { file_path: 'x', limit: 201 }), mk({ lines: () => 5000 })).allow);
+  t('read no limit big denied', !decide(main('Read', { file_path: 'x' }), mk({ lines: () => 5000 })).allow);
+  t('read no limit small allowed', decide(main('Read', { file_path: 'x' }), mk({ lines: () => 199 })).allow);
+  t('read missing file allowed', decide(main('Read', { file_path: 'x' }), mk({ lines: () => null })).allow);
+  t('grep/glob allowed', decide(main('Grep', { pattern: 'x' }), mk()).allow && decide(main('Glob', { pattern: '*' }), mk()).allow);
+  const c = mk();
+  const rs = Array.from({ length: BUDGET + 1 }, () => decide(main('Bash', { command: 'git status' }), c));
+  t('budget: first 8 allowed', rs.slice(0, BUDGET).every((r) => r.allow));
+  t('budget: 9th denied', !rs[BUDGET].allow && /budget/.test((rs[BUDGET] as any).reason));
+  t('budget: memory write still allowed', decide(main('Write', { file_path: 'C:/Users/u/.claude/projects/p/memory/a.md' }), c).allow);
+  t('budget: subagent unaffected', decide(main('Bash', { command: 'git status' }, { agent_id: 'a' }), c).allow);
+  // real counter resets per prompt_id
+  const rc = realCtx(); const sid = 'selfcheck-' + process.pid;
+  t('bump counts', rc.bump(sid, 'a') === 1 && rc.bump(sid, 'a') === 2 && rc.bump(sid, 'b') === 1);
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + 21} cases)`);
+  return fail ? 1 : 0;
+}
+
+if (process.argv.includes('--self-check')) process.exit(selfCheck());
+else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
+  try {
+    out(decide(JSON.parse(readFileSync(0, 'utf8')), realCtx()));
+  } catch (e) {
+    process.stderr.write(`orchestrator-guard: hook error, allowing: ${(e as Error).message}\n`);
+  }
+}
