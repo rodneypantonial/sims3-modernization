@@ -22,6 +22,7 @@ const suites: Record<string, { test: string; cores: string[] }> = {
   sib: { test: join(ROOT, 'tools', 'selftest', 'sibhits', 'SibHitsTest.cs'), cores: ['SibHitsCore.cs'] },
   sib12: { test: join(ROOT, 'tools', 'selftest', 'sib1205', 'Sib1205Test.cs'), cores: ['Sib1205Core.cs'] },
   sch: { test: join(ROOT, 'tools', 'selftest', 'stairchain', 'StairChainTest.cs'), cores: ['StairChainCore.cs'] },
+  snr: { test: join(ROOT, 'tools', 'selftest', 'stairnear', 'StairNearTest.cs'), cores: ['StairNearCore.cs'] },
   situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
 };
 
@@ -86,6 +87,8 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'sib12', file: 'Sib1205Core.cs', from: 'return !otherDrinkRunning;', to: 'return false;', what: 'WjDrop: never drops (#944)' },
   { suite: 'sch', file: 'StairChainCore.cs', from: 'return simAlive;', to: 'return true;', what: 'KeepRecord: dead Sim kept (#957)' },
   { suite: 'sch', file: 'StairChainCore.cs', from: 'return simAlive;', to: 'return !simAlive;', what: 'KeepRecord: inverted (#957)' },
+  { suite: 'snr', file: 'StairNearCore.cs', from: 'return stairresetOn;', to: 'return true;', what: 'ArmResetWatch: armed with the switch off (#955)' },
+  { suite: 'snr', file: 'StairNearCore.cs', from: 'return stairresetOn;', to: 'return !stairresetOn;', what: 'ArmResetWatch: inverted (#955)' },
 ];
 let killed = 0;
 for (const m of mutants) {

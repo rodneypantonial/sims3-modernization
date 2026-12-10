@@ -2603,7 +2603,7 @@ namespace Ts3Fixes
                 case "spiralsharehh": return Instantiator.kSpiralShareHousehold;  // ShareLanes.cs: spiralshare for household and selected Sims too, off
                 case "simpass": return Instantiator.kSimPass;  // ShareLanes.cs (docs/686 §8): a walking Sim with only Sims in its way walks through them (the game's ignore-obstacles timer) instead of the stand-and-wait, off
                 case "stairstop": return Instantiator.kStairStop;  // ON in the v0.3.4 RC StairStop.cs (docs/697): the walk to a stair / spiral / ladder lane start goes on past Sims at the lane (game's ignore-obstacles timer) instead of stop, free the lane, wait and start over, off
-                case "stairstophh": return Instantiator.kStairStopHh;  // the same for household and selected Sims, on (acts only with stairstop)
+                case "stairstophh": return Instantiator.kStairStopHh;  // the same for household and selected Sims, off (imported off; acts only with stairstop)
                 case "simpasshh": return Instantiator.kSimPassHousehold;  // ShareLanes.cs: simpass for household and selected Sims too (as walker and as the Sim walked through), off
                 case "angleentry": return Instantiator.kAngleEntry;  // ShareLanes.cs (docs/686 §8): stairs and ladders climbed from below are approached by a point plan without facing, off
                 case "angleentryhh": return Instantiator.kAngleEntryHousehold;  // ShareLanes.cs: angleentry for household and selected Sims too, off
@@ -4630,8 +4630,11 @@ namespace Ts3Fixes
 
     }
 }
+            ApplyStairNear();          // docs/876 (StairNear.cs): stairadj / stairobjpass / stairreset off, hh variants imported off (act only with the base switch); swaps PortalComponent.IsFullyBlocked (stairreset rides StairDup82's OnPortalStart hook, stairadj RouteBackoff's plan hooks)
             ApplySib1205();       // docs/982 (Sib1205.cs): portalbeamgone (swaps AncientPortal.CatchABeam.Cleanup), waterjumpgone (WaterJump.Drink / MountedDrink.Cleanup), watchfirefail (FireSource.WatchFire.Run), household gate sibstalehh, all off by default
         // [7800-7807] stairchain (StairChain.cs, docs/877): exits / would, stop anims / would, exempt, carried exits / would, errors.
+        // [7760-7779] stairnear (StairNear.cs, docs/876): stairadj cases / would / tried / planned / still failed / kept: locked / kept: Sim / out of scope;
+        //   stairobjpass asks / passed / would / out of scope; stairreset waits ended / would / out of scope, camera off / would; errors / lines / checks.
         // [7400-7402] portalbeamgone, [7403-7405] waterjumpgone, [7406-7408] watchfirefail (Sib1205.cs, docs/982): removed / seen and left / errors. 7409-7439 spare (post/sib-1205).
                 case "stairchain": return Instantiator.kStairChain;  // StairFlow.cs / StairChain.cs (docs/877): chained flights walked one into the next (no start / stop anim at any angle), stairflow's exit decision kept across the next portal, off
                 case "stairchainhh": return Instantiator.kStairChainHousehold;  // the same for household and selected Sims, off (imported off; acts only with stairchain)
@@ -4639,3 +4642,9 @@ namespace Ts3Fixes
                 case "waterjumpgone": return Instantiator.kWaterJumpGone;  // Sib1205.cs (docs/982): a Sim reset while drinking at a water jump is taken off its startle list in Cleanup, NPCs
                 case "watchfirefail": return Instantiator.kWatchFireFail;  // Sib1205.cs (docs/982): a WatchFire whose walk failed or was cancelled takes the Sim off the fire's watcher list (EA: never told to react to that fire again), NPCs
                 case "sibstalehh": return Instantiator.kSibStaleHh;  // household gate of portalbeamgone, waterjumpgone and watchfirefail
+                case "stairadj": return Instantiator.kStairAdj;  // StairNear.cs (docs/876): a failed plan to an object by a stair landing is made again with the landing's keep-clear area ignored, off
+                case "stairadjhh": return Instantiator.kStairAdjHh;  // the same for household and selected Sims, off (imported off; acts only with stairadj)
+                case "stairobjpass": return Instantiator.kStairObjPass;  // StairNear.cs: stairs with every lane end obstructed by an object are walked (EA's fallback lane) instead of failing the route, off
+                case "stairobjpasshh": return Instantiator.kStairObjPassHh;  // the same for household and selected Sims, off (imported off; acts only with stairobjpass)
+                case "stairreset": return Instantiator.kStairReset;  // StairNear.cs: a stair walk on stairs that are gone or hidden ends (EA failsafe reset); camera stair mode off after a reset mid-walk, off
+                case "stairresethh": return Instantiator.kStairResetHh;  // the same for household and selected Sims, off (imported off; acts only with stairreset)

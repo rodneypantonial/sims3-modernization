@@ -15,6 +15,8 @@ static class StairChainTest
     static int Main()
     {
         // the walk after flight 1 is the approach to flight 2
+        Check(StairChainCore.IsChainNext(true, true, false, 0f, 3f), "path length 0: still a chained next flight");
+        Check(StairChainCore.IsChainedApproach(true, true, 0.5f, 0.5f), "exactly at the gap limit: chained approach");
         Check(StairChainCore.KeepRecord(true) && !StairChainCore.KeepRecord(false), "carried exit record: kept only for a live Sim (#957)");
         Check(StairChainCore.IsChainNext(true, true, false, 1.8f, 3f), "next flight 1.8 m away: chained");
         Check(StairChainCore.IsChainNext(true, true, false, 3f, 3f), "at the limit: chained");
