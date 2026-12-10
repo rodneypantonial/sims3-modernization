@@ -23,6 +23,7 @@ const suites: Record<string, { test: string; cores: string[] }> = {
   sib12: { test: join(ROOT, 'tools', 'selftest', 'sib1205', 'Sib1205Test.cs'), cores: ['Sib1205Core.cs'] },
   sch: { test: join(ROOT, 'tools', 'selftest', 'stairchain', 'StairChainTest.cs'), cores: ['StairChainCore.cs'] },
   snr: { test: join(ROOT, 'tools', 'selftest', 'stairnear', 'StairNearTest.cs'), cores: ['StairNearCore.cs'] },
+  stab: { test: join(ROOT, 'tools', 'selftest', 'stab1205', 'Stab1205Test.cs'), cores: ['Stab1205Core.cs'] },
   situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
 };
 
@@ -89,6 +90,7 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'sch', file: 'StairChainCore.cs', from: 'return simAlive;', to: 'return !simAlive;', what: 'KeepRecord: inverted (#957)' },
   { suite: 'snr', file: 'StairNearCore.cs', from: 'return stairresetOn;', to: 'return true;', what: 'ArmResetWatch: armed with the switch off (#955)' },
   { suite: 'snr', file: 'StairNearCore.cs', from: 'return stairresetOn;', to: 'return !stairresetOn;', what: 'ArmResetWatch: inverted (#955)' },
+  { suite: 'stab', file: 'Stab1205Core.cs', from: 'if (innerType != null) s +=', to: 'if (innerMsg != null) s +=', what: 'EfLine: inner keyed on the message (#941)' },
 ];
 let killed = 0;
 for (const m of mutants) {
