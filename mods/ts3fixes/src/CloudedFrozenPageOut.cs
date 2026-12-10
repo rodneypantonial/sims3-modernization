@@ -48,6 +48,9 @@ namespace Ts3Fixes
         // NPC sent to the household path (O1-b), +2 blocked spawns replayed after an F cancel (O1-c), +3 F cancelled by a CbFirst reader (O3-a), +4 day-period
         // timer handles kept on their phase (O4)
         const int kFpoGap = 6201;
+        // docs/399 sec. 10.3, counters [6219-6223] (fixes-6219): +0 kill-after-page-in ids noted at a drop end (O3-b), +1 of those destroyed again after
+        // the page-in, +2 lot timer handles shifted from their own start (O4 snapshot), +3 threaded objects that refused the reset pass (O2), +4 cascade pre-pass runs
+        const int kFpoGap2 = 6219;
         static readonly List<ObjectSpawner> sFpoSpawnRe = new List<ObjectSpawner>(), sFpoSpawnDue = new List<ObjectSpawner>();   // O1-c: blocked during this F / to replay next tick
         static ulong sFpoId;
         static long sFpoTicks, sFpoUs;
@@ -135,14 +138,14 @@ namespace Ts3Fixes
         }
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoSpawnDue.Clear(); }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoSpawnDue.Clear(); sFpoKill.Clear(); sFpoLotH.Clear(); }   // world reset / quit: the world ends, no shift needed
 
         // S4 addendum (docs/399 sec. 14.4): the game's Dispose of an object our drop destroyed destroys its kids (Plant.Dispose: soil, seed) at
         // the ScriptTick drain, after the drop window; the ring then holds those as the game's. Kids are noted before our Destroy of the owner
         // (fields / collections of GameObjects, the Parent) and a game destroy of one with that owner's Dispose on the stack is the drop's.
         const int kFpoCasc = 6174;   // 6174 kids noted, 6175 game destroys forgiven as a cascade (registry fixes-6174)
         const int kFpoOwnMax = 50000, kFpoCollMax = 64;   // shortcut: a full table or a longer collection notes no more; a miss only keeps the FAIL
-        static readonly Dictionary<ulong, Type> sFpoOwn = new Dictionary<ulong, Type>();   // kid id -> runtime type of the owner our drop destroyed
+        static readonly Dictionary<ulong, List<Type>> sFpoOwn = new Dictionary<ulong, List<Type>>();   // kid id -> runtime types of the owners our drop destroys (sec. 10.3: up to kOwnPerKid)
         static readonly Dictionary<ulong, bool> sFpoCasc = new Dictionary<ulong, bool>();   // kid ids the game destroyed inside the owner's Dispose
         static readonly Dictionary<Type, FieldInfo[]> sFpoFields = new Dictionary<Type, FieldInfo[]>();
 
@@ -183,21 +186,22 @@ namespace Ts3Fixes
 
         static void FpoOwnKid(GameObject owner, GameObject kid, Type ownerType)
         {
-            if (kid == owner || sFpoOwn.Count >= kFpoOwnMax) return;
+            if (kid == owner) return;
             ulong id = kid.ObjectId.Value;
-            if (id == 0 || sFpoOwn.ContainsKey(id)) return;
-            sFpoOwn[id] = ownerType; PatchCounters()[kFpoCasc]++;
+            if (id == 0 || (sFpoOwn.Count >= kFpoOwnMax && !sFpoOwn.ContainsKey(id))) return;
+            if (FrozenPageOutCore.OwnAdd(sFpoOwn, id, ownerType, FrozenPageOutCore.kOwnPerKid)) PatchCounters()[kFpoCasc]++;
         }
 
-        // GameObject.Destroy hook (DeadRefsPerLot.cs): a noted kid destroyed with its owner's Dispose on the stack is the cascade
+        // GameObject.Destroy hook (DeadRefsPerLot.cs): a noted kid destroyed with the Dispose of any of its owners on the stack is the cascade
         static void FpoCascadeSeen(ulong id)
         {
-            Type owner;
-            if (!sFpoOwn.TryGetValue(id, out owner) || sFpoCasc.ContainsKey(id)) return;
-            if (FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owner))) sFpoCasc[id] = true;
+            List<Type> owners;
+            if (!sFpoOwn.TryGetValue(id, out owners) || sFpoCasc.ContainsKey(id)) return;
+            if (FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owners))) sFpoCasc[id] = true;
         }
 
-        static bool FpoDisposeOnStack(Type owner)
+        // one walk of the stack, every frame checked against every owner type
+        static bool FpoDisposeOnStack(List<Type> owners)
         {
             try
             {
@@ -206,11 +210,60 @@ namespace Ts3Fixes
                 {
                     MethodBase m = st.GetFrame(i).GetMethod();
                     Type dt = m == null ? null : m.DeclaringType;
-                    if (dt != null && m.Name == "Dispose" && dt != typeof(GameObject) && dt.Name != "ScriptObject" && dt.IsAssignableFrom(owner)) return true;   // the base chain frames are not the owner's own
+                    if (dt == null || m.Name != "Dispose" || dt == typeof(GameObject) || dt.Name == "ScriptObject") continue;   // the base chain frames are not the owner's own
+                    if (FrozenPageOutCore.AnyOwner(owners, delegate (Type o) { return dt.IsAssignableFrom(o); })) return true;
                 }
             }
             catch (Exception) { }
             return false;
+        }
+
+        // sec. 10.3 cascade pre-pass (RcSliceTick, first frozen slice, before any destroy): the kids of every census object still alive, once.
+        // The per-destroy note stays (it sees fields set since). Logged with its cost (~564 objects on a community lot).
+        static void FpoOwnNoteAll(RcSlice s)
+        {
+            long t0 = CbNowUs(); int n = 0, k0 = sFpoOwn.Count;
+            foreach (ulong o in s.Vector) { GameObject g = RcObj(o); if (g == null || g.HasBeenDestroyed) continue; FpoOwnNote(g); n++; }
+            PatchCounters()[kFpoGap2 + 4]++;
+            DiagLine("recloud: frozen own-note lot=0x" + s.Id.ToString("X16") + " objects=" + n + " kids=" + (sFpoOwn.Count - k0) + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        // ---- sec. 10.3 O3-b: the game destroyed a census object during the drop (not a cascade). The page-in brings it back (census, page or
+        // born row), so it is destroyed again right after the page-in checks: the game's own destroy, kept. Memory only (no mod data in saves):
+        // a save before the page-in pages the lot in first (RcSavePageInOne), so the kill runs before EA writes. Never a Sim. ----
+        static readonly Dictionary<ulong, List<ulong>> sFpoKill = new Dictionary<ulong, List<ulong>>();
+        static bool FpoKillPending(ulong lot) { return sFpoKill.ContainsKey(lot); }
+
+        // RcFinish, after the census and the identity diff, before AcApply
+        static void FpoKillAfterPageIn(ulong lot)
+        {
+            List<ulong> ids;
+            if (!sFpoKill.TryGetValue(lot, out ids)) return;
+            sFpoKill.Remove(lot);
+            int done = 0, absent = 0;
+            foreach (ulong id in ids)
+            {
+                GameObject g = RcObj(id);
+                if (g == null || g.HasBeenDestroyed || g is Sim) { absent++; continue; }
+                try { g.Destroy(); done++; PatchCounters()[kFpoGap2 + 1]++; }
+                catch (Exception x) { DiagLine("recloud: frozen kill lot=0x" + lot.ToString("X16") + " id=" + id.ToString("X16") + " threw " + x.GetType().Name); }
+            }
+            DiagLine("recloud: frozen kill lot=0x" + lot.ToString("X16") + " destroyed=" + done + " absent=" + absent);
+        }
+
+        // ---- sec. 10.3 O4 handle snapshot: lot timer handle -> the tick it was first seen frozen (FpoBegin, then after each F drive and frozen slice) ----
+        static readonly Dictionary<object, long> sFpoLotH = new Dictionary<object, long>();
+        static void FpoLotSnap(ulong id, long tick)
+        {
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null || lot.HasBeenDestroyed || lot.AlarmManager == null || !AcReflect()) return;
+                IDictionary timers = sCxTimers.GetValue(lot.AlarmManager) as IDictionary;
+                if (timers == null) return;
+                foreach (object h in timers.Keys) if (!sFpoLotH.ContainsKey(h)) sFpoLotH[h] = tick;
+            }
+            catch (Exception) { }
         }
 
         // S4 state: the destroy-ring head at the freeze (-1 = ring off), the pending arrive-during-F harness arrival (0 none) and the F steps seen since
@@ -301,6 +354,7 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null || FarLotExempt(lot)) return false;   // household / selected / unknown scope or no lot: RcOut's own gates answer
             sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
+            sFpoLotH.Clear(); FpoLotSnap(id, sFpoTicks);   // sec. 10.3 O4: every handle there at the freeze starts at the freeze
             sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
             sFpoDestroyCls.Clear();
             c[kFpo]++;
@@ -313,8 +367,9 @@ namespace Ts3Fixes
         {
             if (!FpoFrozen(id)) return;
             if (sFpoArriveWho != 0) { DiagLine("recloud: farrive lot=0x" + id.ToString("X16") + " not fired (the op ended first)"); sFpoArriveWho = 0; }
-            long dt = FrozenPageOutCore.ShiftTicks(SimClock.CurrentTicks, sFpoTicks);
+            long now = SimClock.CurrentTicks, dt = FrozenPageOutCore.ShiftTicks(now, sFpoTicks);
             sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();
+            Dictionary<object, long> starts = new Dictionary<object, long>(sFpoLotH); sFpoLotH.Clear();
             DiagLine("recloud: frozen dt lot=0x" + id.ToString("X16") + " sim-min=" + SimClock.ConvertFromTicks(dt, TimeUnit.Minutes).ToString("F1") + (dropped ? " drop" : " cancel"));   // docs/399 sec. 10.2: dt measured at the first run
             FpoGlobalEnd(dt, dropped);
             if (dt <= 0) return;
@@ -332,9 +387,17 @@ namespace Ts3Fixes
                     if (FpoDayHandle(ts)) { PatchCounters()[kFpoGap + 4]++; continue; }   // O4: a daily / weekly timer keeps its phase (no drift per re-cloud)
                     foreach (object t in ts) if (((byte)sCxData.GetValue(t) & 0x20) == 0) { handles.Add(e.Key); break; }   // 0x20 = cleared
                 }
-                float minutes = SimClock.ConvertFromTicks(dt, TimeUnit.Minutes);
-                foreach (object h in handles) lot.AlarmManager.UpdateAlarmTime((AlarmHandle)h, minutes, TimeUnit.Minutes);
-                PatchCounters()[kFpo + 9] += handles.Count;
+                int shifted = 0;
+                foreach (object h in handles)
+                {
+                    long st; bool known = starts.TryGetValue(h, out st);
+                    long hd = FrozenPageOutCore.HandleDt(now, sFpoTicks, known, st);   // sec. 10.3 O4: from its own start (unseen = added after the last snapshot: 0)
+                    if (known && st > sFpoTicks) PatchCounters()[kFpoGap2 + 2]++;
+                    if (hd <= 0) continue;
+                    lot.AlarmManager.UpdateAlarmTime((AlarmHandle)h, SimClock.ConvertFromTicks(hd, TimeUnit.Minutes), TimeUnit.Minutes);
+                    shifted++;
+                }
+                PatchCounters()[kFpo + 9] += shifted;
             }
             catch (Exception x) { DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " timer shift threw " + x.GetType().Name); }
         }
@@ -360,7 +423,13 @@ namespace Ts3Fixes
             List<ulong> remain = new List<ulong>();
             uint lo = Lo(id), hi = Hi(id);
             for (int i = 0; i < left; i++) remain.Add(CloudedIc.LotObject(lo, hi, i));
-            List<ulong> game = FpoGameDestroyed(id, census, s.RingOn ? s.Seq0 : int.MaxValue);   // S4: null = ring off or overran (said in the log), not checked
+            List<ulong> kill = new List<ulong>();
+            List<ulong> game = FpoGameDestroyed(id, census, s.RingOn ? s.Seq0 : int.MaxValue, kill);   // S4: null = ring off or overran (said in the log), not checked
+            if (game != null && kill.Count > 0)   // sec. 10.3 O3-b: destroyed again after the page-in, not a FAIL
+            {
+                sFpoKill[id] = kill; c[kFpoGap2] += kill.Count;
+                foreach (string kl in FrozenPageOutCore.KillLines(id, kill)) DiagLine(kl);
+            }
             FrozenPageOutCore.EndResult er = FrozenPageOutCore.EndCheck(id, census, remain, game);
             if (game != null) c[kFpo + 28] += game.Count;
             foreach (string l in er.Lines) DiagLine(l);
@@ -378,12 +447,13 @@ namespace Ts3Fixes
 
         // S4 (docs/399 sec. 5): census ids the GAME destroyed (destroy-ring flag 0) since the freeze. null = not checked: ring off (older ts3native) or
         // the records since the freeze are gone (counted 6154, one line)
-        static List<ulong> FpoGameDestroyed(ulong id, List<ulong> census, int seq0)
+        static List<ulong> FpoGameDestroyed(ulong id, List<ulong> census, int seq0, List<ulong> kill)
         {
             if (sFpoRing0 < 0) return null;
             int head = CloudedIc.DestroyRec(0, 0);
             List<ulong> found = new List<ulong>();
-            if (head >= 0 && RecloudCore.RingIntact(sFpoRing0, head, CloudedIc.DestroyRec(3, 0)) && FrozenPageOutCore.GameCensus(sFpoRing0, seq0, head, sRcRecFlag, sRcRecId, census, FpoForgive, found)) return found;
+            if (head >= 0 && RecloudCore.RingIntact(sFpoRing0, head, CloudedIc.DestroyRec(3, 0)) && FrozenPageOutCore.GameCensus(sFpoRing0, seq0, head, sRcRecFlag, sRcRecId, census, FpoForgive, kill, found)) return found;
+            kill.Clear();
             PatchCounters()[kFpo + 29]++;
             DiagLine("recloud: frozen-check lot=0x" + id.ToString("X16") + " ring overran from=" + sFpoRing0 + " head=" + head + " (game destroys not checked)");
             return null;
@@ -447,6 +517,7 @@ namespace Ts3Fixes
             try { run = FrozenPageOutCore.Drive(sFpoIt, FrozenPageOutCore.kFBudgetUs, delegate { return CbNowUs(); }, FpoFCancelWhy, out why, out steps); }
             catch (Exception) { sFpoRunning = false; FpoFClear(); FpoCancel(id, "error"); throw; }
             sFpoRunning = false;
+            FpoLotSnap(id, SimClock.CurrentTicks);   // sec. 10.3 O4: handles the steps added start now
             c[kFpo + 12] += steps;
             string late = sFpoCancelWhy; sFpoCancelWhy = null;   // a reader asked for the cancel while a step ran: the step finished first
             if (run == FrozenPageOutCore.kRunMore) return null;
@@ -606,6 +677,12 @@ namespace Ts3Fixes
             return u;
         }
 
+        // sec. 10.3 O2: the object runs its own script task (GameObject.GetScriptExecuteType, public virtual); a throw counts as threaded (refuse)
+        static bool FpoThreaded(GameObject g)
+        {
+            try { return g.GetScriptExecuteType() == ScriptExecuteType.Threaded; } catch (Exception) { return true; }
+        }
+
         static bool FpoBusy(GameObject g)
         {
             return FrozenPageOutCore.Transient(g.InUse, g.ActorsUsingMe.Count, g.ReferenceList.Count, g.RoutingReferenceList == null ? 0 : g.RoutingReferenceList.Count);
@@ -655,7 +732,8 @@ namespace Ts3Fixes
             if (wait > 0) return FrozenPageOutCore.UsersWait(wait);
             foreach (GameObject g in go)
             {
-                if (FrozenPageOutCore.ResetExcluded(FpoTypeNames(g))) { c[kFpo + 22]++; return FrozenPageOutCore.ExcludedObj(g.GetType().Name); }
+                bool thr = FpoThreaded(g);
+                if (FrozenPageOutCore.ResetExcluded(FpoTypeNames(g), thr)) { c[kFpo + 22]++; if (thr) c[kFpoGap2 + 3]++; return FrozenPageOutCore.ExcludedObj(g.GetType().Name); }
                 todo.Add(g);
             }
             return null;

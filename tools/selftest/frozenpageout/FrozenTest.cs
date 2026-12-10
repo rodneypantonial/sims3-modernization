@@ -20,6 +20,45 @@ static class FrozenTest
     }
     static string Join(List<int> l) { string r = ""; foreach (int i in l) r += i + ","; return r; }
 
+    // docs/399 sec. 10.3 EA Dispose cascade (Twinbrook Community Gardens): vector [DECOY, SOIL, PLANT]; DECOY owns SOIL (a decoy noted first),
+    // SOIL owns PLANT (its child: the destroy of SOIL takes PLANT with it, so the loop never reaches PLANT), PLANT owns SOIL (Parent) and SEED.
+    // Ring: ours DECOY, ours SOIL, ours PLANT (with its parent), then at the drain Plant.Dispose destroys SOIL and SEED as the game.
+    const ulong kDecoy = 0x200, kSoil = 0x201, kPlant = 0x202, kSeed = 0x203;
+    static string TypeOf(ulong id) { return id == kDecoy ? "Decoy" : id == kSoil ? "Soil" : id == kPlant ? "Plant" : "Seed"; }
+    static ulong[] KidsOf(ulong id) { return id == kDecoy ? new ulong[] { kSoil } : id == kSoil ? new ulong[] { kPlant } : id == kPlant ? new ulong[] { kSoil, kSeed } : new ulong[0]; }
+    static List<ulong> CascadeSim(bool prePass, out int firstNotes)
+    {
+        Dictionary<ulong, List<string>> own = new Dictionary<ulong, List<string>>();
+        firstNotes = 0;
+        List<ulong> vector = new List<ulong> { kDecoy, kSoil, kPlant }, alive = new List<ulong> { kDecoy, kSoil, kPlant, kSeed };
+        bool noted = false;
+        List<int> flag = new List<int>(); List<ulong> rid = new List<ulong>(); List<string> disposer = new List<string>();
+        for (int slice = 0; slice < 2; slice++)   // two slices: the pre-pass runs once
+        {
+            if (prePass && FrozenPageOutCore.PreNote(true, noted)) { noted = true; foreach (ulong o in vector) if (alive.Contains(o)) foreach (ulong k in KidsOf(o)) if (FrozenPageOutCore.OwnAdd(own, k, TypeOf(o), FrozenPageOutCore.kOwnPerKid)) firstNotes++; }
+            int from = slice == 0 ? 0 : 2, to = slice == 0 ? 2 : 3;
+            for (int i = from; i < to; i++)
+            {
+                ulong o = vector[i];
+                if (!alive.Contains(o)) continue;   // went with its parent
+                foreach (ulong k in KidsOf(o)) if (FrozenPageOutCore.OwnAdd(own, k, TypeOf(o), FrozenPageOutCore.kOwnPerKid)) firstNotes++;   // the per-destroy note
+                alive.Remove(o); flag.Add(1); rid.Add(o); disposer.Add(null);
+                if (o == kSoil && alive.Remove(kPlant)) { flag.Add(1); rid.Add(kPlant); disposer.Add(null); }
+            }
+        }
+        flag.Add(0); rid.Add(kSoil); disposer.Add("Plant");
+        flag.Add(0); rid.Add(kSeed); disposer.Add("Plant");
+        Dictionary<ulong, bool> casc = new Dictionary<ulong, bool>();
+        for (int q = 0; q < flag.Count; q++)
+        {
+            List<string> owners; string d = disposer[q];
+            if (flag[q] == 0 && own.TryGetValue(rid[q], out owners) && FrozenPageOutCore.CascadeKid(true, FrozenPageOutCore.AnyOwner(owners, delegate (string t) { return t == d; }))) casc[rid[q]] = true;
+        }
+        List<ulong> found = new List<ulong>();
+        FrozenPageOutCore.GameCensus(0, 0, flag.Count, delegate (int q) { return flag[q]; }, delegate (int q) { return rid[q]; }, new List<ulong> { kDecoy, kSoil, kPlant, kSeed }, delegate (ulong id) { return casc.ContainsKey(id); }, found);
+        return found;
+    }
+
     static int Main()
     {
         // InsertAct: the whole truth table
@@ -288,6 +327,47 @@ static class FrozenTest
             long hold = FrozenPageOutCore.kGlobalHoldTicks, dtx = 90;
             long rel = FrozenPageOutCore.GlobalRelease(dtx, hold, false);
             Check(hold + FrozenPageOutCore.HandleShift(rel, dtx, true) == 0 && hold + FrozenPageOutCore.HandleShift(rel, dtx, false) == dtx, "O4 net shift: day handle 0, other dt");
+            // ---- docs/399 sec. 10.3 ----
+            // cascade pre-pass + multi-owner (the Twinbrook soil / plant / seed)
+            int fn;
+            List<ulong> withPre = CascadeSim(true, out fn);
+            Check(withPre.Count == 0, "cascade: with the pre-pass and every owner type the soil and seed are the drop's (found " + withPre.Count + ")");
+            Check(fn == 3, "cascade: each kid counted once on its first note (soil, plant, seed), got " + fn);
+            List<ulong> noPre = CascadeSim(false, out fn);
+            Check(noPre.Count == 2 && noPre.Contains(kSoil) && noPre.Contains(kSeed), "cascade: without the pre-pass the plant is never noted: soil and seed read as the game's");
+            Check(FrozenPageOutCore.PreNote(true, false) && !FrozenPageOutCore.PreNote(true, true) && !FrozenPageOutCore.PreNote(false, false), "PreNote: frozen and not yet noted only");
+            Dictionary<ulong, List<string>> ow = new Dictionary<ulong, List<string>>();
+            Check(FrozenPageOutCore.OwnAdd(ow, 7, "A", 4) && !FrozenPageOutCore.OwnAdd(ow, 7, "A", 4) && ow[7].Count == 1, "OwnAdd: first note true, same type once");
+            foreach (string t in new string[] { "B", "C", "D", "E" }) FrozenPageOutCore.OwnAdd(ow, 7, t, 4);
+            Check(ow[7].Count == 4 && ow[7][0] == "A" && !ow[7].Contains("E"), "OwnAdd: at most 4 owner types per kid, the first kept");
+            Check(FrozenPageOutCore.kOwnPerKid == 4, "4 owner types per kid");
+            Check(FrozenPageOutCore.AnyOwner(new List<string> { "A", "B" }, delegate (string t) { return t == "B"; }) && !FrozenPageOutCore.AnyOwner(new List<string> { "A" }, delegate (string t) { return t == "B"; }) && !FrozenPageOutCore.AnyOwner<string>(null, delegate (string t) { return true; }), "AnyOwner: any owner type, null none");
+            // O2: a threaded object refuses the reset pass whatever its name; a named class still refuses unthreaded
+            Check(FrozenPageOutCore.ResetExcluded(new string[] { "ModBirdThing", "GameObject" }, true), "O2: a threaded mod class is excluded");
+            Check(!FrozenPageOutCore.ResetExcluded(new string[] { "Chair", "GameObject" }, false) && FrozenPageOutCore.ResetExcluded(new string[] { "CowPlant", "GameObject" }, false), "O2: unthreaded = the named list");
+            // O3-b: a game destroy after the drop start that is no cascade goes to the kill list, not found; before the drop start still found
+            {
+                List<ulong> kd = new List<ulong>(), fd = new List<ulong>();
+                int[] fl = { 0, 0, 0, 0, 0 }; ulong[] ix = { 0x100, 0x101, 0x102, 0x102, 0x101 };
+                bool ok3 = FrozenPageOutCore.GameCensus(0, 1, 5, delegate (int q) { return fl[q]; }, delegate (int q) { return ix[q]; }, Ids(5, 0x100), delegate (ulong id) { return id == 0x101; }, kd, fd);
+                Check(ok3 && fd.Count == 1 && fd[0] == 0x100, "O3-b: a game destroy before the drop start stays a FAIL");
+                Check(kd.Count == 1 && kd[0] == 0x102, "O3-b: a non-cascade game destroy after the drop start is killed after the page-in, once");
+                Check(FrozenPageOutCore.EndCheck(0x7D6F001A00D62480, Ids(5, 0x100), new List<ulong>(), new List<ulong>()).Ok, "O3-b: a kill-list id alone does not FAIL the end check");
+                List<ulong> fd2 = new List<ulong>();
+                FrozenPageOutCore.GameCensus(0, 1, 5, delegate (int q) { return fl[q]; }, delegate (int q) { return ix[q]; }, Ids(5, 0x100), null, null, fd2);
+                Check(fd2.Count == 3, "O3-b: no kill list = the plain S4 rule (every game destroy found)");
+                List<string> kl = FrozenPageOutCore.KillLines(0x7D6F001A00D62480, new List<ulong> { 0x102, 0x103 });
+                Check(kl.Count == 1 && kl[0] == "recloud: frozen-check lot=0x7D6F001A00D62480 kill-after-pagein=[0000000000000102,0000000000000103]", "O3-b kill line: " + kl[0]);
+                Check(new System.Text.RegularExpressions.Regex(@"^recloud: frozen-check lot=0x[0-9A-F]{16} kill-after-pagein+?=[[0-9A-F]{16}(,[0-9A-F]{16})*]$").IsMatch(kl[0]) && !kl[0].Contains("FAIL"), "O3-b kill line is no FAIL line");
+                List<ulong> many = Ids(60, 0x1000);
+                List<string> kl2 = FrozenPageOutCore.KillLines(1, many);
+                bool under = true; foreach (string l in kl2) if (l.Length > FrozenPageOutCore.kLineMax) under = false;
+                Check(kl2.Count > 1 && under && kl2[1].Contains("kill-after-pagein+=["), "O3-b kill line split under the cap");
+            }
+            // O4 handle snapshot: from its own start, the freeze at the earliest, unseen = 0
+            Check(FrozenPageOutCore.HandleDt(900, 400, true, 400) == 500 && FrozenPageOutCore.HandleDt(900, 400, true, 700) == 200, "O4: from the freeze or its own later start");
+            Check(FrozenPageOutCore.HandleDt(900, 400, true, 100) == 500, "O4: a start before the freeze counts from the freeze");
+            Check(FrozenPageOutCore.HandleDt(900, 400, false, 0) == 0 && FrozenPageOutCore.HandleDt(300, 400, true, 400) == 0, "O4: unseen handle 0, no negative shift");
         if (sFail == 0) Console.WriteLine("frozenpageout core ok");
         return sFail == 0 ? 0 : 1;
     }

@@ -1310,6 +1310,7 @@ namespace Ts3Fixes
             // counts only from there), Ours / Game = outside object ids with a record of that kind, RingLost = reads that found records gone
             public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
             public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
+            public bool OwnNoted;   // docs/399 sec. 10.3: the frozen cascade pre-pass ran
         }
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
@@ -1384,6 +1385,7 @@ namespace Ts3Fixes
             RcSliceAbsorb(s);
             int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
             bool fz = FpoFrozen(s.Id);   // docs/399 sec. 14.4: a frozen drop notes each owner's kids first
+            if (fz && FrozenPageOutCore.PreNote(true, s.OwnNoted)) { s.OwnNoted = true; FpoOwnNoteAll(s); }   // sec. 10.3: all owners once, before any destroy
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             try
             {
@@ -1412,6 +1414,7 @@ namespace Ts3Fixes
             }
             }
             finally { if (s.RingOn) CloudedIc.DestroyRec(2, 0); }
+            if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // sec. 10.3 O4: handles added in this slice start now
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
             if (budgetUs != long.MaxValue) { if (us > s.MaxSliceUs) s.MaxSliceUs = us; if (s.AbsorbUs > s.MaxAbsorbUs) s.MaxAbsorbUs = s.AbsorbUs; }   // budgeted slices only (not a flush, not the end checks)
@@ -1672,6 +1675,7 @@ namespace Ts3Fixes
             else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
             // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
+            if (lot != null) FpoKillAfterPageIn(k.Id);   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
             if (why == null && lot != null) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
             if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT))
             {
@@ -2053,7 +2057,7 @@ namespace Ts3Fixes
         {
             {
                 int st = CloudedIc.PagedState(Lo(id), Hi(id));
-                if (!RecloudCore.SavePageIn(st)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
+                if (!RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
                 long t0 = CbNowUs();
                 CbPageIn(id, "save");
                 // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task

@@ -59,6 +59,49 @@ namespace Ts3Fixes
         // O4: what a held Global handle is shifted by: the hold part always, the frozen-time part only when not a day-period handle
         public static long HandleShift(long ticks, long dtPart, bool dayPeriod) { return dayPeriod ? ticks - dtPart : ticks; }
 
+        // ---- docs/399 sec. 10.3 (O2, O3-b, O4 handle snapshot, EA Dispose cascade pre-pass) ----
+
+        // O4: a lot timer handle is shifted by the frozen time it lived through: from its own first sight (start, the snapshot at the freeze
+        // or the first one after it was added) to now. A handle no snapshot saw (added after the last one) = 0 (it was not frozen yet).
+        public static long HandleDt(long nowTicks, long freezeTicks, bool known, long startTicks)
+        {
+            if (!known) return 0;
+            return ShiftTicks(nowTicks, startTicks > freezeTicks ? startTicks : freezeTicks);
+        }
+
+        // cascade pre-pass: a frozen drop notes the kids of every census object once, at its first slice (before any destroy: an owner a
+        // parent's destroy took with it is never reached by the per-destroy note)
+        public static bool PreNote(bool frozen, bool noted) { return frozen && !noted; }
+        public const int kOwnPerKid = 4;   // owner types kept per kid (a decoy owner noted first must not hide the real one)
+
+        // one owner type more for kid (at most max per kid, each type once). True = the kid is new in the table (counted once)
+        public static bool OwnAdd<T>(Dictionary<ulong, List<T>> own, ulong kid, T ownerType, int max)
+        {
+            List<T> l;
+            if (!own.TryGetValue(kid, out l)) { l = new List<T>(); l.Add(ownerType); own[kid] = l; return true; }
+            if (l.Count < max && !l.Contains(ownerType)) l.Add(ownerType);
+            return false;
+        }
+
+        // a noted kid is a cascade when the Dispose of ANY of its owner types is on the stack
+        public static bool AnyOwner<T>(List<T> owners, Predicate<T> onStack)
+        {
+            if (owners == null) return false;
+            foreach (T t in owners) if (onStack(t)) return true;
+            return false;
+        }
+
+        // O2: a threaded game object (its own script task: Sim, Lot, MarineLifeBase, MinorPet, BirdCage, any mod class) never sees a
+        // managed reset (DoRootReset resets synchronously only a non-simulating object), so it refuses the pass like the named list
+        public static bool ResetExcluded(IEnumerable<string> typeAndBaseNames, bool threaded) { return threaded || ResetExcluded(typeAndBaseNames); }
+
+        // O3-b: "recloud: frozen-check lot=0x.. kill-after-pagein=[ids]" (Split under kLineMax)
+        public static List<string> KillLines(ulong lot, List<ulong> ids)
+        {
+            string l = "recloud: frozen-check lot=0x" + lot.ToString("X16");
+            return Split(l, l, "kill-after-pagein", ids);
+        }
+
         public static bool TimedOut(long t0Us, long nowUs) { return nowUs - t0Us > kCapUs; }
 
         // sim ticks the lot was frozen: what a cancel (and the end of the drop) shifts each lot timer by
@@ -118,6 +161,13 @@ namespace Ts3Fixes
         // the stack). Records before seq0 always count. cascade null = none forgiven (the plain S4 rule).
         public static bool GameCensus(int from, int seq0, int head, Converter<int, int> flag, Converter<int, ulong> idOf, ICollection<ulong> census, Predicate<ulong> cascade, List<ulong> found)
         {
+            return GameCensus(from, seq0, head, flag, idOf, census, cascade, null, found);
+        }
+
+        // docs/399 sec. 10.3 O3-b: with killD set, a game record at or after seq0 that is no cascade goes to killD (destroyed again after
+        // the page-in: the game's own destroy, kept) instead of found; records before seq0 (the lot changed in F) still count as found
+        public static bool GameCensus(int from, int seq0, int head, Converter<int, int> flag, Converter<int, ulong> idOf, ICollection<ulong> census, Predicate<ulong> cascade, List<ulong> killD, List<ulong> found)
+        {
             Dictionary<ulong, bool> c = new Dictionary<ulong, bool>();
             foreach (ulong id in census) c[id] = true;
             for (int q = from; q < head; q++)
@@ -126,6 +176,7 @@ namespace Ts3Fixes
                 if (f < 0 || id == 0) return false;
                 if (f != 0 || !c.ContainsKey(id) || found.Contains(id)) continue;
                 if (q >= seq0 && cascade != null && cascade(id)) continue;
+                if (q >= seq0 && killD != null) { if (!killD.Contains(id)) killD.Add(id); continue; }
                 found.Add(id);
             }
             return true;
