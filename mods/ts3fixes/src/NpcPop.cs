@@ -145,6 +145,9 @@ namespace Ts3Fixes
         // ---- npcpopcensus ----
 
         static readonly Dictionary<Role, float> sNpRoleMade = new Dictionary<Role, float>();
+
+        // world load (Instantiator): roles of the old world, and the service-throw budget of the old world
+        public static void NpcPopWorldLoad() { FixGateCore.Forget(sNpRoleMade); FixGateCore.Forget(sNpSvcThrows); }
         static readonly Dictionary<ulong, float> sNpLastInst = new Dictionary<ulong, float>();
         static int sNpDay = -1;
         static int[] sNpDayBase;

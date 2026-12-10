@@ -78,6 +78,7 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return ownerOn;', what: 'Free: inverted (#916)' },
   { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return true;', what: 'Free: never stands down (#916)' },
   { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return false;', what: 'Free: always stands down (#916)' },
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'd.Clear();', to: 'n = n + 0;', what: 'Forget: table kept (leaks of #925 #927 #941 #784 ...)' },
 ];
 let killed = 0;
 for (const m of mutants) {

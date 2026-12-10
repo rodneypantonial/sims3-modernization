@@ -16,6 +16,11 @@ static class FixGateTest
         Check(!FixGateCore.Cap(false, false), "switch off, NPC: nothing changes");
         Check(!FixGateCore.Cap(false, true), "switch off, household: nothing changes");
 
+        var tab = new System.Collections.Generic.Dictionary<ulong, string>();
+        tab[1] = "a"; tab[2] = "b";
+        Check(FixGateCore.Forget(tab) == 2 && tab.Count == 0, "Forget drops every entry (world load / quit leak clears)");
+        Check(FixGateCore.Forget<ulong, string>(null) == 0, "Forget of a missing table is a no-op");
+
         int errors = 0, ran = 0;
         Check(FixGateCore.Guard(delegate { ran++; }, delegate { errors++; }) && ran == 1 && errors == 0, "body ran, no error counted");
         bool escaped = false, ret = true;
