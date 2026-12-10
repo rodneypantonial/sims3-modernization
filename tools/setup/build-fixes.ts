@@ -247,7 +247,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackTeleport value="True" />
     <kUnseenFallbackGhost value="True" />
     <kUnseenFallbackNoSync value="True" />
-    <kUnseenHouseboatView value="False" />
+    <kUnseenHouseboatView value="True" />
     <kUnseenGhostMediumM value="200" />
     <kUnseenGhostGoalM value="120" />
     <kUnseenFallbackSites value="False" />
