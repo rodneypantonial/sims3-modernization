@@ -260966,8 +260966,36 @@
             "recloud-kind:rabbithole"
           ]
         },
-        "mustMatch": "recloud: .*refused lot=0x[0-9A-F]{16}: .*rabbit hole",
-        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach)"
+        "mustMatch": "^recloud: begun recloud-kind:rabbithole$",
+        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*\\(retry\\))|REFUSED)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole",
+        "note": "G5: the re-cloud answer is the rabbit-hole pin refusal"
       },
       {
         "cmd": "reflect_call",
@@ -261024,6 +261052,25 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: begun recloud-kind:rabbithole$": {
+        "match": [
+          "recloud: begun recloud-kind:rabbithole"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud-kind:rabbitholex"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: pinned: rabbit hole"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:rabbithole",
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
+          "recloud: running recloud-kind:rabbithole"
         ]
       }
     }
@@ -261339,8 +261386,36 @@
             "recloud-kind:rabbithole"
           ]
         },
-        "mustMatch": "recloud: .*refused lot=0x[0-9A-F]{16}: .*rabbit hole",
-        "note": "G5: rabbit-hole lot re-cloud refused"
+        "mustMatch": "^recloud: begun recloud-kind:rabbithole$",
+        "note": "G5: rabbit-hole lot re-cloud refused",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*\\(retry\\))|REFUSED)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole",
+        "note": "G5: the re-cloud answer is the rabbit-hole pin refusal"
       },
       {
         "cmd": "set_speed",
@@ -261388,6 +261463,25 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: begun recloud-kind:rabbithole$": {
+        "match": [
+          "recloud: begun recloud-kind:rabbithole"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud-kind:rabbitholex"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: pinned: rabbit hole"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:rabbithole",
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
+          "recloud: running recloud-kind:rabbithole"
         ]
       }
     }
@@ -271044,8 +271138,36 @@
             "recloud-kind:rabbithole"
           ]
         },
-        "mustMatch": "recloud: .*refused lot=0x[0-9A-F]{16}: .*rabbit hole",
-        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach)"
+        "mustMatch": "^recloud: begun recloud-kind:rabbithole$",
+        "note": "G5: a rabbit-hole lot re-cloud is refused (object pin, then RhRecloudGate refusal + detach)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*\\(retry\\))|REFUSED)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole",
+        "note": "G5: the re-cloud answer is the rabbit-hole pin refusal"
       },
       {
         "cmd": "set_speed",
@@ -271108,6 +271230,25 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: begun recloud-kind:rabbithole$": {
+        "match": [
+          "recloud: begun recloud-kind:rabbithole"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud-kind:rabbitholex"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: pinned: rabbit hole"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:rabbithole",
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
+          "recloud: running recloud-kind:rabbithole"
         ]
       }
     }
@@ -271379,8 +271520,36 @@
             "recloud-kind:rabbithole"
           ]
         },
-        "mustMatch": "recloud: .*refused lot=0x[0-9A-F]{16}: .*rabbit hole",
-        "note": "G5: rabbit-hole lot re-cloud refused"
+        "mustMatch": "^recloud: begun recloud-kind:rabbithole$",
+        "note": "G5: rabbit-hole lot re-cloud refused",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: (recloud out lot=|recloud refused lot=(?!.*\\(retry\\))|REFUSED)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole",
+        "note": "G5: the re-cloud answer is the rabbit-hole pin refusal"
       },
       {
         "cmd": "set_speed",
@@ -271443,6 +271612,25 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: begun recloud-kind:rabbithole$": {
+        "match": [
+          "recloud: begun recloud-kind:rabbithole"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud-kind:rabbitholex"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*rabbit hole": {
+        "match": [
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: pinned: rabbit hole"
+        ],
+        "noMatch": [
+          "recloud: begun recloud-kind:rabbithole",
+          "recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim is on the lot",
+          "recloud: running recloud-kind:rabbithole"
         ]
       }
     }

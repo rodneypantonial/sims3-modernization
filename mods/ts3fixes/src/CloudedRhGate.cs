@@ -701,7 +701,11 @@ namespace Ts3Fixes
                 try
                 {
                     OccupationNames n = (OccupationNames)Enum.Parse(typeof(OccupationNames), op.Substring(7));
-                    AcquireOccupationParameters ap = new AcquireOccupationParameters(n, false, false);
+                    // a rabbit-hole Career needs a location (EA Career.SetAttributesForNewJob: location.Workers.Add, NRE on null)
+                    Career rc = CareerManager.GetStaticCareer(n);
+                    CareerLocation at = rc != null && rc.Locations != null && rc.Locations.Count > 0 ? rc.Locations[0] : null;
+                    if (rc != null && at == null) return "cloudedborn: rhjoin " + op.Substring(7) + " sim=" + who.FullName + " no location" + counts;
+                    AcquireOccupationParameters ap = at != null ? new AcquireOccupationParameters(at, false, false) : new AcquireOccupationParameters(n, false, false);
                     ap.ForceAutomaticChange = true;   // no leave-old-job dialog for the selectable Sim
                     CkNotePicks(sCbPickSeen);   // the job it leaves: its EA boss / coworker picks stay out of the careers compare
                     bool ok = who.CareerManager.AcquireOccupation(ap);
