@@ -4,9 +4,12 @@
 // Main vs subagent [verified by capture 2026-12-10, Claude Code PreToolUse input]: a subagent call carries `agent_id`
 // and `agent_type`; a main-session call has neither. Fallback (no field): env ORCHESTRATOR_GUARD_SUBAGENT=1 (briefs may set it).
 // Override: .claude/orchestrator-off (gitignored, only the user creates it) allows everything.
+// Subagent context cap [verified by capture 2026-12-10]: subagent transcript = <transcript_path minus .jsonl>/subagents/agent-<agent_id>.jsonl;
+//   context = last assistant usage (input + cache_read + cache_creation + output), read from the file tail only.
+//   >= WARN (180k) allow + warning; >= CAP (200k) deny all but git add/commit/push/status/diff/log, docs/handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
 // Fail open: any hook error or unknown input allows, with a stderr note.
 // Turn budget: main's Bash/PowerShell/Read calls per user turn (input `prompt_id`), above BUDGET all tools but memory writes deny.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -14,9 +17,12 @@ const BUDGET = 8;
 const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
 const BUDGET_REASON = `orchestrator: turn budget of ${BUDGET} Bash/PowerShell/Read calls reached; delegate to an agent (AGENTS.md: Main agent orchestrates)`;
 
-type Input = { session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; tool_input?: Record<string, any> };
-type Ctx = { off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number };
-type Verdict = { allow: true } | { allow: false; reason: string };
+const WARN = 180_000, CAP = 200_000;
+const CAP_REASON = 'context cap 200k: commit WIP + write docs/handoff/<lane>.md, then report and stop (AGENTS.md token discipline)';
+
+type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; tool_input?: Record<string, any> };
+type Ctx = { subCtx: (input: Input) => number | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number };
+type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
 
@@ -127,9 +133,32 @@ export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boole
   return p.toLowerCase().startsWith(tmp.toLowerCase() + '/') && /\/claude[^/]*\//i.test(p.slice(tmp.length)) && /\/scratchpad\//i.test(p);
 }
 
+// Past the cap: git add|commit|push|status|diff|log only (leading -C/-c options ok), no chaining outside quotes/heredoc.
+const CAP_GIT = /^git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+(add|commit|push|status|diff|log)(\s|$)/;
+export function capShellOk(cmd: string): boolean {
+  let c = cmd.trim().replace(/<<-?\s*['"]?(\w+)['"]?[\s\S]*$/, ''); // heredoc body (commit message) is data
+  c = c.replace(/"[^"]*"|'[^']*'/g, "''").replace(/\s2>&1|\s2>\/dev\/null|\s2>\$null/g, '');
+  return CAP_GIT.test(c) && !/[;&|`\n\r<>]/.test(c.replace(/\$\(\s*cat\s*$/, ''));
+}
+const capPathOk = (f: string) => /(^|\/)docs\/handoff(\/|-)[^\s]*$/i.test(norm(f)) && !/(^|\/)\.\.(\/|$)/.test(norm(f));
+export function capVerdict(input: Input, ctx: Ctx): Verdict {
+  const tool = input.tool_name ?? '', ti = input.tool_input ?? {};
+  if (tool === 'TaskStop' || tool === 'SendMessage') return ALLOW;
+  if (tool === 'Bash' || tool === 'PowerShell') return capShellOk(String(ti.command ?? '')) ? ALLOW : deny(CAP_REASON);
+  if (tool === 'Edit' || tool === 'Write') { const f = String(ti.file_path ?? ''); return capPathOk(f) || writePathOk(f, { home: ctx.home, tmp: ctx.tmp }) && /\/scratchpad\//i.test(norm(f)) ? ALLOW : deny(CAP_REASON); }
+  if (tool === 'Read') return capPathOk(String(ti.file_path ?? '')) ? ALLOW : deny(CAP_REASON);
+  return deny(CAP_REASON);
+}
+
 export function decide(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
-  if (input.agent_id || input.agent_type || ctx.env.ORCHESTRATOR_GUARD_SUBAGENT === '1') return ALLOW;
+  if (input.agent_id || input.agent_type) {
+    const n = ctx.subCtx(input);
+    if (n !== null && n >= CAP) return capVerdict(input, ctx);
+    if (n !== null && n >= WARN) return { allow: true, note: `context ~${Math.round(n / 1000)}k: finish now - commit WIP + handoff (docs/handoff/<lane>.md), then report and stop. Hard cap 200k.` };
+    return ALLOW;
+  }
+  if (ctx.env.ORCHESTRATOR_GUARD_SUBAGENT === '1') return ALLOW;
   const tool = input.tool_name ?? '';
   const ti = input.tool_input ?? {};
   const counted = tool === 'Bash' || tool === 'PowerShell' || tool === 'Read';
@@ -152,7 +181,37 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   }
 }
 
+// Current context of the subagent: last assistant usage in the tail of its transcript. null = unknown (fail open).
+export function tailContext(file: string): number | null {
+  for (const size of [64 * 1024, 512 * 1024]) {
+    const fd = openSync(file, 'r');
+    try {
+      const len = statSync(file).size, start = Math.max(0, len - size), buf = Buffer.alloc(len - start);
+      readSync(fd, buf, 0, buf.length, start);
+      const ls = buf.toString('utf8').split('\n');
+      if (start > 0) ls.shift(); // partial first line
+      for (let i = ls.length - 1; i >= 0; i--) {
+        if (!ls[i].includes('"usage"')) continue;
+        try {
+          const j = JSON.parse(ls[i]), u = j?.message?.usage;
+          if (j?.message?.role === 'assistant' && u) return (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.output_tokens ?? 0);
+        } catch { /* partial or odd line */ }
+      }
+      if (start === 0) return null;
+    } finally { closeSync(fd); }
+  }
+  return null;
+}
+export function subCtxFromInput(i: Input): number | null {
+  try {
+    const f = i.agent_transcript_path || (i.transcript_path && i.agent_id ? join(i.transcript_path.replace(/\.jsonl$/, ''), 'subagents', `agent-${i.agent_id}.jsonl`) : '');
+    if (!f || !existsSync(f)) { process.stderr.write('orchestrator-guard: subagent transcript not found, allowing\n'); return null; }
+    return tailContext(f);
+  } catch (e) { process.stderr.write(`orchestrator-guard: context read failed, allowing: ${(e as Error).message}\n`); return null; }
+}
+
 const out = (v: Verdict) => {
+  if (v.allow && v.note) process.stdout.write(JSON.stringify({ systemMessage: v.note, hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: v.note } }));
   if (!v.allow) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: v.reason } }));
 };
 
@@ -161,7 +220,7 @@ function realCtx(): Ctx {
   const dir = join(tmpdir(), 'orchestrator-guard');
   return {
     off: existsSync(join(root, '.claude', 'orchestrator-off')) || (!!process.env.CLAUDE_PROJECT_DIR && existsSync(join(process.env.CLAUDE_PROJECT_DIR, '.claude', 'orchestrator-off'))),
-    home: homedir(), tmp: tmpdir(), env: process.env,
+    home: homedir(), tmp: tmpdir(), env: process.env, subCtx: subCtxFromInput,
     lines: (f) => { try { if (statSync(f).size > 4_000_000) return 1e9; return readFileSync(f, 'utf8').split('\n').length; } catch { return null; } },
     bump: (s, p) => {
       mkdirSync(dir, { recursive: true });
@@ -180,7 +239,7 @@ function selfCheck(): number {
   let fail = 0;
   const t = (name: string, ok: boolean) => { if (!ok) { fail++; console.error('FAIL ' + name); } };
   const H = 'C:/Users/u', TMP = 'C:/Users/u/AppData/Local/Temp';
-  const mk = (over: Partial<Ctx> = {}): Ctx => { let n = 0; return { off: false, home: H, tmp: TMP, env: {}, lines: () => 50, bump: () => ++n, ...over }; };
+  const mk = (over: Partial<Ctx> = {}): Ctx => { let n = 0; return { subCtx: () => null, off: false, home: H, tmp: TMP, env: {}, lines: () => 50, bump: () => ++n, ...over }; };
   // allowlist: [command, expected]
   const sh: [string, boolean][] = [
     ['git status', true], ['git -C C:/x/y status', true], ['git log --oneline -5', true], ['git show abc123', true], ['git diff --stat', true],
@@ -235,10 +294,56 @@ function selfCheck(): number {
   t('budget: 9th denied', !rs[BUDGET].allow && /budget/.test((rs[BUDGET] as any).reason));
   t('budget: memory write still allowed', decide(main('Write', { file_path: 'C:/Users/u/.claude/projects/p/memory/a.md' }), c).allow);
   t('budget: subagent unaffected', decide(main('Bash', { command: 'git status' }, { agent_id: 'a' }), c).allow);
+  // subagent context cap
+  const sub = (tool_name: string, tool_input: any): Input => main(tool_name, tool_input, { agent_id: 'a', agent_type: 'general-purpose' });
+  const at = (n: number) => mk({ subCtx: () => n });
+  const D = (i: Input, n: number) => decide(i, at(n));
+  t('cap: 150k silent', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 150_000); return v.allow && !(v as any).note; })());
+  t('cap: 185k warns', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 185_000); return v.allow && /185k/.test((v as any).note); })());
+  t('cap: 210k build denied', !D(sub('Bash', { command: 'msbuild x' }), 210_000).allow);
+  t('cap: 210k reason', /context cap 200k/.test((D(sub('Bash', { command: 'ls' }), 210_000) as any).reason));
+  t('cap: unknown ctx allowed', decide(sub('Bash', { command: 'msbuild x' }), mk()).allow);
+  t('cap: main unaffected', decide(main('Bash', { command: 'git status' }), at(250_000)).allow);
+  t('cap: off allows', decide(sub('Bash', { command: 'msbuild x' }), mk({ off: true, subCtx: () => 250_000 })).allow);
+  const capSh: [string, boolean][] = [
+    ['git add -A', true], ['git commit -m "x; y"', true], ['git status', true], ['git diff', true], ['git log --oneline -3', true], ['git -C C:/x add .', true],
+    ['git commit -m "$(cat <<\'EOF\'\nmsg; with & stuff\n\nAssisted with AI\nEOF\n)"', true],
+    ["git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo \"password=$PERSONAL_GITHUB_TOKEN\"; }; f' push dev feature/x", true],
+    ['git push dev feature/x', true], ['git reset --hard', false], ['git checkout x', false], ['git status && rm -rf x', false], ['git status; ls', false], ['git log | head', false],
+    ['msbuild x.sln', false], ['node tools/selftest-all.ts', false], ['rm -rf x', false], ['', false],
+  ];
+  for (const [c, want] of capSh) t(`capShellOk(${JSON.stringify(c)}) = ${want}`, capShellOk(c) === want);
+  const sp = 'C:/Users/u/AppData/Local/Temp/claude/s/1/scratchpad/a.txt';
+  t('cap: PowerShell git commit allowed', D(sub('PowerShell', { command: 'git commit -m x' }), 210_000).allow);
+  t('cap: handoff write allowed', D(sub('Write', { file_path: 'C:/r/docs/handoff/lane.md' }), 210_000).allow);
+  t('cap: scratchpad write allowed', D(sub('Write', { file_path: sp }), 210_000).allow);
+  t('cap: src edit denied', !D(sub('Edit', { file_path: 'C:/r/src/a.cpp' }), 210_000).allow);
+  t('cap: memory write denied', !D(sub('Write', { file_path: 'C:/Users/u/.claude/projects/p/memory/a.md' }), 210_000).allow);
+  t('cap: handoff read allowed', D(sub('Read', { file_path: 'C:/r/docs/handoff/lane.md' }), 210_000).allow);
+  t('cap: other read denied', !D(sub('Read', { file_path: 'C:/r/src/a.cpp' }), 210_000).allow);
+  t('cap: Grep denied', !D(sub('Grep', { pattern: 'x' }), 210_000).allow);
+  t('cap: Agent denied', !D(sub('Agent', {}), 210_000).allow);
+  t('cap: TaskStop/SendMessage allowed', D(sub('TaskStop', {}), 210_000).allow && D(sub('SendMessage', {}), 210_000).allow);
+  // fake transcripts: tail parse, partial first line, big lines, missing file
+  const td = join(tmpdir(), 'og-selfcheck-' + process.pid); mkdirSync(join(td, 'sess', 'subagents'), { recursive: true });
+  const line = (u: any, role = 'assistant') => JSON.stringify({ message: { role, usage: u } });
+  const tr = (n: number, pad = 0) => { // cache_read carries the bulk
+    const f = join(td, 'sess', 'subagents', `agent-t${n}.jsonl`);
+    writeFileSync(f, [line({ input_tokens: 1, cache_read_input_tokens: 5 }), 'x'.repeat(pad), line({ input_tokens: 2, cache_read_input_tokens: n - 3 - 100, cache_creation_input_tokens: 1, output_tokens: 100 }), JSON.stringify({ type: 'user', message: { role: 'user', content: 'r' } })].join('\n') + '\n');
+    return { transcript_path: join(td, 'sess.jsonl'), agent_id: 't' + n };
+  };
+  for (const n of [150_000, 185_000, 210_000]) t(`transcript ${n} measured`, subCtxFromInput({ ...tr(n) }) === n);
+  t('transcript big padding (>64k) measured', subCtxFromInput({ ...tr(185_001, 100_000) }) === 185_001);
+  const j = (n: number, tool: string, ti: any) => decide({ ...tr(n), session_id: 's', agent_type: 'x', tool_name: tool, tool_input: ti }, { ...mk(), subCtx: subCtxFromInput });
+  t('json 150k allowed quiet', (() => { const v = j(150_000, 'Bash', { command: 'msbuild' }); return v.allow && !(v as any).note; })());
+  t('json 185k warns', (() => { const v = j(185_000, 'Bash', { command: 'msbuild' }); return v.allow && !!(v as any).note; })());
+  t('json 210k denies build, allows commit', !j(210_000, 'Bash', { command: 'msbuild' }).allow && j(210_000, 'Bash', { command: 'git commit -m x' }).allow);
+  t('missing transcript fails open', decide({ transcript_path: join(td, 'nope.jsonl'), agent_id: 'q', tool_name: 'Bash', tool_input: { command: 'msbuild' } }, { ...mk(), subCtx: subCtxFromInput }).allow);
+  t('perf < 20 ms/call', (() => { const i = tr(185_000, 100_000); const a = performance.now(); for (let k = 0; k < 20; k++) subCtxFromInput(i); return (performance.now() - a) / 20 < 20; })());
   // real counter resets per prompt_id
   const rc = realCtx(); const sid = 'selfcheck-' + process.pid;
   t('bump counts', rc.bump(sid, 'a') === 1 && rc.bump(sid, 'a') === 2 && rc.bump(sid, 'b') === 1);
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + 21} cases)`);
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + capSh.length + 50} cases)`);
   return fail ? 1 : 0;
 }
 
