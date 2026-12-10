@@ -23,6 +23,42 @@ namespace Ts3Fixes
             return actorPlayerScope ? kActFlush : kActRefuse;
         }
 
+        // ---- docs/399 sec. 10.2 gap fixes (O1-a, O1-b, O1-c, O3-a, O4) ----
+
+        // O1-a: the household facts, read right after the census and before the Global hold and the reset. vals are 0 no / 1 yes / other unknown;
+        // the first value that is not no refuses: yes = its reason, else unknownReason (unknown counts as household). -1 = go on (the later full
+        // decide still runs: the NPC facts it reads are what the reset and the desim clear).
+        public static int PreDecide(int[] vals, int[] reasons, int unknownReason)
+        {
+            for (int i = 0; i < vals.Length; i++)
+            {
+                if (vals[i] == 0) continue;
+                return vals[i] == 1 ? reasons[i] : unknownReason;
+            }
+            return -1;
+        }
+
+        // O1-b: an NPC acting for a household plan (linked interaction, shared situation) or of unknown link takes the household path
+        public static bool Linked(bool linkedActorHousehold, bool situationHousehold, bool unknown) { return linkedActorHousehold || situationHousehold || unknown; }
+
+        // O1-c: a spawn blocked only because the lot was frozen (not clouded) is replayed when F is cancelled (the lot stays live, no page-in catch-up)
+        public static bool ReplayNote(bool frozen, bool clouded) { return frozen && !clouded; }
+
+        // O3-a: the reason a CbFirst reader gives the F cancel, made one token for the end line (why=[\w-]+)
+        public static string FirstWhy(string why)
+        {
+            StringBuilder b = new StringBuilder("first");
+            if (why != null) { b.Append('-'); foreach (char ch in why) b.Append(char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? ch : '-'); }
+            return b.Length > 60 ? b.ToString(0, 60) : b.ToString();
+        }
+
+        // O4: a repeating timer whose period is a whole number of sim days keeps its phase (EA re-arms from its own due: due + k * period),
+        // so the frozen time dt is never added to it (no drift per re-cloud). Non-repeating timers keep the shift (one firing late, no drift).
+        public static bool DayPeriod(bool repeating, long periodTicks, long ticksPerDay) { return repeating && periodTicks > 0 && ticksPerDay > 0 && periodTicks % ticksPerDay == 0; }
+
+        // O4: what a held Global handle is shifted by: the hold part always, the frozen-time part only when not a day-period handle
+        public static long HandleShift(long ticks, long dtPart, bool dayPeriod) { return dayPeriod ? ticks - dtPart : ticks; }
+
         public static bool TimedOut(long t0Us, long nowUs) { return nowUs - t0Us > kCapUs; }
 
         // sim ticks the lot was frozen: what a cancel (and the end of the drop) shifts each lot timer by

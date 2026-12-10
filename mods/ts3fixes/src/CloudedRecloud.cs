@@ -354,6 +354,22 @@ namespace Ts3Fixes
         static List<RcRouter> sRcRouters = new List<RcRouter>();
         static RcWalk sRcOp;
 
+        // docs/399 sec. 10.2 O1-a (frozen op only, right after the census): the household facts of RcFacts and the §167 held check. null = go on.
+        // The NPC facts (occupied, users, refs, routes) are left to the full decide after the reset, which clears them.
+        static string RcPreDecide(Lot lot, List<ulong> vector)
+        {
+            CloudedCore.LotFacts f = RcFacts(lot, vector);
+            if (sRcUnitHb != 0 && lot.LotId == sRcUnitHb) f.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: as the full decide
+            int known = f.HouseholdKnown == CloudedCore.kYes ? CloudedCore.kNo : f.HouseholdKnown == CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kUnknown;
+            int r = FrozenPageOutCore.PreDecide(
+                new int[] { f.WorldLot, known, f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.HouseholdNear, f.SelectedNear, CldHeld(lot, Household.ActiveHousehold) },
+                new int[] { CloudedCore.kWorldLot, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kHouseholdHeld },
+                CloudedCore.kUnknownFact);
+            if (r < 0) return null;
+            sRcLastReason = r;
+            return CloudedCore.Name(r) + (r == CloudedCore.kUnknownFact ? " (unknown scope)" : "");
+        }
+
         // live facts for CloudedCore.RecloudDecide; any walk that throws leaves its fact unknown (= refuse)
         static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids)
         {
@@ -1117,6 +1133,21 @@ namespace Ts3Fixes
             try { TlLightsOut(lot); } catch (Exception) { }   // docs/404 rank 2: log-only check of the holiday lights at page-out
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);
+            if (stepped)
+            {
+                // docs/399 sec. 10.2 O1-a: the household facts decide before the freeze acts (Global hold, reset, NPC user cancels): a household
+                // property, home, active, held or near lot (or one of unknown scope) is refused here, untouched. The full decide below still runs.
+                string pre = null;
+                try { pre = RcPreDecide(lot, vector); }
+                catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }
+                if (pre != null)
+                {
+                    c[kRcRefused]++; c[kFpoGap]++;
+                    string rp = "recloud refused lot=0x" + id.ToString("X16") + ": " + pre + " (before the freeze acts)";
+                    DiagLine(rp);
+                    ans[0] = "recloud: " + rp; yield break;
+                }
+            }
             if (stepped) yield return true;
             List<string> pose = RcPose(id);
             Dictionary<string, string> fieldRefs = RcRefs(vector);

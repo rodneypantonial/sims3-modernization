@@ -9477,3 +9477,11 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
 - [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
 
+
+## 787. Frozen page-out gap fixes O1-a / O1-b / O1-c / O3-a / O4 (2026-12-10, docs/399 sec. 10.2, built, not run)
+
+- [verified, decompiled 1.67] `InteractionInstance.LinkedInteractionInstance` (virtual property), `Autonomy.SituationComponent`, `SituationComponent.Situations` (`List<Situation>`), `HostedSituation.Host` / `OtherHosts` / `Guests`, `GroupingSituation.mLeader` exist; `ObjectSpawner.TriggerSpawn` = `TrySpawnObject(); UpdateSpawnAlarm();` and `ForceAnUnscheduledSpawnAttempt` = `TrySpawnObject()`, so a blocked try keeps the alarm and the replay is EA's own unscheduled try.
+- [verified, source] the pre-decide reads the household facts after the first census and before `FpoGlobalHold` / `FpoResetIter` (frozenpageout pins + mutants); a throw or unknown fact refuses.
+- [inferred] I-787-1: every EA plan situation (visit, party, date, group, outing) keeps its household Sim in a `Sim` field or a generic `Sim` collection of the situation type or its bases, so `HhLinkedNpc` finds it. Check: `recloud: frozen linked` lines for a guest invited to a lot being re-clouded; NRaas / story-mod situations with other layouts are not covered (they keep the refusal, as before this fix).
+- [inferred] I-787-2: `ForceAnUnscheduledSpawnAttempt` on the next live tick after an F cancel spawns as the blocked alarm would have (one try, same chance draw; random-equal). Check: counter 6203 > 0 with `frozen cancel` lines in a run with insect / gem spawners on the lot.
+- [inferred] I-787-3: the lot and Global timers whose period is a whole number of days are the day-phase ones (AddAlarmDay, weekly masks); a repeating timer of 24 h made by `AddAlarmRepeating` for another reason also keeps its phase, which equals vanilla. Check: counter 6205 > 0 on a Stadium / Theatre / festival lot re-cloud, with show times unchanged across two re-clouds.

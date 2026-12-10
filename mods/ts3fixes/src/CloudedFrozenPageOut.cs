@@ -44,6 +44,11 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kFpo = 6125;
+        // docs/399 sec. 10.2 gap fixes, counters [6201-6205] (fixes-6201): +0 refused by the household facts before the freeze acts (O1-a), +1 household-linked
+        // NPC sent to the household path (O1-b), +2 blocked spawns replayed after an F cancel (O1-c), +3 F cancelled by a CbFirst reader (O3-a), +4 day-period
+        // timer handles kept on their phase (O4)
+        const int kFpoGap = 6201;
+        static readonly List<ObjectSpawner> sFpoSpawnRe = new List<ObjectSpawner>(), sFpoSpawnDue = new List<ObjectSpawner>();   // O1-c: blocked during this F / to replay next tick
         static ulong sFpoId;
         static long sFpoTicks, sFpoUs;
         static int sFpoLines;
@@ -130,7 +135,7 @@ namespace Ts3Fixes
         }
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoSpawnDue.Clear(); }   // world reset / quit: the world ends, no shift needed
 
         // S4 addendum (docs/399 sec. 14.4): the game's Dispose of an object our drop destroyed destroys its kids (Plant.Dispose: soil, seed) at
         // the ScriptTick drain, after the drop window; the ring then holds those as the game's. Kids are noted before our Destroy of the owner
@@ -239,6 +244,36 @@ namespace Ts3Fixes
             return true;
         }
 
+        // O1-c (docs/399 sec. 10.2): SgPreBlock / SgGate blocked a spawn into this lot. Noted only when the freeze alone blocked it (a clouded lot's
+        // spawns are the page-in catch-up's). A null spawner (a placement without one) cannot be replayed.
+        static void FpoSpawnNote(ulong lot, ObjectSpawner sp)
+        {
+            if (sp == null || !FrozenPageOutCore.ReplayNote(FpoFrozen(lot), HpClouded(lot)) || sFpoSpawnRe.Contains(sp) || sFpoSpawnRe.Count >= 256) return;
+            sFpoSpawnRe.Add(sp);
+        }
+
+        // CbStep, every tick (sim thread, outside any hook): the spawners an F cancel left are asked once more (EA's own unscheduled spawn attempt:
+        // the same chance draw the blocked alarm had, random-equal). The spawn gate no longer blocks: the freeze is off.
+        static void FpoSpawnReplay()
+        {
+            if (sFpoSpawnDue.Count == 0 || !GameStates.IsLiveState || RcPaused()) return;   // no sim-state work while paused, in CAS, build or menus
+            List<ObjectSpawner> due = new List<ObjectSpawner>(sFpoSpawnDue); sFpoSpawnDue.Clear();
+            foreach (ObjectSpawner sp in due)
+            {
+                try { if (sp == null || sp.HasBeenDestroyed || !sp.InWorld || (sp.LotCurrent != null && FpoFrozen(sp.LotCurrent.LotId))) continue; sp.ForceAnUnscheduledSpawnAttempt(); PatchCounters()[kFpoGap + 2]++; }
+                catch (Exception x) { DiagLine("recloud: frozen spawn replay threw " + x.GetType().Name); }
+            }
+        }
+
+        // O3-a (docs/399 sec. 10.2): CbFirst (move-in, move-out, real estate, NPC move-in pick, venue, lot type, desim, arrive) reads the lot whole:
+        // a lot in F is given back live first (a step in flight finishes first, S2), so the drop never runs on facts from before the change
+        static void FpoFirst(Lot lot, string why)
+        {
+            if (lot == null || !FpoInF(lot.LotId)) return;
+            PatchCounters()[kFpoGap + 3]++;
+            FpoFCancel(lot.LotId, FrozenPageOutCore.FirstWhy(why));
+        }
+
         // RcOut's wrapper: the freeze starts here, before the first census read (docs/399 sec. 5 step 1)
         static string RcOut(ulong id, bool sliced)
         {
@@ -265,7 +300,7 @@ namespace Ts3Fixes
             if (!sFhIn) { if (sFpoLines++ < 4) DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " not frozen: alarm Hook A is not patched"); return false; }
             Lot lot = LotManager.GetLot(id);
             if (lot == null || FarLotExempt(lot)) return false;   // household / selected / unknown scope or no lot: RcOut's own gates answer
-            sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
+            sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
             sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
             sFpoDestroyCls.Clear();
             c[kFpo]++;
@@ -280,6 +315,7 @@ namespace Ts3Fixes
             if (sFpoArriveWho != 0) { DiagLine("recloud: farrive lot=0x" + id.ToString("X16") + " not fired (the op ended first)"); sFpoArriveWho = 0; }
             long dt = FrozenPageOutCore.ShiftTicks(SimClock.CurrentTicks, sFpoTicks);
             sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();
+            DiagLine("recloud: frozen dt lot=0x" + id.ToString("X16") + " sim-min=" + SimClock.ConvertFromTicks(dt, TimeUnit.Minutes).ToString("F1") + (dropped ? " drop" : " cancel"));   // docs/399 sec. 10.2: dt measured at the first run
             FpoGlobalEnd(dt, dropped);
             if (dt <= 0) return;
             try
@@ -293,6 +329,7 @@ namespace Ts3Fixes
                 {
                     IList ts = e.Value as IList;
                     if (ts == null) continue;
+                    if (FpoDayHandle(ts)) { PatchCounters()[kFpoGap + 4]++; continue; }   // O4: a daily / weekly timer keeps its phase (no drift per re-cloud)
                     foreach (object t in ts) if (((byte)sCxData.GetValue(t) & 0x20) == 0) { handles.Add(e.Key); break; }   // 0x20 = cleared
                 }
                 float minutes = SimClock.ConvertFromTicks(dt, TimeUnit.Minutes);
@@ -308,6 +345,7 @@ namespace Ts3Fixes
             if (!FpoFrozen(id)) return;
             double ms = (CbNowUs() - sFpoUs) / 1000.0;
             FpoRelease(id);
+            sFpoSpawnDue.AddRange(sFpoSpawnRe); sFpoSpawnRe.Clear();   // O1-c: the lot stays live, so no page-in catch-up replays them: next tick
             PatchCounters()[kFpo + 2]++;
             DiagLine(FrozenPageOutCore.EndLine(true, id, "pre-write", ms, 0, why));
         }
@@ -331,6 +369,7 @@ namespace Ts3Fixes
             double ms = (CbNowUs() - sFpoUs) / 1000.0;
             string why = s.Cancel == null ? null : s.Cancel == "run" || s.Cancel == "queue" ? "household" : s.Cancel;
             FpoRelease(id, true);
+            sFpoSpawnRe.Clear();   // O1-c: the lot is clouded now; its page-in catch-up replays its own spawners
             if (why == null) c[kFpo + 1]++;
             else c[kFpo + (why == "household" || why.StartsWith("pagein") ? 3 : why == "frozen-timeout" ? 5 : 4)]++;
             DiagLine(FrozenPageOutCore.EndLine(why != null, id, "drop", ms, s.MaxSliceUs / 1000.0, why));
@@ -368,10 +407,17 @@ namespace Ts3Fixes
         }
 
         // VnQueue.InsertHook / VnInst.RunHook: true = refuse (an NPC on a frozen lot). The household-scope reader falls through to the flush.
-        static bool FpoGate(Lot vl, Sim actor, bool run)
+        // docs/399 sec. 10.2 O1-b: an NPC linked to a household plan (HhLinkedNpc: linked interaction, shared situation; unknown = household) takes the household path.
+        static bool FpoGate(Lot vl, Sim actor, InteractionInstance ii, bool run)
         {
             if (vl == null || !FpoFrozen(vl.LotId)) return false;
-            if (FrozenPageOutCore.InsertAct(FpoOn(), true, IsPlayerSim(actor)) != FrozenPageOutCore.kActRefuse) return false;
+            bool hh = IsPlayerSim(actor);
+            if (!hh && FpoOn() && HhLinkedNpc(actor, ii))
+            {
+                hh = true; PatchCounters()[kFpoGap + 1]++;
+                if (sFpoLines++ < 16) DiagLine("recloud: frozen linked lot=0x" + vl.LotId.ToString("X16") + " " + (run ? "run" : "queue") + " sim=" + RcSimName(actor) + " (household plan: household path)");
+            }
+            if (FrozenPageOutCore.InsertAct(FpoOn(), true, hh) != FrozenPageOutCore.kActRefuse) return false;
             PatchCounters()[kFpo + (run ? 7 : 6)]++;
             if (sFpoLines++ < 16) DiagLine("recloud: frozen refuse lot=0x" + vl.LotId.ToString("X16") + " " + (run ? "run" : "queue"));
             return true;
@@ -477,11 +523,36 @@ namespace Ts3Fixes
             catch (Exception x) { DiagLine("recloud: frozen lot=0x" + sFpoItId.ToString("X16") + " global hold threw " + x.GetType().Name); }
         }
 
-        static void FpoGlobalShift(long ticks)
+        static void FpoGlobalShift(long ticks) { FpoGlobalShift(ticks, 0); }
+
+        // dtPart = the frozen-time part of ticks: a day-period handle (O4) gets ticks - dtPart (the hold only, net 0 over hold and release)
+        static void FpoGlobalShift(long ticks, long dtPart)
         {
             if (ticks == 0 || AlarmManager.Global == null) return;
-            float minutes = SimClock.ConvertFromTicks(ticks, TimeUnit.Minutes);
-            foreach (object h in sFpoHeld) AlarmManager.Global.UpdateAlarmTime((AlarmHandle)h, minutes, TimeUnit.Minutes);   // a handle the drop destroyed is a no-op
+            IDictionary timers = dtPart != 0 ? sCxTimers.GetValue(AlarmManager.Global) as IDictionary : null;
+            foreach (object h in sFpoHeld)
+            {
+                IList ts = timers != null && timers.Contains(h) ? timers[h] as IList : null;
+                bool day = ts != null && FpoDayHandle(ts);
+                if (day) PatchCounters()[kFpoGap + 4]++;
+                long t = FrozenPageOutCore.HandleShift(ticks, dtPart, day);
+                if (t != 0) AlarmManager.Global.UpdateAlarmTime((AlarmHandle)h, SimClock.ConvertFromTicks(t, TimeUnit.Minutes), TimeUnit.Minutes);   // a handle the drop destroyed is a no-op
+            }
+        }
+
+        // O4 (docs/399 sec. 10.2): every live timer under the handle repeats with a whole number of sim days (AddAlarmDay, weekly day masks)
+        static bool FpoDayHandle(IList ts)
+        {
+            long day = SimClock.ConvertToTicks(1f, TimeUnit.Days); int live = 0;
+            foreach (object t in ts)
+            {
+                if (((byte)sCxData.GetValue(t) & 0x20) != 0) continue;   // cleared
+                live++;
+                bool rep = (bool)sCxRepeating.GetValue(t, null);
+                long per = rep ? SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) : 0L;
+                if (!FrozenPageOutCore.DayPeriod(rep, per, day)) return false;
+            }
+            return live > 0;
         }
 
         // end of F going on to the drop: the hold is lifted before AcCapture (it counts the time left from the freeze clock, not the pushed due)
@@ -505,9 +576,10 @@ namespace Ts3Fixes
         {
             try
             {
-                if (sFpoHeldState == 1 && !dropped) { FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false)); PatchCounters()[kFpo + 16] += sFpoHeld.Count; }
-                else if (sFpoHeldState == 1) FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false));   // S3: the hold ran to the drop end: a survivor resumes with the time left it had at the freeze
-                else if (sFpoHeldState == 2 && !dropped) FpoGlobalShift(dt);
+                long dtPart = dt > 0 ? dt : 0;   // O4: the frozen-time part, never added to a day-period handle
+                if (sFpoHeldState == 1 && !dropped) { FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false), dtPart); PatchCounters()[kFpo + 16] += sFpoHeld.Count; }
+                else if (sFpoHeldState == 1) FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false), dtPart);   // S3: the hold ran to the drop end: a survivor resumes with the time left it had at the freeze
+                else if (sFpoHeldState == 2 && !dropped) FpoGlobalShift(dt, dtPart);
             }
             catch (Exception x) { DiagLine("recloud: frozen global end threw " + x.GetType().Name); }
             sFpoHeld.Clear(); sFpoHeldState = 0;

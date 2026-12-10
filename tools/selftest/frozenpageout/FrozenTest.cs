@@ -252,6 +252,42 @@ static class FrozenTest
             for (int on = 0; on < 2; on++) for (int lk = 0; lk < 2; lk++) for (int ch = 0; ch < 2; ch++)
                 Check(FrozenPageOutCore.EditTownMarks(on == 1, lk == 1, ch == 1) == (on == 1 && lk == 1 && ch == 1), "EditTownMarks on=" + on + " lot=" + lk + " changed=" + ch);
             Check(FrozenPageOutCore.PathWord(true) == "clean" && FrozenPageOutCore.PathWord(false) == "dirty", "path word");
+            // ---- docs/399 sec. 10.2 gap fixes ----
+            // O1-a: household facts before the freeze acts; first non-no refuses; unknown = household
+            int[] rs = { 2, 3, 4 };
+            Check(FrozenPageOutCore.PreDecide(new int[] { 0, 0, 0 }, rs, 1) == -1, "O1-a all no: go on");
+            Check(FrozenPageOutCore.PreDecide(new int[] { 0, 1, 0 }, rs, 1) == 3, "O1-a yes: its reason");
+            Check(FrozenPageOutCore.PreDecide(new int[] { 0, 0, 1 }, rs, 1) == 4, "O1-a last fact yes: its reason");
+            Check(FrozenPageOutCore.PreDecide(new int[] { 1, 1, 0 }, rs, 1) == 2, "O1-a first refusing fact wins");
+            Check(FrozenPageOutCore.PreDecide(new int[] { 0, -1, 1 }, rs, 1) == 1, "O1-a unknown refuses as unknown (household scope)");
+            Check(FrozenPageOutCore.PreDecide(new int[] { 7, 0, 0 }, rs, 1) == 1, "O1-a any other value is unknown");
+            Check(FrozenPageOutCore.PreDecide(new int[0], new int[0], 1) == -1, "O1-a no facts: go on");
+            // O1-b: linked interaction, shared situation or unknown = household path
+            for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) for (int u = 0; u < 2; u++)
+                Check(FrozenPageOutCore.Linked(a == 1, b == 1, u == 1) == (a + b + u > 0), "Linked " + a + b + u);
+            // O1-b end to end: a linked NPC on a frozen lot is flushed, never refused
+            Check(FrozenPageOutCore.InsertAct(true, true, false || FrozenPageOutCore.Linked(false, true, false)) == FrozenPageOutCore.kActFlush, "O1-b linked NPC takes the household path");
+            // O1-c: only a spawn the freeze alone blocked is noted
+            Check(FrozenPageOutCore.ReplayNote(true, false) && !FrozenPageOutCore.ReplayNote(true, true) && !FrozenPageOutCore.ReplayNote(false, false) && !FrozenPageOutCore.ReplayNote(false, true), "O1-c replay note truth table");
+            // O3-a: the cancel reason is one token for the end line
+            Check(FrozenPageOutCore.FirstWhy("move-in") == "first-move-in", "O3-a why move-in");
+            Check(FrozenPageOutCore.FirstWhy("lot type change") == "first-lot-type-change", "O3-a spaces become dashes");
+            Check(FrozenPageOutCore.FirstWhy(null) == "first", "O3-a null why");
+            Check(FrozenPageOutCore.FirstWhy("a_b:c") == "first-a_b-c", "O3-a underscore kept, colon dashed");
+            Check(FrozenPageOutCore.FirstWhy(new string('x', 100)).Length == 60, "O3-a capped at 60");
+            System.Text.RegularExpressions.Regex tok = new System.Text.RegularExpressions.Regex(@"^[\w-]+$");
+            Check(tok.IsMatch(FrozenPageOutCore.FirstWhy("venue open Bar")) && tok.IsMatch(FrozenPageOutCore.FirstWhy("arrive deferred")), "O3-a why matches the end-line token");
+            // O4: a whole-day repeating period keeps its phase
+            long day = 1440;
+            Check(FrozenPageOutCore.DayPeriod(true, day, day) && FrozenPageOutCore.DayPeriod(true, 7 * day, day), "O4 daily and weekly");
+            Check(!FrozenPageOutCore.DayPeriod(true, day / 2, day) && !FrozenPageOutCore.DayPeriod(true, day + 1, day), "O4 not a whole day");
+            Check(!FrozenPageOutCore.DayPeriod(false, day, day), "O4 non-repeating keeps the shift");
+            Check(!FrozenPageOutCore.DayPeriod(true, 0, day) && !FrozenPageOutCore.DayPeriod(true, day, 0), "O4 zero period / day: shifted");
+            Check(FrozenPageOutCore.HandleShift(500, 300, true) == 200 && FrozenPageOutCore.HandleShift(500, 300, false) == 500, "O4 day handle loses only the frozen-time part");
+            // O4 net over hold and cancel: +hold then (dt - hold) => a day handle nets 0, others net dt
+            long hold = FrozenPageOutCore.kGlobalHoldTicks, dtx = 90;
+            long rel = FrozenPageOutCore.GlobalRelease(dtx, hold, false);
+            Check(hold + FrozenPageOutCore.HandleShift(rel, dtx, true) == 0 && hold + FrozenPageOutCore.HandleShift(rel, dtx, false) == dtx, "O4 net shift: day handle 0, other dt");
         if (sFail == 0) Console.WriteLine("frozenpageout core ok");
         return sFail == 0 ? 0 : 1;
     }

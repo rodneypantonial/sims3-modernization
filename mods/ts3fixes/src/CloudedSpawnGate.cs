@@ -235,7 +235,7 @@ namespace Ts3Fixes
 
         // SpkPlaceHook, after EA's placement (or the spawnerskip ending): a spawn placed inside a clouded lot is destroyed.
         // Not while a page-in or its check passes run (sCdOwn): those spawns belong to the paging lot and R2b leaves them out.
-        static void SgGate(ref IGameObject retObj)
+        static void SgGate(ObjectSpawner sp, ref IGameObject retObj)
         {
             if (retObj == null || sCdOwn > 0 || !SgOn()) return;
             try
@@ -247,6 +247,7 @@ namespace Ts3Fixes
                 g.Destroy();
                 retObj = null;
                 SgBlockedAdd(lot, 0);
+                FpoSpawnNote(lot, sp);   // docs/399 sec. 10.2 O1-c: replayed if the freeze is cancelled
             }
             catch (Exception) { PatchCounters()[6022]++; }
         }
@@ -266,6 +267,7 @@ namespace Ts3Fixes
                 ulong lot = SgLotAt(sp.Position);
                 if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot))) return false;
                 SgBlockedAdd(lot, 0);
+                FpoSpawnNote(lot, sp);   // docs/399 sec. 10.2 O1-c: replayed if the freeze is cancelled
                 return true;
             }
             catch (Exception) { PatchCounters()[6022]++; return false; }

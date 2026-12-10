@@ -70,7 +70,7 @@ else {
 }
 
 // ---- wiring pins (source shape) ----
-const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs', 'DeadRefsPerLot.cs', 'Fixes.cs'];
+const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs', 'DeadRefsPerLot.cs', 'Fixes.cs', 'PlayerSims.cs', 'SpawnerMapTag79.cs'];
 function pins(s: Record<string, string>, xml: string): string[] {
   const f: string[] = [];
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
@@ -84,11 +84,11 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(hk > 0 && gate > hk, 'Hook A: FpoSkip before the farhold switch gate');
   need(/static bool FpoSkip\(object am\)[\s\S]*?FrozenPageOutCore\.SkipManager\(true, true, FarLotExempt\(LotManager\.GetLot\(id\)\)\)/.test(fp), 'FpoSkip re-reads the household exemption on every call');
   // the Vn hooks refuse an NPC before the flush
-  const ru = vn.indexOf('FpoGate(vl, ii.InstanceActor as Sim, true)'), ruF = vn.indexOf('RcSliceFlushLot(vl, "run")');
-  const qu = vn.indexOf('FpoGate(vl, entry.InstanceActor as Sim, false)'), quF = vn.indexOf('RcSliceFlushLot(vl, "queue")');
+  const ru = vn.indexOf('FpoGate(vl, ii.InstanceActor as Sim, ii, true)'), ruF = vn.indexOf('RcSliceFlushLot(vl, "run")');
+  const qu = vn.indexOf('FpoGate(vl, entry.InstanceActor as Sim, entry, false)'), quF = vn.indexOf('RcSliceFlushLot(vl, "queue")');
   need(ru > 0 && ru < ruF && vn.slice(ru, ruF).includes('return false;'), 'VnInst.RunHook refuses before the flush');
   need(qu > 0 && qu < quF && vn.slice(qu, quF).includes('return false;'), 'VnQueue.InsertHook refuses before the flush');
-  need(/static bool FpoGate\(Lot vl, Sim actor, bool run\)[\s\S]*?FrozenPageOutCore\.InsertAct\(FpoOn\(\), true, IsPlayerSim\(actor\)\) != FrozenPageOutCore\.kActRefuse\) return false;/.test(fp), 'FpoGate: household / selected / unknown scope (IsPlayerSim) is never refused');
+  need(/static bool FpoGate\(Lot vl, Sim actor, InteractionInstance ii, bool run\)[\s\S]*?bool hh = IsPlayerSim\(actor\);[\s\S]*?FrozenPageOutCore\.InsertAct\(FpoOn\(\), true, hh\) != FrozenPageOutCore\.kActRefuse\) return false;/.test(fp), 'FpoGate: household / selected / unknown scope (IsPlayerSim) is never refused');
   // census after the freeze: the wrapper freezes first, then the old body runs
   const w = fp.slice(fp.indexOf('static string RcOut(ulong id, bool sliced)'), fp.indexOf('static bool FpoBegin'));
   need(w.indexOf('FpoBegin(id)') > 0 && w.indexOf('FpoBegin(id)') < w.indexOf('RcOutBody(id, sliced)'), 'RcOut wrapper: freeze before the body (and its census)');
@@ -137,7 +137,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(rsAt > iter.indexOf('FpoGlobalHold(vector)') && rsAt < iter.indexOf('RcStage("facts') && /if \(stepped\)\s*\{\s*\/\/ F step 6[\s\S]*?FpoResetIter\(lot, vector, rw, rn\)[\s\S]*?while \(rs\.MoveNext\(\)\) yield return true;/.test(iter), 'S3: the reset step sits between the census / Global hold and the facts, stepped only, one yield per MoveNext');
   need(/if \(rn\[0\] > 0\) \{ vector\.Clear\(\); before = RcCensus\(id, vector\); pose = RcPose\(id\); fieldRefs = RcRefs\(vector\); FpoGlobalHold\(vector\); \}/.test(iter) && /if \(rw\[0\] != null\)[\s\S]*?yield break;/.test(iter), 'S3: a reset reads the census again, a refusal ends the op');
   need(iter.includes('if (stepped) FpoGlobalRehold(id);') && iter.indexOf('FpoGlobalRehold(id)') > iter.indexOf('AcCapture(lot, id, vector)') && iter.indexOf('FpoGlobalRehold(id)') < iter.indexOf('MrpMark(lot, id, true)'), 'S3: the Global hold goes on right after AcCapture (stepped only)');
-  need(/FpoGlobalEnd[\s\S]*?else if \(sFpoHeldState == 1\) FpoGlobalShift\(FrozenPageOutCore\.GlobalRelease\(dt, FrozenPageOutCore\.kGlobalHoldTicks, false\)\);/.test(fp), 'S3: the drop end gives a survivor hold plus the frozen time back');
+  need(/FpoGlobalEnd[\s\S]*?else if \(sFpoHeldState == 1\) FpoGlobalShift\(FrozenPageOutCore\.GlobalRelease\(dt, FrozenPageOutCore\.kGlobalHoldTicks, false\), dtPart\);/.test(fp), 'S3: the drop end gives a survivor hold plus the frozen time back');
   need(/static void FpoGlobalRehold\(ulong id\)\s*\{\s*if \(sFpoHeldState != 2 \|\| !FpoFrozen\(id\)\) return;/.test(fp), 'S3: rehold only after the release, only for the frozen lot');
   const sc = fp.slice(fp.indexOf('static string FpoResetScan('), fp.indexOf('static IEnumerator<bool> FpoResetIter('));
   need(sc.indexOf('if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser') > 0 && sc.indexOf('IsPlayerSim(u)') < sc.indexOf('CancelAllInteractions') && sc.indexOf('IsPlayerSim(u)') < sc.indexOf('UdFade(u)'), 'S3: a household / selected / unknown-scope user refuses the pass before any cancel or fade');
@@ -163,7 +163,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(fp.includes('FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owner))) sFpoCasc[id] = true;'), 'S4a: a kid counts only with the owner Dispose on the stack');
   need(fp.includes('dt != typeof(GameObject) && dt.Name != "ScriptObject" && dt.IsAssignableFrom(owner)'), 'S4a: the Dispose frame is the owner type own, not the base chain');
   need(/static bool FpoForgive\(ulong id\)\s*\{\s*if \(!sFpoCasc\.ContainsKey\(id\)\) return false;/.test(fp), 'S4a: only noted cascade kids are forgiven');
-  need(fp.includes('sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();') && fp.includes('sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id;'), 'S4a: the cascade notes end with the freeze');
+  need(fp.includes('sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();') && fp.includes('sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoId = id;'), 'S4a: the cascade notes end with the freeze');
   need(fcw.indexOf('if (sFpoArriveWho != 0 && FrozenPageOutCore.ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);') > 0 && fcw.indexOf('FpoArriveRun(true)') < fcw.indexOf('if (sFpoCancelWhy != null) return sFpoCancelWhy;'), 'S4: the arrival runs between two F steps, before the cancel read');
   need(rc.includes('if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);') && rc.indexOf('FpoArriveRun(false)') < rc.indexOf('string fw = FpoDropGate(s);') && rc.includes('if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));'), 'S4: farrive op dispatch + D fallback before the first slice');
   const ao = fp.slice(fp.indexOf('static string FpoArriveOp('));
@@ -191,11 +191,39 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/FpoMarkDirty\(Lot lot, int counter\)\s*\{\s*if \(lot == null \|\| !Instantiator\.kCloudedFrozenPageOut\) return;/.test(fp), 'S5: no mark with the switch off');
   const cv = s['CloudedVenues.cs'], cbn = s['CloudedBorn.cs'];
   need(cv.includes('try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }') && cv.indexOf('FpoDirtyArrive(') < cv.indexOf('CaArrive((Sim)(object)this, lot,') && cv.indexOf('FpoDirtyArrive(') > cv.indexOf('public void SetLotHook(Lot lot)') && cv.indexOf('FpoDirtyArrive(') < cv.indexOf('SetLotOrig(lot);\n            }'), 'S5: SetLotHook marks before the arrival guard, always runs the original');
-  need(cv.includes('if (FpoGate(vl, ii.InstanceActor as Sim, true)) return false; FpoDirtyRun(vl, ii.InstanceActor as Sim);'), 'S5: RunHook marks after the gate');
+  need(cv.includes('if (FpoGate(vl, ii.InstanceActor as Sim, ii, true)) return false; FpoDirtyRun(vl, ii.InstanceActor as Sim);'), 'S5: RunHook marks after the gate');
   need(cbn.includes('FpoDirtyPoll();') && cbn.indexOf('FpoDirtyPoll();') > cbn.indexOf('static void CbStep(double tickMs)') && cbn.indexOf('FpoDirtyPoll();') < cbn.indexOf('if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown'), 'S5: CbStep polls Build/Buy before its early return');
   need(rc.includes('if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));') && /static string FpoDirtyOp\(string arg\)\s*\{\s*ulong id;\s*if \(!FpoOn\(\)\) return/.test(fp), 'S5: the test op needs the switch');
   need(!/\bFunc<|\bAction</.test(core + fp), 'no Func / Action in game code (no System.Core in the game runtime)');
   need(!/^using Sims3/m.test(core), 'the core has no game types');
+  // ---- docs/399 sec. 10.2 gap fixes ----
+  // O1-a: the household pre-decide runs after the first census and before the Global hold and the reset step
+  const pd = rc.indexOf('try { pre = RcPreDecide(lot, vector); }'), gh = rc.indexOf('FpoGlobalHold(vector); yield return true;'), rsI = rc.indexOf('IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);'), cen = rc.indexOf('List<string> before = RcCensus(id, vector);');
+  need(cen > 0 && pd > cen && gh > pd && rsI > pd, 'O1-a: pre-decide between the census and the Global hold / reset');
+  need(/if \(pre != null\)\s*\{[^}]*ans\[0\] = "recloud: " \+ rp; yield break;/.test(rc), 'O1-a: a pre-decide refusal ends the op');
+  need(/catch \(Exception x\) \{ pre = "check threw[^}]*unknown scope/.test(rc), 'O1-a: a throw refuses (unknown scope)');
+  need(/static string RcPreDecide[\s\S]*?f\.WorldLot, known, f\.ActiveLot, f\.HouseholdHome, f\.HouseholdProperty, f\.Houseboat, f\.HouseholdNear, f\.SelectedNear, CldHeld\(lot, Household\.ActiveHousehold\)/.test(rc), 'O1-a: every household fact + held');
+  need(rc.includes('CloudedCore.kWorldLot, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kHouseholdHeld'), 'O1-a: reasons in fact order');
+  need(rc.includes('f.HouseholdKnown == CloudedCore.kYes ? CloudedCore.kNo : f.HouseholdKnown == CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kUnknown'), 'O1-a: household known inverted');
+  // O1-b: linked NPCs take the household path in FpoGate; the shared predicate reads linked interaction + situations, a throw = household
+  need(/bool hh = IsPlayerSim\(actor\);\s*if \(!hh && FpoOn\(\) && HhLinkedNpc\(actor, ii\)\)/.test(fp) && fp.includes('FrozenPageOutCore.InsertAct(FpoOn(), true, hh)'), 'O1-b: FpoGate asks HhLinkedNpc');
+  const ps = s['PlayerSims.cs'];
+  need(/HhLinkedNpc[\s\S]*?catch \(Exception\) \{ return FrozenPageOutCore\.Linked\(false, false, true\); \}/.test(ps), 'O1-b: a throw counts as linked (unknown scope)');
+  need(ps.includes('IsPlayerSim(li.InstanceActor)') && ps.includes('HhInSituation(s, npc)') && /if \(one != npc && IsPlayerSim\(one\)\) return true;/.test(ps) && /if \(m != null && m != npc && IsPlayerSim\(m\)\) return true;/.test(ps), 'O1-b: linked actor and situation Sims read with IsPlayerSim');
+  // O1-c: notes at both spawn blocks, replay on the F cancel only, forgotten at the drop end, run from CbStep
+  const sgo = s['CloudedSpawnGate.cs'];
+  need((sgo.match(/FpoSpawnNote\(lot, sp\);/g) || []).length === 2 && sgo.includes('static void SgGate(ObjectSpawner sp, ref IGameObject retObj)') && !s['SpawnerMapTag79.cs'].includes('SgGate(ref retObj)'), 'O1-c: both blocks note the spawner');
+  need(/FpoRelease\(id\);\s*sFpoSpawnDue\.AddRange\(sFpoSpawnRe\); sFpoSpawnRe\.Clear\(\);/.test(fp), 'O1-c: the F cancel queues the replay');
+  need(/FpoRelease\(id, true\);\s*sFpoSpawnRe\.Clear\(\);/.test(fp), 'O1-c: the drop end forgets (catch-up owns them)');
+  need(fp.includes('FrozenPageOutCore.ReplayNote(FpoFrozen(lot), HpClouded(lot))') && fp.includes('!GameStates.IsLiveState || RcPaused()') && cbn.includes('FpoDirtyPoll(); FpoSpawnReplay();'), 'O1-c: note only frozen-not-clouded, replay live and unpaused from CbStep');
+  // O3-a: CbFirst cancels F at its top, before the CbCount gate
+  const cf0 = cbn.indexOf('static void CbFirst(Lot lot, string why)'), cff = cbn.indexOf('FpoFirst(lot, why);', cf0), cfg = cbn.indexOf('if (lot == null || CbCount() <= 0) return;', cf0);
+  need(cf0 > 0 && cff > cf0 && cfg > cff, 'O3-a: FpoFirst first in CbFirst');
+  need(/static void FpoFirst\(Lot lot, string why\)\s*\{\s*if \(lot == null \|\| !FpoInF\(lot\.LotId\)\) return;[\s\S]*?FpoFCancel\(lot\.LotId, FrozenPageOutCore\.FirstWhy\(why\)\);/.test(fp), 'O3-a: FpoFirst cancels F');
+  // O4: day-period handles skip the lot shift and the dt part of the Global shift
+  need(fp.includes('if (FpoDayHandle(ts)) { PatchCounters()[kFpoGap + 4]++; continue; }'), 'O4: lot timers of a day period not shifted');
+  need(fp.includes('long t = FrozenPageOutCore.HandleShift(ticks, dtPart, day);') && (fp.match(/, dtPart\)/g) || []).length >= 3, 'O4: Global end shifts pass the dt part');
+  need(/if \(!FrozenPageOutCore\.DayPeriod\(rep, per, day\)\) return false;\s*\}\s*return live > 0;/.test(fp), 'O4: every live timer must be a day period');
   return f;
 }
 const srcs: Record<string, string> = {};
@@ -337,6 +365,22 @@ if (MUTATE) {
     ['cascade kid without the Dispose frame', 'return linked && ownerDisposeOnStack;', 'return linked;'],
     ['cascade kid without the owner link', 'return linked && ownerDisposeOnStack;', 'return ownerDisposeOnStack;'],
     ['seq0 boundary off by one', 'q >= seq0 && cascade', 'q > seq0 && cascade'],
+    ['O1-a unknown passes', 'return vals[i] == 1 ? reasons[i] : unknownReason;', 'if (vals[i] != 1) continue; return reasons[i];'],
+    ['O1-a never refuses', 'if (vals[i] == 0) continue;', 'continue;'],
+    ['O1-a last refusal wins', 'for (int i = 0; i < vals.Length; i++)\n            {\n                if (vals[i] == 0) continue;', 'for (int i = vals.Length - 1; i >= 0; i--)\n            {\n                if (vals[i] == 0) continue;'],
+    ['O1-b situation ignored', 'return linkedActorHousehold || situationHousehold || unknown;', 'return linkedActorHousehold || unknown;'],
+    ['O1-b unknown not household', 'return linkedActorHousehold || situationHousehold || unknown;', 'return linkedActorHousehold || situationHousehold;'],
+    ['O1-b linked ignored', 'return linkedActorHousehold || situationHousehold || unknown;', 'return situationHousehold || unknown;'],
+    ['O1-c clouded noted', 'return frozen && !clouded;', 'return frozen;'],
+    ['O1-c unfrozen noted', 'return frozen && !clouded;', 'return !clouded;'],
+    ['O3-a spaces kept', "char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? ch : '-'", "char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' || ch == ' ' ? ch : '-'"],
+    ['O3-a no prefix', 'new StringBuilder("first")', 'new StringBuilder()'],
+    ['O3-a no cap', 'return b.Length > 60 ? b.ToString(0, 60) : b.ToString();', 'return b.ToString();'],
+    ['O4 any period', 'periodTicks % ticksPerDay == 0', 'true'],
+    ['O4 non-repeating kept', 'return repeating && periodTicks > 0', 'return periodTicks > 0'],
+    ['O4 zero period', 'periodTicks > 0 && ticksPerDay > 0', 'ticksPerDay > 0'],
+    ['O4 day handle shifted', 'return dayPeriod ? ticks - dtPart : ticks;', 'return ticks;'],
+    ['O4 every handle unshifted', 'return dayPeriod ? ticks - dtPart : ticks;', 'return ticks - dtPart;'],
   ];
   let caught = 0, total = 0;
   for (const [n, a, b] of cm) {
@@ -348,10 +392,10 @@ if (MUTATE) {
   const wm: [string, string, string, string][] = [
     ['CloudedFrozenPageOut.cs', 'Hook A reads the household exemption never', 'FarLotExempt(LotManager.GetLot(id))', 'false'],
     ['FarHold.cs', 'Hook A after the farhold gate', 'if (sFpoId != 0 && FpoSkip(this)) return;   // docs/399: the frozen re-cloud lot, before the farhold switch gate\n                if (FarHoldCore.Lots != 0 && (sFhOn || sFhShadow) && FhSkip(this)) return;', 'if (FarHoldCore.Lots != 0 && (sFhOn || sFhShadow) && FhSkip(this)) return;\n                if (sFpoId != 0 && FpoSkip(this)) return;'],
-    ['CloudedVenues.cs', 'RunHook never refuses', 'if (FpoGate(vl, ii.InstanceActor as Sim, true)) return false; ', ''],
-    ['CloudedVenues.cs', 'InsertHook never refuses', 'if (FpoGate(vl, entry.InstanceActor as Sim, false)) return false; ', ''],
-    ['CloudedVenues.cs', 'InsertHook refuses after the flush', 'if (FpoGate(vl, entry.InstanceActor as Sim, false)) return false; RcSliceFlushLot(vl, "queue");', 'RcSliceFlushLot(vl, "queue"); if (FpoGate(vl, entry.InstanceActor as Sim, false)) return false;'],
-    ['CloudedFrozenPageOut.cs', 'gate refuses household', 'IsPlayerSim(actor)) != FrozenPageOutCore.kActRefuse) return false;', '!IsPlayerSim(actor)) != FrozenPageOutCore.kActRefuse) return false;'],
+    ['CloudedVenues.cs', 'RunHook never refuses', 'if (FpoGate(vl, ii.InstanceActor as Sim, ii, true)) return false; ', ''],
+    ['CloudedVenues.cs', 'InsertHook never refuses', 'if (FpoGate(vl, entry.InstanceActor as Sim, entry, false)) return false; ', ''],
+    ['CloudedVenues.cs', 'InsertHook refuses after the flush', 'if (FpoGate(vl, entry.InstanceActor as Sim, entry, false)) return false; RcSliceFlushLot(vl, "queue");', 'RcSliceFlushLot(vl, "queue"); if (FpoGate(vl, entry.InstanceActor as Sim, entry, false)) return false;'],
+    ['CloudedFrozenPageOut.cs', 'gate refuses household', 'bool hh = IsPlayerSim(actor);', 'bool hh = !IsPlayerSim(actor);'],
     ['CloudedFrozenPageOut.cs', 'freeze starts after the body', 'bool frozen = FpoBegin(id);\n            if (frozen && sliced)', 'bool frozen = false;\n            if (frozen && sliced)'],
     ['CloudedFrozenPageOut.cs', 'an exempt lot is frozen', 'if (lot == null || FarLotExempt(lot)) return false;', 'if (lot == null) return false;'],
     ['CloudedFrozenPageOut.cs', 'freeze without Hook A', 'if (!sFhIn) {', 'if (false) {'],
@@ -380,7 +424,7 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'census not read again after a reset', 'if (rn[0] > 0) { vector.Clear();', 'if (false) { vector.Clear();'],
     ['CloudedRecloud.cs', 'rehold dropped', 'if (stepped) FpoGlobalRehold(id);', ''],
     ['CloudedRecloud.cs', 'rehold on the one-call path', 'if (stepped) FpoGlobalRehold(id);', 'FpoGlobalRehold(id);'],
-    ['CloudedFrozenPageOut.cs', 'drop end loses the frozen time', 'else if (sFpoHeldState == 1) FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false));', 'else if (sFpoHeldState == 1) FpoGlobalShift(-FrozenPageOutCore.kGlobalHoldTicks);'],
+    ['CloudedFrozenPageOut.cs', 'drop end loses the frozen time', 'else if (sFpoHeldState == 1) FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false), dtPart);', 'else if (sFpoHeldState == 1) FpoGlobalShift(-FrozenPageOutCore.kGlobalHoldTicks);'],
     ['CloudedFrozenPageOut.cs', 'rehold without a release', 'if (sFpoHeldState != 2 || !FpoFrozen(id)) return;\n            try { FpoGlobalShift(FrozenPageOutCore.kGlobalHoldTicks);', 'if (!FpoFrozen(id)) return;\n            try { FpoGlobalShift(FrozenPageOutCore.kGlobalHoldTicks);'],
     ['CloudedFrozenPageOut.cs', 'household user not refused', 'if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }', 'if (false) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }'],
     ['CloudedFrozenPageOut.cs', 'household user refused only after the cancel', 'foreach (Sim u in FpoUsers(g)) if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }   // household / selected / unknown scope: no reset, no cancel', ''],
@@ -460,7 +504,23 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S4a every record forgiven', 'if (!sFpoCasc.ContainsKey(id)) return false;', ''],
     ['CloudedFrozenPageOut.cs', 'S4a ring-off forgives all', 's.RingOn ? s.Seq0 : int.MaxValue', 's.Seq0'],
     ['CloudedFrozenPageOut.cs', 'S4a notes kept after the release', 'sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();', 'sFpoId = 0;'],
-    ['CloudedFrozenPageOut.cs', 'S4a notes kept at the freeze', 'sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id;', 'sFpoId = id;'],
+    ['CloudedFrozenPageOut.cs', 'S4a notes kept at the freeze', 'sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoId = id;', 'sFpoSpawnRe.Clear(); sFpoId = id;'],
+    ['CloudedRecloud.cs', 'O1-a pre-decide removed', 'try { pre = RcPreDecide(lot, vector); }', ''],
+    ['CloudedRecloud.cs', 'O1-a throw goes on', 'catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }', 'catch (Exception) { }'],
+    ['CloudedRecloud.cs', 'O1-a held not read', ', CldHeld(lot, Household.ActiveHousehold) },', ' },'],
+    ['CloudedRecloud.cs', 'O1-a household near not read', 'f.HouseholdNear, f.SelectedNear, CldHeld', 'f.SelectedNear, CldHeld'],
+    ['CloudedFrozenPageOut.cs', 'O1-b linked not asked', 'if (!hh && FpoOn() && HhLinkedNpc(actor, ii))', 'if (false)'],
+    ['PlayerSims.cs', 'O1-b throw refuses', 'catch (Exception) { return FrozenPageOutCore.Linked(false, false, true); }', 'catch (Exception) { return false; }'],
+    ['PlayerSims.cs', 'O1-b situations not read', 'HhInSituation(s, npc)', 'false'],
+    ['CloudedSpawnGate.cs', 'O1-c pre-block not noted', 'SgBlockedAdd(lot, 0);\n                FpoSpawnNote(lot, sp);   // docs/399 sec. 10.2 O1-c: replayed if the freeze is cancelled\n                return true;', 'SgBlockedAdd(lot, 0);\n                return true;'],
+    ['CloudedFrozenPageOut.cs', 'O1-c cancel not replayed', 'sFpoSpawnDue.AddRange(sFpoSpawnRe); sFpoSpawnRe.Clear();', 'sFpoSpawnRe.Clear();'],
+    ['CloudedFrozenPageOut.cs', 'O1-c replay while paused', '!GameStates.IsLiveState || RcPaused()', '!GameStates.IsLiveState'],
+    ['CloudedBorn.cs', 'O1-c replay not ticked', 'FpoDirtyPoll(); FpoSpawnReplay();', 'FpoDirtyPoll();'],
+    ['CloudedBorn.cs', 'O3-a CbFirst does not cancel', 'FpoFirst(lot, why);   //', '//'],
+    ['CloudedFrozenPageOut.cs', 'O3-a FpoFirst any lot', 'if (lot == null || !FpoInF(lot.LotId)) return;\n            PatchCounters()[kFpoGap + 3]++;', 'if (lot == null) return;\n            PatchCounters()[kFpoGap + 3]++;'],
+    ['CloudedFrozenPageOut.cs', 'O4 lot day handles shifted', 'if (FpoDayHandle(ts)) { PatchCounters()[kFpoGap + 4]++; continue; }', ''],
+    ['CloudedFrozenPageOut.cs', 'O4 Global end without dt part', 'else if (sFpoHeldState == 2 && !dropped) FpoGlobalShift(dt, dtPart);', 'else if (sFpoHeldState == 2 && !dropped) FpoGlobalShift(dt);'],
+    ['CloudedFrozenPageOut.cs', 'O4 one day timer enough', 'if (!FrozenPageOutCore.DayPeriod(rep, per, day)) return false;', 'if (FrozenPageOutCore.DayPeriod(rep, per, day)) return true;'],
     ['CloudedRecloud.cs', 'S4 op not dispatched', 'if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));', ''],
   ];
   for (const [file, n, a, b] of wm) {
