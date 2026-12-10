@@ -1,5 +1,5 @@
 {
-  "note": "docs/399 S6 CONSOLIDATED correctness queue clouded-frozen-pageout-1210, NOT RUN (2026-12-10): every S1-S5 job on the S6 build ts3fixes.package.clouded-frozen-s6-1210 (kCloudedFrozenPageOut ON; tuning = s5 key by key). Jobs: SV Central Park and Bridgeport (sliced freeze, F steps, S3 reset step, census, drop slices with max-slice-ms under 16, end check census == dropped incl. game-destroyed=, path=(clean|dirty)); arrive-during-F (arm 1 NPC, arm 2 household cancel why=household); clean + dirty arms (path=clean same=1 / recloud-dirty:* path=dirty same=0). Forbids FAIL frozen-check, ring overran, farrive REFUSED / not fired; scriptErrorsMax 0. S6 dirty marks (Build/Buy active lot, Edit Town changed lots) have no game arm: no harness op drives Edit Town; they are pinned by unit cases, wiring pins and mutants (frozenpageout selftest). REPIN NOTE (the fold's job): after the 1208r merge repin fixesPackage / asi / ini to the 1208r main package (all clouding ON) and re-run queue.ts --dry-run; the S6 package is the frozen page-out arm only. asi / ini / agent = clouded-cost-1208p. Needs the game: run by the chain, not by the agent.",
+  "note": "docs/399 S6 CONSOLIDATED correctness queue clouded-frozen-pageout-1210, NOT RUN (2026-12-10): every S1-S5 job on the S6 build ts3fixes.package.clouded-frozen-s6-1210 (kCloudedFrozenPageOut ON; tuning = s5 key by key). Jobs: SV Central Park and Bridgeport (sliced freeze, F steps, S3 reset step, census, drop slices with max-slice-ms under 16, end check census == dropped incl. game-destroyed=, path=(clean|dirty)); arrive-during-F (arm 1 NPC, arm 2 household cancel why=household); clean + dirty arms (path=clean same=1 / recloud-dirty:* path=dirty same=0). Forbids FAIL frozen-check, ring overran, farrive REFUSED / not fired; scriptErrorsMax 0. S6 dirty marks: the Edit Town lot type change has a game arm since docs/399 sec. 17 (job frozen-pageout-clean-1210 arm 3: op edittown-lottype, fixesPackage ts3fixes.package.edittown-op-1210); Build/Buy and Edit Town place / move / bulldoze have none (no op), pinned by unit cases, wiring pins and mutants (frozenpageout selftest). REPIN NOTE (the fold's job): after the 1208r merge repin fixesPackage / asi / ini to the 1208r main package (all clouding ON) and re-run queue.ts --dry-run; the S6 package is the frozen page-out arm only. asi / ini / agent = clouded-cost-1208p. Needs the game: run by the chain, not by the agent.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -989,6 +989,23 @@
       "noMatch": [
         "ts3fixes: recloud: dirty marked all born lots dirty=0"
       ]
+    },
+    "^ts3fixes: edittown: lottype lot=0x[0-9A-F]{16} was=\\w+ to=\\w+ ok=1 dirty=1 back=[01]$": {
+      "match": [
+        "ts3fixes: edittown: lottype lot=0x7D6F001A00D62480 was=kBeach to=kMisc_NoVisitors ok=1 dirty=1 back=0"
+      ],
+      "noMatch": [
+        "ts3fixes: edittown: lottype lot=0x7D6F001A00D62480 was=kBeach to=kMisc_NoVisitors ok=0 dirty=1 back=0",
+        "ts3fixes: edittown: REFUSED lot is clouded"
+      ]
+    },
+    "^ts3fixes: edittown: REFUSED": {
+      "match": [
+        "ts3fixes: edittown: REFUSED lot is clouded"
+      ],
+      "noMatch": [
+        "ts3fixes: edittown: lottype lot=0x7D6F001A00D62480 was=kBeach to=kMisc_NoVisitors ok=1 dirty=1 back=0"
+      ]
     }
   },
   "jobs": [
@@ -1399,7 +1416,7 @@
     },
     {
       "id": "frozen-pageout-clean-1210",
-      "note": "docs/399 S5 clean path (clouded-frozen-s6-1210, kCloudedFrozenPageOut ON): Bridgeport. Arm 1 an untouched born lot: frozen path=clean and recloud out same=1, page-in census=equal, round trip differs 0. Arm 2 every born lot marked dirty (recloud-dirty:*): frozen path=dirty and recloud out same=0. Forbids FAIL frozen-check, scriptErrorsMax 0. Household untouched: marks only, no Sim changed. NOT RUN.",
+      "note": "docs/399 S5 clean path (clouded-frozen-s6-1210, kCloudedFrozenPageOut ON): Bridgeport. Arm 1 an untouched born lot: frozen path=clean and recloud out same=1, page-in census=equal, round trip differs 0. Arm 2 every born lot marked dirty (recloud-dirty:*): frozen path=dirty and recloud out same=0. Forbids FAIL frozen-check, scriptErrorsMax 0. Household untouched: marks only, no Sim changed. NOT RUN. Arm 3 (docs/399 sec. 16, Edit Town): edittown-lottype on a clean venue lot (the hooked ChangeLotType entry), then recloud-kind:venue: frozen path=dirty and same=0 (so path=dirty and same=0 each at least twice, with arm 2), then edittown-lottype-back.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
@@ -1486,11 +1503,12 @@
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal": 1,
         "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ .* left=0 ": 1,
         "^ts3fixes: recloud: frozen path=clean lot=0x[0-9A-F]{16}$": 1,
-        "^ts3fixes: recloud: frozen path=dirty lot=0x[0-9A-F]{16}$": 1,
+        "^ts3fixes: recloud: frozen path=dirty lot=0x[0-9A-F]{16}$": 2,
         "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ census=0x[0-9A-F]{8} same=1 ": 1,
-        "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ census=0x[0-9A-F]{8} same=0 ": 1,
+        "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ census=0x[0-9A-F]{8} same=0 ": 2,
         "^ts3fixes: recloud: dirty marked all born lots dirty=[1-9][0-9]*$": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: edittown: lottype lot=0x[0-9A-F]{16} was=\\w+ to=\\w+ ok=1 dirty=1 back=[01]$": 2
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1528,7 +1546,8 @@
         "global (hold|rehold|end) threw": 0,
         "^ts3fixes: recloud: FAIL frozen-check\\+? lot=0x[0-9A-F]{16}( census=[0-9]+ dropped=[0-9]+)? game-destroyed\\+?=\\[": 0,
         "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} ring overran": 0,
-        "^ts3fixes: recloud: farrive (REFUSED|lot=0x[0-9A-F]{16} not fired|queue threw)": 0
+        "^ts3fixes: recloud: farrive (REFUSED|lot=0x[0-9A-F]{16} not fired|queue threw)": 0,
+        "^ts3fixes: edittown: REFUSED": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

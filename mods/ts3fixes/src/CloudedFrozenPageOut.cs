@@ -562,6 +562,38 @@ namespace Ts3Fixes
             return "recloud: dirty marked lot=0x" + id.ToString("X16") + " dirty=" + sFpoDirty.Count;
         }
 
+        // S6 harness (docs/399 sec. 16): edittown-lottype:<hex|venue>:<CommercialLotSubType> and edittown-lottype-back. The Edit Town UI's own entry: IEditTownModel.ChangeLotType(ulong, ..)
+        // (Responder.Instance.EditTownModel, built on first use, also in live mode), the method FpoEtHook.TypeHook swaps, so a mark here proves the hook. Commercial community lots only
+        // (the type stays Commercial: no object is removed, deleteInvalidObjects=false), never a household / selected / unknown-scope lot (Household set, active household unknown,
+        // the active lot, a household-scope Sim on it, a clouded lot). Test code: it changes no Sim and exempts none. Needs the switch. -back restores the last lot's sub type.
+        static ulong sFpoEtLot; static CommercialLotSubType sFpoEtWas = CommercialLotSubType.kCommercialUndefined;
+        static string FpoEtOp(string op)
+        {
+            if (!FpoOn()) return "edittown: REFUSED needs kCloudedFrozenPageOut and kCloudedRecloud";
+            bool back = op == "edittown-lottype-back";
+            ulong id = 0; CommercialLotSubType to = sFpoEtWas;
+            if (back) id = sFpoEtLot;
+            else
+            {
+                string[] p = op.StartsWith("edittown-lottype:") ? op.Substring(17).Split(':') : new string[0];
+                if (p.Length != 2) return "edittown: REFUSED want edittown-lottype:<hex|venue>:<CommercialLotSubType> or edittown-lottype-back";
+                if (p[0] == "venue") id = RcPickKind("venue"); else if (!RcParse(p[0], out id)) return "edittown: REFUSED bad lot id";
+                try { to = (CommercialLotSubType)Enum.Parse(typeof(CommercialLotSubType), p[1], true); } catch (Exception) { return "edittown: REFUSED bad sub type " + p[1]; }
+            }
+            Lot lot = id != 0 ? LotManager.GetLot(id) : null;
+            if (lot == null) return "edittown: REFUSED no lot " + (back ? "to restore" : "found");
+            if (Sims3.Gameplay.CAS.Household.ActiveHousehold == null || lot.Household != null || lot == LotManager.ActiveLot || lot.IsWorldLot) return "edittown: REFUSED household, active, world or unknown-scope lot";
+            if (lot.LotType != LotType.Commercial || !lot.IsCommunityLot) return "edittown: REFUSED not a commercial community lot";
+            if (CbIndex(lot.LotId) >= 0) return "edittown: REFUSED lot is clouded";
+            foreach (Sim s in lot.GetObjects<Sim>()) if (IsPlayerSim(s)) return "edittown: REFUSED household-scope Sim on the lot";
+            CommercialLotSubType was = lot.CommercialLotSubType;
+            bool ok = Sims3.Gameplay.UI.Responder.Instance.EditTownModel.ChangeLotType(lot.LotId, false, LotType.Commercial, to, ResidentialLotSubType.kResidentialUndefined);
+            if (!back) { sFpoEtLot = lot.LotId; sFpoEtWas = was; }
+            string r = "edittown: lottype lot=0x" + lot.LotId.ToString("X16") + " was=" + was + " to=" + lot.CommercialLotSubType + " ok=" + (ok ? 1 : 0) + " dirty=" + (sFpoDirty.ContainsKey(lot.LotId) ? 1 : 0) + " back=" + (back ? 1 : 0);
+            DiagLine(r);
+            return r;
+        }
+
         static void FpoArriveRun(bool inF)
         {
             int who = sFpoArriveWho; sFpoArriveWho = 0;
