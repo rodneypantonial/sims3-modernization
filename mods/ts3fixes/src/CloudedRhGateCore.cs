@@ -47,6 +47,16 @@ namespace Ts3Fixes
         // second phase, after the page-in: bind when the building's CareerLocation exists, else lend for the EA call
         public static int Finish(bool buildingReady) { return buildingReady ? kBind : kLend; }
 
+        // ---- docs/370 sec. 198: a leave EA ran on a lent stand-in without its building (rhhh read before init) ----
+        // Career.LeaveJobNow walks CareerLoc.Workers (RemoveCoworker, boss reset); a stand-in whose Owner is null has no Workers, so
+        // that step is owed once the career has left the leaver's manager (School.LeaveJobNow puts the stand-in back, so the field
+        // cannot tell). Vanilla's Workers of that building = every other waiting career with the same career guid and owner id.
+        public static bool OrphanLeaveOwed(bool standInNoBuilding, bool stillInManager) { return standInNoBuilding && !stillInManager; }
+        public static bool SameWorkplace(bool isLeaver, ulong guid, ulong leftGuid, ulong owner, ulong leftOwner)
+        {
+            return !isLeaver && leftOwner != 0 && owner == leftOwner && guid == leftGuid;
+        }
+
         // ---- docs/370 sec. 159.1: a leave or relocation of a parked career before its building is initialised ----
         // NRaas Corrections.FixCareer (Overwatch load cleanup, OnDelayedWorldLoadFinished) reads CareerLoc == null on a parked
         // career and calls LeaveJobNow(kJobBecameInvalid), or moves the job to the closest loaded building of the career. Its
