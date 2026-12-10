@@ -642,6 +642,7 @@ namespace Ts3Fixes
             ApplyAutQueue();           // docs/983 (AutQueue.cs): autqueuehh / autqueuelog; swaps AutonomyManager.GetNextAutonomyQueue only when the package has kAutQueueHh or kAutQueueLog True
             ApplyPartnerPull();        // docs/686 §21 (PartnerPull.cs): partnerpull, off by default (counts either way); a 0.5 sim-minute alarm started at world load, no swap
             ApplyLineSwitch();         // docs/686 §25 (LineSwitch.cs): lineswitch / lineswitchhh, off by default (counts either way); swaps SimQueue.WaitForExitReasonOnSim, the line hook is ApplyShareLanes's
+            ApplySibHits();            // docs/967 (SibHits.cs): tvdisclisten(hh), fryertarget(hh), weatherstonestuck(hh), fertilitybuff(hh), off by default; swaps TV.SetDataDiscDisposedListener, DeepFryerVegas.OnFritterGotIceCream, WeatherStone.OnMidnightReset, MassageTable.HighFertilityStore.OnAddition
             ApplyUnseenSkip();         // docs/686 §37 (UnseenSkip.cs): rhskipunseen, bookskipunseen, gymtwin, lineswitchpc, slidehang and their household opt-ins; rhskipunseen, bookskipunseen, gymtwin ON by default since the 2026-11-27 import, the rest off (counts either way); swaps Bookshelf_ReadSomething.Run; the rest rides ObjShare's, ShareLanes' and LineSwitch's hooks
             ApplyReadWalk();           // docs/686 §22 (ReadWalk.cs): readwalk, ON by default (counts either way); LoopIdle step in LoopIdleHook.cs, swaps Sim.RouteToObjectRadialRange
             ApplyReachUse();           // docs/686 §12 (ReachUse.cs): reachuse / reachusehh, off by default (counts either way); the DoRoute hook is ApplyBlockedUse's
@@ -3055,6 +3056,15 @@ namespace Ts3Fixes
                 case "pairsnaphh": return Instantiator.kPairSnapHousehold;  // WooHooSnap.cs: the same for pairs with a household or selected Sim, ON (2026-11-29, Rodney: explicit household-rule exception, a backup after EA's route failed)
                 case "lineswitch": return Instantiator.kLineSwitch;  // LineSwitch.cs (docs/686 §25): a Sim waiting in a toilet, sink, shower or bath line takes a free twin object of the lot after 2 sim-min, NPCs, off
                 case "lineswitchhh": return Instantiator.kLineSwitchHh;  // LineSwitch.cs (docs/686 §25): household and selected Sims too (their own autonomous actions only), off
+                case "lineswitchaio": return Instantiator.kLineSwitchAio;  // LineSwitch.cs (docs/967 �4): lineswitch's free-twin rule for all-in-one bathroom and sonic shower lines, off
+                case "tvdisclisten": return Instantiator.kTvDiscListen;  // EA bug fix, off (SibHits.cs, docs/967 �2)
+                case "tvdisclistenhh": return Instantiator.kTvDiscListenHh;  // household gate of tvdisclisten
+                case "fryertarget": return Instantiator.kFryerTarget;  // EA bug fix, off (SibHits.cs, docs/967 �3)
+                case "fryertargethh": return Instantiator.kFryerTargetHh;  // household gate of fryertarget
+                case "weatherstonestuck": return Instantiator.kWeatherStoneStuck;  // EA bug fix, off (SibHits.cs, docs/967 �5)
+                case "weatherstonestuckhh": return Instantiator.kWeatherStoneStuckHh;  // household gate of weatherstonestuck
+                case "fertilitybuff": return Instantiator.kFertilityBuff;  // EA bug fix, off (SibHits.cs, docs/967 �6)
+                case "fertilitybuffhh": return Instantiator.kFertilityBuffHh;  // household gate of fertilitybuff
                 case "lineswitchlog": return Instantiator.kLineSwitchLog;  // LineSwitch.cs (docs/686 §25): one line per case, off
                 case "rhskipunseen": return Instantiator.kRhSkipUnseen;  // UnseenSkip.cs (docs/686 §37), off
                 case "rhskiphhunseen": return Instantiator.kRhSkipHhUnseen;  // UnseenSkip.cs (docs/686 §37), off
