@@ -218,14 +218,22 @@ namespace Ts3Fixes
             return false;
         }
 
-        // sec. 10.3 cascade pre-pass (RcSliceTick, first frozen slice, before any destroy): the kids of every census object still alive, once.
-        // The per-destroy note stays (it sees fields set since). Logged with its cost (~564 objects on a community lot).
-        static void FpoOwnNoteAll(RcSlice s)
+        // sec. 10.3 cascade pre-pass (RcSliceTick, frozen drop, before any destroy): the kids of every census object still alive, in slices
+        // (s.OwnNext resumes; an object the game destroyed between two slices is skipped). The per-destroy note stays (it sees fields set
+        // since). Logged once at its end with its cost (~564 objects on a community lot). True = this slice destroys nothing.
+        static bool FpoOwnNoteSlice(RcSlice s, long t0, long budgetUs)
         {
-            long t0 = CbNowUs(); int n = 0, k0 = sFpoOwn.Count;
-            foreach (ulong o in s.Vector) { GameObject g = RcObj(o); if (g == null || g.HasBeenDestroyed) continue; FpoOwnNote(g); n++; }
-            PatchCounters()[kFpoGap2 + 4]++;
-            DiagLine("recloud: frozen own-note lot=0x" + s.Id.ToString("X16") + " objects=" + n + " kids=" + (sFpoOwn.Count - k0) + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+            long a = CbNowUs(); int k0 = sFpoOwn.Count;
+            s.OwnNext = FrozenPageOutCore.NoteSlice(s.Vector.Count, s.OwnNext, t0, budgetUs, CbNowUs, delegate (int i) { GameObject g = RcObj(s.Vector[i]); if (g == null || g.HasBeenDestroyed) return; FpoOwnNote(g); s.OwnObjs++; });
+            long us = CbNowUs() - a; s.OwnUs += us; s.OwnSlices++; if (us > s.OwnMaxUs) s.OwnMaxUs = us; s.OwnKids += sFpoOwn.Count - k0;
+            bool done = s.OwnNext >= s.Vector.Count;
+            if (done)
+            {
+                System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
+                PatchCounters()[kFpoGap2 + 4]++;
+                DiagLine("recloud: frozen own-note lot=0x" + s.Id.ToString("X16") + " objects=" + s.OwnObjs + " kids=" + s.OwnKids + " ms=" + (s.OwnUs / 1000.0).ToString("F1", ci) + " slices=" + s.OwnSlices + " max-slice-ms=" + (s.OwnMaxUs / 1000.0).ToString("F1", ci));
+            }
+            return FrozenPageOutCore.NoteOnly(done, CbNowUs() - t0, budgetUs);
         }
 
         // ---- sec. 10.3 O3-b: the game destroyed a census object during the drop (not a cascade). The page-in brings it back (census, page or

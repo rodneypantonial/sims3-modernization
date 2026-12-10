@@ -158,7 +158,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/static List<ulong> FpoGameDestroyed\(ulong id, List<ulong> census, int seq0, List<ulong> kill\)\s*\{\s*if \(sFpoRing0 < 0\) return null;[\s\S]*?RecloudCore\.RingIntact\(sFpoRing0, head, CloudedIc\.DestroyRec\(3, 0\)\) && FrozenPageOutCore\.GameCensus\(sFpoRing0, seq0, head, sRcRecFlag, sRcRecId, census, FpoForgive, kill, found\)\) return found;\s*kill\.Clear\(\);[\s\S]*?kFpo \+ 29\]\+\+;\s*DiagLine\([^\n]*\n\s*return null;/.test(fp), 'S4: game destroys from the freeze head, an overran ring is counted and not a FAIL');
   // S4 addendum (docs/399 sec. 14.4): Dispose cascade kids
   const dr = s['DeadRefsPerLot.cs'];
-  need(rc.includes('bool fz = FpoFrozen(s.Id);') && /if \(fz\) FpoOwnNote\(g\);\s*try \{ g\.Destroy\(\); s\.Destroyed\+\+; \}/.test(rc), 'S4a: a frozen drop notes the owner kids before its Destroy');
+  need(rc.includes('bool fz = FpoFrozen(s.Id), noteOnly = false;') && /if \(fz\) FpoOwnNote\(g\);\s*try \{ g\.Destroy\(\); s\.Destroyed\+\+; \}/.test(rc), 'S4a: a frozen drop notes the owner kids before its Destroy');
   need(dr.indexOf('if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);') > 0 && dr.indexOf('FpoCascadeSeen(id)') < dr.indexOf('DestroyOrig();' + String.fromCharCode(10) + '                SdiUrnDestroy'), 'S4a: the Destroy hook sees the cascade before the original runs');
   need(fp.includes('FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owners))) sFpoCasc[id] = true;'), 'S4a: a kid counts only with the owner Dispose on the stack');
   need(fp.includes('dt == typeof(GameObject) || dt.Name == "ScriptObject") continue;') && fp.includes('if (FrozenPageOutCore.AnyOwner(owners, delegate (Type o) { return dt.IsAssignableFrom(o); })) return true;'), 'S4a: the Dispose frame is the owner type own, not the base chain');
@@ -234,11 +234,12 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(rf.indexOf('if (lot != null) FpoKillAfterPageIn(k.Id);') > rf.indexOf('FpRcIn(lot, k.Id') && rf.indexOf('if (lot != null) FpoKillAfterPageIn(k.Id);') < rf.indexOf('AcApply(lot, k.Id, r.OutT)') && rf.indexOf('FpRcIn(lot, k.Id') > 0, 'O3-b: the kill runs after the census and identity diff, before AcApply');
   need(rc.includes('if (!RecloudCore.SavePageIn(st) && !FpoKillPending(id)) {'), 'O3-b (a): a save pages a lot with a kill list in first (the kill runs before EA writes)');
   need(fp.includes('sFpoSpawnDue.Clear(); sFpoKill.Clear(); sFpoLotH.Clear(); }'), 'sec. 10.3: world reset forgets the kill lists and the handle snapshot');
-  need(fp.includes('sFpoLotH.Clear(); FpoLotSnap(id, sFpoTicks);') && fp.includes('sFpoRunning = false;
-            FpoLotSnap(id, SimClock.CurrentTicks);') && rc.includes('if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);'), 'O4: snapshot at the freeze, after each F drive and each frozen slice');
+  need(fp.includes('sFpoLotH.Clear(); FpoLotSnap(id, sFpoTicks);') && fp.includes('sFpoRunning = false;\n            FpoLotSnap(id, SimClock.CurrentTicks);') && rc.includes('if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);'), 'O4: snapshot at the freeze, after each F drive and each frozen slice');
   need(fp.includes('long hd = FrozenPageOutCore.HandleDt(now, sFpoTicks, known, st);') && fp.includes('Dictionary<object, long> starts = new Dictionary<object, long>(sFpoLotH); sFpoLotH.Clear();'), 'O4: the release shifts each handle from its own start');
-  const st0 = rc.indexOf('static bool RcSliceTick(RcSlice s, long budgetUs)'), pn = rc.indexOf('if (fz && FrozenPageOutCore.PreNote(true, s.OwnNoted)) { s.OwnNoted = true; FpoOwnNoteAll(s); }', st0);
-  need(st0 > 0 && pn > st0 && pn < rc.indexOf('if (s.RingOn) CloudedIc.DestroyRec(2, 1);', st0) && rc.includes('public bool OwnNoted;'), 'cascade: the pre-pass runs once, before the first destroy of a frozen drop');
+  const st0 = rc.indexOf('static bool RcSliceTick(RcSlice s, long budgetUs)'), pn = rc.indexOf('if (fz && FrozenPageOutCore.PreNote(true, s.OwnNext, s.Vector.Count)) noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);', st0);
+  need(st0 > 0 && pn > st0 && pn < rc.indexOf('if (s.RingOn) CloudedIc.DestroyRec(2, 1);', st0) && rc.includes('while (!noteOnly && s.Next < n && RecloudCore.SliceMore(', st0), 'cascade: the pre-pass runs before the first destroy of a frozen drop; a note-only slice destroys nothing');
+  need(fp.includes('s.OwnNext = FrozenPageOutCore.NoteSlice(s.Vector.Count, s.OwnNext, t0, budgetUs, CbNowUs, delegate (int i) { GameObject g = RcObj(s.Vector[i]); if (g == null || g.HasBeenDestroyed) return; FpoOwnNote(g); s.OwnObjs++; });') && fp.includes('bool done = s.OwnNext >= s.Vector.Count;\n            if (done)\n') && fp.includes('return FrozenPageOutCore.NoteOnly(done, CbNowUs() - t0, budgetUs);'), 'cascade: the pre-pass resumes at its cursor within the slice budget, skips objects the game destroyed between slices, logs once at its end');
+  need(fp.includes('" ms=" + (s.OwnUs / 1000.0).ToString("F1", ci) + " slices=" + s.OwnSlices + " max-slice-ms=" + (s.OwnMaxUs / 1000.0).ToString("F1", ci)'), 'cascade: the own-note line keeps the total ms, adds slices and the max slice');
   need(fp.includes('if (FrozenPageOutCore.OwnAdd(sFpoOwn, id, ownerType, FrozenPageOutCore.kOwnPerKid)) PatchCounters()[kFpoCasc]++;') && fp.includes('PatchCounters()[kFpoGap2 + 4]++;') && fp.includes('"recloud: frozen own-note lot=0x"'), 'cascade: multi-owner notes, the pre-pass counted and logged');
   return f;
 }
@@ -404,13 +405,16 @@ if (MUTATE) {
     ['O4 unseen handle shifted', 'if (!known) return 0;', ''],
     ['O4 handle from the freeze only', 'startTicks > freezeTicks ? startTicks : freezeTicks', 'freezeTicks'],
     ['O4 handle from its start only', 'startTicks > freezeTicks ? startTicks : freezeTicks', 'startTicks'],
-    ['cascade pre-pass off', 'return frozen && !noted;', 'return false;'],
-    ['cascade pre-pass every slice', 'return frozen && !noted;', 'return frozen;'],
+    ['cascade pre-pass off', 'return frozen && next < count;', 'return false;'],
+    ['cascade pre-pass every slice', 'return frozen && next < count;', 'return frozen;'],
+    ['cascade pre-pass budget ignored', 'if (now() - t0 >= budgetUs) break;', ''],
+    ['cascade pre-pass restarts at 0', 'public static int NoteSlice(int count, int next, long t0, long budgetUs, FNow now, FVisit note)\n        {\n', 'public static int NoteSlice(int count, int next, long t0, long budgetUs, FNow now, FVisit note)\n        {\n            next = 0;\n'],
+    ['cascade pre-pass checks the budget first', 'note(next); next++;\n                if (now() - t0 >= budgetUs) break;', 'if (now() - t0 >= budgetUs) break;\n                note(next); next++;'],
+    ['cascade unfinished pass destroys', 'return !done || usedUs >= budgetUs;', 'return usedUs >= budgetUs;'],
+    ['cascade pass over budget destroys', 'return !done || usedUs >= budgetUs;', 'return !done;'],
     ['cascade first owner only', 'if (l.Count < max && !l.Contains(ownerType)) l.Add(ownerType);', ''],
     ['cascade owner cap ignored', 'if (l.Count < max && !l.Contains(ownerType))', 'if (!l.Contains(ownerType))'],
-    ['cascade kid counted on every note', 'l.Add(ownerType);
-            return false;', 'l.Add(ownerType);
-            return true;'],
+    ['cascade kid counted on every note', 'l.Add(ownerType);\n            return false;', 'l.Add(ownerType);\n            return true;'],
     ['cascade first owner checked only', 'foreach (T t in owners) if (onStack(t)) return true;', 'if (owners.Count > 0 && onStack(owners[0])) return true;'],
     ['cascade null owners', 'if (owners == null) return false;', ''],
     ['O2 threaded ignored', 'return threaded || ResetExcluded(typeAndBaseNames);', 'return ResetExcluded(typeAndBaseNames);'],
@@ -533,8 +537,8 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'S4a kids not noted', 'if (fz) FpoOwnNote(g);', ''],
     ['DeadRefsPerLot.cs', 'S4a hook not wired', 'if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);', ''],
     ['CloudedFrozenPageOut.cs', 'S4a Dispose frame not required', 'CascadeKid(true, FpoDisposeOnStack(owners))', 'CascadeKid(true, true)'],
-    ['CloudedFrozenPageOut.cs', 'S4a any type Dispose', 'dt.IsAssignableFrom(owner)', 'true'],
-    ['CloudedFrozenPageOut.cs', 'S4a base chain frame counts', 'dt != typeof(GameObject) && ', ''],
+    ['CloudedFrozenPageOut.cs', 'S4a any type Dispose', 'return dt.IsAssignableFrom(o);', 'return true;'],
+    ['CloudedFrozenPageOut.cs', 'S4a base chain frame counts', ' || dt == typeof(GameObject) || dt.Name == "ScriptObject") continue;', ') continue;'],
     ['CloudedFrozenPageOut.cs', 'S4a every record forgiven', 'if (!sFpoCasc.ContainsKey(id)) return false;', ''],
     ['CloudedFrozenPageOut.cs', 'S4a ring-off forgives all', 's.RingOn ? s.Seq0 : int.MaxValue', 's.Seq0'],
     ['CloudedFrozenPageOut.cs', 'S4a notes kept after the release', 'sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();', 'sFpoId = 0;'],
@@ -564,11 +568,15 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'O3-b not applied at page-in', 'if (lot != null) FpoKillAfterPageIn(k.Id);', ''],
     ['CloudedRecloud.cs', 'O3-b save keeps a kill lot clouded', '!RecloudCore.SavePageIn(st) && !FpoKillPending(id)', '!RecloudCore.SavePageIn(st)'],
     ['CloudedFrozenPageOut.cs', 'O4 snapshot not at the freeze', 'sFpoLotH.Clear(); FpoLotSnap(id, sFpoTicks);', 'sFpoLotH.Clear();'],
-    ['CloudedFrozenPageOut.cs', 'O4 snapshot not after F', 'sFpoRunning = false;
-            FpoLotSnap(id, SimClock.CurrentTicks);', 'sFpoRunning = false;'],
+    ['CloudedFrozenPageOut.cs', 'O4 snapshot not after F', 'sFpoRunning = false;\n            FpoLotSnap(id, SimClock.CurrentTicks);', 'sFpoRunning = false;'],
     ['CloudedRecloud.cs', 'O4 snapshot not after a slice', 'if (fz) FpoLotSnap(s.Id,', 'if (false) FpoLotSnap(s.Id,'],
     ['CloudedFrozenPageOut.cs', 'O4 release ignores the start', 'long hd = FrozenPageOutCore.HandleDt(now, sFpoTicks, known, st);', 'long hd = dt;'],
-    ['CloudedRecloud.cs', 'cascade pre-pass not run', 's.OwnNoted = true; FpoOwnNoteAll(s); }', 's.OwnNoted = true; }'],
+    ['CloudedRecloud.cs', 'cascade pre-pass not run', 'noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);', 'noteOnly = false;'],
+    ['CloudedRecloud.cs', 'cascade note-only slice destroys', 'while (!noteOnly && s.Next < n', 'while (s.Next < n'],
+    ['CloudedFrozenPageOut.cs', 'cascade cursor not kept', 's.OwnNext = FrozenPageOutCore.NoteSlice(', 'FrozenPageOutCore.NoteSlice('],
+    ['CloudedFrozenPageOut.cs', 'cascade dead object noted', 'if (g == null || g.HasBeenDestroyed) return; FpoOwnNote(g);', 'if (g == null) return; FpoOwnNote(g);'],
+    ['CloudedFrozenPageOut.cs', 'cascade logged every slice', 'if (done)\n', 'if (true)\n'],
+    ['CloudedFrozenPageOut.cs', 'cascade note slice ignores the budget', 'return FrozenPageOutCore.NoteOnly(done, CbNowUs() - t0, budgetUs);', 'return !done;'],
     ['CloudedFrozenPageOut.cs', 'cascade one owner checked', 'AnyOwner(owners, delegate (Type o)', 'AnyOwner(owners.GetRange(0, 1), delegate (Type o)'],
     ['CloudedFrozenPageOut.cs', 'cascade pre-pass not counted', 'PatchCounters()[kFpoGap2 + 4]++;', ''],
     ['CloudedFrozenPageOut.cs', 'O4 one day timer enough', 'if (!FrozenPageOutCore.DayPeriod(rep, per, day)) return false;', 'if (FrozenPageOutCore.DayPeriod(rep, per, day)) return true;'],

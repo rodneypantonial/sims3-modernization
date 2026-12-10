@@ -69,9 +69,22 @@ namespace Ts3Fixes
             return ShiftTicks(nowTicks, startTicks > freezeTicks ? startTicks : freezeTicks);
         }
 
-        // cascade pre-pass: a frozen drop notes the kids of every census object once, at its first slice (before any destroy: an owner a
-        // parent's destroy took with it is never reached by the per-destroy note)
-        public static bool PreNote(bool frozen, bool noted) { return frozen && !noted; }
+        // cascade pre-pass: a frozen drop notes the kids of every census object before its first destroy (an owner a parent's destroy took
+        // with it is never reached by the per-destroy note). Sliced like the drop: a cursor into the vector, the slice budget per sim step.
+        public static bool PreNote(bool frozen, int next, int count) { return frozen && next < count; }
+        public delegate void FVisit(int i);
+        // census objects [next, count) noted in order until the slice budget (from t0) is used, at least one per call (progress); the new cursor
+        public static int NoteSlice(int count, int next, long t0, long budgetUs, FNow now, FVisit note)
+        {
+            while (next < count)
+            {
+                note(next); next++;
+                if (now() - t0 >= budgetUs) break;
+            }
+            return next;
+        }
+        // a slice that ran the pre-pass destroys nothing while the pass is unfinished or used the budget (a flush has an endless one)
+        public static bool NoteOnly(bool done, long usedUs, long budgetUs) { return !done || usedUs >= budgetUs; }
         public const int kOwnPerKid = 4;   // owner types kept per kid (a decoy owner noted first must not hide the real one)
 
         // one owner type more for kid (at most max per kid, each type once). True = the kid is new in the table (counted once)

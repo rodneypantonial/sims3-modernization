@@ -1,5 +1,5 @@
 {
-  "note": "Rerun 1 of clouded-frozen-pageout-1210 (set 1208t, triage 12-10): jobs sv + arrive only (bp and clean PASSED). sv: hollow repro, Central Park 0x7D6F001A00D62480 is the Seasons festival lot and was refused all 180 s on new-game Sunday (festival window, roles, household walk reaches the lot -> \"a Sim is on the lot\"; every named Sim was scope=npc and got desim / route-cancel); the repro now re-clouds recloud-kind:venue and the log requires are lot-generic. arrive: harness race, game-1 status read \"left 1\" because kCloudedSecondMark fed a re-cloud in the mark game; game-1 check is now left [0-9]+ marks [1-9]. Pins still clouded-cost-1208u (repro-only change). REPIN TO clouded-cost-1208v before running (1208v not built at 12-10 triage: merger repins with the set; 1208v must hold bugfix/fpo-dispose-cascade-1210 and this branch for the frozen-check class diag, docs/399 sec. 14.5); rerun allon-compare-sv-1210 (clouded-allon-compare-1210) on 1208v too. NOT RUN. REPIN 12-10 (bugfix/frozen-pageout-gaps-1210): fixesPackage = ts3fixes.package.fpo-gaps-1210 (1208v main tuning + docs/399 sec. 10.2 gap fixes O1-a/O1-b/O1-c/O3-a/O4), asi / ini / agent stay 1208v; every job requires the dt line (proves the build, measures dt). NOT RUN.",
+  "note": "Rerun 1 of clouded-frozen-pageout-1210 (set 1208t, triage 12-10): jobs sv + arrive only (bp and clean PASSED). sv: hollow repro, Central Park 0x7D6F001A00D62480 is the Seasons festival lot and was refused all 180 s on new-game Sunday (festival window, roles, household walk reaches the lot -> \"a Sim is on the lot\"; every named Sim was scope=npc and got desim / route-cancel); the repro now re-clouds recloud-kind:venue and the log requires are lot-generic. arrive: harness race, game-1 status read \"left 1\" because kCloudedSecondMark fed a re-cloud in the mark game; game-1 check is now left [0-9]+ marks [1-9]. Pins still clouded-cost-1208u (repro-only change). REPIN TO clouded-cost-1208v before running (1208v not built at 12-10 triage: merger repins with the set; 1208v must hold bugfix/fpo-dispose-cascade-1210 and this branch for the frozen-check class diag, docs/399 sec. 14.5); rerun allon-compare-sv-1210 (clouded-allon-compare-1210) on 1208v too. NOT RUN. REPIN 12-10 (bugfix/frozen-pageout-gaps-1210): fixesPackage = ts3fixes.package.fpo-gaps-1210 (1208v main tuning + docs/399 sec. 10.2 gap fixes O1-a/O1-b/O1-c/O3-a/O4 + sec. 10.3 O2 threaded refuse, O3-b kill list, O4 handle snapshot, sliced cascade pre-pass), asi / ini / agent stay 1208v; every job requires the dt line (proves the build, measures dt) and the own-note line (pre-pass cost, slices). NOT RUN.",
   "rewind": "auto",
   "stopQueueOnFail": false,
   "regexCases": {
@@ -1001,6 +1001,7 @@
         "ts3fixes: recloud-seed: lot=0x1 ms=1.0 sliceable=1.0 open=1.0 write=1.0 objs=1"
       ]
     },
+    "^ts3fixes: recloud: frozen own-note lot=0x[0-9A-F]{16} objects=[1-9][0-9]* kids=[0-9]+ ms=[0-9]+\\.[0-9] slices=[1-9][0-9]* max-slice-ms=[0-9]+\\.[0-9]$": {"match":["ts3fixes: recloud: frozen own-note lot=0x7D6F001A00D62480 objects=564 kids=37 ms=21.4 slices=3 max-slice-ms=8.0","ts3fixes: recloud: frozen own-note lot=0x7D6F001A00D62480 objects=1 kids=0 ms=0.0 slices=1 max-slice-ms=0.0"],"noMatch":["ts3fixes: recloud: frozen own-note lot=0x7D6F001A00D62480 objects=0 kids=0 ms=0.0 slices=1 max-slice-ms=0.0","ts3fixes: recloud: frozen own-note lot=0x7D6F001A00D62480 objects=5 kids=1 ms=2.1","ts3fixes: recloud: frozen own-note lot=0x7D6F001A00D62480 objects=5 kids=1 ms=2.1 slices=0 max-slice-ms=2.1"]},
     "^ts3fixes: recloud: frozen dt lot=0x[0-9A-F]{16} sim-min=[0-9]+\\.[0-9] (drop|cancel)$": {
       "match": [
         "ts3fixes: recloud: frozen dt lot=0x7D6F001A00D62480 sim-min=12.5 drop",
@@ -1105,6 +1106,7 @@
         "^ts3fixes: recloud: frozen (cancel|done) lot=0x[0-9A-F]{16} step=drop ms=[0-9]+(\\.[0-9])? max-slice-ms=([0-9]|1[0-5])\\.[0-9]( why=[\\w-]+)?$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: recloud-seed: lot=0x[0-9A-F]{16} ms=\\d+\\.\\d sliceable=\\d+\\.\\d open=\\d+\\.\\d write=\\d+\\.\\d objs=\\d+$": 1,
+        "^ts3fixes: recloud: frozen own-note lot=0x[0-9A-F]{16} objects=[1-9][0-9]* kids=[0-9]+ ms=[0-9]+\\.[0-9] slices=[1-9][0-9]* max-slice-ms=[0-9]+\\.[0-9]$": 1,
         "^ts3fixes: recloud: frozen dt lot=0x[0-9A-F]{16} sim-min=[0-9]+\\.[0-9] (drop|cancel)$": 1
       },
       "logForbid": {
@@ -1243,6 +1245,7 @@
         "^ts3fixes: recloud: farrive who=household phase=F lot=0x[0-9A-F]{16} queued=1 gate=[\\w -]+$": 1,
         "^ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=pre-write ms=[0-9]+(\\.[0-9])? max-slice-ms=[0-9]+(\\.[0-9])? why=household$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: recloud: frozen own-note lot=0x[0-9A-F]{16} objects=[1-9][0-9]* kids=[0-9]+ ms=[0-9]+\\.[0-9] slices=[1-9][0-9]* max-slice-ms=[0-9]+\\.[0-9]$": 1,
         "^ts3fixes: recloud: frozen dt lot=0x[0-9A-F]{16} sim-min=[0-9]+\\.[0-9] (drop|cancel)$": 1
       },
       "logForbid": {

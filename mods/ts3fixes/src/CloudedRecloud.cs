@@ -1310,7 +1310,7 @@ namespace Ts3Fixes
             // counts only from there), Ours / Game = outside object ids with a record of that kind, RingLost = reads that found records gone
             public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
             public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
-            public bool OwnNoted;   // docs/399 sec. 10.3: the frozen cascade pre-pass ran
+            public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
@@ -1384,12 +1384,12 @@ namespace Ts3Fixes
             // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
             RcSliceAbsorb(s);
             int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
-            bool fz = FpoFrozen(s.Id);   // docs/399 sec. 14.4: a frozen drop notes each owner's kids first
-            if (fz && FrozenPageOutCore.PreNote(true, s.OwnNoted)) { s.OwnNoted = true; FpoOwnNoteAll(s); }   // sec. 10.3: all owners once, before any destroy
+            bool fz = FpoFrozen(s.Id), noteOnly = false;   // docs/399 sec. 14.4: a frozen drop notes each owner's kids first
+            if (fz && FrozenPageOutCore.PreNote(true, s.OwnNext, s.Vector.Count)) noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);   // sec. 10.3: all owners before any destroy, sliced
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             try
             {
-            while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
+            while (!noteOnly && s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
             {
                 int i = s.Next++;
                 if (i < s.Vector.Count)

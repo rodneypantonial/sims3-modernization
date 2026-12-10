@@ -28,34 +28,61 @@ static class FrozenTest
     static ulong[] KidsOf(ulong id) { return id == kDecoy ? new ulong[] { kSoil } : id == kSoil ? new ulong[] { kPlant } : id == kPlant ? new ulong[] { kSoil, kSeed } : new ulong[0]; }
     static List<ulong> CascadeSim(bool prePass, out int firstNotes)
     {
+        int ns; List<ulong> kill;
+        return CascadeSim(prePass, 1, -1, out firstNotes, out ns, out kill);
+    }
+    // The pre-pass runs in slices of 1000 us on a fake clock (noteUs per noted object) like RcSliceTick: no destroy until it is done.
+    // gameDropSoilAfter >= 0: after pre-pass slice gameDropSoilAfter the game destroys SOIL (with 1 note per slice and 1: DECOY and SOIL noted, PLANT
+    // not yet): SOIL's destroy takes PLANT (Soil.Dispose on the stack), PLANT's Dispose takes SEED. kill = O3-b kill list.
+    static List<ulong> CascadeSim(bool prePass, long noteUs, int gameDropSoilAfter, out int firstNotes, out int noteSlices, out List<ulong> kill)
+    {
         Dictionary<ulong, List<string>> own = new Dictionary<ulong, List<string>>();
-        firstNotes = 0;
+        int fn = 0; firstNotes = 0; noteSlices = 0;
         List<ulong> vector = new List<ulong> { kDecoy, kSoil, kPlant }, alive = new List<ulong> { kDecoy, kSoil, kPlant, kSeed };
-        bool noted = false;
+        int next = 0, at = 0; long clock = 0;
         List<int> flag = new List<int>(); List<ulong> rid = new List<ulong>(); List<string> disposer = new List<string>();
-        for (int slice = 0; slice < 2; slice++)   // two slices: the pre-pass runs once
+        for (int slice = 0; slice < 20 && at < vector.Count; slice++)
         {
-            if (prePass && FrozenPageOutCore.PreNote(true, noted)) { noted = true; foreach (ulong o in vector) if (alive.Contains(o)) foreach (ulong k in KidsOf(o)) if (FrozenPageOutCore.OwnAdd(own, k, TypeOf(o), FrozenPageOutCore.kOwnPerKid)) firstNotes++; }
-            int from = slice == 0 ? 0 : 2, to = slice == 0 ? 2 : 3;
-            for (int i = from; i < to; i++)
+            long t0 = clock; bool noteOnly = false;
+            if (prePass && FrozenPageOutCore.PreNote(true, next, vector.Count))
             {
-                ulong o = vector[i];
+                next = FrozenPageOutCore.NoteSlice(vector.Count, next, t0, 1000, delegate { return clock; }, delegate (int i)
+                {
+                    ulong o = vector[i];
+                    if (!alive.Contains(o)) return;   // the game destroyed it between two slices
+                    clock += noteUs;
+                    foreach (ulong k in KidsOf(o)) if (FrozenPageOutCore.OwnAdd(own, k, TypeOf(o), FrozenPageOutCore.kOwnPerKid)) fn++;
+                });
+                noteSlices++;
+                noteOnly = FrozenPageOutCore.NoteOnly(next >= vector.Count, clock - t0, 1000);
+                if (noteSlices - 1 == gameDropSoilAfter && alive.Contains(kSoil))
+                {
+                    alive.Remove(kSoil); flag.Add(0); rid.Add(kSoil); disposer.Add(null);
+                    if (alive.Remove(kPlant)) { flag.Add(0); rid.Add(kPlant); disposer.Add("Soil"); }
+                    if (alive.Remove(kSeed)) { flag.Add(0); rid.Add(kSeed); disposer.Add("Plant"); }
+                }
+            }
+            if (noteOnly) continue;
+            int to = at == 0 ? 2 : vector.Count;   // two destroy slices
+            for (; at < to; at++)
+            {
+                ulong o = vector[at];
                 if (!alive.Contains(o)) continue;   // went with its parent
-                foreach (ulong k in KidsOf(o)) if (FrozenPageOutCore.OwnAdd(own, k, TypeOf(o), FrozenPageOutCore.kOwnPerKid)) firstNotes++;   // the per-destroy note
+                foreach (ulong k in KidsOf(o)) if (FrozenPageOutCore.OwnAdd(own, k, TypeOf(o), FrozenPageOutCore.kOwnPerKid)) fn++;   // the per-destroy note
                 alive.Remove(o); flag.Add(1); rid.Add(o); disposer.Add(null);
                 if (o == kSoil && alive.Remove(kPlant)) { flag.Add(1); rid.Add(kPlant); disposer.Add(null); }
             }
         }
-        flag.Add(0); rid.Add(kSoil); disposer.Add("Plant");
-        flag.Add(0); rid.Add(kSeed); disposer.Add("Plant");
+        if (gameDropSoilAfter < 0) { flag.Add(0); rid.Add(kSoil); disposer.Add("Plant"); flag.Add(0); rid.Add(kSeed); disposer.Add("Plant"); }
         Dictionary<ulong, bool> casc = new Dictionary<ulong, bool>();
         for (int q = 0; q < flag.Count; q++)
         {
             List<string> owners; string d = disposer[q];
             if (flag[q] == 0 && own.TryGetValue(rid[q], out owners) && FrozenPageOutCore.CascadeKid(true, FrozenPageOutCore.AnyOwner(owners, delegate (string t) { return t == d; }))) casc[rid[q]] = true;
         }
-        List<ulong> found = new List<ulong>();
-        FrozenPageOutCore.GameCensus(0, 0, flag.Count, delegate (int q) { return flag[q]; }, delegate (int q) { return rid[q]; }, new List<ulong> { kDecoy, kSoil, kPlant, kSeed }, delegate (ulong id) { return casc.ContainsKey(id); }, found);
+        List<ulong> found = new List<ulong>(); kill = gameDropSoilAfter < 0 ? null : new List<ulong>();
+        FrozenPageOutCore.GameCensus(0, 0, flag.Count, delegate (int q) { return flag[q]; }, delegate (int q) { return rid[q]; }, new List<ulong> { kDecoy, kSoil, kPlant, kSeed }, delegate (ulong id) { return casc.ContainsKey(id); }, kill, found);
+        firstNotes = fn;
         return found;
     }
 
@@ -335,7 +362,24 @@ static class FrozenTest
             Check(fn == 3, "cascade: each kid counted once on its first note (soil, plant, seed), got " + fn);
             List<ulong> noPre = CascadeSim(false, out fn);
             Check(noPre.Count == 2 && noPre.Contains(kSoil) && noPre.Contains(kSeed), "cascade: without the pre-pass the plant is never noted: soil and seed read as the game's");
-            Check(FrozenPageOutCore.PreNote(true, false) && !FrozenPageOutCore.PreNote(true, true) && !FrozenPageOutCore.PreNote(false, false), "PreNote: frozen and not yet noted only");
+            Check(FrozenPageOutCore.PreNote(true, 0, 3) && FrozenPageOutCore.PreNote(true, 2, 3) && !FrozenPageOutCore.PreNote(true, 3, 3) && !FrozenPageOutCore.PreNote(false, 0, 3) && !FrozenPageOutCore.PreNote(true, 0, 0), "PreNote: frozen and the cursor not at the end only");
+            // sliced pre-pass: resumes across slices with the same notes as one slice, destroys only after it
+            int ns, ns1, fnS; List<ulong> kl0, klS;
+            CascadeSim(true, 1, -1, out fn, out ns1, out kl0);
+            List<ulong> sliced = CascadeSim(true, 1000, -1, out fnS, out ns, out klS);
+            Check(ns1 == 1 && ns == 3 && sliced.Count == 0 && fnS == fn, "cascade sliced: 1 object per slice = 3 note slices, same notes as one slice (" + ns1 + "/" + ns + ", found " + sliced.Count + ")");
+            List<ulong> mid = CascadeSim(true, 1000, 1, out fnS, out ns, out klS);
+            Check(mid.Count == 0 && klS.Count == 2 && klS.Contains(kSoil) && klS.Contains(kSeed) && ns == 3, "cascade sliced: SOIL dropped by the game mid-scan: PLANT (its noted kid) is SOIL's cascade, SOIL and SEED (PLANT never noted) killed after the page-in, no FAIL");
+            {
+                long clk = 0; List<int> seen = new List<int>();
+                int c = FrozenPageOutCore.NoteSlice(5, 1, 0, 300, delegate { return clk; }, delegate (int i) { seen.Add(i); clk += 100; });
+                Check(c == 4 && Join(seen) == "1,2,3,", "NoteSlice: from the cursor, in order, until the budget is used (" + c + ")");
+                c = FrozenPageOutCore.NoteSlice(5, c, 0, 300, delegate { return clk; }, delegate (int i) { seen.Add(i); clk += 100; });
+                Check(c == 5 && Join(seen) == "1,2,3,4,", "NoteSlice: an over-budget start still notes one (progress), ends at the count");
+                Check(FrozenPageOutCore.NoteSlice(5, 5, 0, 300, delegate { return clk; }, delegate (int i) { seen.Add(i); }) == 5 && seen.Count == 4, "NoteSlice: a done cursor notes nothing");
+                Check(FrozenPageOutCore.NoteSlice(3, 0, 0, long.MaxValue, delegate { return clk; }, delegate (int i) { clk += 1000000; }) == 3, "NoteSlice: a flush notes everything in one call");
+            }
+            Check(FrozenPageOutCore.NoteOnly(false, 0, 1000) && FrozenPageOutCore.NoteOnly(true, 1000, 1000) && !FrozenPageOutCore.NoteOnly(true, 999, 1000) && !FrozenPageOutCore.NoteOnly(true, 5000000, long.MaxValue), "NoteOnly: unfinished or over budget only; a flush destroys");
             Dictionary<ulong, List<string>> ow = new Dictionary<ulong, List<string>>();
             Check(FrozenPageOutCore.OwnAdd(ow, 7, "A", 4) && !FrozenPageOutCore.OwnAdd(ow, 7, "A", 4) && ow[7].Count == 1, "OwnAdd: first note true, same type once");
             foreach (string t in new string[] { "B", "C", "D", "E" }) FrozenPageOutCore.OwnAdd(ow, 7, t, 4);
@@ -358,11 +402,11 @@ static class FrozenTest
                 Check(fd2.Count == 3, "O3-b: no kill list = the plain S4 rule (every game destroy found)");
                 List<string> kl = FrozenPageOutCore.KillLines(0x7D6F001A00D62480, new List<ulong> { 0x102, 0x103 });
                 Check(kl.Count == 1 && kl[0] == "recloud: frozen-check lot=0x7D6F001A00D62480 kill-after-pagein=[0000000000000102,0000000000000103]", "O3-b kill line: " + kl[0]);
-                Check(new System.Text.RegularExpressions.Regex(@"^recloud: frozen-check lot=0x[0-9A-F]{16} kill-after-pagein+?=[[0-9A-F]{16}(,[0-9A-F]{16})*]$").IsMatch(kl[0]) && !kl[0].Contains("FAIL"), "O3-b kill line is no FAIL line");
+                Check(new System.Text.RegularExpressions.Regex(@"^recloud: frozen-check lot=0x[0-9A-F]{16} kill-after-pagein\+?=\[[0-9A-F]{16}(,[0-9A-F]{16})*\]$").IsMatch(kl[0]) && !kl[0].Contains("FAIL"), "O3-b kill line is no FAIL line");
                 List<ulong> many = Ids(60, 0x1000);
                 List<string> kl2 = FrozenPageOutCore.KillLines(1, many);
-                bool under = true; foreach (string l in kl2) if (l.Length > FrozenPageOutCore.kLineMax) under = false;
-                Check(kl2.Count > 1 && under && kl2[1].Contains("kill-after-pagein+=["), "O3-b kill line split under the cap");
+                bool kUnder = true; foreach (string l in kl2) if (l.Length > FrozenPageOutCore.kLineMax) kUnder = false;
+                Check(kl2.Count > 1 && kUnder && kl2[1].Contains("kill-after-pagein+=["), "O3-b kill line split under the cap");
             }
             // O4 handle snapshot: from its own start, the freeze at the earliest, unseen = 0
             Check(FrozenPageOutCore.HandleDt(900, 400, true, 400) == 500 && FrozenPageOutCore.HandleDt(900, 400, true, 700) == 200, "O4: from the freeze or its own later start");

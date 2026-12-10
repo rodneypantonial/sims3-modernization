@@ -17,3 +17,6 @@ Docs: docs/399 sec. 10.2 (done) and sec. 10.3 (to write). Counters 6201-6205 (bu
 3. Build `ts3fixes.package.fpo-gaps-1210` (build-fixes.ts, copy to game-copy, `builds.ts add` + `builds.ts check`). Dry-run `clouded-frozen-pageout-1210` and `-rerun1-1210` (consider a logRequire on `frozen own-note`). Native selftest.
 4. `node tools/selftest-all.ts --changed --base 60659ae5e`, then one full run (takes the lock).
 5. docs/399 sec. 10.3 (incl. the save choice above, [verified] O2 from decompiled 1.67 `GameObject.cs:6206` public virtual), ledger (`tools/registry.ts reserve ledger`), PLAN line. Commit (end lines `Assisted with AI` + `Claude-Session: https://claude.ai/code/session_015cgGG6Y9bxEta2XfukrH56`), push to dev. No game run.
+
+## Continuation (2026-12-10): steps 1-5 done
+run.ts parses; the cascade pre-pass is sliced (`RcSlice.OwnNext`, core `NoteSlice` / `NoteOnly`, `FpoOwnNoteSlice`); package built and registered; both queues require the `frozen own-note` line and dry-run; docs/399 sec. 10.3, ledger §791, PLAN. Next: the merger folds this branch; the game runs the two queues.

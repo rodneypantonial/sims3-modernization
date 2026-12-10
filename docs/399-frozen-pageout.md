@@ -509,8 +509,54 @@ All under the existing switch `kCloudedFrozenPageOut` (no new switch). Static an
 Tests (offline): `tools/selftest/frozenpageout/run.ts --mutate --coverage` gives core 100% statement coverage (91/91 lines) and 255/255 mutants
 caught: 17 new core mutants and 16 new wiring mutants, plus pins for every fix site and order. `householdexempt` passes (3 sites listed,
 64/64 mutations killed).
-Not built: O3-b kill list, O4 minor (handle snapshot at `FpoBegin`), O2 native task reset. The game run is the frozen page-out queue
-(`clouded-frozen-pageout-rerun1-1210`), repinned to this build.
+Not built here: O3-b kill list, O4 minor (handle snapshot at `FpoBegin`), O2 native task reset (all three in sec. 10.3). The game run is
+the frozen page-out queue (`clouded-frozen-pageout-rerun1-1210`), repinned to this build.
+
+### 10.3 Gap fixes, part 2 (2026-12-10, same branch, ledger §791, counters 6219-6223, NOT RUN)
+
+Same switch `kCloudedFrozenPageOut` (no new switch), same package `ts3fixes.package.fpo-gaps-1210`. Static and offline only. No Sim is
+changed by any of them: the kill list never holds a Sim, and O2, O4 and the pre-pass touch objects and timers only, so the household
+rules are unchanged (`householdexempt` passes, no new scope site).
+
+- **O2, threaded objects refuse the reset.** `FpoThreaded(g)` is `g.GetScriptExecuteType() == ScriptExecuteType.Threaded`; a throw
+  counts as threaded. `FpoResetScan` passes it to core `ResetExcluded(names, threaded)`. A threaded object (its own script task: Sim,
+  Lot, MarineLifeBase, MinorPet, BirdCage, any mod class) never gets a managed reset, because `DoRootReset` resets synchronously only a
+  non-simulating object. So it refuses the pass, as the named list does. Counter 6222. [verified, decompiled 1.67]
+  `GameObject.GetScriptExecuteType` is public virtual, so a mod class that overrides it is read correctly.
+- **O3-b, the game's destroys during the drop are applied again.** With a kill list, core `GameCensus(..., killD, found)` sends a game
+  record at or after the drop start that is not a cascade to `killD` instead of `found`. A record before the drop start (the lot changed
+  in F) still FAILs. `FpoEnd` stores `sFpoKill[lot]` and logs `recloud: frozen-check lot=0x.. kill-after-pagein=[ids]` (split under 480
+  characters, no FAIL word), counter 6219. `RcFinish` calls `FpoKillAfterPageIn` after `FpRcIn` and before `AcApply`. It destroys each
+  id again (EA's `Destroy`, counter 6220) and skips a Sim, then logs `recloud: frozen kill lot=.. destroyed= absent=`. The list lives in
+  memory only (no mod data in saves) and is cleared at world reset.
+  **Save choice: (a) flush.** `RcSavePageInOne` pages in a lot that has a pending kill list even when its row is a born row
+  (`!SavePageIn(st) && !FpoKillPending(id)`), so `RcFinish` runs the kill before EA writes. Option (b), "cancel the freeze when a save
+  starts", does not cover the gap. A save during F already cancels F, and a save during D already flushes the drop
+  (`RcSliceFlushAny("save")`). The kill list exists only after the drop ends, when the freeze is already over.
+- **O4 minor, handle snapshot.** `sFpoLotH` maps each lot timer handle to the tick it was first seen frozen. `FpoLotSnap` runs at
+  `FpoBegin`, after each `FpoFDrive` drive and after each frozen `RcSliceTick`. `FpoRelease` shifts each handle by core
+  `HandleDt(now, freeze, known, start)`. A handle that no snapshot saw is shifted by 0, because it was not frozen yet. Counter 6221 counts
+  handles whose start is after the freeze.
+- **EA Dispose cascade pre-pass, sliced.** Before its first destroy, a frozen drop notes the kids of every census object that is still
+  alive (`FpoOwnNoteSlice`). Without this, an owner that a parent's destroy took with it is never reached by the per-destroy note
+  (Twinbrook Community Gardens: SOIL takes PLANT, then `Plant.Dispose` destroys SOIL and SEED as the game). `sFpoOwn` keeps up to 4
+  owner types per kid (core `OwnAdd`, `kOwnPerKid`), so a decoy owner noted first cannot hide the real one. `FpoDisposeOnStack` walks the
+  stack once and checks every owner type (core `AnyOwner`).
+  The pass is sliced like the other drop steps. `RcSlice.OwnNext` is a cursor into the vector. Core `NoteSlice` notes objects from the
+  cursor, in order, until the slice budget (`kSliceBudgetUs`, counted from the slice start) is used, and always notes at least one.
+  `NoteOnly` keeps the destroys back in a slice while the pass is unfinished or has used the budget. A flush has an endless budget, so it
+  notes everything and then drops. An object the game destroyed between two pre-pass slices is skipped. Its own destroy is a game record
+  after the drop start, so it goes to the O3-b kill list, together with any kid that was not yet noted. Its noted kids taken inside its
+  Dispose are its cascade. After the page-in the kill reproduces the game's destroys and nothing FAILs (selftest
+  `cascade sliced: SOIL dropped by the game mid-scan`). Note-only slices count in the drop's `max-slice-ms`, which the queues hold under
+  16 ms. Log, once at the end of the pass: `recloud: frozen own-note lot=0x.. objects= kids= ms=<total> slices= max-slice-ms=`, counter
+  6223. Both frozen page-out queues require it.
+
+Tests (offline): `frozenpageout --mutate --coverage` gives 110/110 core lines and 297/297 mutants caught. The sliced pre-pass adds 5 core
+mutants (budget ignored, restart at 0, budget checked before the first note, unfinished pass destroys, over-budget pass destroys) and 5
+wiring mutants (pass not run, note-only slice destroys, cursor not kept, dead object noted, logged every slice). A cascade simulation
+with one note per slice gives the same notes as a single slice. `householdexempt` 64/64. NOT RUN in game: queues
+`clouded-frozen-pageout-1210` and `-rerun1-1210`.
 
 ## 11. S1 built (2026-12-09, branch `feature/clouded-frozen-pageout-s1-1209`, ledger §754, NOT RUN)
 
