@@ -224342,10 +224342,10 @@
         "args": {
           "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
           "args": [
-            "result"
+            "state"
           ]
         },
-        "note": "on: the walk ended and EA faded it (off screen)",
+        "note": "on: the walk ended and EA faded it (off screen); the until runs after this call, so this call only reads state",
         "max": 2500,
         "waitS": 1,
         "until": {
@@ -224366,6 +224366,19 @@
           "everyS": 5,
           "maxS": 240
         },
+        "mustMatch": "^state: "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: after the fade, the switch counted the walk",
+        "max": 2500,
+        "waitS": 0,
         "mustMatch": "walked 8500=[1-9].*errors 8504=0"
       },
       {
