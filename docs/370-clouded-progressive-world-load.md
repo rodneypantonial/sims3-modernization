@@ -6709,3 +6709,15 @@ Gate 4 (`clouded-seasonmut-gate4-1210-ea`, set sm3, lot 0xAE66005049690B20 on Au
 - **Tests:** `tools/selftest/cloudinggates` area LOT (`LotTypeRerun` cases, 3 core mutants); recloud + selftest-all.
 - **Build / queue.** Set `clouded-1208l-ea169-sp-fix1-m18` (= sm3 with only ts3fixes changed, tunings key by key = sm3). Queue `clouded-seasonmut-gate5-1210-ea`
   (fix arm + twin, correctness, ~15 min each): fix arm needs `recloud-lottype-left ... objects=[1-9].. forbidden=0`; twin `forbidden=[1-9]`. NOT RUN.
+
+- **Gate 5 result and exact pairing (2026-12-10, EA, set m18, harness only follow-up `bugfix/ea-m18-late-1210`).** Twin: objects=182 forbidden=4. Fix arm: objects=178 forbidden=0;
+  `late-tick-2` removed StoveModern, DishwasherExpensive, AlarmClockModern and FoodProcessor (each a `lot-type forbidden-left tag=.. lot=.. class=.. id=..` line) [verified, ts3native.log].
+  Both arms ended FAIL only on the soft `camera {world:true}` step (no pose 250 m from every lot on Aurora Skies). Rodney's decision: no blanket `census=differs` allow.
+  **Pairing:** queue job key `lotTypePair: {eaMissing: [ids]}` (`tools/harness/lottype-pair.ts`, run by queue.ts after the log rules): for every `recloud in lot=L census=differs` the
+  `objdiff lot=L via=recloud basis=identity` missing ids must equal the ids of that lot's `forbidden-left` lines (set of ids, same count) plus the ids named in `eaMissing`
+  (Outdoor_Trashcan_ and Junk-Free_Mailbox: also missing in the vanilla twin, EA's own [inferred, docs/51 sec. 743 I-743-4]; allowed, not required). Extra objects, any other missing id,
+  a forbidden-left id that is not missing, a listed-count mismatch, a capped diff (total != shown) or a differs lot without a diff line FAIL. Self-check + `--mutate` (8 mutants).
+  Gate 6 sets it on the fix arm only (the twin pages the forbidden objects back in, its forbidden-left lines are not removals).
+  **Soft step:** `"soft": "ok"` on a repro step (repro-loop.ts `softGate`, repro.ts): best effort, failure logged `SOFT IGNORED` and not counted in the final verdict; `soft: true` and hard
+  steps are unchanged. Used on the camera step of `clouded-lottype-as` and `clouded-lottype-vanilla-as`.
+  **Set `clouded-1208l-ea169-sp-fix1-m18b`:** byte copy of m18 (source unchanged; asi/ini/agent/ts3fixes sha256 equal m18). Queue `clouded-seasonmut-gate6-1210-ea` (fix arm + twin, ~15 min each, correctness). NOT RUN.
