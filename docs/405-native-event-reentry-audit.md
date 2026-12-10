@@ -145,3 +145,95 @@ Switch `kCloudedNativeEventDefer` (default ON, crash guard; harness arms `sVnTel
   (rare rows; the `OnWorldEvent` swap covers the pending-destruction event only where it is the LotManager handler).
 - Run needed: repro of a visitor walking off a lot whose home is clouded (`GoHomeHook` inside 0x11): `native-defer kind=pagein` > 0 and
   no crash. Correctness queue not written here (no game run allowed).
+
+## 6. Follow-up audit 12-10: native firing context of the §2.2 / §2.4 dispatchers (static only, nothing built or run)
+
+Question: do `PlumbBob.OnObjectPendingDestruction`, route callbacks and synchronous SACS events run synchronously inside native
+frames that keep raw pointers or iterators after the managed call (the 0x11 hazard class gated by `kCloudedNativeEventDefer`)?
+Method: Ghidra headless (read-only, `game-copy/ghidra`) plus a capstone byte scan of `game-copy/bin/TS3W.exe` (Steam 1.67) for
+`E8`/`E9` rel32 and absolute references, decompile reads for the managed side. Scripts stayed in the session scratchpad (§4 open item).
+
+### 6.1 Event fire table [verified]
+
+`World_FireEvent 0x78F2B0` (cdecl: result, event id, argv, argc; handler table `0x11D6A78 + id*0x24`; calls script host slot `+0x134`
+or `+0x138`, no queue) has 75 direct call sites, each with an immediate event id. Relevant ones: `0x11` only from `0xC8A290`
+(`0xC8A346`), `0x13` `OnObjectPendingDestruction` only from `0xC8A3F0` (`0xC8A473`), `0x39` `OnRoutingEvent` only from `0x791510`
+(`0x791B7C`), `0x3A` only from `0x796580` (`0x79674D`). Enum order from `WorldEvent.cs` (SimIFace): 0x11 = index 17, 0x13 = 19, 0x39 = 57.
+
+### 6.2 `OnObjectPendingDestruction` (0x13): fired from the native destroy, before the erase [verified]
+
+- Native chain: `ObjectService_DestroyById 0x939420` takes a reference on the object (`lock xadd [obj+4]`, `0x939458`), then fires
+  object event 5 through `GlobalHandlerChain 0x936C90` (`0x939461`); the registration routine `0xC8B2D0` (it also registers the lot-tracker handlers `0xC8A580`, `0xC8B240`, `0xC8B2A0`) registers `0xC8A5B0` for object
+  event 5 (`ObjectEvents_Register 0x936BC0`, push at `0xC8B329`); `0xC8A5B0` gets the lot-tracker component (`0x935770`, type
+  `[0x11ECF08]`) and calls `0xC8A3F0` (`0xC8A5CE`), which fires world event 0x13 (`0xC8A473`) only for objects whose
+  `[obj+0x2C] & [0x11E90F8]` is set (`0xC8A40C`). Neither `0xC8A3F0` nor `0xC8A5B0` has an analysed xref in the Ghidra project (rel32
+  in code Ghidra never made a function); the byte scan finds them. This refutes docs/88 §2 "no handlers registered for events 5/6".
+- Managed side [verified, decompile]: all subscribers of 0x13 share one dispatcher, `World.OnObjectPendingDestruction(ulong, ulong)`
+  (SimIFace `World.cs` 1823, registered by `RegisterCallbackMethod` at 1588), which invokes the multicast
+  `sOnObjectPendingDestructionEventHandler`: `LotManager.OnWorldEvent` (LotManager.cs 816), `PlumbBob.OnObjectPendingDestruction`
+  (PlumbBob.cs 489 / 492), `PaperBoySituation` (187 / 221), `AcademicSituationBase` (197 / 242), `PieMenu` (50 / 311). So the §5 swap on
+  `LotManager.OnWorldEvent` does **not** cover PlumbBob or PaperBoy: they are separate delegates in the same multicast.
+- Frames held after the managed call [verified]: `0xC8A3F0` only stack locals; `0x936C90` the raw handler node `esi` (static nodes,
+  never removed by script [inferred]); `0x939420` the referenced object (safe), then owner removal (`[obj+0x30]` vtable `+0x3C`),
+  `0x938CA0`, `0x938D00` erase, event 6. Callers of `0x939420` (18 rel32 sites): lot owner unload loops `0xC71310` / `0xC71A90`
+  (`0xC7132B`, `0xC71B81`) and `Animation_DrainDeferred 0x571A50` (`0x571AB4`) re-read begin / end every pass (pop-back, re-entry
+  tolerant); `0x84CE30` (`0x84CEA4`, locomotion effect list `this+0xA4`) keeps the raw list node `edi` across the destroy (hazard if a
+  handler changes that list); `IC_Simulator_DestroyObjectImpl 0x76D120` is called from managed `Simulator.DestroyObject`, so a page-in
+  there nests inside whatever managed frame destroys (our own page-out and recloud destroys included).
+- Verdict: **needs gate: yes** (rare trigger: selected Sim or paper boy destroyed; nested page-in inside a native destroy or inside our
+  own destroy loop). Gate at the shared dispatcher `World.OnObjectPendingDestruction`, not at `LotManager.OnWorldEvent`.
+
+### 6.3 Route callbacks (0x39 / 0x3A): fired from locomotion with raw agent pointers and a held lock [verified]
+
+- Managed chain [verified, decompile]: `World.OnRoutingEvent` (World.cs 2231, `RegisterCallbackDelegate`, 1632) -> the
+  `OnRoutingEventCallback` multicast -> `LotManager.OnRoutingEventHandler` (LotManager.cs 768, added at 852) ->
+  `RoutingComponent.RoutingDelegate` (RoutingComponent.cs 1058) -> `SteeringAdaptor.HandleRouteEvent` (SteeringAdaptor.cs 155, added
+  at 42) -> `CallRouteCallbacks` -> `Route.EvaluateCallbacks` (SimIFace Route.cs 1418) -> `RouteCallbackEntry.Execute` -> the callback.
+  All synchronous, no task or queue. This resolves docs/82 §1 open item "managed receivers of 0x39 / 0x3A" (was name-only inferred).
+- Native chain: route listener vtable `0x10047CC` slot 8 `0x7521B0` takes `Lock_Acquire 0x4E16F0` on `listener+0xB0` (`0x7521DD`),
+  fires 0x39 through `0x791510` (`0x752405`) and only then releases the lock through the saved pointer (`0x75240A`, `0x752411`): the
+  lock (recursive critical section) is held across the managed callbacks. Reached from the steering behaviour
+  `ObstacleAvoidance 0x847390` (agent vtable `+0x64` at `0x8476AD`); 0x3A from `Locomotion_UpdateAgent 0x957210` (agent `+0x60` at
+  `0x9573DB` -> `0x74B280` -> `0x796580`). `Locomotion_UpdateAgent` reads its raw agent (`esi`, not referenced) after the behaviour
+  returns (`+0xC8`, `+0xE4`, `+0x10C`, `+0x94`, path link `+8`) and after 0x3A releases two referenced helpers only.
+  `Locomotion_Update 0x83CED0` walks the intrusive agent list with the next cursor kept in the manager (`[mgr+0x48]`, `0x83CF3D`) and a
+  fixed end sentinel; whether agent removal advances that cursor is not read [inferred: the member cursor exists for that].
+- Hazard: a page-out or de-instantiate inside a route callback that frees the routing Sim's agent leaves `0x957210` on a freed agent;
+  a page-in that plans routes on the routing worker while this thread holds `listener+0xB0` can wait on that lock [inferred].
+- Verdict: **needs gate: yes**. Swap point: `LotManager.OnRoutingEventHandler(object, OnRoutingEventArgs)` (public static, two args;
+  covers every EA route callback; the 16-argument `World.OnRoutingEvent` is the alternative that also covers mod subscribers).
+  Per-tick hot path: the swap must stay a depth increment plus a `try/finally`.
+
+### 6.4 Synchronous SACS events: fired from the SACS driver loop with a cached iterator [verified]
+
+- Native chain: SACS driver update `0x804580` -> `0x801D90` (5 call sites in `0x804580`; 26 direct overall) -> walker queue push
+  `0x742710` (`0x801E51`), which calls the script host slot `+0x134` (`0x7428B0`) when the queue delegate `[queue+8]` is set.
+  `0x742710` and `0x801D90` keep only the referenced event object after the call (release at `0x7428F5`, `0x801E62`).
+  `0x804580` keeps its raw `this` (`esi`, not referenced) and, in the loop `0x8046A1`-`0x80473E`, a raw element pointer `ebx` and a
+  cached end `ebp` of the vector `[this+0x10]`..`[this+0x14]` across `0x801D90` (`0x8046F2`, `0x80472E`); after the call it reads
+  `[esi+0x3C]`, `[esi+0x40]`, `[esi+0x140]`, `[esi+0x11C]`.
+- Managed side [verified, decompile]: `EventQueue.OnNativeEvent` (ScriptCore EventQueue.cs 66) runs `PermissiveOnEvent` and, if
+  set, `OnEvent` synchronously before it would enqueue; `StateMachineClient` sets `PermissiveOnEvent = OnSynchronousEvent`
+  (StateMachineClient.cs 206, 1385) whenever a synchronous script-event handler exists (10 gameplay files register one, e.g.
+  `SingerCareer`, `Sim`, `InteractionInstance`, `JumpOnObject`, `BoxStall`).
+- Hazard: a handler that resets or destroys the actor, or changes the state machine's actor list, leaves the `0x804580` loop on stale
+  `ebx` / `ebp` [inferred: which vector `[this+0x10]` is was not named].
+- Verdict: **needs gate: yes** (rare: the §2.4 singer level-up chain). Swap point: `EventQueue.OnNativeEvent` (ScriptCore, private
+  instance; covers both the permissive and the `OnEvent` synchronous paths) or `StateMachineClient.OnSynchronousEvent` (SimIFace,
+  private instance; narrower). Both classes are already swap targets in ts3fixes (`SmcSetActor.cs`), and `Patch` binds non-public
+  members (Fixes.cs 3269).
+
+### 6.5 EA 1.69 mapping (only rows already in the repo maps)
+
+`0x78F2B0` -> `0x790440`, `0x847390` -> `0x845DB0`, `0x957210` -> `0x957920` (`docs/data/sigmap-ea169.json`), `0x939420` ->
+`0x9397E0`, `0x84CEA4` -> `0x84BAE4`, `0x571AB4` -> `0x5713E4` (`ea169-clouded-addr-map-1208.csv`). Not mapped: `0xC8A3F0`, `0xC8A5B0`,
+`0x7521B0`, `0x791510`, `0x804580`, `0x801D90`, `0x742710`. The gate is managed only, so it needs no EA address.
+
+### 6.6 Result and next step
+
+All three dispatchers run synchronously from native frames that keep raw state after the managed call; all three need the gate.
+The fix is to move the depth counter from `LotManager.OnWorldEvent` to the shared dispatchers (World event statics for 0x11 / 0x13 /
+0x0D / 0x0E, `LotManager.OnRoutingEventHandler`, `EventQueue.OnNativeEvent`). Build brief: `docs/handoff/native-reentry-followup-1210.md`.
+Ledger §782 follow-up rows. Open: whether `Patch` on a `RegisterCallbackMethod` target is reached when native invokes it by method
+lookup (`0x7896D0` + slot `+0x138`) [inferred yes: the swap replaces the method's code, not the delegate]; the vector at SACS
+`[this+0x10]`; agent removal vs the `[mgr+0x48]` cursor.
