@@ -8335,3 +8335,16 @@ Source: China save-complete round trip, lot with the marked stone `0xFFD200F62AC
 Origin of the marked stone [verified, counted]: the world census holds a WeatherStone in no world file (`docs/data/clouded-static-coverage-1208.csv`: only `Rivervue.sims3 (save) 2`; China: none), and EA's `TrySpawnWeatherStone` is a live-mode script spawn, never lot content (§17). The stone is the test save's own: the `cloudedborn: spawn ... WeatherStone` line is our harness `CbForceSpawn` (the EA `TrySpawnWeatherStone` is tagged by §194, this one never was). So no real world object is lost by the page-in.
 Fix (no class exemption): `CbForceSpawn` records its stone id (`sCbHarnessStones`); `CbPageInStonePaired` (after `CbPageInTreeMerged` in `CbFinish`, after `CbStateMk` in `CbRoundTrip`) counts back one marked WeatherStone id the lot lacks for each kept stone that is a harness stone or in `sWsTags`, each kept stone once: `CloudedEpCensusCore.StonePair(markMissing, keptTagged)` = max(0, min), like `RemadeRelease`. The paired class is taken out of the list `CbSettleKept` reads, so the pair is not read as a twin of itself. Probe line `cloudedborn: stone-paired lot= kept= mark= mark-live= pos=` (regex `STONEPAIRED` in `tools/harness/clouded-objdiff.ts`, cases there). Untagged or extra stones pair nothing and still FAIL. Household and unknown-scope lots return at once (clouded born lots only).
 Checks: `tools/selftest/epcensus` (6 `StonePair` cases, the 45/44 case first), `tools/selftest/cloudedcensus` (wiring order + 5 guard mutants), `clouded-objdiff` regex cases. Next run: China SV round trip reads `stone-paired` once and `census=equal` 45/45; a stone without the tag still FAILs. Open: the section number may clash with another branch's 199 at merge.
+
+## 201. Stale sliced queue entry after a houseboat unit page-in (2026-12-10, `bugfix/sliced-stale-1210`, built, NOT RUN)
+
+Found in the 1208t IP houseboat-dock run: a lot paged in whole by a unit partner (`HbPageUnit`) or a sync venue page-in kept its entry in the sliced page-in queue
+(`Clouded.SlicedPageIn=1`), so `SpiPipeline` / `SpiOwnsDest` / `SpiRunHook` / the edge wait / the re-cloud refusal still saw it as queued [verified, code read].
+- **Fix** (`CloudedSlicedCore.Pipeline/Queued/Cancel/Purge`, pure and generic): a queued entry whose `CbIndex < 0` (row left the clouded set) is stale and never counts.
+  `CbPageIn` calls `SpiCancel(id)` in its success branch (every whole path, unit partners included) and in the already-whole early return; `SpiPurgeStale` runs before the
+  `CbStep` early return and in `SpiStep`. The lot in flight and a frozen (Loading) lot are never in the queue, so never touched. No new switch (rides `Clouded.SlicedPageIn`, default OFF).
+  Household untouched: queue bookkeeping only, no Sim is moved or skipped.
+- **Delegates:** the game's mscorlib has no `Func<>`; the core uses `SpiIdOf<T>` / `SpiPred` (build error found at the first build, fixed).
+- **Test:** `node tools/selftest/cloudedsliced/run.ts`: model, wiring, 7 of 7 mutants killed.
+- **Build:** `ts3fixes.package.sliced-stale-1210`. Queue `clouded-hbdock-ip-1209` (`Clouded.SlicedPageIn=1`) repinned to it; dry-run green except the worktree-only `rewind-spike.exe` preflight.
+- Audit: all whole page-in paths go through `CbPageIn` (only `CbClearEnsure`'s native call is internal) [verified, grep].

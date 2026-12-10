@@ -3,6 +3,9 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
+    // .NET 3.5 game mscorlib has no Func<>
+    public delegate ulong SpiIdOf<T>(T t);
+    public delegate bool SpiPred(ulong id);
     // docs/384 P1/P3 pure half (no game types: tools/selftest/cloudedsliced compiles it alone). Budget per frame, earliest
     // deadline first, ETA from distance, the edge-wait states, the log lines. The P4 ring (another lane) adds its own rules.
     public static class CloudedSlicedCore
@@ -95,16 +98,16 @@ namespace Ts3Fixes
         // docs/370 stale queued lot (1208t hbdock, IP): the pipeline holds a lot while it is loading, in flight, or queued with its
         // row still clouded. A queued entry whose row left the clouded set (paged whole by a unit partner, sync venue page-in, ...) is
         // stale: it never counts (readers refuse / wait on SpiPipeline), is dropped by Cancel when the lot pages in, and by Purge each frame.
-        public static bool Pipeline<T>(bool loading, bool flight, List<T> q, Func<T, ulong> idOf, ulong id, Func<ulong, bool> clouded)
+        public static bool Pipeline<T>(bool loading, bool flight, List<T> q, SpiIdOf<T> idOf, ulong id, SpiPred clouded)
         {
             if (loading || flight) return true;
             for (int i = 0; i < q.Count; i++) if (idOf(q[i]) == id) return clouded(id);
             return false;
         }
-        public static bool Queued<T>(List<T> q, Func<T, ulong> idOf, ulong id, Func<ulong, bool> clouded) { return Pipeline(false, false, q, idOf, id, clouded); }
+        public static bool Queued<T>(List<T> q, SpiIdOf<T> idOf, ulong id, SpiPred clouded) { return Pipeline(false, false, q, idOf, id, clouded); }
         // queued entries only: the lot in flight and a frozen (Loading) lot are never in the queue, so they are never touched
-        public static int Cancel<T>(List<T> q, Func<T, ulong> idOf, ulong id) { int n = 0; for (int i = q.Count - 1; i >= 0; i--) if (idOf(q[i]) == id) { q.RemoveAt(i); n++; } return n; }
-        public static int Purge<T>(List<T> q, Func<T, ulong> idOf, Func<ulong, bool> live) { int n = 0; for (int i = q.Count - 1; i >= 0; i--) if (!live(idOf(q[i]))) { q.RemoveAt(i); n++; } return n; }
+        public static int Cancel<T>(List<T> q, SpiIdOf<T> idOf, ulong id) { int n = 0; for (int i = q.Count - 1; i >= 0; i--) if (idOf(q[i]) == id) { q.RemoveAt(i); n++; } return n; }
+        public static int Purge<T>(List<T> q, SpiIdOf<T> idOf, SpiPred live) { int n = 0; for (int i = q.Count - 1; i >= 0; i--) if (!live(idOf(q[i]))) { q.RemoveAt(i); n++; } return n; }
 
         public const int kActRun = 0, kActRefuse = 1, kActWait = 2;
         public static int RunAct(bool player, bool loading, bool etaOn)
