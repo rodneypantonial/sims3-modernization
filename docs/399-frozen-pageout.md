@@ -327,11 +327,140 @@ Decided 12-09 22:40 PHT (Rodney approved the build; every recommended option tak
 
 All seven: DECIDED, the recommended option. Decision 5 (dirty after a world load) and 6 (clean base from the last save: parked) belong to S5.
 
-OPEN (stopped 12-09 on token budget, no further RE): O1-O6 below, S7 native RE, EA 1.69 mapping. S1 touches O6 only by leaving `UpdateReactions` alone.
+OPEN (stopped 12-09 on token budget, no further RE; O1 / O3 / O4 / O6 answered 12-10 in sec. 10.1, fixes listed there): O1-O6 below, S7 native RE, EA 1.69 mapping. S1 touches O6 only by leaving `UpdateReactions` alone.
 
 Open checks: O1 household readers of `HpClouded`; O2 native reset of a threaded object's task; O3 world systems that create
 objects on a lot (seasons puddles / leaf piles / snow, services); O4 the `AddAlarmDay` phase under the shift; O5 native page
 writer resumable (answered sec. 18: no split of the open write; fallback F1); O6 which `UpdateReactions` patch owns the body.
+
+### 10.1 Open-check results O1 / O3 / O4 / O6 (2026-12-10, lane B3, static only, ledger §783)
+
+Code read at dev `merge/clouded-cost-1208v` @ca568ed64 (S1-S6 folded); decompiled Steam 1.67 scripts; NRaas source (read and cited, not copied).
+Nothing built or run. Line numbers are on that commit.
+
+**O1 household readers of `HpClouded`: the reader itself is clean; three household-visible paths around it are not.**
+
+- [verified] `HpClouded` (`CloudedHousehold.cs:269`) has no frozen term. The F term is only in `HpCloudedNpc` (`CloudedFrozenPageOut.cs:141-147`),
+  whose only callers are the three spawn-gate sites (`CloudedSpawnGate.cs:246`, `:267`, `:317`). The other `HpClouded` readers are NPC-only
+  (`CloudedHousehold.cs:242` NPC car drop, gated `!player`; `:260` NPC-generated cars) or harness lines (`:309`, `:356`, `:370`,
+  `CloudedSpawnGateCheck.cs`). So a lot in F is not routed around and not "clouded" for any household reader. I-753-2 holds.
+- O1-a [verified, order in `RcOutIter`] the freeze runs before the decide. `FpoBegin` checks only `FarLotExempt` (`FarHold.cs:90-104`: the home
+  lot, the active lot, a household / selected / unknown-scope Sim standing on the lot). Then F step 3 holds the Global timers (`CloudedRecloud.cs:1122`)
+  and step 6 runs the reset (`:1127`): NPC users' interactions are cancelled and transient objects get `SetObjectToReset`. Only after that do
+  `RcFacts` / `RecloudDecide` / `HeldGate` run (`:1142-1145`). These are the steps that refuse a household property (`HouseholdProperty`,
+  `CloudedCensus.cs:381`), a lot with household-owned objects (§167 `HeldGate`) and a lot near a household Sim (`HouseholdNear`). A lot the decide
+  refuses has then already had its objects reset, its NPC users kicked, its lot alarms skipped and its object timers moved (O4). Also, while F runs
+  before the decide, a household Sim near the lot but not on it misses the lot's broadcasters (O6 skip). `RcPick` filters with `RecloudDecide`
+  (`CloudedRecloud.cs:2394`); the id callers do not all do so (`CloudedSecondMark.cs:178` checks property, `UnloadDesim.cs:295`,
+  `CloudedTeleportGate.cs:269`, harness lists). Risk: medium (a household-owned business or venue, rare). **Fix:** in `RcOutIter`, when `stepped`,
+  right after the step-2 census, run `RcFacts(lot, vector)` + `RecloudDecide` + `HeldGate`. Refuse there, before `FpoGlobalHold` and `FpoResetIter`
+  (the refusal unfreezes as any F refusal does; dt is about one step). Keep the later decide, because facts can change while F waits.
+- O1-b [verified, `CloudedFrozenPageOut.cs:275-282`] `FpoGate` refuses an NPC's queue insert or run on a frozen lot on `IsPlayerSim(actor)` alone.
+  It does not check whether the interaction belongs to a household Sim's plan: a date, a meet-up or party invite, a group the household Sim leads,
+  or a linked social. Example: a guest NPC whose visit targets the F / D lot drops the visit, so the household sees "the guest never came".
+  Before S1 this flushed the drop and the visit went on. [inferred: which EA situations push a lot-target interaction for a household plan]
+  Risk: medium. **Fix:** add a shared predicate `HhLinkedNpc(Sim npc, InteractionInstance ii)`, true when:
+  - `ii.LinkedInteractionInstance`'s actor is household scope, or
+  - the NPC is in a situation (`Sim.Autonomy.SituationComponent.Situations`) or group (`GroupingSituation`) with a household-scope Sim, or
+  - the NPC is a follower of a household Sim.
+
+  When it is true, `FpoGate` takes the household path (vanilla insert, F cancel or D flush), not the refusal. List the site in householdexempt `sites.json`.
+- O1-c [verified, `CloudedSpawnGate.cs:246/267/317`, `HpCloudedNpc`] spawns into an F lot are skipped or destroyed. If F is then cancelled, the lot
+  stays live and never pages in, so the page-in spawner catch-up (`kCloudedSpawnerCatchUp`) never replays them. Those spawns are lost on a lot the
+  household may still visit. Low risk: a non-household lot, and the same rule as clouding. **Fix:** `FpoCancel` replays or forgets the lot's
+  `sSgBlocked` entries recorded since `sFpoTicks` (the catch-up path, `sCdOwn` set), or the next EA spawner alarm spawns.
+
+**O3 world systems that change a lot while it is frozen**
+
+- [verified] Creates in F: the census guard after the last F yield (`CloudedRecloud.cs:1179`, `SameIds`) refuses the op with "census moved", the job
+  retries and the lot unfreezes. This covers every create before the write, from any creator:
+  - EA meteor showers: `MeteorShower` Global alarm, `LotManager.SelectRandomLot`. The loaded-only draw in `CloudedSpawnerSweep.cs:153` counts an F lot
+    as loaded (`CbIndex < 0`).
+  - Fires: `FireManager.AddFire` from object interactions and `Terrain.cs:2401`.
+  - EA story progression.
+  - NRaas: Overwatch cleanups (`CleanupJigs`, `CleanupVehicles`, `CleanupPlumbbobs`, ... destroy), StoryProgression `CleanupLotScenario` (destroys prey,
+    magical-cleanup objects and `SeasonalLotMarker` on a lot), Traffic (food and ice-cream trucks: street, the world lot).
+- [verified] Puddles are tile state, not objects: `PuddleManager.AddPuddle` returns a `LotLocation`, and its timers are lot alarms with no owner
+  (`PuddleManager.cs:154`, `:491`). Their creators are object interactions, which are refused for NPCs or are household-scope. Leaf piles are made
+  only by the rake interaction (`LeafPile.cs:169`), and leaves on the ground are `World.SetLeaves` tile state. So the S3 seasons note holds for
+  puddles and leaves. Rain puddles and snow cover are native [inferred, not read].
+- O3-a [verified, `CloudedBorn.cs:1839-1845`] **gap: lot changes that are not object changes.** `CbFirst` is the pre-hook for every "reader that
+  needs the lot whole". It only pages in a clouded row (`CbIndex >= 0`; a D lot is flushed through `CbPageIn` -> `RcSliceFlush`) and does nothing
+  for a lot in F. Its callers:
+  - `Lot.MoveIn` (`:2489`): EA `StoryProgression.MoveInHousehold` / `CreateAndMoveIn` / `MoveToLarger|SmallerHouse`, NRaas StoryProgression
+    `ManagerHousehold` / `SimFromBin`, and the player's own move;
+  - `MoveOut` (`:2497`), real estate (`:2531`), NPC move-in pick (`:2524`), food truck, venue (`CloudedVenues.cs:51/77`);
+  - lot type change (`CloudedSeasonMutations.cs:103`), desim (`UnloadDesim.cs:429`).
+
+  These can change `lot.Household`, the lot type or the owner while the census stays the same. If that happens after the step-4 facts, the guard
+  passes and the drop runs on stale facts. In the worst case the household's new home is written out. `FpoDropGate` would then flush (household),
+  so the home pages in again: a round trip, not a loss [inferred]. Risk: medium. **Fix (one line):** at the top of `CbFirst`,
+  `if (FpoInF(lot.LotId)) FpoFCancel(lot.LotId, "first " + why);`. A cancel asked during a step waits for that step (S2), and a D lot keeps
+  today's flush.
+- O3-b [inferred, from `CloudedCreate.cs:13-28` and the S4 end check] changes in D (after `OutWrite`):
+  - A create: the detector (`kCloudedCreateDetect`, default true, `Instantiator.cs:613`) sees a born row, pages the lot in (flush), and the end check
+    reports `extra`.
+  - A destroy by another system (an NRaas cleanup) of a census id: `game-destroyed` FAIL. The written row still holds the object, so the next
+    page-in brings it back (the cleanup is undone). Risk: low for data, but it fails a correctness run. **Fix:** a kill-after-page-in list for
+    census ids the game destroyed in D (ring flag 0, not a Dispose cascade). The page-in destroys them again and logs it. That turns
+    `game-destroyed` into a counted, exact path. Design only.
+- [verified, `VenueFlowUtility.cs:17/115-119`, `Bartending.cs:906/924-944`] venue open / close / staggered exit / bartender / happy-hour alarms are
+  Global and owned by `IAlarmOwner` helpers, not GameObjects. `FpoGlobalHold` keeps only GameObject owners, so these can fire during F or D.
+  `OnSendBartender` and `OnOpen` push NPCs to the lot, and `FpoGate` refuses them (the census is not touched) [inferred: no create in `OnOpen`].
+  Low risk.
+
+**O4 the `AddAlarmDay` phase under the shift: [verified] the shift moves the phase for good; I-753-1 is refuted.**
+
+- `AddAlarmDay(All)` is `AddAlarmRepeating(hoursToNext, 1 day)`, and a day mask gives one weekly repeating timer per day (`AlarmManager.cs:397-447`).
+- `Simulate` re-arms a repeating timer from its own due time: `due + k * RepeatLength`, the first value past now (`:577`).
+- `UpdateAlarmTime` adds the delta to the due time of every timer under the handle (`:512-526`).
+
+So `FpoRelease`'s shift by dt (`CloudedFrozenPageOut.cs:197-214`) and the Global cancel or drop-end shift (`FpoGlobalEnd`, `:408-418`, net
++dt) move every daily or weekly timer from hour H to H + dt on every later day. Persisted lot alarms carry that into the save, and each re-clouding
+of the same lot adds another dt. Day-phase users on lot managers: `GameObject.AddAlarmDay` goes to the lot manager when the object is on a lot
+(`GameObject.cs:7533-7537`). There are about 30 classes, among them Stadium (11 sites), Theatre (6), School / Shopping rabbit holes,
+`SeasonalLotMarker` (festivals), BowlingLane, EquestrianCenter, StereoCommunity and FishingSpot. Show and game start times can be seen by a household
+that attends. With O1-a, a refused lot (a rabbit-hole lot the decide holds) is still shifted on the cancel. Risk: medium (dt per freeze, cumulative;
+dt in sim time is not measured). **Fix:**
+- In `FpoRelease` and `FpoGlobalShift`, skip the dt part for a handle whose timers are `Repeating` with a period of a whole number of sim days
+  (`ConvertToTicks(RepeatLength, UnitOfTime) % ticksPerDay == 0`; the reflection is already in `FarObj.cs:91-92`, `sFpLen` / `sFpRepeating` /
+  `sFpUnit`). Global held timers of that kind get only the +hold / -hold (net 0).
+- A due time missed in F then fires at the next `Simulate`, at most dt late, and EA's re-arm loop puts it back on H.
+- `AddAlarmDayNonRepeating` cannot be told apart from `AddAlarm`, so it stays shifted: one firing dt late, no drift.
+- Minor [verified, `:204-212`]: the release shifts every live handle by the full dt, including timers added during F (S3 reset re-arms), which then
+  fire late by (time added - freeze time). Fix: snapshot the handle set at `FpoBegin` (and after the reset step, with its tick); shift a new
+  handle by now - its own start.
+- Log dt in sim minutes in the `frozen done|cancel` line, so the first run measures it.
+
+**O6 the owner of `Lot.UpdateReactions`: [verified] `FoLotHook` owns it, and the skip runs whenever FarObj's patch went in, whatever the switches.**
+
+- `ApplyFarObj` is called from `ApplyEaFixes` at `Apply` time with no switch gate (`EaFixes.cs:125`, `FarObj.cs:87-110`). It patches `UpdateReactions`
+  unless the `mReactions` / `mTimeSinceLastSimulate` / `mbNeedPrivacyUpdate` field check or `NotPatchable` fails. `kFarObj` / `kFarObjLight` only set
+  `sFoHook` inside the hook body. S2's note "only when `kFarObj` + `kFarObjLight` patch it" is wrong.
+- WakePark patches later in `ApplyTuned` (`Fixes.cs:603`, only with `kWakeHooks` / `kWakePark` / `kWakePoll`). `Patch` chains: the later hook's stub
+  gets the earlier body (`Fixes.cs:3257-3262`). So the call goes `WpLotHook.ReactHook` -> `FoLotHook.ReactHook` (`FpoReactSkip` is the first line,
+  `FarObj.cs:133`) -> EA. The skip is reached in both orders.
+- No third patch exists (only these two `"UpdateReactions"` sites in `mods/ts3fixes/src`). WakePark then counts a skipped call at about 0 us
+  (measurement only).
+- Residual: if FarObj's field check fails, the frozen lot's reactions keep running (vanilla, the same as today, no exactness gap).
+- EA 1.69: same assemblies [inferred, not diffed].
+
+**Pre-mortem (frozen page-out shipped ON, then failed: the likely reasons, most likely first)**
+
+1. A household-owned venue, business or rabbit-hole lot gets objects reset and NPC staff kicked before the decide refuses it (O1-a).
+2. A household-planned NPC (guest, date, group follower) is refused at a frozen lot and never arrives (O1-b).
+3. A move-in, real-estate buy or lot-type change lands in F. The drop runs on stale facts, and a fresh NPC or player home round-trips (O3-a).
+4. Venue, stadium, theatre, festival and rabbit-hole day alarms drift by dt on every re-cloud and cancel, so show and opening times creep (O4).
+5. An NRaas Overwatch or StoryProgression cleanup in D fails the end check, and the page-in brings the deleted object back (O3-b).
+6. Timers re-armed by the reset step fire late by the F time before the reset (O4 minor).
+7. Spawns blocked during a cancelled F are never replayed (O1-c).
+8. Global venue or bar helper alarms (non-GameObject owners) fire into a frozen lot and push NPCs that `FpoGate` refuses (O3, low).
+9. FarObj's field check fails on a modded install, the reactions of the frozen lot run, and the census holds (O6 residual, harmless).
+10. dt is larger than assumed (30 s cap at speed 3, or Relativity-scaled clocks), which makes items 4 and 6 worse. Measure dt at the first run.
+11. EA 1.69: the managed hooks are assumed to be the same, and the native S7 addresses are not mapped (sec. 10 risk).
+
+Fixes needed before ON: O1-a, O1-b, O3-a, O4 (day-period exemption). Nice to have: O1-c, O3-b kill list, O4 minor, dt logging. Open: O2 native task
+reset (S3: managed path verified, native not read).
 
 ## 11. S1 built (2026-12-09, branch `feature/clouded-frozen-pageout-s1-1209`, ledger §754, NOT RUN)
 
@@ -396,7 +525,7 @@ Counters renumbered: S1's 6113-6124 clashed with speaker-reload (1208q fold), no
 - **O6, `Lot.UpdateReactions` owner** [verified in source: `Patch` chains hooks on one method (`sHooksOn`; only the same hook twice is
   refused), `NotPatchable` tests only "compiled"; FarObj's `FoLotHook.ReactHook` is the functional hook, WakePark's `WpLotHook` is a
   measurement probe with no skips]: owner = `FoLotHook` (first line `FpoReactSkip`, never for an exempt lot, counter 6142). It exists
-  only when `kFarObj` + `kFarObjLight` patch it; without them reactions of the frozen lot keep running (vanilla, no gap in
+  only when `kFarObj` + `kFarObjLight` patch it (corrected 12-10, sec. 10.1 O6: the patch goes in at Apply whatever the switches); without them reactions of the frozen lot keep running (vanilla, no gap in
   exactness). [inferred: the chain order of the two hooks when both patch is not read at runtime.]
 - Limits: no reset step (S3), no dirty / clean path (S5, every lot `path=dirty`), no native write split (S7), Global hold in F only,
   arrival guards (CloudedArrive / TeleportGate) do not yet treat an F lot as "being clouded" (they see only the slice / clear-lot state;
