@@ -255,6 +255,13 @@ namespace Ts3Fixes
             ulong par = parentOf == null ? 0 : parentOf(id);
             return par != 0 && tags.Contains(par) ? "WeatherStone.part" : null;
         }
+        // docs/370 §196: the same proof for EA's Meteor.MeteorCollisionCallback (meteor impact world event): its tagged ids (the space rocks,
+        // fires, jigs made inside the call), effects they own and parts slotted to them are made by the event; reason "Meteor.*"
+        public static string MeteorMade(string line, ICollection<ulong> tags, Converter<ulong, ulong> parentOf)
+        {
+            string r = StoneMade(line, tags, parentOf);
+            return r == null ? null : "Meteor" + r.Substring("WeatherStone".Length);
+        }
         // docs/370 §121: FNV-1 (32-bit, case as given) of an effect name = the effect object's product instance (EffectLine key)
         public static uint Fnv1(string s)
         {

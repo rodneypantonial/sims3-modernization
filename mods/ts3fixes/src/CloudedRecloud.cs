@@ -124,7 +124,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sWsTags.Clear(); sWsScope = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sWsTags.Clear(); sWsScope = 0; sMtTags.Clear(); sMtScope = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -1557,7 +1557,8 @@ namespace Ts3Fixes
             List<string> nowLive = now; ulong liveLot = k.Id;
             List<string> liveMade = RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RcLiveMaker(liveLot, s, nowLive); }, out now);   // §152
             liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.StoneMade(s, sWsTags.Keys, RcSlotParent); }, out now));   // §194
-            foreach (string lm in liveMade) if (lm.Contains("=WeatherStone.")) DiagLine("recloud stone-made lot=0x" + k.Id.ToString("X16") + " " + lm);
+            liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.MeteorMade(s, sMtTags.Keys, RcSlotParent); }, out now));   // §196
+            foreach (string lm in liveMade) if (lm.Contains("=WeatherStone.") || lm.Contains("=Meteor.")) DiagLine("recloud stone-made lot=0x" + k.Id.ToString("X16") + " " + lm);
             bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(was, now);   // a failed replay step fails the census too
             // §83 duplicate guard: an id on the lot now that was neither on it at the page-out nor a kept item = created by the page-in
             List<ulong> keptIds = new List<ulong>();

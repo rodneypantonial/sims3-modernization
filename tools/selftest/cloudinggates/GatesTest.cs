@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Ts3Fixes;
 
 // Behaviour tests of the clouding gate decisions (docs/370 §106 / §136, docs/384, docs/389 S4), one area per define so a mutant
@@ -129,6 +130,18 @@ static class GatesTest
         Eq(false, CloudedCreateCore.Fresh(true, false, false), "baseline: nothing fresh");
         Eq(false, CloudedCreateCore.Fresh(false, true, false), "listed before: not fresh");
         Eq(false, CloudedCreateCore.Fresh(false, false, true), "ours / reported: not fresh");
+        {   // docs/370 §196: dropped creates are counted per lot, bounded, never silent
+            Dictionary<ulong, int> d = new Dictionary<ulong, int>();
+            CloudedCreateCore.DropNote(d, 0x42); CloudedCreateCore.DropNote(d, 0x42); CloudedCreateCore.DropNote(d, 0);
+            Eq(2, d[0x42], "drop: counted per lot"); Eq(1, d[0], "drop: unknown lot is key 0");
+            for (ulong i = 1; i <= 400; i++) CloudedCreateCore.DropNote(d, 0x1000 + i);
+            Eq(true, d.Count <= CloudedCreateCore.kDropLots + 1, "drop: distinct lots bounded");
+            Eq(true, d[CloudedCreateCore.kDropOther] > 0, "drop: overflow lots share one bucket");
+            Eq(1, d[0x1001], "drop: a lot seen before the bound keeps its own count");
+            CloudedCreateCore.DropNote(d, 0x42);
+            Eq(3, d[0x42], "drop: a known lot keeps counting past the bound");
+            Eq("clouded-create: dropped lot=0x000000000000002A n=7", CloudedCreateCore.DropLine(0x2A, 7), "drop line keys");
+        }
         Eq(true, CloudedCreateCore.PageOne(true, false), "clouded: page in");
         Eq(false, CloudedCreateCore.PageOne(false, false), "paged in meanwhile: skip");
         Eq(false, CloudedCreateCore.PageOne(true, true), "backed off: skip");

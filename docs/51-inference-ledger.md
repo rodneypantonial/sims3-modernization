@@ -9296,3 +9296,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 ## 767. All-on compare 4: the France panels are remade, not extra (2026-12-10, docs/370 §195, built, not run)
 
 - [inferred] The `objects=64/66 missing TreasureChestKeystonePanelx2` lot read short because the roll destroyed the mark's two panels and the remade ones are kept (out of count and census). Basis: `ResetTreasureChestSettings` destroys and re-parents a panel [verified, source]; the kept panel being already in the lot vector at the check is [inferred] from the §171 231/230 case. Check: France roundtrip logs `remade-paired paired=2 unlisted=0` and `census=equal`; `unlisted>0` means the attach timing matters and the attach-signal route is needed.
+
+## 768. All-on compare 5: the three Tiny_Space_Rock on the recloudpend lot are the meteor impact's rocks (2026-12-10, docs/370 §196, built, not run)
+
+- [verified, source] `Meteor.MeteorCollisionCallback` creates SpaceRockSmall ("MeteorMedium") and SpaceRockMedium ("MeteorLarge") rocks within 15 m of the impact via `CreateAtGoodLocation`; it is not an ObjectSpawner. [inferred] key 0x319E4F1D = SpaceRockSmall (name only), and that the impact happened while the lot was in re-cloud-out (the lot is near the selected Sim's impact; not logged). Check: next all-on run reads `stone-made ... =Meteor.spawn`; a Rock not tagged still FAILs.
+- [inferred] `dropped=64` in the create summary were age-outs of unplaced creates, not the 4096 cap (pending=998). Check: the new `clouded-create: dropped lot=` lines.
+- [verified, source] no script code creates a Falcon (only the `MinorPetSpecies.BirdFalcon` enum); its creator is unknown (native or data), no exemption.
