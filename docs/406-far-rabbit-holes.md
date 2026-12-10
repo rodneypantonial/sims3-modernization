@@ -113,3 +113,106 @@ Measurement (one job, no timing queue; tools exist):
 - **EP careers in rabbit-hole-like objects**: Into the Future `WorkPlaceBox` (a `RabbitHole`, makes locations: career-bearing, kept), Showtime venues (`ShowVenue`: excluded), University (`AcademicCareer` direct references: excluded), Ambitions / Late Night active careers on their own lots (rows 60-63: not rabbit holes, the active-career pin stays), Island Paradise resorts are household lots, not `ResortTower` rabbit holes (i).
 - **Native event re-entry**: every new trigger is deferred (§3); no page-in inside `Lot.Add/RemoveObjectFromLot` or a UI callback stack that holds a native lock.
 - **Household rule**: Set M excludes every household tie; triggers are household-scoped and make household reads equal vanilla; NPC reads follow the clouded contract. `[Experimental] HouseholdToo` does not apply (page-outs are not realistic-only sites).
+
+## 8. Detach / reattach: far Sims' careers run by the far-Sim state machine (design only, 2026-12-10, `design/far-rh-detach-1210`)
+
+Rodney 12-10: a far Sim's job is run by the far-Sim state machine (hours, performance, pay, promotion and demotion closed-form, plausible not accurate). While far, the Sim is detached from its rabbit hole; at page-in or go-live it is attached back through EA's own paths. A far Sim never loses its job. Static only (Steam 1.67 decompile, `game-copy/decompiled/Sims3GameplaySystems`), nothing built or run. Ledger docs/51 §784.
+
+Short answer: detach and reattach work with EA's own fields and methods, and the save stays vanilla. Two levels are needed: L1 (logic: alarms and carpool off, the far model runs the job) for every far Sim, and L2 (location: out of `Workers`, a stand-in `CareerLocation` with no owner) only when the rabbit hole itself unloads. Detach alone does not remove the blocker of §2: the global readers still need the in-process locations, and option (i) below answers them for the household and lets NPC reads see the smaller in-process set. The gain on SV and BP is small (§8.6): the keep tier already keeps only the rabbit hole and its linked objects (1-5 objects each, §6). The design fits Modernization (all in-process), but it pays off on 200-rabbit-hole large worlds, that is Atlas.
+
+### 8.1 What EA holds per job [verified unless marked]
+
+| Holder | Where | Saved | Notes |
+|---|---|---|---|
+| `Career.mCareerLoc` (the bound `CareerLocation`) | `Sims3.Gameplay.Careers/Career.cs:1342-1343` | no (`Persistable(false)`) | the `CareerLoc` setter writes the owner id as well (`Career.cs:1690-1708`); a null or ownerless value **clears** the id |
+| `Career.mCareerLocOwnerGuid` (rabbit-hole object id) | `Career.cs:1345` | yes | the only saved link; `Career.OnLoadFixup` binds by it (`Career.cs:2675-2699`) |
+| `CareerLocation.Workers` | `CareerLocation.cs` (class), saved inside the rabbit hole's `CareerLocations` (`RabbitHole.cs:4415`) | with the rabbit hole | `Career.OnLoadFixup` re-adds the Sim if missing (`Career.cs:2686-2689`), so a stale or empty saved list heals at load |
+| `Boss`, `FormerBoss`, `Coworkers` (descriptions) | `Occupation.cs:109-113` | yes | `CheckBoss` keeps any valid boss and only picks a new one when the boss is gone or invalid (`Career.cs:4498-4519`); `SetCoworkersAndBoss` = `CheckWorkers` + `CheckCoworkers` + `CheckBoss` (`Career.cs:4697-4702`) |
+| work-day alarms (go-to-work, two hours before, start, end; hour after, fast walk, run) | `Occupation.cs:147-156`, `Career.cs:1396-1402` | no (`NeverPersisted`, `Occupation.cs:3364`) | made by `OnSetupWorkDayAlarms` (`Career.cs:4283`, protected), called from `Career.OnLoadFixup` (`Career.cs:2716-2719`); removed by public `Cleanup` (`Career.cs:2731-2740` -> `Occupation.CleanUpAlarmHandles`, `Occupation.cs:3333-3344`) |
+| other per-career alarms: hunger solver, demotion, skipping-work check | `Career.cs:1406-1430` | no | (i) who arms and clears them not traced; L1 must clear them too or prove them harmless for a description with no Sim |
+| carpool | `Occupation.cs:158`, `ScheduleCarpool` / `RemoveCarpool` (`Occupation.cs:3971`, `4028`, public) | no | `Career.OnStartup` schedules it, `OnDispose` removes it (`Career.cs:2221-2234`) |
+| task event listener, work anniversary alarm | `Occupation.OnLoadFixup` (`Occupation.cs:2159-2193`) | no | event-driven by the owner Sim (none while far); keep |
+| `CareerManager.Occupation` / `OccupationAsCareer` / `School` | `CareerManager` | yes | the `Career` object stays in the description all the time: it **is** the far state (level, branch, performance, days off, hire date) |
+
+Rule: the far model writes level and performance into the EA `Career` fields directly (level changes through EA's own promote / demote methods, rows 40-42, which need no rabbit hole), so the saved description is always a normal employed Sim. No parallel record of the job exists, only of the location (§8.2 L2).
+
+### 8.2 Detach
+
+**L1, logic (every far Sim with a job or school)**, at the far transition, at a safe tick:
+1. `Career.Cleanup()` (public): removes the seven work-day alarms; plus the hunger-solver / demotion / skipping-work alarms (i, §8.7).
+2. `RemoveCarpool()` (public).
+3. Keep: `CareerLoc`, the owner id, `Workers` membership, `Boss`, `Coworkers`, task listener, work anniversary.
+Effect: no EA alarm path (rows 29-31, 40-43, 47-53, 56-59) runs for the far Sim; EA readers that look at the location (coworkers and boss of live Sims, the household's boss, job lists, StoryProgression) still see the far Sim as a worker exactly as vanilla. A far Sim whose rabbit hole stays in (household workplace, any live worker) only ever gets L1.
+
+**L2, location (only when the rabbit hole is about to unload, §8.4 preconditions)**, in the same safe tick, before the lot's page-out:
+1. Per out location, one **stand-in `CareerLocation`** (EA's parameterless constructor; not in `Career.Locations`; `Owner` null; `Career` = the career; `Workers` = the far workers moved over) kept in an in-process registry with: career guid, old rabbit-hole object id, lot id, rabbit-hole class, proxy position, combo parent id.
+2. For each far worker: remove it from the live location's `Workers`, add it to the stand-in's `Workers`, and point `mCareerLoc` at the stand-in by a **field write** (the setter would clear the saved id; same technique as the existing `CloudedIdentity` release, `mods/ts3fixes/src/CloudedIdentity.cs:300-325`).
+3. Then the page-out runs EA's `RabbitHole.Dispose` -> `CareerLocation.Dispose`, which removes the location from `Career.Locations` and repairs only Sims still in its `Workers` (`CareerLocation.cs:47-90`): nobody.
+
+Why a stand-in and not null: `CareerManager.FixUpCareersAndCareerLocations` runs at **every** build/buy exit (`Sims3.Gameplay.Core/LotManager.cs:1514`) and Edit Town exit (`EditTownModel.cs:1343`) over **every** household (`CareerManager.cs:620-650`): a career with a null `CareerLoc` gets `RepairLocation` (moved, or `LeaveJob(kDebug)` when its career has no location: job lost), a child or teen with a null school location gets `LeaveJob` + `AssignSchool`. A non-null stand-in skips both (`Career.cs:2754-2758`, `CareerManager.cs:644`). `LeaveJob` on a stand-in is safe: it null-checks `Owner` and walks the stand-in's `Workers` for coworker and boss clean-up (`Career.cs:3665-3700`). This also corrects ledger I-660-58b (null is not safe while a build/buy exit can run).
+
+Readers that still see a detached far Sim (stand-in, `Owner` null): any path that walks every description's career and reads `CareerLoc.Owner`. 55 `CareerLoc.Owner` reads in 26 EA files and 33 location / owner reads in the NRaas sources; most need an instantiated Sim (no far Sim has one) or an alarm (off by L1). The rest must be listed before a build (§8.7, open).
+
+### 8.3 Reattach at page-in or go-live
+
+Order (the deferred pattern of §3, `kCloudedArrivalDefer` / `kCloudedNativeEventDefer`): the trigger queues the rabbit-hole lot's page-in and returns; the page-in runs at the next safe tick and EA's own startup / `OnLoad` makes the locations again (`CareerLocation` ctor adds to `Career.Locations`, `CareerLocation.cs:23-28`); reattach runs in the tick after the page-in finished; the go-live or the household action runs after that (non-household go-live waits under the seen-NPC 2 s ceiling).
+
+Per stand-in, all workers together:
+1. Find the live location: the rabbit hole whose object id equals the saved owner id, location by career guid (the binding `Career.OnLoadFixup` makes; the existing `CiAttach` does exactly this, `CloudedIdentity.cs:596-614`); if the id changed at page-in (i, docs/370 §65.2), the rabbit hole of the recorded class on the recorded lot.
+2. Phase A, every worker: off the stand-in, into the live `Workers`, `CareerLoc` through the **setter** (writes the current owner id).
+3. Phase B, every worker: `SetCoworkersAndBoss` (protected, by reflection), so `CheckBoss` sees all coworkers already back and keeps every still-valid boss; a boss or coworker who died or moved is replaced by EA's own pick (`ChooseBoss`, `CheckCoworkers`).
+4. L1 off, per worker that goes live or whose lot is back: `OnSetupWorkDayAlarms(false)` (reflection; the step `Career.OnLoadFixup` runs, `Career.cs:2716-2719`; it computes the next alarms from the clock, so the schedule is as of now), then `ScheduleCarpool(false)` under the `Career.OnStartup` condition (`Career.cs:2221-2228`). A far worker whose shift is running at go-live stays far until the far model ends the shift (EA shows an at-work Sim as nobody too); a forced go-live mid-shift ends the shift in the far model first (pay pro rata), so EA sees a Sim not at work.
+5. Level and performance need no step: the far model already wrote them into the EA fields.
+
+**Rabbit hole gone** (CC removed, world edited): EA's own rule. Set `mCareerLoc` null (field write) and call the public `Career.RepairLocation` (`Career.cs:2754-2787`): the boss's location, else the location with the fewest workers, through `AcquireOccupation`, which for the same career is a location transfer that keeps the level (`CareerManager.cs:575-583` -> `TransferBetweenCareerLocations`, `Career.cs:2789`). Its one job-loss branch (no location of the career anywhere) is closed by the guard: if `Career.Locations` has no location of the career, page one in first (closest by the registry's position); if none can come in, the stand-in stays (detached, employed) and `rhfar: no-location` is logged. School: same with `School.RepairLocation`.
+
+### 8.4 The remaining blocker: EA reads all locations
+
+A rabbit hole may unload (L2) only when: all its workers and students are far (non-household, not selected, scope known), no live Sim is inside or bound for it, no household tie (§2.1 rule 3), not on the household's or selected Sim's lot or destination, not transport, not University, not a show venue, and no pending page-in trigger. Then `Career.Locations` lacks its locations.
+
+| | (i) registry for household reads, NPC reads see the in-process set | (ii) one location per career stays in, the rest unload |
+|---|---|---|
+| What answers the global reads | EA readers see only in-process locations. The registry (§8.2) answers the household-scoped readers, which page the needed rabbit holes in first (deferred) and then run EA's own code: job search UI (`ShowRandomJobs`, `ValidRabbitHoleCareers`, `Career.cs:3401-3470`), household hire / transfer at an out rabbit hole (page in + reattach its far workers before `AcquireOccupation`, so the household Sim's coworkers and boss equal vanilla), household school pick (`FindClosestCareerLocation`, `Career.cs:3534-3570`, at age-up / move-in / import: school rabbit holes never unload while the household has a toddler, child or teen), field trips (`IFieldTrippable` never unload under the same condition), household opportunities by type (`OpportunityManager.cs:4535`), real estate (`RealEstateModel.cs:163`) | the same EA readers see at least one location of every career, so no career has an empty location list (no hidden career, no `Locations[0]` fallback, no repair `LeaveJob`); household readers get the same page-in triggers as (i), because the closest / random pick over a subset is not vanilla |
+| Live NPCs | a career whose locations are all out is not offered to live NPCs (EA hire, `GetJob`, NRaas StoryProgression), and closest / random picks run over the subset: plausible, not accurate (memory far-sim-plausible-not-accurate); far NPCs are hired by the far model | picks over the subset, every career offered |
+| Household rule (results equal vanilla) | equal for every EA household reader in the trigger list; a mod path that reads `Career.Locations` for a household Sim (NRaas Careers job UI, NRaas StoryProgression acting on a household member) sees the subset: **not equal** unless each is found and triggered | same as (i): the triggers are the same; smaller exposure only because fewer rabbit holes are out |
+| Share that unloads (§8.6) | most career rabbit holes not used by the household | only the extra locations of careers with two or more (SV: Culinary at Diner and Bistro) |
+| Verdict | the version that delivers the goal; household-equal for EA paths, open for mod paths | safe but almost no gain on SV / BP; keep its floor as an option switch for worlds where NPC hiring matters |
+
+Both rate the same against the household rule for EA paths, both need the same trigger hooks; (i) unloads far more. Recommended: (i), with the mod-path census (§8.7) as the gate.
+
+### 8.5 Save and load
+
+- No mod data in the save: the `Career` object is the far state, its saved owner id is never touched by the field writes, the stand-in and the alarms are not saved (`Persistable(false)`, `NeverPersisted`). A detached far Sim saves as a normal employed Sim with no step of ours. Nothing is reattached before save.
+- The out rabbit hole's lot is written by the clouded save path like any out lot (born state); its `Workers` list may be empty or stale in the file, which EA heals at load (`Career.cs:2686-2689`). Open (i): that the clouded save path writes an out rabbit-hole lot at all (every rabbit hole is in under §200 today).
+- Load: the careers-settle lesson stands: every rabbit hole loads whole at EA's lot load (ts3native reason 13) before the first career fixup, so `Career.OnLoadFixup` binds every job by id and re-arms its alarms as vanilla. NRaas Overwatch `CleanupCareers` (load-up) sees a vanilla set. Only after load, at a safe tick after the load-up mods ran, L1 then L2 run and the eligible rabbit holes page out. Cost: the rabbit holes load at every load, as now; the saving is after load only.
+- Clean up our damage on load: a save made by an older build with a stand-in has nothing to clean (the stand-in is never saved).
+
+### 8.6 What fraction unloads on SV and BP
+
+SV has 14 rabbit-hole lots, BP 14 (plus Subway stations, career-free, transport, excluded) (`docs/data/clouded-holders-matrix-1206.csv`, lot kind "rabbit hole") [verified count of lots]. Combo children and objects per lot are not in that census.
+
+- (ii): only careers with two or more locations: SV Culinary (Diner and Bistro both make the Culinary location through `Restaurant.cs:283`), so about 1 of 14; BP about 1-2 of 14 (Diner plus the combo restaurant) (i).
+- (i): all career rabbit holes minus the household's workplaces and school, the field-trip and school rabbit holes when the household has school-age members, the rabbit holes with a live worker, the invested ones and the household's lot / destination: SV about 10-12 of 14 for a household without children, 5-8 with (i); BP similar of 14 (i).
+- Bytes: the keep tier already keeps only the rabbit hole and its linked objects: SV 15 objects for 14 lots, BP 59 for 12 (docs/370 §200.3), so (i) saves about 10-15 objects on SV and about 40-50 on BP, plus one meta-autonomy object and about 3 alarms per day per rabbit hole (§6, (i)). On a 200-rabbit-hole world that is about 1000 objects (Rodney's figure). The far-Sim side (L1) saves the far workers' work-day alarms (7 per far worker, plus carpool) whether or not any rabbit hole unloads.
+
+### 8.7 Modernization or Atlas, build list, effort, risks
+
+Scope: everything is in-process (the `Career` objects, the stand-ins, the registry, the triggers), so it can ship in Modernization; memory ts3wrap-store-atlas-work covers only an off-process store, which this does not need. It needs the far-Sim state machine's career step (Dalexlol's far-Sim, FX lane) to own work hours, pay and level for far Sims. In Atlas the far careers live off-process and L2 needs no stand-in (§4); the same triggers and registry apply. Recommended order: L1 with the far-Sim career step in Modernization (it removes per-far-worker alarms, value on every world); L2 + (i) built behind a default-off switch and judged on a large world (Atlas ladder), because SV / BP gain is 10-50 objects.
+
+Modernization build list:
+1. `FarCareer` core (pure, selftest + mutants): detach eligibility (L1 / L2 preconditions of §8.4, household / selected / unknown scope never), reattach order (phase A / B), gone-rabbit-hole rule, registry record.
+2. ts3fixes: L1 detach / re-arm (`Cleanup`, `RemoveCarpool`, reflection for `OnSetupWorkDayAlarms`, `SetCoworkersAndBoss`); L2 stand-in, field write, registry; reattach after page-in; extend `CloudedIdentity` (`CiRelease` / `CiAttach`) instead of a second release path.
+3. Triggers (deferred): household job search, household hire / transfer at an out rabbit hole, school / field-trip keep rule, household opportunity, real estate (§3 rows; two exist).
+4. Far-Sim hook: go-live of a far worker bound for an out rabbit hole waits for page-in + reattach; mid-shift go-live ends the shift in the far model.
+5. Post-load pass: L1 then L2 at a safe tick after load-up mods; no load-path change (reason 13 stays).
+6. Census (static, before the build): every `CareerLoc.Owner` / `Career.Locations` read (55 EA sites in 26 files, 33 NRaas hits) classified: needs a Sim / needs an alarm / walks all descriptions / household-scoped. The last two classes become guards or triggers; an unclassifiable NRaas path keeps its rabbit holes in.
+7. Harness op `rhfar` (detach / unload / reattach counts, `no-location`, gained-location) and a save-reload job.
+
+Effort: census 1-2 hours; build 1-7 about 4-6 hours of agent build with selftests; game runs: SV and BP correctness (detach, build/buy exit with stand-ins, household job search, save-reload), then one large world on the Atlas ladder.
+
+Risks:
+- Mod paths (NRaas StoryProgression `FindJobScenario` / `CareerHiredBaseScenario` / coworker and boss scenarios, Overwatch, NRaas Careers `OmniCareer`) reading `Owner` of a stand-in (null): NRE inside the mod, or a fire / transfer of a far Sim. Census gate (item 6); until classified, a far Sim that NRaas StoryProgression acts on is reattached first (or its rabbit hole stays in).
+- Story-progression firing / retiring a detached far Sim (rows 36-39) bypasses the far model: route it to the far model or reattach first.
+- Object id after page-in (i): the reattach falls back to lot + class + career; a CC rabbit hole that changes class or lot falls to EA's repair rule.
+- Uncleared per-career alarms (hunger solver, demotion, skipping work) on a far Sim (i): list before build.
+- Household rule for mod readers in (i): not equal unless each is triggered (§8.4).

@@ -9360,3 +9360,21 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | I-783-6 | 406 §6 | One kept rabbit hole costs 0.05-0.3 MB and under 0.1 ms/s per 200 | object counts from §200.3 only | inferred; mono-census + ea-heap-prof diff decides |
 | V-783-7 | 406 §1 | An invested rabbit hole is resolved by object id from `RealEstateManager` (household tie) | `RealEstateManager.cs:178`, `244-264` | verified |
 | I-783-8 | 406 §7 | NRaas Overwatch `DropInvalidVactionHomes` does not need ResortTower rabbit holes in | file found by grep, body not read | inferred |
+
+## 784. Far rabbit holes: detach / reattach of far Sims' careers (2026-12-10, docs/406 §8, `design/far-rh-detach-1210`, static, design only)
+
+Renumber at merge if §784 is taken.
+
+| id | where | claim | evidence | status |
+|---|---|---|---|---|
+| V-784-1 | 406 §8.1 | Only `Career.mCareerLocOwnerGuid` links a job to its rabbit hole in the save; `mCareerLoc` is `Persistable(false)`; the `CareerLoc` setter clears the id for a null or ownerless value | `Career.cs:1342-1345`, `1690-1708` | verified |
+| V-784-2 | 406 §8.1 | Work-day alarms are `NeverPersisted`, made by `OnSetupWorkDayAlarms` from `Career.OnLoadFixup`, removed by public `Cleanup` | `Career.cs:2716-2719`, `2731-2740`, `4283`; `Occupation.cs:3333-3344`, `3364` | verified |
+| V-784-3 | 406 §8.2 | `FixUpCareersAndCareerLocations` runs at every build/buy and Edit Town exit over every household; a null `CareerLoc` gets `RepairLocation` (job lost when the career has no location), a null school location gets `LeaveJob` + `AssignSchool`; a non-null location skips both | `CareerManager.cs:620-650`, `LotManager.cs:1514`, `EditTownModel.cs:1343`, `Career.cs:2754-2787` | verified; corrects I-660-58b (null is not safe across a build/buy exit) |
+| V-784-4 | 406 §8.2 | `CareerLocation.Dispose` repairs only Sims in its own `Workers`; `Career.LeaveJob` null-checks `Owner` | `CareerLocation.cs:47-90`, `Career.cs:3665-3700` | verified |
+| V-784-5 | 406 §8.3 | `CheckBoss` keeps any valid boss; `RepairLocation` picks the boss's location else the fewest workers, and a same-career `AcquireOccupation` is a location transfer that keeps the level | `Career.cs:4498-4519`, `2754-2787`; `CareerManager.cs:372-390`, `575-583` | verified |
+| V-784-6 | 406 §8.6 | SV and BP each have 14 rabbit-hole lots (Subway stations excluded); Diner and Bistro both make the Culinary location | `docs/data/clouded-holders-matrix-1206.csv`; `Restaurant.cs:283` | verified (lot counts; objects per lot not in the census) |
+| I-784-7 | 406 §8.2 | A stand-in `CareerLocation` with a null `Owner` is safe for a far Sim with no instance and L1 alarms off on every EA path that can reach it | 55 `CareerLoc.Owner` reads in 26 EA files not yet classified | inferred; census (406 §8.7 item 6) |
+| I-784-8 | 406 §8.1 | The hunger-solver, demotion and skipping-work alarms need clearing at L1 | fields seen (`Career.cs:1406-1430`), arming not traced | inferred; trace before build |
+| I-784-9 | 406 §8.3 | A paged-in rabbit hole keeps its object id, so the saved owner id binds it again | docs/370 §65.2 (EA stream path, inferred there) | inferred; fallback by lot + class + career |
+| I-784-10 | 406 §8.6 | Option (i) unloads about 10-12 of 14 rabbit holes on SV for a household without children (5-8 with), similar on BP; option (ii) about 1 of 14 on SV, 1-2 on BP | kinds per world and the §8.4 keep rules; combo children not counted | inferred; an `rhfar` dry run lists the eligible set |
+| I-784-11 | 406 §8.5 | The clouded save path writes an out rabbit-hole lot correctly (every rabbit hole is in under docs/370 §200 today) | not traced | inferred; save-reload job |
