@@ -34,7 +34,7 @@ Branch `feature/far-career-step-1210` off `merge/clouded-cost-1208v` @9c37a9972.
 
 ## Left / risks
 1. Register the build, then dry-run the queue: `node tools/harness/queue.ts tools/harness/queues/far-career-step-1210.json --dry-run`. Run it only after `bp-clouded-desimfar` is green.
-2. The job comes back hollow if the far NPC has no job (`pick none`). The repro may need a step that picks a home whose NPC has a job.
+2. Hollow risk handled (12-10 second pass): `FarCareerCheck pick` skips household, selectable and unknown-scope Sims and, with no employed far NPC, returns `farcareer: no employed far NPC (...)`, which fails the step (mustMatch) instead of a hollow PASS. Dry-run of the queue is clean; build registered; still NOT STARTED. If it fails with that line, the next step is a farnpc variant that prefers an NPC with a job (the pick cannot create jobs).
 3. Both of these are [inferred]: that `PayOwnerSim` is safe with no Sim, and that there is no FS-16 re-entry when levels are applied in the frame after a rebuild (ledger §788).
 4. A pending level change is lost if the game quits while the Sim is far. Story-progression promotions run on top of `Pending`.
 5. Not built: L2 (stand-in `CareerLocation`), the §8.4 triggers, and the mod-path census (§8.7).

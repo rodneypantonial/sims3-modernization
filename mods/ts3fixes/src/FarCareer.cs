@@ -245,11 +245,11 @@ namespace Ts3Fixes
                 foreach (ulong id in sFc.Keys)
                 {
                     SimDescription d = sFcDesc[id];
-                    if (d.LotHome == null || d.Household == null) continue;
+                    if (d.LotHome == null || d.Household == null || FcPlayer(d)) continue;   // test tooling: never a household, selectable or unknown-scope Sim
                     sFcPick = id; sFcPickLevel = sFcJob[id].CurLevel.Level; sFcPickFunds = d.Household.FamilyFunds;
                     return "farcareer: pick sim=" + d.FullName + " level=" + sFcPickLevel + " perf=" + sFc[id].Perf.ToString("0.0") + " funds=" + sFcPickFunds;
                 }
-                return "farcareer: pick none (no detached far Sim with a job and a home)";
+                return "farcareer: no employed far NPC (detached far Sims with a job, a home and scope Other: 0, far=" + sFc.Count + ")";
             }
             FC.Rec rec;
             if (sFcPick == 0) return "farcareer: N/A, nothing picked (hollow)";
