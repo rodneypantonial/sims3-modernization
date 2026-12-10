@@ -31,6 +31,7 @@ namespace Ts3Fixes
             uint rec = 0;
             foreach (string p in pins)
             {
+                if (!CloudedCareersSettleCore.ProxyAllowed(p)) return 0;   // docs/370 sec. 201: a rabbit hole is never out (keep lot or pinned)
                 if (p == "rabbit hole") { if (!Instantiator.kCloudedRabbitHoleHold) return 0; rec |= CloudedReaderProxyCore.kPxRabbitHole; }
                 else if (p == "role giver") { uint w = CbRoleWindow(lot); if (w == 0) return 0; rec |= CloudedReaderProxyCore.kPxRoleGiver | w; }
                 else if (p == "resident vehicle") { if (!UdOn() || !CbProxyVehOk(lot)) return 0; rec |= CloudedReaderProxyCore.kPxVehicle; }
@@ -96,7 +97,8 @@ namespace Ts3Fixes
             uint fl = CbRow(id);
             if ((fl & CloudedReaderProxyCore.kFlagProxy) == 0) return CloudedCore.kCloudable;
             string why = null;
-            if ((fl & CloudedReaderProxyCore.kPxRabbitHole) != 0) { why = RhLiveMust(fl); if (why == null) sRhAnyOut = true; }   // off: live start (readers unbounded); on: docs/370 sec. 68
+            if (CloudedCareersSettleCore.MustLoad(fl)) why = CloudedCareersSettleCore.kWhy;   // docs/370 sec. 201: an old list's rabbit-hole row pages in at once
+            else if ((fl & CloudedReaderProxyCore.kPxRabbitHole) != 0) { why = RhLiveMust(fl); if (why == null) sRhAnyOut = true; }   // off: live start (readers unbounded); on: docs/370 sec. 68
             if (why == null && (fl & CloudedReaderProxyCore.kPxRoleGiver) != 0 && CloudedReaderProxyCore.Due(SimClock.HoursPassedOfDay,
                 CloudedReaderProxyCore.WindowStart(fl), CloudedReaderProxyCore.WindowEnd(fl), CloudedReaderProxyCore.kRoleLeadMinutes)) why = "role window";
             else if (why == null && (fl & CloudedReaderProxyCore.kPxVehicle) != 0 && CbResidentIn(lot)) why = "resident instantiated";

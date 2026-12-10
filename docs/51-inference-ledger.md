@@ -9394,3 +9394,14 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | V-743-2 | 370 §200 | The vanilla twin read 0 objects because `recloud-lottype-left` was itself the page-in | twin log: `born pagein-native ... objects=200 left=5` after the `left` answer `objects=0` | - | - | - | **verified** (log order) |
 | I-743-3 | 370 §200 | The 4 forbidden objects are late kept spawns / EnsureLotObjects results that attach after the check finish | not read yet: the new `forbidden-left tag=..` lines name class, id and pass | gate 5 fix arm | `late-finish` / `late-tick` tags, forbidden 4->0 | forbidden stays >= 1 at `left-op` | **inferred** |
 | I-743-4 | 370 §200 | A mailbox / trash can missing after a type change to kMisc_NoVisitors (`census=differs`, objdiff missing=2) is EA behaviour, not a loss | same missing=2 in fix arm and twin | gate 5 twin | missing=2 in the twin too | twin shows no missing | **inferred** |
+
+## 779. Careers settle: a rabbit hole is never out (2026-12-10, docs/370 §201, `bugfix/clouded-careers-settle-1210`, static + logs, NOT RUN)
+
+| id | where | claim | evidence | status |
+|---|---|---|---|---|
+| V-779-1 | 370 §201.1 | The SV 1208s load-drops come from keep rows read by a ts3native with `KeepObjects=0`: the rabbit hole was unloaded with no record | job log (`keep-lots 14 proxy-lots 0`, `KeepObjects=0`, `rec-lot=0x0`), `clouded.cpp` keep branch | verified |
+| I-779-2 | 370 §201.1 | The 40 `none-hooked` BP rows have the same cause (12 keep rows, combo children of kept rabbit holes) | row list only | inferred; `bp-careers-settle-whole` decides |
+| V-779-3 | 370 §201.2 | No EA path resolves a career's building by `GetObject(owner id)`; the id is compared inside `Career.Locations` only | grep of the 1.67 decompile, `Career.OnLoadFixup` | verified |
+| I-779-4 | 370 §201.2 | EA's Sim fixups run after every `RabbitHole.OnLoad` (post-world initializers) | NRaas copy of EA's initializer list, not EA's XML | inferred; the design does not depend on it |
+| I-779-5 | 370 §201.4 | ts3native's keep load (`KeepObjects=1`) works in a game with the re-cloud, sliced page-in and save-load code written since 12-05 | never run | inferred; `sv-careers-settle-keep` RUN FIRST |
+| I-779-6 | 370 §201.2 | Combo children register their locations in their own startup after the parent's `OnCreation` made them | call chain read, order not traced | inferred |

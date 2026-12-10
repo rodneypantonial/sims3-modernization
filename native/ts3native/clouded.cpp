@@ -180,7 +180,7 @@ static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
 static char g_clWorld[128];
-static LONG g_clWhy[13];  // 12: a lot on the record-skip pick list (§57) is never born whole
+static LONG g_clWhy[14];  // 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
                                        "source not a DBPF file package", "not listed", "set full", "other world file", "fault", "lot type not listed",
                                        "source not a .world file (a save load: script state binds by save index, V-660-5)"};  // a save load with SaveLoad=1: 11 = not a .nhd, 6 = not on the defer list, 10 = not community
@@ -1179,6 +1179,15 @@ static void ClReadList(const wchar_t* world) {
     Log("clouded: born list %S lots=%d%s", ClRel(f), g_clSkipN, p ? "" : " (no list file)");
 }
 // 0 = skip; else the reason (kClWhy)
+// docs/370 §201 careers settle: a rabbit hole is never out. A reader-proxy row of the rabbit-hole kind (lists of older builds)
+// and a keep row whose keep load cannot run (KeepObjects off, site not patched, no cloud list) load whole at EA's own lot load,
+// before any EA load step reads a career: why 13.
+static const DWORD CL_PX_RH = 0x40;  // managed CloudedReaderProxyCore.kPxRabbitHole
+static bool ClStaysIn(DWORD flags, bool keepOn, int cloudCount) {
+    if ((flags & CL_PROXY) && (flags & CL_PX_RH)) return true;
+    return (flags & CL_KEEPS) && !(keepOn && cloudCount > 0);
+}
+
 static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* defer) {
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || CL_RB(wm + 0x41)) return 1;
     if (!Readable((const void*)(uintptr_t)lot, 0x410) || CL_RD(lot) != CL_LOT_VT) return 2;
@@ -1204,6 +1213,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
     *id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
     const int k = ClFind(g_clSkip, g_clSkipN, *id);
     if (k < 0) return 6;
+    if (ClStaysIn(g_clSkip[k].flags, g_clKeepOn, ClCloudCount(*id))) return 13;
     if (type == 0 && !(g_clSkip[k].flags & CL_VACANT)) return 10;  // a residential lot only when the list says so: vacant home, or NPC home under ts3fixes' unloaddesim (CloudedCore.VacantRow; household never)
     if (g_clSetN >= CL_MAX) return 7;
     if (g_clSetN && _wcsicmp(src, g_clSrc)) return 8;
@@ -2030,6 +2040,7 @@ static int ClOpenImpl() {
     // 5 not a DBPF package, 6 not listed, 10 lot type, 11 not a .world file = a save load) and the source class of the last refusal 5
     Log("clouded: born open guid=%s set=%d thunk why [1 %ld, 2 %ld, 3 %ld, 4 %ld, 5 %ld, 6 %ld, 7 %ld, 8 %ld, 9 %ld, 10 %ld, 11 %ld] skipped %ld calls %ld src vt 0x%08X", g_clGuid ? "yes" : "none", g_clSetN,
         g_clWhy[1], g_clWhy[2], g_clWhy[3], g_clWhy[4], g_clWhy[5], g_clWhy[6], g_clWhy[7], g_clWhy[8], g_clWhy[9], g_clWhy[10], g_clWhy[11], (long)ts3native_clouded.skipped, (long)ts3native_clouded.calls, g_clSrcVt);
+    Log("clouded: born stays-in lots=%ld (rabbit-hole row or keep row without the keep load: loaded whole, docs/370 §201)", g_clWhy[13]);  // own line: the why line's format is pinned by queues
     if (g_clSetN > g_clDefN) return g_clSetN;  // a first-visit load: the thunk filled the set (deferred rows: a save load, read the manifest too)
     if (ClNoGameYet(g_clGuid)) return 0;
     wchar_t dir[MAX_PATH], pat[MAX_PATH], f[MAX_PATH];
