@@ -25,3 +25,9 @@ Stopped at the context cap (coordinator).
 ## selftest-all FAILs
 
 (filled at commit)
+
+Full selftest-all (1 run, loaded machine): 502 PASS, 1 FAIL, 6 TIMEOUT. FAIL: tools/selftest/householdexempt (2 CloudedCatchUp.cs scope lines gained `CeExempt(lot);`, 2 new CloudedCatchUpCoop.cs sites unlisted): fixed in tools/selftest/householdexempt/sites.json, rerun ok (64/64 mutations killed). TIMEOUTs (load, not code): cloudedidentity, kitbench, propagate, rhhousehold, repro-gif, cloudedcensus; cloudedcensus rerun alone, result below.
+
+## Re-cloud with a coop on the lot [verified, static]
+RcObjectsRefusal (CloudedRecloud.cs) does not refuse a coop: ChickenCoopClassic lives in Sims3StoreObjects, which is in kRcGameplay (known assembly, so no generic-class refusal); no pin (only RabbitHole/urnstone); only the transient `g.InUse` check can refuse, as for any object. Eggs are the coop's mHasEggs/mNumEggHarvestsSkipped fields, not new objects, so the page-in census compare is unaffected. No code change needed. Unverified live (needs the queue run).
+cloudedcensus rerun alone: ok.
