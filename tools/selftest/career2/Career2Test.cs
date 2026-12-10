@@ -32,6 +32,8 @@ static class Career2Test
         Check(SkipWorkStaleCore.Fire(false, true, false) == SkipWorkStaleCore.kWould, "switch off: counted, EA's body runs");
         Check(SkipWorkStaleCore.Fire(false, true, true) == SkipWorkStaleCore.kEa, "switch off, held: EA's body");
 
+        Check(SkipWorkStaleCore.Fire(true, false, true) == SkipWorkStaleCore.kDrop, "skipworkstale: no owner (held unknowable): dropped");
+        Check(BeeperEndCore.HouseholdScope(false, false) && BeeperEndCore.HouseholdScope(true, true) && !BeeperEndCore.HouseholdScope(true, false), "beeperend: no Sim object = unknown scope = household switch (#934)");
         // medalarmnull. Remove(on, handleSet, hasSim)
         Check(MedAlarmNullCore.Remove(true, true, false) == MedAlarmNullCore.kClear, "handle set, no Sim object: cleared");
         Check(MedAlarmNullCore.Remove(true, true, true) == MedAlarmNullCore.kEa, "handle set, Sim object: EA's body");

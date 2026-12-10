@@ -159,7 +159,7 @@ namespace Ts3Fixes
             if (sim != null && sim.HasBeenDestroyed) sim = null;
             bool held = C2Held(c, false);
             bool inWork = sim != null && sim.InteractionQueue != null && sim.CurrentInteraction is WorkInRabbitHole;
-            bool household = sim != null && IsPlayerSim(sim);
+            bool household = BeeperEndCore.HouseholdScope(sim != null, sim != null && IsPlayerSim(sim));
             bool scope = household ? onHh : on;
             int what = BeeperEndCore.End(scope, sim != null, held, inWork);
             int[] n = PatchCounters();

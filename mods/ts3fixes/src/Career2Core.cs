@@ -15,6 +15,10 @@ namespace Ts3Fixes
         //   scope: the switch that covers this Sim is on (beeperend for other Sims, beeperendhh for the household).
         // EA's body runs whenever its exit reason can only land on the work interaction of this job. Otherwise the two
         // flags are cleared (and Medical's next page rolled) as EA does, and no exit reason is added.
+        // #934 review: a call-out whose Sim object is gone has unknown scope, and unknown scope counts as household
+        // (the household switch decides), not as an NPC.
+        public static bool HouseholdScope(bool hasSim, bool playerSim) { return !hasSim || playerSim; }
+
         public static int End(bool scope, bool hasSim, bool held, bool inWork)
         {
             if (hasSim && held && inWork) return kEa;
