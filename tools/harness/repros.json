@@ -264565,6 +264565,15 @@
     "note": "NOT RUN (2026-12-09, feature/clouded-houseboats-docked-1209). Isla Paradiso: game 1 marks units (census), game 2 born + filled; pairing + ports checks; an NPC unit re-clouds (live visual capture), ports while clouded, pages in (alarm re-armed), re-clouds, is saved (the save pages it in), reloaded, pairing + status; last, a departure due in 60 min refuses the unit re-cloud.",
     "expect": "recloud unit out x2, recloud unit hull detached x2, recloud unit rebind id=same x2, recloud in census=equal x4 (2 lots x 2 page-ins incl. the save), status reload equal >=1 differs 0 damaged 0; pairing bad=0 x3 (armed>=1 x2), ports clouded=0 x2, depart-soon refused (departure due)",
     "regexCases": {
+      "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household": {
+        "match": [
+          "recloud: recloud unit refused port lot=0x0000000000000000: no docked unit with an NPC household (0x3A7A005540D45EF1 NPC household, but the played household reaches the lot)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x3A7A005540D45EF0: a household lives here",
+          "recloud: recloud unit refused port lot=0x3A7A005540D45EF1: household sails"
+        ]
+      },
       "^recloud: begun recloud-unit-npc$": {
         "match": [
           "recloud: begun recloud-unit-npc"
@@ -264887,6 +264896,7 @@
           ],
           "everyS": 3,
           "maxS": 150,
+          "naOn": {"matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household", "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"},
           "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)"
         },
         "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
@@ -264970,6 +264980,7 @@
           ],
           "everyS": 3,
           "maxS": 150,
+          "naOn": {"matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household", "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"},
           "hollow": "second unit re-cloud did not happen in 150 s"
         },
         "note": "out again, so the save pages the unit in (save page-in)"
