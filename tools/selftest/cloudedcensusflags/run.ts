@@ -122,7 +122,6 @@ const SHAPES: Shape[] = [
 ];
 const src: Record<string, string> = {};
 let shapeKilled = 0;
-const lf = (x: string) => x.split('\r\n').join('\n');   // CRLF and LF trees both: the anchors are written CRLF
 for (const [name, file, need0, [a0, b0]] of SHAPES) {
   const need = lf(need0), a = lf(a0), b = lf(b0);
   const s = src[file] ??= lf(rd(file));
