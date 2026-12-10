@@ -1,0 +1,60 @@
+// Offline self-check of the 2026-12-10 contributor-PR fixes (FixGateCore, plus the retargeted autonomyfailcooldown and
+// situwatch checks) with a mutation review: each mutant of the changed decision code must make its check fail.
+//   node tools/selftest/contribfix1210/run.ts
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest', 'contribfix1210');
+mkdirSync(out, { recursive: true });
+
+const suites: Record<string, { test: string; cores: string[] }> = {
+  gate: { test: join(import.meta.dirname, 'FixGateTest.cs'), cores: ['FixGateCore.cs'] },
+  afc: { test: join(ROOT, 'tools', 'selftest', 'autonomyfailcooldown', 'AutonomyFailCooldownTest.cs'), cores: ['AutonomyFailCooldownCore.cs'] },
+  situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
+};
+
+function build(suite: string, mutate?: { file: string; from: string; to: string }): number {
+  const s = suites[suite];
+  const files = [s.test];
+  for (const c of s.cores) {
+    let text = readFileSync(join(SRC, c), 'utf8');
+    if (mutate && mutate.file === c) {
+      if (!text.includes(mutate.from)) throw new Error(`mutant source not found in ${c}: ${mutate.from}`);
+      text = text.replace(mutate.from, mutate.to);
+    }
+    const p = join(out, (mutate ? 'm-' : '') + c);
+    writeFileSync(p, text);
+    files.push(p);
+  }
+  const exe = join(out, `${suite}${mutate ? '-mutant' : ''}.exe`);
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, ...files], { stdio: 'pipe' });
+  try { execFileSync(exe, [], { stdio: mutate ? 'pipe' : 'inherit' }); return 0; } catch { return 1; }
+}
+
+let bad = 0;
+for (const s of Object.keys(suites)) if (build(s) !== 0) bad++;
+
+const mutants: { suite: string; file: string; from: string; to: string; what: string }[] = [
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'switchOn && !exempt', to: 'switchOn && exempt', what: 'Cap: household check inverted (#901/#908)' },
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'switchOn && !exempt', to: 'switchOn', what: 'Cap: household check dropped (#901/#908)' },
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'switchOn && !exempt', to: '!exempt', what: 'Cap: switch ignored' },
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'switchOn && !exempt', to: 'switchOn || !exempt', what: 'Cap: and -> or' },
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'catch (System.Exception) { if (onError != null) onError(); return false; }', to: 'catch (System.Exception) { throw; }', what: 'Guard: exception escapes (#857)' },
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'catch (System.Exception) { if (onError != null) onError(); return false; }', to: 'catch (System.Exception) { return false; }', what: 'Guard: error not counted' },
+  { suite: 'gate', file: 'FixGateCore.cs', from: 'catch (System.Exception) { if (onError != null) onError(); return false; }', to: 'catch (System.Exception) { if (onError != null) onError(); return true; }', what: 'Guard: failure reported as success' },
+  { suite: 'afc', file: 'AutonomyFailCooldownCore.cs', from: 'if (household) return kWouldHh;', to: 'if (household) return on && hhOn ? kRefuseHh : kWouldHh;', what: 'Verdict: household refused again (#979)' },
+  { suite: 'afc', file: 'AutonomyFailCooldownCore.cs', from: 'if (household) return kWouldHh;', to: 'if (household) return on ? kRefuseHh : kWouldHh;', what: 'Verdict: household refused without the hh switch (#979)' },
+  { suite: 'situ', file: 'SituWatchCore.cs', from: 'return d == kAct && keySimIsPlayer ? kStop : d;', to: 'return d;', what: 'Guard: player key Sim acted on (#917)' },
+  { suite: 'situ', file: 'SituWatchCore.cs', from: 'return d == kAct && keySimIsPlayer ? kStop : d;', to: 'return d == kAct && !keySimIsPlayer ? kStop : d;', what: 'Guard: inverted (#917)' },
+  { suite: 'situ', file: 'SituWatchCore.cs', from: 'return d == kAct && keySimIsPlayer ? kStop : d;', to: 'return keySimIsPlayer ? kStop : d;', what: 'Guard: also drops wait/idle (#917)' },
+];
+let killed = 0;
+for (const m of mutants) {
+  const survived = build(m.suite, m) === 0;
+  if (survived) { bad++; console.log(`SURVIVED: ${m.what}`); } else killed++;
+}
+console.log(`contribfix1210 mutations killed ${killed}/${mutants.length}`);
+process.exit(bad === 0 ? 0 : 1);

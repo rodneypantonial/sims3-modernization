@@ -973,7 +973,7 @@ namespace Ts3Fixes
         // [2548-2549] picniccamera (PicnicCamera.cs, docs/566 §5): picnic Serve map-view callbacks removed / errors.
         // [2550-2552] upgradefailalarm (UpgradeFailAlarm.cs, docs/567 §1): pending failed-upgrade cancel alarms removed at booking / at restart / errors.
         // [2553-2555] repairtimecache (RepairTimeCache.cs, docs/567 §2): stale repair times dropped / own time while another Sim repairs / errors.
-        // [6380-6391] situwatch (SituWatch.cs, docs/964; 6392-6419 spare): wagons exited / burglar alarm left / burglar pet back to
+        // [6380-6391] situwatch (SituWatch.cs, docs/964; 6392 key Sim household/selected/unknown (acting dropped), 6393-6419 spare): wagons exited / burglar alarm left / burglar pet back to
         // stealing / cop left (teen) / cop left (kegger) / watches armed / armed at world load / idle ticks / errors / time traveler teleported away;
         // [6390-6391] of the wagons exited: no wagoner left (EA empty-Wagon rule) / holding a destroyed mFrontDoor.
         // [2556-2558] burglaridle (BurglarIdle.cs, docs/568 §1): burglar leaves with no household / after a fire reaction that did not leave / errors.
@@ -3723,8 +3723,9 @@ namespace Ts3Fixes
                 if (noSpot && fresh && v.NoSpotSet && v.NoSpotWho == nsKind && nowNs >= v.NoSpotAt && nowNs - v.NoSpotAt < kNoSpotTicks
                     && (near - v.NoSpotNear).Length() < 0.5f) { c[1950]++; break; }
                 c[91]++;
-                bool found = GlobalFunctions.FindGoodLocation(sim, SafeSpotParams(start), out pos, out fwd);
-                SafeSpotRadiusCount(found, start, pos);
+                bool radius = SafeSpotRadiusOn(sim);
+                bool found = GlobalFunctions.FindGoodLocation(sim, SafeSpotParams(start, radius), out pos, out fwd);
+                SafeSpotRadiusCount(found, start, pos, radius);
                 if (noSpot && fresh && !found)
                 {
                     v.NoSpotSet = true; v.NoSpotAt = nowNs; v.NoSpotNear = near; v.NoSpotWho = nsKind;
@@ -3779,15 +3780,17 @@ namespace Ts3Fixes
         // SafeSpot frames of s1400 / s1401). A spot farther out is not used: the caller then runs the game's own trip (what
         // EA does without the shortcut). Counter [5729]: switch off: spots found farther than the radius (would be lost);
         // switch on: searches that found nothing within the radius.
-        static World.FindGoodLocationParams SafeSpotParams(Sims3.SimIFace.Vector3 start)
+        // The radius is a cap, not an EA bug fix: household, selected and unknown-scope Sims keep EA's unbounded search.
+        static bool SafeSpotRadiusOn(Sims3.Gameplay.Actors.Sim sim) { return FixGateCore.Cap(ShortcutOn("safespotradius"), HouseholdExempt(sim)); }
+        static World.FindGoodLocationParams SafeSpotParams(Sims3.SimIFace.Vector3 start, bool radius)
         {
             World.FindGoodLocationParams p = new World.FindGoodLocationParams(start);
-            if (ShortcutOn("safespotradius")) p.MaximumSearchRadius = Math.Max(4f, Math.Min(64f, Instantiator.kSafeSpotRadius));
+            if (radius) p.MaximumSearchRadius = Math.Max(4f, Math.Min(64f, Instantiator.kSafeSpotRadius));
             return p;
         }
-        static void SafeSpotRadiusCount(bool found, Sims3.SimIFace.Vector3 start, Sims3.SimIFace.Vector3 pos)
+        static void SafeSpotRadiusCount(bool found, Sims3.SimIFace.Vector3 start, Sims3.SimIFace.Vector3 pos, bool radius)
         {
-            if (ShortcutOn("safespotradius")) { if (!found) PatchCounters()[5729]++; }
+            if (radius) { if (!found) PatchCounters()[5729]++; }
             else if (found && (pos - start).Length() > Instantiator.kSafeSpotRadius) PatchCounters()[5729]++;
         }
 
