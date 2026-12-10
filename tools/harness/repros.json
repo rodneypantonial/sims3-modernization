@@ -278099,5 +278099,433 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-householdwish-sv",
+    "bug": "docs/376 §11.8 (12-10): household wishes are never cancelled; a wish-reached lot always holds, any memory level",
+    "fix": "ts3fixes CloudedHousehold.cs / CloudedRecloud.cs: GC-10 wish forget removed (bugfix/household-wishes-1210)",
+    "save": "menu",
+    "note": "Born game + fill, gate loose then tight, far / venue / NPC lots re-clouded (non-household unchanged: they cloud), household wish-reached lots all held, wish nodes unchanged in meaning (>0 before and after), forgot 0.",
+    "expect": "every mustMatch; 0 script errors; no household-touched line",
+    "regexCases": {
+      "^clouded-household: wish nodes [1-9][0-9]* lots ([0-9]+) held \\1 refused \\1 clouded 0 complete 1$": {
+        "match": [
+          "clouded-household: wish nodes 40 lots 3 held 3 refused 3 clouded 0 complete 1",
+          "clouded-household: wish nodes 7 lots 0 held 0 refused 0 clouded 0 complete 1"
+        ],
+        "noMatch": [
+          "clouded-household: wish nodes 0 lots 0 held 0 refused 0 clouded 0 complete 1",
+          "clouded-household: wish nodes 40 lots 3 held 2 refused 3 clouded 0 complete 1",
+          "clouded-household: wish nodes 40 lots 3 held 3 refused 3 clouded 1 complete 1",
+          "clouded-household: wish nodes 40 lots 3 held 3 refused 3 clouded 0 complete 0"
+        ]
+      },
+      "clouded-household: status forgot 0 npccars [0-9]+ npcs [0-9]+ generated-live [0-9]+ tight 1": {
+        "match": [
+          "clouded-household: status forgot 0 npccars 1 npcs 1 generated-live 0 tight 1"
+        ],
+        "noMatch": [
+          "clouded-household: status forgot 2 npccars 1 npcs 1 generated-live 0 tight 1",
+          "clouded-household: status forgot 0 npccars 1 npcs 1 generated-live 0 tight 0"
+        ]
+      },
+      "clouded-household: gate force=-1 ": {
+        "match": [
+          "clouded-household: gate force=-1 tight=0 on=1"
+        ],
+        "noMatch": [
+          "clouded-household: gate force=1 tight=1 on=1"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
+        "note": "hhplan-1209: no background fill from here (as the meteor repro, 258fa4d72): a re-clouded target lot stays out until the household route or camera pages it in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HouseholdPlanCheck",
+          "args": [
+            "gate loose"
+          ]
+        },
+        "mustMatch": "clouded-household: gate force=0 tight=0 on=1",
+        "note": "memory gate forced loose: household-referenced lots hold"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HouseholdPlanCheck",
+          "args": [
+            "wish"
+          ]
+        },
+        "mustMatch": "^clouded-household: wish nodes [1-9][0-9]* lots ([0-9]+) held \\1 refused \\1 clouded 0 complete 1$",
+        "note": "household Sims' wishes before: nodes read (>0 = not hollow), every wish-reached lot held and refused, none clouded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HouseholdPlanCheck",
+          "args": [
+            "gate tight"
+          ]
+        },
+        "mustMatch": "clouded-household: gate force=1 tight=1 on=1",
+        "note": "memory gate forced tight: the case the removed GC-10 forget acted in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:far"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:far$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no far lot re-clouded (the last answer names the refusal)"
+        },
+        "note": "hhplan-1209: far lot 1: no household, no rabbit hole, every household Sim and the camera target > 310 m away, so no must-load holds it (1208 sv-clouded-hhplan: the cemetery pick was Central Park, paged straight back in by its festival pin)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:far"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:far$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no far lot re-clouded (the last answer names the refusal)"
+        },
+        "note": "hhplan-1209: far lot 2: no household, no rabbit hole, every household Sim and the camera target > 310 m away, so no must-load holds it (1208 sv-clouded-hhplan: the cemetery pick was Central Park, paged straight back in by its festival pin)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-kind:venue"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-kind:venue$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+        },
+        "note": "a community venue: re-cloud"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)"
+        },
+        "note": "an NPC home re-clouded (docs/370 §42 D10; Play pages every NPC home in, 6b53d70d2): a second far clouded lot for the camera, not the route lot (hhplan-1209: soft, hhcam takes any quiet far clouded lot; 1208 this NPC home was paged in by an NPC GoToLot 35 s in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HouseholdPlanCheck",
+          "args": [
+            "wish"
+          ]
+        },
+        "mustMatch": "^clouded-household: wish nodes [1-9][0-9]* lots ([0-9]+) held \\1 refused \\1 clouded 0 complete 1$",
+        "note": "after the re-clouds under the tight gate: wishes kept (nodes > 0), every wish-reached lot still held and loaded; the non-household far / venue / NPC lots above clouded as before"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HouseholdPlanCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "clouded-household: status forgot 0 npccars [0-9]+ npcs [0-9]+ generated-live [0-9]+ tight 1",
+        "note": "no wish forgotten (counter fixed at 0, the code path is gone)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HouseholdPlanCheck",
+          "args": [
+            "gate auto"
+          ]
+        },
+        "mustMatch": "clouded-household: gate force=-1 ",
+        "note": "back to the native gate"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "unhold"
+          ]
+        },
+        "mustMatch": "^cloudedborn: unhold left [0-9]+ was held$",
+        "note": "hhplan-1209: end the fill hold"
+      }
+    ]
   }
 ]

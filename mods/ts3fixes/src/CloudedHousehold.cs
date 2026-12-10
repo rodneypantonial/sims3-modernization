@@ -292,6 +292,27 @@ namespace Ts3Fixes
                         int d = CloudedCore.RecloudDecide(RcFacts(hh.LotHome, v));   // the decision only: nothing is paged
                         return "clouded-household: hhhome refused=" + (d != CloudedCore.kCloudable ? 1 : 0) + " out=" + (HpClouded(hh.LotHome.LotId) ? 1 : 0) + " (" + CloudedCore.Name(d) + ")";
                     }
+                    case "wish":   // household wishes never cancelled (12-10): read only. wish-reached lots all held, none cloud-able, node count stable across calls
+                    {
+                        if (hh == null) return "clouded-household: wish no household";
+                        List<object> wr = new List<object>();
+                        foreach (Sim ws in hh.AllActors) if (ws != null && ws.DreamsAndPromisesManager != null) wr.Add(ws.DreamsAndPromisesManager);
+                        Dictionary<object, bool> wl = new Dictionary<object, bool>(new RcByRef());
+                        bool wc = RcReach(wr, 6, 60000, false, wl);
+                        int wn = sRcReachNodes;
+                        Dictionary<object, bool> held = RcHouseLots(hh, out wc);
+                        int n = 0, inHeld = 0, clouded = 0, refused = 0;
+                        foreach (object o in wl.Keys)
+                        {
+                            Lot l = o as Lot; if (l == null) continue;
+                            n++;
+                            if (held.ContainsKey(l)) inHeld++;
+                            if (HpClouded(l.LotId)) clouded++;
+                            List<ulong> v = new List<ulong>(); RcCensus(l.LotId, v);
+                            if (CloudedCore.RecloudDecide(RcFacts(l, v)) != CloudedCore.kCloudable) refused++;
+                        }
+                        return "clouded-household: wish nodes " + wn + " lots " + n + " held " + inHeld + " refused " + refused + " clouded " + clouded + " complete " + (wc ? 1 : 0);
+                    }
                     case "status":
                     {
                         int gen = 0;

@@ -235,7 +235,7 @@ the fallback EA already has for an object that is not there.
    - an NPC whose car sits on a clouded lot gets a newly spawned car (EA's own spawn path); once the NPC is off screen, the NPC
      and that car are removed (§11.2 NPC Sim);
    - opportunities that target a clouded lot are not offered;
-   - wishes about clouded objects drop (household Sims' wishes excepted since 12-10: every wish GC-10 touched was a household Sim's, see §11.8).
+   - household Sims' wishes are never cancelled (Rodney 12-10, overrides the earlier "the wish drops"): a wish-reached lot is held, see §11.8. Wishes of non-household Sims are not read or touched by clouding.
 3. **Time stands still on a clouded lot.** Its alarms are ended or parked (§11.2 Alarm) and caught up once when the lot comes
    back (random-equal, the tomb-treasure rule; the GalleryShop daily sale is one catch-up fire, D3).
 4. **Bulk mod readers (NRaas) miss clouded objects** (D2, as today for born EA objects). When a lot loads back in, their walk
@@ -247,7 +247,7 @@ the fallback EA already has for an object that is not there.
 |---|---|---|
 | Alarm | try to end it cleanly first (EA's own finish or cancel path), then cloud. Every alarm is ended or parked; the lot stays loaded only when the alarm's callback reaches outside the lot and cannot be ended (replaces D1) | GC-9 |
 | NPC Sim | cleared safely by the sim-blocked-unload design (cancel, walk off screen when seen, de-instantiate; `UnloadDesim.cs`, docs/370 §42) | existing + GC-12 |
-| Household Sim referring to a lot | near lot: hold. Far lot with no plan: forget the lot (drop the reference: the wish drops, the opportunity is not offered). Planned lot: hold, or page in | GC-10 |
+| Household Sim referring to a lot | near lot: hold. Far lot with no plan: hold too (since 12-10 household wishes are never cancelled, the wish is kept and its lot stays loaded at any memory level; overrides "forget the lot, the wish drops"). Planned lot: hold, or page in | GC-10 |
 
 "Ended or parked" per alarm, first match wins:
 
