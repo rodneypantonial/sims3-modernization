@@ -35,11 +35,11 @@ the replay. Logged `fires-out=N`; state line `fires=`.
 - Code + unit cases (`CatchUpPlausible`, 7 new mutants, 137/137 killed in cloudedcensus) + wiring checks.
 - Build `build/ts3fixes.package` (tag catchup-plausible-1210) staged as `game-copy/ts3fixes.package.catchup-plausible-1210`.
 - Queue `tools/harness/queues/clouded-catchup-plausible-1210.json`: dry-run preflight ok (43 ok). NOT chained.
-- selftest-all: running at the WIP commit; result in the next commit.
+- selftest-all at the WIP commit: 506 PASS, 0 FAIL, 0 TIMEOUT (ran while a chain job was live; no game started by this lane).
 
 ## Items left
 
-1. Register `ts3fixes.catchup-plausible-1210` in builds.json (sha256) + `builds.ts check` if not in the results commit.
+1. Done: `ts3fixes.catchup-plausible-1210` registered (sha 970211b0ac23...), `builds.ts check` OK.
 2. Run the queue after the exact-page-in chains; check `lost=`, `fruit-off-harvest=0`, `fires=0`, spots net state.
 3. A forced-fire re-cloud repro (fire before `recloud-out`, expect `fires-out=1`, `fires=0`) to verify I-776-5.
 4. Resumable `CatchUpRun` across frames + timer-list cache only if a live line shows a frame over budget.
