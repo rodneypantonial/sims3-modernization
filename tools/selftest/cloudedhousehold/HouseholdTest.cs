@@ -10,19 +10,6 @@ static class HouseholdTest
 
     static int Main()
     {
-        const int H = CloudedHouseholdCore.kHold, F = CloudedHouseholdCore.kForget, P = CloudedHouseholdCore.kPageIn;
-        // Verdict(scopeKnown, near, planned, activeHome, memTight, clouded)
-        Eq(H, CloudedHouseholdCore.Verdict(false, false, false, false, true, false), "unknown scope = near: hold");
-        Eq(P, CloudedHouseholdCore.Verdict(false, false, false, false, true, true), "unknown scope, clouded: page in");
-        Eq(H, CloudedHouseholdCore.Verdict(true, true, false, false, true, false), "near: hold");
-        Eq(P, CloudedHouseholdCore.Verdict(true, true, false, false, true, true), "near + clouded (camera / household close): page in");
-        Eq(P, CloudedHouseholdCore.Verdict(true, false, true, false, true, true), "planned (going home, route) + clouded: page in");
-        Eq(H, CloudedHouseholdCore.Verdict(true, false, true, false, true, false), "planned: hold");
-        Eq(H, CloudedHouseholdCore.Verdict(true, false, false, true, true, false), "active household home never forgotten");
-        Eq(H, CloudedHouseholdCore.Verdict(true, false, false, false, false, false), "far + unplanned, memory fine: hold (gate)");
-        Eq(F, CloudedHouseholdCore.Verdict(true, false, false, false, true, false), "far + unplanned + memory tight: forget");
-        Eq(H, CloudedHouseholdCore.Verdict(true, false, false, false, true, true), "far + unplanned, already out: stays out");
-
         Eq(true, CloudedHouseholdCore.RouteAroundApplies(false, true), "NPC keeps route-around");
         Eq(false, CloudedHouseholdCore.RouteAroundApplies(true, true), "household pages in instead (switch on)");
         Eq(true, CloudedHouseholdCore.RouteAroundApplies(true, false), "switch off: the 12-04 rule as before");
@@ -51,7 +38,6 @@ static class HouseholdTest
         Eq(true, CloudedHouseholdCore.SegHitsBox(0, 15, 10, 15, 10, 10, 20, 20, 0), "ending on the edge counts (household safe)");
         Eq(true, CloudedHouseholdCore.SegHitsBox(20, 15, 30, 15, 10, 10, 20, 20, 0), "starting on the edge counts");
         Eq(true, CloudedHouseholdCore.SegHitsBox(0, 10, 30, 10, 10, 10, 20, 20, 0), "running along the edge counts");
-        Eq(true, H != F && F != P && H != P, "verdicts are distinct");
         Eq(false, CloudedHouseholdCore.CameraNear(250f, 900f, 250f), "eye exactly at farM: far");
         Eq(false, CloudedHouseholdCore.CameraNear(900f, 250f, 250f), "target exactly at farM: far");
 

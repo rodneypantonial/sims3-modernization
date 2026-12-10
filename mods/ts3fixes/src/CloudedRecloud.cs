@@ -477,7 +477,7 @@ namespace Ts3Fixes
         }
 
         // Atlas Reach: the lots reached from roots (bounded); a game object that is not a root is noted with its lot, not walked
-        static bool RcReach(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots, bool skipWishes = false)
+        static bool RcReach(List<object> roots, int maxDepth, int cap, bool lotObjects, Dictionary<object, bool> lots)
         {
             Dictionary<object, bool> seen = new Dictionary<object, bool>(new RcByRef());
             Queue<KeyValuePair<object, int>> q = new Queue<KeyValuePair<object, int>>();
@@ -491,7 +491,6 @@ namespace Ts3Fixes
                 if (++nodes > cap) return false;
                 KeyValuePair<object, int> e = q.Dequeue();
                 if (e.Key is Lot && e.Value > 0) { if (lotObjects) lots[e.Key] = true; continue; }
-                if (skipWishes && e.Key is DreamsAndPromisesManager) continue;   // docs/376 §11.8 GC-10: wishes walked apart (HpWishLots)
                 if (e.Value > 0)
                 {
                     GameObject g = e.Key as GameObject;
@@ -527,12 +526,9 @@ namespace Ts3Fixes
             roots.Add(hh);
             foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
             foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
-            // docs/376 §11.8 GC-10: memory tight = a lot reached only through wishes is forgotten when far (HpWishLots)
             long t0 = CbNowUs();
-            bool forget = HpForgetGate();
-            complete = RcReach(roots, 6, 60000, false, lots, forget);
+            complete = RcReach(roots, 6, 60000, false, lots);   // wishes walked with the household: a wish-reached lot always holds (12-10)
             RcCost("rcwalk-house", 0, sRcReachNodes, 0, CbNowUs() - t0);   // docs/389 R2
-            if (forget && complete) complete = HpWishLots(hh, lots);
             return lots;
         }
 
@@ -1238,7 +1234,6 @@ namespace Ts3Fixes
             bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));   // docs/399 S5: a frozen lot with a household touch takes the exact path
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
-            List<HpWish> wishes = HpWishesOn(lot);   // docs/376 §11.8 GC-10: unpromised wishes about this lot's objects (memory tight only)
             Dictionary<string, string> rsState = RsStateOut(vector);   // docs/376 §11.11 GC-7 (off: null)
             FpLot fpOut = FpRcTake(lot, id);   // docs/370 §145.7 (kCloudedBornIdentity; null when off): the page-out side of the identity diff
             RcStage("begin");
@@ -1272,7 +1267,6 @@ namespace Ts3Fixes
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); { ans[0] = "recloud: FAIL write " + rc + " (lot untouched)"; yield break; } }
             string hullWhy = RcHullsOut(vector);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
             if (hullWhy != null) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL " + hullWhy); { ans[0] = "recloud: FAIL " + hullWhy; yield break; } }
-            HpCancelWishes(wishes, id);   // the row is written: the lot goes out, its wishes drop through EA's CancelDream
             CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
             FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
             CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)

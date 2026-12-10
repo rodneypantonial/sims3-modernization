@@ -3,7 +3,7 @@
 //   node tools/selftest/cloudedhousehold/run.ts            rules + source shape
 //   node tools/selftest/cloudedhousehold/run.ts --mutate   each mutation must FAIL (prints which survived)
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -50,11 +50,6 @@ const shape: [string, boolean][] = [
   ['GC-12 reserved cars still pin', /GameObject r = s == null \? null : s\.GetReservedVehicle\(\);/.test(census)],
   ['memory gate op 0x20000 before the Compaction mode gate', /if \(lo == 0x20000\) return CpTightOp\(\);[^\n]*\n\s*if \(!g_cpMode\) return 0;/.test(cpn)],
   ['memory gate asks op 7 lo 0x20000, no answer = loose', /t = DiagSend\(7, 0x20000u\); \} catch \(Exception\) \{ t = false; \}/.test(hp)],
-  ['wishes walked apart only under the gate', /bool forget = HpForgetGate\(\);\s*complete = RcReach\(roots, 6, 60000, false, lots, forget\);/.test(rcl) && /if \(skipWishes && e\.Key is DreamsAndPromisesManager\) continue;/.test(rcl)],
-  ['wish lots held unless verdict forget', /if \(HpVerdict\(hh, l, false\) != CloudedHouseholdCore\.kForget\) lots\[l\] = true;/.test(hp)],
-  ['unknown household Sim position = near', /if \(s == null \|\| CldNear\(s\.Position, l\)\) \{ near = true; break; \}/.test(hp)],
-  ['promised wishes never dropped', /n\.IsPromised \|\|/.test(hp) && /if \(!w\.N\.IsPromised\) \{ w\.M\.CancelDream\(w\.N\);/.test(hp)],
-  ['wishes cancelled only after the row is written', /\(lot untouched\)"; yield break; \} \}\s*\n(?:\s*string hullWhy = RcHullsOut\(vector\);[^\n]*\n\s*if \(hullWhy != null\)[^\n]*\n)?\s*HpCancelWishes\(wishes, id\);/.test(rcl)],  // B3's hull check may fail first (1205c merge)
   ['NPC car cleanup: non-household, unseen, generated cars only', /bool player = UdPlayer\(s\);[^\n]*\n\s*if \(!CloudedHouseholdCore\.NpcCarDrop\(player, !player && HpClouded\(s\.LotHome\.LotId\), !player && UdOdd\(s, carriers\), !player && TownieUnseen\(s, null\),\s*s\.LotCurrent == LotManager\.ActiveLot, sel != null && CldNear\(/.test(hp)
     && /return !player && homeClouded && !odd && unseen && !onActiveLot && !nearSelected;/.test(core) && /c == null \|\| !c\.GeneratedOwnableForNpc/.test(hp)],
   ['GC-12 unknown description = household', /HpCarPins\(SimDescription d\) \{ return CloudedHouseholdCore\.CarPins\(HpOn\(\), d == null \|\| IsPlayerDesc\(d\), false\); \}/.test(hp)],
@@ -62,11 +57,19 @@ const shape: [string, boolean][] = [
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
 
+// 12-10 (docs/376 §11.8 GC-10 removed): no clouding / far-Sim / de-sim shell cancels or edits a Sim's wishes. Every wish the
+// old GC-10 forget touched belonged to the active household, so the household rule leaves no Sim it could act on.
+const WISH_EDIT = /\.CancelDream\(|\bmDreamNodes\b|\bmDisplayedDreamNodes\b|\.RemoveActiveNode\(|\.BreakPromise\(/;
+const wishEdits = (files: [string, string][]) => files.filter(([, t]) => WISH_EDIT.test(t)).map(([n]) => n);
+const shells: [string, string][] = readdirSync(SRC).filter((n) => /^(Clouded|Recloud|FarSim|UnloadDesim)\w*\.cs$/.test(n)).map((n) => [n, readFileSync(join(SRC, n), 'utf8')]);
+for (const n of wishEdits(shells)) { console.log(`FAIL household wishes edited by a clouding shell: ${n}`); bad++; }
+// the guard itself: an injected wish cancel must be seen
+if (wishEdits([['CloudedHousehold.cs', hp + '\n w.M.CancelDream(w.N);']]).length !== 1) { console.log('FAIL wish-edit guard misses an injected CancelDream'); bad++; }
+if (wishEdits([['CloudedRecloud.cs', rcl.replace('RcReach(roots, 6, 60000, false, lots)', 'RcReach(roots, 6, 60000, false, lots); x.mDreamNodes')]]).length !== 1) { console.log('FAIL wish-edit guard misses mDreamNodes'); bad++; }
+
 if (process.argv.includes('--mutate')) {
+  const EOL = core.includes('\r\n') ? '\r\n' : '\n';
   const muts: [string, string, string][] = [
-    ['unknown scope = near', 'if (!scopeKnown || near', 'if (near'],
-    ['memory gate', 'if (!memTight) return kHold;', ''],
-    ['active home kept', '|| planned || activeHome)', '|| planned)'],
     ['NPC keeps route-around', 'return !(planOn && householdScope);', 'return !planOn;'],
     ['reserved car pins', '|| ownerPlayer || reservedNow;', '|| ownerPlayer;'],
     ['eye counts', 'return eyeDist < farM || targetDist < farM;', 'return targetDist < farM;'],
@@ -83,7 +86,7 @@ if (process.argv.includes('--mutate')) {
     ['goal direction', 'dx = cx - sx, dz = cz - sz', 'dx = sx - cx, dz = sz - cz'],
     ['goal past the half diagonal', 'float ext = half + (', 'float ext = ('],
     ['goal turn', 'k % 3 == 1 ? 15 : -15', 'k % 3 == 1 ? 15 : 15'],
-    ['goal no direction', 'if (len < 1f) return false;\n', '\n'],
+    ['goal no direction', 'if (len < 1f) return false;' + EOL, EOL],   // EOL: an autocrlf checkout has CRLF
     ['camera no direction', 'if (len < 1f) return false;   // no direction', '//'],
     ['camera toward the Sim', 'dx = sx - cx, dz = sz - cz', 'dx = cx - sx, dz = cz - sz'],
     ['camera bisect', 'x0, z0, x1, z1) < nearM) lo = t; else hi = t;', 'x0, z0, x1, z1) < nearM) hi = t; else lo = t;'],

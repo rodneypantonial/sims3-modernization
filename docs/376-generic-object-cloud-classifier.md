@@ -235,7 +235,7 @@ the fallback EA already has for an object that is not there.
    - an NPC whose car sits on a clouded lot gets a newly spawned car (EA's own spawn path); once the NPC is off screen, the NPC
      and that car are removed (§11.2 NPC Sim);
    - opportunities that target a clouded lot are not offered;
-   - wishes about clouded objects drop.
+   - wishes about clouded objects drop (household Sims' wishes excepted since 12-10: every wish GC-10 touched was a household Sim's, see §11.8).
 3. **Time stands still on a clouded lot.** Its alarms are ended or parked (§11.2 Alarm) and caught up once when the lot comes
    back (random-equal, the tomb-treasure rule; the GalleryShop daily sale is one catch-up fire, D3).
 4. **Bulk mod readers (NRaas) miss clouded objects** (D2, as today for born EA objects). When a lot loads back in, their walk
@@ -444,7 +444,15 @@ handoff).
   `[Compaction] Enabled=0`; `ThresholdMB` and the Apex MemoryGuard floor are read with Compaction off too). Pure `CpTight`
   in the native selftest. Log `compaction: memory gate TIGHT|loose (largest free N MB, threshold T MB)` on change. Managed
   `HpTight` asks at most every 10 s; no answer (no ts3native, `[UserDiag]` off) = loose. ts3native 0.36.312-hhplan.
-- GC-10 forget (wishes): under a tight gate `RcHouseLots` walks the household without its `DreamsAndPromisesManager` subtrees
+- **Removed 12-10 (`bugfix/household-wishes-1210`)**: the GC-10 wish forget below cancelled wishes of `Household.ActiveHousehold`
+  Sims only (it walked `hh.AllActors`), i.e. always household Sims, ON by default in the 1208 folds, outside every exception of
+  the household rule (not a crash guard, not realistic-only) [verified, source]. Now no wish is cancelled and a wish-reached lot
+  is held at any memory level (`RcHouseLots` walks wishes with the household); `CloudedHouseholdCore.Verdict` and `kForget` are
+  gone. Memory relief under the tight gate comes from non-household lots, which cloud as before. Guard:
+  `tools/selftest/cloudedhousehold` fails on any wish edit (`CancelDream`, `mDreamNodes`, `RemoveActiveNode`, `BreakPromise`)
+  in a clouding / far-Sim / de-sim shell.
+  The text below is history.
+- GC-10 forget (wishes, removed 12-10): under a tight gate `RcHouseLots` walks the household without its `DreamsAndPromisesManager` subtrees
   and walks them apart (`HpWishLots`); a wish-only lot is kept unless `Verdict` says forget (no household Sim within 250 m,
   not the active home; an unreadable Sim = near). At the re-cloud page-out the unpromised wishes (`mDreamNodes`,
   `mDisplayedDreamNodes`, subject type Object, `mObject.LotCurrent` = the lot) are collected before `OutBegin` and dropped
