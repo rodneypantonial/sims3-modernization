@@ -34,9 +34,11 @@ namespace Ts3Fixes
     //   Creation hand-back (docs/406 §9.7): every Sim.OnCreation runs Career.OnLoadFixup (Sim.cs:51953-51955), which re-arms
     //   EA's work-day alarms (Career.cs:2716-2719), for EA's Instantiate overloads, NRaas Instantiation.Perform* (which bypass
     //   them) and story paths alike (callers C1-C12). FcOnCreation runs after that body on the shared §159 creation hook
-    //   (RhGateSimHook, CloudedRhGate.cs) and ends far ownership at once: settle to the creation hour (the running shift
-    //   pro rata), record marked handed (the model stops), the rest (Pending, L1 re-arm) in the next frame's reattach, which
-    //   then adds no work-day set of its own when EA's is armed (SetupNeeded). A household / selected / unknown-scope Sim has
+    //   (RhGateSimHook, CloudedRhGate.cs) and ends far ownership at once: the amounts settled to the creation hour (the
+    //   running shift pro rata), record marked handed (the model stops), nothing paid or written there (EA's GotPaidEvent
+    //   would reach a half-created Sim). The next frame's reattach applies pay, performance, Pending and the L1 re-arm
+    //   together once the Sim is set up (FcSimReady; else up to HandWaitMax frames, then anyway, logged; Sim gone: no pay,
+    //   logged), and adds no work-day set of its own when EA's is armed (SetupNeeded). A household / selected / unknown-scope Sim has
     //   no record: a counted no-op.
     //   Save: nothing of ours is saved; the Career object is the far state (docs/406 §8.5). Records are runtime only.
     // Counters [6207-6218] (docs/registry.md): detached, settles, shifts, pay, promotes applied, demotes applied,
@@ -124,8 +126,16 @@ namespace Ts3Fixes
                     Career c = d == null ? null : d.Occupation as Career;
                     int a = FC.ReattachRule(d != null && d.IsValidDescription, c != null && c == sFcJob[id] && c.CurLevel != null,
                         FcPlayer(d), d != null && d.CreatedSim != null, FcHeld(id), on, sFc[id].Handed);
-                    if (a == FC.AStay) FcSettle(id, d, c, now, false);
-                    else FcReattach(id, a, now);
+                    if (a == FC.AStay) { FcSettle(id, d, c, now, false); continue; }
+                    if (a == FC.AHanded)
+                    {
+                        FC.Rec hr = sFc[id];
+                        int h = FC.HandRule(d.CreatedSim != null, FcSimReady(d), hr.Wait, sFcTune.HandWaitMax);
+                        if (h == FC.HWait) { hr.Wait++; sFcDue = true; continue; }   // next frame again, bounded
+                        if (h == FC.HGone) { FcHandGone(id, d); continue; }
+                        hr.Late = h == FC.HLate;
+                    }
+                    FcReattach(id, a, now);
                 }
                 Dictionary<ulong, SimDescription> far = on ? FcFarSet() : null;
                 if (far != null)
@@ -162,8 +172,10 @@ namespace Ts3Fixes
                 if (h == FC.HMust0) { FcCount(FcMust0, 1); return; }   // never detached by rule: no model pay
                 Career c = d.Occupation as Career;
                 if (c == null || c != sFcJob[d.SimDescriptionId] || c.CurLevel == null || !FcReflect()) return;   // gone: the pass drops it
-                FC.Settle s = FcSettle(d.SimDescriptionId, d, c, FcNowH(), true);
-                FcLog("handback sim=" + d.FullName + " shifts=" + s.Shifts + " paid=" + s.Pay + (s.Partial ? " partial" : "") + " " + FC.Line(r));
+                // amounts only: no pay and no performance write while the Sim is half created (docs/406 §9.8 pre-mortem 8); the next frame applies them
+                FC.Settle s = FC.HandCompute(r, FcJob(c), sFcTune, FcNowH());
+                if (s.Shifts > 0 || s.Pay > 0) { FcCount(FcSettles, 1); FcCount(FcShifts, s.Shifts); }
+                FcLog("handback sim=" + d.FullName + " shifts=" + s.Shifts + " due=" + r.DuePay + (s.Partial ? " partial" : "") + " " + FC.Line(r));
             }
             catch (Exception e) { FcCount(FcErrors, 1); FcLog("handback threw " + e.GetType().Name + ": " + e.Message); }
         }
@@ -212,14 +224,36 @@ namespace Ts3Fixes
             FC.Settle s = FC.Run(r, FcJob(c), sFcTune, now, close);
             if (s.Shifts == 0 && s.Pay == 0) return s;
             FcCount(FcSettles, 1); FcCount(FcShifts, s.Shifts);
-            if (s.Pay > 0)
-            {
-                if (FcPlayer(d)) FcCount(FcMust0, 1);
-                else { c.PayOwnerSim((int)Math.Min(s.Pay, int.MaxValue), GotPaidEvent.PayType.kCareerNormalPay); FcCount(FcPay, s.Pay); }
-            }
+            FcPayOut(d, c, s.Pay);
             sFcPerfF.SetValue(c, r.Perf);
             if (s.Cut) FcLog("settle cut at " + sFcTune.MaxDays + " days sim=" + d.FullName);
             return s;
+        }
+
+        static void FcPayOut(SimDescription d, Career c, long pay)
+        {
+            if (pay <= 0) return;
+            if (FcPlayer(d)) FcCount(FcMust0, 1);
+            else { c.PayOwnerSim((int)Math.Min(pay, int.MaxValue), GotPaidEvent.PayType.kCareerNormalPay); FcCount(FcPay, pay); }
+        }
+
+        // hand-back apply gate: the Sim EA's creation made is in the world with its queue and autonomy (Sim.OnCreation done, placed)
+        static bool FcSimReady(SimDescription d)
+        {
+            Sim s = d.CreatedSim;
+            return s != null && !s.HasBeenDestroyed && s.InWorld && s.SimDescription == d && s.InteractionQueue != null && s.Autonomy != null;
+        }
+
+        // hand-back whose Sim is gone again before the apply: nothing paid, nothing applied, log only (docs/406 §9.8 pre-mortem 8)
+        static void FcHandGone(ulong id, SimDescription d)
+        {
+            FC.Rec r = sFc[id];
+            Career c = sFcJob[id];
+            sFc.Remove(id); sFcDesc.Remove(id); sFcJob.Remove(id);
+            long due = FC.TakeDue(r);
+            if (r.Pending != 0) FcCount(FcLost, 1);
+            FcL1Rearm(id, d, c, false);
+            FcLog("handback gone sim=" + d.FullName + " (no Sim at the apply) unpaid=" + due + " " + FC.Line(r));
         }
 
         static void FcReattach(ulong id, int why, double now)
@@ -238,7 +272,13 @@ namespace Ts3Fixes
             try
             {
                 sFc[id] = r;   // FcSettle reads the record
-                if (why != FC.APlayer && why != FC.AHanded) FcSettle(id, d, c, now, true);   // handed: settled at its creation
+                if (why == FC.AHanded)
+                {
+                    FcPayOut(d, c, FC.TakeDue(r));   // settled at the creation, paid here once, with the levels and the re-arm
+                    sFcPerfF.SetValue(c, r.Perf);
+                    if (r.Late) FcLog("handback late sim=" + d.FullName + " (not set up after " + r.Wait + " frames, applied anyway)");
+                }
+                else if (why != FC.APlayer) FcSettle(id, d, c, now, true);
                 sFc.Remove(id);
                 int from = c.CurLevel.Level;
                 if (d.CreatedSim != null && why != FC.APlayer)

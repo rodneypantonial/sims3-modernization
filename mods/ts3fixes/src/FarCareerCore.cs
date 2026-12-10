@@ -52,6 +52,7 @@ namespace Ts3Fixes
             public float PerfLo = -6f, PerfHi = 12f;   // per worked shift; mean +3: one promotion in about 33 shifts [inferred plausible]
             public float Max = 100f, Min = -100f;      // Career.cMaxPerformance / cMinPerformance; EA promotes at >= 100 (PromoteIfShould)
             public int MaxDays = 3650;                 // bound of one settle; a longer stretch is cut (Cut = true)
+            public int HandWaitMax = 30;               // frames a hand-back waits for a fully set-up Sim before it applies anyway (logged)
         }
 
         // The job as EA reads it now (CurLevel getters): start hour, shift length in hours, pay per hour incl. extras and
@@ -68,6 +69,9 @@ namespace Ts3Fixes
             public long Paid;      // simoleons paid by the model in this stretch
             public int Shifts;     // shifts worked in this stretch
             public bool Handed;    // a creation settled it to its hour and ended far ownership (docs/406 §9.7 hand-back)
+            public long DuePay;    // hand-back: settled at the creation, paid in the next frame's apply (TakeDue, once)
+            public int Wait;       // hand-back: frames waited for a fully set-up Sim
+            public bool Late;      // hand-back: applied after HandWaitMax frames without a set-up Sim
         }
 
         // Creation hand-back (docs/406 §9.7): every Sim.OnCreation runs Career.OnLoadFixup (Sim.cs:51953-51955), which re-arms
@@ -80,6 +84,36 @@ namespace Ts3Fixes
             if (!recorded || handed) return HNone;   // handed already (a second creation before the next pass): settled once
             if (playerOrUnknown) return HMust0;
             return HBack;
+        }
+
+        // Hand-back apply (docs/406 §9.8 pre-mortem 8, decision 12-10): at the creation only the amounts are computed (HandCompute) and
+        // the model stops; nothing is paid there: EA's PayOwnerSim sends GotPaidEvent(CreatedSim) and its listeners would read a
+        // half-created Sim. The next frame applies pay, performance, levels and the re-arm together once the Sim is fully set up
+        // (HApply); not set up after HandWaitMax frames: applied anyway and logged (HLate); no Sim by then: nothing paid, logged (HGone).
+        public const int HWait = 0, HApply = 1, HLate = 2, HGone = 3;
+        public static int HandRule(bool hasSim, bool ready, int waited, int maxWait)
+        {
+            if (!hasSim) return HGone;
+            if (ready) return HApply;
+            if (waited < maxWait) return HWait;
+            return HLate;
+        }
+
+        // the creation side: settle to the creation hour (a running shift pro rata), keep the pay for the apply, model stopped
+        public static Settle HandCompute(Rec r, Job j, Tune t, double now)
+        {
+            Settle s = Run(r, j, t, now, true);
+            r.DuePay += s.Pay;
+            r.Handed = true;
+            return s;
+        }
+
+        // the apply side: the settled pay leaves the record exactly once
+        public static long TakeDue(Rec r)
+        {
+            long p = r.DuePay;
+            r.DuePay = 0;
+            return p;
         }
 
         // the reattach's OnSetupWorkDayAlarms(false) only when none of that kind is armed: EA's re-arm at creation set the end

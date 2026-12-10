@@ -17,6 +17,23 @@ static class FarCareerTest
     static FC.Rec Rec(double fromH, float perf) { FC.Rec r = new FC.Rec(); r.Id = 0x1234ABCDUL; r.FromH = fromH; r.Perf = perf; return r; }
     static FC.Tune Fixed(float step) { FC.Tune t = new FC.Tune(); t.PerfLo = step; t.PerfHi = step; return t; }
 
+    // the FcTick hand-back loop (FarCareer.cs): one HandRule per frame; wait = next frame; gone = due dropped; else due paid once
+    static long Apply(FC.Rec r, bool[] hasSim, bool[] ready, int max, out int outcome, out int frames)
+    {
+        outcome = FC.HWait; frames = 0;
+        for (int f = 0; f < hasSim.Length; f++)
+        {
+            frames = f + 1;
+            int h = FC.HandRule(hasSim[f], ready[f], r.Wait, max);
+            outcome = h;
+            if (h == FC.HWait) { r.Wait++; continue; }
+            if (h == FC.HGone) { FC.TakeDue(r); return 0; }
+            r.Late = h == FC.HLate;
+            return FC.TakeDue(r);
+        }
+        return 0;
+    }
+
     static int Main()
     {
         // detach rule: player first (even with the switch off), then off, no career, has a Sim, at work
@@ -134,6 +151,73 @@ static class FarCareerTest
         s = FC.Run(r, Office(5, 4), t, 20 * 24 + 12, true); paid += s.Pay; shifts += s.Shifts;
         Ok(r.Paid == paid && r.Shifts == shifts && r.Perf >= -100f && r.Perf <= 100f && r.Pending >= -4 && r.Pending <= 5, "record = sum of settles, perf in range");
         Ok(FC.Line(r).Contains("pending=" + r.Pending) && FC.Line(r).StartsWith("id=0x"), "log line");
+
+        // ---- creation hand-back (docs/406 §9.7) ----
+        // handed wins over every later state except gone / player; the 6-argument form is never handed
+        Ok(FC.ReattachRule(true, true, false, true, true, true, true) == FC.AHanded, "reattach: handed before live");
+        Ok(FC.ReattachRule(true, true, false, false, true, true, true) == FC.AHanded, "reattach: handed before stay (no settle twice)");
+        Ok(FC.ReattachRule(true, true, true, true, true, true, true) == FC.APlayer, "reattach: player before handed");
+        Ok(FC.ReattachRule(false, true, false, true, true, true, true) == FC.AGone, "reattach: gone before handed");
+        Ok(FC.ReattachRule(true, true, false, false, true, true, false) == FC.AStay, "reattach: not handed stays");
+        // creation rule: no record = nothing; handed already = nothing (one hand-back); a player record = must-be-0
+        Ok(FC.CreationRule(false, false, false) == FC.HNone && FC.CreationRule(false, false, true) == FC.HNone, "creation: no record, nothing");
+        Ok(FC.CreationRule(true, true, false) == FC.HNone, "creation: second creation before the pass, nothing");
+        Ok(FC.CreationRule(true, false, true) == FC.HMust0, "creation: player record = must-be-0");
+        Ok(FC.CreationRule(true, false, false) == FC.HBack, "creation: far record handed back");
+        Ok(!FC.SetupNeeded(true) && FC.SetupNeeded(false), "setup: only when EA's end handle is not armed");
+        Ok(FC.Runners(true, true, false) == 2 && FC.Runners(true, true, true) == 1 && FC.Runners(false, true, false) == 1
+            && FC.Runners(true, false, false) == 1 && FC.Runners(false, false, false) == 0, "runners: EA + unhanded record");
+
+        // docs/406 §9.8 pre-mortem 8 (decision 12-10): amounts at the creation, nothing paid there; applied exactly once in a later frame
+        r = Rec(8 * 24, 10f);   // Monday 0:00, creation at 13:00 mid shift
+        s = FC.HandCompute(r, Office(9, 0), Fixed(5f), 8 * 24 + 13);
+        Ok(r.Handed && s.Partial && s.Pay == 80 && r.DuePay == 80 && r.FromH == 8 * 24 + 13 && r.Perf == 10f,
+            "creation: settled to the hour pro rata, pay kept as due (" + r.DuePay + "), model stopped");
+        Ok(FC.CreationRule(true, r.Handed, false) == FC.HNone && r.DuePay == 80, "creation twice: due unchanged");
+        int got; int frames;
+        long paid1 = Apply(r, new bool[] { true }, new bool[] { true }, 30, out got, out frames);
+        Ok(got == FC.HApply && frames == 1 && paid1 == 80 && r.DuePay == 0, "apply: next frame, paid once (" + paid1 + ")");
+        Ok(FC.TakeDue(r) == 0, "apply: a second take pays nothing");
+        r = Rec(8 * 24, 10f); FC.HandCompute(r, Office(9, 0), Fixed(5f), 8 * 24 + 13);
+        long paid2 = Apply(r, new bool[] { true, true, true, true }, new bool[] { false, false, false, true }, 30, out got, out frames);
+        Ok(got == FC.HApply && frames == 4 && r.Wait == 3 && paid2 == 80 && !r.Late, "apply: waits for a set-up Sim, then once");
+        r = Rec(8 * 24, 10f); FC.HandCompute(r, Office(9, 0), Fixed(5f), 8 * 24 + 13);
+        bool[] yes = new bool[40], no = new bool[40]; for (int k = 0; k < 40; k++) yes[k] = true;
+        long paid3 = Apply(r, yes, no, 30, out got, out frames);
+        Ok(got == FC.HLate && frames == 31 && paid3 == 80 && r.Late, "apply: never set up, applied anyway after 30 frames (frames " + frames + ")");
+        r = Rec(8 * 24, 10f); FC.HandCompute(r, Office(9, 0), Fixed(5f), 8 * 24 + 13);
+        long paid4 = Apply(r, new bool[] { false }, new bool[] { false }, 30, out got, out frames);
+        Ok(got == FC.HGone && paid4 == 0 && r.DuePay == 0, "Sim gone before the next frame: no pay");
+        r = Rec(8 * 24, 10f); FC.HandCompute(r, Office(9, 0), Fixed(5f), 8 * 24 + 13);
+        long paid5 = Apply(r, new bool[] { true, true, false }, new bool[] { false, false, false }, 30, out got, out frames);
+        Ok(got == FC.HGone && paid5 == 0 && frames == 3, "Sim gone while waiting: no pay");
+        Ok(FC.HandRule(true, false, 29, 30) == FC.HWait && FC.HandRule(true, false, 30, 30) == FC.HLate
+            && FC.HandRule(true, true, 99, 30) == FC.HApply && FC.HandRule(false, true, 0, 30) == FC.HGone, "hand rule edges");
+        Ok(new FC.Tune().HandWaitMax > 0 && new FC.Tune().HandWaitMax <= 120, "wait bound set (frames)");
+
+        // caller classes C1-C12 (docs/406 §9.7): description source -> record / player, then what the creation and the apply do
+        //   (a) C1 household: player, no record. (b) C2-C5 existing NPCs, (c) C10-C12 NRaas: a far worker with a record.
+        //   (d) C6-C9 students, service, fresh, dead/load: no record. C12 SafeStore: a second creation before the pass.
+        string[] cls = { "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12" };
+        char[] kind = { 'a', 'b', 'b', 'b', 'b', 'd', 'd', 'd', 'd', 'c', 'c', 'c' };
+        for (int k = 0; k < cls.Length; k++)
+        {
+            bool rec = kind[k] == 'b' || kind[k] == 'c', player = kind[k] == 'a';
+            int h = FC.CreationRule(rec, false, player);
+            if (!rec)
+            {
+                Ok(h == FC.HNone && FC.Runners(true, false, false) == 1, cls[k] + " (" + kind[k] + "): no record, EA's set alone");
+                continue;
+            }
+            FC.Rec cr = Rec(8 * 24, 20f); cr.Id = (ulong)(0x100 + k);
+            FC.HandCompute(cr, Office(3, 3), Fixed(5f), 8 * 24 + 13);
+            bool twice = cls[k] == "C12" && FC.CreationRule(true, cr.Handed, false) != FC.HNone;   // SafeStore: second OnLoadFixup
+            Ok(h == FC.HBack && !twice && FC.Runners(true, true, cr.Handed) == 1 && !FC.SetupNeeded(true)
+                && FC.ReattachRule(true, true, false, true, true, true, cr.Handed) == FC.AHanded,
+                cls[k] + " (" + kind[k] + "): handed back once, one runner, EA's set kept");
+            long p = Apply(cr, new bool[] { true }, new bool[] { true }, 30, out got, out frames);
+            Ok(p == 80 && FC.TakeDue(cr) == 0, cls[k] + ": paid once at the apply");
+        }
 
         Console.WriteLine("farcareer selftest: " + sPass + " passed, " + sFail + " failed");
         return sFail == 0 ? 0 : 1;

@@ -42,11 +42,40 @@ const MUT: [string, string, string][] = [
   ['draw ignores day', 'ulong z = id ^ (ulong)day * 0x9E3779B97F4A7C15UL;', 'ulong z = id;'],
   ['bound ignored', 'if (d1 - d0 > t.MaxDays) { d1 = d0 + t.MaxDays; s.Cut = true; }', ''],
   ['perf floor lost at level 1', 'else p = t.Min;', 'else { }'],
+  // creation hand-back (docs/406 §9.7 design, §9.8 as built)
+  ['handed not winning', '            if (handed) return AHanded;\n', ''],
+  ['second creation hands back again', 'if (!recorded || handed) return HNone;', 'if (!recorded) return HNone;'],
+  ['player record handed back', '            if (playerOrUnknown) return HMust0;\n', ''],
+  ['setup always', 'public static bool SetupNeeded(bool endArmed) { return !endArmed; }', 'public static bool SetupNeeded(bool endArmed) { return true; }'],
+  ['runners ignore handed', '(recorded && !handed ? 1 : 0)', '(recorded ? 1 : 0)'],
+  ['gone not first', '            if (!hasSim) return HGone;\n            if (ready) return HApply;', '            if (ready) return HApply;\n            if (!hasSim) return HGone;'],
+  ['wait off by one', 'if (waited < maxWait) return HWait;', 'if (waited <= maxWait) return HWait;'],
+  ['wait unbounded', '            if (waited < maxWait) return HWait;\n            return HLate;', '            return HWait;'],
+  ['no wait (apply half created)', '            if (waited < maxWait) return HWait;\n', ''],
+  ['due not kept at creation', '            r.DuePay += s.Pay;\n', ''],
+  ['creation not closed', 'Settle s = Run(r, j, t, now, true);', 'Settle s = Run(r, j, t, now, false);'],
+  ['creation does not stop the model', '            r.Handed = true;\n', ''],
+  ['due paid twice', '            r.DuePay = 0;\n', ''],
+];
+
+// game-side mutants: each one alone must make a shape pin fail (§9.8 pre-mortem 8: no pay at creation, once next frame, gone = no pay)
+const FC_MUT: [string, string, string][] = [
+  ['pay during creation', 'FC.Settle s = FC.HandCompute(r, FcJob(c), sFcTune, FcNowH());', 'FC.Settle s = FcSettle(d.SimDescriptionId, d, c, FcNowH(), true);'],
+  ['perf written during creation', 'FC.Settle s = FC.HandCompute(r, FcJob(c), sFcTune, FcNowH());', 'FC.Settle s = FC.HandCompute(r, FcJob(c), sFcTune, FcNowH()); sFcPerfF.SetValue(c, r.Perf);'],
+  ['apply pays the due without taking it', 'FcPayOut(d, c, FC.TakeDue(r));', 'FcPayOut(d, c, r.DuePay);'],
+  ['apply pays nothing', 'FcPayOut(d, c, FC.TakeDue(r));', 'FC.TakeDue(r);'],
+  ['no wait gate', 'if (h == FC.HWait) { hr.Wait++; sFcDue = true; continue; }', ''],
+  ['wait not in the next frame', 'if (h == FC.HWait) { hr.Wait++; sFcDue = true; continue; }', 'if (h == FC.HWait) { hr.Wait++; continue; }'],
+  ['gone pays', 'long due = FC.TakeDue(r);', 'long due = FC.TakeDue(r); FcPayOut(d, c, due);'],
+  ['gone takes the apply path', 'if (h == FC.HGone) { FcHandGone(id, d); continue; }', ''],
+  ['ready gate without InWorld', 's.InWorld && ', ''],
+  ['late not logged', 'if (r.Late) FcLog(', 'if (false) FcLog('],
 ];
 
 // game side: pinned by text (the game DLLs are not loadable here)
-function shape(): [string, boolean][] {
-  const fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8'), ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
+const body = (src: string, sig: string) => { const i = src.indexOf(sig); if (i < 0) return ''; const j = src.indexOf('\n        static ', i + sig.length); return src.slice(i, j < 0 ? undefined : j); };
+function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, boolean][] {
+  const gate = readFileSync(join(SRC, 'CloudedRhGate.cs'), 'utf8'), ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
   const fx = readFileSync(join(SRC, 'Fixes.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
   const reg = existsSync(join(ROOT, 'docs', 'registry.md')) ? readFileSync(join(ROOT, 'docs', 'registry.md'), 'utf8') : '';
   return [
@@ -57,11 +86,25 @@ function shape(): [string, boolean][] {
     ['active household never detached (must-be-0)', /d\.Household == Household\.ActiveHousehold\) \{ FcCount\(FcMust0, 1\); return; \}/.test(fc)],
     ['L1 removes alarms like Career.Cleanup, never the virtual Cleanup', /sFcCleanM\.Invoke\(c, null\)/.test(fc) && /"CleanUpAlarmHandles"/.test(fc) && !/\bc\.Cleanup\(\)/.test(fc)
       && ['mRegularWorkDayHourAfterStartHandle', 'mRegularWorkDayFastWalkHandle', 'mRegularWorkDayRunHandle'].every(f => fc.includes(`"${f}"`))],
-    ['pay through EA PayOwnerSim, never to a player', /if \(FcPlayer\(d\)\) FcCount\(FcMust0, 1\);\s*else \{ c\.PayOwnerSim\(/.test(fc)],
+    ['pay through EA PayOwnerSim, never to a player', /if \(FcPlayer\(d\)\) FcCount\(FcMust0, 1\);\s*else \{ c\.PayOwnerSim\(/.test(fc) && (fc.match(/\.PayOwnerSim\(/g) ?? []).length === 1],
     ['performance written into Career.mPerformance', /"mPerformance"/.test(fc) && /sFcPerfF\.SetValue\(c, r\.Perf\)/.test(fc)],
     ['level changes only with a Sim (docs/349 C-b)', /if \(d\.CreatedSim != null && why != FC\.APlayer\)\s*\{\s*for \(int i = 0; i < r\.Pending; i\+\+\) \{ if \(c\.CurLevel\.NextLevels\.Count == 0\) break; c\.PromoteSim\(\);/.test(fc)
       && /if \(c\.CurLevel\.Level <= 1\) break; c\.DemoteSim\(\);/.test(fc)],
-    ['re-arm as Career.OnLoadFixup (false), only with a CareerLoc', /if \(c\.CareerLoc != null && d\.Occupation == c\) \{ sFcSetupM\.Invoke\(c, new object\[\] \{ false \}\)/.test(fc)],
+    ['re-arm as Career.OnLoadFixup (false), only with a CareerLoc, only when EA has none armed', /if \(c\.CareerLoc != null && d\.Occupation == c\)\s*\{[^}]*if \(FC\.SetupNeeded\(\(AlarmHandle\)sFcEndF\.GetValue\(c\) != AlarmHandle\.kInvalidHandle\)\) sFcSetupM\.Invoke\(c, new object\[\] \{ false \}\);\s*else FcHCount\(FcKept\);/.test(fc)],
+    // creation hand-back (docs/406 §9.8), pre-mortem 8 decision 12-10
+    ['creation hook: after EA body, shared install, before the household guards', /CreateOrig\(\);\s*Sim s = \(Sim\)\(object\)this;[^}]*FcOnCreation\(s\.SimDescription\);/.test(gate)
+      && /static void ApplyFarCareerCreation\(\)\s*\{\s*if \(!Instantiator\.kFarCareer\) return;\s*bool ok = RhGateCreateInstall\(\);/.test(fc)
+      && /ApplyFarCareerCreation\(\);[^\n]*\n\s*ApplyCloudedRabbitHoleHousehold\(\);/.test(fx)],
+    ['creation: amounts only, no pay or performance write (§9.8 pre-mortem 8)', /FC\.Settle s = FC\.HandCompute\(r, FcJob\(c\), sFcTune, FcNowH\(\)\);/.test(body(fc, 'static void FcOnCreation('))
+      && !/PayOwnerSim|FcPayOut|FcSettle\(|sFcPerfF\.SetValue|PromoteSim|DemoteSim/.test(body(fc, 'static void FcOnCreation('))],
+    ['creation: player / unknown scope never handed back (counted no-op, must-be-0)', /if \(h == FC\.HNone\) \{ if \(player\) FcHCount\(FcHandNoop\); return; \}/.test(fc) && /if \(h == FC\.HMust0\) \{ FcCount\(FcMust0, 1\); return; \}/.test(fc)],
+    ['tick: hand rule per frame, wait = next frame (bounded), gone = log only', /int h = FC\.HandRule\(d\.CreatedSim != null, FcSimReady\(d\), hr\.Wait, sFcTune\.HandWaitMax\);\s*if \(h == FC\.HWait\) \{ hr\.Wait\+\+; sFcDue = true; continue; \}[^\n]*\s*if \(h == FC\.HGone\) \{ FcHandGone\(id, d\); continue; \}\s*hr\.Late = h == FC\.HLate;/.test(fc)],
+    ['ready: in world, not destroyed, linked, queue and autonomy', /return s != null && !s\.HasBeenDestroyed && s\.InWorld && s\.SimDescription == d && s\.InteractionQueue != null && s\.Autonomy != null;/.test(fc)],
+    ['apply: due paid once with performance, then levels and re-arm (late logged)', /if \(why == FC\.AHanded\)\s*\{\s*FcPayOut\(d, c, FC\.TakeDue\(r\)\);[^\n]*\n\s*sFcPerfF\.SetValue\(c, r\.Perf\);\s*if \(r\.Late\) FcLog\(/.test(fc)
+      && (fc.match(/FC\.TakeDue\(r\)/g) ?? []).length === 2],
+    ['gone: no pay, no levels, log only', /long due = FC\.TakeDue\(r\);/.test(body(fc, 'static void FcHandGone(')) && /FcLog\("handback gone/.test(body(fc, 'static void FcHandGone('))
+      && !/PayOwnerSim|FcPayOut|PromoteSim|DemoteSim|sFcSetupM/.test(body(fc, 'static void FcHandGone('))],
+    ['counters 6242-6244 in registry', /kFcH = 6242/.test(fc) && /kFcHN = 3/.test(fc) && /\| 6242-6244 \| far-Sim career creation hand-back/.test(reg)],
     ['ticked from UdTick, reset with UdReset', /FcTick\(\);/.test(ud) && /UdReset\(\) \{ UhReset\(\); FcReset\(\);/.test(ud)],
     ['go-live post-hook after EA Instantiate', /Sim s = PosOrig\([^]{0,200}if \(s != null && sFc\.Count > 0\) FcGoLive\(/.test(ud)],
     ['no save path of ours (runtime records only)', !/SaveGame|Persistable|ISaveable/.test(fc)],
@@ -79,7 +122,13 @@ if (args.includes('--mutate')) {
     if (!core.includes(a)) { console.log(`MUTANT ANCHOR MISSING: ${name}`); survivors.push(name); continue; }
     if (run(core.replace(a, b), `-m${i}`)) survivors.push(name);
   }
-  console.log(`farcareer mutation: ${MUT.length - survivors.length}/${MUT.length} killed` + (survivors.length ? '; SURVIVED: ' + survivors.join(', ') : ''));
+  const fcSrc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8');
+  for (const [name, a, b] of FC_MUT) {
+    if (!fcSrc.includes(a)) { console.log(`MUTANT ANCHOR MISSING: ${name}`); survivors.push(name); continue; }
+    if (shape(fcSrc.replace(a, b)).every(([, ok]) => ok)) survivors.push(name);
+  }
+  const all = MUT.length + FC_MUT.length;
+  console.log(`farcareer mutation: ${all - survivors.length}/${all} killed` + (survivors.length ? '; SURVIVED: ' + survivors.join(', ') : ''));
   process.exit(survivors.length ? 1 : 0);
 }
 if (args.includes('--cov')) {

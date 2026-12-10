@@ -9493,6 +9493,12 @@ Renumber at merge if §784 is taken.
 | I-784-9 | 406 §8.3 | A paged-in rabbit hole keeps its object id, so the saved owner id binds it again | docs/370 §65.2 (EA stream path, inferred there) | inferred; fallback by lot + class + career |
 | I-784-10 | 406 §8.6 | Option (i) unloads about 10-12 of 14 rabbit holes on SV for a household without children (5-8 with), similar on BP; option (ii) about 1 of 14 on SV, 1-2 on BP | kinds per world and the §8.4 keep rules; combo children not counted | inferred; an `rhfar` dry run lists the eligible set |
 | I-784-11 | 406 §8.5 | The clouded save path writes an out rabbit-hole lot correctly (every rabbit hole is in under docs/370 §200 today) | not traced | inferred; save-reload job |
+## 794. Far career creation hand-back as built (2026-12-10, docs/406 §9.8, built, not run)
+
+- [inferred] `FcSimReady` (not destroyed, in world, linked, interaction queue and autonomy) means "fully set up" for every `GotPaidEvent` listener; EA's `Instantiate` finishes its set-up in the same call after `CreateObject` (`SimDescription.cs:4840-4875`, verified), NRaas `Instantiation.Perform*` the same way (not read). Check: `farrhl1-sv` `create` / `one` steps: `handback` reattach line, no `handback late`, no ScriptError.
+- [inferred] 30 frames is enough for every creation path to finish; a late apply is logged (`handback late`). Check: count of `handback late` lines over a correctness run is 0.
+- [inferred] Dropping the due when the Sim is gone before the apply loses at most one settle stretch and stays plausible (the far model restarts at the next detach). Check: `handback gone` lines are rare (none expected in `farrhl1-sv`).
+
 ## 789. Far-rh L1 completion: ProSports, demotion, carpool, go-to-work (2026-12-10, docs/406 §9.6, built, not run)
 
 - [inferred] The go-to-work one-shot window rule (reattach 0 < h < 2 before a work-day start runs EA's two-hours-before handler once; exactly 2 h is left to the re-armed day alarm). Check: `farcareer-bp` / `farrhl1-sv` with a reattach inside the window (gotowork counter 1, no second one-shot).
