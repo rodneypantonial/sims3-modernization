@@ -15,5 +15,11 @@ namespace Ts3Fixes
             if (leverOn) return kPageIn;
             return player ? kHhPageIn : kSkip;
         }
+
+        // docs/370 §203: H8 (Sim.InternalOnSetLotCurrent) runs inside EA's native lot-membership event, so its page-ins move to the
+        // next CbStep when the switch is on; a harness arm (venuetele / arrive) reads the result in the same call and keeps the old order
+        public static bool ArrivalDefers(bool switchOn, bool harnessArm) { return switchOn && !harnessArm; }
+        // a queued arrival runs cloudedarrive only for a live Sim still standing on that lot (else nothing arrived any more)
+        public static bool ArrivalHolds(bool simLive, bool onLot) { return simLive && onLot; }
     }
 }
