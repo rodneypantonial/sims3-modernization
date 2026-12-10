@@ -470,7 +470,7 @@ namespace Ts3Fixes
                 bool sheltered = World.IsPosInsideGreenhouse(p.Position)
                     || (Sims3.Gameplay.Seasons.SeasonsManager.IsShelteredFromPrecipitation(p) && (!p.IsOutside || ShortcutOn("plantroofshelter")));
                 long tick = now - (long)((dtH - tauH) * tph);
-                int then = CloudedCore.SeasonAt(sSmSeasonT, sSmSeasonS, sSmLogStart, tick, (int)Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason);
+                int then = CloudedCore.SeasonAt(sSmSeasonT, sSmSeasonS, sSmSeasonP, sSmLogStart, tick, (int)Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason);
                 return CloudedCore.SeasonJumpAction(sheltered, tick >= sSmLogStart, then == CloudedCore.kSeasonWinter,
                     Sims3.Gameplay.Seasons.SeasonsManager.FrostLevel > 0.5f, PlantHelper.IsLotAutoPlantGrow(p.LotCurrent));
             }

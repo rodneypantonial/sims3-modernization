@@ -272842,6 +272842,594 @@
     }
   },
   {
+    "id": "clouded-season-settings",
+    "bug": "docs/408: Options can disable seasons and change lengths mid-game; clouded catch-up season math must read the logged previous season and only map current and future seasons to enabled ones",
+    "fix": "ts3fixes CloudedCore.SeasonAt (logged PreviousSeason, IsSeason) + CloudedSeasonMutations sSmSeasonP; ts3agent season_settings + EnabledSeason",
+    "save": "menu",
+    "note": "docs/408 (bugfix/season-settings-live-1210), Sunset Valley (Seasons). Same two-game shape as clouded-catchup-season-jump; in game 2 the current (summer) and next (fall) season are disabled and lengths changed through EA IOptionsModel (season_settings, live only, never SaveOptions), then winter, page in, the season must be an enabled one, the catch-up line shows season-skip, no threw, and reset restores the settings. Logged past days keep the season they really were (docs/408 section 4).",
+    "expect": "season_settings enabled summer=false after set; current_enabled=true on winter; catch-up season-skip>=1, no threw; reset restores summer+fall",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppick"
+          ]
+        },
+        "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
+        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding a fishingspot alarm"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: season Summer (EA ForceRequestSeason through test_env fixed); two days in summer"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: season Winter (a transition event for the memory log); two more days"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: 4:00 winter"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: 12:00 winter"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: 4:00 winter"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 1: 12:00 winter"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .*spots=[0-9]+/[1-9]",
+        "note": "vanilla control: the lot after two days loaded (born=False, on=True: the switch is on, nothing was born)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: season Summer (EA ForceRequestSeason through test_env fixed); two days in summer"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 4:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "summer",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: clock forward to 12:00 (two jumps past 5:00 = two plant growth alarms, day 1 and day 2)"
+      },
+      {
+        "cmd": "season_settings",
+        "args": {
+          "summer": false,
+          "fall": false,
+          "summer_days": 3,
+          "winter_days": 5
+        },
+        "waitS": 3,
+        "mustMatch": "\"enabled\":\\{[^}]*\"summer\":false",
+        "note": "game 2: Options path (EA IOptionsModel): disable the CURRENT (summer) and the NEXT (fall) season, set lengths; EA keeps summer until its shortened end (docs/408)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: season Winter (a transition event for the memory log); two more days"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: 4:00 winter"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: 12:00 winter"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 4,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: 4:00 winter"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 12,
+          "mode": "fixed",
+          "season": "winter",
+          "weather": "sunny",
+          "weather_hours": 48
+        },
+        "waitS": 5,
+        "note": "game 2: 12:00 winter"
+      },
+      {
+        "cmd": "season_settings",
+        "args": {},
+        "waitS": 2,
+        "mustMatch": "\"current_enabled\":true",
+        "note": "game 2: the forced winter is enabled (a disabled season never becomes current; EnabledSeason maps a forced disabled one to the next enabled)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} no-lot|clouded-catchup: state lot=0x[0-9A-F]{16} plants=0 .* born=True",
+        "soft": true,
+        "note": "game 2: the picked lot is still born after two days (no objects)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchuppage"
+          ]
+        },
+        "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
+        "note": "page the picked lot in (why=catchup): census check, day replay, then the catch-up of its own alarms"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the page-in check passes run (the fill stays held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .*spots=[0-9]+/[1-9].* born=False",
+        "note": "after the page-in: compare with the control state line (stages within one or two steps per plant, dead=0, weeds=0, spoiled equal)"
+      },
+      {
+        "cmd": "season_settings",
+        "args": {},
+        "waitS": 2,
+        "mustMatch": "\"current_enabled\":true",
+        "note": "after the page-in: the season is valid (enabled)"
+      },
+      {
+        "cmd": "season_settings",
+        "args": {
+          "reset": true
+        },
+        "waitS": 3,
+        "mustMatch": "\"enabled\":\\{[^}]*\"summer\":true[^}]*\"fall\":true",
+        "note": "reset restores the Options values of the session start (summer + fall enabled again)"
+      },
+      {
+        "cmd": "season_settings",
+        "args": {},
+        "mustMatch": "\"summer\":true",
+        "note": "read back after reset"
+      }
+    ],
+    "regexCases": {
+      "\"enabled\":\\{[^}]*\"summer\":false": {
+        "match": [
+          "{\"enabled\":{\"summer\":false,\"fall\":false,\"winter\":true,\"spring\":true}}"
+        ],
+        "noMatch": [
+          "{\"enabled\":{\"summer\":true,\"fall\":true}}"
+        ]
+      },
+      "\"current_enabled\":true": {
+        "match": [
+          "\"season\":\"Winter\",\"current_enabled\":true,\"next\":\"Spring\""
+        ],
+        "noMatch": [
+          "\"season\":\"Summer\",\"current_enabled\":false"
+        ]
+      },
+      "\"enabled\":\\{[^}]*\"summer\":true[^}]*\"fall\":true": {
+        "match": [
+          "\"enabled\":{\"summer\":true,\"fall\":true,\"winter\":true,\"spring\":true}"
+        ],
+        "noMatch": [
+          "\"enabled\":{\"summer\":false,\"fall\":true}"
+        ]
+      },
+      "\"summer\":true": {
+        "match": [
+          "\"enabled\":{\"summer\":true}"
+        ],
+        "noMatch": [
+          "\"enabled\":{\"summer\":false}"
+        ]
+      }
+    }
+  },
+  {
     "id": "clouded-nevgate-bp",
     "bug": "docs/405 §6: 0x13 (PlumbBob / PaperBoy), video, route (0x39 / 0x3A) and synchronous SACS handlers ran heavy lot work outside the §5 depth gate",
     "fix": "ts3fixes CloudedVenues.cs kCloudedNativeEventDefer: depth raised at the shared dispatchers (World.On* statics, LotManager route handlers, EventQueue.OnNativeEvent)",

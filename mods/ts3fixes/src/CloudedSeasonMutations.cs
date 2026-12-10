@@ -40,7 +40,7 @@ namespace Ts3Fixes
             kSmPiles = 6096, kSmMelt = 6097, kSmBooths = 6098, kSmSnow = 6099;
         const int kSmLogMax = 4096;
         static readonly List<long> sSmSeasonT = new List<long>(), sSmMeltT = new List<long>();
-        static readonly List<int> sSmSeasonS = new List<int>();
+        static readonly List<int> sSmSeasonS = new List<int>(), sSmSeasonP = new List<int>();   // P: the season each transition ended (docs/370 §54.8, docs/408)
         static readonly List<float> sSmMeltA = new List<float>();
         static EventListener sSmSeasonL, sSmMeltL;
         static long sSmLogStart;   // docs/370 §54.8: the clock when the log began; earlier times are unknown (season jump collapses to today)
@@ -48,7 +48,7 @@ namespace Ts3Fixes
         // CbWorldLoaded: this world's log starts empty; listeners only while the switch is on
         static void SmWorldLoaded()
         {
-            sSmSeasonT.Clear(); sSmSeasonS.Clear(); sSmMeltT.Clear(); sSmMeltA.Clear();
+            sSmSeasonT.Clear(); sSmSeasonS.Clear(); sSmSeasonP.Clear(); sSmMeltT.Clear(); sSmMeltA.Clear();
             try { if (sSmSeasonL != null) EventTracker.RemoveListener(sSmSeasonL); if (sSmMeltL != null) EventTracker.RemoveListener(sSmMeltL); } catch (Exception) { }
             sSmSeasonL = sSmMeltL = null;
             sSmLogStart = SimClock.CurrentTicks;
@@ -64,7 +64,7 @@ namespace Ts3Fixes
         static ListenerAction SmOnSeason(Event e)
         {
             SeasonTransitionEvent s = e as SeasonTransitionEvent;
-            if (s != null) { SmAdd(sSmSeasonT, SimClock.CurrentTicks); SmAdd(sSmSeasonS, (int)s.CurrentSeason); }
+            if (s != null) { SmAdd(sSmSeasonT, SimClock.CurrentTicks); SmAdd(sSmSeasonS, (int)s.CurrentSeason); SmAdd(sSmSeasonP, (int)s.PreviousSeason); }
             return ListenerAction.Keep;
         }
 

@@ -9583,3 +9583,7 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - I-792-2 [inferred] which of the two `ChickenCoopClassic` copies the game binds is unknown (they differ). Check: log `cb.Method.DeclaringType.Assembly` in the G1 repro's catch-up line.
 - I-792-3 [inferred] GC-9's `ApOnce` can once-fire `FishTank.OnHungryFishShouldDie` / `OnFilthyFishShouldDie`, `FishBowlBase.KillFish`, `CowPlant.OnStarvationAlarm` (a death from catch-up) because their bodies may not reach a `kReachOutTypes` type. Check: run `CloudedCore.ReachOf` on these four bodies offline (G0 self-test).
 - [inferred] family assignment is by callback name rules, hand-checked only for rows whose policy is not `leave`; the `steps` caps of G1 rows other than the coop are not read yet.
+## 795. Season Options changed mid-game (2026-12-10, docs/408, built, not run)
+- [verified, decompile] Options apply goes IOptionsModel -> SeasonsManager.SetSeasonEnabled / SetSeasonLength -> ProgressManager; disabling the current season keeps it until a shortened end; GetNextEnabledSeason skips disabled seasons; SeasonTransitionEvent carries PreviousSeason.
+- [verified, code read] no length math or season-list cache exists in our code; the only four-season assumption was CloudedCore.SeasonAt (natural order before the first logged transition), fixed to read the logged previous season.
+- [inferred] logged past days of a now-disabled season are what a loaded lot would have shown (EA parity), so they stay; confirm with queue clouded-season-settings-1210 (catch-up season-skip, no threw).
