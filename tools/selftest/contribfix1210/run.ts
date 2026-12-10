@@ -20,6 +20,7 @@ const suites: Record<string, { test: string; cores: string[] }> = {
   epc: { test: join(ROOT, 'tools', 'selftest', 'epcareer', 'EpCareerTest.cs'), cores: ['EpCareerCore.cs'] },
   car2: { test: join(ROOT, 'tools', 'selftest', 'career2', 'Career2Test.cs'), cores: ['Career2Core.cs'] },
   sib: { test: join(ROOT, 'tools', 'selftest', 'sibhits', 'SibHitsTest.cs'), cores: ['SibHitsCore.cs'] },
+  sib12: { test: join(ROOT, 'tools', 'selftest', 'sib1205', 'Sib1205Test.cs'), cores: ['Sib1205Core.cs'] },
   situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
 };
 
@@ -79,6 +80,9 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return true;', what: 'Free: never stands down (#916)' },
   { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return false;', what: 'Free: always stands down (#916)' },
   { suite: 'gate', file: 'FixGateCore.cs', from: 'd.Clear();', to: 'n = n + 0;', what: 'Forget: table kept (leaks of #925 #927 #941 #784 ...)' },
+  { suite: 'sib12', file: 'Sib1205Core.cs', from: 'return !otherDrinkRunning;', to: 'return otherDrinkRunning;', what: 'WjDrop: inverted (#944)' },
+  { suite: 'sib12', file: 'Sib1205Core.cs', from: 'return !otherDrinkRunning;', to: 'return true;', what: 'WjDrop: running Drink ignored (#944)' },
+  { suite: 'sib12', file: 'Sib1205Core.cs', from: 'return !otherDrinkRunning;', to: 'return false;', what: 'WjDrop: never drops (#944)' },
 ];
 let killed = 0;
 for (const m of mutants) {

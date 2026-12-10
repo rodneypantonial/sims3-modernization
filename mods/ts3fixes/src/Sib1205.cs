@@ -109,6 +109,16 @@ namespace Ts3Fixes
             InteractionInstance ii = me as InteractionInstance;
             HorseJump j = ii != null ? ii.Target as HorseJump : null;
             if (j == null) return;
+            bool other = false;
+            try
+            {
+                Sim a = ii.InstanceActor;
+                InteractionInstance cur = a != null && a.InteractionQueue != null ? a.InteractionQueue.GetCurrentInteraction() : null;
+                other = cur != null && !object.ReferenceEquals(cur, ii) && (cur.GetType() == sWjDrink || cur.GetType() == sWjMounted) && object.ReferenceEquals(cur.Target, ii.Target);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { other = true; }  // unknown: leave the entry
+            if (!Sib1205Core.WjDrop(other)) return;
             SibDrop(ShortcutOn("waterjumpgone"), j.StartleSims, ii.InstanceActor, 7403);
         }
 
