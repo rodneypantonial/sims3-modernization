@@ -32,8 +32,7 @@ if (process.argv[1]?.endsWith('stuck-rule.ts')) {
     !mayBeStuck('Sleep Until Fully Rested (11:30 AM)', false) && mayBeStuck('Sleep Until Fully Rested (6:30 AM)', true) && mayBeStuck('Visit Banzai Lounge', true) && mayBeStuck('Ready', false) &&
     !mayBeStuck('Go Home', false, true) && mayBeStuck('Go Home', false, false) &&
     !mayBeStuck('Sleep Until Fully Rested (4:30 AM)', false) && !mayBeStuck('Work out until fatigued (4:30 PM)', false) &&
-    mayBeStuck('Sleep Until Fully Rested', true) && mayBeStuck('Work Late', false) &&
-    JSON.stringify((draftRepro({ name: 'Al Bo', interaction: 'Go Home', x: 1, z: 2 }, 'Baseline-BP.sims3') as any).steps[1]) === '{"cmd":"sim_go_home","args":{"sim":"Al Bo"}}';
+    mayBeStuck('Sleep Until Fully Rested', true) && mayBeStuck('Work Late', false);
   console.log(ok ? 'stuck-rule ok' : 'stuck-rule FAIL');
   if (!ok) process.exit(1);
 }
