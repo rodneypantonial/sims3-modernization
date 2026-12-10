@@ -88,7 +88,7 @@ console.log('check waits for data objects after the replay ok');
 const clear = body('static int CbClearEnsure(');
 const drop = checks.indexOf('CbDropArchTwins('), replay2 = checks.indexOf('CbWorldStartReplay(');
 if (!(drop >= 0 && drop < replay2) || !checks.includes('CbStillOnLot(lot, k.Dropped)')) { console.log('FAIL CbRunChecks: drop architecture twins before the replay, wait until they left'); process.exit(1); }
-if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidden)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
+if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidden, rowFlags)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
 console.log('architecture twins dropped before the replay ok');
 
 // docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
@@ -684,7 +684,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // docs/370 §54.10 catch-up cost: the run over frames and the timer-list cache are wired where a parked alarm can never be saved or
 // paged out, household / unknown scope cancels, the kill switch reaches native q 17, and the cache hit still checks liveness.
 {
-  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
   const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
     inst: rd('mods/ts3fixes/src/Instantiator.cs'), xml: rd('tools/setup/build-fixes.ts'), nat: rd('native/ts3native/ts3native.cpp') };
   type S = typeof srcs;
@@ -746,7 +746,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // catch-ups, the re-cloud day replay) wait for the run's end: a pending run owns them, they run once after the failure verdict
 // (later slice, drain at save / travel / page-out, household / unknown-scope cancel), never for a lot gone, never twice.
 {
-  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8');
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
   const srcs = { cx: rd('CloudedCatchUp.cs'), born: rd('CloudedBorn.cs'), rc: rd('CloudedRecloud.cs') };
   type S = typeof srcs;
   const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
@@ -892,7 +892,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 
 // docs/370 §54.6 catch-up items: each switch ON in source and TUNING_XML, gated in CxAllowed after the §54 lists, CxRun's exits unchanged
 {
-  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
   const cu = rd('mods/ts3fixes/src/CloudedCatchUp.cs');
   const need: [string, string][] = [
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFishingSpots = true;'],
