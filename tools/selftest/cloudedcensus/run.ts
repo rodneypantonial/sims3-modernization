@@ -204,6 +204,21 @@ console.log('round trip names differing classes ok');
   if (pimMut === pim || pimMut.includes('st.Ids.Add(merged[t])')) { console.log('FAIL CbPageInTreeMerged mutant (id add dropped) not detectable'); process.exit(1); }
   console.log('page-in tree merge ok');
 }
+// docs/370 §202: the kept harness / tagged stone stands in for the marked stone; wired after the tree merge, before the settle, and in the round trip
+{
+  const sp = born.slice(born.indexOf('static int CbPageInStonePaired('), born.indexOf('static int CbPageInStonePaired(') + 3200);
+  const fin = born.slice(born.indexOf('static void CbFinish('), born.indexOf('static void CbFinish(') + 6000);
+  if (!/CbPageInTreeMerged\(id, st\);[^\n]*\n\s*List<string> stonePaired[^\n]*CbPageInStonePaired\(id, st, stonePaired\);/.test(fin) || !fin.includes('CbSettleKept(lot, id, settleCls, st.Ids)')) { console.log('FAIL CbFinish: stone pairing must follow CbPageInTreeMerged and feed CbSettleKept'); process.exit(1); }
+  if (!/"roundtrip"\);[^\n]*\n\s*CbPageInStonePaired\(lot\.LotId, st, null\);/.test(born)) { console.log('FAIL CbRoundTrip: CbPageInStonePaired must follow CbStateMk'); process.exit(1); }
+  if (!born.includes('sCbHarnessStones[o.ObjectId.Value] = true')) { console.log('FAIL CbForceSpawn must fill sCbHarnessStones'); process.exit(1); }
+  const need = ['lot.Household != null', 'sCbHarnessStones.ContainsKey(o.Value) && !sWsTags.ContainsKey(o.Value)', 'CloudedEpCensusCore.StonePair(missing.Count, tagged.Count)', '.EndsWith(".WeatherStone")', 'st.Ids.Add(mark[i]); st.Count++'];
+  for (const n of need) {
+    if (!sp.includes(n)) { console.log('FAIL CbPageInStonePaired lost: ' + n); process.exit(1); }
+    // mutants: each guard dropped must change the text (the selftest then names it)
+    if (sp.replace(n, '') === sp) { console.log('FAIL CbPageInStonePaired mutant not detectable: ' + n); process.exit(1); }
+  }
+  console.log('stone pairing ok');
+}
 function fs2(n: string) { return readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8'); }
 
 

@@ -9427,3 +9427,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, decompile + CloudedCore.ReachOf rules] I-777-6 (resolves I-777-2): `Urnstone.AlarmCallbackSpawnGhost` -> `GhostSpawn` -> `Household.NpcHousehold.Add` / `SimDescription.Instantiate`, so `ApReach` is out and GC-9 does not once-fire the ghost alarm; a noon page-in raises no ghost through GC-9. Built as a guard anyway (docs/370 sec. 54.9, `kCloudedCatchUpStaleOnce`).
 - [verified, decompile] I-777-7 (resolves I-777-3): City Hall fireworks and their TNS are `AlarmManager.Global` alarms (`CityHall.cs:1280-1303`), never in a lot alarm manager, so no GC-9 once-fire starts a late show.
 - [inferred] I-777-8: after `WeatherStone.OnStartup` binds `sInstance`, live-mode entry no longer spawns a second stone (`TrySpawnWeatherStone` returns on a live instance); needs a save with a stone, loaded twice, and a count of `WeatherStone` objects (queue `clouded-catchup-timed-1210`).
+
+## 959. China WeatherStone page-in pairing (2026-12-10, docs/370 §199, built, not run)
+
+- [verified, counted] no world file in the census holds a WeatherStone (only the Rivervue save); the China marked stone is the test save's harness stone
+- [verified, source] the `cloudedborn: spawn ... WeatherStone` line is `CbForceSpawn` (CloudedBorn.cs); EA's `TrySpawnWeatherStone` is tagged by `WsMade` (§194), the harness one was not
+- [inferred] EA's `TrySpawnWeatherStone` returns at once in travel worlds, China counting as one (follows from the script's travel-world check; not run in China). Check: a China live-mode entry logs no EA stone; the round trip reads `stone-paired` for the harness stone only

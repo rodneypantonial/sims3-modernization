@@ -24,6 +24,8 @@ export const NONE = /cloudedborn: objdiff lot=(0x[0-9A-F]{16}) via=(\w+) none (.
 export const MORELOTS = /cloudedborn: objdiff more-lots=(\d+)(?: via=(\w+))?/;
 // docs/370 §104: what a check left out of the lot count (R1 native-only effects, R2 spawn-set objects); logged only when any
 export const LEFTOUT = /cloudedborn: left-out lot=(0x[0-9A-F]{16}) via=(\w+) fx=(\d+) spawn=(\d+)\s*$/;
+// docs/370 §202: a tagged kept WeatherStone paired with a marked one the page-in lacks (CbPageInStonePaired)
+export const STONEPAIRED = /cloudedborn: stone-paired lot=(0x[0-9A-F]{16}) kept=(0x[0-9A-F]{16}) mark=(0x[0-9A-F]{16}) mark-live=([01]) pos=(-?\d+\.\d,-?\d+\.\d,-?\d+\.\d)\s*$/;
 export type LeftOut = { world: string; lot: string; via: string; fx: number; spawn: number };
 
 // recurring classes of known causes (docs/370 sec. 17 kept spawns, sec. 41 world builder data, sec. 87/94 global manager and VFX)
@@ -327,6 +329,11 @@ function selfCheck(): void {
   for (const bad of ['cloudedborn: left-out lot=0x5DE5 via=pagein fx=1 spawn=1', 'cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=x spawn=1',
     'cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=1', 'cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=1 spawn=1 more'])
     assert.equal(LEFTOUT.test(bad), false, bad);
+  assert.ok(STONEPAIRED.test('cloudedborn: stone-paired lot=0x6C1100342B1C14A0 kept=0xFFD200F62ACC2C41 mark=0xFFD200F62ACC2C40 mark-live=0 pos=1660.0,104.3,945.1'));
+  for (const bad of ['cloudedborn: stone-paired lot=0x6C11 kept=0xFFD200F62ACC2C41 mark=0xFFD200F62ACC2C40 mark-live=0 pos=1.0,1.0,1.0',
+    'cloudedborn: stone-paired lot=0x6C1100342B1C14A0 kept=0xFFD200F62ACC2C41 mark=0xFFD200F62ACC2C40 mark-live=2 pos=1.0,1.0,1.0',
+    'cloudedborn: stone-paired lot=0x6C1100342B1C14A0 kept=0xFFD200F62ACC2C41 mark=0xFFD200F62ACC2C40 mark-live=0 pos=1.0,1.0'])
+    assert.equal(STONEPAIRED.test(bad), false, bad);
   const ng = group(lo.rows);
   assert.deepEqual(ng.map((x) => [x.cls, x.key, x.count, x.lots]), [['<no_script>', '319e4f1d:00000000:0000000000000b86', 2, 2], ['<no_script>', '319e4f1d:00000000:0000000000000b87', 1, 1]]);
   assert.ok(ng.every((x) => x.cause.startsWith('native-only entry by key')));

@@ -43,6 +43,12 @@ namespace Ts3Fixes
             int miss = markN - nowN;
             return miss <= 0 || keptN <= 0 ? 0 : miss < keptN ? miss : keptN;
         }
+        // docs/370 §202: a harness-made (or tagged TrySpawnWeatherStone) kept stone stands in for a marked stone the page-in no longer
+        // has: as many as the mark stones missing, never more than the tagged kept ones, never below 0 (an untagged or extra stone stays a FAIL)
+        public static int StonePair(int markMissing, int keptTagged)
+        {
+            return markMissing <= 0 || keptTagged <= 0 ? 0 : markMissing < keptTagged ? markMissing : keptTagged;
+        }
         public static bool TreasureKeep(bool hasTreasure, bool adventure, bool travelDone, uint rowFlags, bool inMark)
         {
             return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;

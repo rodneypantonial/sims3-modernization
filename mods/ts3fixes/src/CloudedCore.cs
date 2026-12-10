@@ -1678,6 +1678,12 @@ namespace Ts3Fixes
             return n;
         }
         public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
+        // docs/370 §202: one tagged kept stone paired with one marked stone the page-in lacks
+        public static string StonePairedLine(ulong lot, ulong kept, ulong mark, bool markLive, float x, float y, float z)
+        {
+            return "cloudedborn: stone-paired lot=0x" + lot.ToString("X16") + " kept=0x" + kept.ToString("X16") + " mark=0x" + mark.ToString("X16") + " mark-live=" + (markLive ? 1 : 0)
+                + " pos=" + x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + z.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        }
         public static string TreeLeftOutLine(ulong lot, ulong id, ulong twin) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=treededupe id=0x" + id.ToString("X16") + " twin=0x" + twin.ToString("X16"); }
 
         // docs/370 §120: EA's save-time SpeedTree merge (0x95EC10, lot imposter build) destroys members 1..n of a same-model tree
