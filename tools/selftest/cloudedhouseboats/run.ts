@@ -15,7 +15,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // glue shape (game DLLs not loadable here): the switch gate, the household-first candidate call, whole-unit marking, the unit
 // page-in from CbPageIn, the split check from CbStep, and the pin skip only while the mark's unit set is filled
-const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').split('\r\n').join('\n');
 const glue = src('CloudedHouseboats.cs'), born = src('CloudedBorn.cs'), cen = src('CloudedCensus.cs');
 const unit = src('CloudedRecloudUnit.cs'), rc = src('CloudedRecloud.cs');
 const need: [string, string, string][] = [
@@ -68,7 +68,7 @@ if (bad) process.exit(1);
 console.log(`glue shape ok (${need.length})`);
 
 // mutations: each must turn the selftest red
-const core = readFileSync(coreFile, 'utf8');
+const core = readFileSync(coreFile, 'utf8').split('\r\n').join('\n');
 const mutants: [string, string, string][] = [
   ['household boat allowed', 'if (hull && hullHousehold) return kHouseholdBoat;', ''],
   ['household sails ignored', 'if (householdSails) return kHouseholdSails;', ''],
