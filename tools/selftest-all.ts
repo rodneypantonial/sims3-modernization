@@ -4,6 +4,10 @@
 //   node tools/selftest-all.ts --only '<glob>'  only matching paths (repo-relative, e.g. 'tools/harness/*.ts'); repeatable
 //   node tools/selftest-all.ts --list          print each script's self-check (args, local-only, none) and exit
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
+//   node tools/selftest-all.ts --changed --base <ref>  only the core set + self-checks whose script or sources/targets changed vs <ref> (default master); full run stays the default for merges/folds
+//   --no-lock                                   do not take the machine-wide lock (CI); --lock-timeout <min>  wait for it at most N min (default 60)
+// Real runs take the machine-wide lock (tools/selftest-lock.ts) so parallel lanes queue instead of flaking each other; each run
+// writes a result stamp <main checkout>/probe-out/selftest/<sha>.json.
 // Compile check, no script code runs: .js/.mjs/.cjs = `node --check <file>`. .ts/.mts/.cts = node:module
 // stripTypeScriptTypes (full TS parse; rejects syntax Node cannot strip, such as enum) then `node --check` on the stripped
 // text in a temp .mjs (.cjs for .cts, or when the module parse fails). Plain `node --check x.ts` is not used: on Node 24 it
@@ -12,12 +16,13 @@
 // (found by its parseArgs or argv literal); 4 in parallel (the TIMEOUT_S ones in a lane of their own), 60 s each unless TIMEOUT_S says more. A check FAILs on a non-zero
 // exit or a console.assert failure. Exit 1 on a compile error, FAIL, TIMEOUT, or a script with neither a self-check nor a
 // NO_SELF_CHECK entry.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, matchesGlob, relative, resolve } from 'node:path';
+import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { acquireLock, changedFiles, selectChanged, sharedDir, writeStamp } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
@@ -407,13 +412,28 @@ function selfCheck() {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'lock-timeout': { type: 'string' } } });
   if (values['self-check']) return selfCheck();
   const t0 = Date.now();
   const files: string[] = [];
   for (const d of SCAN) walk(join(ROOT, d), files);
   files.sort();
-  const sel = values.only?.length ? files.filter(f => values.only!.some(g => matchesGlob(f, g))) : files;
+  let sel = values.only?.length ? files.filter(f => values.only!.some(g => matchesGlob(f, g))) : files;
+  const base = values.base ?? 'master';
+  if (values.changed) {
+    const ch = changedFiles(ROOT, base);
+    const cache = new Map<string, string>();
+    // a selftest dir's text is all its files (run.ts + C# / data it checks)
+    const src = (f: string) => {
+      let c = cache.get(f); if (c !== undefined) return c;
+      const m = /^(tools\/selftest\/[^/]+)\/run\.ts$/.exec(f);
+      try { c = m ? readdirSync(join(ROOT, m[1])).map(n => { try { return readFileSync(join(ROOT, m[1], n), 'utf8'); } catch { return ''; } }).join('\n') : readFileSync(join(ROOT, f), 'utf8'); } catch { c = ''; }
+      cache.set(f, c); return c;
+    };
+    const pick = new Set(selectChanged(sel, ch, src));
+    console.log(`--changed vs ${base}: ${ch.length} changed files -> ${pick.size} of ${sel.length} scripts`);
+    sel = sel.filter(f => pick.has(f));
+  }
   const args = new Map(sel.map(f => [f, selfCheckArgs(f, readFileSync(join(ROOT, f), 'utf8'))]));
   const unlisted = sel.filter(f => !args.get(f) && !NO_SELF_CHECK[f]);
   if (values.list) {
@@ -425,6 +445,13 @@ async function main() {
     return;
   }
 
+  let release = () => {};
+  if (!values['no-lock']) {
+    release = await acquireLock({ file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 });
+    for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { release(); process.exit(130); });
+    process.on('exit', () => release());
+  }
+  const t1 = Date.now();
   TMP = mkdtempSync(join(tmpdir(), 'selftest-all-'));
   const compileErr = await pool(sel, 4, compile);
   rmSync(TMP, { recursive: true, force: true });
@@ -455,8 +482,27 @@ async function main() {
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
   console.log(`without self-check: ${none.length} listed in NO_SELF_CHECK${unlisted.length ? `, ${unlisted.length} UNLISTED (add a self-check or a NO_SELF_CHECK entry):` : ''}`);
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);
-  console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
+  try {
+    const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
+    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), at: new Date().toISOString(), selected: sel.length });
+  } catch { /* no git: no stamp */ }
+  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length) process.exit(1);
+}
+
+// tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (index + untracked,
+// via a temp index), so the stamp still matches after the agent commits exactly this content. Best effort: never fails the run.
+function stampResult(r: Record<string, unknown>) {
+  try {
+    const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
+    const idx = join(tmpdir(), `selftest-idx-${process.pid}`);
+    g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx });
+    const tree = g(['write-tree'], { GIT_INDEX_FILE: idx }); rmSync(idx, { force: true });
+    const main = dirname(resolve(ROOT, g(['rev-parse', '--git-common-dir'])));
+    mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
+    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: g(['rev-parse', 'HEAD']), at: new Date().toISOString() }));
+  } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 
 await main();
