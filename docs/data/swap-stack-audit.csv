@@ -352,6 +352,11 @@ CasTintHook.DisposeHook,CASClickOnSim,Dispose,CasTintReset.cs,DisposeOrig,no,no 
 CasTintHook.SetStateHook,CASClickOnSim,SetState,CasTintReset.cs,SetStateOrig,no,no path to a yield in 1 overload(s),CasTintReset,keep
 CtKeepSaveHook.SaveHook,OptionsModel,SaveGameSynchronous,CasTrimKeep.cs,SaveOrig,yes,OptionsModel::SaveGameSynchronous > Simulator::Sleep,CasTrimKeep,"keep, stub remap (SavedStacks.cs)"
 CastFillHook.FillHook,CASCompositorController,PopulateMaterialsBinGridTimeslicedTask,CastFill.cs,FillOrig,yes,CASCompositorController::PopulateMaterialsBinGridTimeslicedTask > Simulator::Sleep,CastFill,"keep, stub remap (SavedStacks.cs)"
+TlHooks.HappeningHook,Sims3.Gameplay.Situations.NpcParty,OnHappening,CatchupTimed.cs,HappeningOrig,no,no path to a yield in 1 overload(s),CatchupTimed,keep
+TlHooks.PileHook,GiftGivingParty,TryCreateAndPlaceGiftPile,CatchupTimed.cs,PileOrig,yes,GiftGivingParty::TryCreateAndPlaceGiftPile > ScubaBuoy::AddToWorld > ScubaBuoy::StartUpStateMachine > StateMachineClient::RequestState,CatchupTimed,"keep, stub remap (SavedStacks.cs)"
+TlProtestHook.RunHook,st,Run,CatchupTimed.cs,RunOrig,?,not found in the index: st::Run,---- rank 4: StartImprovedProtest.Run: `Target` is the protest lot (a park or the City Hall,"keep, stub remap (SavedStacks.cs)"
+TlHooks.LightsHook,Lot,SetHolidayHouseLightsColor,CatchupTimed.cs,LightsOrig,no,no path to a yield in 1 overload(s),CatchupTimed,keep
+TlHooks.StoneHook,WeatherStone,OnStartup,CatchupTimed.cs,StoneOrig,no,no path to a yield in 1 overload(s),CatchupTimed,keep
 CdHook.RunHook,Toilet.Clean,Run,CleanDefer.cs,RunOrig,yes,Toilet+Clean::Run > StateMachineClient::RequestState,cleandefer (docs/686 §45): a Sim's own pick to clean a toilet ends before its walk while other Sims wait for the toilet; otherwise the game's body,"keep, stub remap (SavedStacks.cs)"
 CfPitHook.RunHook,FirePit+PutAway,Run,CleanFlag.cs,RunOrig,yes,FirePit+PutAway::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,---------- cleanflag,"keep, stub remap (SavedStacks.cs)"
 CfBasketHook.RunHook,PicnicBasket.CleanUp,Run,CleanFlag.cs,RunOrig,yes,PicnicBasket+CleanUp::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,GameplayLogic559b,"keep, stub remap (SavedStacks.cs)"
