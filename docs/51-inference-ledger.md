@@ -9340,3 +9340,14 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, Fire.cs] spread every 5 min (`kSpreadFrequency`), lifetime 180 min, up to 35 fires per lot; `StateChangeObjects` destroys burnt objects and leaves `AshPile`s; `ExtinguishFire` destroys the fire and the spread fires on its burning objects' tiles.
 - [verified, BeekeepingBox.cs] `ProduceHoney` every 5 h up to `kHoneyStorageLimit` 5; at the limit it removes the alarm from `AlarmManager.Global`, but the alarm lives on the lot manager (an EA bug: it keeps firing and returning).
 - [verified, FishingSpotData.cs] `ActivateSpot` sets active and clears the deplete flag and the catch count; `DepleteSpot` only sets the flag; `DeactivateSpot` clears active and stops the VFX: the net state is the last of each.
+
+## 777. Catch-up for seasonal object states and time-gated events (2026-12-10, docs/404, design only)
+
+- [inferred] I-777-1: holiday house lights set by `World.LotSetHolidayHouseLights` on an NPC home survive a page-out / page-in of the lot's building (relations R11 says "not broken" without a check). Check: log `Lot.AreHolidayHouseLightsEnabled` at `RcOut` and after page-in in winter (docs/404 rank 2).
+- [inferred] I-777-2: GC-9 `ApOnce` once-fires the `Urnstone` "Ghost - Spawner" daily alarm at page-in (depends on `ApReach` for a callback that instantiates a ghost Sim), so a noon page-in can raise a ghost in daylight. Check: `ApReach` on `AlarmCallbackSpawnGhost`, then a full-moon graveyard page-in at noon.
+- [inferred] I-777-3: a missed City Hall fireworks alarm once-fired at page-in starts the show late (same GC-9 rule).
+- [inferred] I-777-4: no World Adventures, Showtime or Late Night calendar event changes lot objects (class grep only; paparazzi are Sims).
+- [inferred] I-777-5: no engine eclipse or comet event exists (no script class or handler found).
+- [verified, decompile] zombies from the full moon are instantiated only on the selected Sim's lot (`LunarCycleManager.PossiblySpawnZombie`); lightning strikes objects and Sims only on `LotManager.FocusLot`, elsewhere it burns a terrain tile; hail changes no object state.
+- [verified, decompile + `CloudedSpawnerSweep.cs:167-179`] the Seasons holiday NPC parties (costume, house, pool, feast) use `host.LotHome`, and S24 `kCloudedNpcParty` pages the host home in only for bonfire and kegger parties.
+- [verified, decompile] moon dial FX, concessions menus, graffiti snow gate, pond skating and ice cream truck hours read the season or lunar phase live or in `OnStartup` (self-heal at page-in).
