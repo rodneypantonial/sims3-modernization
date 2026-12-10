@@ -174,6 +174,9 @@ const MUTATIONS: [string, string, string][] = [
   ["1209 performance career Magician","|| g == \"Magician\";",";"],
   ["1209 same guid prefix only","return i > 0 && j > 0 && i == j &&","return i > 0 && j > 0 &&"],
   ["1209 same guid compares nothing","string.CompareOrdinal(a, 0, b, 0, i) == 0;","true;"],
+  ["1210 location pick takes none","&& a != \"none\" && b != \"none\";",";"],
+  ["1210 location pick other career","|| string.CompareOrdinal(was, 0, now, 0, i) != 0 ||","||"],
+  ["1210 location pick ignores the school","if (wasSchool == nowSchool && WorkLocationPick(","if (WorkLocationPick("],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
@@ -215,8 +218,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace('{ keep.Add(o); keepSet[o] = true; }', '{ keep.Add(o); }'), r]],
   ['S3 CbState keptOff by one query', (b) => b.includes('if (!listed.ContainsKey(g)) { keptOff++; keptValue += g.Value; }') && b.includes('if (g == null || g.HasBeenDestroyed || g.LotCurrent != lot) continue;\n                    if (listed == null)'.replace(/\n/g, b.includes('\r\n') ? '\r\n' : '\n')),
     (b, r) => [b.replace('if (!listed.ContainsKey(g)) { keptOff++;', 'if (listed.ContainsKey(g)) { keptOff++;'), r]],
-  ['S3 CbSpawns one pass, ensure and pond out', (b) => b.includes('if (CloudedCore.Has(h, CloudedCore.kRuleEnsure) || CloudedCore.Has(h, CloudedCore.kRuleEng)) continue;') && b.includes('if (g == null || g is Sim || g is PlumbBob || g.HasBeenDestroyed) continue;   // PlumbBob'),
-    (b, r) => [b.replace(' || CloudedCore.Has(h, CloudedCore.kRuleEng)) continue;', ') continue;'), r]],
+  ['S3 CbSpawns one pass, ensure and pond out', (b) => b.includes('if (!CloudedCore.SpawnCandidate(CloudedCore.Has(h, CloudedCore.kRuleEnsure) || CloudedCore.Has(h, CloudedCore.kRuleEng), kept)) continue;') && b.includes('if (g == null || g is Sim || g is PlumbBob || g.HasBeenDestroyed) continue;   // PlumbBob'),
+    (b, r) => [b.replace(' || CloudedCore.Has(h, CloudedCore.kRuleEng), kept)) continue;', ', kept)) continue;'), r]],
   ['R3 CbTask takes its epoch at creation', (b) => b.includes('new CbTask(sCbEpoch)') && b.includes('int ep = mEp;') && b.includes('RecloudCore.TaskRuns(ep, sCbEpoch,'),
     (b, r) => [b.replace('int ep = mEp;', 'int ep = sCbEpoch;'), r]],
   ['R5 RcStep waits while saving', (_b, r) => r.includes('RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())'),
