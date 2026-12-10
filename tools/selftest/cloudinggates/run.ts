@@ -136,7 +136,7 @@ const PINS: [string, string, string][] = [
   ['native defer: CbPageIn defers before any flush', 'CloudedBorn.cs', 'if (nev && ((CbCount() > 0 && CbIndex(id) >= 0) || RcSlicing(id) || sSpiFlight == id) && NevDeferPageIn(id, why)) return false;'],
   ['native defer: SpiBeforeSync only outside the event', 'CloudedBorn.cs', 'if (!nev) SpiBeforeSync(id);'],
   ['native defer: RcSliceFlushLot defers', 'CloudedRecloud.cs', 'if (l != null && NevDefers()) { NevDeferFlush(l.LotId, why); return; }'],
-  ['native defer: CbStep drains the held flushes first', 'CloudedBorn.cs', 'NevStep();   // docs/405 §3: flushes held back inside a native event'],
+  ['native defer: CbStep drains the held flushes first', 'CloudedBorn.cs', 'NevStep();'],
   ['venues: queued arrival runs cloudedarrive only while it holds', 'CloudedVenues.cs', 'try { if (CloudedVenuesCore.ArrivalHolds(s != null && !s.HasBeenDestroyed, s != null && s.LotCurrent == lot)) CaArrive(s, lot, "arrival"); } catch (Exception) { }'],
   ['venues: queued venue page-in keeps the H8 gate', 'CloudedVenues.cs', 'try { if (VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0) VnDest(lot, "arrival"); } catch (Exception) { }'],
   ['venues: CbStep drains H8 arrivals before cloudedarrive', 'CloudedBorn.cs', 'VnArrivalStep();   // docs/370 '],

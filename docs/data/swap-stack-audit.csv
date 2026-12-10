@@ -510,6 +510,7 @@ VnGig.ShowHook,Gig,PrepareVenueForShow,CloudedVenues.cs,ShowOrig,yes,Gig::Prepar
 VnLotRoute.PlanHook,Lot,PlanToLot,CloudedVenues.cs,PlanOrig,no,no path to a yield in 2 overload(s),CloudedVenues,keep
 VnLotRoute.PlanExHook,Lot,PlanToLotEx,CloudedVenues.cs,PlanExOrig,no,no path to a yield in 1 overload(s),CloudedVenues,keep
 VnScan.FarHook,LotManager,GetFarthestLot,CloudedVenues.cs,FarOrig,yes,LotManager::GetFarthestLot > LotManager::GetFarthestLot > .. 9 .. > StateMachineClient::RequestState,CloudedVenues,"keep, stub remap (SavedStacks.cs)"
+NevWorld.EventHook,LotManager,OnWorldEvent,CloudedVenues.cs,EventOrig,yes,LotManager::OnWorldEvent > LotManager::DispatchMessage > .. 6 .. > SACS::SACS_AcquireDriverImpl,CloudedVenues,"keep, stub remap (SavedStacks.cs)"
 CbStoneHook.SpawnHook,WeatherStone,TrySpawnWeatherStone,CloudedWeatherStone.cs,SpawnOrig,yes,WeatherStone::TrySpawnWeatherStone > ScubaBuoy::AddToWorld > ScubaBuoy::StartUpStateMachine > StateMachineClient::RequestState,CloudedWeatherStone,"keep, stub remap (SavedStacks.cs)"
 CbMeteorHook.CollisionHook,Sims3.Gameplay.Objects.Miscellaneous.Meteor,MeteorCollisionCallback,CloudedWeatherStone.cs,CollisionOrig,yes,Meteor::MeteorCollisionCallback > Simulator::Sleep,CloudedWeatherStone,"keep, stub remap (SavedStacks.cs)"
 CwtHook.PassHook,CauseEffectService,PostFutureWorldLoadProcess,CloudedWorldTypes.cs,PassOrig,yes,CauseEffectService::PostFutureWorldLoadProcess > CauseEffectSpawner::ClearSpawnedObjects > Simulator::Sleep,CloudedWorldTypes,"keep, stub remap (SavedStacks.cs)"
