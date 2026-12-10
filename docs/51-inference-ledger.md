@@ -9322,3 +9322,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, source] `Meteor.MeteorCollisionCallback` creates SpaceRockSmall ("MeteorMedium") and SpaceRockMedium ("MeteorLarge") rocks within 15 m of the impact via `CreateAtGoodLocation`; it is not an ObjectSpawner. [inferred] key 0x319E4F1D = SpaceRockSmall (name only), and that the impact happened while the lot was in re-cloud-out (the lot is near the selected Sim's impact; not logged). Check: next all-on run reads `stone-made ... =Meteor.spawn`; a Rock not tagged still FAILs.
 - [inferred] `dropped=64` in the create summary were age-outs of unplaced creates, not the 4096 cap (pending=998). Check: the new `clouded-create: dropped lot=` lines.
 - [verified, source] no script code creates a Falcon (only the `MinorPetSpecies.BirdFalcon` enum); its creator is unknown (native or data), no exemption.
+
+## 769. TB census: a fire pole's rim is made again by every vanilla load (2026-12-10, docs/370 §198, built, not run)
+
+- [verified, source] `FirefighterPole.OnStartup` creates its `FirefighterPoleRim` (EP2) with `CreateObjectOutOfWorld`; the rim never slot-parents to the pole and `ImportContent` returns false, `CleanupOrphanedRims` destroys rims without a pole parent at world load.
+- [inferred] vanilla lot load therefore makes the same rims as our page-in (no vanilla run read; follows from source plus startup running on every load). Check: next TB census page-in reads `census=equal`, objects 294/294 on lot 0x6C11002FED8BD860; an unpaired rim still FAILs.

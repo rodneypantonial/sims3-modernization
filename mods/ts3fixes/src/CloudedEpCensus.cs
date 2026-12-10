@@ -26,6 +26,7 @@ namespace Ts3Fixes
             Patch(typeof(SpiritMaker), "MakeSpiritFromSpawner", new Type[] { typeof(Lot) }, typeof(CbSpiritHooks), "FromSpawnerHook", "FromSpawnerOrig");
             Patch(typeof(SpiritMaker), "MakeSpirit", new Type[] { typeof(Lot), typeof(bool), typeof(ISpirit).MakeByRefType(), typeof(bool) }, typeof(CbSpiritHooks), "MakeHook", "MakeOrig");
             Patch(typeof(SocialJig), "OnStartup", Type.EmptyTypes, typeof(CbJigHook), "StartHook", "StartOrig");
+            Patch(typeof(FirefighterPole), "OnStartup", Type.EmptyTypes, typeof(CbPoleHook), "StartHook", "StartOrig");   // §198 (tag only)
         }
 
         static void CbTransientAdd(ulong id, int origin)
@@ -79,6 +80,27 @@ namespace Ts3Fixes
             public void StartOrig() { } // receives SocialJig.OnStartup
         }
 
+        // docs/370 §198: objects made inside a FirefighterPole's own OnStartup (its FirefighterPoleRim, EP2) are paired to that pole.
+        // Vanilla load runs the same startup, so the born mark (before it) holds 3 poles and 0 rims and the page-in 3 rims more.
+        internal static ulong sFpPole;   // pole id while its OnStartup runs (0 = none)
+        internal static readonly Dictionary<ulong, ulong> sFpKids = new Dictionary<ulong, ulong>();   // made object id -> pole id; cleared at world load
+        public abstract class CbPoleHook : FirefighterPole
+        {
+            public void StartHook()
+            {
+                ulong was = sFpPole; sFpPole = ObjectId.Value;
+                try { StartOrig(); } finally { sFpPole = was; }
+            }
+            public void StartOrig() { } // receives FirefighterPole.OnStartup
+        }
+        static bool CbPoleKidOut(GameObject g)
+        {
+            ulong pole;
+            if (!sFpKids.TryGetValue(g.ObjectId.Value, out pole)) return false;
+            GameObject p = GameObject.GetObject<GameObject>(new ObjectGuid(pole));
+            return CloudedEpCensusCore.StartupChildOut(true, p is FirefighterPole && !p.HasBeenDestroyed);
+        }
+
         // C: every reflection call of an EA instance method in the clouded replays goes through here (docs/370 §165 C)
         static void CbInvoke0(object o, MethodInfo m)
         {
@@ -98,6 +120,7 @@ namespace Ts3Fixes
                 try { key = World.ObjectGetProductKey(g.ObjectId).InstanceId == 0x37F; } catch (Exception) { }
                 return CloudedEpCensusCore.FootprintOut(true, key, (g.GetHiddenFlags() & HiddenFlags.Model) != 0, g.Parent != null);
             }
+            if (CbPoleKidOut(g)) return true;   // §198
             MultiGameObjectBase b = g.Parent as MultiGameObjectBase;
             return b != null && CloudedEpCensusCore.StationPieceOut(g is MultiGameObjectPiece, true, sCbStationLate.ContainsKey(b.ObjectId.Value));
         }

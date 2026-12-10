@@ -46,6 +46,7 @@ const CONDS: [string, string][] = [
   ['if (!before && !remade) return null;', 'if (Cov.B("e.notbefore", !before) && !remade) return null;'],
   ['if (lotPiecesNow != slots - lateN) return null;', 'if (Cov.B("e.dup", lotPiecesNow != slots - lateN)) return null;'],
   ['if (!d.ContainsKey(ids[i]))', 'if (Cov.B("e.keep", !d.ContainsKey(ids[i])))'],
+  ['return taggedByParentStartup && parentCounted;', 'return Cov.B("s198.tag", taggedByParentStartup) && Cov.B("s198.parent", parentCounted);'],
   ['return isSpirit && !parented;', 'return Cov.B("s169.spirit", isSpirit) && Cov.B("s169.parent", !parented);'],
   ['return isPiece && parentIsStation && stationLate;', 'return Cov.B("s170.piece", isPiece) && Cov.B("s170.station", parentIsStation) && Cov.B("s170.late", stationLate);'],
   ['return isNull && dynSlotKey && hiddenModel && !parented;', 'return Cov.B("s172.null", isNull) && Cov.B("s172.key", dynSlotKey) && Cov.B("s172.hidden", hiddenModel) && Cov.B("s172.parent", !parented);'],
@@ -66,6 +67,9 @@ console.log(`epcensus branch coverage: ${hit}/${ids.length * 2} condition outcom
 
 // core mutants: [name, exact text, replacement]; each must FAIL the tests
 const MUTS: [string, string, string][] = [
+  ['198: tag check removed', 'return taggedByParentStartup && parentCounted;', 'return parentCounted;'],
+  ['198: parent check removed', 'return taggedByParentStartup && parentCounted;', 'return taggedByParentStartup;'],
+  ['198: blanket exemption', 'return taggedByParentStartup && parentCounted;', 'return true;'],
   ['A: origin check removed (class alone)', 'origin == kOriginSpawnerSpirit && isSpirit', 'isSpirit'],
   ['A: class check removed (origin alone)', 'origin == kOriginSpawnerSpirit && isSpirit', 'origin == kOriginSpawnerSpirit'],
   ['D: origin check removed (class alone)', 'origin == kOriginSocialJig && isSocialJig', 'isSocialJig'],
@@ -174,6 +178,11 @@ const SHAPES: Shape[] = [
   ['CloudedSpecial.cs', '195: released ones leave kept and the record', /keep\.Remove\(kp\[i\]\); rk\.Remove\(kp\[i\]\);/],
   ['CloudedSpecial.cs', '169: check keeps chest panels', /CbTreasureKeepChests\(cs, id, rowFlags, true\)/],
   ['CloudedSpecial.cs', '169: the panel is slot 0 content, same rule as the points', /GetContainedObject\(Slot\.ContainmentSlot_0\) as TreasureChestKeystonePanel;\r?\n[^\n]*TreasureKeep\(t != null && !t\.HasBeenDestroyed, false, sSpTravelDone, rowFlags, t == null \|\| CiInMark\(lotId, t\.ObjectId\.Value\)\)/],
+  ['CloudedEpCensus.cs', '198: pole startup patched, only tags', /Patch\(typeof\(FirefighterPole\), "OnStartup", Type\.EmptyTypes, typeof\(CbPoleHook\)/],
+  ['CloudedEpCensus.cs', '198: pole kid rule reads the tag and the live pole', /StartupChildOut\(true, p is FirefighterPole && !p\.HasBeenDestroyed\)/],
+  ['CloudedEpCensus.cs', '198: late rule checks the pole kids', /if \(CbPoleKidOut\(g\)\) return true;/],
+  ['CloudedWeatherStone.cs', '198: create hook records ids made in a pole startup', /if \(sFpPole != 0 && sFpKids\.Count < 512\) sFpKids\[g\.Value\] = sFpPole;/],
+  ['CloudedRecloud.cs', '198: pole tags cleared at world load', /sFpKids\.Clear\(\); sFpPole = 0;/],
   ['CloudedEpCensus.cs', '173: pending only with no piece on the lot', /why == "pending" && pieces == 0 \? "pending"/],
   ['CloudedEpCensus.cs', '173: late station recorded at the mark (pending, no piece)', /if \(s\.MarkPending && s\.MarkPieces\.Count == 0\) sCbStationLate\[s\.Id\] = true; else sCbStationLate\.Remove\(s\.Id\);/],
   ['CloudedEpCensus.cs', '173: piece rule reads class, station parent and the late set', /StationPieceOut\(g is MultiGameObjectPiece, true, sCbStationLate\.ContainsKey\(b\.ObjectId\.Value\)\)/],

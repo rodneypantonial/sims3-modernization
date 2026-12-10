@@ -82,6 +82,10 @@ static class EpCensusTest
         Check(!CloudedEpCensusCore.StationPieceOut(true, true, false), "173: a piece of a station marked assembled still counts");
         Check(!CloudedEpCensusCore.StationPieceOut(false, true, true), "173: a non-piece child of the station still counts");
         Check(!CloudedEpCensusCore.StationPieceOut(true, false, true), "173: a piece not parented to a station still counts");
+        // §198: TB 0x6C11002FED8BD860 fire station, page-in 297/294: 3 FirefighterPoleRim made by the 3 poles' own OnStartup
+        Check(CloudedEpCensusCore.StartupChildOut(true, true), "198: an object made in its pole's own startup, pole alive, is the pole's");
+        Check(!CloudedEpCensusCore.StartupChildOut(false, true), "198: an untagged rim (unpaired) still counts");
+        Check(!CloudedEpCensusCore.StartupChildOut(true, false), "198: a tagged object whose pole is gone or not a pole still counts");
         // §183: save-basis round trip, Egypt 0xF5900029D8C915A0 124/123 and China 0xADE500295BB04B30 62/61 (extra Spirit, parent none)
         Check(CloudedEpCensusCore.LooseSpiritOut(true, false), "174: a listed unparented Spirit is no lot content");
         Check(!CloudedEpCensusCore.LooseSpiritOut(true, true), "174: a parented Spirit still counts");
