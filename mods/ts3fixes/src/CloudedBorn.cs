@@ -373,7 +373,7 @@ namespace Ts3Fixes
             SpiReset();   // docs/384
             if (!CbLive()) return;
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
-            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sVnArrivals.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
             // c1205c13: 20 of 28). Their checks, kept / arch lists and data-object notes stay (CbWorldQuit drops the last world's);
             // EA's world start still runs on those lots, so their check skips our replay of it. sCbPageIn holds this load's checks only.
@@ -1939,6 +1939,7 @@ namespace Ts3Fixes
             Cb2Step();   // docs/370 §187 second mark pass once the household is known (off unless kCloudedSecondMark)
             CdStep();   // docs/370 §49 create detector (off unless kCloudedCreateDetect)
             CiGhostTick();   // docs/370 §65.11 urn ghosts waiting to go off screen
+            VnArrivalStep();   // docs/370 §203: H8 arrivals queued in EA's native lot event run here, before cloudedarrive's own waits
             CaStep();   // docs/391 MP-1 cloudedarrive: far takes and deferred page-ins of arrivals on clouded lots
             CtsTick();  // docs/370 §61 a held time-statue type changed holder: its lot pages in first
             // docs/384 §4 P4: the ring's last member paged in leaves no clouded row, so the PlStep below never ran again and the lot

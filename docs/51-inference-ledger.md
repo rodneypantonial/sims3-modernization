@@ -9327,3 +9327,13 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `FirefighterPole.OnStartup` creates its `FirefighterPoleRim` (EP2) with `CreateObjectOutOfWorld`; the rim never slot-parents to the pole and `ImportContent` returns false, `CleanupOrphanedRims` destroys rims without a pole parent at world load.
 - [inferred] vanilla lot load therefore makes the same rims as our page-in (no vanilla run read; follows from source plus startup running on every load). Check: next TB census page-in reads `census=equal`, objects 294/294 on lot 0x6C11002FED8BD860; an unpaired rim still FAILs.
+
+## 780. EA 1.69 crash fix2l: H8 venue-missed paged in inside EA's native lot event 0x11 (2026-12-10, docs/370 §203, built, not run)
+
+- [verified, decompiled + Ghidra 1.67] `Sim.InternalOnSetLotCurrent` runs only from `World.OnObjectLotUpdate` (event `0x11`), fired synchronously by `FUN_00c8a290` -> `World_FireEvent 0x78F2B0` inside the object lot update `0xC8AF30` <- transform update `0xC8B140` <- animation root motion (`0x95A360`, `anim_b29_Forward`) / `IC_Objects_SetPosition`.
+- [verified, decompile] `0xC8AF30` uses the new lot's raw pointer (`FUN_00c89f20(newLot)`) and a slot-child iterator after the event returns.
+- [verified, source] the 1208t H8 hook ran `CbFirst` -> `SpiSliceRest("sync")` (rest of the Library's EA lot load) + the one-call Fort Gnome lot load in that event; `CaArrive` can do the same.
+- [verified, source] the sliced flush cannot mix fiber contexts here: `ClSlFlush` refuses inside a slice, on the fiber or off the sim thread.
+- [inferred] the crash is a native structure (lot containers, routing world or scene) changed under an outer EA frame by the nested lot load, most likely Fort Gnome's own sync page-in; then a stale pointer was used as a call or return target. No dump. Check: the EA repro `sv-sliced-nested-flush-1210-ea` crashes on 1208t and not on `clouded-nested-flush-1210`.
+- [inferred] it is not a stack overflow (that would be a guard-page fault, not an AV write from an eip in the stack).
+- [inferred] EA 1.69 has the same event path at shifted addresses (the 1.67 addresses only were read).
