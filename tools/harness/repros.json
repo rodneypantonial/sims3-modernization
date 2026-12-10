@@ -1,5 +1,321 @@
 [
   {
+    "id": "rewind-s1-smoke-sv",
+    "bug": "docs/270 §43 two-level snapshots: S1 = Sunset Valley first-visit load after Play (no skip list, born clouds no lot)",
+    "fix": "harness only (queue.ts rewindAt S1)",
+    "save": "menu",
+    "note": "S1 smoke: the SV prefix of every clouded repro (steps 0-3 equal to clouded-born-sv), then the first-visit read-back (left 0 = born clouded no lot) before and after 10 s of play",
+    "expect": "status left 0 marks > 0 twice",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "S1 read-back: first visit, born clouded no lot (left 0), the mark wrote rows",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "still left 0 after play (the rewind put the same state back)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      }
+    ]
+  },
+  {
+    "id": "rewind-s2-smoke-sv",
+    "regexCases": {
+      "^recloud_all: out [1-9][0-9]* lots": {
+        "match": [
+          "recloud_all: out 14 lots, refused 0, stop: recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud_all: out 0 lots, refused 0, stop: recloud: REFUSED no lot RecloudDecide accepts"
+        ]
+      },
+      "recloud: in asked [1-9][0-9]* started [1-9]": {
+        "match": [
+          "recloud: in asked 14 started 14 "
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 "
+        ]
+      }
+    },
+    "bug": "docs/270 §43 two-level snapshots: S2 = S1 + every eligible lot re-clouded at runtime",
+    "fix": "harness only (queue.ts rewindAt S2, repro step recloud_all)",
+    "save": "menu",
+    "note": "S2 smoke: SV prefix (S1), then re-cloud every lot RecloudDecide accepts (recloud_all), the S2 point; own steps page the re-clouded lots back in (uncloud from a clouded state)",
+    "expect": "recloud_all out > 0 lots; recloud-in started > 0; nothing pending",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "S1 read-back (left 0)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "recloud_all",
+        "args": {
+          "max": 400,
+          "lotS": 90
+        },
+        "mustMatch": "^recloud_all: out [1-9][0-9]* lots",
+        "note": "one recloud op per lot until RecloudDecide accepts none"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "snapshot": "S2",
+        "note": "S2 = S1 + every eligible lot re-clouded at runtime (queue.ts snapshots after this step)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked [1-9][0-9]* started [1-9]",
+        "note": "page every re-clouded lot back in (from the S2 state)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      }
+    ]
+  },
+  {
     "id": "speedlock-modeswitch",
     "bug": "v0.3.0 speedlockowner (default on): Buy -> Build (or Build -> Buy) then back to live leaves the game speed locked on Pause; every time control is dead until a restart (docs/609 §5)",
     "fix": "ts3fixes GameSpeed78.cs BbOwns: a mode switch (build/buy already on) keeps the ownership its first enter took",

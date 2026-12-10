@@ -87,6 +87,32 @@ export function groupCut(lists: any[][]): number {
   for (const c of playCuts(a ?? [])) { if (rest.every(b => playCuts(b).includes(c) && a.slice(0, c).every((s, i) => stepKey(s) === stepKey(b[i])))) cut = c; else break; }
   return cut;
 }
+// docs/270 §51 two-level snapshots per world (Rodney 12-06). A job's "rewindAt" names the state its own steps start from:
+//   S1  = the first Play of the first-visit load (no skip list: born clouds no lot, the vanilla lot set; first hard picker_play)
+//   S2  = S1 + in-world runtime steps (re-cloud every eligible lot); a repro step with "snapshot": "S2" ends them
+//   S2b = the born game's Play (main_menu + a load with the skip list; born state is only reachable by a load)
+// cut = steps 0..cut-1 make the state; 0 = the repro has no such point. A "snapshot": "<name>" step marks any level explicitly.
+export const SNAP_NAMES = ['S1', 'S2', 'S2b'] as const;
+export type SnapName = typeof SNAP_NAMES[number];
+export function snapCut(steps: any[], name: SnapName): number {
+  const c = playCuts(steps), m = steps.findIndex(s => s?.snapshot === name);
+  if (m >= 0) return c[0] && m + 1 >= c[0] ? m + 1 : 0; // a marker before the first Play is no in-world point
+  if (name === 'S1') return c[0] ?? 0;
+  if (name === 'S2b') return c.find(x => x > c[0] && steps.slice(c[0], x).some(s => s?.cmd === 'main_menu')) ?? 0;
+  return 0;
+}
+// how a group job starts after the job before it kept the game (the held snapshot = that job's): 'rewind' (same steps to the same
+// cut), 'derive' (rewind to the held one, run the in-world steps between the cuts, then a new snapshot: S1 -> S2), 'fresh' (anything
+// else: the game closes, the job starts fresh and runs its own prefix; S2b after S1 or S2, since a world reload inside a rewound
+// session was never run). One snapshot slot: the tool (rewind-spike serve) and the bridge server hold one snapshot each.
+export type Snap = { cut: number; steps: any[] };
+const NOT_IN_WORLD = /^(main_menu|load_world|load_save|save_game|picker_play|travel_\w+|clouded_sweep|delete_scratch)$/;
+export function snapPlan(held: Snap | undefined, want: Snap | undefined): 'rewind' | 'derive' | 'fresh' {
+  if (!held?.cut || !want?.cut || want.cut < held.cut) return 'fresh';
+  if (!held.steps.slice(0, held.cut).every((s, i) => stepKey(s) === stepKey(want.steps[i]))) return 'fresh';
+  if (want.cut === held.cut) return 'rewind';
+  return want.steps.slice(held.cut, want.cut).some(s => NOT_IN_WORLD.test(s?.cmd ?? '')) ? 'fresh' : 'derive';
+}
 // repro.ts --steps a:b (either end may be empty) -> [from, to) within n steps
 export function stepRange(v: string | undefined, n: number): [number, number] {
   if (v === undefined) return [0, n];
@@ -197,8 +223,8 @@ export const pingBudgetS = (later = 1) => Math.max(0, Math.min(PING_S, Math.roun
 export const STEADY_S = 60, STEADY_WINDOW_S = 10;
 const sum = (x: number[]) => x.reduce((a, b) => a + b, 0);
 // dry run (plan) or end of a run (with rewinds/fresh: what happened, saved against this run's own fresh starts when it had any)
-export function rewindSummary(x: { groups: number; members: number; jobs: number; rewinds?: number[]; fresh?: number[]; refused?: number; failed?: number }): string {
-  const planned = x.members - x.groups;
+export function rewindSummary(x: { groups: number; members: number; jobs: number; planned?: number; rewinds?: number[]; fresh?: number[]; refused?: number; failed?: number }): string {
+  const planned = x.planned ?? x.members - x.groups; // planned: per-job snapshot plans (docs/270 §51) start some group jobs fresh
   if (!x.rewinds) return `${planned} of ${x.jobs} jobs start from a rewind (${x.groups} groups); est. saving ~${Math.round((planned * (FRESH_EST_MS - REWIND_EST_MS) - x.groups * REWIND_EST_MS) / 60000)} min (fresh start ${FRESH_EST_MS / 1000} s, rewind ~${REWIND_EST_MS / 1000} s)`;
   const fresh = x.fresh ?? [], est = fresh.length ? sum(fresh) / fresh.length : FRESH_EST_MS, n = x.rewinds.length;
   return `rewind: ${n} of ${planned} planned jobs started from a rewind${n ? ` (${(sum(x.rewinds) / n / 1000).toFixed(1)} s each)` : ''}, ${x.refused ?? 0} refused, ${x.failed ?? 0} failed (fresh load instead); `
@@ -315,6 +341,24 @@ async function selfCheck() {
   assert.deepEqual(mjs.map(j => mg.get(j) ?? 0), [1, 1, 1, 2, 2, 0, 0], 'one group per world; a lone world and a sweep stay fresh');
   assert.equal(groupCut(mjs.filter(j => mg.get(j) === 1).map(j => stepsOf[j.id])), 4);
   assert.equal(groupCut(mjs.filter(j => mg.get(j) === 2).map(j => stepsOf[j.id])), 9);
+  // two-level snapshots (docs/270 §51): S1 / S2 (marker) / S2b on the real shapes; plans between neighbours, each mutation fails
+  const s2 = (w: string, ...tail: any[]) => [...g1(w), bc('status'), { cmd: 'set_speed' }, { cmd: 'recloud_all' }, { ...bc('status'), snapshot: 'S2' }, ...tail];
+  assert.deepEqual([snapCut(born('SV'), 'S1'), snapCut(born('SV'), 'S2b'), snapCut(born('SV'), 'S2'), snapCut(recl('SV'), 'S2b'), snapCut(s2('SV'), 'S2'), snapCut(s2('SV'), 'S2b')], [4, 9, 0, 8, 8, 0]);
+  assert.equal(snapCut([{ ...g1('SV')[0], snapshot: 'S2' }, ...g1('SV').slice(1)], 'S2'), 0, 'mutation: a marker before the first Play is no point');
+  assert.equal(snapCut([...g1('SV'), bc('status'), { ...play, soft: true }], 'S2b'), 0, 'soft Play: no born point');
+  const at = (st: any[], n: SnapName): Snap => ({ cut: snapCut(st, n), steps: st });
+  assert.equal(snapPlan(at(born('SV', bc('x')), 'S1'), at(recl('SV', bc('y')), 'S1')), 'rewind', 'S1 shared by born and recloud repros');
+  assert.equal(snapPlan(at(born('SV'), 'S1'), at(s2('SV'), 'S2')), 'derive', 'S1 -> S2: in-world steps only');
+  assert.equal(snapPlan(at(s2('SV', bc('a')), 'S2'), at(s2('SV', bc('b')), 'S2')), 'rewind');
+  assert.equal(snapPlan(at(s2('SV'), 'S2'), at(born('SV'), 'S1')), 'fresh', 'back to S1 after S2: one slot, fresh');
+  assert.equal(snapPlan(at(born('SV'), 'S1'), at(born('SV'), 'S2b')), 'fresh', 'mutation: S1 -> S2b reloads the world: fresh, never derived');
+  assert.equal(snapPlan(at(s2('SV'), 'S2'), at(born('SV'), 'S2b')), 'fresh');
+  assert.equal(snapPlan(at(born('SV'), 'S2b'), at(recl('SV'), 'S2b')), 'fresh', 'hold vs no hold: other born state');
+  assert.equal(snapPlan(at(born('SV'), 'S2b'), at(born('SV', bc('z')), 'S2b')), 'rewind');
+  assert.equal(snapPlan(at(born('SV'), 'S1'), at(s2('BP'), 'S2')), 'fresh', 'mutation: other world');
+  assert.equal(snapPlan(at([...g1('SV'), bc('other')], 'S1'), at([...g1('SV'), bc('status'), { ...bc('status'), snapshot: 'S2' }], 'S2')), 'derive', 'held own steps do not matter');
+  assert.equal(snapPlan(at(born('SV'), 'S1'), { cut: 0, steps: [] }), 'fresh');
+  assert.equal(snapPlan(undefined, at(born('SV'), 'S1')), 'fresh');
   assert.deepEqual([stepRange(undefined, 9), stepRange('0:4', 9), stepRange('4:', 9), stepRange(':', 9)], [[0, 9], [0, 4], [4, 9], [0, 9]]);
   for (const v of ['4', '5:4', '0:10', 'a:b']) assert.throws(() => stepRange(v, 9), /--steps/, v);
   // rewindRequire on the row strings queue.ts writes (real lines: chain-1117h park pair, chain-night-1118 step 4)

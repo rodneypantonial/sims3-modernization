@@ -9655,6 +9655,28 @@ Renumber at merge if §785 is taken.
 | I-797-4 | 409 row 28 | MasterController aging and lifespan options write EA's AgingManager fields, so our live reads see them | not read in MC sources | MC lifespan change, read GetCurrentAgingStageLength | equal | differs | inferred |
 
 Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), unit tests PASS, game repro still to run; row 16 half of I-797-2 dropped (EA's handler checks the holiday, verified in Occupation.cs:3369).
+## 800. Menu-prefix rewind groups (2026-12-06, docs/270 §42; harness only, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-800-1 | 270 §42 | A rewind to the snapshot after game 1's Play (cut 4), then `main_menu` and the born-game load, gives the same born lots as a fresh run of the same repro | rewind restores all writable memory (§8); the skip files are put back from the snapshot copy | c13 `sv-smoke-rewind-c1205c13` born status lines vs `sv-smoke-c1205c` | equal born lot count and PASS | differs or the reload after a rewind fails | inferred |
+| I-800-2 | 270 §42 | The rewind tool restores process memory only, so the clouded skip files under the user folder must be copied with the snapshot and put back | the tool snapshots TS3W's writable memory and thread contexts (§8), not files | a group job after a recloud job sees the snapshot's skip files (put-back log line, born count equal) | equal | the later job sees the earlier job's files | inferred |
+
+## 801. Two-level rewind snapshots S1 / S2 / S2b (2026-12-06, docs/270 §51; harness only, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-801-1 | 270 §51 | The managed `recloud` op works in the first-visit game (after the mark), so `recloud_all` reaches S2 from S1 | the op needs `CbEnsureTask` and a lot `RecloudDecide` accepts (CloudedRecloud.cs); the mark rows exist after game 1's load | c14 `sv-s2-smoke-c1205c14-a` step 6 | `recloud_all: out [1-9]` | `REFUSED clouded native not live` or out 0 | inferred |
+| I-801-2 | 270 §51 | A re-clouded lot's page file stays on disk after its page-in, so a rewind to S2 can page the same lots in again | the only page delete outside temp files is the prune of rows not kept (clouded.cpp `recloud page pruned`) | c14 `sv-s2-smoke-c1205c14-b` recloud-in | `started [1-9]`, nothing pending | page-in refused or rc < 0 | inferred |
+| I-801-3 | 270 §51 | The S1 state (first-visit load, skip list cleared, Born=1) equals a Born=0 load for the lots | docs/370 §10: no skip list -> every lot kept, the mark only writes the list; status `left 0` | lot census S1 vs a Born=0 load of SV | equal lot/object counts | a lot differs | inferred |
+| I-801-4 | 270 §51 | The rewind tool holds one snapshot per serve process, so S1 and S2 cannot coexist in one session (the bridge server side not read) | rewind-spike.cpp keeps one `Snap S.s` and calls `freeSnap(S.s)` at every snapshot | source read | - | - | verified |
+
+## 802. Clouded test speed: per-world snapshots (2026-12-11, docs/410; harness only, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-802-1 | 410 §1 | No rewind snapshot survives a game start (process memory in rewind-spike serve), so per-world snapshots are per queue run | docs/270 design (in-process restore) | a queue run: the first job per world is fresh, later ones rewind | later jobs `start: rewind` | a snapshot reused across launches | inferred |
+| I-802-2 | 410 §1 | Each later job of a world saves ~5-8 min (one or two cold loads, measured §0) minus ~8 s | §0 medians, docs/270 §26 | next clouded chain written by snapshot-worlds.ts | row start rewind, minutes down | refusals / fresh fallbacks | inferred |
 ## 803. Far-first gate truth and save keep in clouding (2026-12-11, docs/410 §4.2, §4.3, §6 S1/S2, §8 Q1; built, not run)
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|

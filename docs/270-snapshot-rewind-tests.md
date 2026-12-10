@@ -1982,7 +1982,7 @@ repros load the world themselves, so §30.1 blocked them ("no save to share") an
   prefix and takes a new snapshot. 2 failed rewinds in a run still turn rewind off (§30.1); jobs then run prefix + body fresh.
 - **Not grouped**: one-job worlds, a job with its own load-time config (modSet, ini, gameArgs differ), `sweepRewind` jobs (their own
   per-lot session, §77.2 of docs/370), soak runs.
-- **Queue** `tools/harness/queues/clouded-integ-1205c13.json` = c12's jobs regrouped per world, pinned to the c12 set, plus
+- **Queue** `clouded-integ-1205c13.json` (12-06 branch only; left out when docs/410 carried §42 and §51 to master: pinned to the 12-05 integ set, repros not on master) = c12's jobs regrouped per world, pinned to the c12 set, plus
   `sv-smoke-rewind-c1205c13` (the same repro as `sv-smoke-c1205c`, from a rewind, `rewindRequire: rewind`, stopQueueOnFail: the
   menu-prefix rewind smoke; its born checks must match the first run). Dry run (on the integ line + this branch): preflight ok,
   **14 of 28 jobs start from a rewind (5 groups)**: Baseline-SV smoke a/b 1, SV 7 of 8 (cut 4), BP 3 of 4 (cut 9), MH 1 of 2 (cut 9),
@@ -2223,6 +2223,61 @@ ewind-spike-section-scan` before the first handle
 - **rewind-smoke `--self-check`:** 6 parallel runs reproduced one failure in 6: case `catch`, no-gap toy, `refused(r, "differs: esp") && catchPolls > 0 && threadsCaught == 0`. The log shows `catchPolls 3758, threadsCaught 1` and a refusal on `esp` of the busy thread: under load the catch hit the shallow wait once and a later freeze attempt still saw the deep one. Refusing is the safe answer; the old assert wanted the catch never to hit. [verified: measured] Fix: the assert no longer demands `threadsCaught == 0` (nothing-changed checks stay). 8 parallel runs after: 8 of 8 pass.
 - **`tools/harness/machine-load.ts` self-check "no samples":** a row needs ~8 s idle and far more beside a running game (Get-Process, CIM, GPU counters), the check waited a fixed 33 s. It now waits the asked time, then until the first row exists (90 s grace).
 - **`tools/imposter-count.ts`:** `--self-check` on a synthetic index (lot dedupe, image match by instance, other types ignored); NO_SELF_CHECK entry dropped.
+
+## 51. Two-level snapshots per world: S1, S2, S2b (2026-12-06, branch `feature/rewind-s1s2-1206`, not run in game)
+
+Rodney 12-06: per world up to two snapshot chains, so a job pays only its own steps. A save `"menu"` repro job names the state its own
+steps start from with `rewindAt` (queue.ts validates it; `queue-rewind.ts` `snapCut`, `snapPlan`):
+
+- **S1** = the first hard `picker_play` of the first-visit load (cut 4 on every clouded repro). With `clearUserDirs` the skip list is
+  gone, so born clouds no lot and every lot loads as EA loads it (docs/370 §10, "left 0"); the mark writes the rows for the next visit.
+  Read-back: the job's first own step `CloudedBornCheck status` must match `left 0 marks [1-9]`. [inferred] that state equals a
+  Born=0 load for the lots; Born itself cannot be 0 there, because re-cloud needs `kCloudedBorn` (`Instantiator.cs` `kCloudedRecloud`
+  note) and the ini is read once per game start, so both chains run under one load-time config (`Clouded.Born=1`, ts3native switches
+  read back by the §30 `switchDiff` after every rewind, settings-on lines by `logRequire`).
+- **S2** = S1 + every eligible lot re-clouded at runtime: the repro step `recloud_all` (`tools/harness/recloud-all.ts`: one managed
+  `recloud` op at a time, polled, until it answers `REFUSED no lot RecloudDecide accepts`; any other refusal, a throw, a stall or 400
+  lots fails it), `RecloudPending` 0, then a status step with `"snapshot": "S2"` that marks the cut.
+- **S2b** = the born game's Play (main_menu + a load with the skip list; cut 9 with `hold`, 8 without). Born state is reachable only
+  by a load.
+
+**One slot** [verified in source: `rewind-spike.cpp` keeps one `S.s` and frees it at each `snapshot`; [inferred] the bridge server
+side keeps one too (not read)]: two snapshots cannot coexist, so the levels chain. Per neighbour pair (`snapPlan(held, want)`):
+`rewind` (same steps to the same cut), `derive` (the wanted cut extends the held one with in-world steps only: rewind to the held one,
+`repro.ts --steps <held cut>:<cut>`, drop it, snapshot the new one; S1 -> S2), `fresh` (anything else: back to S1 after S2, S2b after
+S1 or S2, another world). A world reload is never derived (rewind to game 1 + main_menu + load, the §42 open case, stays unproven
+until c13's smoke pair runs). queue.ts takes a snapshot only when the next job rewinds to it or derives from it (lazy) and keeps the
+game only then. A derive job's ts3native.log copy = start-up + prefix + derive steps + its own lines (`sess.ext`).
+
+**Recovery** (unchanged rules of §42, per level): FAIL in a job's own steps -> the next job rewinds to its snapshot; FAIL in the
+prefix or the derive steps, crash, hang -> the game closes, the next job starts fresh, runs its whole prefix (0:cut) and takes that
+snapshot again; refused or failed rewind -> `reloadGame` to the menu, prefix 0:cut, new snapshot.
+
+**Triage rerun:** `queue.ts <queue> --rerun <job id> [--times N]` runs N copies (`<id>-rr1..N`, no stop gate, no rewindRequire):
+copy 1 runs the prefix and takes the snapshot, copies 2..N rewind and run only the job's own steps (dry run: 2 of 3 from a rewind).
+
+**Queue** `clouded-integ-1205c14.json` (12-06 branch only, as c13): c13's 28 jobs + 4 smoke jobs (repros `rewind-s1-smoke-sv`,
+`rewind-s2-smoke-sv`), same pins as c13 (native.clouded-integ-1205c10 + ts3fixes.clouded-integ-1205c12 + ts3agent.package.clouded-integ-1205c).
+Order and plan (dry run on the integ line + this branch):
+
+| Jobs | rewindAt | start |
+|---|---|---|
+| Baseline-SV a/b (c13) | save | fresh, rewind |
+| `sv-s1-smoke-c1205c14-a/b` (stopQueueOnFail, rewindRequire snapshot/rewind) | S1 | fresh + steps 0-3 + snapshot S1; rewind |
+| `sv-s2-smoke-c1205c14-a/b` (stopQueueOnFail; a: row.start = rewind and snapshot S2 taken) | S2 | rewind S1 + steps 4-8 (derive); rewind S2 |
+| sv-smoke (gate), sv-smoke-rewind, sv npchome | S2b (hold, cut 9) | fresh; rewind; rewind |
+| sv catchup, sv prosports, ol time portal (own work in the first-visit game) | S1 | fresh; rewind; rewind |
+| sv recloud lane B, sv hhplan | S2b (no hold, cut 8) | fresh; rewind |
+| BP 4 / MH 2 / IP 3 | S2b | fresh then rewinds |
+| DV, MV, LP, ST, sv-rhaway-sp, soak, 3 sweeps | - | fresh (as c13) |
+
+**15 of 32 jobs start from a rewind** (c13: 14 of 28); snapshots per world: SV 5 (S1 twice, S2, S2b hold, S2b no hold), BP 1, MH 1,
+IP 1. Preflight in the dry run: every job OK/WARN (the WARNs are c13's forbid regexes); the queue line FAILs on a stale
+`rewind-spike.exe` (main checkout's sources newer than the exe, the eac45eadd check): rebuild `tools/harness/rewind/build.cmd` before arming.
+
+Open [inferred, ledger §801]: `recloud` works in the first-visit game (the mark rows exist, the clouded task runs); a re-clouded
+lot's page file stays on disk after its page-in (only a save-time prune deletes pages), so the S2 smoke b can page in again after the
+rewind; the S1 state equals a Born=0 load for the lots. The S2 smoke pair proves the first two.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

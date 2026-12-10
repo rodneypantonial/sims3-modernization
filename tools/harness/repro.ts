@@ -16,6 +16,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { logTail, stallGuard, watchGame } from './game-alive.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
 import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
+import { recloudAll } from './recloud-all.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
@@ -197,6 +198,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   const res0 = s.cmd === 'clouded_sweep'
     ? await cloudedSweep({ ...(args ?? {}), resume: process.argv.includes('--sweep-resume') || args?.resume }, { ...sweepDeps(args ?? {}), ag, out: l => console.log(`${stamp()} ${l}`), sleep, now: Date.now, logSince: from => logTail(1 << 22, from),
       logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } })
+    : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
+    ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);
