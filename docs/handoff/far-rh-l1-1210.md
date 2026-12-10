@@ -52,3 +52,6 @@ Left (next agent):
 
 ## Status 12-10 (fifth pass: docs/409 fixes)
 Done: docs/player-options-catchup-1210 and feature/gate-check-1210 merged in; holiday paid day off (docs/406 §9.9) and free-will stand-down (docs/409 Status), docs/407 rule 4, build ts3fixes.far-rh-l1-1210d, both queues repinned and dry-run clean, native selftest ok, selftest-all --changed then full locked run 514 PASS 0 FAIL. Left: game repros (holiday on a work day; free will off for all Sims) not queued; game never run.
+
+## Status 12-10 (sixth pass: two game repros + selftest-lock fix)
+Done: FarRhEaCheck.cs, build ts3fixes.far-rh-l1-1210e (staged game-copy/ts3fixes.package.far-rh-l1-1210e), repros farrhl1-holiday-sv / farrhl1-freewill-sv, queue far-rh-l1-1210 now 3 jobs (dry-run ok, 2 runtime-joined-format warns). selftest-lock: a live-pid lock older than 2 h (recycled pid / hung holder) is taken over; the wait line now names the pid. Game never run.
