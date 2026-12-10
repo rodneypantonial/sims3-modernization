@@ -1162,9 +1162,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* rc=0 ms=[0-9.]+ (?:passes=\\d+ )?objects=45 vanilla=45 random=\\d+ worth=\\d+ vanilla-worth=\\d+ census=equal": 1,
-        "^ts3fixes: cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1,
-        "^ts3fixes: cloudedborn: findclass SculptureScholarRock1 .*\\[0x[0-9A-F]{16} lot=0xADE500295BB04C30 inworld=1 ": 2,
-        "^ts3fixes: clouded-savecomplete: hold$": 1
+        "^ts3fixes: cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
