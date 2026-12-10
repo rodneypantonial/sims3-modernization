@@ -233,6 +233,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
   // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17);
   // "hollow": "<text>": a timed-out poll says the condition under test never happened (FAIL: hollow repro: <text>)
+  // "naOn": {"matches","why","path"?}: see the loop below
   // "failOn": "<path>": a truthy value there is a FAIL at once (the wrong outcome is already known, e.g. compat_visit_status failed)
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
@@ -242,6 +243,13 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     let unknownLogged = false;
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
+      // "naOn": {"matches","why"}: an answer matching it means the precondition does not exist in this world (e.g. no eligible houseboat unit): "N/A: not triggered: <why>: <answer>", cleanup, exit 1 (queue.ts: N/A row, never a FAIL or a hollow PASS)
+      const naTxt = u.naOn ? String(get(last?.result, u.naOn.path ?? '') ?? '') : '';
+      if (u.naOn && new RegExp(u.naOn.matches).test(naTxt)) {
+        console.log(`N/A: not triggered: ${u.naOn.why}: ${naTxt.slice(0, 300)}`);
+        for (const c of r.cleanup ?? []) { const x = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${x.ok ? JSON.stringify(x.result).slice(0, c.max ?? 160) : 'ERROR ' + x.error}`); }
+        process.exit(1);
+      }
       const why = await guard();
       if (why) await fail(`${stamp()} FAIL: ${why}`);
       // refusal classes (repro-loop.ts REFUSALS): permanent fails at once with the reason, unknown is logged once and polled on

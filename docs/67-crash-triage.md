@@ -1594,6 +1594,7 @@ Next: rerun `bp-seen-smoke` on a build with this fix; a repeat now names the fau
 - **Cause [inferred]:** the quit flush freed ring blocks during teardown; a block EA already freed and reused (EA double delete or a late release) was freed again.
 - **Fix:** the ring is held from world quit to the next world load (`VqPush` drains nothing; a full ring still frees its oldest). Every free checks the block still reads as ours (a wrapper keeps our pin, an owner keeps +0x70 == 0); otherwise it is left (`stale`, a leak, not a double free). A second delete of a queued block is not queued twice (`dups`). Counters appended to `ts3native_vbdelay` (stale, dups, held).
 - **Next run:** quit-cancel queue: no crash at quit with `VbFreeDelayMs>0`, `stale`/`dups` logged if seen.
+- **EA 1.69 (bugfix/ea-1208w-port-1210):** the EA quitdiag detectors (`[EaCrashFixes] StateCtlCheck`, push-time ring fingerprint, ts3native 0.36.333-cc1208tqd, ledger §795) are dropped: StateCtlCheck logged only normal re-entry, and the 1208w ring check above covers the stale entry. ea-quitdiag-1210 reproduced the crash right after `sliced-pagein: quit flush ... objects=41`; the quit now cancels (line `sliced-pagein: cancelled ... why=quit` or `sliced-pagein: quit cancel none in flight`). EA addresses of the fiber free gate: ledger §796.
 
 ## 45. The `apex-401-present-lock-cycle` hangs after #91 (2026-11-19 to 11-23): a second Apex ABBA, LotLightBridge::UpdateHooks vs the D3D9Hooks registration lock (Apex 4.0.6 to 4.0.13; fix PR loinyx/Sims3-ApexRadiance#144)
 

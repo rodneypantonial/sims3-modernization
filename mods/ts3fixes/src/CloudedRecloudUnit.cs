@@ -88,6 +88,7 @@ namespace Ts3Fixes
             bool npc = op == "recloud-unit-npc";
             Lot any = null;
             List<string> skipped = new List<string>();   // why each port lot was passed over: the hollow answer names it (12-06 d1)
+            Dictionary<object, bool> house = null; bool houseDone = false;   // npc: the played household's reference walk, once (RcHouseLots)
             foreach (Lot dock in LotManager.AllLots)
             {
                 Gangway g; Houseboat hull; Lot hb;
@@ -100,7 +101,16 @@ namespace Ts3Fixes
                 if (w != null) { skipped.Add(at + w); continue; }
                 if (RcIsOut(hb.LotId)) return dock;   // a retry: this unit's houseboat lot is out, its port lot waits
                 if (CbIndex(hb.LotId) >= 0) { skipped.Add(at + "houseboat lot clouded"); continue; }
-                if (npc ? hb.Household != null : hb.Household == null) return dock;
+                if (npc && hb.Household != null)
+                {
+                    // 2026-12-10 (ip-clouded-hbdock-natdefer: "a household lives here" on 0x3A7A005540D45EF0, the pick was not stable): RcFacts keeps the
+                    // NPC-home lift (DesimClear) only when the played household's reference walk does not reach the lot, so a unit the walk reaches
+                    // always refuses. The same walk filters the pick (unknown household or incomplete walk = reached = skipped).
+                    if (house == null) { Household ah = Household.ActiveHousehold; house = ah == null ? null : RcHouseLots(ah, out houseDone); }
+                    if (house == null || !houseDone || house.ContainsKey(hb)) { skipped.Add(at + "NPC household, but the played household reaches the lot"); continue; }
+                    return dock;
+                }
+                if (!npc && hb.Household == null) return dock;
                 if (!npc && any == null) any = dock;
                 skipped.Add(at + (npc ? "vacant" : "NPC household"));
             }

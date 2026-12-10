@@ -2106,10 +2106,11 @@ static int ClOpenImpl() {
     return g_clSetN;
 }
 static void ClSnapDrop();  // docs/370 §10.3
+static void ClSlQuitCancel();  // clouded-sliced-ops.inl
 static int ClQuitImpl() {
     CoDrain("world quit");  // docs/395
     CoQuit();
-    ClSlCancel("quit");  // docs/384 §16: dropped, not finished (no creates during teardown)
+    ClSlQuitCancel();  // docs/384 §16: dropped, not finished (no creates during teardown); always logged (docs/67 §44.2)
     ClSlQuitReset();
     RkQuit();
     ClImpQuit();

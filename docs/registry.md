@@ -975,6 +975,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 6153-6156 | frozen page-out S4 (feature/clouded-frozen-pageout-s4-1210, `fixes-6153`) | docs/399 sec. 14: 6153 census ids the game destroyed since the freeze (end-check FAIL), 6154 destroy ring overran (not checked), 6155 harness arrival fired in F, 6156 in D. Built 2026-12-10, NOT RUN |
 | 6157-6161 | reserved (frozen-s5-1210, `fixes-6157`) | frozen page-out S5: dirty marks (arrival, interaction, build/buy), clean path, dirty-forced |
 | 6162-6171 | reserved (catchup-timed-1210, `fixes-6162`) | catchup timed events: npc party all types, gift pile, protest page-in, holiday lights, alarm window, weather stone dedup |
+| 6172-6173 | clouded arrival defer (bugfix/clouded-nested-flush-1210 on Steam, ported by bugfix/ea-arrival-defer-1210) | docs/370 sec. 203: 6172 H8 arrivals queued, 6173 run at CbStep (`kVnArrDeferred`/`kVnArrRun`, CloudedVenues.cs). Built 2026-12-10, NOT RUN |
 | 6174-6175 | reserved (bugfix/fpo-dispose-cascade-1210, `fixes-6174`) | frozen page-out Dispose cascade (docs/399 sec. 14.4): 6174 owner kids noted before our Destroy, 6175 game destroys forgiven as a cascade. Built 2026-12-10, NOT RUN |
 | 6176-6177 | reserved (bugfix/clouded-native-event-defer-1210, `fixes-6176`) | docs/405 native event defer: deferred, run |
 | 6178-6189 | reserved (mod-guard-1210, `fixes-6178`) | docs/402 frozen-lot mod guard: M dirty-why counters, G1 cancel/flush per entry, G2 tombstones |
@@ -1426,6 +1427,15 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] SlaveUnlink` and `Dead
 |---|---|
 | 0x00-0x17 | `unlinkOn` (SlaveUnlink installed), `tripOn` (DeadSlaveTrip installed), `sets` (slave lists recorded at Route.Start, 0x955809), `unlinks` (destroyed slaves taken off a live master list; "ea fix: SlaveUnlink" lines), `overflow` (slaves not recorded: 64-pair table full), `tripHits` (destroyed slave answered null at an avoidance read; "ea fix: DeadSlaveTrip" lines, stays 0 with SlaveUnlink=1) |
 | 0x18-0x23 | `cap` (pairs the table holds now: 64, doubled when every pair is live, up to 65,536), `hw` (most pairs held at once), `grows` (times it doubled; "ea fix: SlaveUnlink: ... table grown" lines); docs/321 H4, 0.36.299-ucap1. `overflow` now counts only lists refused at the 65,536-pair ceiling |
+
+## ts3native `ts3native_vbdelay` export (`VbDelayCounters` in `native/ts3native/eafix.cpp`)
+
+Separate struct of `LONG`, not versioned (`[EaCrashFixes] VbFreeDelayMs` / `VbOwnerDelay`, docs/67 §44 / §44.1). Append fields at the end only. The `ts3native_counters` layout is unchanged.
+
+| Offsets | Fields |
+|---|---|
+| 0x00-0x37 | `ownerOn`, `wrappers`, `owners`, `ownerZeroed`, `freed`, `forced`, `queued`, `hw`, `flushes`, `aliasOn`, `aliases`, `aliasHw`, `aliasCleared`, `aliasFull` (docs/67 §44.1) |
+| 0x38-0x43 | `stale` (blocks no longer ours at their free: a wrapper lost our pin or an owner has +0x70 set again; left, not freed: "ea fix: VbFreeDelay: block ... no longer ours"), `dups` (a second delete of a block already queued, not queued twice), `held` (1 from a world quit to the next world load: the ring frees nothing during teardown). docs/67 §44.2, Steam 1208w `bugfix/quit-cancel-stone-pair-1210` (0.36.336-qc1210); the EA 0.36.333-cc1208tqd `stale` fingerprint field is superseded (same offset, same meaning). |
 
 ## ts3native `ts3native_lanea` export (`Ts3nLaneA` in `native/ts3native/lanea.cpp`)
 
