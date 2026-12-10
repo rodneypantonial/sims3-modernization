@@ -12252,6 +12252,16 @@
       "what": "houseboat sailing cloud design",
       "at": "2026-12-08T11:03:06.365Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-6206",
+      "kind": "fixes",
+      "from": 6206,
+      "to": 6206,
+      "by": "feature/native-reentry-gate2-1210",
+      "what": "kCloudedNativeEventDefer: deferred asks raised by the extended dispatchers (0x13, lot add/remove, video, route, SACS)",
+      "at": "2026-12-10T07:53:34.991Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }
