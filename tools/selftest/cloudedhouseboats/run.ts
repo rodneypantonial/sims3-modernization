@@ -60,6 +60,11 @@ const need: [string, string, string][] = [
   [rc, 'if (RcUnitLifted(lot.LotId)) return null;', 'unit refusal lifted only for the op members'],
   [rc, 'string hullWhy = RcHullsOut(vector);', 'hull detach before the port destroys'],
   [rc, 'RcHullRebind();', 'rebind on page-in'],
+  // docs/370 §206: a live hull whose gangway EA disposed gets its port back after the unit page-in
+  [unit, 'sRcHullPort[hId.Value] = portId;', 'unit out remembers the hull and its port'],
+  [unit, '            RcHullRepair();', 'RcHullRebind re-pairs the hull first'],
+  [unit, 'if (x != null && !x.HasBeenDestroyed && x.GetHouseboat() == hull) g = x;', 'only the gangway that names the hull'],
+  [unit, 'hull.SetPortGangway(g);', 'EA SetPortGangway re-pairs both sides'],
   [rc, 'if (op.StartsWith("recloud-unit")) return RcUnitRun(op);', 'unit op dispatch'],
 ];
 let bad = 0;

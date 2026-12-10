@@ -8782,3 +8782,23 @@ Found in the 1208t IP houseboat-dock run: a lot paged in whole by a unit partner
 ### 202.1 Pairing by id (same branch)
 
 `RecloudCore.HarnessMade` (`sCbHarnessStones`, tagged at spawn) and `SpawnerMade` (`sSpMadeBy`, filled in `CbVacationPreSpawn` by an `mObjectSet` diff, cleared with `sWsTags`, spawner must be live) name who made a kept stone; `RcFinish` calls both; the stone-made diag line carries `=Harness.` / `=ObjectSpawner.`. Regex `STONEMADE` in `clouded-objdiff.ts` (regexCases).
+
+## 206. Unit hull loses its port after a houseboat unit round trip (2026-12-10, `bugfix/ea-hbdock-triage-1210`, built, NOT RUN)
+
+Found in the EA IP hbdock rerun (`ea-hbdock-rerun-1210`, set clouded-1208t-ea169-natdefer-qd2, SlicedPageIn=1): after `recloud-unit-npc` (unit 1, houseboat lot
+0x3A7A005540D45F10, port 0x08F3005353628460) and `recloud-in`, `pairing hulls=10 ok=9 bad=1` (before the round trip: `ok=10 bad=0`). Both lots paged in whole
+(`born pagein-native ... rc=0`, `pagein unit=1 lots=2 ... ok=True`), so the sliced page-in (§204) is not involved.
+- **Cause** [inferred, logs + EA source]: the hull is not in the port lot's native object vector. The port goes out with `objects=22 ... destroyed=21` while the
+  managed census reads 23 (`fp ... at=recloud-out objects=23`), and `RcHullsOut` never logs `recloud unit hull ... detached` (the §174 expect list wants it x2), so the
+  hull stays live. EA `Gangway.Dispose` calls `Houseboat.OnPortGangwayDisposed`, which clears the live hull's `mPortGangwayId`; the gangway paged back in still names
+  the hull (`mHouseboatId`), but `hull.GetPortGangway()` is null: the pairing check's first condition fails. Which part failed was not logged (the answer had no reason).
+- **Fix**: the unit op remembers hull -> port lot (`sRcHullPort`); `RcHullRebind` (every `RcFinish`) first runs `RcHullRepair`: once the port lot is back, a live
+  hull with no port gets the gangway on that lot that names it, through EA `SetPortGangway` (as `CreateAndDockHouseboat`). Line `recloud unit repair hull=... port
+  gangway=...` (or `no gangway names it` / `FAIL threw`). A hull that was destroyed and paged in keeps its port: no-op. Rides `kCloudedHouseboats` + the unit op
+  (non-household units only: the unit gate refuses household, selected-Sim and unknown scope). The `pairing` answer now names the failing part per bad hull
+  (`:port`, `:lot`, `:backref`, `:parent`).
+- **Queue** `ea-hbdock-rerun2-1210`: requires of ops this repro never calls (npcpick, roundtrip/counters/summary, hold, spawn), world-content arch-twins and the
+  born-unit mark lines (a new-game mark has no active household, `candidates units=0 ... household sails True` by design) dropped; `manifest-written lots=\d+`
+  (the fill empties every born lot before the save); new require on the repair line, forbid on its failure forms.
+- **Open**: while the unit is out the hull stays live and docked with no gangway (visual and EA's move alarm see a hull); whether the hull should go out with the
+  port (Steam: never run past this step either) is a design question, not this fix.

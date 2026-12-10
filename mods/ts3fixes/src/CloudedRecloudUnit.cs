@@ -32,6 +32,8 @@ namespace Ts3Fixes
         static ulong sRcUnitHb, sRcUnitPort;
         // houseboat lots unparented at a port page-out: lot id -> hull guid at that time (cleared at re-parent and world quit)
         static readonly Dictionary<ulong, ulong> sRcHbUnparented = new Dictionary<ulong, ulong>();
+        // docs/370 §206: unit hulls whose port lot went out: hull guid -> port lot id (cleared at re-pair and world quit)
+        static readonly Dictionary<ulong, ulong> sRcHullPort = new Dictionary<ulong, ulong>();
         static FieldInfo sRcHullLotField;
 
         static ulong RcHullLotId(Houseboat h)
@@ -176,6 +178,7 @@ namespace Ts3Fixes
                     return "recloud: FAIL unit ext port lot";
                 }
                 c[kRcUnitOuts]++;
+                sRcHullPort[hId.Value] = portId;   // docs/370 §206: EA's Gangway.Dispose cleared a live hull's port; RcHullRebind re-pairs it
                 string line = "recloud unit out unit=" + unit + " houseboat=0x" + hbId.ToString("X16") + " port=0x" + portId.ToString("X16")
                     + " household=" + (hb.Household == null ? "none" : "npc");
                 DiagLine(line);
@@ -206,6 +209,7 @@ namespace Ts3Fixes
         // RcFinish (any page-in): a houseboat lot unparented at a page-out gets its paged-in hull back (EA ParentToHouseboat)
         static void RcHullRebind()
         {
+            RcHullRepair();
             if (sRcHbUnparented.Count == 0) return;
             Houseboat[] hulls = Sims3.Gameplay.Queries.GetObjects<Houseboat>();
             foreach (ulong lotId in new List<ulong>(sRcHbUnparented.Keys))
@@ -226,6 +230,34 @@ namespace Ts3Fixes
             }
         }
 
-        static void RcUnitWorldQuit() { sRcHbUnparented.Clear(); sRcUnitHb = sRcUnitPort = 0; }
+        // docs/370 §206 (EA IP hbdock 12-10: pairing bad=1 after the unit page-in, no "hull detached" line): the hull is not in the
+        // port lot's native vector, so it stays live while its gangway is destroyed, and EA's Gangway.Dispose -> OnPortGangwayDisposed
+        // clears its mPortGangwayId. Once the port lot is back, the gangway that still names the hull is its port again (EA SetPortGangway,
+        // as CreateAndDockHouseboat). A hull destroyed and paged in keeps its port: nothing to do. Non-household units only (unit gate).
+        static void RcHullRepair()
+        {
+            if (sRcHullPort.Count == 0) return;
+            foreach (ulong hid in new List<ulong>(sRcHullPort.Keys))
+            {
+                ulong portId = sRcHullPort[hid];
+                Lot port = LotManager.GetLot(portId);
+                if (port == null || RcIsOut(portId) || CbIndex(portId) >= 0) continue;   // the port lot is not in yet
+                sRcHullPort.Remove(hid);
+                Houseboat hull = Sims3.Gameplay.Abstracts.GameObject.GetObject<Houseboat>(new ObjectGuid(hid));
+                if (hull == null || hull.HasBeenDestroyed || hull.GetPortGangway() != null) continue;
+                Gangway g = null;
+                foreach (Gangway x in port.GetObjects<Gangway>()) if (x != null && !x.HasBeenDestroyed && x.GetHouseboat() == hull) g = x;
+                if (g == null) { DiagLine("recloud unit repair hull=0x" + hid.ToString("X16") + " port=0x" + portId.ToString("X16") + " no gangway names it"); continue; }
+                try
+                {
+                    hull.SetPortGangway(g);
+                    PatchCounters()[kRcUnitRebinds]++;
+                    DiagLine("recloud unit repair hull=0x" + hid.ToString("X16") + " port gangway=0x" + g.ObjectId.Value.ToString("X16"));
+                }
+                catch (Exception x) { DiagLine("recloud unit repair hull=0x" + hid.ToString("X16") + " FAIL threw " + x.GetType().Name); }
+            }
+        }
+
+        static void RcUnitWorldQuit() { sRcHbUnparented.Clear(); sRcHullPort.Clear(); sRcUnitHb = sRcUnitPort = 0; }
     }
 }
