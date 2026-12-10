@@ -59,6 +59,10 @@ static class SituWatchTest
         Check(SituWatchCore.Decide(true, true, true, true, 0, 0) == Stop, "all gone but already exited: stop");
         Check(SituWatchCore.Decide(false, true, true, false, 0, 5) == Stop, "key Sim gone, no EA exit rule (burglar, cop): stop");
         Check(SituWatchCore.Decide(false, true, false, true, 0, 0) == Idle, "goneExits does not change the idle path");
+        // household rule (review of #917): a household, selected or unknown-scope key Sim is never acted on
+        Check(SituWatchCore.Guard(Act, true) == Stop, "act on a player-scope key Sim: dropped");
+        Check(SituWatchCore.Guard(Act, false) == Act, "act on an NPC key Sim: kept");
+        Check(SituWatchCore.Guard(Wait, true) == Wait && SituWatchCore.Guard(Idle, true) == Idle && SituWatchCore.Guard(Stop, true) == Stop, "only an act is dropped");
         Check(SituWatchCore.Name(Act) == "act" && SituWatchCore.Name(Stop) == "stop", "names");
         Console.WriteLine(sFails == 0 ? "situwatch self-check: ok" : "situwatch self-check: " + sFails + " failures");
         Environment.Exit(sFails == 0 ? 0 : 1);

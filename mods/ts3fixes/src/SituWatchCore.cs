@@ -29,6 +29,9 @@ namespace Ts3Fixes
             return idle + 1 >= kNeedTicks ? kAct : kIdle;
         }
 
+        // household rule: a decision to act is dropped when a live key Sim is household, selected or of unknown scope
+        public static int Guard(int d, bool keySimIsPlayer) { return d == kAct && keySimIsPlayer ? kStop : d; }
+
         public static string Name(int d)
         {
             switch (d)

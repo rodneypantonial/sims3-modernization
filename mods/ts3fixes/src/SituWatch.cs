@@ -40,7 +40,10 @@ namespace Ts3Fixes
     // The watch: a NeverPersisted alarm owned by the root situation (EA's CleanUp removes it on Exit) every
     // kSituWatchMinutes; armed after the hooked Init and, at world load, for every saved situation in one of these states.
     // Only NPC service Sims and NPC neighbours are acted on; no household Sim is moved, so there is no hh variant. A player
-    // order is never touched (the watch only reads queues).
+    // order is never touched (the watch only reads queues). In code (2026-12-10, review of #917): before every acting call
+    // SwKeyPlayer checks the live key Sims; a household, selected or unknown-scope one (IsPlayerSim) stops the watch, [6392].
+    // Decision: the repair is EA's own next step, but Exit / TeleportAway / ride-off move or release the Sim itself, so a
+    // controlled Sim keeps vanilla.
     // Saved welcome wagons (docs/964 §2.1): the shipped Sunset Valley world holds three Prepare states whose mFrontDoor is a
     // destroyed door (ErrorTrap "Destroyed Object Found: Door"). [verified, IL] nothing in this game build reads or writes
     // Prepare.mFrontDoor except CreateWelcomeWagonInteractionInstance, which has no caller, so the dead door is not what keeps
@@ -116,6 +119,23 @@ namespace Ts3Fixes
             return true;
         }
 
+        // a live key Sim of the state that is household, selected or of unknown scope: the watch never acts on it
+        static bool SwKeyPlayer(int kind, Situation parent)
+        {
+            switch (kind)
+            {
+                case 1:
+                    List<Sim> w = ((WelcomeWagonSituation)parent).Wagon;
+                    if (w != null) foreach (Sim s in w) if (!SwSimGone(s) && IsPlayerSim(s)) return true;
+                    return false;
+                case 2: case 3: { Sim s = ((BurglarSituation)parent).Worker; return !SwSimGone(s) && IsPlayerSim(s); }
+                case 4: { Sim s = ((PoliceBreakTeenPartySituation)parent).Cop; return !SwSimGone(s) && IsPlayerSim(s); }
+                case 5: { Sim s = ((PoliceBreakJuiceKeggerPartySituation)parent).Cop; return !SwSimGone(s) && IsPlayerSim(s); }
+                case 6: { Sim s = ((TimeTravelerSituation)parent).Worker; return !SwSimGone(s) && IsPlayerSim(s); }
+            }
+            return true;
+        }
+
         // the cop's scold/chat continuation (SocialInteractionA pushed by RouteTo*AndComplain with both callbacks set)
         static int SwSocialPending(Sim cop)
         {
@@ -154,7 +174,9 @@ namespace Ts3Fixes
                 int d = SituWatchCore.Decide(parent.SituationExited, parent.Child == state, gone, kind == 1, pending, idle);
                 if (d == SituWatchCore.kWait) { SwArm(parent, state, 0); return; }
                 if (d == SituWatchCore.kIdle) { c[6387]++; SwArm(parent, state, idle + 1); return; }
-                if (d != SituWatchCore.kAct) return;
+                int acted = SituWatchCore.Guard(d, d == SituWatchCore.kAct && SwKeyPlayer(kind, parent));  // household rule: the watch ends, vanilla
+                if (acted != d) c[6392]++;
+                if (acted != SituWatchCore.kAct) return;
                 switch (kind)
                 {
                     case 1:
