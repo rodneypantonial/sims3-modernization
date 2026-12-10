@@ -49,6 +49,13 @@ static class FireClipTest
         Check(!FireClipCore.PlaceOk(1f, 3f, 2.5f, 0.25f, 1.5f, false, false), "control: another level");
         Check(!FireClipCore.PlaceOk(1f, 0f, 2.5f, 0.25f, 1.5f, true, false), "control: a burning tile");
         Check(!FireClipCore.PlaceOk(1f, 0f, 2.5f, 0.25f, 1.5f, false, true), "control: a wall between");
+        // offline review additions (A7, 12-10): boundaries the mutants showed untested
+        Check(FireClipCore.IsCase(false, 0, 1, false, false, false), "one failed plan is already the case");
+        Check(FireClipCore.kMaxPerRun == 20 && FireClipCore.UnderCap(19) && !FireClipCore.UnderCap(20), "cap is 20 per run");
+        Check(FireClipCore.PlaceOk(2.75f, 0f, 2.5f, 0.25f, 1.5f, false, false), "exactly reach + slack is in");
+        Check(FireClipCore.PlaceOk(2.7f, 0f, 2.5f, 0.25f, 1.5f, false, false), "slack counts (2.7 m with reach 2.5)");
+        Check(FireClipCore.PlaceOk(1f, 1.5f, 2.5f, 0.25f, 1.5f, false, false) && FireClipCore.PlaceOk(1f, -1.5f, 2.5f, 0.25f, 1.5f, false, false), "exactly maxDy up or down is in");
+        Check(!FireClipCore.PlaceOk(1f, -3f, 2.5f, 0.25f, 1.5f, false, false), "a level below is another level");
         Console.WriteLine("fireclip selftest: " + (sChecks - sFails) + "/" + sChecks + " ok");
         if (sFails > 0) Environment.Exit(1);
     }
