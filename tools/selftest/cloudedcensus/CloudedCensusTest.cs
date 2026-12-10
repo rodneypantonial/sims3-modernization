@@ -170,13 +170,13 @@ static class CloudedCensusTest
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
-    sealed class FakeAlarm { public string Key; public double Left, Period, Window, Span; public bool Allowed, Once; public int Steps; public CloudedCore.CatchUpFire OnFire; public string Owner, Group; public int Cap; }
+    sealed class FakeAlarm { public string Key; public double Left, Period, Window, Span; public bool Allowed, Once, Producer; public int Steps; public CloudedCore.CatchUpFire OnFire; public string Owner, Group; public int Cap; }
     static int RunFake(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order)
     {
         CloudedCore.CatchUpSnapshot snap = delegate
         {
             List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
-            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; a.Steps = f.Steps; a.SpanH = f.Span; l.Add(a); }
+            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; a.Steps = f.Steps; a.Producer = f.Producer; a.SpanH = f.Span; l.Add(a); }
             return l;
         };
         CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
@@ -257,6 +257,31 @@ static class CloudedCensusTest
         live.Clear(); sh.Clear(); order.Clear();
         live.Add(new FakeAlarm { Key = "tank", Left = 0.5, Period = 0.5, Allowed = true, Once = true, Steps = 4 });
         Check(RunFake(live, 2.2, 2000, sh, out capped, order) == 2, "end: a tank 2.2 h away gets 2 dirt steps (half the elapsed periods)");
+        // docs/403 §1b producer (coop eggs, generic per-family catch-up): batches = min(storage cap 5, whole intervals elapsed), undamped
+        Check(CloudedCore.CatchUpItem("ChickenCoopClassic.AddEggs") == "coopeggs" && CloudedCore.EndSteps("ChickenCoopClassic.AddEggs") == 5
+            && CloudedCore.CatchUpItem("ChickenCoopClassic.OnEggGoesPutrid") == null && CloudedCore.CatchUpItem("ChickenCoopClassic.RemoveChicks") == null, "producer: coop AddEggs only, cap 5");
+        Check(CloudedCore.IsProducer("ChickenCoopClassic.AddEggs") && !CloudedCore.IsProducer("FishTank.OnIncreaseDirtiness") && !CloudedCore.IsProducer("coopeggs") && !CloudedCore.IsProducer(null), "producer: only producer rows");
+        Check(CloudedCore.ProducerCount(48, 24, 5) == 2 && CloudedCore.ProducerCount(23.9, 24, 5) == 0 && CloudedCore.ProducerCount(24, 24, 5) == 1 && CloudedCore.ProducerCount(1000, 24, 5) == 5
+            && CloudedCore.ProducerCount(100, 0, 5) == 0 && CloudedCore.ProducerCount(100, -24, 5) == 0 && CloudedCore.ProducerCount(100, 24, 0) == 0 && CloudedCore.ProducerCount(-5, 24, 5) == 0
+            && CloudedCore.ProducerCount(120, 24, 5) == 5 && CloudedCore.ProducerCount(119.9, 24, 5) == 4, "producer: whole intervals, clamped to the cap, nothing for bad input");
+        for (double e = -10; e < 5000; e += 0.37)
+        {
+            int pc = CloudedCore.ProducerCount(e, 24, 5);
+            Check(pc >= 0 && pc <= 5 && pc <= Math.Max(0, e / 24) + 1e-9 && pc == Math.Min(5, Math.Max(0, (int)Math.Floor(e / 24))), "producer: cap assert (0..5, never past elapsed / 24) e=" + e);
+        }
+        // scheduler: a coop whose 05:00 alarm is 5 h away, out 52 h: virtual fires at 9 and 33 -> 2 batches (an end item would damp to 1)
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "coop", Left = 5, Period = 24, Allowed = true, Once = true, Steps = 5, Producer = true });
+        Check(RunFake(live, 52, 2000, sh, out capped, order) == 2 && !capped && !sh.ContainsKey("coop"), "producer: a coop 52 h away gets 2 batches, its 05:00 phase kept (not moved)");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "coop", Left = 5, Period = 24, Allowed = true, Once = true, Steps = 5, Producer = false });
+        Check(RunFake(live, 52, 2000, sh, out capped, order) == 1, "producer: the same row as a damped end item gets 1 (the difference the flag makes)");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "coop", Left = 5, Period = 24, Allowed = true, Once = true, Steps = 5, Producer = true });
+        Check(RunFake(live, 1000, 2000, sh, out capped, order) == 5 && !capped, "producer: a coop 1000 h away gets 5 batches (cap: no chicks from empty), not 42");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "coop", Left = 5, Period = 24, Allowed = true, Once = true, Steps = 5, Producer = true });
+        Check(RunFake(live, 4, 2000, sh, out capped, order) == 0 && !sh.ContainsKey("coop"), "producer: not due within dt (first virtual fire at 9 h), no batch");
         // §54.6 why full replay: out 9:00 day 1 -> 21:00 day 2 (dt 36 h), activate daily at 8:00 (11 h left), deactivate at 20:00 (23 h left).
         // Full replay ends on the 20:00 day 2 deactivate (vanilla: inactive); the once-fire ends on the 8:00 day 2 activate (wrong)
         live.Clear(); sh.Clear(); order.Clear();

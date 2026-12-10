@@ -70,6 +70,7 @@ namespace Ts3Fixes
             {
                 case "fishingspot": return Instantiator.kCloudedCatchUpFishingSpots;
                 case "fishtankdirt": return Instantiator.kCloudedCatchUpFishTankDirt;
+                case "coopeggs": return Instantiator.kCloudedCatchUpCoopEggs;   // docs/403 §1b
                 default: return false;
             }
         }
@@ -125,8 +126,8 @@ namespace Ts3Fixes
             double dt = (double)(now - t0) / tph;
             string head = "dt=" + dt.ToString("F1") + "h";
             if (dt <= 0) return "mechanisms=none " + head;
-            if (Household.ActiveHousehold == null) return "mechanisms=none " + head + " unknown-scope";
-            if (lot.Household != null && lot.Household == Household.ActiveHousehold) return "mechanisms=none " + head + " household";
+            if (Household.ActiveHousehold == null) { CeExempt(lot); return "mechanisms=none " + head + " unknown-scope"; }
+            if (lot.Household != null && lot.Household == Household.ActiveHousehold) { CeExempt(lot); return "mechanisms=none " + head + " household"; }
             AlarmManager mgr = lot.AlarmManager;
             if (mgr == null) return "mechanisms=none " + head + " no-alarm-manager";
             if (!CxReflect()) return "mechanisms=none " + head + " reflect-failed";
@@ -141,6 +142,8 @@ namespace Ts3Fixes
             // docs/370 §54.8: plant growth days read the season of the replayed day (CxSjAction); owners = alarm key -> plant
             bool sj = Instantiator.kCloudedCatchUpSeasonJump && sCxAutoGrow != null && sPfDormant != null && sPrLeafless != null && SeasonsOn();
             Dictionary<object, GameObject> owners = new Dictionary<object, GameObject>();
+            Dictionary<GameObject, bool> coops = new Dictionary<GameObject, bool>();   // docs/403 §1b: owners of an allowed AddEggs alarm
+            Dictionary<object, int> prodCalls = new Dictionary<object, int>();   // docs/403 §1b: producer calls per owner (the storage cap is per coop, not per alarm)
             int sjSkip = 0, sjGrow = 0, sjUpd = 0;
             CloudedCore.CatchUpSnapshot snap = delegate
             {
@@ -171,6 +174,9 @@ namespace Ts3Fixes
                     a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - nowT) / tph);
                     a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
                     a.Once = once; a.Steps = endSteps;
+                    a.Producer = endSteps > 0 && CloudedCore.IsProducer(name);   // docs/403 §1b: undamped batches (coop eggs)
+                    if (a.Producer) a.Owner = owner;
+                    if (a.Producer && a.Allowed && name == kCoopEggsCb) coops[owner] = true;
                     if (once && Instantiator.kCloudedCatchUpStaleOnce) a.SpanH = CloudedCore.OnceSpanH(ApKey(cb));   // docs/404 rank 3: a missed daily alarm fires only inside its active span
                     if (a.Allowed && CloudedCore.CatchUpItem(name) == "fishingspot")
                     {
@@ -207,6 +213,12 @@ namespace Ts3Fixes
                         return;
                     }
                 }
+                if (a.Producer && a.Owner != null)   // a fed coop (05:00 + 17:00) or a carried twin has two AddEggs alarms: one cap per coop
+                {
+                    int pc; prodCalls.TryGetValue(a.Owner, out pc);
+                    if (pc >= a.Steps) return;
+                    prodCalls[a.Owner] = pc + 1;
+                }
                 if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);   // Simulate removes a one-shot before its callback
                 int n; fired.TryGetValue(a.Name, out n); fired[a.Name] = n + 1;
                 try { cb(); }
@@ -238,7 +250,7 @@ namespace Ts3Fixes
             mech.Sort(StringComparer.Ordinal);
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + head + " fires=" + fires + " moved=" + shifts.Count
                 + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + objsIn + "->" + objsNow + " lost=" + Math.Max(0, objsIn - objsNow)
-                + (sj ? " season-skip=" + sjSkip + " season-grow=" + sjGrow + " season-upd=" + sjUpd : "") + (firesOut > 0 ? " fires-out=" + firesOut : "") + (CloudedCore.StaleSkips > 0 ? " stale-skipped=" + CloudedCore.StaleSkips : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "");
+                + (sj ? " season-skip=" + sjSkip + " season-grow=" + sjGrow + " season-upd=" + sjUpd : "") + (firesOut > 0 ? " fires-out=" + firesOut : "") + (CloudedCore.StaleSkips > 0 ? " stale-skipped=" + CloudedCore.StaleSkips : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "") + CeTail(coops.Count, fired);
         }
 
         static readonly MethodInfo sCxAutoGrow = typeof(Plant).GetMethod("AutoGrow", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
@@ -348,6 +360,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op == "catchupcarry") { DiagLine(sAcLast); return sAcLast; }   // docs/clouded-mutations-objtime.md §4
+            if (op == "catchupcoop") return CePlace();   // docs/403 §1b
             return "clouded-catchup: unknown op " + op;
         }
 
@@ -411,7 +424,7 @@ namespace Ts3Fixes
             string seas = "none";
             try { if (SeasonsOn()) seas = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason + "/frost" + Sims3.Gameplay.Seasons.SeasonsManager.FrostLevel.ToString("F2"); } catch (Exception) { }
             return "plants=" + plants + " stages=" + (st.Count > 0 ? string.Join(",", st.ToArray()) : "none") + " dead=" + dead + " weeds=" + weeds + " fruit=" + fruit + " fruit-off-harvest=" + fruitOff + " dormant=" + dorm + " leafless=" + leafl + " season=" + seas + " seasonlog=" + sSmSeasonT.Count
-                + " food=" + food + " spoiled=" + spoiled + " spots=" + spotsOn + "/" + spots + " tanks=" + tanks + " dirt=" + dirt + " fires=" + fires;
+                + " food=" + food + " spoiled=" + spoiled + " spots=" + spotsOn + "/" + spots + " tanks=" + tanks + " dirt=" + dirt + " fires=" + fires + CeState(lot);
         }
     }
 }
