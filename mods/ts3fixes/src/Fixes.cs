@@ -618,6 +618,7 @@ namespace Ts3Fixes
             ApplyHotCallCensus();      // HotCallCensus.cs (docs/960): FindGoodLocation / Queries.GetObjects caller census, swaps only with tuning kHotCallCensus (off)
             ApplyStandWait();          // docs/686 (StandWait.cs): standwaitfix / standwaitfixhh, and §7 standwaitlocked / standwaitlockedhh (StandWaitLocked.cs), off by default (counts either way)
             ApplyStairFlow();          // docs/686 §32 (StairFlow.cs): stairflow / stairflowhh, stairtimelog, off by default (counts either way); swaps FollowRouteAction.PerformRoute and PortalAnimateThroughAction.UseStartAnimWhenExitingPortal
+            ApplyLadderKeep();         // docs/992 (LadderKeep.cs): ladderkeep / spiralkeep, off by default (counts either way); swaps PortalAnimateThroughAction.ForceReplan
             ApplyReactOverlay();       // docs/686 §26 (ReactOverlay.cs): reactoverlay / reactoverlayhh, off by default (counts either way); swaps Sim.PlayReaction
             ApplyShareLanes();         // docs/686 §8 (ShareLanes.cs): sharelanes / laddershare / spiralshare ON, simpass / angleentry and the household switches off by default (counts either way)
             ApplyBlockedUse();         // docs/686 §10 (BlockedUse.cs): blockeduse ON, blockedusehh off by default (counts either way)
@@ -1978,6 +1979,7 @@ namespace Ts3Fixes
         // [7010-7017] npcshowautonomy (ShowtimeLogic.cs, docs/973 3): remembered / released / would (off) / EA released / household left / gone / not identified / errors.
         // [6666-6671] boxstallwait (BoxStallWait.cs, docs/987 §5): waits seen / capped / horse gone / NRE caught / household left waiting / errors.
         // [6660-6665] portalask (PortalAsk.cs, docs/987 §2): spiral refused asks / locked / bookcase refused asks / locked / household left vanilla / errors.
+        // [7240-7248] ladderkeep / spiralkeep (LadderKeep.cs, docs/992; block 7240-7279): ladder kept / would (off) / exempt / too far / spiral kept /
         // [5090-5099] familybath (FamilyBath.cs, docs/686 §44; reserved 2026-11-27): household members let in / would / joined Sim accepted /
         // modest / not family / door locked by the player / let in on screen / errors / lines / planner asks answered open.
         // [4590-4595] readwalk (ReadWalk.cs, docs/686 §22): walks to the sit slot instead of the 3-5 m walk / while the child gets in / would, off /
@@ -2594,6 +2596,10 @@ namespace Ts3Fixes
                 case "stairflow": return Instantiator.kStairFlow;  // StairFlow.cs (docs/686 §32): straight stairs walked into and out of without the stop / start animation when the walk already heads along the lane, NPCs, ON (2026-11-28 import)
                 case "stairflowhh": return Instantiator.kStairFlowHousehold;  // StairFlow.cs (docs/686 §32): household and selected Sims too, off
                 case "stairtimelog": return Instantiator.kStairTimeLog;  // StairFlow.cs (docs/686 §32): one line per stair, ladder or spiral use with approach, first-step and on-stairs times, off
+                case "ladderkeep": return Instantiator.kLadderKeep;  // LadderKeep.cs (docs/992): a replan request in the last steps to a ladder is kept for the game's replan after the climb
+                case "ladderkeephh": return Instantiator.kLadderKeepHousehold;  // LadderKeep.cs: household and selected Sims too (default off in the import: household Sims stay vanilla until a household run)
+                case "spiralkeep": return Instantiator.kSpiralKeep;  // LadderKeep.cs (docs/992): the same for spiral stairs
+                case "spiralkeephh": return Instantiator.kSpiralKeepHousehold;  // LadderKeep.cs: household and selected Sims too
                 case "spiralsharehh": return Instantiator.kSpiralShareHousehold;  // ShareLanes.cs: spiralshare for household and selected Sims too, off
                 case "simpass": return Instantiator.kSimPass;  // ShareLanes.cs (docs/686 §8): a walking Sim with only Sims in its way walks through them (the game's ignore-obstacles timer) instead of the stand-and-wait, off
                 case "stairstop": return Instantiator.kStairStop;  // ON in the v0.3.4 RC StairStop.cs (docs/697): the walk to a stair / spiral / ladder lane start goes on past Sims at the lane (game's ignore-obstacles timer) instead of stop, free the lane, wait and start over, off

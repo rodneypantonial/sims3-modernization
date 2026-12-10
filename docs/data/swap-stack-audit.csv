@@ -1475,3 +1475,4 @@ NpcPopRoommateHook.ExecHook,Sims3.Gameplay.StoryProgression.AddRoommate,Execute,
 NpcPopGhostHook.SpawnHook,Urnstone,GhostSpawn,NpcPop2.cs,SpawnOrig,yes,Urnstone::GhostSpawn > Urnstone::GhostSpawn > .. 4 .. > StateMachineClient::RequestState,NpcPop2,"keep, stub remap (SavedStacks.cs)"
 NpcPopServicesHook.LoopHook,Services,Simulate,NpcPop2.cs,LoopOrig,yes,Services::Simulate > Simulator::Sleep,NpcPop2,"keep, stub remap (SavedStacks.cs)"
 NpcPopServiceNpcHook.CreateHook,Service,CreateOrUpdateServiceNpc,NpcPop2.cs,CreateOrig,yes,Service::CreateOrUpdateServiceNpc > Service::CreateSimDescription > .. 3 .. > Simulator::Sleep,NpcPop2,"keep, stub remap (SavedStacks.cs)"
+LkpHook.ForceHook,PortalAnimateThroughAction,ForceReplan,LadderKeep.cs,ForceOrig,yes,PortalAnimateThroughAction::ForceReplan > PortalAction::ForceReplan > .. 8 .. > StateMachineClient::RequestState,LadderKeep,"keep, stub remap (SavedStacks.cs)"
