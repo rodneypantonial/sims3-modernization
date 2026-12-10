@@ -53,6 +53,9 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, InteractionInstance> sPenMaster = new Dictionary<ulong, InteractionInstance>();  // pen id -> master PlaySocial
         static readonly Dictionary<ulong, bool> sPenSlaves = new Dictionary<ulong, bool>();  // toddlers in the (c) wait
 
+        // world quit (Instantiator): pen masters, toddlers in the wait and the flagwait watch list hold interactions and Sims of the world that ended (#927 review)
+        public static void KidsWaitWorldQuit() { FixGateCore.Forget(sPenMaster); FixGateCore.Forget(sPenSlaves); sFwList.Clear(); }
+
         static void ApplyPenWait()
         {
             Type pp = typeof(PlaypenClassic), wk = typeof(WalkerClassic);
