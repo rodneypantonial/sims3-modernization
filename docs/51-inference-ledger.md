@@ -9327,3 +9327,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `FirefighterPole.OnStartup` creates its `FirefighterPoleRim` (EP2) with `CreateObjectOutOfWorld`; the rim never slot-parents to the pole and `ImportContent` returns false, `CleanupOrphanedRims` destroys rims without a pole parent at world load.
 - [inferred] vanilla lot load therefore makes the same rims as our page-in (no vanilla run read; follows from source plus startup running on every load). Check: next TB census page-in reads `census=equal`, objects 294/294 on lot 0x6C11002FED8BD860; an unpaired rim still FAILs.
+
+## 770. China WeatherStone page-in pairing (2026-12-10, docs/370 §199, built, not run)
+
+- [verified, counted] no world file in the census holds a WeatherStone (only the Rivervue save); the China marked stone is the test save's harness stone
+- [verified, source] the `cloudedborn: spawn ... WeatherStone` line is `CbForceSpawn` (CloudedBorn.cs); EA's `TrySpawnWeatherStone` is tagged by `WsMade` (§194), the harness one was not
+- [inferred] EA's `TrySpawnWeatherStone` returns at once in travel worlds, China counting as one (follows from the script's travel-world check; not run in China). Check: a China live-mode entry logs no EA stone; the round trip reads `stone-paired` for the harness stone only

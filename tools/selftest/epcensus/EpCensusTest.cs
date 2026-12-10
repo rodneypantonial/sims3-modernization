@@ -68,6 +68,13 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.RemadeRelease(2, 2, 2) == 0, "195: no panel lost = a kept panel is an extra");
         Check(CloudedEpCensusCore.RemadeRelease(1, 3, 2) == 0, "195: lot has more than the mark = nothing lost");
         Check(CloudedEpCensusCore.RemadeRelease(2, 0, 0) == 0, "195: nothing kept");
+        // §199: the China roundtrip SV 45/44: the marked stone is gone, the harness stone is kept beside the layer
+        Check(CloudedEpCensusCore.StonePair(1, 1) == 1, "199: one marked stone missing, one tagged kept = paired (45/44 case)");
+        Check(CloudedEpCensusCore.StonePair(1, 0) == 0, "199: an untagged kept stone pairs nothing (still FAIL)");
+        Check(CloudedEpCensusCore.StonePair(1, 3) == 1, "199: never more than the marked ones missing");
+        Check(CloudedEpCensusCore.StonePair(3, 1) == 1, "199: never more than the tagged kept ones");
+        Check(CloudedEpCensusCore.StonePair(0, 2) == 0, "199: no stone lost = a kept stone is an extra");
+        Check(CloudedEpCensusCore.StonePair(-1, 2) == 0 && CloudedEpCensusCore.StonePair(2, -1) == 0, "199: negative counts = 0");
         // §170 3: mark N with a Sim's in-vector item vs a page-in without it (0xF5900029194B7BF0 shape): equal at both ends
         Check(CloudedEpCensusCore.LotCount(24, 2) == CloudedEpCensusCore.LotCount(22, 0), "3: Sim content out of the mark count");
         Check(CloudedEpCensusCore.LotCount(23, 1) == CloudedEpCensusCore.LotCount(24, 2), "3: Sim content out of both ends");
