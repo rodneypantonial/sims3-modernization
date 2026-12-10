@@ -55,3 +55,5 @@ Done: docs/player-options-catchup-1210 and feature/gate-check-1210 merged in; ho
 
 ## Status 12-10 (sixth pass: two game repros + selftest-lock fix)
 Done: FarRhEaCheck.cs, build ts3fixes.far-rh-l1-1210e (staged game-copy/ts3fixes.package.far-rh-l1-1210e), repros farrhl1-holiday-sv / farrhl1-freewill-sv, queue far-rh-l1-1210 now 3 jobs (dry-run ok, 2 runtime-joined-format warns). selftest-lock: a live-pid lock older than 2 h (recycled pid / hung holder) is taken over; the wait line now names the pid. Game never run.
+
+12-10f: holiday pay = EA GetPayForPto, no SalaryMultiplier (Job.PtoPay); build ts3fixes.far-rh-l1-1210f (staged game-copy/ts3fixes.package.far-rh-l1-1210f); both queues repinned and dry-run clean. Game never run.

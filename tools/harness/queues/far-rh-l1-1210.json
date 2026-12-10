@@ -1125,7 +1125,7 @@
       "note": "docs/406 §9.6 far-rh L1 on Sunset Valley: far ProSports NPC, strip checked, go-live by camera, re-arm checked (no double alarm), household untouched [est 15 min]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210d",
+      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210f",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1244,14 +1244,14 @@
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0
       },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210d (creation hand-back, kFarRhL1 and kFarCareer ON)"
+      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210f (creation hand-back, kFarRhL1 and kFarCareer ON)"
     },
     {
       "id": "sv-farrhl1-holiday",
       "note": "docs/406 9.9: Seasons holiday on a far worker's work day, paid day off (PTO), no shift, no performance step, holiday line logged; EA calendar restored [est 12 min]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210e",
+      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210f",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1370,14 +1370,14 @@
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0
       },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210d (creation hand-back, kFarRhL1 and kFarCareer ON)"
+      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210f (creation hand-back, kFarRhL1 and kFarCareer ON)"
     },
     {
       "id": "sv-farrhl1-freewill",
       "note": "docs/409 row 9: free will off for all Sims, far pass excludes NPCs (situation), back on mid-game and the next pass picks them up [est 12 min]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210e",
+      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210f",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1497,7 +1497,7 @@
         "farcareer: settle cut": 0,
         "^ts3fixes: farrhea: freewill probe (off|on) ok=False ": 0
       },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210d (creation hand-back, kFarRhL1 and kFarCareer ON)"
+      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210f (creation hand-back, kFarRhL1 and kFarCareer ON)"
     }
   ]
 }
