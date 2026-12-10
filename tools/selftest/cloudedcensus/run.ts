@@ -261,7 +261,7 @@ const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'
 // removes a one-shot before its callback (as AlarmManager.Simulate), never replays a yielding alarm, and is switch-gated.
 const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8');
 const cuRun = cu.slice(cu.indexOf('static string CxRun('), cu.indexOf('static string CxCheck('));
-const iU = cuRun.indexOf('if (Household.ActiveHousehold == null) return'), iH = cuRun.indexOf('lot.Household == Household.ActiveHousehold) return'), iR = cuRun.indexOf('CloudedCore.CatchUpRun(');
+const iU = cuRun.indexOf('if (Household.ActiveHousehold == null) { CeExempt(lot); return'), iH = cuRun.indexOf('lot.Household == Household.ActiveHousehold) { CeExempt(lot); return'), iR = cuRun.indexOf('CloudedCore.CatchUpRun(');
 if (iU < 0 || iH < 0 || iR < 0 || iU > iR || iH > iR) { console.log('FAIL CxRun: unknown-scope / household exits before the replay'); process.exit(1); }
 if (!cuRun.includes('if (owner == null || owner is Sim) continue;') || !cuRun.includes('((byte)sCxData.GetValue(t) & 0x40) == 0')) { console.log('FAIL CxRun: object alarms only, no yielding alarm'); process.exit(1); }
 const iRm = cuRun.indexOf('if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);'), iCb = cuRun.indexOf('try { cb(); }');
@@ -310,7 +310,17 @@ const mutants: [string, string, string][] = [
   ['end fires lose the damping', 'Math.Floor(((dtH - nextH) / periodH + 1) * kEndDamp)', 'Math.Floor(((dtH - nextH) / periodH + 1))'],
   ['end fires ignore the step clamp', 'return n > steps ? steps : (int)n;', 'return (int)n;'],
   ['end fires fire a not-due alarm', 'if (steps <= 0 || nextH > dtH) return 0;', 'if (steps <= 0) return 0;'],
-  ['end item replays every fire (no once-clamp loop)', 'for (int s = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s > 0 && fires < cap; s--)', 'for (int s = 1000; s > 0 && fires < cap; s--)'],
+  ['end item replays every fire (no once-clamp loop)', 'for (int s = (due.Producer ? ProducerCount(dtH - due.Next + due.PeriodH, due.PeriodH, due.Steps) : EndFires(due.Next, due.PeriodH, dtH, due.Steps)) - 1; s > 0 && fires < cap; s--)', 'for (int s = 1000; s > 0 && fires < cap; s--)'],
+  // docs/403 §1b producer (coop eggs)
+  ['producer loses its storage cap', '{ "coopeggs", 5, "ChickenCoopClassic.AddEggs" }', '{ "coopeggs", 99, "ChickenCoopClassic.AddEggs" }'],
+  ['producer ignores the cap clamp', 'return n > cap ? cap : (int)n;', 'return (int)n;'],
+  ['producer counts a part interval', 'double n = Math.Floor(elapsedH / intervalH);', 'double n = Math.Ceiling(elapsedH / intervalH);'],
+  ['producer fires on a bad interval', 'if (cap <= 0 || intervalH <= 0 || elapsedH < intervalH) return 0;', 'if (cap <= 0 || elapsedH < intervalH) return 0;'],
+  ['producer damped like an end item', 'due.Producer ? ProducerCount(dtH - due.Next + due.PeriodH, due.PeriodH, due.Steps) : ', ''],
+  ['producer elapsed misses the first fire', 'ProducerCount(dtH - due.Next + due.PeriodH,', 'ProducerCount(dtH - due.Next,'],
+  ['producer rows never producers', 'for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return true;', 'for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return false;'],
+  ['producer row not a catch-up item', 'foreach (object[] row in kProducerItems) for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (string)row[0];', ''],
+  ['producer row has no steps', 'foreach (object[] row in kProducerItems) for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (int)row[1];', ''],
   ['catch-up item drops fishing deplete', '"FishingSpot.DeactivateSpawner", "FishingSpotData.DepleteSpot" }', '"FishingSpot.DeactivateSpawner" }'],
   // docs/370 §146 pre-start hold (rerun-round-1209): ends at world start, time ceiling with the hook, pass ceiling without
   ['pre-start hold back on the pass cap', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return held < kWbdMaxPasses;'],
@@ -763,8 +773,19 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFishTankDirt = true;'],
     ['tools/setup/build-fixes.ts', '<kCloudedCatchUpFishTankDirt value="True" />'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'a.Once = once; a.Steps = endSteps;'],
-    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (Household.ActiveHousehold == null) return "mechanisms=none " + head + " unknown-scope";'],
-    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (lot.Household != null && lot.Household == Household.ActiveHousehold) return "mechanisms=none " + head + " household";'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (Household.ActiveHousehold == null) { CeExempt(lot); return "mechanisms=none " + head + " unknown-scope"; }'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (lot.Household != null && lot.Household == Household.ActiveHousehold) { CeExempt(lot); return "mechanisms=none " + head + " household"; }'],
+    // docs/403 §1b coop eggs: switch ON in source and tuning, producer flag in the snapshot, log tail, harness ops
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpCoopEggs = true;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpCoopEggs value="True" />'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'case "coopeggs": return Instantiator.kCloudedCatchUpCoopEggs;'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'a.Producer = endSteps > 0 && CloudedCore.IsProducer(name);'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', '+ CeTail(coops.Count, fired);'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (op == "catchupcoop") return CePlace();'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (pc >= a.Steps) return;'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (a.Producer) a.Owner = owner;'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', '+ " fires=" + fires + CeState(lot);'],
+    ['mods/ts3fixes/src/CloudedCatchUpCoop.cs', 'const int kCeBatches = 6198, kCeCoops = 6199, kCeExempt = 6200;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) continue;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpPlausible = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFireDamp = true;'],

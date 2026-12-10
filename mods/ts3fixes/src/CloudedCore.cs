@@ -793,6 +793,7 @@ namespace Ts3Fixes
         {
             public object Key; public double LeftH, PeriodH; public bool Allowed; public string Name;
             public int Steps;   // docs/403: with Once, fire up to Steps times in a row at the first due moment (closed form), not once
+            public bool Producer;   // docs/403 §1b: Steps counts produced batches (ProducerCount, undamped), not a damped negative accumulator
             public bool Once;   // docs/376 GC-9: a parked lot-local alarm, fired at most once over dt (random-equal), then moved to vanilla's phase
             public double Off, Next;   // set by CatchUpRun: virtual time it was set at, virtual time of its next fire (0 = born, dt = now)
             public double WindowH;   // docs/370 §54.7: > 0 = replay only the last WindowH of dt (CatchUpWindowH); 0 = all of dt
@@ -961,7 +962,7 @@ namespace Ts3Fixes
                 double tau = due.Next;
                 fire(due);
                 if (due.Once && due.Steps > 1 && due.PeriodH > 0)
-                    for (int s = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s > 0 && fires < cap; s--) { fire(due); fires++; }
+                    for (int s = (due.Producer ? ProducerCount(dtH - due.Next + due.PeriodH, due.PeriodH, due.Steps) : EndFires(due.Next, due.PeriodH, dtH, due.Steps)) - 1; s > 0 && fires < cap; s--) { fire(due); fires++; }
                 if (due.PeriodH > 0) { due.Next += due.PeriodH; if (due.Once) while (due.Next <= dtH) due.Next += due.PeriodH; }   // GC-9: once, then vanilla's phase
                 else known.Remove(due.Key);
                 fires++;
@@ -1002,6 +1003,28 @@ namespace Ts3Fixes
         public static readonly object[][] kEndStateItems = {
             new object[] { "fishtankdirt", 4, "FishTank.OnIncreaseDirtiness" },
         };
+        // docs/403 §1b producers (first instance of the generic per-family catch-up, docs/generic-catchup-1210): row = item, storage cap,
+        // callbacks. Batches made while away = ProducerCount (undamped), at most the cap, fired once each through EA's callback at the first
+        // due moment. Coop: AddEggs (05:00 daily, 17:00 too when fed) sets mHasEggs, then counts uncollected batches; the 6th uncollected one
+        // hatches chicks (kEggsSkippedCollectionsToGenerateChicks = 5, Steam 1.67 Sims3StoreObjects [verified]), so cap 5 never hatches
+        // chicks from catch-up alone on a coop that had no eggs.
+        public static readonly object[][] kProducerItems = {
+            new object[] { "coopeggs", 5, "ChickenCoopClassic.AddEggs" },
+        };
+        // plausible, not exact: whole intervals elapsed, at most the storage cap; nothing for a non-positive interval or cap
+        public static int ProducerCount(double elapsedH, double intervalH, int cap)
+        {
+            if (cap <= 0 || intervalH <= 0 || elapsedH < intervalH) return 0;
+            double n = Math.Floor(elapsedH / intervalH);
+            return n > cap ? cap : (int)n;
+        }
+        public static bool IsProducer(string key)
+        {
+            if (key == null) return false;
+            foreach (object[] row in kProducerItems)
+                for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return true;
+            return false;
+        }
         // the item a "Type.Method" callback key belongs to, or null
         public static string CatchUpItem(string key)
         {
@@ -1010,6 +1033,7 @@ namespace Ts3Fixes
                 for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];
             foreach (object[] row in kEndStateItems)
                 for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (string)row[0];
+            foreach (object[] row in kProducerItems) for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (string)row[0];
             return null;
         }
         // 0 = not an end-state item; else the most calls at the page-in moment
@@ -1018,6 +1042,7 @@ namespace Ts3Fixes
             if (key == null) return 0;
             foreach (object[] row in kEndStateItems)
                 for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (int)row[1];
+            foreach (object[] row in kProducerItems) for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (int)row[1];
             return 0;
         }
         public const double kEndDamp = 0.5;   // a negative accumulator advances by half the elapsed periods, never past steps
