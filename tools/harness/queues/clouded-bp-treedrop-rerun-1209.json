@@ -3,7 +3,7 @@
   "note": "Rerun of clouded-bp-treedrop-ab-rerun3-1208 (2026-12-09 08:29Z, bp-treedrop-b FAIL: Civic Plaza 0xF5900032D8AD2250 page-in 14/15 and round trip 15/14, diff none; Buena Vista Resort TreeFirSmall 68/69). Fix bugfix/clouded-bp-treedrop-1209 (docs/370 §104.10): the hidden ids at a born page-in leave out effects and vector Sims, which the check already takes out as Fx / NativeLessSims (the WeatherStone effect was subtracted twice). The tree lot is §120 at a page-in (306d72858, in 1208p). Stale requires fixed as in clouded-rerun-open-rerun1-1209: the treedrop diag line accepts sites=253 (SlicedPageIn patches the placeholder destroy call at 0xC7122A, so that one treedrop site SKIPs by design) and the SKIP treedrop forbid excludes exactly those two lines. Pins: asi / ini / agent = clouded-cost-1208p; ts3fixes.package.clouded-cost-1208q (tuning = clouded-cost-1208p key by key). Correctness only.",
   "rewind": "auto",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^OK   clouded: born helper creators deferred ": {
       "match": [
@@ -866,9 +866,9 @@
         "SKIP clouded: born version 1 Born=0 Verbose=0 KeepObjects=0: off (Born=0)"
       ]
     },
-    "^ts3native 0\\.36\\.333-cc1208t ": {
+    "^ts3native 0\\.36\\.334-cc1208u ": {
       "match": [
-        "ts3native 0.36.333-cc1208t 2026-12-07 23:50:00"
+        "ts3native 0.36.334-cc1208u 2026-12-07 23:50:00"
       ],
       "noMatch": [
         "ts3native 0.36.313-treedrop1207b 2026-12-06 22:41:07",
@@ -952,9 +952,9 @@
         "SKIP treedrop: diag version 4 TreeDropDiag=1 sites=253 lots 0xF59000345CBEA780,0xF5900033449658C0 MaxLines 400; load slot 0x0106528C chained to clouded born"
       ]
     },
-    "^ts3native 0.36.333-cc1208t ": {
+    "^ts3native 0.36.334-cc1208u ": {
       "match": [
-        "ts3native 0.36.333-cc1208t (built Dec  8 2026) loaded"
+        "ts3native 0.36.334-cc1208u (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -965,9 +965,9 @@
     {
       "id": "bp-treedrop-b-clouded",
       "note": "[rerun2 expectation, info only, not a check] at the save round trip the lines cloudedborn: roundtrip-native lot=0xF59000345CBEA780 missing|extra|noproxy|scriptgone must appear (the roundtrip-diff fails the job as before; these lines say which case). [clouded-bp-treedrop-ab-1207] B arm: as clouded-bp-rerun4-1206 (clouding on, nocam repro) + [Clouded] TreeDropDiag=1. Compare rule per lot 0xF59000345CBEA780 / 0xF5900033449658C0: the writer's id set at the save equals the id set after the reload (treedrop: compare ... missing=0). Correctness only, no timing.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -989,7 +989,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.333-cc1208t ": 1,
+        "^ts3native 0\\.36\\.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1102,9 +1102,9 @@
     {
       "id": "bp-publicroom-1207-treeids",
       "note": "[rerun2 of clouded-bp-treedrop-ab-1207] Bridgeport bp-publicroom with the no-camera repro clouded-holders-bp-nocam, as clouded-bp-rerun4-1206. Tree twins 0xF59000345CBEA780 / 0xF5900033449658C0 (pinned in d4) are tested, not pinned. R1: Stereo speaker effects out at every end, slotted or not. Pass = roundtrip differs 0. [spawngate] kCloudedSpawnGate on: gated spawns cleared before the mark (cloudedborn: spawngate cleared lines), placements into clouded lots blocked (spawngate blocked lines at page-in).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1125,7 +1125,7 @@
         "repro": "clouded-holders-bp-nocam"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.333-cc1208t ": 1,
+        "^ts3native 0\\.36\\.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1224,7 +1224,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
       "rerunOf": "clouded-bp-treedrop-ab-rerun3-1208/bp-publicroom-1207-treeids"
     }
   ]

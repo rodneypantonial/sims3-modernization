@@ -1,7 +1,7 @@
 {
   "note": "clouded-hbdock-ip-1209 (docs/370 §174, branch feature/clouded-houseboats-docked-1209): correctness queue, NOT in any chain; IP docked houseboat units with kCloudedHouseboats on. Dry-run clean; runs on Rodney's go.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -550,9 +550,9 @@
         "ts3fixes: cloudedhouseboats: visual capture unit=1 lot=0x08F3003CEC427C70 rc=2"
       ]
     },
-    "^ts3native 0.36.333-cc1208t ": {
+    "^ts3native 0.36.334-cc1208u ": {
       "match": [
-        "ts3native 0.36.333-cc1208t 2026"
+        "ts3native 0.36.334-cc1208u 2026"
       ],
       "noMatch": [
         "ts3native 0.36.323-csl1209 2026"
@@ -668,9 +668,9 @@
     {
       "id": "ip-clouded-hbdock",
       "note": "docs/370 §174 (NOT RUN): docked non-household houseboat units on clouded-cost-1208o + kCloudedHouseboats + kCloudedAlarmCarry, [Clouded] HouseboatVisual=1, ImposterVeto=1. Census (game 1 mark), born visual, unit round trip with live visual capture, ports while clouded, pairing after page-in and after save/reload, departure gate. Visual by screenshot is manual (not asserted).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -730,7 +730,7 @@
         "clouded: hbvis list boats=[1-9]": 1,
         "clouded: hbvis shown lot=0x[0-9A-F]{16} hull=": 1,
         "clouded: hbvis quit shown=[1-9]\\d* hidden=\\d+ faults=0": 1,
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
         "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} household=npc": 2,

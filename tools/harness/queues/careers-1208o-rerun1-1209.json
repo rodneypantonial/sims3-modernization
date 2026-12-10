@@ -1,7 +1,7 @@
 {
   "note": "rerun1 (bugfix/careers-1208o-1209) of the careers FAILs on clouded-cost-1208o (chain clouded-cost-1208-rerun): sv-l1-prosports-1207 differs 2 (Iqbal Alvi Business 5 -> 3, Thornton Wolff 4 -> 5) and bp-clouded-rhhh differs 42 (NPC jobs -> none). SV: census harness bug [verified, decompiled Career.SetBoss promotes the picked boss to kMinimumBossLevel 5]: the boss of the Business job the active Sim left at prosports-join was an EA random pick in each game and was not in the pick set; the census now keeps every household job pick seen at a census or before a harness job change (sCbPickSeen). BP: diagnostics only (cause not proven): a soft careers step before the re-cloud, and careers load-drop / leave-run lines (sim, scope, building id, in/gone, lot out, record lot, caller) for any job dropped while lots are clouded. Package ts3fixes.package.careers-1208o-1209 (tunings = clouded-cost-1208o key by key, agent unchanged). 1209 log gaps (this package): careers leave-unbound (a job that is not the held one of a Sim parked for school passes the leave gate), separate 60-line caps per kind (load-drop, leave-run, leave-unbound, load-nomask), and at load careers load-nomask sim= job= reason=<no-owner-id|owner-exists|no-park|ps-mask-throws|location-unregistered> owner= lot= born= for every career not masked, so a differs>0 names EA OnLoadFixup vs RepairLocation/FixCareer vs Overwatch per Sim. load-nomask is required on bp-clouded-rhhh (not conditional on differs>0: no such queue key; the soft careers step stays soft).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1449,9 +1449,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.333-cc1208t ": {
+    "^ts3native 0.36.334-cc1208u ": {
       "match": [
-        "ts3native 0.36.333-cc1208t (built Dec  8 2026) loaded"
+        "ts3native 0.36.334-cc1208u (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1591,9 +1591,9 @@
     {
       "id": "sv-l1-prosports-1207",
       "note": "[clouded-cost-1208 copy of clouded-l1-1207-clouded-1207r1f] §130 kCloudedRhHhProSports: household ProSports job may park; readers lent/served; game-day window holds the stadium",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1613,7 +1613,7 @@
         "repro": "clouded-rhaway-sv-prosports"
       },
       "logRequire": {
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1715,9 +1715,9 @@
       "id": "bp-clouded-rhhh",
       "needs": ["wbData"],
       "note": "[clouded-cost-1208 copy of clouded-rhhh-rerun1-1208] docs/370 sec. 56 household job lots clouded (bp)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

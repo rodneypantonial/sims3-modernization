@@ -1,7 +1,7 @@
 {
-  "note": "1208t world sweeps SV, BP, IP, AP, OL on set clouded-cost-1208t (all clouding switches ON). Pattern: clouded-census-tb-1209 sweep job; census for AP/OL/IP is in clouded-census-ep-1209, TB in clouded-census-tb-1209, no SV/BP census repro exists. Exactness only. (IP/AP/OL jobs only: Steam confirmation pass after EA greens them, chain-steam-confirm-1208t)",
+  "note": "1208u world sweeps SV, BP, IP, AP, OL on set clouded-cost-1208u (all clouding switches ON). Pattern: clouded-census-tb-1209 sweep job; census for AP/OL/IP is in clouded-census-ep-1209, TB in clouded-census-tb-1209, no SV/BP census repro exists. Exactness only. (IP/AP/OL jobs only: Steam confirmation pass after EA greens them, chain-steam-confirm-1208u)",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1230,9 +1230,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.333-cc1208t ": {
+    "^ts3native 0.36.334-cc1208u ": {
       "match": [
-        "ts3native 0.36.333-cc1208t 2026-12-09 18:00:00"
+        "ts3native 0.36.334-cc1208u 2026-12-09 18:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
@@ -1487,14 +1487,14 @@
   },
   "jobs": [
     {
-      "id": "ip-clouded-sweep-1208t",
+      "id": "ip-clouded-sweep-1208u",
       "needs": [
         "cloudableLots"
       ],
-      "note": "Isla Paradiso full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208t, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ip). Hollow guard: the summary line requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "note": "Isla Paradiso full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208u, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ip). Hollow guard: the summary line requires lots>=1.",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1514,7 +1514,7 @@
         "repro": "clouded-sweep-ip"
       },
       "logRequire": {
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1602,14 +1602,14 @@
       "sweepRewind": true
     },
     {
-      "id": "ap-clouded-sweep-1208t",
+      "id": "ap-clouded-sweep-1208u",
       "needs": [
         "cloudableLots"
       ],
-      "note": "Appaloosa Plains full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208t, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ap). Hollow guard: the summary line requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "note": "Appaloosa Plains full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208u, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ap). Hollow guard: the summary line requires lots>=1.",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1629,7 +1629,7 @@
         "repro": "clouded-sweep-ap"
       },
       "logRequire": {
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1717,14 +1717,14 @@
       "sweepRewind": true
     },
     {
-      "id": "ol-clouded-sweep-1208t",
+      "id": "ol-clouded-sweep-1208u",
       "needs": [
         "cloudableLots"
       ],
-      "note": "Oasis Landing full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208t, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ol). Hollow guard: the summary line requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "note": "Oasis Landing full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208u, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ol). Hollow guard: the summary line requires lots>=1.",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1744,7 +1744,7 @@
         "repro": "clouded-sweep-ol"
       },
       "logRequire": {
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,

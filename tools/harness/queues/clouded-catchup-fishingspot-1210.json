@@ -1,7 +1,7 @@
 {
   "note": "clouded-catchup-fishingspot-1210: docs/370 §54.6 (feature/clouded-uncloud-catchup-1210), switch kCloudedCatchUpFishingSpots (ON in source and sets). CORRECTNESS, NOT RUN, NOT CHAINED (memory exact-pagein-first: chains test exactness only; catch-up queues wait). Vanilla control (mark game, lot loaded two days) vs born lot paged in after two days. Pass: switch read-back, catch-up line with the item's callbacks fired, census equal, state lines both games, household untouched, scriptErrorsMax 0. Pins: 1208s asi / ini / agent + game-copy/ts3fixes.package.uncloud-catchup-1210a.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -380,9 +380,9 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.uncloud-catchup-1210a"
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u"
     }
   ]
 }

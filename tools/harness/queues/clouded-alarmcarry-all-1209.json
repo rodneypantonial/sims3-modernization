@@ -1,7 +1,7 @@
 {
   "note": "clouded-alarmcarry-all-1209 (Steam SV): Correctness only (docs/clouded-mutations-objtime.md §4.2): kCloudedAlarmCarryAll on top of kCloudedAlarmCarry (Global, owner-less, DeleteOnReset, component and helper targets). Exactness bar: every captured alarm back (owner-gone=0, no threw), Global stale timers removed at capture, census and catch-up as in clouded-alarmcarry-1209. BP 10 min not applicable (scripted round trip). scriptErrorsMax 0; switch read-back via settings-on lines; household untouched: the picked lot has no household, the carry refuses the active household lot, unknown scope, Sim owners and Sim targets. NOT ARMED: do not chain while exact page-in/out tests run.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -66,9 +66,9 @@
         "ts3fixes: settings on: kCloudedAlarmCarryX, kCastFill"
       ]
     },
-    "^ts3native 0.36.333-cc1208t ": {
+    "^ts3native 0.36.334-cc1208u ": {
       "match": [
-        "ts3native 0.36.333-cc1208t (built Dec  8 2026) loaded"
+        "ts3native 0.36.334-cc1208u (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -379,9 +379,9 @@
       "id": "sv-clouded-alarmcarry-all-1209",
       "needs": ["targetLotClouded"],
       "note": "clouded-alarmcarry-all-1209 (Steam SV): Correctness only (docs/clouded-mutations-objtime.md §4.2): kCloudedAlarmCarryAll on top of kCloudedAlarmCarry (Global, owner-less, DeleteOnReset, component and helper targets). Exactness bar: every captured alarm back (owner-gone=0, no threw), Global stale timers removed at capture, census and catch-up as in clouded-alarmcarry-1209. BP 10 min not applicable (scripted round trip). scriptErrorsMax 0; switch read-back via settings-on lines; household untouched: the picked lot has no household, the carry refuses the active household lot, unknown scope, Sim owners and Sim targets. NOT ARMED: do not chain while exact page-in/out tests run.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -402,7 +402,7 @@
         "repro": "clouded-alarmcarry-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -452,7 +452,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u"
     }
   ]
 }

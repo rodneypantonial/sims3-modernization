@@ -1,7 +1,7 @@
 {
   "note": "clouded-catchup-plausible-1210: docs/370 §54.7 (design/catchup-plausible-1210), switches kCloudedCatchUpPlausible, kCloudedCatchUpFireDamp, kCloudedCatchUpFishingSpots (ON in source and sets). CORRECTNESS (plausibility asserts, not equality with vanilla), NOT RUN, NOT CHAINED (exact-pagein-first). Same repro as clouded-catchup-fishingspot-1210: fishing spots now take their net state (<= 2 calls, no VFX churn); the catch-up line must show no lost objects >= 26, no threw; state lines must show fruit-off-harvest=0 and fires=0. Build ts3fixes.catchup-plausible-1210 (stage it as game-copy/ts3fixes.package.catchup-plausible-1210).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -451,9 +451,9 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.catchup-plausible-1210"
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "note": "Twinbrook (Steam) clouded census on set clouded-cost-1208q (pinned to the 1208q names; not registered yet at b50ca6ad7, repin when the 1208q set lands). Census (live mark, born census, recloud, npcpick, unhold, fill, recloud-in, left-0 wait, status, save roundtrip gate, costflush) + full sweep. Exactness only. Version read-back ^ts3native 0.36.329-cc1208q.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1230,9 +1230,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.333-cc1208t ": {
+    "^ts3native 0.36.334-cc1208u ": {
       "match": [
-        "ts3native 0.36.333-cc1208t 2026-12-09 18:00:00"
+        "ts3native 0.36.334-cc1208u 2026-12-09 18:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
@@ -1489,9 +1489,9 @@
     {
       "id": "tb-clouded-census-1209",
       "note": "EP-world census on Twinbrook (Steam; the first TB clouded census, tb-static-sample-1208 was hollow): repro clouded-census-tb (dev test/ep-census-repros-1209 @dbf74156f, invented, mirrors the store census). Same checks as the EA EP census jobs (world-census-ep-1208l-sp-ea); read mark blockers, refused rules, roundtrip. kCloudedHouseboats off (set default false): TB has no houseboatss.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1508,7 +1508,7 @@
         "repro": "clouded-census-tb"
       },
       "logRequire": {
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1571,9 +1571,9 @@
       "id": "tb-clouded-sweep-1209",
       "needs": ["cloudableLots"],
       "note": "Twinbrook full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208q, exactness only. Replaces tb-static-sample-1208, which swept 0 lots (its onlyLots ids were not clouded at sweep start: Play pages the NPC homes in and only 3 lots were clouded). Template: tb-static-sample-1208 with repro clouded-sweep-tb (no onlyLots).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1593,7 +1593,7 @@
         "repro": "clouded-sweep-tb"
       },
       "logRequire": {
-        "^ts3native 0.36.333-cc1208t ": 1,
+        "^ts3native 0.36.334-cc1208u ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
