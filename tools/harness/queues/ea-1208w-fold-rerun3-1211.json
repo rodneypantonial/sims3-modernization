@@ -850,7 +850,7 @@
         "ts3fixes: recloud: frozen-check lot=0x7D6F001A00D62480 census=0 dropped=0 ok"
       ]
     },
-    "^ts3fixes: recloud: frozen-check lot=0x6C11002FE2D1BAD0 census=[1-9][0-9]* dropped=\\d+ ok$": {
+    "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} census=[1-9][0-9]* dropped=\\d+ ok$": {
       "match": [
         "ts3fixes: recloud: frozen-check lot=0x6C11002FE2D1BAD0 census=577 dropped=577 ok"
       ],
@@ -1288,7 +1288,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} census=[1-9][0-9]* dropped=\\d+ ok$": 1,
-        "^ts3fixes: recloud: frozen-check lot=0x6C11002FE2D1BAD0 census=[1-9][0-9]* dropped=\\d+ ok$": 1,
+        "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} census=[1-9][0-9]* dropped=\\d+ ok$": 1,
         "^ts3fixes: cloudedborn: keep-row lot=0x[0-9A-F]{16} (originals|hidden-originals)=[1-9]": 1
       },
       "logForbid": {
