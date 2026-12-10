@@ -202,9 +202,18 @@ namespace Ts3Fixes
                 & Patch(typeof(XpBasedCareer), "LevelUp", Type.EmptyTypes, typeof(RhGateXpHook), "XpHook", "XpOrig");
             sHkGateHh = Patch(typeof(Household), "Add", new Type[] { typeof(SimDescription) }, typeof(RhGateHouseholdHook), "AddHook", "AddOrig");
             sHkGateActive = Patch(typeof(PlumbBob), "CheckForChangeInActiveHousehold", new Type[] { typeof(Household), typeof(bool) }, typeof(RhGateStaticHooks), "ActiveHook", "ActiveOrig");
-            sHkGateCreate = Patch(typeof(Sim), "OnCreation", Type.EmptyTypes, typeof(RhGateSimHook), "CreateHook", "CreateOrig");
+            sHkGateCreate = RhGateCreateInstall();
             sHkGateLjn = RhLjInstall();
             TunedLog("rhgate", RhGateOk(), "occupation gate hooks acquire " + sHkGateAcq + " leave " + sHkGateLeave + " level " + sHkGateLevel + " household " + sHkGateHh + " active " + sHkGateActive + " creation " + sHkGateCreate + " pre-init leave " + sHkGateLjn);
+        }
+        // Sim.OnCreation post-hook, shared by the §159 gate and the far career hand-back (FarCareer.cs FcOnCreation, docs/406 §9.7):
+        // installed once by whichever is on first; each part is inert without its own state (sRhHeld / sFc empty)
+        static int sHkCreateTried;
+        static bool sHkCreateOk;
+        static bool RhGateCreateInstall()
+        {
+            if (sHkCreateTried++ == 0) sHkCreateOk = Patch(typeof(Sim), "OnCreation", Type.EmptyTypes, typeof(RhGateSimHook), "CreateHook", "CreateOrig");
+            return sHkCreateOk;
         }
         // a gate hook that did not install: no career parks (RhParkOn, fail closed: the old hold)
         static bool RhGateOk() { return sHkGateAcq && sHkGateLeave && sHkGateLevel && sHkGateHh && sHkGateActive && sHkGateCreate && sHkGateLjn; }
@@ -291,6 +300,7 @@ namespace Ts3Fixes
                 CreateOrig();
                 Sim s = (Sim)(object)this;
                 RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));
+                FcOnCreation(s.SimDescription);   // far career hand-back (catches its own errors)
             }
             public void CreateOrig() { }
         }

@@ -9587,3 +9587,71 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, decompile] Options apply goes IOptionsModel -> SeasonsManager.SetSeasonEnabled / SetSeasonLength -> ProgressManager; disabling the current season keeps it until a shortened end; GetNextEnabledSeason skips disabled seasons; SeasonTransitionEvent carries PreviousSeason.
 - [verified, code read] no length math or season-list cache exists in our code; the only four-season assumption was CloudedCore.SeasonAt (natural order before the first logged transition), fixed to read the logged previous season.
 - [inferred] logged past days of a now-disabled season are what a loaded lot would have shown (EA parity), so they stay; confirm with queue clouded-season-settings-1210 (catch-up season-skip, no threw).
+## 788. Far-Sim career step: plausibility of the closed form (2026-12-10, docs/406 §8.8, built, not run)
+
+- [verified] decompiled `Career.UpdatePerformance` returns at once for an NPC (`createdSim.IsNPC`, `Career.cs:4907`): vanilla NPC performance never moves; NPCs with a Sim are pushed to work (`RegularWorkDayTwoHourBeforeStartAlarmHandler` -> `CreateGoToWorkHandle` for a non-selectable Sim, `Occupation.cs:3367-3386`) and paid by `FinishWorking` (`Career.cs:3138-3156`).
+- [inferred] a far Sim that works every scheduled shift (no holidays, sick days or vacations) earns about what the same NPC earns when live; the per-shift drift [-6, +12] (about one promotion per 33 shifts, about 7 sim weeks) is plausible next to story-progression promotions. Check: the level / funds of far NPCs after a long far stretch vs live NPCs of the same career, at the first world run.
+- [inferred] `PayOwnerSim` with no Sim is safe (`GotPaidEvent` with a null Sim): EA's retirement pay does the same (docs/349 §2.2 row careers). Check: no ScriptError in `farcareer-bp`.
+- [inferred] `PromoteSim` / `DemoteSim` in the frame after an FS-16 rebuild do not re-enter FS-16 (its record is forgotten in `Ft4Ops.Forget` within the rebuild call). Check: FS-16 conflicts 0 in `farcareer-bp`.
+## 783. Far rabbit holes: what can unload in Modernization (2026-12-10, docs/406, `design/far-rabbit-holes-1210`, static, design only)
+| id | where | claim | evidence | status |
+|---|---|---|---|---|
+| V-783-1 | 406 §1 | Only the rabbit hole makes its `CareerLocation`s (20 classes, in startup); the location ctor adds to `Career.Locations`, `Dispose` removes it and repairs workers | 1.67 decompile, `CareerLocation.cs:23-86`, `RabbitHole.cs:4415`, `4699-4706` | verified |
+| V-783-2 | 406 §1, §2 | `FindClosestCareerLocation` reads `Owner.RabbitHoleProxy` of every location of the career, with or without workers; hire / school / job-list picks run over all locations | `Career.cs:3534-3570`, `3401-3470` | verified |
+| V-783-3 | 406 §2 | Candidates (a) zero workers, (b) light record and (c) all-far workers are not vanilla by construction in Modernization; (0) career-free, non-transport, non-University, non-venue, no household tie is safe on all 78 rows | docs/370 §200.2 matrix + §1 reads | verified (static) |
+| I-783-4 | 406 §2.1 | Set M is 0 rabbit holes on SV and BP (BP's only career-free kind is Subway) | kinds in `docs/data/clouded-static-coverage-1208.csv` | inferred; a `rhsettle` run lists live classes |
+| I-783-5 | 406 §2.2 | Hiding a rabbit hole's model releases model / LOD memory while all 78 paths stay vanilla | not traced | inferred; static RE of model lifetime first |
+| I-783-6 | 406 §6 | One kept rabbit hole costs 0.05-0.3 MB and under 0.1 ms/s per 200 | object counts from §200.3 only | inferred; mono-census + ea-heap-prof diff decides |
+| V-783-7 | 406 §1 | An invested rabbit hole is resolved by object id from `RealEstateManager` (household tie) | `RealEstateManager.cs:178`, `244-264` | verified |
+| I-783-8 | 406 §7 | NRaas Overwatch `DropInvalidVactionHomes` does not need ResortTower rabbit holes in | file found by grep, body not read | inferred |
+## 798. Far rabbit holes: detach / reattach of far Sims' careers (2026-12-10, docs/406 §8, `design/far-rh-detach-1210`, static, design only)
+Renumber at merge if §784 is taken.
+| id | where | claim | evidence | status |
+|---|---|---|---|---|
+| V-784-1 | 406 §8.1 | Only `Career.mCareerLocOwnerGuid` links a job to its rabbit hole in the save; `mCareerLoc` is `Persistable(false)`; the `CareerLoc` setter clears the id for a null or ownerless value | `Career.cs:1342-1345`, `1690-1708` | verified |
+| V-784-2 | 406 §8.1 | Work-day alarms are `NeverPersisted`, made by `OnSetupWorkDayAlarms` from `Career.OnLoadFixup`, removed by public `Cleanup` | `Career.cs:2716-2719`, `2731-2740`, `4283`; `Occupation.cs:3333-3344`, `3364` | verified |
+| V-784-3 | 406 §8.2 | `FixUpCareersAndCareerLocations` runs at every build/buy and Edit Town exit over every household; a null `CareerLoc` gets `RepairLocation` (job lost when the career has no location), a null school location gets `LeaveJob` + `AssignSchool`; a non-null location skips both | `CareerManager.cs:620-650`, `LotManager.cs:1514`, `EditTownModel.cs:1343`, `Career.cs:2754-2787` | verified; corrects I-660-58b (null is not safe across a build/buy exit) |
+| V-784-4 | 406 §8.2 | `CareerLocation.Dispose` repairs only Sims in its own `Workers`; `Career.LeaveJob` null-checks `Owner` | `CareerLocation.cs:47-90`, `Career.cs:3665-3700` | verified |
+| V-784-5 | 406 §8.3 | `CheckBoss` keeps any valid boss; `RepairLocation` picks the boss's location else the fewest workers, and a same-career `AcquireOccupation` is a location transfer that keeps the level | `Career.cs:4498-4519`, `2754-2787`; `CareerManager.cs:372-390`, `575-583` | verified |
+| V-784-6 | 406 §8.6 | SV and BP each have 14 rabbit-hole lots (Subway stations excluded); Diner and Bistro both make the Culinary location | `docs/data/clouded-holders-matrix-1206.csv`; `Restaurant.cs:283` | verified (lot counts; objects per lot not in the census) |
+| I-784-7 | 406 §8.2 | A stand-in `CareerLocation` with a null `Owner` is safe for a far Sim with no instance and L1 alarms off on every EA path that can reach it | census 406 §9 (§785): safe for A, H, G, V, L classes; S class needs the instantiation gate G1; NRaas N4, N19 throw | partly verified (§785); open until G1 |
+| I-784-8 | 406 §8.1 | The hunger-solver, demotion and skipping-work alarms need clearing at L1 | fields seen (`Career.cs:1406-1430`), arming not traced | inferred; trace before build |
+| I-784-9 | 406 §8.3 | A paged-in rabbit hole keeps its object id, so the saved owner id binds it again | docs/370 §65.2 (EA stream path, inferred there) | inferred; fallback by lot + class + career |
+| I-784-10 | 406 §8.6 | Option (i) unloads about 10-12 of 14 rabbit holes on SV for a household without children (5-8 with), similar on BP; option (ii) about 1 of 14 on SV, 1-2 on BP | kinds per world and the §8.4 keep rules; combo children not counted | inferred; an `rhfar` dry run lists the eligible set |
+| I-784-11 | 406 §8.5 | The clouded save path writes an out rabbit-hole lot correctly (every rabbit hole is in under docs/370 §200 today) | not traced | inferred; save-reload job |
+## 794. Far career creation hand-back as built (2026-12-10, docs/406 §9.8, built, not run)
+
+- [inferred] `FcSimReady` (not destroyed, in world, linked, interaction queue and autonomy) means "fully set up" for every `GotPaidEvent` listener; EA's `Instantiate` finishes its set-up in the same call after `CreateObject` (`SimDescription.cs:4840-4875`, verified), NRaas `Instantiation.Perform*` the same way (not read). Check: `farrhl1-sv` `create` / `one` steps: `handback` reattach line, no `handback late`, no ScriptError.
+- [inferred] 30 frames is enough for every creation path to finish; a late apply is logged (`handback late`). Check: count of `handback late` lines over a correctness run is 0.
+- [inferred] Dropping the due when the Sim is gone before the apply loses at most one settle stretch and stays plausible (the far model restarts at the next detach). Check: `handback gone` lines are rare (none expected in `farrhl1-sv`).
+
+## 789. Far-rh L1 completion: ProSports, demotion, carpool, go-to-work (2026-12-10, docs/406 §9.6, built, not run)
+
+- [inferred] The go-to-work one-shot window rule (reattach 0 < h < 2 before a work-day start runs EA's two-hours-before handler once; exactly 2 h is left to the re-armed day alarm). Check: `farcareer-bp` / `farrhl1-sv` with a reattach inside the window (gotowork counter 1, no second one-shot).
+- [inferred] The ProSports boo broadcaster is not restored at reattach: EA does not save it either, a loaded save has none. Check: no ScriptError in `farrhl1-sv`.
+- [inferred] A ProSports reattach on a game day before 12:00-17:00 is covered by the re-armed alarms; after the 17:00 hour-before alarm EA's handler runs once while the game is not over (plausible, not exact, far-sim rule). Between 12:00 and 17:00 the 12:00 early warning (TNS only) is missed. Check: `did=...gamepush` count vs the Sim at the stadium in the first live run.
+- [inferred] The demotion warning time left (alarm left at detach minus far time, floor 1 h) matches what a live Sim would have left; EA's alarm is a one-shot of 48 h from the demotion decision (`Career.cs:4204-4207`). [verified] `GetTimeLeft` / `SetNewAlarmTime` are public on `AlarmManager` (`AlarmManager.cs:493-540`).
+
+## 799. Far rabbit holes: read census for detach / reattach (2026-12-10, docs/406 §9, `docs/far-rh-census-1210`, static, design only)
+Renumber at merge if §785 is taken.
+| id | where | claim | evidence | status |
+|---|---|---|---|---|
+| V-785-1 | 406 §9.1 | Steam 1.67 has 56 `CareerLoc.Owner` reads in 26 EA files, 2 `mCurrentCareerLocation.Owner`, 18 `.Owner` reads on local locations in 8 files, 25 `Career.Locations` reads in 9 files; NRaas sources have 60 location / owner lines in 31 files plus 5 indirect | grep over `game-copy/decompiled` and `game-copy/nraas-src` | verified (counts; replaces the 55 / 33 estimates of I-784-7) |
+| V-785-2 | 406 §9.2 | Of the 58 direct EA reads: 30 need an instantiated Sim, 6 run from work-day / game-day alarms or carpools, 14 are household or selectable only, 3 read only live locations, 5 walk descriptions and are null-tolerant | per-line table §9.2 | verified (class per line read; E6, E9, E21, E32 tolerance inferred) |
+| V-785-3 | 406 §9.4 item 6 | `ProSports.Cleanup` removes the game-day alarms and the `RemoveCarpool` override removes the game-day carpools, so L1 covers ProSports | `ProSports.cs:754-760`, `1000-1008` | verified |
+| V-785-4 | 406 §9.4 item 7 | The one-shot go-to-work alarm (`Occupation.cs:3413`), the demotion alarm (`Career.cs:4206`) and the ProSports game-day alarms (`ProSports.cs:897-900`, armed from `SetLevel` only with a `CreatedSim`, `888`) are `AlwaysPersisted`; corrects V-784-2 for those alarms | decompile | verified |
+| V-785-5 | 406 §9.3 N1 | NRaas `Corrections.FixCareer` moves or drops a job whose location has a null owner, but only with `allowDrop`, which only Overwatch `CleanupCareers` passes, at delayed world load | `Corrections.cs:60-137`; `CleanupCareers.cs:41`, `45`; `SafeStore.cs:133` | verified |
+| V-785-6 | 406 §9.3 N4, N19 | NRaas `CareerRabbitholeScoring.IsHit` and `Private` / `PublicAssignSchoolScenario.Allow` dereference `CareerLoc.Owner` without a null check | `CareerRabbitholeScoring.cs:51`, `59`; `PrivateAssignSchoolScenario.cs:74`; `PublicAssignSchoolScenario.cs:71` | verified |
+| V-785-7 | 406 §9.4 item 2 | The boss and coworker picks fall back to the workers of the career's other live locations, so a household Sim's pick depends on which locations are in | `Career.cs:4555`, `4654` | verified |
+| I-785-8 | 406 §9.4 item 1 | Every EA and NRaas path that makes a Sim object for a description goes through the `SimDescription.Instantiate` overloads, so one gate there covers the S-class reads | overloads at `SimDescription.cs:4709-4807`; about 164 `.Instantiate(` call lines in 93 EA files (Sims and objects mixed) not split | inferred; split the callers before designing G1 |
+| I-785-9 | 406 §9.4 item 5 | A rabbit hole paged in by EA startup lacks the locations NRaas added at world load (`CareersBooter.cs:202-214`, `Retired.cs:298-303`) | depends on whether page-in restores the saved `CareerLocations` field | inferred; check the clouded page-in path |
+| I-785-10 | 406 §9.2 E6, E9, E21, E32 | `Sim.CareerLocation` callers tolerate null; the kleptomaniac steal, `GetArrested` and car interaction pairs fail on a null owner | callers not traced | inferred; only matters if G1 lets a detached worker instantiate |
+## 797. Player options vs catch-up, far-sim and clouding (2026-12-10, docs/409; static census, nothing built)
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-797-1 | 409 row 9 | With free will off for all Sims, the far machine keeps planning parked NPC days that vanilla leaves idle | no `AutonomyRestrictions` read in FarSim* (grep); EA `IsTotallyOffForAllSims` gates walk-bys (Lot.cs:8777) | far pass at level off-for-all, compare plan vs vanilla idle | far machine idle | plans advance | inferred |
+| I-797-2 | 409 rows 15-16 | A far NPC is paid a shift and goes to work on a Seasons holiday where EA gives a paid day off | FarCareerCore.Run counts DaysOfWeekToWork only; EA Occupation.TryGiveDayOffForHoliday | repro: holiday on a work day, far Sim with a job | no shift, no push | shift paid | inferred |
+| I-797-3 | 409 row 2 | EA aging alarms keep running for parked, T4 placeholder and de-simmed NPCs (our park never touches them) | AgingManager alarms on AlarmManager.Global with a SimDescription owner; CloudedAlarmPark skips Sim owners | age-up due while parked / T4 | ages on time | late or skipped | inferred |
+| I-797-4 | 409 row 28 | MasterController aging and lifespan options write EA's AgingManager fields, so our live reads see them | not read in MC sources | MC lifespan change, read GetCurrentAgingStageLength | equal | differs | inferred |
+
+Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), unit tests PASS, game repro still to run; row 16 half of I-797-2 dropped (EA's handler checks the holiday, verified in Occupation.cs:3369).

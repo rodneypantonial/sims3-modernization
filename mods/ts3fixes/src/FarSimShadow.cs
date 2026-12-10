@@ -484,7 +484,7 @@ namespace Ts3Fixes
                         case FarSimShadowCore.FNoHome: return d.LotHome == null;
                         case FarSimShadowCore.FService: return d.CreatedByService != null || d.HasActiveRole || d.AssignedRole != null || s.Service != null;
                         case FarSimShadowCore.FNoAutonomy: return s.Autonomy == null || s.Autonomy.SituationComponent == null;
-                        case FarSimShadowCore.FSituation: return s.Autonomy.SituationComponent.Situations.Count > 0;
+                        case FarSimShadowCore.FSituation: return FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims, s.Autonomy.SituationComponent.Situations.Count);  // docs/409 row 9: free will off for all Sims
                         case FarSimShadowCore.FPregnant: return d.IsPregnant;
                         case FarSimShadowCore.FAgeUp: return d.AgingState != null && d.AgingState.IsAgingInProgress();
                         case FarSimShadowCore.FDying: return d.IsGhost || d.IsDead;

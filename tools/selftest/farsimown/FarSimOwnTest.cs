@@ -153,6 +153,31 @@ static class FarSimOwnTest
             && FarSimOwnCore.Tier(FM.GoFarPending, 0, 30000, true, c) == 1 && FarSimOwnCore.Tier(FM.GoFarPending, 0, 30000, false, c) == 2,
             "tier H / T1 / T2 / T3");
 
+        // ---- free will off for all Sims (docs/409 row 9): read live per probe; scope facts keep their reasons ----
+        {
+            bool off = true;   // the setting, changed between two asks: never cached
+            Check(FarSimOwnCore.SituationFact(true, 0) && FarSimOwnCore.SituationFact(false, 1) && FarSimOwnCore.SituationFact(false, 2) && !FarSimOwnCore.SituationFact(false, 0), "situation fact: free will off or a situation");
+            FarSimShadowCore.Probe sit = delegate(int f) { return f == FarSimShadowCore.FSituation && FarSimOwnCore.SituationFact(off, 0); };
+            Check(FarSimShadowCore.Excl(sit) == FM.XSituation, "free will off: an NPC is excluded (no plan, none goes far)");
+            off = false;
+            Check(FarSimShadowCore.Excl(sit) == FM.XNone, "free will back on: the next ask lifts it (mid-game change)");
+            off = true;
+            int[] scope = { FarSimShadowCore.FNoScopeData, FarSimShadowCore.FInActive, FarSimShadowCore.FSelected, FarSimShadowCore.FPlayer };
+            int[] want = { FM.XUnknownScope, FM.XHousehold, FM.XSelected, FM.XUnknownScope };
+            for (int i = 0; i < scope.Length; i++)
+            {
+                int fi = scope[i];
+                FarSimShadowCore.Probe pr = delegate(int f) { return f == fi || (f == FarSimShadowCore.FSituation && FarSimOwnCore.SituationFact(off, 0)); };
+                Check(FM.ScopeExcl(FarSimShadowCore.Excl(pr)) && FarSimShadowCore.Excl(pr) == want[i], "free will off: household / selected / unknown scope keep their scope reason (" + i + ")");
+            }
+            // a far Sim whose exclusion turns XSituation leaves far through T15 (settled to now) and never plans again while it holds
+            FM.Machine m = New(30, 5);
+            long t = 0; const ulong id = 77;
+            RunUntil(m, id, ref t, 60000, true, FM.FarHome, 300);
+            m.Boundary(id, t + m.C.Ticks(5), FM.XSituation, 60000, false, false, false, 1);
+            Check(m.Find(id).State == FM.PendingLive, "free will off: a far Sim goes live (PendingLive), not planned on");
+        }
+
         Console.WriteLine(fails == 0 ? "farsimown selftest: PASS" : "farsimown selftest: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

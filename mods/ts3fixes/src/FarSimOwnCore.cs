@@ -80,6 +80,12 @@ namespace Ts3Fixes
             return moved;
         }
 
+        // docs/409 row 9: free will off for all Sims (AutonomyRestrictions.IsTotallyOffForAllSims, read live at every FsExcl call, never
+        // cached) = vanilla NPCs stand idle, so the far machine plans no NPC day: the Sim is excluded like a Sim in a situation
+        // (XSituation, after every scope fact in FarSimShadowCore.Excl: household, selected and unknown scope keep their own reasons;
+        // a far Sim settles to now and goes live, none goes far again). Flipping back lifts it at the next pass.
+        public static bool SituationFact(bool freeWillOffForAll, int situations) { return freeWillOffForAll || situations > 0; }
+
         public const int kGapCm = 5000;  // GapM 50 (docs/345 §4.2 rule 2)
 
         // §2.3 / §2.4 clamps, at start and after every key change. Bits: 1 FarDwellMin raised, 2 ParkedDwellMin raised (both to
