@@ -355,11 +355,24 @@ namespace Ts3Fixes
             {
                 if (s == null || s.HasBeenDestroyed || s.TuningObjectSpawner == null) continue;
                 System.Collections.ICollection c = set.GetValue(s) as System.Collections.ICollection;
+                Dictionary<ulong, bool> before = CbSpawnSetIds(c);
                 for (int j = 0; j < n && c != null && c.Count < s.TuningObjectSpawner.MaxSpawnCapacity; j++) s.ForceAnUnscheduledSpawnAttempt();
+                foreach (ulong m in CbSpawnSetIds(set.GetValue(s) as System.Collections.ICollection).Keys)   // §202: what these attempts made
+                    if (!before.ContainsKey(m) && sSpMadeBy.Count < 256) sSpMadeBy[m] = s.ObjectId.Value;
                 CbInvoke0(s, alarm);   // §165 C
                 done++;
             }
             if (done > 0) DiagLine("cloudedborn: vacation pre-spawn lot=0x" + lot.LotId.ToString("X16") + " spawners=" + done);
+        }
+
+        // mObjectSet (Dictionary<IGameObject, SpawnedObjectData>) keys as ids
+        static Dictionary<ulong, bool> CbSpawnSetIds(System.Collections.ICollection c)
+        {
+            Dictionary<ulong, bool> r = new Dictionary<ulong, bool>();
+            System.Collections.IDictionary d = c as System.Collections.IDictionary;
+            if (d == null) return r;
+            foreach (object k in d.Keys) { IGameObject g = k as IGameObject; if (g != null) r[g.ObjectId.Value] = true; }
+            return r;
         }
 
         // EA's CheckForConnectingJumps loop for each jump of the lot, in lot order (first previous and first next match win)

@@ -47,6 +47,21 @@ static class RecloudRandom
             Chk(RecloudCore.StoneMade("00000000000000CD:X", tg, null) == null, "194 stone: no parent lookup = growth");
             Chk(RecloudCore.StoneMade("0000000000000AB:X", tg, par) == null, "194 stone: short id is growth");
         }
+        {   // §202 harness stone and vacation pre-spawn objects: same proof, own reasons; a spawner's objects only while it is live
+            ulong[] tg = new ulong[] { 0xAB };
+            Converter<ulong, ulong> par = delegate (ulong id) { return id == 0xCD ? 0xABUL : 0UL; };
+            Chk(RecloudCore.HarnessMade("00000000000000AB:WeatherStone", tg, par) == "Harness.spawn", "202 harness: the tagged stone is made");
+            Chk(RecloudCore.HarnessMade("00000000000000CD:X", tg, par) == "Harness.part" && RecloudCore.HarnessMade("FX00000000000000AB.0000CDEF:X", tg, par) == "Harness.fx", "202 harness: its parts and effects");
+            Chk(RecloudCore.HarnessMade("00000000000000DD:WeatherStone", tg, par) == null, "202 harness: an untagged duplicate stone is growth (still FAIL)");
+            Dictionary<ulong, ulong> mb = new Dictionary<ulong, ulong>(); mb[0xAB] = 0x51; mb[0xEE] = 0x52;
+            Predicate<ulong> live = delegate (ulong sp) { return sp == 0x51; };
+            Chk(RecloudCore.SpawnerMade("00000000000000AB:WeatherStone", mb, par, live) == "ObjectSpawner.spawn", "202 spawner: made by a live spawner");
+            Chk(RecloudCore.SpawnerMade("00000000000000CD:X", mb, par, live) == "ObjectSpawner.part", "202 spawner: a part slotted to it");
+            Chk(RecloudCore.SpawnerMade("00000000000000EE:WeatherStone", mb, par, live) == null, "202 spawner: its spawner is gone = growth");
+            Chk(RecloudCore.SpawnerMade("00000000000000DD:WeatherStone", mb, par, live) == null, "202 spawner: an untagged duplicate is growth");
+            Chk(RecloudCore.SpawnerMade("00000000000000AB:X", new Dictionary<ulong, ulong>(), par, live) == null && RecloudCore.SpawnerMade("00000000000000AB:X", null, par, live) == null, "202 spawner: no tags = growth");
+            Chk(RecloudCore.QuitCancelLine(0x6C1100342B1C14A0UL, 12, 3) == "recloud: quit-cancel lot=0x6C1100342B1C14A0 at=12 ticks=3 (no flush at quit)", "370 §197: quit-cancel line");
+        }
         {   // §196 meteor made: same proof as the stone, own reason
             ulong[] tg = new ulong[] { 0xAB };
             Converter<ulong, ulong> par = delegate (ulong id) { return id == 0xCD ? 0xABUL : 0UL; };

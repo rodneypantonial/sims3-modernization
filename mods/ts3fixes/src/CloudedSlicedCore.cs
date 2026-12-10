@@ -143,6 +143,10 @@ namespace Ts3Fixes
         }
         public static string WaitLine(ulong id, double ms, string why) { return "sliced-pagein: hh-wait lot=" + Hex(id) + " ms=" + ms.ToString("F0") + " why=" + why; }
         public static string CeilingLine(ulong id, double leftMs) { return "sliced-pagein: hh-ceiling lot=" + Hex(id) + " left-ms=" + leftMs.ToString("F0"); }
+        // docs/384 §16: the world is going away (main menu, exit, another save): records dropped, not finished (no native, no
+        // flag calls; native drops the page-in in flight at CloudedIc.Quit). Travel is not here: its save flush runs first.
+        public static bool QuitCancels(bool worldShuttingDown, bool gameShuttingDown) { return worldShuttingDown || gameShuttingDown; }
+        public static string QuitCancelLine(ulong flight, int loading, int queued) { return "sliced-pagein: quit-cancel lot=" + Hex(flight) + " loading=" + loading + " queued=" + queued + " (no flush at quit)"; }
         public static string RefuseLine(ulong id, string who) { return "sliced-pagein: npc-refused lot=" + Hex(id) + " via=" + who; }
         public static string PreloadLine(ulong id, float distM) { return "sliced-pagein: preload lot=" + Hex(id) + " dist=" + distM.ToString("F0"); }
         public static string PausedLoadLine(ulong id, double ms) { return "clouded-sliced: paused-load lot=" + Hex(id) + " ms=" + ms.ToString("F0"); }

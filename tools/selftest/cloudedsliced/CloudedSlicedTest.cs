@@ -61,6 +61,7 @@ static class CloudedSlicedTest
             Check(CloudedSlicedCore.Purge(q, idOf, isClouded) == 2 && q.Count == 1 && q[0] == A, "purge drops every stale entry, keeps the live one (runs even with CbStep returning early)");
             Check(CloudedSlicedCore.Purge(q, idOf, isClouded) == 0, "purge of a clean queue drops nothing");
         }
+        Check(CloudedSlicedCore.QuitCancels(true, false) && CloudedSlicedCore.QuitCancels(false, true) && !CloudedSlicedCore.QuitCancels(false, false), "docs/384 §16: world or game shutdown cancels, live / travel does not");
         // lines (queue regexes in run.ts)
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 1840, "single"));
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 5020, "ceiling"));
@@ -70,6 +71,7 @@ static class CloudedSlicedTest
         Console.WriteLine("LINE " + CloudedSlicedCore.PausedLoadLine(0x7D6F001A00D62480UL, 2310.4));
         Console.WriteLine("LINE " + CloudedSlicedCore.RevealLine(1));
         Console.WriteLine("LINE " + CloudedSlicedCore.ActivatedLine(0x7D6F001A00D62480UL, 1, 612.4, 694, 694, 9100, "unpause"));
+        Console.WriteLine("LINE " + CloudedSlicedCore.QuitCancelLine(0x7D6F001A00D62480UL, 1, 2));
         Console.WriteLine(sFail == 0 ? "cloudedsliced core ok" : "cloudedsliced core FAIL " + sFail);
         return sFail == 0 ? 0 : 1;
     }

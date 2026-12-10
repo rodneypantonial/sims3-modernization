@@ -21,6 +21,9 @@ namespace Ts3Fixes
     // rerun1-1204 wrote inventory contents inline: 169 objects after page-in for 167 in the page).
     public static class RecloudCore
     {
+        // docs/370 §197 (quit cancel): a sliced drop in flight at world quit is dropped, not finished (nothing is saved at quit; a
+        // save flushes it first in RecloudSavePageIn; the next load reads the save)
+        public static string QuitCancelLine(ulong id, int at, int ticks) { return "recloud: quit-cancel lot=0x" + id.ToString("X16") + " at=" + at + " ticks=" + ticks + " (no flush at quit)"; }
         public sealed class PageNode
         {
             public bool InVector, IsSim;
@@ -254,6 +257,22 @@ namespace Ts3Fixes
             if (tags.Contains(id)) return "WeatherStone.spawn";
             ulong par = parentOf == null ? 0 : parentOf(id);
             return par != 0 && tags.Contains(par) ? "WeatherStone.part" : null;
+        }
+        // docs/370 §202: the harness's own stone (CbForceSpawn, tagged at spawn) placed after the page-out: "Harness.*"
+        public static string HarnessMade(string line, ICollection<ulong> tags, Converter<ulong, ulong> parentOf)
+        {
+            string r = StoneMade(line, tags, parentOf);
+            return r == null ? null : "Harness" + r.Substring("WeatherStone".Length);
+        }
+        // docs/370 §202: an object the vacation pre-spawn made (madeBy: made id -> spawner id), only while its spawner is live:
+        // "ObjectSpawner.*". An untagged duplicate stays growth.
+        public static string SpawnerMade(string line, IDictionary<ulong, ulong> madeBy, Converter<ulong, ulong> parentOf, Predicate<ulong> spawnerLive)
+        {
+            if (line == null || madeBy == null || madeBy.Count == 0) return null;
+            List<ulong> tags = new List<ulong>();
+            foreach (KeyValuePair<ulong, ulong> kv in madeBy) if (spawnerLive == null || spawnerLive(kv.Value)) tags.Add(kv.Key);
+            string r = StoneMade(line, tags, parentOf);
+            return r == null ? null : "ObjectSpawner" + r.Substring("WeatherStone".Length);
         }
         // docs/370 §196: the same proof for EA's Meteor.MeteorCollisionCallback (meteor impact world event): its tagged ids (the space rocks,
         // fires, jigs made inside the call), effects they own and parts slotted to them are made by the event; reason "Meteor.*"

@@ -124,7 +124,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
-            sWsTags.Clear(); sWsScope = 0; sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sWsTags.Clear(); sSpMadeBy.Clear(); sWsScope = 0; sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -132,10 +132,15 @@ namespace Ts3Fixes
         static void RcWorldQuit()
         {
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
-            RcSliceFlushAny("quit");   // docs/370 §114: the row is written; the drop ends as the one-call drop would
+            RcSliceQuitCancel();   // docs/370 §197: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset();
+        }
+
+        static bool RcSpawnerLive(ulong id)   // §202: the spawner that made a pre-spawn object still exists
+        {
+            try { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(id)); return g != null && !g.HasBeenDestroyed; } catch (Exception) { return false; }
         }
 
         static void RcDropTokens() { sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = null; }
@@ -1407,6 +1412,19 @@ namespace Ts3Fixes
         // docs/370 §114: an interaction run or queued on an object of the lot mid-drop (any Sim) sees the lot as the one-call drop leaves it
         static void RcSliceFlushLot(Lot l, string why) { if (l != null && NevDefers()) { NevDeferFlush(l.LotId, why); return; } if (l != null) { FpoFCancel(l.LotId, why); if (sRcSlice != null) RcSliceFlush(l.LotId, why); } }
 
+        // world quit (docs/370 §197): the drop in flight stops where it is. Every save path flushes first (RecloudSavePageIn,
+        // DisposeSaveHook before EA writes), so no save sees the half-dropped lot; the world and its rows go with the quit.
+        static void RcSliceQuitCancel()
+        {
+            if (sFpoIt != null) FpoFCancel(sFpoItId, "quit");
+            RcSlice s = sRcSlice;
+            if (s == null) return;
+            sRcSlice = null; s.Cancel = "quit";
+            try { FpoRelease(s.Id); } catch (Exception) { }
+            DiagLine(RecloudCore.QuitCancelLine(s.Id, s.Next, s.Ticks));
+            if (sRcJob != null) { sRcJob = null; sRcJobAnswer = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); }
+        }
+
         static void RcSliceFlushAny(string why) { if (sFpoIt != null) FpoFCancel(sFpoItId, why); if (sRcSlice != null) RcSliceFlush(sRcSlice.Id, why); }
 
         // the end of the out, after the last slice: drop-born effects, the left / outside / kept checks, the row's bookkeeping
@@ -1596,7 +1614,9 @@ namespace Ts3Fixes
             List<string> liveMade = RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RcLiveMaker(liveLot, s, nowLive); }, out now);   // §152
             liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.StoneMade(s, sWsTags.Keys, RcSlotParent); }, out now));   // §194
             liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.MeteorMade(s, sMtTags.Keys, RcSlotParent); }, out now));   // §196
-            foreach (string lm in liveMade) if (lm.Contains("=WeatherStone.") || lm.Contains("=Meteor.")) DiagLine("recloud stone-made lot=0x" + k.Id.ToString("X16") + " " + lm);
+            liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.HarnessMade(s, sCbHarnessStones.Keys, RcSlotParent); }, out now));   // §202
+            liveMade.AddRange(RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RecloudCore.SpawnerMade(s, sSpMadeBy, RcSlotParent, RcSpawnerLive); }, out now));   // §202
+            foreach (string lm in liveMade) if (lm.Contains("=WeatherStone.") || lm.Contains("=Meteor.") || lm.Contains("=Harness.") || lm.Contains("=ObjectSpawner.")) DiagLine("recloud stone-made lot=0x" + k.Id.ToString("X16") + " " + lm);
             bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(was, now);   // a failed replay step fails the census too
             // §83 duplicate guard: an id on the lot now that was neither on it at the page-out nor a kept item = created by the page-in
             List<ulong> keptIds = new List<ulong>();

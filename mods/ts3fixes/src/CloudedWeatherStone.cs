@@ -22,6 +22,9 @@ namespace Ts3Fixes
         // docs/370 §194: ids made inside TrySpawnWeatherStone while a lot is in re-cloud-out (the stone, script objects made in the call)
         internal static int sWsScope;
         internal static readonly Dictionary<ulong, bool> sWsTags = new Dictionary<ulong, bool>();
+        // docs/370 §202 (quit-cancel-1210): objects the vacation pre-spawn made (CbVacationPreSpawn), made id -> spawner id; the
+        // re-cloud census pairs them only while their spawner is live (RecloudCore.SpawnerMade). Cleared with sWsTags.
+        internal static readonly Dictionary<ulong, ulong> sSpMadeBy = new Dictionary<ulong, ulong>();
         internal static void WsMade(ObjectGuid g)
         {
             if (g == ObjectGuid.InvalidObjectGuid) return;

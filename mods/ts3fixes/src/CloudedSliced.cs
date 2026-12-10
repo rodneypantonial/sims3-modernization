@@ -380,6 +380,12 @@ namespace Ts3Fixes
         static void SpiModeGate()
         {
             if (sSpiFlight == 0 && sSpiLoading.Count == 0) return;
+            if (CloudedSlicedCore.QuitCancels(GameStates.IsWorldShuttingDown, GameStates.IsGameShuttingDown))   // docs/384 §16: never a flush at quit
+            {
+                DiagLine(CloudedSlicedCore.QuitCancelLine(sSpiFlight, sSpiLoading.Count, sSpiQueue.Count));
+                SpiReset();   // as CbWorldQuit: records only, no SpiSliceRest / SpiActivate
+                return;
+            }
             if (!(SpiOn() || SpiFloorLive()) || !GameStates.IsLiveState || GameStates.IsTravelling) SpiFlushAll("mode");   // §154: floor lots slice with P1 off
         }
 

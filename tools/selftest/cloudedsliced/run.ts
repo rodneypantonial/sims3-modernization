@@ -133,7 +133,9 @@ const reCeil = /^sliced-pagein: hh-ceiling lot=0x[0-9A-F]{16} left-ms=[0-9]+$/;
 const rePaused = /^clouded-sliced: paused-load lot=0x[0-9A-F]{16} ms=[0-9]+$/;
 const reReveal = /^clouded-sliced: reveal-at-unpause n=[1-9][0-9]*$/;
 const reUnpAct = /^sliced-pagein: activated lot=0x[0-9A-F]{16} ticks=[0-9]+ max-tick-ms=[0-9.]+ hidden=[1-9][0-9]* restored=[1-9][0-9]* total-ms=[0-9]+ path=unpause$/;
+const reQuitCancel = /^sliced-pagein: quit-cancel lot=0x[0-9A-F]{16} loading=[0-9]+ queued=[0-9]+ \(no flush at quit\)$/;
 const cases: [RegExp, string, boolean][] = [
+  [reQuitCancel, lines[8], true], [reQuitCancel, lines[7], false],
   [reAct, lines[0], true], [reAct, lines[1], false], [reCeilAct, lines[1], true], [reCeilAct, lines[0], false],
   [rePaused, lines[5], true], [rePaused, lines[6], false], [reReveal, lines[6], true], [reReveal, 'clouded-sliced: reveal-at-unpause n=0', false],
   [reUnpAct, lines[7], true], [reUnpAct, lines[0], false],
