@@ -8771,3 +8771,14 @@ Found in the 1208t IP houseboat-dock run: a lot paged in whole by a unit partner
 - **Test:** `node tools/selftest/cloudedsliced/run.ts`: model, wiring, 7 of 7 mutants killed.
 - **Build:** `ts3fixes.package.sliced-stale-1210`. Queue `clouded-hbdock-ip-1209` (`Clouded.SlicedPageIn=1`) repinned to it; dry-run green except the worktree-only `rewind-spike.exe` preflight.
 - Audit: all whole page-in paths go through `CbPageIn` (only `CbClearEnsure`'s native call is internal) [verified, grep].
+
+## 205. World quit cancels the sliced re-cloud drop; travel save flushes it (2026-12-10, `bugfix/quit-cancel-stone-pair-1210`, built, NOT RUN)
+
+- **Quit:** `RcSliceQuitCancel` replaces `RcSliceFlushAny("quit")`: the drop in flight stops where it is (F cancelled, `FpoRelease`, job cleared), no Destroy calls during teardown; line `recloud: quit-cancel lot=... at= ticks= (no flush at quit)` (`RecloudCore.QuitCancelLine`). Native side: docs/384 §16.
+- **Save order [verified static, docs/51 §790]:** `OptionsModel.SaveGame` (save, save as, autosave, save-and-quit, state-change prompt, move world) runs `DisposeSaveHook` -> `RecloudSavePageIn` (`RcSliceFlushAny("save")`) -> `CbSaveHook.SaveGameHook` (`SpiFlushAll`) -> EA write -> native `ClSavePre`; save-and-quit leaves the world only after the save returns, and the quit cancels run later from `World.OnWorldQuit`.
+- **Gap fixed:** `LoadSaveManager.SaveTravel` (vacation, university, time travel, edit other town) skips `DisposeSaveHook`, and `SaveInProgress` is false there, so a drop slice could still run in the save's yields. `CbSaveHook.SaveTravelHook` now calls `RcSliceFlushAny("travel")` first and holds `RcStep` (`sRcSaving`) until EA's write returns.
+- **Checks:** `tools/selftest/recloud` (quit wiring + travel flush with mutants), `clouded-objdiff.ts` `QUITCANCEL` regex cases.
+
+### 202.1 Pairing by id (same branch)
+
+`RecloudCore.HarnessMade` (`sCbHarnessStones`, tagged at spawn) and `SpawnerMade` (`sSpMadeBy`, filled in `CbVacationPreSpawn` by an `mObjectSet` diff, cleared with `sWsTags`, spawner must be live) name who made a kept stone; `RcFinish` calls both; the stone-made diag line carries `=Harness.` / `=ObjectSpawner.`. Regex `STONEMADE` in `clouded-objdiff.ts` (regexCases).

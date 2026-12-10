@@ -2109,7 +2109,7 @@ static void ClSnapDrop();  // docs/370 §10.3
 static int ClQuitImpl() {
     CoDrain("world quit");  // docs/395
     CoQuit();
-    ClSlFlush("quit");  // docs/384 §13
+    ClSlCancel("quit");  // docs/384 §16: dropped, not finished (no creates during teardown)
     ClSlQuitReset();
     RkQuit();
     ClImpQuit();

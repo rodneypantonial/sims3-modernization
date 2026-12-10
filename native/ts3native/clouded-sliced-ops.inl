@@ -9,7 +9,8 @@
 // names, scene add, deferred creators), teardown, end (logs, rc), as the one-call page-in.
 // Refused (one-call page-in instead, counted): [MonoThread] Enabled=1 with Mode>=1 (at start: the switch stays off), a fault in
 // an earlier sliced page-in this session, no fiber, the script context not on EA's vtable.
-// Flush (finish now): ClThunk off our fiber (another lot load), ClSavePre, ClQuitImpl, a sync PageIn, managed PageInFlush.
+// Flush (finish now): ClThunk off our fiber (another lot load), ClSavePre, a sync PageIn, managed PageInFlush.
+// Cancel (docs/384 §16): ClQuitImpl drops the page-in in flight (no post, no creates during teardown; the fiber is freed later).
 struct ClSlLoad {
     bool on, held, rcReady;
     ClU64 id;
@@ -197,6 +198,33 @@ static bool ClSlFlush(const char* why) {
     if (ClSlLogOk(CL_SLL_FLUSH)) Log("sliced-pagein: flush lot=0x%016I64X why=%s", L.id, why);
     return ClSlSlice(0);
 }
+// docs/384 §16: world quit drops the page-in in flight instead of finishing it (finishing ran EA's lot load to the end and the
+// post, creating objects while the world is torn down). Nothing is saved at quit and the next load reads the save. Between
+// slices lot+0xD0 is fully left (ClSlLeaveSlice): not re-entered, so the teardown must not leave it. No unhide calls (the
+// objects made so far die with the world), no post, no scene add, g_clSlBad untouched. The fiber is dropped (ClSlEnd(true))
+// and freed by ClSlDropFree at once when no collection runs, else at the next sliced start.
+static bool ClSlCancel(const char* why) {
+    ClSlLoad& L = g_clSlL;
+    if (!L.on) return false;
+    if (g_clSlc.inSlice || ClSlOnFiber() || GetCurrentThreadId() != g_clSlc.tid) {
+        Log("sliced-pagein: cancel refused lot=0x%016I64X why=%s (inside a slice or off the sim thread)", L.id, why);
+        return false;
+    }
+    const DWORD slices = g_clSlc.slices;
+    ClSlVtRemove();
+    ClSlLeaveSlice();
+    L.ls.locked = false;
+    ClSlEnd(true);
+    __try {
+        ClLayerTeardown(L.ls);
+    } __except (ClFault(GetExceptionInformation())) {
+    }
+    g_clSlHidN = 0;
+    g_clInPageIn = 0;
+    L.on = L.held = L.rcReady = false;
+    Log("sliced-pagein: cancelled lot=0x%016I64X why=%s slices=%lu (fiber dropped: no post, no creates; freed %d)", L.id, why, slices, ClSlDropFree());
+    return true;
+}
 // the rest of a page-in whose call cannot slice (refused after pre): the vtable call in one go
 static int ClSlOneCall(ClU64 id) {
     ClSlLoad& L = g_clSlL;
@@ -220,6 +248,7 @@ static int ClSlBeginImpl(ClU64 id, DWORD budgetUs) {
     ClSlLoad& L = g_clSlL;
     if (L.on || L.rcReady) return -2;  // busy: one in flight, or its rc not read yet (as g_clReq)
     if (!g_clSlOn) return ClPageInImpl(id);
+    if (const int nFreed = ClSlDropFree()) Log("sliced-pagein: dropped fibers freed n=%d total=%ld", nFreed, (long)ts3native_counters.spFiberFreed);  // docs/384 §16: also after a fault (no ClSlStart then)
     if (g_clSlBad) return ClSlRefused(id, "a fault in an earlier sliced page-in"), ClPageInImpl(id);
     const LONGLONG t = ClQpc();
     memset(&L, 0, sizeof L);

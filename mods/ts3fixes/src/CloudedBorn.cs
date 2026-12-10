@@ -1523,7 +1523,17 @@ namespace Ts3Fixes
                 return r;
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            public static uint SaveTravelHook() { CslSaveStep("travel save"); long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); CxDrainAll("travel"); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+            // docs/370 §205: the travel save skips DisposeSaveHook (RecloudSavePageIn), so the re-cloud drop in flight is flushed here and
+            // RcStep held (sRcSaving) until EA's write returns: SaveInProgress is false on this path [verified static, docs/51 §790]
+            public static uint SaveTravelHook()
+            {
+                CslSaveStep("travel save"); long t0 = CbNowUs();
+                bool was = sRcSaving;
+                try { RcSliceFlushAny("travel"); } catch (Exception) { }
+                sRcSaving = true;
+                try { List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); CxDrainAll("travel"); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+                finally { sRcSaving = was; }
+            }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
 

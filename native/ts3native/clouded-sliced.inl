@@ -11,8 +11,9 @@
 // that stack's committed region [verified capstone 1.67]. While a body is in flight ClSlGcPush (chained in front of it at the
 // first sliced page-in) also pushes the other stack: the dormant fiber [fiberSp, fiberTop) from the main side, the main stack
 // [mainSp, mainTop) from the fiber. Every switch goes through ClSlSwitch, which spills ebx/esi/edi/ebp onto the stack it
-// leaves and records that sp. One fiber for the session, never deleted (Boehm's lazy interior-pointer path may scan a pushed
-// range in a later incremental step); a fiber left by a fault is abandoned, not freed.
+// leaves and records that sp. One fiber for the session, reused. A fiber dropped by a fault or a quit cancel (docs/384 §16) is
+// never switched to again and is DeleteFiber'd at the next safe point (ClSlDropFree: no collection in progress, so Boehm's lazy
+// interior-pointer path holds no range pushed from it on its mark stack; never the fiber in flight).
 
 enum { CL_SL_NONE, CL_SL_BEGIN, CL_SL_END, CL_SL_CREATE, CL_SL_PROGRESS, CL_SL_DESTROY, CL_SL_LOT30, CL_SL_KINDS };
 typedef DWORD (*ClSlServeFn)(int kind, const DWORD* a);
@@ -33,6 +34,8 @@ struct ClSlCore {
     volatile DWORD mainSp, fiberSp;  // sp each side left at its last switch (ClSlSwitch: callee-saved registers below it)
     DWORD mainTop, fiberTop;         // TIB StackBase of each side (exclusive end)
     volatile LONG onFiber;           // 1 while the sim thread runs on the fiber (read by a foreign collector)
+    void** dropped;                  // fibers dropped by a fault or a cancel, DeleteFiber'd by ClSlDropFree (docs/384 §16);
+    DWORD nDropped, capDropped;      // growable (process heap, kept for the session): any number of drops in one collection
 };
 static ClSlCore g_clSlc;
 static int ClFault(const EXCEPTION_POINTERS* x);  // clouded.cpp: logs "native fault", counts it
@@ -78,7 +81,7 @@ static DWORD ClSlCall(int kind, const DWORD* a, int n) {
     s.onFiber = 1;
     return s.ret;
 }
-static void WINAPI ClSlFiberProc(void*) {  // runs one body per start, forever (the fiber is reused, never deleted)
+static void WINAPI ClSlFiberProc(void*) {  // runs one body per start, forever (the fiber is reused; a dropped one is freed, never resumed)
     ClSlCore& s = g_clSlc;
     s.fiberTop = ClStackBase();
     for (;;) {
@@ -146,6 +149,42 @@ static int ClSlCutBefore(int kind, bool did, DWORD budgetUs) { return budgetUs &
 static int ClSlCutAfter(int kind, DWORD elapsedUs, DWORD budgetUs) {
     return budgetUs && elapsedUs >= budgetUs && (kind == CL_SL_CREATE || kind == CL_SL_BEGIN || kind == CL_SL_END) ? 1 : 0;
 }
+// docs/384 §16: free the dropped fibers once no collection is in progress (EA's mark state [0x11F3078] 0 = MS_NONE, read by
+// GC_collection_in_progress 0xE4C060 [verified, gcgate.cpp]) and the mark stack is empty (top [0x1234340] < base [0x1234338]).
+// State 0 already implies the empty stack: its only store of 0 (0xE4D38F, MS_ROOTS_PUSHED in GC_mark_some 0xE4D270) runs
+// after top < base, nothing pushes a stack range while it is 0 [verified 1.67, docs/51 §790]; the stack test is belt and
+// braces for a foreign collector (MonoThread worker). Sim thread, main fiber, outside a slice only. Freed count.
+static volatile LONG* g_clSlMarkState = (volatile LONG*)(uintptr_t)TS3A(0x011F3078);  // the selftest points both at locals
+static volatile DWORD* g_clSlMarkStk = (volatile DWORD*)(uintptr_t)TS3A(0x01234338);  // [0] base, [2] top (0x1234340)
+static int ClSlDropFree() {
+    ClSlCore& s = g_clSlc;
+    if (s.inSlice || (s.main && GetCurrentFiber() != s.main) || !Readable((const void*)g_clSlMarkState, 4) || *g_clSlMarkState) return 0;
+    if (!Readable((const void*)g_clSlMarkStk, 12) || g_clSlMarkStk[2] >= g_clSlMarkStk[0]) return 0;
+    int n = 0;
+    DWORD keep = 0;
+    for (DWORD i = 0; i < s.nDropped; i++) {
+        void* const f = s.dropped[i];
+        if (f == s.fiber || f == GetCurrentFiber()) {
+            s.dropped[keep++] = f;  // never the fiber in flight (a stale entry naming it stays)
+            continue;
+        }
+        DeleteFiber(f);
+        n++;
+        InterlockedIncrement(&ts3native_counters.spFiberFreed);
+    }
+    s.nDropped = keep;
+    return n;
+}
+// room for one more drop, taken before a body starts so ClSlEnd(true) never allocates (and never fails); doubles, never shrinks
+static bool ClSlDropReserve() {
+    ClSlCore& s = g_clSlc;
+    if (s.nDropped < s.capDropped) return true;
+    const DWORD cap = s.capDropped ? s.capDropped * 2 : 4;
+    void* const p = s.dropped ? HeapReAlloc(GetProcessHeap(), 0, s.dropped, cap * sizeof(void*)) : HeapAlloc(GetProcessHeap(), 0, cap * sizeof(void*));
+    if (!p) return false;
+    s.dropped = (void**)p, s.capDropped = cap;
+    return true;
+}
 static const char* ClSlStart(ClSlBodyFn body, ClSlServeFn serve) {
     ClSlCore& s = g_clSlc;
     if (s.live) return "a sliced load in flight";
@@ -154,7 +193,9 @@ static const char* ClSlStart(ClSlBodyFn body, ClSlServeFn serve) {
         if (!s.main) return "ConvertThreadToFiberEx failed";
         s.tid = GetCurrentThreadId();
     } else if (GetCurrentThreadId() != s.tid || GetCurrentFiber() != s.main) return "not on the sim thread's main fiber";
-    if (!s.fiber) {  // once per session (again only after a fault abandoned the last one)
+    ClSlDropFree();
+    if (!ClSlDropReserve()) return "no memory for the drop list";
+    if (!s.fiber) {  // once per session (again only after a fault or a cancel dropped the last one)
         s.fiber = CreateFiberEx(64 * 1024, 1024 * 1024, FIBER_FLAG_FLOAT_SWITCH, ClSlFiberProc, NULL);
         if (!s.fiber) return "CreateFiberEx failed";
         s.fiberSp = s.fiberTop = 0;
@@ -192,13 +233,17 @@ static bool ClSlRun(DWORD budgetUs) {
     s.inSlice = false;
     return s.done;
 }
-// the body is over: the fiber stays for the next one. abandon (a fault on the fiber or in a served call): EA's frame on it is
-// dropped without unwinding (logged by the caller) and the fiber is never switched to or freed again (a range pushed from it
-// may still be on Boehm's mark stack)
+// the body is over: the fiber stays for the next one. abandon (a fault on the fiber or in a served call, a quit cancel): EA's
+// frame on it is dropped without unwinding (logged by the caller); the fiber is never switched to again and waits in
+// s.dropped for ClSlDropFree (a range pushed from it may still be on Boehm's mark stack until the collection ends)
 static void ClSlEnd(bool abandon) {
     ClSlCore& s = g_clSlc;
     s.live = false;
-    if (abandon) s.fiber = NULL, s.fiberSp = s.fiberTop = 0;
+    if (abandon && s.fiber) {
+        s.dropped[s.nDropped++] = s.fiber;  // room reserved by ClSlStart (ClSlDropReserve) before the body began
+        s.fiber = NULL, s.fiberSp = s.fiberTop = 0;
+        MemoryBarrier();  // the clears above visible to a foreign collector's ClSlGcPush before ClSlDropFree reads the mark state
+    }
     s.body = NULL, s.serve = NULL, s.req = CL_SL_NONE, s.inSlice = false, s.onFiber = 0;
 }
 // lot+0xD0 between slices: left completely, its recursion count on this thread kept and entered again at the next slice
@@ -269,4 +314,5 @@ struct ClLayerState {
     DWORD n0;  // rows in its script context row vector before the slot (a count: the push at 0x94FCE0 may reallocate, docs/370 §10.2)
 };
 static bool ClSlFlush(const char* why);  // clouded-sliced-ops.inl: finish the sliced page-in in flight now; false when none (or refused)
+static bool ClSlCancel(const char* why);  // clouded-sliced-ops.inl: drop the sliced page-in in flight (world quit, docs/384 §16)
 static void ClSlQuitReset();  // clouded-sliced-ops.inl: world quit drops an unread rc
