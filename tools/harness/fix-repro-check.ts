@@ -25,6 +25,11 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
+  idlebusydefer: "docs/657 \u00a76: a timing fix (same answer, later); judged by stall-watch ms for the Sim.RunIdleLogic alarm in an IP soak A/B with the CI asi (ROUTEHELD op 4), not a forced repro; decision rule in tools/selftest/routebusyidle",
+  idlebusydeferhh: "household variant of idlebusydefer; same judge",
+  carpoolbusydefer: "docs/657 \u00a76: a timing fix (same answer, a few ticks later); judged by stall-watch ms under CheckIfSimShouldSkipCarpool on an IP carpool morning, not a forced repro; rule in tools/selftest/routebusyidle",
+  carpoolbusydeferhh: "household variant of carpoolbusydefer; same judge",
+  carpoolactornull: "docs/657: a guard for a game-over state (no active Sim) during a carpool pickup; no forced repro (it needs the last household Sim to die mid-carpool), checked by its counters in a soak",
   rhimportcache: 'load-time cache during the world-file character import (docs/130): measured by new-game load A/B on Sims University, not a forced live-mode repro',
   rhimportcacheverify: DIAG,
   lanewaitspot: 'docs/686 §49: stair_trial A/B s716 (docs/871 cases, agent step on post/stairstack-1128, not on main yet); a forced repro needs that step',
@@ -202,6 +207,7 @@ export const EXEMPT: Record<string, string> = {
   boatroutenull: 'Dalexlol #564: default off, never fired yet (Boat.RouteBoatToLandOnWayToPosition false); no forced repro',
   unseenfbnosync: 'Dalexlol (docs/202 §3.10): ON (import 2026-11-20); acts only when ts3native refuses the async START of a marked unseen plan (queue state), which no repro can force; natural-play counters only (unseenfbnosync_asked / _recovered)',
   unseenhouseboatview: 'Dalexlol (docs/202 §3.10): default off; a scope-rule change for townies on foreign houseboats (Isla Paradiso), no bug to force; natural-play counters on 31 IP games (unseenhouseboatview_asked / _changed)',
+  safespotdefer: 'docs/657 §2 (post/routebusy-1210): default off; a sleep of up to 8 ticks before SafeSpot\'s first search while the route worker holds +0x918 (timing only, not an EA bug); judged by a paired rewind timing A/B and natural-play counters (safespotdefer_deferred / _ticks / _gaveup / _capped)',
   safespotplanyield: 'Dalexlol (docs/202 §3.10): ON (import 2026-11-20); a one-tick yield after a SafeSpot verdict plan (sim-thread slice split, not an EA bug); natural-play counters only (safespotplanyield_yields / _given_up)',
   overwatchresetgone: 'Dalexlol #564: default off, never fired yet (destroyed Sim with no proxy in SetObjectToReset); no forced repro',
   motivesnohousehold: 'Dalexlol #564: default off, not testable on his PC (Sim with no household); no forced repro',
