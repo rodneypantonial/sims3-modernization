@@ -177,7 +177,7 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { bad2 }) == "len", "E: why len");
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, true, 0), sw(ST, true, 4) }) == "pieces", "E: why pieces wins over pending");
 
-        // §196: pending at the mark (0 pieces), assembled now, the 4 pieces late (out of the now-ids and the lot piece count)
+        // §197: pending at the mark (0 pieces), assembled now, the 4 pieces late (out of the now-ids and the lot piece count)
         List<ulong> mkL = new List<ulong>(mk), nowL = new List<ulong>(mk);
         List<ulong> r5 = CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 0, null, nu);
         Check(r5 != null && r5.Count == 0, "184: late pieces missing from the now-ids, none counted: accepted");

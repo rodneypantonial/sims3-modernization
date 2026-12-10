@@ -31,7 +31,8 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         sealed class CdPending { public ObjectGuid Id; public string Creator; public int Age; }
-        const int kCdFirst = 3, kCdMaxAge = 600, kCdPendingMax = 4096, kCdPerFrame = 64, kCdFrames = 14;
+        // shortcut: pending cap 32768 (was 4096; ~1 MB worst case in the 32-bit process), enough for a world session; a full list drops a create but logs it per lot (docs/370 §196); raise if `dropped lot=` shows the cap
+        const int kCdFirst = 3, kCdMaxAge = 600, kCdPendingMax = 32768, kCdPerFrame = 64, kCdFrames = 14;
         static readonly List<CdPending> sCdPending = new List<CdPending>();
         static readonly Dictionary<string, int> sCdKeys = new Dictionary<string, int>();      // "class creator path" -> sightings
         static readonly Dictionary<ulong, bool> sCdHitLots = new Dictionary<ulong, bool>();
@@ -41,6 +42,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCdVecObjs = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();
         static readonly Dictionary<ulong, bool> sCdBorn = new Dictionary<ulong, bool>();
         static int sCdBornN = -1, sCdOwn, sCdTotal, sCdPageIns, sCdDropped;
+        static readonly Dictionary<ulong, int> sCdDropLots = new Dictionary<ulong, int>();   // docs/370 §196: dropped creates per lot (0 = unknown)
         static bool sCdPlay, sCdSeenOff;
         static long sCdNextVec, sCdNextSum;
 
@@ -83,7 +85,7 @@ namespace Ts3Fixes
                 int act = CloudedCreateCore.Saw(on, valid, on && valid ? CbCount() : 0, sCdOwn > 0, sCdPending.Count, kCdPendingMax);   // CbCount only past the bool (off = no icall)
                 if (act == CloudedCreateCore.kIgnore) return;
                 if (act == CloudedCreateCore.kOwn) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; return; }
-                if (act == CloudedCreateCore.kDrop) { sCdDropped++; return; }
+                if (act == CloudedCreateCore.kDrop) { sCdDropped++; CloudedCreateCore.DropNote(sCdDropLots, 0); return; }
                 CdPending p = new CdPending();
                 p.Id = g; p.Creator = CdCreator();
                 sCdPending.Add(p);
@@ -142,8 +144,15 @@ namespace Ts3Fixes
             if (!sCdPage.Contains(lot)) sCdPage.Add(lot);
         }
 
+        static ulong CdDropLot(GameObject o)
+        {
+            try { return SgLotAt(o.Position); } catch (Exception) { return 0; }
+        }
+
         static void CdSummary(string when)
         {
+            foreach (KeyValuePair<ulong, int> kv in sCdDropLots) CbDiag(CloudedCreateCore.DropLine(kv.Key, kv.Value));
+            sCdDropLots.Clear();
             Dictionary<string, int> top = new Dictionary<string, int>();
             foreach (KeyValuePair<string, int> kv in sCdKeys) top[kv.Key.Replace(' ', '|')] = kv.Value;
             CbDiag(CloudedCore.CreateSummary(when, sCdTotal, sCdKeys.Count, sCdHitLots.Count, sCdPageIns, sCdPending.Count, sCdDropped, CloudedCore.TopTokens(top, 8)));
@@ -151,7 +160,7 @@ namespace Ts3Fixes
 
         static void CdReset()
         {
-            sCdPending.Clear(); sCdKeys.Clear(); sCdHitLots.Clear(); sCdPage.Clear(); sCdSeen.Clear(); sCdVec.Clear(); sCdVecObjs.Clear();
+            sCdPending.Clear(); sCdDropLots.Clear(); sCdKeys.Clear(); sCdHitLots.Clear(); sCdPage.Clear(); sCdSeen.Clear(); sCdVec.Clear(); sCdVecObjs.Clear();
             sCdBornN = -1; sCdTotal = sCdPageIns = sCdDropped = 0; sCdPlay = false; sCdNextVec = sCdNextSum = 0;
         }
 
@@ -182,7 +191,7 @@ namespace Ts3Fixes
                 ulong id = lot != null && !lot.IsWorldLot ? lot.LotId : 0;
                 int v = CloudedCore.CreateVerdict(alive, sCdSeen.ContainsKey(p.Id), inWorld, id, CdClouded(id), ++p.Age, kCdMaxAge);
                 if (v == CloudedCore.kCdWait) { i++; continue; }
-                if (v == CloudedCore.kCdDrop && alive && !inWorld) sCdDropped++;
+                if (v == CloudedCore.kCdDrop && alive && !inWorld) { sCdDropped++; CloudedCreateCore.DropNote(sCdDropLots, CdDropLot(o)); }
                 if (v == CloudedCore.kCdHit) CdHit(id, o.GetType().Name, p.Creator, "managed", p.Id);
                 sCdPending.RemoveAt(i);
             }

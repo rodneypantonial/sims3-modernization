@@ -22,13 +22,31 @@ namespace Ts3Fixes
         // docs/370 §194: ids made inside TrySpawnWeatherStone while a lot is in re-cloud-out (the stone, script objects made in the call)
         internal static int sWsScope;
         internal static readonly Dictionary<ulong, bool> sWsTags = new Dictionary<ulong, bool>();
-        internal static void WsMade(ObjectGuid g) { if (sWsScope > 0 && g != ObjectGuid.InvalidObjectGuid && sWsTags.Count < 64) sWsTags[g.Value] = true; }
+        internal static void WsMade(ObjectGuid g)
+        {
+            if (g == ObjectGuid.InvalidObjectGuid) return;
+            if (sWsScope > 0 && sWsTags.Count < 64) sWsTags[g.Value] = true;
+            if (sMtScope > 0 && sMtTags.Count < 64) sMtTags[g.Value] = true;   // shortcut: 64 ids per world session (a meteor makes ~10); a miss only keeps the FAIL
+        }
+        // docs/370 §196: same mechanism for Meteor.MeteorCollisionCallback (rocks, fires made at the impact, up to 15 m away, maybe on a re-clouding lot)
+        internal static int sMtScope;
+        internal static readonly Dictionary<ulong, bool> sMtTags = new Dictionary<ulong, bool>();
+        public class CbMeteorHook
+        {
+            public static void CollisionHook()
+            {
+                bool tag = sRcLots.Count > 0; if (tag) sMtScope++;
+                try { CollisionOrig(); } finally { if (tag) sMtScope--; }
+            }
+            public static void CollisionOrig() { } // receives Meteor.MeteorCollisionCallback's original body
+        }
 
         static bool CbStoneOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedWeatherStone && CbCount() > 0; }
 
         static void ApplyCloudedWeatherStone()
         {
             Patch(typeof(WeatherStone), "TrySpawnWeatherStone", Type.EmptyTypes, typeof(CbStoneHook), "SpawnHook", "SpawnOrig");
+            Patch(typeof(Sims3.Gameplay.Objects.Miscellaneous.Meteor), "MeteorCollisionCallback", Type.EmptyTypes, typeof(CbMeteorHook), "CollisionHook", "CollisionOrig");   // §196 (tag only)
         }
 
         // true = handled here; false = EA's body runs (guards fail, no candidate out, or a reflection miss)

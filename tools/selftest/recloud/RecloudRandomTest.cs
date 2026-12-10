@@ -47,6 +47,15 @@ static class RecloudRandom
             Chk(RecloudCore.StoneMade("00000000000000CD:X", tg, null) == null, "194 stone: no parent lookup = growth");
             Chk(RecloudCore.StoneMade("0000000000000AB:X", tg, par) == null, "194 stone: short id is growth");
         }
+        {   // §196 meteor made: same proof as the stone, own reason
+            ulong[] tg = new ulong[] { 0xAB };
+            Converter<ulong, ulong> par = delegate (ulong id) { return id == 0xCD ? 0xABUL : 0UL; };
+            Chk(RecloudCore.MeteorMade("00000000000000AB:Rock", tg, par) == "Meteor.spawn", "196 meteor: the tagged rock is made");
+            Chk(RecloudCore.MeteorMade("00000000000000CD:X", tg, par) == "Meteor.part", "196 meteor: a part slotted to it is made");
+            Chk(RecloudCore.MeteorMade("FX00000000000000AB.0000CDEF:X", tg, par) == "Meteor.fx", "196 meteor: the effect it owns is made");
+            Chk(RecloudCore.MeteorMade("00000000000000DD:Rock", tg, par) == null, "196 meteor: an untagged Rock is growth (still FAIL)");
+            Chk(RecloudCore.MeteorMade("00000000000000AB:Rock", new ulong[0], par) == null, "196 meteor: no tags = growth");
+        }
         Chk(RecloudCore.FxLineParts("FX00000000000000AB.0000CDEF:X", out o, out i) && o == 0xAB && i == 0xCDEF, "152 fx line: owner and instance");
         Chk(!RecloudCore.FxLineParts("FX00000000000000AB:0000CDEF:X", out o, out i), "152 fx line: no dot = not an owned effect");
         Chk(!RecloudCore.FxLineParts("FX00000000000000AB.0000CD", out o, out i), "152 fx line: short instance");
