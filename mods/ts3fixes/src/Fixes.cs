@@ -1771,6 +1771,7 @@ namespace Ts3Fixes
         // [1943-1945] minirelset (AlgoSweep665.cs, docs/665 §3.1): GetMiniRelationships calls answered by the O(n) path / calls to EA's body while on / errors.
         // [1946-1949] docs/662 stutter sweep (StutterSweep.cs): [1946] stucktaskflag: other tasks' plans inside a stuck check's window (the old flag marked them);
         //   watchdogbusydefer: [1947] refused A1 STARTs seen, [1948] checks deferred, [1949] deferral cap reached (planned sync as before).
+        // [8130-8135] imageshaasync (AutShadow.cs ModuleCheck, docs/712; 8136-8139 spare): module hashes queued on the ts3native worker / sweeps that waited for them / finished async / gave up after 30 s (MVID gate) / ms the hashes took / switch on but ts3native has no ImageShaAsync (hashed on the sim thread)
         // [1950-1951] safespotnospot (Fixes.cs SafeSpotBody, the s152-s189 runs): fresh searches skipped by the no-spot memo / failed fresh searches remembered.
         // [4462-4469] makebedboth (MakeBedBoth.cs, docs/686 §13): Make Bed runs on a bed with exactly one unmade free half / second half made from the first
         // [8110-8116] frontdoornull (FrontDoorNull.cs, docs/698; 8117-8129 spare): nulls cached / answered by EA's flag on a cached lot / would cache (off) / gate lots left to EA / household lots without frontdoornullhh / errors / lines
@@ -2168,6 +2169,7 @@ namespace Ts3Fixes
                 case "wildflowertask": return Instantiator.kWildflowerTask;
                 case "doormirror": return Instantiator.kDoorMirror;
                 case "autshadow": return Instantiator.kAutShadow || IniUnseen();
+                case "imageshaasync": return Instantiator.kImageShaAsync;  // off (AutShadow.cs ModuleCheck, docs/712)
                 case "autoffenv": case "autoffbcast": case "autoffdry": return false; // docs/208 offload Mode R (AutOffload.cs): test runs only
                 // docs/208 §8 apply switches: unset read true here (default branch) while the agent showed them off
                 case "autoffenvapply": case "autoffbcastapply": case "autoffnoref": return false;
