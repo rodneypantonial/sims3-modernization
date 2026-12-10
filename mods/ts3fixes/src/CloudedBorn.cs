@@ -1539,6 +1539,7 @@ namespace Ts3Fixes
                 double ms = (CbNowUs() - t0) / 1000.0;
                 CbSaveClock();
                 CxDrainAll(travel ? "travel" : "save");   // docs/370 §54.10: no parked catch-up alarm is written
+                CslStageStep(travel ? "travel save" : "save");   // docs/370 §212: the defer list after the page-in and the flush
                 uint r = SaveGameOrig(info, bIsTravelling);
                 ScAfterSave(sc, travel, r, ms);
                 return r;
@@ -1552,7 +1553,7 @@ namespace Ts3Fixes
                 bool was = sRcSaving;
                 try { RcSliceFlushAny("travel"); } catch (Exception) { }
                 sRcSaving = true;
-                try { List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); CxDrainAll("travel"); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+                try { List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); CxDrainAll("travel"); CslStageStep("travel save"); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
                 finally { sRcSaving = was; }
             }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
@@ -2126,6 +2127,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op.StartsWith("nevforce:")) return NevForce(op.Substring(9));   // docs/405 §7 native-event gate repro (CloudedVenues.cs)
+            if (op.StartsWith("findclass:")) return CslFindClass(op.Substring(10));   // docs/370 §212 harness: where a class lives
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "costflush") { sCxNext = 1; CxTick(CbNowUs()); return "cloudedborn: costflush left " + n; }   // harness: the 60 s cost summaries now (a short job ends before the window)
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 65 stable ids

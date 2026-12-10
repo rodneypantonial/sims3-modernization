@@ -292,7 +292,6 @@ namespace Ts3Fixes
                 string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why + " (saved as loaded; not refused)";
                 ShortcutLog(l); DiagLine(l);
             }
-            if (ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage();
         }
 
         static void CslStage()
@@ -473,6 +472,35 @@ namespace Ts3Fixes
                 EndLoadOrig();
             }
             static void EndLoadOrig() { } // receives ScriptCore.LoadSaveManager.EndLoadObjects' original body
+        }
+
+        // harness (docs/370 §212): every live object of one class name, its lot and spot; tells a lost object from one saved on
+        // another lot. Read-only.
+        static string CslFindClass(string name)
+        {
+            string r = "cloudedborn: findclass " + name;
+            int n = 0;
+            foreach (Sims3.Gameplay.Abstracts.GameObject g in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Abstracts.GameObject>())
+            {
+                if (g == null || g.HasBeenDestroyed || g.GetType().Name != name) continue;
+                n++;
+                if (n > 16) continue;
+                Lot l = g.LotCurrent; Vector3 p = g.Position;
+                r += " [0x" + g.ObjectId.Value.ToString("X16") + " lot=" + (l == null ? "none" : "0x" + l.LotId.ToString("X16")) + " inworld=" + (g.InWorld ? 1 : 0)
+                    + " pos=" + p.x.ToString("F1") + "," + p.y.ToString("F1") + "," + p.z.ToString("F1") + "]";
+            }
+            r += " n=" + n;
+            DiagLine(r);
+            return r;
+        }
+
+        // CbSaveHook (CloudedBorn.cs) calls this right before EA's write, after the save-complete page-in and the check drain: the
+        // list rows are the counts EA writes (docs/370 §212: staged before the page-in, EA 1208w China listed 0xADE500295BB04C30 at 7
+        // of the 45 objects saved); never blocks or refuses the save
+        static void CslStageStep(string why)
+        {
+            try { if (CslNative() && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage(); }
+            catch (Exception x) { ShortcutLog("cloudedsaveload: stage at " + why + " threw " + x.GetType().Name); }
         }
 
         // CbSaveHook (CloudedBorn.cs) calls this first at every save; never blocks or refuses the save

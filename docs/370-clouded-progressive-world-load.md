@@ -8930,3 +8930,39 @@ Found in `ea-1208w-fold-rerun1-1210` job `france-clouded-roundtrip-fold-ea169` (
 - **Checks**: `tools/selftest/cloudedidentity` (7 `CollisionTwin` cases, 5 mutants, 3 shape anchors + order check; 64/64 mutants). The glue
   `--replay` names neither symptom (no fixture rows for collisions or tomb rolls): no offline replay scenario.
 - **Open**: that the original doors stand at the copies' spot (the twin rule fails closed: differs again); the reader that loads them.
+
+## 212. China Dragon Springs listed at 7 objects, saved with 45: the defer list was staged before the save-complete page-in (2026-12-11, `bugfix/ea-china-savemark-1211`, built ts3fixes only, NOT RUN)
+
+Found in `ea-1208w-fold-rerun1-1210` job `china-clouded-roundtrip-fold-ea169` (set clouded-1208w-ea169-fold): forbidden `cloudedborn: differs
+lot=0xADE500295BB04C30 rc=-21 objects=44/7 .. diff missing SculptureScholarRock1`, plus two requires that could not match.
+- **Order** [verified, log + code]: at save #3 (the mid-fill game save on China) the ts3native.log reads `cloudedborn: left-out .. via=stage`,
+  `cloudedsaveload: mark source=save lots=6 ..` (the stage), and only then `born pagein-native lot=0xADE500295BB04C30 .. objects=48 vanilla=45`,
+  `pagein .. why=savecomplete rc=0 .. objects=45 vanilla=45 .. census=equal`, `save: start #3`, `defer-list-written lots=6 .. China.txt`.
+  `CbSaveHook.SaveGameHook` called `CslSaveStep` (page in the deferred lots, then `CslStage`) before `ScPageInAll` (§67) and `CbSaveFlush`, so
+  the row of a lot that was still born at that moment got its out count (7 native-only objects) while EA wrote it paged in. At the reload
+  `clouded: in lot=0xADE500295BB04C30 .. objects 46 (vanilla 7, at save)` and `bound 31 of 31 save indexes`; the check compared 44 with 7.
+  The post-save re-cloud (`reclouded=`, §67) is not involved: the list row is fixed at the write. §208 (re-clouded lots not listed) acts only at
+  the stage and is unchanged.
+- **Fix** (managed, under `cloudedsaveload` + `cloudedborn`; no new switch): `CslBeforeSave` only pages the deferred lots in; the new
+  `CslStageStep` stages the list right before EA's write, after `ScPageInAll`, `CbSaveFlush`, `CbSaveClock` and `CxDrainAll`, in both the
+  game save and the travel save hook. Rows now hold what EA writes (paged-in count with save-complete on, out count with it off, as before).
+  Household rules unchanged (`CslStage` refuses household, active, selected-near and unknown-scope lots through `CloudedCore.Decide`).
+- **Scholar rock** [inferred, not proven]: 36 of the 37 "missing" were the 7-object basis; one may be real: the reload has no
+  `SculptureScholarRock1` on the lot (mark 45 classes incl. 1 rock; after the reload 44 without it), and the save held 31 script records for
+  the lot against `clouded-ids: mark .. ids=32`. The rock was live on the lot during the write (`mark-destroy .. id=0x6C11002AB4422070
+  class=SculptureScholarRock1` by the post-save re-cloud). The list count does not steer the bind (`ClBindRows` binds every save row of the
+  slot), so this fix does not explain it. Open: written under another lot (outside its footprint), or not written. Check: new harness op
+  `findclass:<Name>` (`CslFindClass`, read-only: id, lot, in-world, spot of every live object of that class); repro `clouded-integ-china` now
+  holds the post-save re-cloud (`savecomplete-hold`), reads the rock after the save, releases it, and reads it again after the reload. The
+  queue requires the rock on lot 0xADE500295BB04C30 both times and forbids `objdiff .. kind=missing`. If it is missing after the reload but
+  was on the lot at the write: save data loss, clouding blocked until fixed (ledger §798).
+- **Harness**: China requires `pagein .. objects=45 vanilla=45 random=\d+ worth=` (the old one missed `passes=61` and `random=0`); the
+  `mark source=save .. re-clouded [1-9]` require dropped (lot 0xADE5002A5306D280 pages back in near the camera before the save in this route;
+  the §208 path stays unproven by this repro) for `mark source=save lots=[1-9]\d* ..`; tomb forbid as France (§211 `held=`): the rerun1 line
+  `tomb treasure replay lot=0xADE50029638144F0 .. spawn=60 made=0` came from the fold build without `held=`; with foldfb+ it reads `held=60`
+  when the treasure came back with the layer, which passes.
+- **Checks**: `tools/selftest/savecomplete` stage-order checks (4) fail on the old tree (all 4) and pass now; 3 source mutants killed
+  (stage before the page-in, travel stage dropped, staging back in `CslBeforeSave`).
+- **Build / queue**: set `clouded-1208w-ea169-foldfc` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
+  `ea-1208w-fold-rerun3-1211` (China, TB sweep, France roundtrip, IP hbdock), not armed. Save path: the full save matrix
+  (memory `save-change-test-matrix`) is pending before this ships.

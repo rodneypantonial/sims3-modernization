@@ -272201,12 +272201,47 @@
         "note": "force the docs/370 §17 script spawn (EA's WeatherStone) onto a born lot before the save: the reload must keep it (kept line) and page in census=equal (rerun12: no EA spawn landed on a born lot). Polled (cb1f): a Sim routing near or a vehicle can refuse a lot for a moment; a refused call changes nothing and the none-placed answer names each lot's reason"
       },
       {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "note": "docs/370 §212: hold the post-save re-cloud so the next step reads the lot as saved",
+        "mustMatch": "clouded-savecomplete: hold"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedInteg-china"
         },
         "waitS": 60,
         "note": "save mid-fill: born lots go to the manifest sidecar, never into the .sims3"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:SculptureScholarRock1"
+          ]
+        },
+        "note": "docs/370 §212: the rock as EA wrote it (save-complete paged its lot in; the re-cloud is held)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-go"
+          ]
+        },
+        "note": "docs/370 §212: the held re-cloud runs now",
+        "mustMatch": "clouded-savecomplete: go queued"
       },
       {
         "cmd": "main_menu",
@@ -272300,6 +272335,17 @@
         },
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:SculptureScholarRock1"
+          ]
+        },
+        "note": "docs/370 §212: after the reload, where the Dragon Springs scholar rock (lot 0xADE500295BB04C30) is: on its lot, another lot, or gone"
       }
     ]
   },
