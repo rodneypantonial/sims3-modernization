@@ -70,7 +70,7 @@ else {
 }
 
 // ---- wiring pins (source shape) ----
-const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs', 'Fixes.cs'];
+const SRCS = ['CloudedArrive.cs', 'CloudedTeleportGate.cs', 'CloudedFrozenPageOut.cs', 'CloudedRecloud.cs', 'CloudedVenues.cs', 'FarHold.cs', 'Instantiator.cs', 'FarObj.cs', 'CloudedSpawnGate.cs', 'CloudedBorn.cs', 'DeadRefsPerLot.cs', 'Fixes.cs'];
 function pins(s: Record<string, string>, xml: string): string[] {
   const f: string[] = [];
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
@@ -154,8 +154,16 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const fe = fp.slice(fp.indexOf('static bool FpoEnd(RcSlice s, int left)'), fp.indexOf('static string FpoDropGate('));
   const r0 = 'sFpoRing0 = CloudedIc.DestroyRec(0, 0);';
   need(fp.includes(r0) && fp.indexOf(r0) > fp.indexOf('sFpoId = id; sFpoTicks = SimClock.CurrentTicks;') && fp.indexOf(r0) < fp.indexOf('c[kFpo]++;'), 'S4: the ring head is taken at the freeze');
-  need(/List<ulong> game = FpoGameDestroyed\(id, census\);[\s\S]*?EndCheck\(id, census, remain, game\);[\s\S]*?c\[kFpo \+ 28\] \+= game\.Count;[\s\S]*?FpoRelease\(id, true\)/.test(fe), 'S4: FpoEnd reads the game destroys, feeds the end check, counts, then releases');
-  need(/static List<ulong> FpoGameDestroyed\(ulong id, List<ulong> census\)\s*\{\s*if \(sFpoRing0 < 0\) return null;[\s\S]*?RecloudCore\.RingIntact\(sFpoRing0, head, CloudedIc\.DestroyRec\(3, 0\)\) && FrozenPageOutCore\.GameCensus\(sFpoRing0, head, sRcRecFlag, sRcRecId, census, found\)\) return found;[\s\S]*?kFpo \+ 29\]\+\+;\s*DiagLine\([^\n]*\n\s*return null;/.test(fp), 'S4: game destroys from the freeze head, an overran ring is counted and not a FAIL');
+  need(/List<ulong> game = FpoGameDestroyed\(id, census, s\.RingOn \? s\.Seq0 : int\.MaxValue\);[\s\S]*?EndCheck\(id, census, remain, game\);[\s\S]*?c\[kFpo \+ 28\] \+= game\.Count;[\s\S]*?FpoRelease\(id, true\)/.test(fe), 'S4: FpoEnd reads the game destroys, feeds the end check, counts, then releases');
+  need(/static List<ulong> FpoGameDestroyed\(ulong id, List<ulong> census, int seq0\)\s*\{\s*if \(sFpoRing0 < 0\) return null;[\s\S]*?RecloudCore\.RingIntact\(sFpoRing0, head, CloudedIc\.DestroyRec\(3, 0\)\) && FrozenPageOutCore\.GameCensus\(sFpoRing0, seq0, head, sRcRecFlag, sRcRecId, census, FpoForgive, found\)\) return found;[\s\S]*?kFpo \+ 29\]\+\+;\s*DiagLine\([^\n]*\n\s*return null;/.test(fp), 'S4: game destroys from the freeze head, an overran ring is counted and not a FAIL');
+  // S4 addendum (docs/399 sec. 14.4): Dispose cascade kids
+  const dr = s['DeadRefsPerLot.cs'];
+  need(rc.includes('bool fz = FpoFrozen(s.Id);') && /if \(fz\) FpoOwnNote\(g\);\s*try \{ g\.Destroy\(\); s\.Destroyed\+\+; \}/.test(rc), 'S4a: a frozen drop notes the owner kids before its Destroy');
+  need(dr.indexOf('if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);') > 0 && dr.indexOf('FpoCascadeSeen(id)') < dr.indexOf('DestroyOrig();' + String.fromCharCode(10) + '                SdiUrnDestroy'), 'S4a: the Destroy hook sees the cascade before the original runs');
+  need(fp.includes('FrozenPageOutCore.CascadeKid(true, FpoDisposeOnStack(owner))) sFpoCasc[id] = true;'), 'S4a: a kid counts only with the owner Dispose on the stack');
+  need(fp.includes('dt != typeof(GameObject) && dt.Name != "ScriptObject" && dt.IsAssignableFrom(owner)'), 'S4a: the Dispose frame is the owner type own, not the base chain');
+  need(/static bool FpoForgive\(ulong id\)\s*\{\s*if \(!sFpoCasc\.ContainsKey\(id\)\) return false;/.test(fp), 'S4a: only noted cascade kids are forgiven');
+  need(fp.includes('sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();') && fp.includes('sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id;'), 'S4a: the cascade notes end with the freeze');
   need(fcw.indexOf('if (sFpoArriveWho != 0 && FrozenPageOutCore.ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);') > 0 && fcw.indexOf('FpoArriveRun(true)') < fcw.indexOf('if (sFpoCancelWhy != null) return sFpoCancelWhy;'), 'S4: the arrival runs between two F steps, before the cancel read');
   need(rc.includes('if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);') && rc.indexOf('FpoArriveRun(false)') < rc.indexOf('string fw = FpoDropGate(s);') && rc.includes('if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));'), 'S4: farrive op dispatch + D fallback before the first slice');
   const ao = fp.slice(fp.indexOf('static string FpoArriveOp('));
@@ -302,10 +310,10 @@ if (MUTATE) {
     ['global hold 1 hour', 'kGlobalHoldTicks = 86400000L', 'kGlobalHoldTicks = 3600000L'],
     ['npc reader ignores the freeze', 'return clouded || frozen;', 'return clouded;'],
     ['npc reader only frozen', 'return clouded || frozen;', 'return frozen;'],
-    ['game destroy ignored', 'if (f == 0 && c.ContainsKey(id) && !found.Contains(id)) found.Add(id);', 'if (false) found.Add(id);'],
-    ['ours counted as game', 'if (f == 0 && c.ContainsKey(id)', 'if (f >= 0 && c.ContainsKey(id)'],
-    ['non-census counted as game', 'if (f == 0 && c.ContainsKey(id) && !found.Contains(id))', 'if (f == 0 && !found.Contains(id))'],
-    ['game id found twice', 'c.ContainsKey(id) && !found.Contains(id)', 'c.ContainsKey(id)'],
+    ['game destroy ignored', 'found.Add(id);', ''],
+    ['ours counted as game', 'if (f != 0 || !c.ContainsKey(id)', 'if (f < 0 || !c.ContainsKey(id)'],
+    ['non-census counted as game', '|| !c.ContainsKey(id) ||', '||'],
+    ['game id found twice', '|| found.Contains(id)) continue;', ') continue;'],
     ['gone record ignored', 'if (f < 0 || id == 0) return false;', 'if (id == 0) return false;'],
     ['id 0 record ignored', 'if (f < 0 || id == 0) return false;', 'if (f < 0) return false;'],
     ['ring window one too long', 'for (int q = from; q < head; q++)', 'for (int q = from; q <= head; q++)'],
@@ -323,6 +331,12 @@ if (MUTATE) {
     ['arrive unknown kind is an NPC', ': kArriveNone; }', ': kArriveNpc; }'],
     ['arrive line phase swapped', '(inF ? "F" : "D")', '(inF ? "D" : "F")'],
     ['arrive line without the gate', '" gate=" + gate;', '" gate=x";'],
+    ['cascade forgiven before the drop start', 'if (q >= seq0 && cascade != null && cascade(id)) continue;', 'if (cascade != null && cascade(id)) continue;'],
+    ['cascade never forgiven', 'if (q >= seq0 && cascade != null && cascade(id)) continue;', ''],
+    ['everything after the drop start forgiven', 'if (q >= seq0 && cascade != null && cascade(id)) continue;', 'if (q >= seq0) continue;'],
+    ['cascade kid without the Dispose frame', 'return linked && ownerDisposeOnStack;', 'return linked;'],
+    ['cascade kid without the owner link', 'return linked && ownerDisposeOnStack;', 'return ownerDisposeOnStack;'],
+    ['seq0 boundary off by one', 'q >= seq0 && cascade', 'q > seq0 && cascade'],
   ];
   let caught = 0, total = 0;
   for (const [n, a, b] of cm) {
@@ -404,7 +418,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S4 game FAIL not counted', 'c[kFpo + 28] += game.Count;', ''],
     ['CloudedFrozenPageOut.cs', 'S4 overran ring is a FAIL', 'PatchCounters()[kFpo + 29]++;\n            DiagLine("recloud: frozen-check lot=0x" + id.ToString("X16") + " ring overran from=" + sFpoRing0 + " head=" + head + " (game destroys not checked)");\n            return null;', 'PatchCounters()[kFpo + 29]++;\n            return new List<ulong> { id };'],
     ['CloudedFrozenPageOut.cs', 'S4 ring window not intact-checked', 'RecloudCore.RingIntact(sFpoRing0, head, CloudedIc.DestroyRec(3, 0)) && ', ''],
-    ['CloudedFrozenPageOut.cs', 'S4 game scan from now not the freeze', 'GameCensus(sFpoRing0, head,', 'GameCensus(head, head,'],
+    ['CloudedFrozenPageOut.cs', 'S4 game scan from now not the freeze', 'GameCensus(sFpoRing0, seq0, head,', 'GameCensus(head, seq0, head,'],
     ['CloudedFrozenPageOut.cs', 'S4 arrival before the first step only', 'ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);', 'ArriveDue(true, sFpoArriveSteps++ + 1)) FpoArriveRun(true);'],
     ['CloudedFrozenPageOut.cs', 'S4 arrival after the cancel read', 'if (sFpoArriveWho != 0 && FrozenPageOutCore.ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);', ''],
     ['CloudedFrozenPageOut.cs', 'S4 farrive without the switch', 'if (!FpoOn()) return "recloud: REFUSED farrive', 'if (false) return "recloud: REFUSED farrive'],
@@ -438,6 +452,15 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'S5 dirty op without the switch', 'ulong id;\n            if (!FpoOn()) return "recloud: REFUSED dirty', 'ulong id;\n            if (false) return "recloud: REFUSED dirty'],
     ['CloudedRecloud.cs', 'S5 dirty op not dispatched', 'if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));', ''],
     ['CloudedFrozenPageOut.cs', 'S5 mark removed again', 'static bool FpoSame(ulong id, bool unchanged)\n        {', 'static bool FpoSame(ulong id, bool unchanged)\n        {\n            sFpoDirty.Remove(id);'],
+    ['CloudedRecloud.cs', 'S4a kids not noted', 'if (fz) FpoOwnNote(g);', ''],
+    ['DeadRefsPerLot.cs', 'S4a hook not wired', 'if (sFpoOwn.Count > 0 && id != 0) FpoCascadeSeen(id);', ''],
+    ['CloudedFrozenPageOut.cs', 'S4a Dispose frame not required', 'CascadeKid(true, FpoDisposeOnStack(owner))', 'CascadeKid(true, true)'],
+    ['CloudedFrozenPageOut.cs', 'S4a any type Dispose', 'dt.IsAssignableFrom(owner)', 'true'],
+    ['CloudedFrozenPageOut.cs', 'S4a base chain frame counts', 'dt != typeof(GameObject) && ', ''],
+    ['CloudedFrozenPageOut.cs', 'S4a every record forgiven', 'if (!sFpoCasc.ContainsKey(id)) return false;', ''],
+    ['CloudedFrozenPageOut.cs', 'S4a ring-off forgives all', 's.RingOn ? s.Seq0 : int.MaxValue', 's.Seq0'],
+    ['CloudedFrozenPageOut.cs', 'S4a notes kept after the release', 'sFpoId = 0; sFpoOwn.Clear(); sFpoCasc.Clear();', 'sFpoId = 0;'],
+    ['CloudedFrozenPageOut.cs', 'S4a notes kept at the freeze', 'sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id;', 'sFpoId = id;'],
     ['CloudedRecloud.cs', 'S4 op not dispatched', 'if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));', ''],
   ];
   for (const [file, n, a, b] of wm) {

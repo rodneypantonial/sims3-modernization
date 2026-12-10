@@ -74,16 +74,30 @@ namespace Ts3Fixes
         // False = a record is gone (the ring overran): the caller skips the check and says so. found gets each id once.
         public static bool GameCensus(int from, int head, Converter<int, int> flag, Converter<int, ulong> idOf, ICollection<ulong> census, List<ulong> found)
         {
+            return GameCensus(from, int.MaxValue, head, flag, idOf, census, null, found);
+        }
+
+        // docs/399 sec. 14 addendum (S4 fix): records at or after seq0 (the drop start) that are the game's count only when the id is NOT
+        // a Dispose cascade of an object our drop destroyed (cascade(id) true = noted at the destroy: owner link + the owner's Dispose on
+        // the stack). Records before seq0 always count. cascade null = none forgiven (the plain S4 rule).
+        public static bool GameCensus(int from, int seq0, int head, Converter<int, int> flag, Converter<int, ulong> idOf, ICollection<ulong> census, Predicate<ulong> cascade, List<ulong> found)
+        {
             Dictionary<ulong, bool> c = new Dictionary<ulong, bool>();
             foreach (ulong id in census) c[id] = true;
             for (int q = from; q < head; q++)
             {
                 int f = flag(q); ulong id = idOf(q);
                 if (f < 0 || id == 0) return false;
-                if (f == 0 && c.ContainsKey(id) && !found.Contains(id)) found.Add(id);
+                if (f != 0 || !c.ContainsKey(id) || found.Contains(id)) continue;
+                if (q >= seq0 && cascade != null && cascade(id)) continue;
+                found.Add(id);
             }
             return true;
         }
+
+        // a game destroy of an object is the drop's Dispose cascade only when both hold: it is the field / parent kid of an object our
+        // drop destroyed (noted before that Destroy) AND a Dispose of that owner's type is on the stack right now
+        public static bool CascadeKid(bool linked, bool ownerDisposeOnStack) { return linked && ownerDisposeOnStack; }
 
         // S4 harness op recloud-farrive:<npc|household>[:<lot>]: 0 = unknown, 1 = an NPC, 2 = a household Sim is sent to the lot while it is frozen
         public const int kArriveNone = 0, kArriveNpc = 1, kArriveHousehold = 2;
