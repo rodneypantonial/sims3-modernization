@@ -19,6 +19,10 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static int sCbStonePaged, sCbStonePlaced;
+        // docs/370 §194: ids made inside TrySpawnWeatherStone while a lot is in re-cloud-out (the stone, script objects made in the call)
+        internal static int sWsScope;
+        internal static readonly Dictionary<ulong, bool> sWsTags = new Dictionary<ulong, bool>();
+        internal static void WsMade(ObjectGuid g) { if (sWsScope > 0 && g != ObjectGuid.InvalidObjectGuid && sWsTags.Count < 64) sWsTags[g.Value] = true; }
 
         static bool CbStoneOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedWeatherStone && CbCount() > 0; }
 
@@ -75,9 +79,11 @@ namespace Ts3Fixes
             public static void SpawnHook()
             {
                 bool done = false;
+                bool tag = sRcLots.Count > 0; if (tag) sWsScope++;
                 try { done = CbStoneOn() && CbStoneSpawn(); }
                 catch (Exception x) { DiagLine("cloudedborn: weather stone threw " + x.GetType().Name + ": " + x.Message); done = WeatherStone.Instance != null; }
-                if (!done) SpawnOrig();
+                if (!done) { try { SpawnOrig(); } catch (Exception) { if (tag) sWsScope--; throw; } }
+                if (tag) { try { WeatherStone w = WeatherStone.Instance; if (w != null && !w.HasBeenDestroyed) WsMade(w.ObjectId); } catch (Exception) { } sWsScope--; }
                 try { CbKeepLate(WeatherStone.Instance); } catch (Exception) { }   // a stone placed on a lot whose check is pending
             }
             public static void SpawnOrig() { } // receives WeatherStone.TrySpawnWeatherStone's original body

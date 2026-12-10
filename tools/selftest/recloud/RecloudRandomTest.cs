@@ -34,6 +34,19 @@ static class RecloudRandom
     static void LiveMadeFixed()
     {
         ulong o; uint i;
+        {   // §194 stone made: the stone, an FX it owns and a part slotted to it are made; another id, an FX of another owner and an unslotted part are growth
+            ulong[] tg = new ulong[] { 0xAB };
+            Converter<ulong, ulong> par = delegate (ulong id) { return id == 0xCD ? 0xABUL : (id == 0xEF ? 0x77UL : 0UL); };
+            Chk(RecloudCore.StoneMade("00000000000000AB:WeatherStone", tg, par) == "WeatherStone.spawn", "194 stone: the tagged id is made");
+            Chk(RecloudCore.StoneMade("00000000000000CD:X", tg, par) == "WeatherStone.part", "194 stone: a part slotted to the stone is made");
+            Chk(RecloudCore.StoneMade("FX00000000000000AB.0000CDEF:X", tg, par) == "WeatherStone.fx", "194 stone: the effect the stone owns is made");
+            Chk(RecloudCore.StoneMade("FX00000000000000AC.0000CDEF:X", tg, par) == null, "194 stone: an effect of another owner is growth");
+            Chk(RecloudCore.StoneMade("00000000000000EF:X", tg, par) == null, "194 stone: a part slotted elsewhere is growth");
+            Chk(RecloudCore.StoneMade("00000000000000DD:X", tg, par) == null, "194 stone: an untagged id is growth");
+            Chk(RecloudCore.StoneMade("00000000000000AB:X", new ulong[0], par) == null && RecloudCore.StoneMade("00000000000000AB:X", null, par) == null, "194 stone: no tags = no exemption");
+            Chk(RecloudCore.StoneMade("00000000000000CD:X", tg, null) == null, "194 stone: no parent lookup = growth");
+            Chk(RecloudCore.StoneMade("0000000000000AB:X", tg, par) == null, "194 stone: short id is growth");
+        }
         Chk(RecloudCore.FxLineParts("FX00000000000000AB.0000CDEF:X", out o, out i) && o == 0xAB && i == 0xCDEF, "152 fx line: owner and instance");
         Chk(!RecloudCore.FxLineParts("FX00000000000000AB:0000CDEF:X", out o, out i), "152 fx line: no dot = not an owned effect");
         Chk(!RecloudCore.FxLineParts("FX00000000000000AB.0000CD", out o, out i), "152 fx line: short instance");

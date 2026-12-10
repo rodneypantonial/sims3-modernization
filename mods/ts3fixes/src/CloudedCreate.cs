@@ -57,6 +57,7 @@ namespace Ts3Fixes
             public static ObjectGuid CreateHook(ResourceKey key, Hashtable data, Sims3.SimIFace.Simulator.ObjectInitParameters init)
             {
                 ObjectGuid g = CreateOrig(key, data, init);
+                WsMade(g);
                 SgSaw(g);
                 CdSaw(g);
                 return g;
@@ -65,6 +66,7 @@ namespace Ts3Fixes
             public static ObjectGuid CloneHook(ObjectGuid id)
             {
                 ObjectGuid g = CloneOrig(id);
+                WsMade(g);
                 SgSaw(g);
                 CdSaw(g);
                 return g;

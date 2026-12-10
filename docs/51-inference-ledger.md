@@ -9288,3 +9288,7 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 ## 765. All-on compare 2: the 19/20 hidden-stone lot is judged by its page-in after the reload (2026-12-10, docs/370 §193, built, not run)
 
 - [inferred] The page-in compare that read 19/20 is the reload-time check of a lot paged in before the save (born at the save, or live at the save and listed at the reload), not the reload snap §188 fixed. Basis: `CbFinish` is the only compare that builds its state with no carried hidden after `CbWorldQuit` cleared `sCbHidden`; the EA log is not on this laptop. Check: the lot's `pagein` line reads `census=equal` with objects equal on the all-on China roundtrip.
+
+## 766. All-on compare 3: the Egypt +8 is the stone and its parts (2026-12-10, docs/370 §194, built, not run)
+
+- [inferred] The 8 new census lines at the re-cloud page-in are the WeatherStone EA spawned while the lot was out plus its native parts (owned effects, objects slotted to it). Basis: `TrySpawnWeatherStone` creates exactly one script object [verified, source]; the part list is not read from a log (EA log not on this laptop). Check: Egypt re-cloud sweep logs `recloud stone-made` for the lines and none remains in `grew`; a part not slotted to / owned by the stone stays growth and names itself.
