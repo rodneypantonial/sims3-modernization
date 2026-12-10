@@ -1378,7 +1378,7 @@ namespace Ts3Fixes
         }
 
         // docs/370 §114: an interaction run or queued on an object of the lot mid-drop (any Sim) sees the lot as the one-call drop leaves it
-        static void RcSliceFlushLot(Lot l, string why) { if (l != null) { FpoFCancel(l.LotId, why); if (sRcSlice != null) RcSliceFlush(l.LotId, why); } }
+        static void RcSliceFlushLot(Lot l, string why) { if (l != null && NevDefers()) { NevDeferFlush(l.LotId, why); return; } if (l != null) { FpoFCancel(l.LotId, why); if (sRcSlice != null) RcSliceFlush(l.LotId, why); } }
 
         static void RcSliceFlushAny(string why) { if (sFpoIt != null) FpoFCancel(sFpoItId, why); if (sRcSlice != null) RcSliceFlush(sRcSlice.Id, why); }
 
