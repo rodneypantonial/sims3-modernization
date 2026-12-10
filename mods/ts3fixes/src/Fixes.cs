@@ -2518,7 +2518,7 @@ namespace Ts3Fixes
                 case "blockedusehh": return Instantiator.kBlockedUseHousehold;  // BlockedUse.cs: the same for household and selected Sims (stands alone), off
                 case "makebedboth": return Instantiator.kMakeBedBoth;  // MakeBedBoth.cs (docs/686 §13): an NPC makes a bed half it cannot reach from the other side, off
                 case "barcloseorphan": return Instantiator.kBarCloseOrphan;  // ON (BarCloseOrphan.cs, docs/661 §3.1)
-                case "frontdoornull": return Instantiator.kFrontDoorNull;  // off (FrontDoorNull.cs, docs/698)
+                case "frontdoornull": return Instantiator.kFrontDoorNull;  // ON in the v0.3.4 RC (FrontDoorNull.cs, docs/698)
                 case "frontdoornullhh": return Instantiator.kFrontDoorNullHh;  // off (FrontDoorNull.cs, docs/698)
                 case "venueintensity": return Instantiator.kVenueIntensity;  // ON (VenueIntensity.cs, docs/661 §3.2)
                 case "caspropagateoutfits": return Instantiator.kCasPropagateOutfits;  // ON (CasPropagate.cs, docs/658 §6.1)
@@ -3150,8 +3150,8 @@ namespace Ts3Fixes
                 case "playpenflags": return Instantiator.kPlaypenFlags;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
-                case "lotentrypet": return Instantiator.kLotEntryPet;  // EA bug fix, ON (EaBugs500.cs, docs/500)
-                case "horselotentry": return Instantiator.kHorseLotEntry;  // EA bug fix, ON (EaBugs500b.cs, docs/500)
+                case "lotentrypet": return Instantiator.kLotEntryPet;  // EA bug fix, off in the v0.3.4 RC (EaBugs500.cs, docs/500)
+                case "horselotentry": return Instantiator.kHorseLotEntry;  // EA bug fix, off in the v0.3.4 RC (EaBugs500b.cs, docs/500)
                 case "fakemetaseen": return Instantiator.kFakeMetaSeen;
                 case "fakemetabackoff": return Instantiator.kFakeMetaBackoff;
                 case "placeholderunseen": return Instantiator.kPlaceholderUnseen;

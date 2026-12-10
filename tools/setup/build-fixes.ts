@@ -472,8 +472,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPlaypenFlags value="True" />
     <kVoodooBindWait value="True" />
     <kSaunaWooHooPreg value="True" />
-    <kLotEntryPet value="True" />
-    <kHorseLotEntry value="True" />
+    <kLotEntryPet value="False" />
+    <kHorseLotEntry value="False" />
     <kMiniHomeLot value="True" />
     <kVehParkReserve value="False" />
     <kVehGetInLeak value="False" />
@@ -1056,7 +1056,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMakeBedBothLog value="False" />
     <kBarCloseOrphan value="True" />
     <kVenueIntensity value="True" />
-    <kFrontDoorNull value="False" />
+    <kFrontDoorNull value="True" />
     <kFrontDoorNullHh value="False" />
     <kCasPropagateOutfits value="True" />
     <kCasPropagateExtra value="True" />

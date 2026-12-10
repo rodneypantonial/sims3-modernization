@@ -2,6 +2,34 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## v0.3.4 (release candidate, 2026-12-11)
+
+A release candidate on top of v0.3.3. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired), and they ship on. Contributor fixes without in-game proof are not in this release. The lot clouding work is in the code but every part of it stays off (`[Clouded] Born=0`, all `kClouded*` tunables false).
+
+### Download
+
+- `ts3native-v0.3.4.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.338-rc1210`.
+- `ts3native-ea169-v0.3.4.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three.
+- `ts3fixes.package`: replace the v0.3.3 file.
+- Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
+
+### New, on by default (by Dalexlol)
+
+- **Playpen, voodoo doll and sauna (PR #583).** After a reset, a toddler no longer cancels everything it queues and the next adult no longer stands at the playpen for good; cancelling a voodoo bind on a sleeping Sim ends the wait; a visibly pregnant Sim is no longer offered sauna WooHoo. EA bug fixes, for every Sim. (`kPlaypenFlags`, `kVoodooBindWait`, `kSaunaWooHooPreg`)
+- **Idle watchdog by the ocean (PR #584).** The idle watchdog no longer route-checks a Sim in the game's own ocean play loop, so it does not reset Sims who are only playing in the ocean. (`kStuckWatchdogOcean`)
+- **No Sims built for lots you cannot see (PR #496).** The game's background crowd filler places its pool Sims only on lots you can see. (`kFakeMetaSeen`)
+- **NRaas Overwatch and NPCs at home (PR #860).** With NRaas Overwatch installed, NPCs standing idle at their own home are no longer destroyed and re-made every night. Your household is never skipped. (`kOwIdleHome`)
+- **No more "Collection was modified" in the line switch (PR #897).** A race in our own line-switch search is fixed.
+- **Lots without a front door (PR #1005).** The game remembers that a community lot has no front door instead of searching it again on every visit. Your household lot is left to the game. (`kFrontDoorNull`)
+
+### Still off
+
+- `kLotEntryPet` and `kHorseLotEntry` (PR #583) fired in a natural run but have no off/on check yet; the household variants (`*hh`) of every fix stay off.
+
+### Thanks
+
+- Thank you, Dalexlol (alexvixell35-stack), for every fix in this release, each with its own in-game check.
+
 ## v0.3.3 (2026-12-03, stable release)
 
 A stable release on top of v0.3.2: all eight parts of the script compiler are now on, the script stack is 128 frames deep instead of a smaller limit, the unseen bar service works again, many more fixes for Sims you do not control (by Dalexlol), and the EA app 1.69.47 gets the same crash guards and diagnostics as Steam. Sims you play keep the game's own behavior. There is no new overall speed number in this release: no new timing run was made for it, so the v0.3.1 table in the README stands. Everything from v0.3.0 to v0.3.2 stays.
