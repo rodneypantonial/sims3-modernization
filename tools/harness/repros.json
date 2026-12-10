@@ -271397,6 +271397,616 @@
     }
   },
   {
+    "id": "clouded-sliced-nested-flush-sv",
+    "bug": "fix2l France rt crash 2026-12-10 03:48 EA: sim thread executes its own stack (AV write 0xFD510035, eip 0x35A3F85A in [0x35A30000,0x35A40000) = sim thread main stack, base 35A40000) right after a managed flush of the in-flight sliced page-in of SV Papyrus Memorial Library and a nested venue-missed page-in of Fort Gnome Military Base (Keenan Russ)",
+    "fix": "none yet: repro for the docs/384 sliced page-in flush nested in Sim.InternalOnSetLotCurrent (CloudedVenues.cs H8 -> CloudedSliced.SpiBeforeSync -> native ClSlFlush -> one-call page-in)",
+    "save": "menu",
+    "note": "Stress repro, not a timing test. SV mark game, born game with the fill held, Play, then 8 rounds: re-cloud A + B, start the sliced page-in of A, then while it is in flight a nested sync page-in (venuetele: H8 path from the native lot-change callback; every 4th round npcpick: managed path). A crash ends the job at the first hit. Arms: [Clouded] SlicedPageIn=1 vs 0. venuetele picks the first born community lot (it may be A itself: still a flush from inside the callback).",
+    "expect": "SlicedPageIn=1: sliced-pagein: flush lines with why=managed or sync page-in, venue-missed-tele lines, no crash; SlicedPageIn=0: same steps as one-call page-ins, no crash. A crash in the =1 arm only points at the nested flush.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch read-back: sliced-pagein on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 1: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 1: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 1: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 1: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 2: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 2: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 2: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 2: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 3: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 3: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 3: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 3: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 4: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 4: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npcpick"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 4: while A is in flight, a managed sync page-in (npcpick: the move-in pick pages a born home in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 4: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 5: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 5: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 5: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 5: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 6: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 6: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 6: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 6: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 7: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 7: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 7: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 7: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
+          ]
+        },
+        "soft": true,
+        "waitS": 8,
+        "note": "round 8: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "want:0x6C11001CC6D05A30"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "note": "round 8: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npcpick"
+          ]
+        },
+        "soft": true,
+        "waitS": 10,
+        "note": "round 8: while A is in flight, a managed sync page-in (npcpick: the move-in pick pages a born home in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "last"
+          ]
+        },
+        "soft": true,
+        "waitS": 3,
+        "note": "round 8: state of the last sliced lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuetele-poll"
+          ]
+        },
+        "soft": true,
+        "note": "which venue and sim the teleports used"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 20,
+        "note": "counters at the end"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "sliced counters at the end"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -274581,615 +275191,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "clouded-sliced-nested-flush-sv",
-    "bug": "fix2l France rt crash 2026-12-10 03:48 EA: sim thread executes its own stack (AV write 0xFD510035, eip 0x35A3F85A in [0x35A30000,0x35A40000) = sim thread main stack, base 35A40000) right after a managed flush of the in-flight sliced page-in of SV Papyrus Memorial Library and a nested venue-missed page-in of Fort Gnome Military Base (Keenan Russ)",
-    "fix": "none yet: repro for the docs/384 sliced page-in flush nested in Sim.InternalOnSetLotCurrent (CloudedVenues.cs H8 -> CloudedSliced.SpiBeforeSync -> native ClSlFlush -> one-call page-in)",
-    "save": "menu",
-    "note": "Stress repro, not a timing test. SV mark game, born game with the fill held, Play, then 8 rounds: re-cloud A + B, start the sliced page-in of A, then while it is in flight a nested sync page-in (venuetele: H8 path from the native lot-change callback; every 4th round npcpick: managed path). A crash ends the job at the first hit. Arms: [Clouded] SlicedPageIn=1 vs 0. venuetele picks the first born community lot (it may be A itself: still a flush from inside the callback).",
-    "expect": "SlicedPageIn=1: sliced-pagein: flush lines with why=managed or sync page-in, venue-missed-tele lines, no crash; SlicedPageIn=0: same steps as one-call page-ins, no crash. A crash in the =1 arm only points at the nested flush.",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "hold"
-          ]
-        },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
-        "soft": true
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 2,
-        "note": "re-cloud runs on unpaused frames only"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "switch read-back: sliced-pagein on"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 1: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 1: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "venuetele"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 1: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 1: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 2: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 2: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "venuetele"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 2: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 2: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 3: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 3: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "venuetele"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 3: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 3: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 4: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 4: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "npcpick"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 4: while A is in flight, a managed sync page-in (npcpick: the move-in pick pages a born home in)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 4: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 5: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 5: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "venuetele"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 5: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 5: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 6: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 6: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "venuetele"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 6: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 6: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 7: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 7: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "venuetele"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 7: while A is in flight, an unseen NPC is set onto a born venue: Sim.InternalOnSetLotCurrent (H8 venue-missed-tele) flushes A and pages the venue in, nested in the native lot-change callback (the crash path: venue-missed B right after flush A)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 7: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30,0x0908001FD5991D50"
-          ]
-        },
-        "soft": true,
-        "waitS": 8,
-        "note": "round 8: re-cloud the Library (A, 227 objects) and Fort Gnome (B) so both are born again (round 1: B is still born under hold; a refusal is fine)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "want:0x6C11001CC6D05A30"
-          ]
-        },
-        "soft": true,
-        "waitS": 1,
-        "note": "round 8: start the sliced page-in of A (95-143 slices on fix2l: in flight for several seconds)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "npcpick"
-          ]
-        },
-        "soft": true,
-        "waitS": 10,
-        "note": "round 8: while A is in flight, a managed sync page-in (npcpick: the move-in pick pages a born home in)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "last"
-          ]
-        },
-        "soft": true,
-        "waitS": 3,
-        "note": "round 8: state of the last sliced lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "venuetele-poll"
-          ]
-        },
-        "soft": true,
-        "note": "which venue and sim the teleports used"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "waitS": 20,
-        "note": "counters at the end"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.SlicedPageInCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "note": "sliced counters at the end"
-      }
-    ]
   }
 ]
