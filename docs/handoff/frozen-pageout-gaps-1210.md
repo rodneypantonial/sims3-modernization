@@ -1,24 +1,22 @@
 # Handoff: frozen page-out gap fixes (2026-12-10, branch bugfix/frozen-pageout-gaps-1210)
 
-Base: dev `merge/clouded-cost-1208v` @9c37a9972 + `docs/frozen-pageout-checks-1210` @2afb29a1b merged. Docs: docs/399 sec. 10.2, ledger §787, counters 6201-6205.
+Base: dev `merge/clouded-cost-1208v` @9c37a9972 + `docs/frozen-pageout-checks-1210` @2afb29a1b merged. Docs: docs/399 sec. 10.2, ledger §787, counters 6201-6205 (built) and **6219-6223 (reserved, `fixes-6219`, not used yet)**.
+On dev: WIP commit 110312f31 (O1-a, O1-b, O1-c, O3-a, O4 day period, dt line). The second commit fixes two selftests.
 
-Done, with offline tests (game not run):
-- O1-a: `RcPreDecide` runs after the first census and before the Global hold and the reset (household facts + `CldHeld`; unknown or a throw refuses).
-- O1-b: shared predicate `Fixes.HhLinkedNpc` (PlayerSims.cs: linked interaction or shared situation with a household-scope Sim; a throw counts as linked) in `FpoGate`. The site is listed in householdexempt sites.json.
-- O1-c: spawners blocked only by the freeze are noted by `SgPreBlock` and `SgGate` (which now takes the spawner). After an F cancel they are replayed by `FpoSpawnReplay` from CbStep (live, unpaused).
-- O3-a: `CbFirst` calls `FpoFirst` before anything else, which cancels F (why `first-<why>`).
-- O4: handles whose timers repeat on a whole number of days are not shifted (lot release and the dt part of the Global end shift). A dt line is logged on every release.
+## Done
+- O1-a, O1-b, O1-c, O3-a, O4 (day period), dt logging: see docs/399 sec. 10.2. frozenpageout `--mutate --coverage`: 255/255 mutants caught. householdexempt: 64/64.
+- Selftest fixes (the old agent's 3 selftest-all FAILs):
+  - `cloudedspawngate`: the pin now matches `SgGate(sp, ref retObj);` (the new signature). PASS.
+  - `recloud` wiring: the O1-a pre-decide adds a stepped guard with no yield, so the pin counts 8 stepped guards (was 7). PASS (234 checks, 147/147 mutants).
+  - `repro-gif --self-check` run alone: OK, so the FAIL was not related to this branch.
 
-Tests:
-- frozenpageout `--mutate --coverage`: core coverage 91/91 statement lines; 255/255 mutants caught (33 of them new).
-- householdexempt: ok, 64/64 mutations killed.
-- farsimshells alone: ok, 221/221 core and 42/42 shape mutants, exit 0. So the FAIL seen on the docs branch was load or a flake, not a real failure.
-- selftest-all: see the commit message.
-
-Queues: `clouded-frozen-pageout-1210` and `-rerun1-1210` are repinned to `game-copy/ts3fixes.package.fpo-gaps-1210` (asi, ini and agent stay on 1208v) and now require the dt line.
-
-NOT done (left):
-- Register the build. Run `node tools/setup/build-fixes.ts` at the commit (the default tuning equals 1208v main, 0 diffs checked). Copy `build/ts3fixes.package` to `game-copy/ts3fixes.package.fpo-gaps-1210`, then run `node tools/builds.ts add <file> --name ts3fixes.package.fpo-gaps-1210 --commit <sha>`.
-- Dry-run both queues.
-- Run the native selftest.
-- Optional fixes not built: O3-b kill list, O4 handle snapshot, O2 native.
+## NOT done (next agent, in this order)
+1. Build `ts3fixes.package.fpo-gaps-1210` (`node tools/setup/build-fixes.ts`), then copy it to game-copy and run `builds.ts add` and `builds.ts check`. Dry-run `clouded-frozen-pageout-1210` and `-rerun1-1210`. Run the native selftest. Build only after steps 2-5 below, or register two builds.
+2. **EA Dispose cascade** (dev PR #3 comment 7579088806; Twinbrook Community Gardens: the soil is dropped before its plant, and the log has 0 cascade lines). The design:
+   - Add `public bool OwnNoted;` to `RcSlice`. In `RcSliceTick`, after `bool fz = ...` and before `DestroyRec(2, 1)`, add `if (fz && FrozenPageOutCore.PreNote(true, s.OwnNoted)) { s.OwnNoted = true; FpoOwnNoteAll(s); }`. `FpoOwnNoteAll` runs `FpoOwnNote(RcObj(o))` on every live object of `s.Vector` and logs `recloud: frozen own-note lot=0x.. objects=N kids=K ms=F`, which measures the ~564-object pass. Keep the per-destroy note.
+   - Multi-owner: change `sFpoOwn` to `Dictionary<ulong, List<Type>>` (cap 4 per kid; count 6174 only on the first note). `FpoCascadeSeen` walks the stack once and checks against any owner type. Without this, a decoy owner noted first would hide Plant.
+   - Pure core: `PreNote(frozen, noted)` and `OwnAdd<T>(own, kid, ownerType, max)`. FrozenTest simulation: vector [SOIL, PLANT], PLANT's kids {SOIL (Parent), SEED}, ring = ours SOIL, ours PLANT, game SOIL, game SEED. With the pre-pass, `GameCensus` finds nothing; without it, it finds {SOIL, SEED}. Mutants: pre-pass off; first owner only.
+3. **O2 [verified, decompiled 1.67]**: `GameObject.Init` is sealed and returns `GetScriptExecuteType()` (`GameObject.cs:6124/6206`). The only Threaded GameObject classes are Sim, Lot, MarineLifeBase (`:254`), MinorPet (`:1449`) and **BirdCage** (`BirdCage.cs:1020`). BirdCage is missing from `kResetNever`. `DoRootReset` resets synchronously only when `IsSimulating` is false (true only for Sim), so a threaded object's task never sees the managed reset. Fix: in `FpoResetScan`, a transient object with `g.GetScriptExecuteType() == ScriptExecuteType.Threaded` refuses the pass (core `ResetExcluded(names, threaded)`, counter 6222). This covers mod classes too.
+4. **O3-b kill list**: core `GameCensus(..., killD)` sends game records at q >= seq0 that are not a cascade to `killD`, not `found`. `FpoEnd` stores `sFpoKill[lot] = killD` (counter 6219), logs `recloud: frozen-check lot=0x.. kill-after-pagein=[ids]` (Split) and does not FAIL. `RcFinish` calls `FpoKillAfterPageIn(lot, k.Id)` after the census and identity diff and before `AcApply`: it destroys each id again (never a Sim) and logs it (counter 6220). Clear it in `FpoReset`. Shortcut: memory only, so a save before the page-in brings the object back (no mod data in saves). The exactness is vanilla's (the game destroyed it), so there is no household exemption. Say so in docs/399.
+5. **O4 minor (handle snapshot)**: `Dictionary<object,long> sFpoLotH` (handle -> start tick). Take it at `FpoBegin` (= sFpoTicks), then after each `FpoFDrive` and each frozen `RcSliceTick`, add new handles with `SimClock.CurrentTicks`. `FpoRelease` shifts each handle by `now - start` (core `HandleDt(now, freeze, known, start)`; unknown = 0; counter 6221 when start != freeze). Day-period handles are skipped as now.
+6. Counter 6223 = pre-pass runs. docs/399 sec. 10.3 status, ledger (reserve via `tools/registry.ts reserve ledger`), PLAN line, householdexempt sites.json if a new scope site appears, full selftest-all (with the lock), commit, push to dev.
