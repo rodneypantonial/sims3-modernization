@@ -647,6 +647,8 @@ namespace Ts3Fixes
             ApplyElevParked();         // docs/686 §34 (ElevParked.cs): elevparked / elevparkedhh; elevparked ON by default since the 2026-11-27 import, elevparkedhh off (counts either way); swaps ElevatorDoorsPortalComponent.OnApproachingPortalObject
             ApplyCrowdPort();          // docs/686 §19 (CrowdPort.cs): crowdport / crowdporthh, off by default; its line and enter-slot steps are in ApplyShareLanes's and ApplyObjShare's hooks
             ApplyRhExitShare();        // docs/686 §50 (RhExitShare.cs): rhexitshare / rhexitsharehh, off by default (counts either way): Sims leaving a rabbit hole share a held exit slot
+            ApplyCelebrityFans();   // docs/701 (CelebrityFans.cs): celebwaitreact(hh), autographfan(hh), off by default (swapped only when on; moved from Apply)
+            ApplyCelebrityImpress();   // docs/701 §2.3 (CelebrityImpress.cs): celebimpress(hh), off by default (swapped only when on; moved from Apply)
             ApplyPetStartleSkip();     // docs/656 §8.1 (PetStartleSkip.cs), off by default
             ApplyPetArrivePoint();     // docs/656 §4.1 (PetArrivePoint.cs), off by default
             ApplyStrayLeave();         // docs/656 §4.2 (StrayLeave.cs), off by default
@@ -937,6 +939,8 @@ namespace Ts3Fixes
         // [2489-2490] vampirehuntglow (VampireHuntGlow.cs, docs/561 §7): heat-vision glows cleared on hunt candidates that left the lot / errors.
         // [2491-2492] hottubwoohoofx (HotTubWoohooFx.cs, docs/561 §7): woohoo effects stopped after a cut-off woohoo / errors.
         // [2493-2494] bribeguard (BouncerBribeGuard.cs, docs/561 §7): bouncer bribe charges guarded after the nightly rope cleanup / errors.
+        // [8280-8288] celebwaitreact / autographfan (CelebrityFans.cs, docs/701): stale waits cleared / exempt / would / errors; asks queued by the fixed test / exempt / would / individual asks ended / errors.
+        // [8289-8293] celebimpress (CelebrityImpress.cs, docs/701 §2.3): impress meter skipped in the before callback / after EA's points / exempt / would / errors.
         // [2495-2496] oppdeadlisteners (OppDeadListeners.cs, docs/562 §1): ended opportunities' Sim died / disposed / instantiated listeners removed / errors.
         // [2497-2498] daycarequit (DaycareQuit.cs, docs/562 §2): daycare child managers cleaned after a quit outside work hours / errors.
         // [2499-2504] privateeyecase (PrivateEyeCase.cs, docs/562 §5): mail no-case / door fallback / garbage dead-case exits / stale snoop alarms ignored / break-in locks restored / errors / stakeouts fixed.
@@ -2133,6 +2137,12 @@ namespace Ts3Fixes
                 case "cartrip": return Instantiator.kCarTrip;  // CarTrip.cs (docs/693): an unseen NPC's car drive ended mid-trip at the leg end, EA's get-out follows, off
                 case "cartriplog": return Instantiator.kCarTripLog;  // CarTrip.cs: measure NPC drives, count what cartrip would cut, off
                 case "lanewaitspot": return Instantiator.kLaneWaitSpot;  // LaneWaitSpot.cs (docs/686 §49): a lane wait whose waiting-spot walk has a failed plan waits where the Sim stands instead of failing the route
+                case "celebwaitreact": return Instantiator.kCelebWaitReact;  // CelebrityFans.cs (docs/701): stale celebrity waiting-to-react entries cleared, NPC pairs, off
+                case "celebwaitreacthh": return Instantiator.kCelebWaitReactHousehold;  // CelebrityFans.cs: the same with a household or selected Sim, off
+                case "autographfan": return Instantiator.kAutographFan;  // CelebrityFans.cs (docs/701): individual autograph ask tests the autographer, NPC pairs, off
+                case "celebimpress": return Instantiator.kCelebImpress;  // CelebrityImpress.cs (docs/701 §2.3): impress meter skipped on a celebrity out of SocializingPosture (seated social), NPC pairs, off
+                case "celebimpresshh": return Instantiator.kCelebImpressHousehold;  // CelebrityImpress.cs: the same with a household or selected Sim (needs celebimpress), off
+                case "autographfanhh": return Instantiator.kAutographFanHousehold;  // CelebrityFans.cs: the same with a household or selected Sim, off
                 case "lanewaitspothh": return Instantiator.kLaneWaitSpotHousehold;  // LaneWaitSpot.cs: lanewaitspot for household and selected Sims too
                 case "spatialcache": return Instantiator.kSpatialCache;
                 case "routablecache": return Instantiator.kRoutableCache;
