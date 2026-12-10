@@ -35,7 +35,7 @@ must(/spKept\.FindAll\(g => !CbKeptIdAssert\(id, g\.ObjectId, "note"\)\)/.test(b
 must(/PatchCounters\(\)\[6246\]\+\+;/.test(born) && /PatchCounters\(\)\[6245\]\+\+;/.test(born), 'counters 6245 / 6246');
 must(!/" kept=" \+ \(st\.Count - ok\)/.test(born), 'mark diag no longer prints census count minus cloud list');
 // every kept kind: the rabbit hole is a kept kind again (both bugs fixed at the source)
-must(/if \(!CbKeepOn\(\) \|\| !\(g is RabbitHole \|\| g is Sims3\.Gameplay\.Interfaces\.IRoleGiver\)\) return false;/.test(born), 'rabbit hole and role giver are kept kinds');
+must(/if \(!CbKeepOn\(\) \|\| !\(g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig \|\| g is Sims3\.Gameplay\.Interfaces\.IRoleGiver\)\) return false;/.test(born), 'rabbit hole and role giver are kept kinds');
 // native sites
 must(!/\(int\)g_clSet\[k\]\.count - ClCloudCount\(id\)/.test(native), 'page-in no longer derives kept from row count minus cloud list');
 must(/const int kept = keeps && before > 0 \? ClKeptOn\(lot, id\) : 0;/.test(native), 'page-in kept = identity count live on the lot');

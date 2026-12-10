@@ -232,7 +232,9 @@ namespace Ts3Fixes
         static bool CbKeepKind(GameObject g)
         {
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
-            if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
+            // the rabbit hole's door jigs (RabbitHole.SlotToSlotInfo footprints, not slotted children) load with it: clouded, the
+            // page-in census missed every one (careers-settle keep tier 1208x, 14 of 14 rabbit-hole lots "missing RabbitHoleDoorJig")
+            if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
             return true;
         }
