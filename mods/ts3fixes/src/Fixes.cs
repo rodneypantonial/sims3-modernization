@@ -597,6 +597,7 @@ namespace Ts3Fixes
             ApplyStandWait();          // docs/686 (StandWait.cs): standwaitfix / standwaitfixhh, and §7 standwaitlocked / standwaitlockedhh (StandWaitLocked.cs), off by default (counts either way)
             ApplyStairFlow();          // docs/686 §32 (StairFlow.cs): stairflow / stairflowhh, stairtimelog, off by default (counts either way); swaps FollowRouteAction.PerformRoute and PortalAnimateThroughAction.UseStartAnimWhenExitingPortal
             ApplyReactOverlay();       // docs/686 §26 (ReactOverlay.cs): reactoverlay / reactoverlayhh, off by default (counts either way); swaps Sim.PlayReaction
+            ApplyPetIdleTrace();       // docs/891 §7 (PetIdleTrace.cs): petidletrace, off; swaps Sim.ChooseStandingIdle only when kPetIdleTrace is True at load
             ApplyShareLanes();         // docs/686 §8 (ShareLanes.cs): sharelanes / laddershare / spiralshare ON, simpass / angleentry and the household switches off by default (counts either way)
             ApplyBlockedUse();         // docs/686 §10 (BlockedUse.cs): blockeduse ON, blockedusehh off by default (counts either way)
             ApplyMakeBedBoth();        // docs/686 §13 (MakeBedBoth.cs): makebedboth ON, makebedbothhh off by default (counts either way)
@@ -2479,6 +2480,10 @@ namespace Ts3Fixes
                 case "reactoverlay": return Instantiator.kReactOverlay;  // ReactOverlay.cs (docs/686 §26): a busy NPC standing or seated reacts at once as EA's overlay, a stale queued reaction is dropped, off
                 case "reactoverlayhh": return Instantiator.kReactOverlayHh;  // ReactOverlay.cs (docs/686 §26): household and selected Sims too, off
                 case "reactoverlaylog": return Instantiator.kReactOverlayLog;  // ReactOverlay.cs (docs/686 §26): one line per case, off
+                case "petidlerearm": return Instantiator.kPetIdleRearm;  // PetIdle.cs (docs/891): a pet whose standing idle machine holds the graph defaults gets EA's SetDefaultIdleAnim, off (detector logs either way)
+                case "petidletrace": return Instantiator.kPetIdleTrace;  // PetIdleTrace.cs (docs/891 §7): one line per pet idle pick, diagnostic, off (its swap only when on at load)
+                case "petidleversion": return Instantiator.kPetIdleVersion;  // PetIdleVersion.cs (docs/891 §8): BaseGame-tagged pet idles tagged EP5 at world load, the Sim-shaped stretch, off
+                case "petreactionclips": return Instantiator.kPetReactionClips;  // PetReactionClips.cs (docs/891 §9): four pet reaction rows naming missing clips get existing ones at world load, off
                 case "reachcache": return Instantiator.kReachCache;  // ReachCache.cs (docs/688): an NPC's plan to rooms behind portals locked for it fails at once, autonomy skips the pair, off
                 case "reachcachehh": return Instantiator.kReachCacheHh;  // ReachCache.cs: household and selected Sims, off
                 case "reachcachelog": return Instantiator.kReachCacheLog;  // ReachCache.cs: verify every refusal verdict against the real plan (WRONG count), off

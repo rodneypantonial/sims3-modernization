@@ -11810,6 +11810,16 @@
       "what": "rc1k re-cloud seed off-by-one",
       "at": "2026-12-05T08:40:43.805Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\lane-b-recloud-1205"
+    },
+    {
+      "id": "doc-891",
+      "kind": "doc",
+      "from": 891,
+      "to": 891,
+      "by": "IceFlovver",
+      "what": "pet idle re-arm",
+      "at": "2026-12-08T18:38:27.214Z",
+      "worktree": "/home/<user>/sims3-modernization"
     }
   ]
 }

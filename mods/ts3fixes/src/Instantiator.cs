@@ -423,6 +423,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kReactOverlay = true;  // reactoverlay (docs/686 §26): an NPC busy standing or seated reacts at once as EA's overlay instead of a ReactionInteraction queued behind its action; a queued one is dropped after kReactOverlayStaleMs
         [Tunable] public static bool kReactOverlayHh = false;  // reactoverlayhh: household and selected Sims too
         [Tunable] public static bool kReactOverlayLog = false;  // reactoverlaylog: one ts3native.log line per case
+        [Tunable] public static bool kPetIdleRearm = false;  // petidlerearm (docs/891): a pet whose standing idle machine holds the graph defaults (human a_idle_neutral_loop_1 or a version other than EP5) gets EA's SetDefaultIdleAnim; off = log only
+        [Tunable] public static bool kPetIdleTrace = false;  // petidletrace (docs/891 §7): one ts3native.log line per standing idle a pet picks (Sim.ChooseStandingIdle, swapped only when True at load), diagnostic
+        [Tunable] public static bool kPetIdleVersion = false;  // petidleversion (docs/891 §8): pet idles EA's tuning tags BaseGame (ac_idle_stand_perkUpHappy_x: clip only in Pets) are tagged EP5 at world load; off puts EA's tags back
+        [Tunable] public static bool kPetReactionClips = false;  // petreactionclips (docs/891 §9): EA's pet reaction rows naming clips no pack has (checkOutNewObject, a typo, two horse reactions) point at existing clips at world load; off puts them back
         [Tunable] public static bool kReachCache = false;  // reachcache (docs/688): an NPC's route plan whose every destination room is behind portals the planner answers locked fails at once (no balloon); autonomy skips that pair until the lot's portals change
         [Tunable] public static bool kReachCacheHh = false;  // reachcachehh: household and selected Sims too (a player's order is never refused)
         [Tunable] public static bool kReachCacheLog = false;  // reachcachelog: run the real plan for every refusal verdict and count EA's answer (WRONG = it succeeded)
