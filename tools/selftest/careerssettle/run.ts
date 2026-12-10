@@ -29,6 +29,9 @@ must(proxy.indexOf('if (!CloudedCareersSettleCore.ProxyAllowed(p)) return 0;') <
 must(/if \(CloudedCareersSettleCore\.MustLoad\(fl\)\) why = CloudedCareersSettleCore\.kWhy;/.test(proxy), 'scan: rabbit-hole row must-load');
 must(/string settle = CloudedCareersSettleCore\.RecloudRefusal\(rhs == null \? 0 : rhs\.Length, true\);\s*\n\s*if \(settle != null \|\| rhs == null \|\| rhs\.Length == 0\) return settle;/.test(live), 're-cloud: gate refuses before the old refusal / detach');
 must(/catch \(Exception\) \{ return CloudedCareersSettleCore\.RecloudRefusal\(0, false\); \}/.test(live), 're-cloud: a failed read refuses');
+// careers-settle 1210 triage: a RabbitHole is no kept kind (its keep load lost the building), so its pin refuses the keep plan
+const keepKind = /static bool CbKeepKind\(GameObject g\)\s*\{[\s\S]*?\n        \}/.exec(rd('CloudedBorn.cs'))?.[0] ?? '';
+must(/if \(!CbKeepOn\(\) \|\| g is RabbitHole \|\| !\(g is Sims3\.Gameplay\.Interfaces\.IRoleGiver\)\) return false;/.test(keepKind), 'mark: a rabbit hole is no kept kind');
 // native: the rule sits in ClWhy before the residential / capacity checks, with the managed bit value
 must(/static const DWORD CL_PX_RH = 0x40;/.test(native) && /public const uint kPxRabbitHole = 64,/.test(rd('CloudedCore.cs')), 'native bit = managed kPxRabbitHole');
 must(/if \(k < 0\) return 6;\r?\n    if \(ClStaysIn\(g_clSkip\[k\]\.flags, g_clKeepOn, ClCloudCount\(\*id\)\)\) return 13;/.test(native), 'native: why 13 right after the list lookup');

@@ -1,0 +1,4 @@
+# keep-rabbit-hole-1210 handoff (1208v triage)
+- Done: c997579b9 rabbit hole no kept kind + rhunseen workday step; package ts3fixes.package.clouded-cost-1208v-krh registered; rerun queues clouded-careers-settle-rerun1-1210 (WB regex SV fix, saveload clearUserDirs) and clouded-frozen-pageout-rerun2-1210.
+- Open: selftest-all not run (only careerssettle ok); frozen rerun2 dry-run preflight needs rewind-spike.exe (tools/harness/rewind/build.cmd) in this worktree; bp-careers-settle-whole "careers differs 1" (Odine Perry Culinary @ diner lot F59000329F015050, src=none-hooked, KeepObjects=0) unexplained; clouded-second-mark-1209 VOID (5 same-date jsonl in merge-clouded-cost-1208r..v) and player-baseline 35 differences not checked.
+- Generic keep-lot bugs stay for role-giver keep lots: kept objects read as spawns at page-in; cloud list > census count gives native kept < 0.
