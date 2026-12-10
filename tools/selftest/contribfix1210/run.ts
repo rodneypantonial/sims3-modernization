@@ -14,6 +14,7 @@ const suites: Record<string, { test: string; cores: string[] }> = {
   gate: { test: join(import.meta.dirname, 'FixGateTest.cs'), cores: ['FixGateCore.cs'] },
   afc: { test: join(ROOT, 'tools', 'selftest', 'autonomyfailcooldown', 'AutonomyFailCooldownTest.cs'), cores: ['AutonomyFailCooldownCore.cs'] },
   inuse: { test: join(ROOT, 'tools', 'selftest', 'inusesweep', 'InUseSweepTest.cs'), cores: ['InUseSweepCore.cs', 'InUseDirectCore.cs', 'HhSharedCore.cs'] },
+  pask: { test: join(ROOT, 'tools', 'selftest', 'portalask', 'PortalAskTest.cs'), cores: ['PortalAskCore.cs'] },
   situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
 };
 
@@ -54,6 +55,9 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'inuse', file: 'InUseDirectCore.cs', from: 'return isKeep || queuedTeleport || otherField;', to: 'return isKeep || queuedTeleport;', what: 'TileHeld: other interaction field ignored (#918)' },
   { suite: 'inuse', file: 'InUseDirectCore.cs', from: 'return isKeep || queuedTeleport || otherField;', to: 'return queuedTeleport || otherField;', what: 'TileHeld: keep tile ignored (#918)' },
   { suite: 'inuse', file: 'InUseDirectCore.cs', from: 'return isKeep || queuedTeleport || otherField;', to: 'return isKeep || otherField;', what: 'TileHeld: queued teleport ignored (#918)' },
+  { suite: 'pask', file: 'PortalAskCore.cs', from: 'return onWorker ? playerSim : householdExempt;', to: 'return householdExempt;', what: 'ExemptFor: worker asks HouseholdExempt (#923)' },
+  { suite: 'pask', file: 'PortalAskCore.cs', from: 'return onWorker ? playerSim : householdExempt;', to: 'return playerSim;', what: 'ExemptFor: sim thread ignores HouseholdExempt (#923)' },
+  { suite: 'pask', file: 'PortalAskCore.cs', from: 'return onWorker ? playerSim : householdExempt;', to: 'return onWorker ? false : householdExempt;', what: 'ExemptFor: worker never exempt (#923)' },
 ];
 let killed = 0;
 for (const m of mutants) {

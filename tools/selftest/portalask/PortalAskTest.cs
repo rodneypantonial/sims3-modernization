@@ -24,6 +24,10 @@ static class PortalAskTest
         Check(PortalAskCore.Refused(B, false, 2, 7, 2, 7), false, "bookcase can open");
         Check(PortalAskCore.Refused(N, true, 2, 7, 2, 7), false, "other portal owner");
         // lock decision
+        Check(PortalAskCore.ExemptFor(true, true, false), true, "worker: the plain player check, household Sim exempt");
+        Check(PortalAskCore.ExemptFor(true, false, true), false, "worker: never the HouseholdExempt value (it must not run there)");
+        Check(PortalAskCore.ExemptFor(false, false, true), true, "sim thread: HouseholdExempt");
+        Check(PortalAskCore.ExemptFor(false, true, false), false, "sim thread: not the worker value");
         Check(PortalAskCore.Lock(true, false, false, true, false), true, "NPC, switch on");
         Check(PortalAskCore.Lock(true, false, false, false, false), false, "switch off: count only");
         Check(PortalAskCore.Lock(true, false, true, true, false), false, "household, hh off");

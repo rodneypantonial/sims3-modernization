@@ -87,6 +87,9 @@ namespace Ts3Fixes
             catch (Exception) { PatchCounters()[kBswErrors]++; }
         }
 
+        // world quit (Instantiator): the waiters hold interactions and Sims of the world that ended; its alarm manager goes with it
+        public static void BswWorldQuit() { sBswWaiters.Clear(); sBswAlarm = AlarmHandle.kInvalidHandle; sBswAlarmOwner = null; }
+
         static void BswEnd(InteractionInstance ia)
         {
             try

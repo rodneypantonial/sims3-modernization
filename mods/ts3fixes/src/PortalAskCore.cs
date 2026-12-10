@@ -27,6 +27,11 @@ namespace Ts3Fixes
             return false;
         }
 
+        // #923 review: the plan hook also runs on a route worker, where Fixes.HouseholdExempt (which asks native once and reads the
+        // switch table) must not run. On a worker the exemption is the plain player check of the Sim (household, selected or
+        // unknown scope), computed without the native ask; on the sim thread it is HouseholdExempt.
+        public static bool ExemptFor(bool onWorker, bool playerSim, bool householdExempt) { return onWorker ? playerSim : householdExempt; }
+
         // Lock it in the plan? Only an unlocked answer is ever changed (never unlocks).
         public static bool Lock(bool refusedHere, bool alreadyLocked, bool exempt, bool on, bool hhOn)
         {
