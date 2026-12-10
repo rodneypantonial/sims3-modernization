@@ -12,6 +12,7 @@ static class FglFamilyTest
     static void Main()
     {
         const int P = FglFamilyCore.kSamePosition, R = FglFamilyCore.kSameRoom, A = FglFamilyCore.kAdjacent;
+        Check(FglFamilyCore.AnywhereFallback(FglFamilyCore.kAnywhere | FglFamilyCore.kOutdoors) == (FglFamilyCore.kAnywhere | FglFamilyCore.kOutdoors) && FglFamilyCore.AnywhereFallback(FglFamilyCore.kAnywhere | FglFamilyCore.kIndoors) == FglFamilyCore.kAnywhere, "fglnsaneany fallback keeps EA's Outdoors filter, nothing else (#911)");
         Check(!FglFamilyCore.Memoable(P), "probes only: no memo (they depend on the exact point and facing)");
         Check(FglFamilyCore.Memoable(P | R), "same room: memo");
         Check(FglFamilyCore.Memoable(0x7F), "All: memo");

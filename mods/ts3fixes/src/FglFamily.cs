@@ -248,7 +248,7 @@ namespace Ts3Fixes
             catch (Exception) { c[kFgfErrors]++; }
             c[kFgfSaneEa]++;
             position = p0; forward = f0;
-            return FgfAdj(obj, ids, ref position, ref forward, offset, GlobalFunctions.FindGoodLocationStrategies.Anywhere, bools, ref how);
+            return FgfAdj(obj, ids, ref position, ref forward, offset, (GlobalFunctions.FindGoodLocationStrategies)FglFamilyCore.AnywhereFallback(s), bools, ref how);
         }
 
         // fglnadjroom: EA's adjoining-rooms stage with the start's room

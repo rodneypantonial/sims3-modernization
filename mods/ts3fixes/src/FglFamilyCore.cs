@@ -7,6 +7,9 @@ namespace Ts3Fixes
     public static class FglFamilyCore
     {
         // FindGoodLocationStrategies bits [verified, ilspycmd]
+        // #911 review: the strategies of fglnsaneany's fallback: Anywhere, and EA's Outdoors filter when the caller asked for it
+        public static int AnywhereFallback(int s) { return kAnywhere | (s & kOutdoors); }
+
         public const int kSamePosition = 1, kSameRoom = 2, kAdjacent = 4, kIndoors = 8, kSameLot = 0x10, kAnywhere = 0x20, kOutdoors = 0x40;
         // Door.GetAdjoiningRoom's "not a side of this door" answer [verified, RoomConnectionObject.GetAdjoiningRoom]
         public const int kNoRoom = 36863;

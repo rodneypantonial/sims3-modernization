@@ -15,6 +15,7 @@ const suites: Record<string, { test: string; cores: string[] }> = {
   afc: { test: join(ROOT, 'tools', 'selftest', 'autonomyfailcooldown', 'AutonomyFailCooldownTest.cs'), cores: ['AutonomyFailCooldownCore.cs'] },
   inuse: { test: join(ROOT, 'tools', 'selftest', 'inusesweep', 'InUseSweepTest.cs'), cores: ['InUseSweepCore.cs', 'InUseDirectCore.cs', 'HhSharedCore.cs'] },
   pask: { test: join(ROOT, 'tools', 'selftest', 'portalask', 'PortalAskTest.cs'), cores: ['PortalAskCore.cs'] },
+  fgl: { test: join(ROOT, 'tools', 'selftest', 'fglfamily', 'FglFamilyTest.cs'), cores: ['FglFamilyCore.cs'] },
   situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
 };
 
@@ -58,6 +59,9 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'pask', file: 'PortalAskCore.cs', from: 'return onWorker ? playerSim : householdExempt;', to: 'return householdExempt;', what: 'ExemptFor: worker asks HouseholdExempt (#923)' },
   { suite: 'pask', file: 'PortalAskCore.cs', from: 'return onWorker ? playerSim : householdExempt;', to: 'return playerSim;', what: 'ExemptFor: sim thread ignores HouseholdExempt (#923)' },
   { suite: 'pask', file: 'PortalAskCore.cs', from: 'return onWorker ? playerSim : householdExempt;', to: 'return onWorker ? false : householdExempt;', what: 'ExemptFor: worker never exempt (#923)' },
+  { suite: 'fgl', file: 'FglFamilyCore.cs', from: 'return kAnywhere | (s & kOutdoors);', to: 'return kAnywhere;', what: 'AnywhereFallback: Outdoors dropped (#911)' },
+  { suite: 'fgl', file: 'FglFamilyCore.cs', from: 'return kAnywhere | (s & kOutdoors);', to: 'return kAnywhere | s;', what: 'AnywhereFallback: every flag kept (#911)' },
+  { suite: 'fgl', file: 'FglFamilyCore.cs', from: 'return kAnywhere | (s & kOutdoors);', to: 'return kAnywhere | (s & kIndoors);', what: 'AnywhereFallback: wrong flag (#911)' },
 ];
 let killed = 0;
 for (const m of mutants) {
