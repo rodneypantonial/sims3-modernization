@@ -1006,6 +1006,15 @@
       "noMatch": [
         "ts3fixes: edittown: lottype lot=0x7D6F001A00D62480 was=kBeach to=kMisc_NoVisitors ok=1 dirty=1 back=0"
       ]
+    },
+    "^ts3fixes: recloud-seed: lot=0x[0-9A-F]{16} ms=\\d+\\.\\d sliceable=\\d+\\.\\d open=\\d+\\.\\d write=\\d+\\.\\d objs=\\d+$": {
+      "match": [
+        "ts3fixes: recloud-seed: lot=0x7D6F001A00D62480 ms=612.4 sliceable=281.0 open=331.4 write=47.3 objs=726"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud-seed: lot=0x7D6F001A00D62480 ms=612 sliceable=281.0 open=331.4 write=47.3 objs=726",
+        "ts3fixes: recloud-seed: lot=0x1 ms=1.0 sliceable=1.0 open=1.0 write=1.0 objs=1"
+      ]
     }
   },
   "jobs": [
@@ -1098,7 +1107,8 @@
         "^ts3fixes: recloud: frozen path=(clean|dirty) lot=0x[0-9A-F]{16}$": 1,
         "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} census=([1-9][0-9]*) dropped=\\1 ok$": 1,
         "^ts3fixes: recloud: frozen (cancel|done) lot=0x[0-9A-F]{16} step=drop ms=[0-9]+(\\.[0-9])? max-slice-ms=([0-9]|1[0-5])\\.[0-9]( why=[\\w-]+)?$": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: recloud-seed: lot=0x[0-9A-F]{16} ms=\\d+\\.\\d sliceable=\\d+\\.\\d open=\\d+\\.\\d write=\\d+\\.\\d objs=\\d+$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

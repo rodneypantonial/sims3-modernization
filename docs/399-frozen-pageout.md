@@ -300,7 +300,7 @@ dirty path.
 | S4 | End check + continuation lines | ~1 h |
 | S5 | Dirty mark + clean path | ~2-3 h |
 | S6 | Selftest + mutants + repros + queue (done 12-10, sec. 16) | ~2 h (Sonnet) |
-| S7 | Native write in parts (W), after its RE | ~1-2 h RE + ~4-6 h build; separate lane |
+| S7 | Native write in parts (W): RE done 12-10 (sec. 18): no open-write split; F1 = sliced cycle-free seed prep | F1: RUN FIRST timing (~1 game run) + ~2-3 h build |
 | Game runs | smoke + 4 repros, one chain | ~1 h of chain time, 1 queue |
 
 Risks:
@@ -331,7 +331,7 @@ OPEN (stopped 12-09 on token budget, no further RE): O1-O6 below, S7 native RE, 
 
 Open checks: O1 household readers of `HpClouded`; O2 native reset of a threaded object's task; O3 world systems that create
 objects on a lot (seasons puddles / leaf piles / snow, services); O4 the `AddAlarmDay` phase under the shift; O5 native page
-writer resumable; O6 which `UpdateReactions` patch owns the body.
+writer resumable (answered sec. 18: no split of the open write; fallback F1); O6 which `UpdateReactions` patch owns the body.
 
 ## 11. S1 built (2026-12-09, branch `feature/clouded-frozen-pageout-s1-1209`, ledger §754, NOT RUN)
 
@@ -530,3 +530,81 @@ Harness only: no new switch, no behaviour change (the op needs `kCloudedFrozenPa
 - **Not done:** `edittown-bulldoze` (`EditTownModel.BulldozeLot` shows a progress dialog and needs a yielding context; it destroys the lot's objects, no restore in the same game). Place / move stay unit-pinned.
 - Build `ts3fixes.package.edittown-op-1210` (source defaults = the 1208s main package + the op); queue job repinned to it.
 - **selftest-all (12-10, no game job running):** 506 PASS, 0 FAIL, 0 TIMEOUT (first run: householdexempt listed the two new scope sites as unlisted; added to `tools/selftest/householdexempt/sites.json`). Dry-run of `clouded-frozen-pageout-1210`: rc 0, 0 job FAIL (preflight only: `rewind-spike.exe` missing in the worktree, old regex-format WARNs). No native change, native selftest not rerun.
+## 18. S7 native write in parts: RE verdict NO for a split of the open write; fallback F1 (2026-12-10, branch `feature/clouded-frozen-pageout-s7-1210` off 1208s @8c8a90297, ledger §770, design only, nothing built or run)
+
+Question (O5, §6.3): can the W step (`OutBegin` -> `RcSeed` -> `OutWrite`, ~0.6 s seed + ~0.33 s write on big lots, §114 point 2) run in
+10 ms slices across sim steps while the lot stays frozen, with the written page equal to the unsliced one? Read on Steam 1.67
+(`game-copy/bin/TS3W.exe`, Capstone direct-call scan + disassembly) and the decompiled `ScriptCore.LoadSaveManager` (local only).
+
+### 18.1 What W does [verified]
+
+| Part | Where | Cost | State it needs |
+|---|---|---|---|
+| `OutBegin` | `ClOutBeginImpl`: package, stream context, io set, script save begin `0x94ED90`, resource table | small | opens EA's script save cycle: `ctx+0x41 = 1`, managed `LoadSaveManager.BeginSaveObjects` sets the **statics** `mObjectGroupWriter`, `sTaskStates`, `sNativeWriter` |
+| `RcSeed` | managed: walk every world `GameObject` (token or page), households + descriptions, `RcBuildStatics` (reflection over static fields), `writer.AddObject(token)` per outside object into `mVisited` | ~0.6 s (one stage line; no sub-split logged) | the open cycle for `AddObject` only; the walk, the kinds and the statics read need none |
+| `OutWrite` | lot vtable `+0x28` = `Lot_SaveObjectGroup 0xC6F520`, table save `0x7D6710`, script save end `0x94F3D0`, then read-back, CRC, rename, header | ~0.33 s | the open cycle (per object `0x939220` -> script component `0x94F280` -> managed `SaveObject` -> `mObjectGroupWriter.AddObject(target)`) |
+
+### 18.2 Why the open write cannot be split safely
+
+1. **`0xC6F520` is one pass with back-patched placeholders** [verified, docs/370 §53.1 W1/W3 + §107 save note]: version, key tables, transform,
+   placeholders, side-table begin, preamble, the lot's script group index, then per object u64 id + `0x939220` (a false return seeks the
+   stream back to the record start), then the shared sections (`0x937450`: per type mask + back-patched length), then the side table with
+   back-patched offset / size. There is no resume point: a split means re-implementing EA's lot writer (header, the shared-section
+   accumulation, both back-patches) outside the game's own code. Not built (unsafe; exactness would rest on our copy of an EA writer).
+2. **EA's script save begin has no re-entry guard** [verified, disassembly]: `0x94ED90` resolves the domain, then unconditionally invokes the
+   managed method cached at `ctx+0x3C` (`BeginSaveObjects`) and sets `ctx+0x41 = 1`; it never reads `+0x41` first. Its only direct callers are
+   two methods of the script save context, `0x94F140` (begin with flag `+0x42`) and `0x94F180` (begin when `+0x42` is clear and the argument is
+   the world manager's `+0xB0`) [verified, direct-call scan: 2 sites]; they are reached through vtables from every EA save path.
+3. **The cycle state is managed statics** [verified, decompiled]: `BeginSaveObjects` replaces `mObjectGroupWriter` and `sTaskStates`;
+   `EndSaveObjects` adds `sTaskStates`, writes, then nulls both. `BeginLoadObjects` (every object-group load: our page-in, a sliced page-in,
+   EA lot / household loads) **replaces `sTaskStates`** with the read collection, and `EndLoadObjects` disposes it and sets it to null.
+4. So with our cycle open across sim steps, any EA save begin (game save, travel, lot / household export to the library) or any object-group
+   load between two slices either replaces our writer (our seed tokens are lost, the records are then written into theirs) or nulls
+   `sTaskStates` (our `EndSaveObjects` adds null or another load's stacks). `0x939220` drops a record on a component write failure with no
+   log (docs/370 §107): **a silent, inexact page**. Today's net covers only the game save (`ClSavePre` aborts an open page-out) and quit.
+   Within one call (today) nothing can interleave: Mono runs on the sim thread [verified, docs/25 sec. 4: object groups call into Mono, sim thread only].
+
+Verdict: **no split of the open write** (neither the per-object records nor the seed with the cycle held open). Nothing built.
+
+### 18.3 Fallback F1 (recommended next lane): slice the cycle-free seed work, keep the open cycle to one step
+
+The parts of `RcSeed` that need no open cycle move before `OutBegin` into the frozen sliced steps (10 ms per step, after F step 5):
+
+- **W0 (sliced, cycle closed):** snapshot `GetObjects<GameObject>()` once, then per slice classify each entry (`kinds` lookup,
+  `RecloudCore.Token`, the token kind and id) into an ordered list; households + descriptions the same; `RcBuildStatics` field reads per slice
+  (the field list is already memoised in `sRcScan`). No writes to `sRcTok*` maps here (a cancel leaves them as today).
+- **W1 (one step):** gate, `OutBegin`, replay the list in order: skip an entry now `HasBeenDestroyed` (the unsliced walk skips it too), apply
+  today's map side effects, `add(o, VisitedIndex(writer.AddObject(token)))`; then `OutWrite`.
+- **Exactness gate:** the replay equals an unsliced seed at W1 only when no world object was created and no static field changed between the
+  snapshot and W1. Created: compare the native object index generation (`CloudedIc` N1 `Gen`, IC 8) taken at the snapshot; moved -> run
+  today's unsliced `RcSeed` in W1 (today's cost, never a different page). Statics: read the static values again in W1 only if the W0 statics
+  cost is small; else re-read by reference compare per field (open: measure).
+- **Cancel / rollback:** W0 holds no EA state: a cancel (any §7 row) drops the list. W1 keeps today's RC1b contract (`OutAbort` on a seed
+  throw, `CiReattach`, no row). Household / selected / unknown-scope lots never reach W0 (existing exemptions, unchanged).
+- **Expected:** W1 = `OutBegin` + one `AddObject` per token + `OutWrite` (~0.33 s). The gain is the share of the 0.6 s seed that is walk,
+  classification and statics. **RUN FIRST:** that share is not measured. Next lane: one DiagLine in `RcSeed` with walk / add / households /
+  statics ms (diag only, no switch), pinned into a copy of `clouded-frozen-pageout-sv` (`recloud seed-split` line required, `regexCases`), one
+  game run; build F1 only if walk + statics is a clear share (recommend > ~0.2 s).
+
+**Measure step built (2026-12-10, `ts3fixes.package.fpo-s7-timing-1210`, S6 sources + one line, no switch):** every re-cloud seed now logs
+`recloud-seed: lot=0x<id> ms=<f> sliceable=<f> open=<f> write=<f> objs=<n>` (always on, one Stopwatch-style timer pair per `AddObject`, no
+per-object logging). `ms` = whole `RcSeed`; `open` = the `AddObject` replay inside it (needs the open cycle); `sliceable` = `ms - open` = statics
+build, world walk, classification and token build (what W0 could do before `OutBegin`); `write` = `OutWrite` alone (needs the open cycle).
+Required (min 1) in job `frozen-pageout-sv-1210` of `clouded-frozen-pageout-1210` (that job repinned to the new package; the other jobs keep
+their pins and print the line only after the fold's repin). **Decision rule** (read over all lots of a run, p50 and max): F1 is worth building
+when `sliceable` is above ~150 ms p50 on busy lots (Central Park, Bridgeport residential lots); then the W1 step shrinks to about `open + write`.
+If `sliceable` is under ~150 ms p50, the 0.6 s seed is mostly `AddObject` + `OutWrite`: F1 gains little, keep the one-step seed and look at
+S7b or at native cost instead. [inferred until the run] The `open` share also says whether a per-slice `AddObject` into a not-yet-open writer
+could ever work (it cannot: needs the cycle open), so `open` is the floor of any F1.
+
+### 18.4 Option S7b (not recommended now): hold the cycle open, guarded
+
+Seed slices with the cycle open need an abort-first guard on **every** foreign cycle start: a Mono method swap (or native detour) on
+`LoadSaveManager.BeginSaveObjects` and `BeginLoadObjects` that calls `OutAbort` before the original when our sliced out-cycle is open, and the
+managed op restarts W. Open RE: whether a Mono swap catches a method native calls through its cached handle (`ctx+0x3C`) [inferred: no proof];
+the native load begin entry. Even then `0xC6F520` (~0.33 s) stays one step (18.2 point 1). Gain over F1 = the `AddObject` share only.
+
+### 18.5 Other fallback
+
+The travel window (memory: sliced page-in in the travel window) fits page-ins, not page-outs: a page-out runs where no household goes, so
+no travel window hides W. Not proposed.
