@@ -17,6 +17,10 @@ static class PortalAskTest
         Check(PortalAskCore.Refused(B, true, 7, 2, 2, 7), false, "bookcase back->front never locked (a Sim behind it can leave)");
         Check(PortalAskCore.Refused(B, true, 2, 7, -1, 7), false, "bookcase unknown front room");
         Check(PortalAskCore.Refused(B, true, 2, 2, 2, 2), false, "bookcase same room both sides");
+        Check(PortalAskCore.Refused(B, true, -1, 7, -1, 7), false, "bookcase unknown front room, unknown from room");
+        Check(PortalAskCore.Refused(B, true, 2, -1, 2, -1), false, "bookcase unknown back room, unknown to room");
+        Check(PortalAskCore.Refused(B, true, 5, 7, 2, 7), false, "bookcase from a third room into the back room");
+        Check(PortalAskCore.Refused(B, true, 2, 5, 2, 7), false, "bookcase from the front room to a third room");
         Check(PortalAskCore.Refused(B, false, 2, 7, 2, 7), false, "bookcase can open");
         Check(PortalAskCore.Refused(N, true, 2, 7, 2, 7), false, "other portal owner");
         // lock decision
