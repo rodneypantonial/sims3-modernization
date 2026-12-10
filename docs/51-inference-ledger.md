@@ -9461,6 +9461,16 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] it is not a stack overflow (that would be a guard-page fault, not an AV write from an eip in the stack).
 - [inferred] EA 1.69 has the same event path at shifted addresses (the 1.67 addresses only were read).
 
+## 796. Keep lot kept<0: census count vs cloud list (2026-12-10, docs/370 §56.5, `bugfix/keep-rabbit-hole-1210`)
+
+- [verified, code] The page-in's old kept count was row count - cloud list; the row count is `CbStateMk`'s count (spawn sets,
+  effects, random objects out) and the cloud list is every `lot.GetObjects` object outside the keep set (`CbKeepCloud`), taken
+  before `SgClear` removes gated spawns. Two different object sets: the difference can be negative.
+- [inferred] China diner `kept=-8`: the 8 are spawn-set / effect / random objects counted in the cloud list but not in the census
+  count. Confirm with the native `clouded: keep-assert ... census count N < cloud list M` line on the next keep run.
+- [inferred] Every kept object goes through the create site 0xC71067 at gate 1 (`ClKeptAdd` sees it); objects made outside that
+  site (EnsureLotObjects, ponds) are not kept ids and stay counted beside. Check: `keep identity at quit kept=` vs the mark's kept.
+
 ## 782. Native event re-entry audit: our heavy work inside EA native events (2026-12-10, docs/405, static only)
 
 - [verified, decompile] `LotManager.OnWorldEvent` is the one handler of `OnLotAdded`, `OnLotRemoved`, `OnObjectLotUpdate`, `OnObjectPendingDestruction`, `OnObjectVideoStopped`, `OnObjectSoundMaterialUpdated` (LotManager.cs 811-818); `DispatchMessage` (2462) runs lot add / remove / update in place, only display-level messages go to a `OneShotFunctionTask`.

@@ -71,7 +71,8 @@ typedef void* ClP;
 // docs/382 §8, merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only); 7 = DestroyRec + DestroyRecId, docs/384 §4.1 r2k;
 // 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 11, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// 12 = Mark ops 12 / 13 (kept identity query / live kept count, docs/370 §56.5, bugfix/keep-rabbit-hole-1210); 11 = Prefetch, docs/395
+static const int CL_VERSION = 1, CL_IC_VERSION = 12, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -975,6 +976,47 @@ static int ClCloudCount(ClU64 lot) {
     for (int i = 0; i < g_clCloudN; i++) n += g_clCloud[i].lot == lot;
     return n;
 }
+// docs/370 §56.5 keep identity (1210): every object the born keep load created (a record not on the cloud list), by id. The page-in
+// reads its kept count and its twin rule from this set, never from "row count minus cloud list": the row count is the mark's census
+// count (spawn sets, effects and random objects left out) while the cloud list holds every lot object outside the keep set, so the
+// difference went negative (China diner kept=-8: the lot never paged in). Kept count = kept ids live on the lot now: 0 <= kept <=
+// objects by construction. Full (CL_CLOUD_MAX): the page-in twins every non-cloud record (the old rule) and the assert counts it.
+// ts3fixes reads the set (Mark op 12) so its page-in never takes a kept object for a script spawn. Sim thread only.
+static ClCloud g_clKept[CL_CLOUD_MAX];
+static int g_clKeptN;
+static bool g_clKeptFull;
+static ClPairIx g_clKeptIx;
+static DWORD g_clKeptGen;
+static volatile LONG g_clKeepAssert;  // keep invariant broken: identity table full, or the old count formula below zero (logged)
+static bool ClKept(ClU64 lot, ClU64 obj) { return obj && ClPairFind(g_clKeptIx, g_clKept, g_clKeptN, g_clKeptGen, lot, obj) >= 0; }
+static void ClKeptAdd(ClU64 lot, ClU64 obj) {
+    if (!obj || ClKept(lot, obj)) return;
+    if (g_clKeptN >= CL_CLOUD_MAX) {
+        if (!g_clKeptFull) InterlockedIncrement(&g_clKeepAssert), Log("clouded: keep-assert identity table full (%d) lot=0x%016I64X: page-ins twin every non-cloud record", CL_CLOUD_MAX, lot);
+        g_clKeptFull = true;
+        return;
+    }
+    g_clKept[g_clKeptN].lot = lot, g_clKept[g_clKeptN].obj = obj, g_clKeptN++, g_clKeptGen++;
+}
+static int ClKeptCount(ClU64 lot) {
+    int n = 0;
+    for (int i = 0; i < g_clKeptN; i++) n += g_clKept[i].lot == lot;
+    return n;
+}
+static void ClKeptReset() { g_clKeptN = 0, g_clKeptFull = false, g_clKeptGen++; }
+// kept ids among the lot's live object ids (ClLotObjectsInto); pure over the id array: selftest
+static int ClKeptLive(ClU64 lot, const ClU64* ids, int n) {
+    int k = 0;
+    for (int i = 0; i < n; i++) k += ClKept(lot, ids[i]);
+    return k;
+}
+// kept objects live on the lot now (Sim thread: the lot vector); 0 for a lot with none
+static int ClKeptOn(DWORD lot, ClU64 id) {
+    static ClU64 ids[CL_CLOUD_MAX];
+    if (!lot || !ClKeptCount(id)) return 0;
+    const int n = ClLotObjectsInto(lot, ids, CL_CLOUD_MAX);
+    return ClKeptLive(id, ids, n < CL_CLOUD_MAX ? n : CL_CLOUD_MAX);
+}
 // docs/370 §70.5: the mark's adventure keys (AdventureComponent.AdventureKeys entries whose object is on an adventure-key row),
 // one "t <lot hex> <object hex> <key>" line each (old readers skip 't' lines: not hex, not 'k'). The key is printable ASCII.
 static const int CL_KEYS_MAX = 512, CL_KEY_LEN = 96;
@@ -1009,7 +1051,10 @@ static int ClParseKeys(const char* p, size_t n, ClAdvKey* out, int cap) {
     return k;
 }
 // 1 = flag (destroy in EA's tail), 2 = twin (create with id 0 and flag), 0 = EA as is. Pure: selftest.
-static int ClGateAct(int gate, bool clouds) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds ? 0 : 2) : 0; }
+// kept (gate 2): the record's id is a kept object of the born load (ClKept), live now, or the identity table is full. A record on
+// neither list and not live (a lot object the born load never created) loads as EA's own load would; a kept object the game
+// destroyed since stays destroyed (twin), as in vanilla.
+static int ClGateAct(int gate, bool clouds, bool kept) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds ? 0 : kept ? 2 : 0) : 0; }
 static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A18B
     *(volatile DWORD*)(uintptr_t)(obj + 0x28) |= 0x400000;
     const DWORD comp = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_SCRIPT_COMP)(obj);
@@ -1035,10 +1080,12 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     const ClU64 id = lo | (ClU64)hi << 32;
     int start = -1, rs = 0;
     if (g_rkMode && (rs = RkBefore(svc, a1, id, (u8*)(uintptr_t)a10, &start)) == 1) return 0;  // §57: stepped over, never created
-    int act = g_clGate ? ClGateAct(g_clGate, ClClouds(g_clGateLot, id)) : 0;
+    const bool clouds = g_clGate && ClClouds(g_clGateLot, id);
+    int act = g_clGate ? ClGateAct(g_clGate, clouds, g_clGate == 2 && !clouds && (g_clKeptFull || ClKept(g_clGateLot, id) || RkLive(svc, id))) : 0;
     if (rs == 2) act = 2;  // §57 page-in: a record that cannot be stepped over loads as a twin and is destroyed in EA's tail
     if (act == 2) lo = hi = 0;
     const DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
+    if (g_clGate == 1 && !act && obj) ClKeptAdd(g_clGateLot, id);  // §56.5: the born keep load's kept object, by its record id
     if (act && obj) {
         ClFlagObj(obj);
         InterlockedIncrement(act == 1 ? &g_clKeepFlagged : &g_clKeepTwins);
@@ -1280,7 +1327,9 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
             g_clGate = 0, g_clGateLot = 0;
         }
         InterlockedIncrement(&g_clKeepLoaded);
-        if (g_clVerbose) Log("clouded: born keep lot=0x%016I64X objects now %d (vanilla %lu, clouded %d)", id, ClLotObjects((DWORD)(uintptr_t)lot), g_clSet[g_clSetN - 1].count, ClCloudCount(id));
+        const int formula = (int)g_clSet[g_clSetN - 1].count - ClCloudCount(id), kept = ClKeptCount(id);  // §56.5: the old count, the identity count
+        if (formula < 0) InterlockedIncrement(&g_clKeepAssert), Log("clouded: keep-assert lot=0x%016I64X census count %lu < cloud list %d (old kept %d, identity kept %d)", id, g_clSet[g_clSetN - 1].count, ClCloudCount(id), formula, kept);
+        if (g_clVerbose) Log("clouded: born keep lot=0x%016I64X objects now %d (vanilla %lu, clouded %d, kept %d)", id, ClLotObjects((DWORD)(uintptr_t)lot), g_clSet[g_clSetN - 1].count, ClCloudCount(id), kept);
         return r;
     }
     g_clSet[g_clSetN - 1].flags &= ~CL_KEEPS;  // no keep load ran: an ordinary born lot
@@ -1628,8 +1677,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
     const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
-    const int kept = keeps ? (int)g_clSet[k].count - ClCloudCount(id) : 0;  // §56: the kept objects on the lot since world load
     const int before = ClLotObjects(lot);
+    const int kept = keeps && before > 0 ? ClKeptOn(lot, id) : 0;  // §56.5: identity count, never row count minus cloud list
     if (before < kept || !ClBeforeOk(before - kept, ClHintBeside(pre, kept))) {  // objects of another source on the lot: stays born, flagged foreign
         if (ClB7First(id)) Log("clouded: born before-objects lot=0x%016I64X before=%d kept=%d hint=%lu foreign=%d: -7", id, before, kept, pre, (g_clSet[k].flags & CL_FOREIGN) ? 1 : 0);
         return -7;
@@ -2120,6 +2169,8 @@ static int ClQuitImpl() {
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
+    if (g_clKeptN || g_clKeepAssert) Log("clouded: keep identity at quit kept=%d full=%d asserts=%ld", g_clKeptN, g_clKeptFull ? 1 : 0, (long)g_clKeepAssert);
+    ClKeptReset();
     ClLmDrop();
     g_clB7N = 0;
     ClSnapDrop();
@@ -2168,6 +2219,8 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
+    if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
+    if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 11) return ClHbvLive(id, count | (ClU64)census << 32);  // docs/370 §174: a unit re-cloud's live capture (no mark needed)
     if (!g_clMarkFor[0]) return -1;
     if (op == 10) return ClHbvMark(id, count | (ClU64)census << 32);  // docs/394 §14: hull = count (lo), census (hi)

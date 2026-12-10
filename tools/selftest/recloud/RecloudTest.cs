@@ -367,6 +367,12 @@ static class RecloudTest
             Chk(RecloudCore.RandomCareerPick(false, "-", sch1, "-", sch2) && !RecloudCore.RandomCareerPick(false, "-", sch1, "Singer:1@x", sch2), "career pick: a school change with a new job is no pick");
             Chk(!RecloudCore.RandomCareerPick(false, null, "-", "-", sch1) && !RecloudCore.RandomCareerPick(false, "-", null, "-", sch1) && !RecloudCore.RandomCareerPick(false, "-", "-", null, sch1) && !RecloudCore.RandomCareerPick(false, "-", "-", "-", null), "career pick: a missing part is no pick");
             Chk(!RecloudCore.RandomCareerPick(false, "-", "Elem:1@x", "-", "Elementary:1@x"), "career pick: a school whose guid only starts like the old one is another school");
+            string diner = "Culinary:2@F59000329F015050/306,1494", bistro = "Culinary:2@FFFFFFFFFFFFFFFF/-20000,-20000";
+            Chk(RecloudCore.RandomCareerPick(false, diner, "-", bistro, "-") && RecloudCore.RandomCareerPick(false, diner, sch1, bistro, sch1), "career pick: an NPC's work location between two bound buildings");
+            Chk(!RecloudCore.RandomCareerPick(true, diner, "-", bistro, "-"), "career pick: a household / selected / unknown-scope work location change still differs");
+            Chk(!RecloudCore.RandomCareerPick(false, diner, "-", "Culinary:2@none", "-") && !RecloudCore.RandomCareerPick(false, "Culinary:2@none", "-", bistro, "-") && !RecloudCore.RandomCareerPick(false, diner, "-", "Culinary:2@", "-"), "career pick: an empty location on either side still differs");
+            Chk(!RecloudCore.RandomCareerPick(false, diner, "-", "Culinary:3@FFFFFFFFFFFFFFFF/-20000,-20000", "-") && !RecloudCore.RandomCareerPick(false, diner, "-", "Medical:2@FFFFFFFFFFFFFFFF/-20000,-20000", "-"), "career pick: another level or career at the new location still differs");
+            Chk(!RecloudCore.RandomCareerPick(false, diner, sch1, bistro, sch2), "career pick: a location change with a school change still differs");
             Chk(!RecloudCore.IsPerformance(null) && !RecloudCore.IsPerformance("Singer") && !RecloudCore.IsPerformance(":1"), "career pick: no guid separator = not a performance career");
         }
 

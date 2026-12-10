@@ -104,6 +104,10 @@ namespace Ts3Fixes
         public static int Done(uint lo, uint hi, int rc, int censusOk) { return Fixes.CbLive() ? CloudedNative.Done(lo, hi, rc, censusOk) : -1; }
         public static int Mark(int op, uint lo, uint hi, uint count, uint census, uint worth, uint flags) { return Fixes.CbLive() ? CloudedNative.Mark(op, lo, hi, count, census, worth, flags) : -1; }
         public static int MarkExt(uint lo, uint hi, uint ext) { return Fixes.CbLive() ? CloudedNative.MarkExt(lo, hi, ext) : -1; }
+        // docs/370 §56.5 keep identity (CL_IC_VERSION 12): object o is a kept object of lot id's born keep load; KeptOn = how many
+        // of them are live on the lot now (native count, objects the lot query misses included). Older ts3native: false / 0.
+        public static bool IsKept(ulong id, ulong o) { return Fixes.CbLive() && CloudedNative.Version() >= 12 && CloudedNative.Mark(12, (uint)id, (uint)(id >> 32), (uint)o, (uint)(o >> 32), 0, 0) > 0; }
+        public static int KeptOn(ulong id) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? Math.Max(0, CloudedNative.Mark(13, (uint)id, (uint)(id >> 32), 0, 0, 0, 0)) : 0; }
         public static void Clock(uint gLo, uint gHi, uint tLo, uint tHi) { if (Fixes.CbLive()) CloudedNative.Clock(gLo, gHi, tLo, tHi); }
         public static int Open(string world, uint gLo, uint gHi, uint tLo, uint tHi) { return Fixes.CbLive() ? CloudedNative.Open(world, gLo, gHi, tLo, tHi) : -1; }
         public static int Quit() { return Fixes.CbLive() ? CloudedNative.Quit() : -1; }
@@ -221,14 +225,14 @@ namespace Ts3Fixes
         // random-equal: Rodney 2026-12-05, EA's own draws, not vanilla's sequence)
         static bool CbSpawnersOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawners && GameUtils.IsOnVacation(); }
 
-        // docs/370 sec. 56: a kept kind = an IRoleGiver of EA's own assemblies whose class reads no other lot object.
-        // A RabbitHole is no kept kind (careers-settle 1210 triage): its keep load lost it twice (page-in read the kept building as a
-        // script spawn, census differs, kept-settle moved it; a cloud list longer than the census count, kept<0, left the lot born
-        // forever). Not kept = its hook pin refuses the keep plan and the proxy, so the lot stays in whole (docs/370 sec. 201).
+        // docs/370 sec. 56: a kept kind = a RabbitHole or an IRoleGiver of EA's own assemblies whose class reads no other lot object.
+        // The careers-settle 1210 triage dropped RabbitHole for two keep-load bugs that hit every kept kind (page-in read kept objects
+        // as script spawns; kept = census count - cloud list went negative); both are fixed at the source (sec. 56.5 keep identity),
+        // so the rabbit hole is kept again: loaded at world load, its CareerLocations registered as vanilla (sec. 201 rule 1).
         static bool CbKeepKind(GameObject g)
         {
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
-            if (!CbKeepOn() || g is RabbitHole || !(g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
+            if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
             return true;
         }
@@ -578,7 +582,7 @@ namespace Ts3Fixes
                             int ok = 0;
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
-                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
+                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);
@@ -968,18 +972,32 @@ namespace Ts3Fixes
             // docs/389 S3 row 19: one pass (three lot queries + List.Contains before). Same objects: an ensure object or pond of the
             // same query is exactly one whose hooks say so (CbEnsureObjects / CbPonds rules); those two only read, so the queries matched.
             List<GameObject> l = new List<GameObject>();
+            bool keeps = (CloudedIc.Expect(Lo(lot.LotId), Hi(lot.LotId), 3) & CloudedCore.kFlagKeeps) != 0;   // §56.5: kept objects are lot content
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
                 if (g == null || g is Sim || g is PlumbBob || g.HasBeenDestroyed) continue;   // PlumbBob: c1205b foreign lot (global singleton parked there)
                 CloudedCore.HookResult h = CldHooksOf(g.GetType());
-                if (CloudedCore.Has(h, CloudedCore.kRuleEnsure) || CloudedCore.Has(h, CloudedCore.kRuleEng)) continue;
+                bool kept = keeps && CloudedIc.IsKept(lot.LotId, g.ObjectId.Value);
+                if (kept) PatchCounters()[6245]++;
+                if (!CloudedCore.SpawnCandidate(CloudedCore.Has(h, CloudedCore.kRuleEnsure) || CloudedCore.Has(h, CloudedCore.kRuleEng), kept)) continue;
                 l.Add(g);
             }
             return l;
         }
 
+        // §56.5 assert (slot 6246, should stay 0): a kept object of the born keep load reached a spawn list or the kept-settle.
+        // CbSpawns already holds them out, so a hit names a path that bypassed it; the object is left out of that list.
+        static bool CbKeptIdAssert(ulong id, ObjectGuid o, string at)
+        {
+            if (!CloudedIc.IsKept(id, o.Value)) return false;
+            PatchCounters()[6246]++;
+            CbDiag("cloudedborn: keep-assert lot=0x" + id.ToString("X16") + " object=0x" + o.Value.ToString("X16") + " at=" + at + " (kept object taken for a spawn)");
+            return true;
+        }
+
         static void CbKeptNote(ulong id, List<GameObject> spKept, int hidden)
         {
+            spKept = spKept.FindAll(g => !CbKeptIdAssert(id, g.ObjectId, "note"));
             if (spKept.Count + hidden <= 0) return;
             List<ObjectGuid> keep = new List<ObjectGuid>();
             foreach (GameObject g in spKept) keep.Add(g.ObjectId);
@@ -998,8 +1016,9 @@ namespace Ts3Fixes
             if (lot == null || lot.Household != null) return null;
             List<GameObject> sp = new List<GameObject>();
             foreach (GameObject g in CbSpawns(lot)) if (!CbArchObj(g)) sp.Add(g);
-            if (sp.Count == 0 || sp.Count != CloudedIc.LotCount(Lo(id), Hi(id))) return null;
-            CloudedIc.Mark(5, Lo(id), Hi(id), (uint)sp.Count, 0, 0, 0);
+            int hint = CloudedCore.KeptHint(sp.Count, CloudedIc.KeptOn(id), CloudedIc.LotCount(Lo(id), Hi(id)));   // §56.5: kept objects in the hint
+            if (hint < 0) return null;
+            CloudedIc.Mark(5, Lo(id), Hi(id), (uint)hint, 0, 0, 0);
             return sp;
         }
 
@@ -1042,14 +1061,15 @@ namespace Ts3Fixes
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = CbSpawns(lot);
-            if (!CloudedCore.KeepBeside(n, e.Count, p.Count, sp.Count, tries > 0 || last))
+            int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
+            if (!CloudedCore.KeepBeside(nk, e.Count, p.Count, sp.Count, tries > 0 || last))
             {
                 // the first try may see a native object before its script init: only a refused retry is a real foreign lot (§22)
                 if (tries == 0) lag = CloudedCore.kLagView;
                 if (tries == 1) CbDiag("cloudedborn: foreign lot=0x" + id.ToString("X16") + " objects=" + n + " classes " + CloudedCore.ClassList(CbClasses(lot)));
                 return -7;
             }
-            int hidden = n - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
+            int hidden = nk - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { g.Destroy(); PatchCounters()[6012]++; }
             if (CloudedIc.LotCount(Lo(id), Hi(id)) != n - e.Count) { lag = CloudedCore.kLagDestroy; return -7; }
@@ -1109,6 +1129,7 @@ namespace Ts3Fixes
         static bool CbKeepLate(GameObject g, ulong id, bool atCheck)
         {
             if (g == null || g.HasBeenDestroyed) return false;
+            if (CbKeptIdAssert(id, g.ObjectId, "late")) return false;   // §56.5: a kept object is lot content, never a late spawn
             if (!atCheck && !sCbChecks.Exists(c => c.Id == id)) return false;
             List<ObjectGuid> keep;
             if (!sCbKept.TryGetValue(id, out keep)) sCbKept[id] = keep = new List<ObjectGuid>();
@@ -1135,7 +1156,7 @@ namespace Ts3Fixes
             List<ObjectGuid> keep;
             if (!sCbKept.TryGetValue(id, out keep)) return 0;   // the entry stays: the round trip leaves the spawns out too (§22)
             List<GameObject> objs = new List<GameObject>();
-            foreach (ObjectGuid o in keep) { GameObject g = GameObject.GetObject<GameObject>(o); if (g != null && !g.HasBeenDestroyed) objs.Add(g); }
+            foreach (ObjectGuid o in keep) { GameObject g = GameObject.GetObject<GameObject>(o); if (g != null && !g.HasBeenDestroyed && !CbKeptIdAssert(id, o, "settle")) objs.Add(g); }
             int moved = 0, stuck = 0;
             foreach (GameObject g in objs)
             {

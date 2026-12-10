@@ -582,12 +582,23 @@ namespace Ts3Fixes
 
         // careers compare (1209): an NPC's random pick that two games legitimately do not repeat (EA's world setup rolls it): a school
         // level (same school other level, or none -> a school) and a performance career from none. Household, selected and unknown
-        // scope never (household = true). Each part is the RhOcc text "Guid:level@owner" or "-".
+        // scope never (household = true). Each part is the RhOcc text "Guid:level@owner" or "-". Also a work-location pick (below).
         public static bool RandomCareerPick(bool household, string wasJob, string wasSchool, string nowJob, string nowSchool)
         {
             if (household || wasJob == null || wasSchool == null || nowJob == null || nowSchool == null) return false;
             if (wasJob == nowJob && wasSchool != nowSchool) return wasSchool == "-" || SameGuid(wasSchool, nowSchool);   // a school level
+            if (wasSchool == nowSchool && WorkLocationPick(wasJob, nowJob)) return true;
             return wasSchool == nowSchool && wasJob == "-" && IsPerformance(nowJob);
+        }
+        // 1210 (bp-careers-settle-whole): EA picks an NPC's work location among the career's buildings per new game (Odine Perry,
+        // Culinary:2 at the diner in one game, the off-world Bistro combo part in the other). Same career and level, only the
+        // location after '@' changed, and both locations bound (never "none" or empty).
+        static bool WorkLocationPick(string was, string now)
+        {
+            int i = was.IndexOf('@'), j = now.IndexOf('@');
+            if (i <= 0 || i != j || string.CompareOrdinal(was, 0, now, 0, i) != 0 || was == now) return false;
+            string a = was.Substring(i + 1), b = now.Substring(j + 1);
+            return a.Length > 0 && b.Length > 0 && a != "none" && b != "none";
         }
         static bool SameGuid(string a, string b)
         {

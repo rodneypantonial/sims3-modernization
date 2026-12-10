@@ -52,7 +52,7 @@ const shape: [string, boolean][] = [
   ['stubs: IndexOf -1, Gen 0, LotObjects -1', /CL_STUB\(IndexOf, -1\),\s+CL_STUB\(Gen, 0\),\s+CL_STUB\(LotObjects, -1\)/.test(stubs)],
   ['native: OutWrite\'s "left the tree" check walks (never the memo)', /if \(ClFindLotWalk\(id\) != lot\) return ClOutAbortImpl\(\), -25;/.test(cpp)],
   ['native: lot memo gated by clouding live', /if \(!g_clLive \|\| !id\) return ClFindIn\(b, e, id\);/.test(cpp)],
-  ['native: quit drops the memo and logs the cost summary', /ClCostLog\(true\);[^\n]*\n\s*g_clSetN = 0,[^\n]*g_clGen\+\+;\n\s*ClLmDrop\(\);/.test(cpp)],
+  ['native: quit drops the memo and logs the cost summary', /ClCostLog\(true\);[^\n]*\n\s*g_clSetN = 0,[^\n]*g_clGen\+\+;\n(?:[^\n]*\n){0,3}?\s*ClLmDrop\(\);/.test(cpp)],
 ];
 
 let bad = 0;

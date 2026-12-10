@@ -3,8 +3,7 @@ using System;
 namespace Ts3Fixes
 {
     // docs/370 §201 careers settle (2026-12-10): one invariant instead of park / hold / mask / lend / gate layers.
-    //   A RabbitHole object is never out. Since the 1210 triage its lot is never born (CbKeepKind: no kept kind, the pin stays); the
-    //   rules below still cover lists of older builds. Before: its lot was born only as a keep lot (docs/370 §56: the rabbit hole and its linked objects
+    //   A RabbitHole object is never out. Its lot is born only as a keep lot (docs/370 §56: the rabbit hole and its linked objects
     //   load at EA's own lot load, the rest of the lot clouds) and only when ts3native's keep load runs; otherwise the lot loads
     //   whole. So RabbitHole.OnLoad registers every CareerLocation before EA's first career fixup, exactly as vanilla, and no EA
     //   career path (load fixup, join, leave, death, promotion, alarms, carpool, coworkers, story progression) ever sees a missing
