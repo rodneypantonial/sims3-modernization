@@ -32,7 +32,7 @@ for (const [what, re] of [
   ['re-cloud detach writes the owner id', /sRhOwner\.SetValue\(o, rh\.ObjectId\)/],
 ] as [string, RegExp][]) must(re.test(live), what);
 must(/ApplyCloudedRabbitHoleLive\(\);/.test(fixes), 'ApplyCloudedRabbitHoleLive called');
-must(/kCloudedRabbitHoleLive = false;/.test(inst), 'switch defaults off');
+must(/kCloudedRabbitHoleLive = true;/.test(inst), 'switch defaults on');
 // household / selected / unknown scope = household; a throw fails closed
 // RhScope = CloudedRhLiveCore.Scope(IsPlayerDesc(d), ...); the shared predicate (PlayerScopeCore, householdexempt) holds the rule
 const rhCore = readFileSync(join(SRC, 'CloudedRhLiveCore.cs'), 'utf8'), ps = readFileSync(join(SRC, 'PlayerSims.cs'), 'utf8'), psc = readFileSync(join(SRC, 'PlayerScopeCore.cs'), 'utf8');

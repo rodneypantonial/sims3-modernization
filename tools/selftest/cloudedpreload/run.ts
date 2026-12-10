@@ -29,7 +29,7 @@ const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')
 const cpn = readFileSync(join(ROOT, 'native', 'ts3native', 'compaction.cpp'), 'utf8');
 const ini = readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.ini'), 'utf8');
 const shape: [string, boolean][] = [
-  ['switch default off', /kCloudedPreload = false;/.test(inst) && /<kCloudedPreload value="False" \/>/.test(xml)],
+  ['switch default on', /kCloudedPreload = true;/.test(inst) && /<kCloudedPreload value="True" \/>/.test(xml)],
   ['switch gate: tuning + cloudedborn + native live', /Instantiator\.kCloudedPreload && !sPlHarnessOff && ShortcutOn\("cloudedborn"\) && CbLive\(\)/.test(pr)],
   ['harness off is set only by CloudedPreloadCheck off / on', (pr.match(/sPlHarnessOff = /g) || []).length === 1 && /if \(op == "off" \|\| op == "on"\) \{ sPlHarnessOff = op == "off";/.test(pr)],
   ['CbStep calls the ring before the pause line', /if \(CdPageOne\(\)\) return;[^\n]*\n\s*if \(PlStep\(tickMs\)\) return;[^\n]*\n\s*if \(sCbHold \|\| Sims3\.Gameplay\.Gameflow\.CurrentGameSpeed == /.test(born)],

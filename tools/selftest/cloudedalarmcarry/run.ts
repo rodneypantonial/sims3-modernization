@@ -19,8 +19,8 @@ const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf(b, i + a.length)); };
 // switch: default off, in the tuning XML, needs cloudedborn
-if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarry = false;')) fail('kCloudedAlarmCarry must exist, default off');
-if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarry value="False" />')) fail('kCloudedAlarmCarry missing from TUNING_XML');
+if (!src('Instantiator.cs').includes('[Tunable] public static bool kCloudedAlarmCarry = true;')) fail('kCloudedAlarmCarry must exist, default on');
+if (!readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedAlarmCarry value="True" />')) fail('kCloudedAlarmCarry missing from TUNING_XML');
 const ac = src('CloudedAlarmCarry.cs');
 if (!ac.includes('Instantiator.kCloudedAlarmCarry && ShortcutOn("cloudedborn")')) fail('carry must need cloudedborn');
 // household / unknown scope: both entries check the scope

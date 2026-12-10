@@ -27,7 +27,7 @@ const inl = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-journal.inl'
 const stubs = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-stubs.inl'), 'utf8');
 const ini = readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.ini'), 'utf8');
 const shape: [string, boolean][] = [
-  ['native switch default 0 (ini) and read as == 1', /\r?\nLotJournal=0\r?\n/.test(ini) && /L"LotJournal", 0, ini\) == 1/.test(nat)],
+  ['native switch default 1 (ini) and read as == 1', /\r?\nLotJournal=1\r?\n/.test(ini) && /L"LotJournal", 0, ini\) == 1/.test(nat)],
   ['native gate: clouding live + clouded world open', /if \(!g_clLive \|\| !g_clDrWorld \|\| !obj\) return 1;/.test(inl)],
   ['native node returns 1 (the event walk goes on)', /static char __cdecl ClJnCreate[\s\S]*?ClJnPut\(o\[2\], o\[3\]\);\r?\n\s*return 1;/.test(inl)],
   ['ic version 9 and both icalls registered + stubbed', /CL_IC_VERSION = 9,/.test(nat) && /CloudedNative::LotJournal", \(const void\*\)ClIcLotJournal/.test(nat)

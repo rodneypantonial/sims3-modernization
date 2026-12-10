@@ -20,12 +20,12 @@ const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 const between = (s: string, a: string, b: string) => { const i = s.indexOf(a); return i < 0 ? '' : s.slice(i, s.indexOf(b, i + a.length)); };
 
-// switches: default off, in the tuning XML, need cloudedborn live
+// switches: default on, in the tuning XML, need cloudedborn live
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 for (const k of ['kCloudedSlicedPageIn', 'kCloudedPageInEta']) {
-  if (!inst.includes(`[Tunable] public static bool ${k} = false;`)) fail(`${k} must exist, default off`);
-  if (!xml.includes(`<${k} value="False" />`)) fail(`${k} missing from TUNING_XML`);
+  if (!inst.includes(`[Tunable] public static bool ${k} = true;`)) fail(`${k} must exist, default on`);
+  if (!xml.includes(`<${k} value="True" />`)) fail(`${k} missing from TUNING_XML`);
 }
 if (!inst.includes('[Tunable] public static float kCloudedSliceBudgetMs = 0f;') || !xml.includes('<kCloudedSliceBudgetMs value="0" />')) fail('kCloudedSliceBudgetMs must default 0');
 const sl = src('CloudedSliced.cs'), born = src('CloudedBorn.cs');

@@ -23,8 +23,8 @@ const live = readFileSync(join(SRC, 'CloudedRabbitHoleLive.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const tuning = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
-must(/kCloudedRabbitHoleDeferredQuery = false;/.test(inst), 'switch defaults off');
-must(/<kCloudedRabbitHoleDeferredQuery value="False" \/>/.test(tuning), 'tuning XML default off');
+must(/kCloudedRabbitHoleDeferredQuery = true;/.test(inst), 'switch defaults on');
+must(/<kCloudedRabbitHoleDeferredQuery value="True" \/>/.test(tuning), 'tuning XML default on');
 must(/static bool RhqOn\(\) \{ return RhLiveOn\(\) && Instantiator\.kCloudedRabbitHoleDeferredQuery; \}/.test(q), 'needs kCloudedRabbitHoleLive');
 // fail closed: unusable records, unknown type keys, incomplete rows, unclassified callers
 must(/sRhqBad = true; ShortcutLog\("rhquery: record type unknown, fail closed"\); return null;/.test(q), 'unknown type key fails closed');
@@ -63,8 +63,8 @@ must(helpers === 2, 'both helper hooks (GetRabbitHolesOfType, GetClosestRabbitHo
 must(q.includes('if (outs == null) n = RhqNarrow(typeof(RabbitHole), t, "query closest "'), 'closest: unusable records fail closed');
 // docs/370 sec. 77 kCloudedRhAway: off by default, needs the deferred query, checked before any page-in at both query hooks
 const aw = readFileSync(join(SRC, 'CloudedRhAway.cs'), 'utf8');
-must(/kCloudedRhAway = false;/.test(inst), 'away switch defaults off');
-must(/<kCloudedRhAway value="False" \/>/.test(tuning), 'away tuning XML default off');
+must(/kCloudedRhAway = true;/.test(inst), 'away switch defaults on');
+must(/<kCloudedRhAway value="True" \/>/.test(tuning), 'away tuning XML default on');
 must(/static bool RhAwayOn\(\) \{ return RhqOn\(\) && Instantiator\.kCloudedRhAway; \}/.test(aw), 'away needs the deferred query');
 must(/static void ApplyCloudedRhAwayTuned\(\)\s*\{\s*if \(!Instantiator\.kCloudedRhAway\) return;/.test(aw) && /\n\s*ApplyCloudedRhAwayTuned\(\);/.test(readFileSync(join(SRC, 'Fixes.cs'), 'utf8')) && !/ApplyCloudedRhAway/.test(live), 'away hooks only with the switch on, installed in Fixes.ApplyTuned');
 must(/if \(RhAwayOn\(\) && CloudedRhQueryCore\.Away\(cls, site\)\) \{ RhqNote\(CloudedRhQueryCore\.kAway, site, 0\); return OfTypeOrig\(t\); \}[^\n]*\s*List<RhqRec> outs = RhqOut/.test(q), 'H3: away before the narrow page-in');

@@ -65,7 +65,7 @@ const shape: [string, boolean][] = [
   ['timeout = stub', /UdStart\(t\.S, t\.L\)/.test(ft)],
   ['key log lines', ['far-take sim=', 'far-held sim=', 'far-confirm lot=', 'far-cancel sim=', 'far-fallback sim='].every(x => ft.includes(x) || ud.includes(x))],
   ['FS-7 restore on a clouded lot pages in (must 0)', /UhRestoreCheck\(s\);/.test(fp)],
-  ['switch defaults off', /public static bool kUnloadDesimFar = false;/.test(inst)],
+  ['switch defaults on', /public static bool kUnloadDesimFar = true;/.test(inst)],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }

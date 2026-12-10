@@ -1,5 +1,5 @@
 {
-  "note": "fix2l 1210 (EA laptop): Egypt sweep + roundtrip, China and France roundtrip, Sunlit Tides recloudpend on clouded-1208l-ea169-sp-fix2l-on = fix2l-on + the Steam all-on compare fixes docs/370 sec 192-196 (kept-replay twins by id and spot, page-in hidden carry, WeatherStone tag at re-cloud-out, remade chest panels paired, meteor space-rock tag) + 1208r source defaults (every release-candidate clouding switch ON; debug switches RecordSkip, PinUnderRe, PageInCost, TreeDropDiag, SlicedGcStress, Verbose OFF). Houseboats is a feature: its forbid rule is gone; RecordSkip stays forbidden. fix2j 1210 (EA laptop): Egypt sweep + roundtrip, China and France roundtrip on clouded-1208l-ea169-sp-fix2l-on (fix2i-on + docs/370 sec. 183: the reload snap carries the save snap hidden count). fix2g FAIL china 0xADE5002A7211E140 objects 20/19: script-less WeatherStone spawn hidden at the page-in (kept spawns=1 hidden=1), CbWorldQuit clears sCbHidden so the load snap counted it; expect equal on China. Egypt sweep/roundtrip carried from the fix2i queue (spawner unspawn after SgClear, sec. 182); France roundtrip rerun from the fix2g queue.",
+  "note": "fix2l 1210 (EA laptop): Egypt sweep + roundtrip, China and France roundtrip, Sunlit Tides recloudpend on clouded-1208l-ea169-sp-fix2l-on = fix2l-on + the Steam all-on compare fixes docs/370 sec 192-196 (kept-replay twins by id and spot, page-in hidden carry, WeatherStone tag at re-cloud-out, remade chest panels paired, meteor space-rock tag) + 1208r source defaults (every release-candidate clouding switch ON; debug switches RecordSkip, PinUnderRe, PageInCost, TreeDropDiag, SlicedGcStress, Verbose OFF). Houseboats is a feature: its forbid rule is gone; RecordSkip stays forbidden. Earlier fix2j queue (fix2i-on + docs/370 sec. 183: the reload snap carries the save snap hidden count). fix2g FAIL china 0xADE5002A7211E140 objects 20/19: script-less WeatherStone spawn hidden at the page-in (kept spawns=1 hidden=1), CbWorldQuit clears sCbHidden so the load snap counted it; expect equal on China. Egypt sweep/roundtrip carried from the fix2i queue (spawner unspawn after SgClear, sec. 182); France roundtrip rerun from the fix2g queue.",
   "stopQueueOnFail": false,
   "repin": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-1208l-ea169-sp-fix2l-on",
@@ -1923,7 +1923,7 @@
       "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp-fix2l-on",
       "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp-fix2l-on",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-1208l-ea169-sp-fix2l-on",
-      "pinReason": "set clouded-1208l-ea169-sp-fix2l-on: package built from the committed ts3fixes source of the sec 184 commit (built before the queue commit), so the source-age check is a false positive",
+      "pinReason": "set clouded-1208l-ea169-sp-fix2l-on: package built from the committed ts3fixes source of the sec 192-196 port commit (built before the queue commit), so the source-age check is a false positive",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
