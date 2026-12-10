@@ -58,6 +58,9 @@ namespace Ts3Fixes
         static float sSflStepOffMax;
         static string sSflMissing = "", sSflLast = "";
 
+        // world quit: each record pins EA's portal action (Sim, Route, adaptors, portal) of the old world
+        internal static void SflWorldQuit() { sSflUseOf.Clear(); sSflNoStopActions.Clear(); }
+
         static void ApplyStairFlow()
         {
             // DoPortal is swapped by ApplyPortalAdaptorLeak (its hook calls SflBefore / SflAfter); the stair start by
