@@ -17,6 +17,7 @@ static class SibHitsTest
             bool gate = hh ? hhOn : on;
             Check(SibHitsCore.Gate(on, hhOn, hh) == gate, "gate " + m);
             Check(SibHitsCore.TvDropOld(on, hhOn, hh, x) == (x && gate), "tv " + m);
+            Check(SibHitsCore.Free(false) && !SibHitsCore.Free(true), "sibling stands down while the shipped owner is on (#916)");
             Check(SibHitsCore.FryerSkip(on, hhOn, hh, x) == (x && gate), "fryer " + m);
             // a switch that is off never acts (default build = EA)
             if (!on && !hhOn) Check(!SibHitsCore.TvDropOld(on, hhOn, hh, x) && !SibHitsCore.FryerSkip(on, hhOn, hh, x), "off " + m);

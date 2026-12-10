@@ -147,3 +147,6 @@ python3 -I tools/static/sibhits-listener-target-keep.py hits.jsonl
 node tools/selftest/sibhits/run.ts
 ```
 The rules of §1 live on their source branches (`git show origin/post/<topic>-1204:tools/static/<file>`).
+
+## Decision 2026-12-10 (PR #916 review)
+tvdisclisten repeats the shipped tvdisclistener (default on, no exemption, same hook); fertilitybuff repeats the shipped buffstate (default on, owns the fertility buff, no exemption). Both siblings now stand down while their shipped owner is on (SibHitsCore.Free); their code and switches stay for the case the owner is off. [verified: read both hooks]

@@ -128,7 +128,7 @@ namespace Ts3Fixes
                     if (old != null)
                     {
                         bool hh = ShObjHousehold((GameObject)(object)this);
-                        if (SibHitsCore.TvDropOld(ShortcutOn("tvdisclisten"), ShortcutOn("tvdisclistenhh"), hh, true))
+                        if (SibHitsCore.Free(ShortcutOn("tvdisclistener")) && SibHitsCore.TvDropOld(ShortcutOn("tvdisclisten"), ShortcutOn("tvdisclistenhh"), hh, true))
                         {
                             EventTracker.RemoveListener(old);
                             sShTvL.SetValue(this, null);
@@ -255,7 +255,7 @@ namespace Ts3Fixes
                 {
                     Sim a = bm == null ? null : bm.Actor;
                     if (a != null && a.TraitManager != null && a.SimDescription != null
-                        && SibHitsCore.Gate(ShortcutOn("fertilitybuff"), ShortcutOn("fertilitybuffhh"), IsPlayerSim(a)))
+                        && SibHitsCore.Free(ShortcutOn("buffstate")) && SibHitsCore.Gate(ShortcutOn("fertilitybuff"), ShortcutOn("fertilitybuffhh"), IsPlayerSim(a)))
                     {
                         ours = true;
                         ShFbListen();

@@ -19,6 +19,7 @@ const suites: Record<string, { test: string; cores: string[] }> = {
   bath: { test: join(ROOT, 'tools', 'selftest', 'bathtwin', 'BathTwinTest.cs'), cores: ['BathTwinCore.cs'] },
   epc: { test: join(ROOT, 'tools', 'selftest', 'epcareer', 'EpCareerTest.cs'), cores: ['EpCareerCore.cs'] },
   car2: { test: join(ROOT, 'tools', 'selftest', 'career2', 'Career2Test.cs'), cores: ['Career2Core.cs'] },
+  sib: { test: join(ROOT, 'tools', 'selftest', 'sibhits', 'SibHitsTest.cs'), cores: ['SibHitsCore.cs'] },
   situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
 };
 
@@ -74,6 +75,9 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'car2', file: 'Career2Core.cs', from: 'return !hasSim || playerSim;', to: 'return hasSim && playerSim;', what: 'HouseholdScope: unknown scope as NPC (#934)' },
   { suite: 'car2', file: 'Career2Core.cs', from: 'return !hasSim || playerSim;', to: 'return !hasSim;', what: 'HouseholdScope: player Sim ignored (#934)' },
   { suite: 'car2', file: 'Career2Core.cs', from: 'return !hasSim || playerSim;', to: 'return playerSim;', what: 'HouseholdScope: no-Sim case dropped (#934)' },
+  { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return ownerOn;', what: 'Free: inverted (#916)' },
+  { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return true;', what: 'Free: never stands down (#916)' },
+  { suite: 'sib', file: 'SibHitsCore.cs', from: 'return !ownerOn;', to: 'return false;', what: 'Free: always stands down (#916)' },
 ];
 let killed = 0;
 for (const m of mutants) {

@@ -10,6 +10,11 @@ namespace Ts3Fixes
             return household ? onHh : on;
         }
 
+        // #916 review: these two sibling fixes repeat shipped ones that already cover every Sim with no exemption: tvdisclisten
+        // repeats tvdisclistener (Batch589cLogic.cs, default on), fertilitybuff repeats buffstate (BuffSharedState.cs, default on,
+        // owns the fertility buff). While the shipped switch is on the sibling stands down: false = leave it to the owner.
+        public static bool Free(bool ownerOn) { return !ownerOn; }
+
         // tvdisclisten: SetDataDiscDisposedListener is about to store a new kEventObjectDisposed listener while the field
         // still holds the earlier one (another disc, or the same disc picked again): drop the earlier one first.
         public static bool TvDropOld(bool on, bool onHh, bool household, bool hasOld)
