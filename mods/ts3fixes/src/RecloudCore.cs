@@ -384,6 +384,10 @@ namespace Ts3Fixes
 
         // reload and page-in check of position and orientation (the census sees neither): class, position and forward in cm /
         // hundredths, invariant; callers sort. A float read back from a save is bit-equal, so rounding never splits equal values.
+        // docs/370 §207: the save keeps a lot whose page-in check is still pending (a houseboat unit paged in by its port): the live vector then
+        // still has the kept items at the out-of-world spot, before the check reattaches them; its census is the page-out one, so its pose is too
+        public static List<string> KeepPose(List<string> outPose, List<string> live) { return outPose ?? live; }
+
         public static string PoseLine(string cls, float x, float y, float z, float fx, float fz)
         {
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}@{1:F2},{2:F2},{3:F2}/{4:F2},{5:F2}", cls ?? "?", x, y, z, fx, fz);

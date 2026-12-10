@@ -973,3 +973,14 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   if (!/f\.Set\(name, a\.LeftH, \(AlarmTimerCallback\)cb\);\s*a\.Allowed = false;/.test(cu)) { console.log('FAIL catch-up: fishing alarms still replayed'); process.exit(1); }
   console.log(`catch-up items wiring ok (${items.length})`);
 }
+// docs/370 §206: a re-clouded lot (sRcLots out, sRcSaved paged in at this save) is never staged on the save-load defer list; the
+// check sits after DeferListable and before the stage call. Mutants: the check dropped, or only one of the two sets read.
+{
+  const csl = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveLoad.cs'), 'utf8');
+  const guard = 'if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }';
+  const ok = (s: string) => { const iL = s.indexOf('if (!CloudedCore.DeferListable(d, community, owned, vac))'), iG = s.indexOf(guard), iS = s.indexOf('CloudedIc.DeferStage(vac ? 4 : 1,'); return iL > 0 && iG > iL && iS > iG && s.includes('"re-clouded " + reclouded'); };
+  if (!ok(csl)) { console.log('FAIL §206 CslStage: re-clouded lots not kept off the defer list'); process.exit(1); }
+  const muts = [csl.replace(guard, ''), csl.replace(guard, guard.replace('sRcLots.ContainsKey(lot.LotId) || ', '')), csl.replace(guard, guard.replace(' || sRcSaved.ContainsKey(lot.LotId)', ''))];
+  if (muts.some(ok)) { console.log('FAIL §206 mutant survived'); process.exit(1); }
+  console.log('§206 re-clouded lots off the defer list, 3 mutants killed');
+}

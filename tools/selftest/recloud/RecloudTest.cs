@@ -403,6 +403,7 @@ static class RecloudTest
         Chk(!RecloudCore.Unchanged(c1, null, 0), "no born baseline: changed");
         Chk(!RecloudCore.Unchanged(c1, new List<string> { c1[0] }, 0), "differs from the baseline (an NPC or a spawn changed it): changed");
         Chk(!RecloudCore.Unchanged(c1, c2, 1), "a kept object: changed");
+        Chk(RecloudCore.KeepPose(poseBorn, poseMoved) == poseBorn && RecloudCore.KeepPose(null, poseMoved) == poseMoved, "§207 save keep of a pending lot saves the page-out pose, the live one only without it");
         Chk(RecloudCore.PoseLine("A", 1.004f, 0f, 0f, 0f, 1f) == "A@1.00,0.00,0.00/0.00,1.00" && RecloudCore.PoseLine(null, 0f, 0f, 0f, 0f, 0f).StartsWith("?@"), "pose line format (invariant, cm)");
 
         // ---- save page-in selection ----

@@ -29,6 +29,7 @@ const MUTATIONS: [string, string, string][] = [
   ['recloud-age can reach tick 0', 'return outT - back >= 1 ? outT - back : 1;', 'return outT - back >= 0 ? outT - back : 0;'],
   ['recloud-age moves the clock forward', 'long back = (long)(hours * ticksPerHour);', 'long back = -(long)(hours * ticksPerHour);'],
   ['recloud-age takes NaN hours', '!(hours > 0)', 'hours < 0'],
+  ['§207 save keep takes the live pose of a pending lot', 'return outPose ?? live; }', 'return live; }'],
   ['grown counts kept items', 'keptIds.Contains(v)) continue;', 'false) continue;'],
   ['§114 diff row loses the effect owner', '" id=- pos=- owner=" + line.Substring(2, 16)', '" id=- pos=- owner=" + "-"'],
   ['§114 slice ignores the budget', 'return doneThisTick == 0 || usedUs < budgetUs; }', 'return true; }'],

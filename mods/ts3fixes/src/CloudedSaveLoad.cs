@@ -315,7 +315,7 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
             Dictionary<ulong, bool> sp = CbSpawned();   // as the mark: without the random fruit and spawns (docs/370 §104 R2)
-            int added = 0, vacant = 0, empty = 0, other = 0;
+            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0;
             int[] why = new int[64];
             foreach (Lot lot in LotManager.AllLots)
             {
@@ -330,6 +330,9 @@ namespace Ts3Fixes
                     bool vac = CloudedCore.VacantRow(f, vacantOn) && f.Occupied == CloudedCore.kNo;   // vacant home only (no NPC homes: no de-sim on a save load)
                     int d = CloudedCore.Decide(f, vacantOn);
                     if (!CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
+                    // docs/370 §206: a lot re-clouded this session (out now, or paged in for this save) loads whole at the next load: its
+                    // deferred page-in read 0 objects from the save (EA 1208w China, bound 0 of 0, rc=-21 forever)
+                    if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
                     if (CloudedIc.DeferStage(vac ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; FpMark(lot, lot.LotId, sp); }   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
@@ -339,6 +342,7 @@ namespace Ts3Fixes
             string mix = "";
             for (int i = 0; i < why.Length; i++) if (why[i] > 0) mix += (mix.Length > 0 ? ", " : "") + (i == CloudedCore.kCloudable ? "not community / vacant / owned" : CloudedCore.Name(i)) + " " + why[i];
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
+            if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
             string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none");
             ShortcutLog(ln); DiagLine(ln);
