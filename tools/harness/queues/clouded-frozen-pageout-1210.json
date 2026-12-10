@@ -675,9 +675,9 @@
         "ts3fixes: pagein-cost lot=0x37020057BB38CB80 objects=726 path=recloud open=1.20 script-read=48.10 create=120.55 drain=33.02 init-frames=3 init-ms=95.40 checks=12.30 finish=40.10 census=22.00 catchup=5.50 tail=0.80 frame-max=61.20 over16=4 total=410.20 f0=24.10 init-work=88.00 names-scene=3.10 ea-script=170.20 checks-max=6.10 passes=4 pagein=210.00 act=9.80 act-n=700"
       ]
     },
-    "^ts3native 0.36.334-cc1208u ": {
+    "^ts3native 0.36.335-cc1208v ": {
       "match": [
-        "ts3native 0.36.334-cc1208u (built Dec  8 2026) loaded"
+        "ts3native 0.36.335-cc1208v (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -1021,9 +1021,9 @@
     {
       "id": "frozen-pageout-sv-1210",
       "note": "docs/399 S6 consolidated (S3 job + the S4 end-check forbids) (clouded-frozen-s6-1210, kCloudedFrozenPageOut ON): Sunset Valley Central Park (0x7D6F001A00D62480, festival lot) re-cloud, sliced drop, then its page-in and the round trip. The lot is frozen from before the census to the last slice: path line, frozen-check census=dropped ok, a done / cancel line with max-slice-ms under 16, no FAIL frozen-check, no differs, scriptErrorsMax 0. NOT RUN (2026-12-10). Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim; a household arrival flushes the drop (cancel why=household).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1047,7 +1047,7 @@
         "repro": "clouded-frozen-pageout-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.334-cc1208u ": 1,
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -1151,14 +1151,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v"
     },
     {
       "id": "frozen-pageout-bp-1210",
       "note": "docs/399 S6 consolidated (S3 job + the S4 end-check forbids) (clouded-frozen-s6-1210, kCloudedFrozenPageOut ON): Bridgeport, one re-cloud of the first lot the checks accept (recloud:*), then its page-in and the round trip. The lot is frozen from before the census to the last slice: path line, frozen-check census=dropped ok, a done / cancel line with max-slice-ms under 16, no FAIL frozen-check, no differs, scriptErrorsMax 0. NOT RUN (2026-12-10). Household untouched: the freeze skips an exempt lot and never refuses a household-scope Sim; a household arrival flushes the drop (cancel why=household).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1182,7 +1182,7 @@
         "repro": "clouded-frozen-pageout-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.334-cc1208u ": 1,
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -1285,14 +1285,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v"
     },
     {
       "id": "frozen-pageout-arrive-1210",
       "note": "docs/399 S6 arrive-during-F (clouded-frozen-s6-1210, kCloudedFrozenPageOut ON): Bridgeport, the harness op recloud-farrive sends one Sim to the first accepted lot while it is frozen. Arm 1: an NPC (farrive who=npc; gate = the arrival gate state), the drop finishes (frozen-check ok, frozen done, max-slice-ms under 16), page-in, round trip equal. Arm 2: the household Sim (farrive who=household phase=F), F is cancelled (frozen cancel step=pre-write why=household), the lot stays live. Forbids: FAIL frozen-check (also game-destroyed=), ring overran, farrive REFUSED / not fired, scriptErrorsMax 0. NOT RUN (2026-12-10). Household untouched: the op only queues a visit and asks the arrival gate; the household arrival cancels the freeze, nothing of the household is refused or changed.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1316,7 +1316,7 @@
         "repro": "clouded-frozen-pageout-arrive"
       },
       "logRequire": {
-        "^ts3native 0.36.334-cc1208u ": 1,
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -1422,14 +1422,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v"
     },
     {
       "id": "frozen-pageout-clean-1210",
       "note": "docs/399 S5 clean path (clouded-frozen-s6-1210, kCloudedFrozenPageOut ON): Bridgeport. Arm 1 an untouched born lot: frozen path=clean and recloud out same=1, page-in census=equal, round trip differs 0. Arm 2 every born lot marked dirty (recloud-dirty:*): frozen path=dirty and recloud out same=0. Forbids FAIL frozen-check, scriptErrorsMax 0. Household untouched: marks only, no Sim changed. NOT RUN. Arm 3 (docs/399 sec. 16, Edit Town): edittown-lottype on a clean venue lot (the hooked ChangeLotType entry), then recloud-kind:venue: frozen path=dirty and same=0 (so path=dirty and same=0 each at least twice, with arm 2), then edittown-lottype-back.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1453,7 +1453,7 @@
         "repro": "clouded-frozen-pageout-clean"
       },
       "logRequire": {
-        "^ts3native 0.36.334-cc1208u ": 1,
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -1562,7 +1562,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v"
     }
   ]
 }

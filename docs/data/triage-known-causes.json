@@ -282,6 +282,18 @@
       }
     },
     {
+      "id": "ea-service-car-transient",
+      "on": "lot",
+      "verdict": "expected",
+      "class": "EA service car of an arriving Sim: a runtime CarServiceSedan (src=script) on a paged-in lot, not lot content (1208t triage, docs/399 sec. 14.5; inferred, EA transient)",
+      "match": "[+]CarServiceSedan@L0( |,|$)",
+      "cases": {
+        "match": [
+          "ts3fixes: cloudedborn: differs lot=0x0908001FD5991D50 rc=0 objects=143/142 census 1a2b3c4d/5e6f7a8b worth 50100/50100 random=0 diff extra CarServiceSedanx1 leveldiff +CarServiceSedan@L0"
+        ]
+      }
+    },
+    {
       "id": "held-count-outside-vector",
       "on": "lot",
       "verdict": "known",

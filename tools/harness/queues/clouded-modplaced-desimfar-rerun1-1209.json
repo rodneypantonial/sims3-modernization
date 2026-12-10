@@ -643,9 +643,9 @@
         "ts3fixes: recloud drop-born lot=0x7D6F001A00D62480 seen=56 owner-less-fx=56 dropped=56"
       ]
     },
-    "^ts3native 0[.]36[.]334-cc1208u ": {
+    "^ts3native 0[.]36[.]335-cc1208v ": {
       "match": [
-        "ts3native 0.36.334-cc1208u 2026-12-08 05:34:11"
+        "ts3native 0.36.335-cc1208v 2026-12-08 05:34:11"
       ],
       "noMatch": [
         "ts3native 0.36.314-c1207r1 2026-12-07 12:00:00"
@@ -868,9 +868,9 @@
     {
       "id": "bp-clouded-desimfar",
       "note": "[rerun1 1209 of clouded-desimfar-1207-cost1208] far hand-off on a re-cloud of a Bridgeport NPC home; 1209 fix: no far take inside R_far + 50 m (FS-16 rebuilt it at once: 49 takes, inflight 1), farnpc picks a home past R_far + 50 m [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -894,9 +894,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
       "logRequire": {
-        "^ts3native 0[.]36[.]334-cc1208u ": 1,
+        "^ts3native 0[.]36[.]335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -986,9 +986,9 @@
     {
       "id": "modplaced-sv-1207",
       "note": "[rerun1 1209 of clouded-modplaced-1207-cost1208] [clouded-modplaced-1207] docs/376 §11.12 GC-11 correctness on Sunset Valley with the NRaas full set: every page-in hands its objects to the mod placed-in-lot subscribers (spread over ticks, household rule at once); NOT RUN 1209: the repro now runs the roundtrip step its logRequire always wanted (harness bug since 07e83d0a4).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208u",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208u",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208u",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1057,7 +1057,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
-        "^ts3native 0[.]36[.]334-cc1208u ": 1,
+        "^ts3native 0[.]36[.]335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
         "^ts3fixes: cloudedmodplaced: handlers n=[1-9]\\d* \\[NRaas": 1,
         "^ts3fixes: cloudedmodplaced: queued lot=0x[0-9A-F]{16} objects=[1-9]\\d* handlers=[1-9]\\d* mode=pending": 1,
@@ -1101,7 +1101,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
       "modSet": "game-copy/mod-sets/lc7-nraas-full-1123"
     },
     {
@@ -1117,7 +1117,7 @@
       "shadowCheck": false,
       "timeoutMin": 40,
       "modSet": "game-copy/mod-sets/lc7-nraas-full-1123",
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208u",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
       "run": {
         "repro": "nraas-roles-sv-control"
       },

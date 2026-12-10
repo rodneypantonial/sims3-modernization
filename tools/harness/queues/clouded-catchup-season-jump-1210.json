@@ -1,7 +1,7 @@
 {
   "note": "clouded-catchup-season-jump-1210: docs/370 §54.8 (bugfix/catchup-season-jump-1210), switch kCloudedCatchUpSeasonJump (default OFF in source, ON in this build's package). CORRECTNESS, NOT RUN, NOT CHAINED (exact-pagein-first). Repro clouded-catchup-season-jump (Sunset Valley, Seasons): summer 2 days then winter 2 days, born lot paged in; plants dormant as the loaded control, fruit-off-harvest=0, dead not above control, no threw. Build ts3fixes.catchup-season-jump-1210 (stage as game-copy/ts3fixes.package.catchup-season-jump-1210).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -376,6 +376,14 @@
       "noMatch": [
         "ts3fixes: clouded-catchup: state lot=0x0812000000000123 plants=3 stages=Harvest:3 dead=0 weeds=0 fruit=4 fruit-off-harvest=0 food=0 spoiled=0 spots=1/2 fires=0 born=False day=2.00 on=True"
       ]
+    },
+    "^ts3native 0.36.335-cc1208v ": {
+      "match": [
+        "ts3native 0.36.335-cc1208v (Steam 1.67)"
+      ],
+      "noMatch": [
+        "ts3native 0.36.334-cc1208u (Steam 1.67)"
+      ]
     }
   },
   "jobs": [
@@ -400,6 +408,7 @@
         "repro": "clouded-catchup-season-jump"
       },
       "logRequire": {
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": 1,
@@ -457,9 +466,9 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.catchup-season-jump-1210"
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v"
     }
   ]
 }

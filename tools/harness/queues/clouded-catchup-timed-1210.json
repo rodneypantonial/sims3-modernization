@@ -1,7 +1,7 @@
 {
   "note": "clouded-catchup-timed-1210: docs/404 ranks 1, 2, 5 (docs/370 sec. 54.9), switches kCloudedNpcParty, kCloudedHolidayLights, kWeatherStoneBind (ON in source and sets). CORRECTNESS, NOT RUN, NOT CHAINED (exact-pagein-first): timed-parties starts costume / feast / pool / house NPC parties (host home must page in, paged=1); timed-stone counts WeatherStone objects over two save reloads (stones 1 instance 1; EA bug otherwise 2, 3); timed-lights lights one NPC home and reads the engine state after the natural re-cloud passes (I-777-1: holidaylights lines). Ranks 3 (stale once-fire: needs a full-moon graveyard page-in at noon, natural, line stale-skipped=N in clouded-catchup lines) and 4 (protest: no forced op, University protest is natural) have no forced repro. Build ts3fixes.catchup-timed-1210 (stage as game-copy/ts3fixes.package.catchup-timed-1210).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -60,6 +60,14 @@
       "noMatch": [
         "ts3fixes: cloudedborn: holidaylights in lot=0x0812000000000123 engine=1 recorded=0 reapplied=0"
       ]
+    },
+    "^ts3native 0.36.335-cc1208v ": {
+      "match": [
+        "ts3native 0.36.335-cc1208v (Steam 1.67)"
+      ],
+      "noMatch": [
+        "ts3native 0.36.334-cc1208u (Steam 1.67)"
+      ]
     }
   },
   "jobs": [
@@ -84,6 +92,7 @@
         "repro": "clouded-timed-parties"
       },
       "logRequire": {
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -128,9 +137,9 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.catchup-timed-1210"
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v"
     },
     {
       "id": "timed-stone",
@@ -153,6 +162,7 @@
         "repro": "clouded-timed-stone"
       },
       "logRequire": {
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -197,9 +207,9 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.catchup-timed-1210"
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v"
     },
     {
       "id": "timed-lights",
@@ -222,6 +232,7 @@
         "repro": "clouded-timed-lights"
       },
       "logRequire": {
+        "^ts3native 0.36.335-cc1208v ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -266,9 +277,9 @@
       "gameArgs": [
         "-disablestoryprogression"
       ],
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.catchup-timed-1210"
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v"
     }
   ]
 }
