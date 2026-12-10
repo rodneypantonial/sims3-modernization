@@ -235,6 +235,7 @@ namespace Ts3Fixes
 
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
+        static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
         static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
         {
             List<GameObject> objs = new List<GameObject>();
@@ -261,6 +262,15 @@ namespace Ts3Fixes
             if (keep == null) return null;
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
+            // docs/370 §213: the lot's world-builder data object off any lot (§41.11) is not in the lot query; on no list its record
+            // counted as kept at the page-in and the copy went (France Nectary: data-keyed readers objects=0, tomb made=0 of 70)
+            sCbKeepWbd = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed || cloud.Contains(o.ObjectId)) continue;
+                bool off = o.LotCurrent == null || o.LotCurrent.IsWorldLot;
+                if (CloudedCore.KeepCloudWbd(o.LotCurrent == lot, off, off && LotManager.GetLotAtPoint(o.Position) == lot)) { cloud.Add(o.ObjectId); sCbKeepWbd++; }
+            }
             return cloud;
         }
 
@@ -578,7 +588,7 @@ namespace Ts3Fixes
                             int ok = 0;
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
-                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
+                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok) + " wbd=" + sCbKeepWbd);
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);

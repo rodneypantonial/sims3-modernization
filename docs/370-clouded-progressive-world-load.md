@@ -8966,3 +8966,28 @@ lot=0xADE500295BB04C30 rc=-21 objects=44/7 .. diff missing SculptureScholarRock1
 - **Build / queue**: set `clouded-1208w-ea169-foldfc` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
   `ea-1208w-fold-rerun3-1211` (China, TB sweep, France roundtrip, IP hbdock), not armed. Save path: the full save matrix
   (memory `save-change-test-matrix`) is pending before this ships.
+
+## 213. France Nectary born keep lot: no world-builder data at the page-in, tomb treasure `made=0` of 70 (2026-12-11, `bugfix/ea-france-tomb-1211`, built ts3fixes, not run)
+
+**Evidence.** `ea-1208w-fold-rerun3-1211` job `france-clouded-roundtrip-foldfc-ea169` (set clouded-1208w-ea169-foldfc), Champs Les
+Sims Nectary `0xB128002996900480` (§56 keep row, `keep ... kept=-34`): `replay ... data-keyed readers ran: objects=0 others=0`,
+`adventure keys ... srcmiss=10`, then `tomb treasure replay ... spawn=70 held=0 made=0` (forbidden). The round-trip census reads
+1811/1813 objects where every other France round trip reads 1995-2011 (arrdefer 1995, natdefer 2003, fix2g 2002, fix2f 2011):
+about 190 objects (treasure, nectar / donatable content) the player never gets [verified, logs]. Not §211's `held` case (`held=0`).
+Same lot on arrdefer / natdefer (ts3native `KeepObjects=0`, no keep load): `data-keyed readers ran: objects=741`, `made=67`/`68`.
+Every France keep row reads `objects=0` since the keep load is on (1208w proof, fold rerun1, foldfc): Alexis's Relics A170 14 -> 0,
+A0D0 4 -> 0, Nectary 741 -> 0; the non-keep tomb lot ADF784A80 still reads 216 and `made=13` [verified, logs].
+
+**Cause [inferred, code + §56.2].** A keep row's cloud list is `CbKeepCloud`: the lot query's objects outside the keep set. The
+lot's world-builder data object is not in it when it sits off any lot at the mark (§41.11: under play flow a data object can sit on
+no lot or the world lot). On no list, the keep load treats its record as a kept object (loaded at world load, then destroyed by EA's
+`StartupComplete`), and the page-in creates its copy flagged as a kept twin and drops it. The replay then finds no data object:
+`DonatableComponent`, `TreasureComponent` and `TombObjectData` readers and the adventure keys read nothing, and EA's
+`SpawnTreasure` has no treasure set to roll. Unverified alternative: the data object was already replaced (new id) at the mark;
+the new `wbd=` count tells the two apart.
+
+**Fix.** `CbKeepCloud` adds every live data object on the lot, or off any lot and standing on it (`CloudedCore.KeepCloudWbd`, the
+§41.11 adopt rule), to the cloud list; the keep line logs `wbd=N` (data objects added off the lot query). Keep rows only
+(`kCloudedKeepObjects` + `[Clouded] KeepObjects=1`), no Sim touched. Offline: cloudedcensus `§213` checks, the on-lot-only mutant
+fails. Rerun: `ea-1208w-fold-france-rerun2-1211` (set clouded-1208w-ea169-foldfd) requires `keep lot=0xB128002996900480 ... wbd=[1-9]`
+and a non-zero `data-keyed readers ran: objects=` on the Nectary; `wbd=0` there means the alternative cause (look at the mark).

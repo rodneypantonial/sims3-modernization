@@ -1148,6 +1148,10 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "Piano pins a community lot");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "Piano on a residential lot: no pin");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins && CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "BarProfessional: its H3 is replayed (§48 RP), so it pins as a role giver on a community lot only");
+        // docs/370 §213: France Nectary keep row, its data object off any lot standing on it joins the cloud list (mutant: on-lot only fails)
+        Check(CloudedCore.KeepCloudWbd(false, true, true), "§213 data object off any lot, standing on the keep lot: on the cloud list");
+        Check(CloudedCore.KeepCloudWbd(true, false, false), "§213 data object on the keep lot: on the cloud list");
+        Check(!CloudedCore.KeepCloudWbd(false, true, false) && !CloudedCore.KeepCloudWbd(false, false, false), "§213 another lot's data object: not on this lot's list");
         // docs/370 §56 keep plan: rabbit holes and role givers load alone; children / parents follow; other pins refuse
         Check(CloudedCore.KeepKind("rabbit hole") && CloudedCore.KeepKind("role giver") && !CloudedCore.KeepKind("urnstone") && !CloudedCore.KeepKind(null), "keep kinds: rabbit hole, role giver only");
         bool[] kp = CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });

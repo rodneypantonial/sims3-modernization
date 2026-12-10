@@ -711,7 +711,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     if (!step.includes('CxPump();')) bad.push('CbStep: no pump');
     if (!fn(s.born, 'static void CbWorldQuit(').includes('CxJobsReset();')) bad.push('world quit: open runs not dropped');
     const iD = s.born.indexOf('CxDrainAll(travel ? "travel" : "save");'), iW = s.born.indexOf('uint r = SaveGameOrig(info, bIsTravelling);');
-    if (iD < 0 || iW < 0 || iD > iW || !s.born.includes('CxDrainAll("travel"); uint r = SaveTravelOrig();')) bad.push('save / travel: open runs drained before the write');
+    if (iD < 0 || iW < 0 || iD > iW || !/CxDrainAll\("travel"\);( CslStageStep\("travel save"\);)? uint r = SaveTravelOrig\(\);/.test(s.born)) bad.push('save / travel: open runs drained before the write');
     if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
     if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');
     if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6197]++;')) bad.push('log: cache size and leak in the catch-up line');
@@ -724,7 +724,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['no unpark on cancel', 'cx', 'sCxJobs.RemoveAt(0);\r\n                CxUnpark(j);', 'sCxJobs.RemoveAt(0);'],
     ['household cancel dropped', 'cx', 'j.Lot.Household == Household.ActiveHousehold ? "household"', 'false ? "household"'],
     ['save drain dropped', 'born', 'CxDrainAll(travel ? "travel" : "save");', ''],
-    ['travel drain dropped', 'born', 'CxDrainAll("travel"); uint r = SaveTravelOrig();', 'uint r = SaveTravelOrig();'],
+    ['travel drain dropped', 'born', 'CxDrainAll("travel"); CslStageStep("travel save"); uint r = SaveTravelOrig();', 'CslStageStep("travel save"); uint r = SaveTravelOrig();'],
     ['page-out drain dropped', 'fpo', 'CxDrain(id, "recloud");', ''],
     ['no pump', 'born', 'CxPump();', ''],
     ['kill switch ignored', 'cx', 'HcWould(sYieldProbe, 17)', 'false'],
