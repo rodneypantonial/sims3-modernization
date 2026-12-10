@@ -9493,6 +9493,13 @@ Renumber at merge if §784 is taken.
 | I-784-9 | 406 §8.3 | A paged-in rabbit hole keeps its object id, so the saved owner id binds it again | docs/370 §65.2 (EA stream path, inferred there) | inferred; fallback by lot + class + career |
 | I-784-10 | 406 §8.6 | Option (i) unloads about 10-12 of 14 rabbit holes on SV for a household without children (5-8 with), similar on BP; option (ii) about 1 of 14 on SV, 1-2 on BP | kinds per world and the §8.4 keep rules; combo children not counted | inferred; an `rhfar` dry run lists the eligible set |
 | I-784-11 | 406 §8.5 | The clouded save path writes an out rabbit-hole lot correctly (every rabbit hole is in under docs/370 §200 today) | not traced | inferred; save-reload job |
+## 789. Far-rh L1 completion: ProSports, demotion, carpool, go-to-work (2026-12-10, docs/406 §9.6, built, not run)
+
+- [inferred] The go-to-work one-shot window rule (reattach 0 < h < 2 before a work-day start runs EA's two-hours-before handler once; exactly 2 h is left to the re-armed day alarm). Check: `farcareer-bp` / `farrhl1-sv` with a reattach inside the window (gotowork counter 1, no second one-shot).
+- [inferred] The ProSports boo broadcaster is not restored at reattach: EA does not save it either, a loaded save has none. Check: no ScriptError in `farrhl1-sv`.
+- [inferred] A ProSports reattach on a game day before 12:00-17:00 is covered by the re-armed alarms; after the 17:00 hour-before alarm EA's handler runs once while the game is not over (plausible, not exact, far-sim rule). Between 12:00 and 17:00 the 12:00 early warning (TNS only) is missed. Check: `did=...gamepush` count vs the Sim at the stadium in the first live run.
+- [inferred] The demotion warning time left (alarm left at detach minus far time, floor 1 h) matches what a live Sim would have left; EA's alarm is a one-shot of 48 h from the demotion decision (`Career.cs:4204-4207`). [verified] `GetTimeLeft` / `SetNewAlarmTime` are public on `AlarmManager` (`AlarmManager.cs:493-540`).
+
 ## 785. Far rabbit holes: read census for detach / reattach (2026-12-10, docs/406 §9, `docs/far-rh-census-1210`, static, design only)
 Renumber at merge if §785 is taken.
 | id | where | claim | evidence | status |

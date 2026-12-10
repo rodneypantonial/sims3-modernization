@@ -275754,5 +275754,582 @@
     "note": "end counters: must0 0, errors 0"
    }
   ]
- }
+ },
+  {
+    "id": "farrhl1-sv",
+    "bug": "docs/406 §9.6: far-rh L1 completion on the far career step: a far ProSports NPC loses its game-day alarms, demotion alarm and carpools at the detach and gets them back (once, no double) at the go-live",
+    "fix": "ts3fixes FarCareerL1.cs / FarCareerL1Core.cs, switch farrhl1 (kFarRhL1, default ON with the clouding fold, kill switch kept), on top of farcareer",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-10). farcareer-bp on Sunset Valley with farrhl1 set explicitly: far take, FarRhL1Check pick (fails fast with \"no ProSports far NPC\" instead of a hollow pass; never a household, selectable or unknown-scope Sim), strip checked, go-live by camera, back, rearm checked (no double alarm), household untouched. The 4-day age step is skipped (the strip and re-arm do not need paid shifts).",
+    "expect": "farrhl1 pick job=ProSports kinds has gameday, strip ok=True alarms=none carpool=False, farcareer back ok=True rearmed=True, farrhl1 rearm ok=True doubles=0 did has gameday, household untouched=True, end farrhl1 state must0=0 errors=0",
+    "regexCases": {
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+        "match": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^farcareer: state on=True far=[0-9]+ ": {
+        "match": [
+          "farcareer: state on=True far=0 detached=0 settles=0"
+        ],
+        "noMatch": [
+          "farcareer: state on=False far=0 detached=0"
+        ]
+      },
+      "^farcareer: golive armed sim=": {
+        "match": [
+          "farcareer: golive armed sim=Ann Bee"
+        ],
+        "noMatch": [
+          "farcareer: WRONG picked Sim is no longer far"
+        ]
+      },
+      "^farcareer: (back ok=|WRONG picked)": {
+        "match": [
+          "farcareer: back ok=False reattach sim=Ann Bee",
+          "farcareer: WRONG picked Sim is no longer far"
+        ],
+        "noMatch": [
+          "farcareer: WRONG not reattached yet detached=1"
+        ]
+      },
+      "^farcareer: back ok=True reattach sim=.+ why=live level=[0-9]+->[0-9]+ .* rearmed=True funds=": {
+        "match": [
+          "farcareer: back ok=True reattach sim=Ann Bee why=live level=3->3 id=0x00000000000000AB perf=17.0 pending=0 shifts=3 paid=520 rearmed=True funds=20450->20970 detached=1"
+        ],
+        "noMatch": [
+          "farcareer: back ok=False reattach sim=Ann Bee why=live level=3->3 id=0x00000000000000AB perf=17.0 pending=0 shifts=3 paid=520 rearmed=False funds=20450->20970",
+          "farcareer: back ok=True reattach sim=Ann Bee why=released level=3->3 id=0x00000000000000AB rearmed=True funds=1->1"
+        ]
+      },
+      "^farcareer: household untouched=True members=[1-9][0-9]* touched=0 must0=0$": {
+        "match": [
+          "farcareer: household untouched=True members=4 touched=0 must0=0"
+        ],
+        "noMatch": [
+          "farcareer: household untouched=False members=4 touched=1 must0=0",
+          "farcareer: household untouched=True members=4 touched=0 must0=1"
+        ]
+      },
+      "^farrhl1: state on=True far=[0-9]+ ": {
+        "match": [
+          "farrhl1: state on=True far=0 stripped=0 gameday=0 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=0",
+          "farrhl1: state on=True far=3 stripped=1"
+        ],
+        "noMatch": [
+          "farrhl1: state on=False far=0",
+          "farrhl1: WRONG reflection failed"
+        ]
+      },
+      "^farrhl1: pick sim=.+ job=ProSports kinds=([a-z]+[+])*gameday([+][a-z]+)* level=[0-9]+ perf=-?[0-9.]+ funds=-?[0-9]+$": {
+        "match": [
+          "farrhl1: pick sim=Ann Bee job=ProSports kinds=gameday+demotion level=3 perf=12.0 funds=20450",
+          "farrhl1: pick sim=Ann Bee job=ProSports kinds=carpool+gameday level=1 perf=-2.5 funds=-10"
+        ],
+        "noMatch": [
+          "farrhl1: no ProSports far NPC (far=2, employed non-household far Sims all have another job; no hollow pass)",
+          "farrhl1: pick sim=Ann Bee job=Career kinds=gameday level=3 perf=1.0 funds=5",
+          "farrhl1: pick sim=Ann Bee job=ProSports kinds=demotion level=3 perf=1.0 funds=5",
+          "farrhl1: no employed far NPC (detached far Sims with a job, a home and scope Other: 0, far=0)"
+        ]
+      },
+      "^farrhl1: strip ok=True kinds=([a-z]+[+])*gameday([+][a-z]+)* alarms=none carpool=False stripped=[1-9][0-9]* ": {
+        "match": [
+          "farrhl1: strip ok=True kinds=gameday alarms=none carpool=False stripped=1 gameday=0 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=0",
+          "farrhl1: strip ok=True kinds=gameday+carpool alarms=none carpool=False stripped=2 gameday=0"
+        ],
+        "noMatch": [
+          "farrhl1: strip ok=False kinds=gameday alarms=GameDayStart=1 carpool=False stripped=1 ",
+          "farrhl1: strip ok=True kinds=none alarms=none carpool=False stripped=1 ",
+          "farrhl1: strip ok=True kinds=gameday alarms=none carpool=True stripped=1 ",
+          "farrhl1: N/A, nothing picked (hollow)"
+        ]
+      },
+      "^farrhl1: rearm ok=True doubles=0 alarms=.*GameDay.* l1 rearm sim=.+ kinds=([a-z]+[+])*gameday([+][a-z]+)* did=.*gameday.* stripped=[1-9][0-9]* ": {
+        "match": [
+          "farrhl1: rearm ok=True doubles=0 alarms=GameDayStart=1 GameDayEnd=1 l1 rearm sim=Ann Bee kinds=gameday did=gameday stripped=1 gameday=1 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=0",
+          "farrhl1: rearm ok=True doubles=0 alarms=GameDayEnd=1 l1 rearm sim=Ann Bee kinds=gameday+demotion did=gameday+demotion+gamepush stripped=1 "
+        ],
+        "noMatch": [
+          "farrhl1: rearm ok=False doubles=1 alarms=GameDayStart=2 l1 rearm sim=Ann Bee kinds=gameday did=gameday stripped=1 ",
+          "farrhl1: rearm ok=True doubles=0 alarms=none l1 rearm sim=Ann Bee kinds=gameday did=none stripped=1 ",
+          "farrhl1: WRONG not re-armed yet stripped=1"
+        ]
+      },
+      "^farrhl1: state on=True far=[0-9]+ stripped=[1-9][0-9]* gameday=[1-9][0-9]* demotion=[0-9]+ gotowork=[0-9]+ carpools=[0-9]+ notrearmed=[0-9]+ must0=0 errors=0$": {
+        "match": [
+          "farrhl1: state on=True far=1 stripped=1 gameday=1 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=0"
+        ],
+        "noMatch": [
+          "farrhl1: state on=True far=1 stripped=0 gameday=0 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=0",
+          "farrhl1: state on=True far=1 stripped=1 gameday=1 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=1 errors=0",
+          "farrhl1: state on=True far=1 stripped=1 gameday=1 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=2"
+        ]
+      },
+      "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0$": {
+        "match": [
+          "farcareer: state on=True far=1 detached=1 settles=0 shifts=0 pay=0 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=0 lost=0 must0=0 errors=0"
+        ],
+        "noMatch": [
+          "farcareer: state on=True far=1 detached=0 settles=0 shifts=0 pay=0 promotes=0 demotes=0 reattached=0 rearmed=0 refusedPlayer=0 lost=0 must0=0 errors=0",
+          "farcareer: state on=True far=1 detached=1 settles=0 shifts=0 pay=0 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=0 lost=0 must0=1 errors=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farcareer": true,
+          "farrhl1": true
+        },
+        "waitS": 2,
+        "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly); farrhl1 on (docs/406 §9.6, default ON, set explicitly)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "^farcareer: state on=True far=[0-9]+ ",
+        "note": "switch read-back: farcareer on, gated on farsimt4 + cloudedborn"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhL1Check",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "switch read-back: farrhl1 on",
+        "mustMatch": "^farrhl1: state on=True far=[0-9]+ "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhL1Check",
+          "args": [
+            "pick"
+          ]
+        },
+        "waitS": 20,
+        "note": "a far ProSports NPC (never household, selectable or unknown scope) was detached with farrhl1 on; fails fast with \"no ProSports far NPC\" when the world gives none",
+        "mustMatch": "^farrhl1: pick sim=.+ job=ProSports kinds=([a-z]+[+])*gameday([+][a-z]+)* level=[0-9]+ perf=-?[0-9.]+ funds=-?[0-9]+$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhL1Check",
+          "args": [
+            "strip"
+          ]
+        },
+        "note": "strip: no game-day / work-day alarm of the career left, no carpool, must0 0, errors 0",
+        "mustMatch": "^farrhl1: strip ok=True kinds=([a-z]+[+])*gameday([+][a-z]+)* alarms=none carpool=False stripped=[1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "golive"
+          ]
+        },
+        "mustMatch": "^farcareer: golive armed sim=",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarCareerCheck",
+            "args": [
+              "back"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farcareer: (back ok=|WRONG picked)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        },
+        "note": "camera to its home: FS-16 rebuilds the Sim (EA Instantiate), the career reattaches in the next frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "back"
+          ]
+        },
+        "mustMatch": "^farcareer: back ok=True reattach sim=.+ why=live level=[0-9]+->[0-9]+ .* rearmed=True funds=",
+        "note": "back: Sim present, level within 3 of before, perf in [-100,100], funds not lower, alarms re-armed (OnSetupWorkDayAlarms), must0 0, errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhL1Check",
+          "args": [
+            "rearm"
+          ]
+        },
+        "note": "rearm: five game-day alarms back once (no double of any kind), demotion once if still imminent, must0 0, errors 0",
+        "mustMatch": "^farrhl1: rearm ok=True doubles=0 alarms=.*GameDay.* l1 rearm sim=.+ kinds=([a-z]+[+])*gameday([+][a-z]+)* did=.*gameday.* stripped=[1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "household"
+          ]
+        },
+        "mustMatch": "^farcareer: household untouched=True members=[1-9][0-9]* touched=0 must0=0$",
+        "note": "household untouched: no active-household member detached or reattached, must0 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 30,
+        "mustMatch": "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0$",
+        "note": "end counters of the career step: must0 0, errors 0 (shifts may be 0, no age step)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhL1Check",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "end counters: game days re-armed >= 1, must0 0, errors 0",
+        "mustMatch": "^farrhl1: state on=True far=[0-9]+ stripped=[1-9][0-9]* gameday=[1-9][0-9]* demotion=[0-9]+ gotowork=[0-9]+ carpools=[0-9]+ notrearmed=[0-9]+ must0=0 errors=0$"
+      }
+    ]
+  }
 ]
