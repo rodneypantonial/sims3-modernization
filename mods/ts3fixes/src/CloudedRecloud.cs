@@ -644,8 +644,8 @@ namespace Ts3Fixes
                 GameObject g = p.Target as GameObject;
                 if (g == null) return at + "not a game object (" + (p.Target == null ? "null" : p.Target.GetType().FullName) + ")";
                 if (g is Sim) return at + "a Sim";
-                if (g is RabbitHole) return "pinned: rabbit hole";
-                if (g is IUrnstone && !CiOn()) return "pinned: urnstone";   // docs/370 §65.7: kCloudedStableIds holds the description (CiUrnsOf)
+                string pin = RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn());   // docs/370 §65.7: kCloudedStableIds holds the urnstone description (CiUrnsOf)
+                if (pin != null) return pin;
                 bool generic = !RcKnownAsm(g.GetType());
                 if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
@@ -2287,6 +2287,13 @@ namespace Ts3Fixes
 
         // no id: the first lot RecloudDecide accepts, changed lots first (RecloudCore.PickRank)
         // harness recloud-npc (docs/370 §42 D10): a loaded NPC home (a non-active household lives there), one with a Sim on it first
+        // a lot a re-cloud would refuse on its facts or objects (rabbit hole and every other pin, RcObjectsRefusal); one predicate for the harness picks
+        static bool RcWouldRefuse(Lot lot)
+        {
+            List<ulong> ids = new List<ulong>();
+            RcCensus(lot.LotId, ids);
+            return CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null;
+        }
         static long sRcNpcT0;
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong RcPickNpc()
@@ -2303,9 +2310,7 @@ namespace Ts3Fixes
                 if (any == 0) any = lot.LotId;
                 try
                 {
-                    List<ulong> ids = new List<ulong>();
-                    RcCensus(lot.LotId, ids);
-                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null) continue;
+                    if (RcWouldRefuse(lot)) continue;
                 }
                 catch (Exception) { continue; }
                 bool far = false;

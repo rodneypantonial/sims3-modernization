@@ -323,6 +323,8 @@ namespace Ts3Fixes
         // No owner: nobody remakes it and EA's writer never pages it, so it drops with the lot (out of the census on both sides).
         // Owned off the lot: dropping it would strip a live owner's effect until that owner restarts, so the lot is refused.
         public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
+        // the object pins of a re-cloud refusal (one source: RcObjectsRefusal and the catch-up pick, 1209f hollow sv-clouded-alarmcarry)
+        public static string PinReason(bool rabbitHole, bool urnstone, bool idsOn) { return rabbitHole ? "pinned: rabbit hole" : urnstone && !idsOn ? "pinned: urnstone" : null; }
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §112: an object on the lot after the drop that was not in the paged vector was made by the drop itself (EA's
