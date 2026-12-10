@@ -669,6 +669,8 @@ namespace Ts3Fixes
             ApplySkipWorkStale();    // docs/978 section 4 (Career2.cs): skipworkstale, off by default; here (not in Apply) so the package tuning is read; swaps Career.SkippingWorkCallback
             ApplyMedAlarmNull();     // docs/979 (Career2.cs): medalarmnull, off by default; here (not in Apply) so the package tuning is read; swaps Medical.RemoveLotAlarm
             ApplyShowStageRelease();    // docs/973 2 (ShowStageRelease.cs): showstagerelease / showstagereleasehh, off by default; swaps ShowStage.PerformTheShow.Cleanup and PerformTheShowAsDJ.Cleanup only when a switch is True in the package; here, not in Apply: its install reads the package tuning
+            ApplyPortalAsk();          // docs/987 §2 (PortalAsk.cs): portalask / portalaskhh / portalasklog, off by default; swaps Sim.OnPortalPathPlan only when the package has kPortalAsk, kPortalAskHousehold or kPortalAskLog True
+            ApplyBoxStallWait();       // docs/987 §5 (BoxStallWait.cs): boxstallwait / boxstallwaithh, off; swaps BoxStall+PutHorseIn.Run / +LetHorseOut.Run only when the package has one True
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
@@ -1967,6 +1969,8 @@ namespace Ts3Fixes
         // 7093-7099 spare. [7100-7102] medalarmnull (docs/979): cleared / would / errors; 7103-7119 spare (block 7080-7119 given to branch post/career2-1204).
         // [7000-7006] showstagerelease (ShowStageRelease.cs, docs/973 2): stages released npc / household / would (off) / household left / used kill refs cleared / owed deaths / errors.
         // [7010-7017] npcshowautonomy (ShowtimeLogic.cs, docs/973 3): remembered / released / would (off) / EA released / household left / gone / not identified / errors.
+        // [6666-6671] boxstallwait (BoxStallWait.cs, docs/987 §5): waits seen / capped / horse gone / NRE caught / household left waiting / errors.
+        // [6660-6665] portalask (PortalAsk.cs, docs/987 §2): spiral refused asks / locked / bookcase refused asks / locked / household left vanilla / errors.
         // [5090-5099] familybath (FamilyBath.cs, docs/686 §44; reserved 2026-11-27): household members let in / would / joined Sim accepted /
         // modest / not family / door locked by the player / let in on screen / errors / lines / planner asks answered open.
         // [4590-4595] readwalk (ReadWalk.cs, docs/686 §22): walks to the sit slot instead of the 3-5 m walk / while the child gets in / would, off /
@@ -2582,6 +2586,11 @@ namespace Ts3Fixes
                 case "clipwait": return Instantiator.kClipWait;  // ClipWait.cs (docs/686 §9): a Sim that stood past the grace with only Sims or pets in its way walks through them, off
                 case "clipwaithh": return Instantiator.kClipWaitHousehold;  // ClipWait.cs: clipwait for household and selected Sims too (as walker and as the Sim walked through), off
                 case "petrelax": return Instantiator.kPetRelax;  // PetRelax.cs (docs/686 §11): small pets and the Sims around them walk through each other at once, lying pets are not obstacles, no lie-down on a lane end, off
+                case "portalask": return Instantiator.kPortalAsk;  // off (PortalAsk.cs, docs/987)
+                case "portalaskhh": return Instantiator.kPortalAskHousehold;  // off (PortalAsk.cs: portalask for household, selected and unknown-scope Sims too)
+                case "portalasklog": return Instantiator.kPortalAskLog;  // off (PortalAsk.cs: census only, installs the hook, counts, never locks)
+                case "boxstallwait": return Instantiator.kBoxStallWait;  // off (BoxStallWait.cs, docs/987)
+                case "boxstallwaithh": return Instantiator.kBoxStallWaitHousehold;  // off (BoxStallWait.cs: the wait cap for household, selected and unknown-scope Sims too)
                 case "petrelaxhh": return Instantiator.kPetRelaxHousehold;  // PetRelax.cs: petrelax for household and selected Sims and pets too, off
                 case "petrelaxlog": return Instantiator.kPetRelaxLog;  // PetRelax.cs (docs/686 §11): one line per act, off
                 case "dnpsubjzero": return Instantiator.kDnpSubjZero;  // LifetimeWishCost.cs (docs/695): a wish subject's SimDescription read for id 0 answers the miss without the household walk / Urnstone query, every Sim, off

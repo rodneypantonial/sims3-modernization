@@ -1451,3 +1451,6 @@ SkwHook.Hook,Career,SkippingWorkCallback,Career2.cs,Orig,yes,Career::SkippingWor
 ManHook.Hook,Medical,RemoveLotAlarm,Career2.cs,Orig,yes,Medical::RemoveLotAlarm > GameObject::RemoveAlarm > .. 5 .. > StateMachineClient::RequestState,medalarmnull: Medical.RemoveLotAlarm for a Sim with no Sim object,"keep, stub remap (SavedStacks.cs)"
 SsrShowHook.CleanupHook,sSsrShow,Cleanup,ShowStageRelease.cs,CleanupOrig,?,not found in the index: sSsrShow::Cleanup (ShowStage.PerformTheShow.Cleanup),ShowStageRelease,"keep, stub remap (SavedStacks.cs)"
 SsrDjHook.CleanupHook,sSsrDj,Cleanup,ShowStageRelease.cs,CleanupOrig,?,not found in the index: sSsrDj::Cleanup (ShowStage.PerformTheShowAsDJ.Cleanup),ShowStageRelease,"keep, stub remap (SavedStacks.cs)"
+PaPlanHook.PlanHook,Sim,OnPortalPathPlan,PortalAsk.cs,PlanOrig,yes,Sim::OnPortalPathPlan > DoorSingleGender::IsAllowedThrough > .. 13 .. > SACS::SACS_AcquireDriverImpl,PortalAsk,"keep, stub remap (SavedStacks.cs)"
+BswPutHook.RunHook,put,Run,BoxStallWait.cs,RunOrig,?,not found in the index: put::Run,BoxStallWait,"keep, stub remap (SavedStacks.cs)"
+BswLetHook.RunHook,let,Run,BoxStallWait.cs,RunOrig,?,not found in the index: let::Run,BoxStallWait,"keep, stub remap (SavedStacks.cs)"

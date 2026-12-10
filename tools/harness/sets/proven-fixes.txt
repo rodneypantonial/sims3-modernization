@@ -256,3 +256,7 @@
 #   beeperend beeperendhh skipworkstale medalarmnull
 # contributor branch post/epcareer-1204 (docs/973): built from code, not yet run in game:
 #   showstagerelease showstagereleasehh npcshowautonomy npcshowautonomyhh
+# portalask (docs/987 §2), default off, built from code, not yet run in game:
+#   portalask portalaskhh portalasklog
+# boxstallwait (docs/987 §5), default off, built from code, not yet run in game:
+#   boxstallwait boxstallwaithh
