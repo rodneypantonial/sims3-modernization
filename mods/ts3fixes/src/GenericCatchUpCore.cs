@@ -151,6 +151,9 @@ namespace Ts3Fixes
             return fam;
         }
 
+        // the GC-9 once-fire is skipped for a `never` type whatever the scope (vanilla never fires it; state stays as EA set it)
+        public static bool OnceSkipped(IList<string> chain) { return Classify(chain, false) == kNever; }
+
         // the policy of one callback key, "" = no row (today's path: GC-9 once if lot-local, else nothing)
         public static string Policy(string key)
         {

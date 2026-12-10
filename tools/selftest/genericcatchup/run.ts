@@ -53,6 +53,8 @@ if (!gc.includes('bool lotExempt = act == null || (lot.Household != null && lot.
 if (!gc.includes('if (s != null) return IsPlayerSim(s);')) fail('holder Sim exemption');
 for (const [piece, k] of [['" fam P="', 'kPlant'], ['" R="', 'kProducer'], ['" D="', 'kDecay'], ['" T="', 'kProcess'], ['" H="', 'kHazard'], ['" never="', 'kNever'], ['" never-hh="', 'kHousehold'], ['" none="', 'kNone']])
   if (!gc.includes(`${piece} + n[GenericCatchUpCore.${k}]`)) fail('line field ' + piece + ' is not ' + k);
+if (!cu.includes('ApOnce(cb, owner, lot) && !GcOnceSkip(job, owner)')) fail('never skip not before the once-fire');
+if (!gc.includes('GcKind(o) != GenericCatchUpCore.kNever')) fail('GcOnceSkip must test never');
 console.log('wiring: hook before exits, switch ON, XML, apply nothing, household checks');
 
 // 4. mutants
@@ -72,6 +74,8 @@ const mutants: [string, string, string][] = [
   ['damp ignored', 'Math.Min(steps, (int)Math.Floor(missed * damp))', 'Math.Min(steps, missed)'],
   ['finish always', 'case "finish-once": return missed > 0 ? 1 : 0;', 'case "finish-once": return 1;'],
   ['never fires once', 'case "never": return 0;', 'case "never": return 1;'],
+  ['skip ignores never', 'Classify(chain, false) == kNever; }', 'Classify(chain, false) != kNever; }'],
+  ['skip scope-bound', 'Classify(chain, false) == kNever; }', 'Classify(chain, true) == kNever; }'],
   ['default fires', 'default: return -1;', 'default: return 0;'],
 ];
 let killed = 0;

@@ -187,8 +187,7 @@ Classification, log and counters only; **G0 applies nothing to the game.**
 3. Page-in cost: a type-chain walk once per new type, then one dictionary hit per object. `GetObjects` now also runs on the
    `dt<=0` and scope exits, which is one array read per page-in.
 4. `IsPlayerSim` on a Sim parent that is being destroyed: it is inside the per-object try, so the object counts as `never-hh`.
-5. The design's "`never` before `ApOnce`" is **not** in G0 (the brief: G0 applies nothing). Until a lane enforces it, GC-9 can still
-   once-fire a fish death or a cow plant starvation (I-792-3). G0's `never=` count shows how often such an object reaches a page-in.
+5. `never` before `ApOnce` IS in G0 (main decision 12-10): a `never` owner (fish tank, fish bowl, cow plant and the other CSV never rows) skips the GC-9 once-fire and keeps its state as EA set it (plausible, not exact; vanilla never once-fires, so it also holds under household scope). `GcOnceSkip` counts it in 6241 and the catch-up line gains `never-skip=N`. Self-test: never skips, non-never fires, never-hh skips, 2 mutants. Queue: `applied=[1-9]` stays forbidden (skips are not applied calls); `never-skip=` is allowed.
 6. A household lot never clouds, so `never-hh` should appear only when the scope is unknown or the active household moved onto a
    clouded lot. A `never-hh` count on a sweep is a finding to read, not a FAIL.
 

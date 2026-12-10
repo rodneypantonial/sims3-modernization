@@ -160,7 +160,7 @@ namespace Ts3Fixes
             public readonly Dictionary<string, int> Fired = new Dictionary<string, int>();
             public readonly Dictionary<GameObject, bool> PlantAlarms = new Dictionary<GameObject, bool>();
             public bool Sj, Cost;
-            public int Threw, SjSkip, SjGrow, SjUpd, ObjsIn, FiresOut, FishFires, Stale, Timers, ParkMax;
+            public int NeverSkip, Threw, SjSkip, SjGrow, SjUpd, ObjsIn, FiresOut, FishFires, Stale, Timers, ParkMax;
             public readonly List<object> Parked = new List<object>();
         }
         static readonly List<CxJob> sCxJobs = new List<CxJob>();
@@ -238,7 +238,7 @@ namespace Ts3Fixes
                     string name = CxAllowed(cb);
                     if (name == "Plant.EvaluatePlantGrowth") { plantAlarms[owner] = true; if (sj) owners[e.Key] = owner; }
                     int endSteps = name != null ? CloudedCore.EndSteps(name) : 0;   // docs/403: an end-state item is set once, not replayed
-                    bool once = endSteps > 0 || (name == null && ApOnce(cb, owner, lot));   // docs/376 GC-9: a parked lot-local alarm fires once
+                    bool once = endSteps > 0 || (name == null && ApOnce(cb, owner, lot) && !GcOnceSkip(job, owner));   // docs/376 GC-9: a parked lot-local alarm fires once
                     if (once && endSteps == 0) name = "once:" + ApKey(cb);
                     bool rep = (bool)sCxRepeating.GetValue(t, null);
                     long ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks;
@@ -363,7 +363,7 @@ namespace Ts3Fixes
             int fires = j.St.Fires + j.FishFires;
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + j.Head + " fires=" + fires + " moved=" + shifts.Count
                 + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + j.ObjsIn + "->" + objsNow + " lost=" + Math.Max(0, j.ObjsIn - objsNow)
-                + (j.Sj ? " season-skip=" + j.SjSkip + " season-grow=" + j.SjGrow + " season-upd=" + j.SjUpd : "") + (j.FiresOut > 0 ? " fires-out=" + j.FiresOut : "") + (j.Stale > 0 ? " stale-skipped=" + j.Stale : "") + (j.St.Capped ? " capped" : "") + (j.Threw > 0 ? " threw=" + j.Threw : "")
+                + (j.Sj ? " season-skip=" + j.SjSkip + " season-grow=" + j.SjGrow + " season-upd=" + j.SjUpd : "") + (j.FiresOut > 0 ? " fires-out=" + j.FiresOut : "") + (j.NeverSkip > 0 ? " never-skip=" + j.NeverSkip : "") + (j.Stale > 0 ? " stale-skipped=" + j.Stale : "") + (j.St.Capped ? " capped" : "") + (j.Threw > 0 ? " threw=" + j.Threw : "")
                 + CxCostTail(j);
         }
 

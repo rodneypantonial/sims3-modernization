@@ -39,6 +39,13 @@ static class GenericCatchUpTest
         Eq(HH, C(true, "Plant"), "exempt plant");
         Eq(HH, C(true, "Chair"), "exempt none");
         Eq(HH, C(true, "FishTank"), "exempt never");
+        // once-fire skip: never skips (also under household scope), others still fire
+        Eq(true, GenericCatchUpCore.OnceSkipped(new List<string> { "FishTank", "GameObject" }), "never skips the once-fire");
+        Eq(true, GenericCatchUpCore.OnceSkipped(new List<string> { "CowPlant", "Plant" }), "cow plant skips");
+        Eq(false, GenericCatchUpCore.OnceSkipped(new List<string> { "Chair", "GameObject" }), "none still fires");
+        Eq(false, GenericCatchUpCore.OnceSkipped(new List<string> { "Plant", "GameObject" }), "family non-never still fires");
+        Eq(false, GenericCatchUpCore.OnceSkipped(new List<string>()), "empty chain fires");
+        Eq(HH, C(true, "FishTank"), "never-hh classifies household, the skip is scope-free");
         // the seed holds without the CSV rows
         int seeded = 0;
         foreach (string s in GenericCatchUpCore.kNeverSeed) if (C(false, s) == NEVER) seeded++;

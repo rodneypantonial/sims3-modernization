@@ -16,7 +16,7 @@ namespace Ts3Fixes
     //   Switch kCloudedGenericCatchUp (default ON: log and counters only; needs kCloudedCatchUp).
     //   Household: the active household's lot, an unknown scope (no active household) and objects held by a household, selected
     //   or unknown-scope Sim (IsPlayerSim, never lifted by HouseholdToo) are `never-hh`.
-    //   Counters 6232-6241 (docs/registry.md fixes-6232): objects P, R, D, T, H, none, never, never-hh; lines; applied calls.
+    //   Counters 6232-6241 (docs/registry.md fixes-6232): objects P, R, D, T, H, none, never, never-hh; lines; never once-skips (6241). `applied=` is in the line only.
     public static partial class Fixes
     {
         static readonly Dictionary<Type, int> sGcKind = new Dictionary<Type, int>();   // type -> family without the scope part
@@ -40,6 +40,15 @@ namespace Ts3Fixes
                 if (s != null) return IsPlayerSim(s);
             }
             return false;
+        }
+
+        // docs/403 §4.7: a `never` object (fish, cow plant, hazards) keeps its state at page-in: the GC-9 once-fire skips it.
+        // Scope-free on purpose (a skip only matches vanilla, which never once-fires); counted in 6241 and in the catch-up line.
+        static bool GcOnceSkip(CxJob job, GameObject o)
+        {
+            if (!Instantiator.kCloudedGenericCatchUp || GcKind(o) != GenericCatchUpCore.kNever) return false;
+            job.NeverSkip++; PatchCounters()[6241]++;
+            return true;
         }
 
         // G0: no family applies yet; the later lanes return the calls they made (closed forms: GenericCatchUpCore.Calls / Missed)
@@ -66,7 +75,7 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             c[6232] += n[GenericCatchUpCore.kPlant]; c[6233] += n[GenericCatchUpCore.kProducer]; c[6234] += n[GenericCatchUpCore.kDecay];
             c[6235] += n[GenericCatchUpCore.kProcess]; c[6236] += n[GenericCatchUpCore.kHazard]; c[6237] += n[GenericCatchUpCore.kNone];
-            c[6238] += n[GenericCatchUpCore.kNever]; c[6239] += n[GenericCatchUpCore.kHousehold]; c[6240]++; c[6241] += applied;
+            c[6238] += n[GenericCatchUpCore.kNever]; c[6239] += n[GenericCatchUpCore.kHousehold]; c[6240]++;
             CbDiag("clouded-generic: lot=0x" + id.ToString("X16") + " fam P=" + n[GenericCatchUpCore.kPlant] + " R=" + n[GenericCatchUpCore.kProducer] + " D=" + n[GenericCatchUpCore.kDecay]
                 + " T=" + n[GenericCatchUpCore.kProcess] + " H=" + n[GenericCatchUpCore.kHazard] + " never=" + n[GenericCatchUpCore.kNever]
                 + " never-hh=" + n[GenericCatchUpCore.kHousehold] + " none=" + n[GenericCatchUpCore.kNone] + " applied=" + applied
