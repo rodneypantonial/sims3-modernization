@@ -23,6 +23,98 @@ namespace Ts3Fixes
             return actorPlayerScope ? kActFlush : kActRefuse;
         }
 
+        // ---- docs/399 sec. 10.2 gap fixes (O1-a, O1-b, O1-c, O3-a, O4) ----
+
+        // O1-a: the household facts, read right after the census and before the Global hold and the reset. vals are 0 no / 1 yes / other unknown;
+        // the first value that is not no refuses: yes = its reason, else unknownReason (unknown counts as household). -1 = go on (the later full
+        // decide still runs: the NPC facts it reads are what the reset and the desim clear).
+        public static int PreDecide(int[] vals, int[] reasons, int unknownReason)
+        {
+            for (int i = 0; i < vals.Length; i++)
+            {
+                if (vals[i] == 0) continue;
+                return vals[i] == 1 ? reasons[i] : unknownReason;
+            }
+            return -1;
+        }
+
+        // O1-b: an NPC acting for a household plan (linked interaction, shared situation) or of unknown link takes the household path
+        public static bool Linked(bool linkedActorHousehold, bool situationHousehold, bool unknown) { return linkedActorHousehold || situationHousehold || unknown; }
+
+        // O1-c: a spawn blocked only because the lot was frozen (not clouded) is replayed when F is cancelled (the lot stays live, no page-in catch-up)
+        public static bool ReplayNote(bool frozen, bool clouded) { return frozen && !clouded; }
+
+        // O3-a: the reason a CbFirst reader gives the F cancel, made one token for the end line (why=[\w-]+)
+        public static string FirstWhy(string why)
+        {
+            StringBuilder b = new StringBuilder("first");
+            if (why != null) { b.Append('-'); foreach (char ch in why) b.Append(char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' ? ch : '-'); }
+            return b.Length > 60 ? b.ToString(0, 60) : b.ToString();
+        }
+
+        // O4: a repeating timer whose period is a whole number of sim days keeps its phase (EA re-arms from its own due: due + k * period),
+        // so the frozen time dt is never added to it (no drift per re-cloud). Non-repeating timers keep the shift (one firing late, no drift).
+        public static bool DayPeriod(bool repeating, long periodTicks, long ticksPerDay) { return repeating && periodTicks > 0 && ticksPerDay > 0 && periodTicks % ticksPerDay == 0; }
+
+        // O4: what a held Global handle is shifted by: the hold part always, the frozen-time part only when not a day-period handle
+        public static long HandleShift(long ticks, long dtPart, bool dayPeriod) { return dayPeriod ? ticks - dtPart : ticks; }
+
+        // ---- docs/399 sec. 10.3 (O2, O3-b, O4 handle snapshot, EA Dispose cascade pre-pass) ----
+
+        // O4: a lot timer handle is shifted by the frozen time it lived through: from its own first sight (start, the snapshot at the freeze
+        // or the first one after it was added) to now. A handle no snapshot saw (added after the last one) = 0 (it was not frozen yet).
+        public static long HandleDt(long nowTicks, long freezeTicks, bool known, long startTicks)
+        {
+            if (!known) return 0;
+            return ShiftTicks(nowTicks, startTicks > freezeTicks ? startTicks : freezeTicks);
+        }
+
+        // cascade pre-pass: a frozen drop notes the kids of every census object before its first destroy (an owner a parent's destroy took
+        // with it is never reached by the per-destroy note). Sliced like the drop: a cursor into the vector, the slice budget per sim step.
+        public static bool PreNote(bool frozen, int next, int count) { return frozen && next < count; }
+        public delegate void FVisit(int i);
+        // census objects [next, count) noted in order until the slice budget (from t0) is used, at least one per call (progress); the new cursor
+        public static int NoteSlice(int count, int next, long t0, long budgetUs, FNow now, FVisit note)
+        {
+            while (next < count)
+            {
+                note(next); next++;
+                if (now() - t0 >= budgetUs) break;
+            }
+            return next;
+        }
+        // a slice that ran the pre-pass destroys nothing while the pass is unfinished or used the budget (a flush has an endless one)
+        public static bool NoteOnly(bool done, long usedUs, long budgetUs) { return !done || usedUs >= budgetUs; }
+        public const int kOwnPerKid = 4;   // owner types kept per kid (a decoy owner noted first must not hide the real one)
+
+        // one owner type more for kid (at most max per kid, each type once). True = the kid is new in the table (counted once)
+        public static bool OwnAdd<T>(Dictionary<ulong, List<T>> own, ulong kid, T ownerType, int max)
+        {
+            List<T> l;
+            if (!own.TryGetValue(kid, out l)) { l = new List<T>(); l.Add(ownerType); own[kid] = l; return true; }
+            if (l.Count < max && !l.Contains(ownerType)) l.Add(ownerType);
+            return false;
+        }
+
+        // a noted kid is a cascade when the Dispose of ANY of its owner types is on the stack
+        public static bool AnyOwner<T>(List<T> owners, Predicate<T> onStack)
+        {
+            if (owners == null) return false;
+            foreach (T t in owners) if (onStack(t)) return true;
+            return false;
+        }
+
+        // O2: a threaded game object (its own script task: Sim, Lot, MarineLifeBase, MinorPet, BirdCage, any mod class) never sees a
+        // managed reset (DoRootReset resets synchronously only a non-simulating object), so it refuses the pass like the named list
+        public static bool ResetExcluded(IEnumerable<string> typeAndBaseNames, bool threaded) { return threaded || ResetExcluded(typeAndBaseNames); }
+
+        // O3-b: "recloud: frozen-check lot=0x.. kill-after-pagein=[ids]" (Split under kLineMax)
+        public static List<string> KillLines(ulong lot, List<ulong> ids)
+        {
+            string l = "recloud: frozen-check lot=0x" + lot.ToString("X16");
+            return Split(l, l, "kill-after-pagein", ids);
+        }
+
         public static bool TimedOut(long t0Us, long nowUs) { return nowUs - t0Us > kCapUs; }
 
         // sim ticks the lot was frozen: what a cancel (and the end of the drop) shifts each lot timer by
@@ -82,6 +174,13 @@ namespace Ts3Fixes
         // the stack). Records before seq0 always count. cascade null = none forgiven (the plain S4 rule).
         public static bool GameCensus(int from, int seq0, int head, Converter<int, int> flag, Converter<int, ulong> idOf, ICollection<ulong> census, Predicate<ulong> cascade, List<ulong> found)
         {
+            return GameCensus(from, seq0, head, flag, idOf, census, cascade, null, found);
+        }
+
+        // docs/399 sec. 10.3 O3-b: with killD set, a game record at or after seq0 that is no cascade goes to killD (destroyed again after
+        // the page-in: the game's own destroy, kept) instead of found; records before seq0 (the lot changed in F) still count as found
+        public static bool GameCensus(int from, int seq0, int head, Converter<int, int> flag, Converter<int, ulong> idOf, ICollection<ulong> census, Predicate<ulong> cascade, List<ulong> killD, List<ulong> found)
+        {
             Dictionary<ulong, bool> c = new Dictionary<ulong, bool>();
             foreach (ulong id in census) c[id] = true;
             for (int q = from; q < head; q++)
@@ -90,6 +189,7 @@ namespace Ts3Fixes
                 if (f < 0 || id == 0) return false;
                 if (f != 0 || !c.ContainsKey(id) || found.Contains(id)) continue;
                 if (q >= seq0 && cascade != null && cascade(id)) continue;
+                if (q >= seq0 && killD != null) { if (!killD.Contains(id)) killD.Add(id); continue; }
                 found.Add(id);
             }
             return true;

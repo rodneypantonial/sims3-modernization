@@ -51,6 +51,52 @@ namespace Ts3Fixes
             return sHhToo == 1;
         }
 
+        // docs/399 sec. 10.2 O1-b: an NPC acting for a household plan counts as household for cuts (refusals): its interaction is
+        // linked to a household-scope Sim's (a social, a date step), or it shares a situation with one (visit, party guest or host,
+        // date, group / follower: every Sim field or Sim collection of each of its situations is read). Any exception = true
+        // (unknown scope counts as household). Never lifted by HouseholdToo (a cut). Pure model: FrozenPageOutCore.Linked.
+        public static bool HhLinkedNpc(Sim npc, Sims3.Gameplay.Interactions.InteractionInstance ii)
+        {
+            try
+            {
+                Sims3.Gameplay.Interactions.InteractionInstance li = ii == null ? null : ii.LinkedInteractionInstance;
+                bool linked = li != null && li.InstanceActor != null && li.InstanceActor != npc && IsPlayerSim(li.InstanceActor);
+                bool sit = false;
+                if (!linked && npc != null && npc.Autonomy != null && npc.Autonomy.SituationComponent != null && npc.Autonomy.SituationComponent.Situations != null)
+                    foreach (Sims3.Gameplay.Autonomy.Situation s in npc.Autonomy.SituationComponent.Situations) if (s != null && HhInSituation(s, npc)) { sit = true; break; }
+                return FrozenPageOutCore.Linked(linked, sit, false);
+            }
+            catch (Exception) { return FrozenPageOutCore.Linked(false, false, true); }
+        }
+
+        static readonly System.Collections.Generic.Dictionary<Type, System.Reflection.FieldInfo[]> sHlFields = new System.Collections.Generic.Dictionary<Type, System.Reflection.FieldInfo[]>();
+        const int kHlCollMax = 64;   // shortcut: a longer Sim list is read only up to here; parties and groups are far smaller
+
+        // a household-scope Sim (other than the NPC) in a Sim field or Sim collection of the situation (Host, Guests, mLeader, mFollowers, ...)
+        static bool HhInSituation(object s, Sim npc)
+        {
+            System.Reflection.FieldInfo[] fs;
+            if (!sHlFields.TryGetValue(s.GetType(), out fs))
+            {
+                System.Collections.Generic.List<System.Reflection.FieldInfo> r = new System.Collections.Generic.List<System.Reflection.FieldInfo>();
+                for (Type b = s.GetType(); b != null && b != typeof(object); b = b.BaseType)
+                    foreach (System.Reflection.FieldInfo f in b.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                        if (typeof(Sim).IsAssignableFrom(f.FieldType) || (typeof(System.Collections.IEnumerable).IsAssignableFrom(f.FieldType) && f.FieldType.IsGenericType && Array.Exists(f.FieldType.GetGenericArguments(), a => typeof(Sim).IsAssignableFrom(a)))) r.Add(f);
+                fs = r.ToArray(); sHlFields[s.GetType()] = fs;
+            }
+            foreach (System.Reflection.FieldInfo f in fs)
+            {
+                object v = f.GetValue(s);
+                Sim one = v as Sim;
+                if (one != null) { if (one != npc && IsPlayerSim(one)) return true; continue; }
+                System.Collections.IEnumerable e = v as System.Collections.IEnumerable;
+                if (e == null) continue;
+                int n = 0;
+                foreach (object x in e) { if (n++ >= kHlCollMax) break; Sim m = x as Sim; if (m != null && m != npc && IsPlayerSim(m)) return true; }
+            }
+            return false;
+        }
+
         public static bool HouseholdExempt(Sim s)
         {
             return IsPlayerSim(s) && !HouseholdLift(s);  // HouseholdTooCore.Exempt is its offline model

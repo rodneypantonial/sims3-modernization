@@ -354,6 +354,22 @@ namespace Ts3Fixes
         static List<RcRouter> sRcRouters = new List<RcRouter>();
         static RcWalk sRcOp;
 
+        // docs/399 sec. 10.2 O1-a (frozen op only, right after the census): the household facts of RcFacts and the §167 held check. null = go on.
+        // The NPC facts (occupied, users, refs, routes) are left to the full decide after the reset, which clears them.
+        static string RcPreDecide(Lot lot, List<ulong> vector)
+        {
+            CloudedCore.LotFacts f = RcFacts(lot, vector);
+            if (sRcUnitHb != 0 && lot.LotId == sRcUnitHb) f.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: as the full decide
+            int known = f.HouseholdKnown == CloudedCore.kYes ? CloudedCore.kNo : f.HouseholdKnown == CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kUnknown;
+            int r = FrozenPageOutCore.PreDecide(
+                new int[] { f.WorldLot, known, f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.HouseholdNear, f.SelectedNear, CldHeld(lot, Household.ActiveHousehold) },
+                new int[] { CloudedCore.kWorldLot, CloudedCore.kNoHousehold, CloudedCore.kActive, CloudedCore.kHome, CloudedCore.kHouseholdProperty, CloudedCore.kHouseboat, CloudedCore.kHouseholdNear, CloudedCore.kSelectedNear, CloudedCore.kHouseholdHeld },
+                CloudedCore.kUnknownFact);
+            if (r < 0) return null;
+            sRcLastReason = r;
+            return CloudedCore.Name(r) + (r == CloudedCore.kUnknownFact ? " (unknown scope)" : "");
+        }
+
         // live facts for CloudedCore.RecloudDecide; any walk that throws leaves its fact unknown (= refuse)
         static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids)
         {
@@ -1117,6 +1133,21 @@ namespace Ts3Fixes
             try { TlLightsOut(lot); } catch (Exception) { }   // docs/404 rank 2: log-only check of the holiday lights at page-out
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);
+            if (stepped)
+            {
+                // docs/399 sec. 10.2 O1-a: the household facts decide before the freeze acts (Global hold, reset, NPC user cancels): a household
+                // property, home, active, held or near lot (or one of unknown scope) is refused here, untouched. The full decide below still runs.
+                string pre = null;
+                try { pre = RcPreDecide(lot, vector); }
+                catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }
+                if (pre != null)
+                {
+                    c[kRcRefused]++; c[kFpoGap]++;
+                    string rp = "recloud refused lot=0x" + id.ToString("X16") + ": " + pre + " (before the freeze acts)";
+                    DiagLine(rp);
+                    ans[0] = "recloud: " + rp; yield break;
+                }
+            }
             if (stepped) yield return true;
             List<string> pose = RcPose(id);
             Dictionary<string, string> fieldRefs = RcRefs(vector);
@@ -1280,6 +1311,7 @@ namespace Ts3Fixes
             // counts only from there), Ours / Game = outside object ids with a record of that kind, RingLost = reads that found records gone
             public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
             public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, T0 = CbNowUs(); public string Cancel;
+            public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
@@ -1353,12 +1385,13 @@ namespace Ts3Fixes
             // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
             RcSliceAbsorb(s);
             int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
-            bool fz = FpoFrozen(s.Id);   // docs/399 sec. 14.4: a frozen drop notes each owner's kids first
+            bool fz = FpoFrozen(s.Id), noteOnly = false;   // docs/399 sec. 14.4: a frozen drop notes each owner's kids first
+            if (fz && FrozenPageOutCore.PreNote(true, s.OwnNext, s.Vector.Count)) noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);   // sec. 10.3: all owners before any destroy, sliced
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             sMgOwn++;   // docs/402: the drop's own writes are never guarded
             try
             {
-            while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
+            while (!noteOnly && s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
             {
                 int i = s.Next++;
                 if (i < s.Vector.Count)
@@ -1383,6 +1416,7 @@ namespace Ts3Fixes
             }
             }
             finally { sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); }
+            if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // sec. 10.3 O4: handles added in this slice start now
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
             if (budgetUs != long.MaxValue) { if (us > s.MaxSliceUs) s.MaxSliceUs = us; if (s.AbsorbUs > s.MaxAbsorbUs) s.MaxAbsorbUs = s.AbsorbUs; }   // budgeted slices only (not a flush, not the end checks)
@@ -1643,6 +1677,7 @@ namespace Ts3Fixes
             else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
             // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
+            if (lot != null) FpoKillAfterPageIn(k.Id);   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
             if (why == null && lot != null) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
             CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {
@@ -2028,7 +2063,7 @@ namespace Ts3Fixes
         {
             {
                 int st = CloudedIc.PagedState(Lo(id), Hi(id));
-                if (!RecloudCore.SavePageIn(st)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
+                if (!RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
                 long t0 = CbNowUs();
                 CbPageIn(id, "save");
                 // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task

@@ -124,7 +124,7 @@ namespace Ts3Fixes
                 ObjectSpawner sp = self as ObjectSpawner;
                 CbSpawnPlaced(sp, retObj);   // docs/370 §104 R2b: spawner-placed ids for the clouded census
                 // docs/370 §106 kCloudedSpawnGate: SgGate at every exit, a gated spawn placed inside a clouded lot is destroyed
-                if (sSpkIn || sp == null || retObj == null) { PlaceOrig(ref retObj, deleteObjOnFailure, booleanConstraints); SgGate(ref retObj); return; }
+                if (sSpkIn || sp == null || retObj == null) { PlaceOrig(ref retObj, deleteObjOnFailure, booleanConstraints); SgGate(sp, ref retObj); return; }
                 int[] c = PatchCounters();
                 SpkState st = null;
                 int nFails = Instantiator.kSpawnerSkipFails;
@@ -138,7 +138,7 @@ namespace Ts3Fixes
                             SpkFallback(sp, ref retObj, deleteObjOnFailure);
                             st.Since++;
                             c[3424]++;
-                            SgGate(ref retObj);
+                            SgGate(sp, ref retObj);
                             return;
                         }
                     }
@@ -167,7 +167,7 @@ namespace Ts3Fixes
                                 + ", obj " + (retObj != null ? retObj.GetType().Name : "null(deleted)") + ", " + HcSimTime());
                     }
                 }
-                SgGate(ref retObj);
+                SgGate(sp, ref retObj);
             }
             public void PlaceOrig(ref IGameObject retObj, bool deleteObjOnFailure, FindGoodLocationBooleans booleanConstraints) { } // receives ObjectSpawner.TryPlaceSpawnedObjectInWorld(ref, bool, constraints)
 
