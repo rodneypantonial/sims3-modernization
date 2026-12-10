@@ -248,7 +248,7 @@ static int ClSlBeginImpl(ClU64 id, DWORD budgetUs) {
     ClSlLoad& L = g_clSlL;
     if (L.on || L.rcReady) return -2;  // busy: one in flight, or its rc not read yet (as g_clReq)
     if (!g_clSlOn) return ClPageInImpl(id);
-    ClSlDropFree();  // docs/384 §16: also after a fault (no ClSlStart then)
+    if (const int nFreed = ClSlDropFree()) Log("sliced-pagein: dropped fibers freed n=%d total=%ld", nFreed, (long)ts3native_counters.spFiberFreed);  // docs/384 §16: also after a fault (no ClSlStart then)
     if (g_clSlBad) return ClSlRefused(id, "a fault in an earlier sliced page-in"), ClPageInImpl(id);
     const LONGLONG t = ClQpc();
     memset(&L, 0, sizeof L);
