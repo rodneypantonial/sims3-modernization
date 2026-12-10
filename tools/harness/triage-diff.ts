@@ -164,7 +164,7 @@ export function sliceJobLog(text: string, from: string, to: string): string[] {
   }
   return out;
 }
-export const failed = (r: any) => r.pass === false || (r.exitCode ?? 0) !== 0 || (r.verdict ?? []).some((v: string) => /^(SOFT )?FAIL/.test(v));
+export const failed = (r: any) => r.pass === false || (r.exitCode ?? 0) !== 0 || (r.verdict ?? []).some((v: string) => /^(SOFT )?FAIL|^[\w-]+: FAIL/.test(v));   // also the job line "<repro-id>: FAIL: n soft step failure(s)"
 export const gitInBuild = (cwd: string): InBuild => {
   const memo = new Map<string, boolean | undefined>();
   return (fix, build) => {
@@ -247,6 +247,8 @@ function selfCheck() {
   assert.deepEqual(checks(['FAIL: forbidden log lines: log /a; b/ 1 lines (want <= 0); log /c/ 2 lines (want <= 0)', 'REPORT: FAIL-ish', 'clouded-born-sv: FAIL: 1 soft step failure(s): x', 'PASS: y']),
     ['forbidden log lines: log /a; b/ 1 lines (want <= 0)', 'forbidden log lines: log /c/ 2 lines (want <= 0)']);
   // job log slice by UTC time, untimed lines follow the last timed one
+  assert.ok(failed({ pass: true, verdict: ['clouded-sweep-ip: FAIL: 1 soft step failure(s): step 15'] }), 'job-level soft FAIL line counts as failed');
+  assert.ok(!failed({ pass: true, verdict: ['sweep 0x08F3: PASS census=equal', 'clouded-sweep-ip: PASS: steps done'] }));
   assert.deepEqual(sliceJobLog('20:11:00 a\n20:16:50 b\nFAIL: step failed\n20:17:00 c', '2026-12-05T20:11:30Z', '2026-12-05T20:16:53Z'), ['20:16:50 b', 'FAIL: step failed']);
   assert.deepEqual(joinPieces('ts3fixes: a\nts3fixes: + b\nx'), ['ts3fixes: ab', 'x']);
   {   // docs/370 §145: identity entries named in the report (static name when the game logged none); cap with a more line
