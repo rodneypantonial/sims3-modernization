@@ -26,6 +26,7 @@ static class NpcPopTest
         Check(NpcPopCore.GreetChanged(4, 1, 3, -1), "ungreet removes lot and list: changed");
         Check(!NpcPopCore.GreetChanged(2, -1, 2, -1), "ungreet of a lot never greeted: no change");
         Check(NpcPopCore.GreetChanged(2, 1, 2, -1), "ungreet removes the last Sim only: changed");
+        Check(NpcPopCore.GreetChanged(3, 1, 4, 1), "greeted-lot count moved, per-Sim list equal: changed");
         // SendHome(on, inScope, hasHome, created)
         Check(NpcPopCore.SendHome(true, true, true, false) == NpcPopCore.kSendGuard, "home, no Sim, NPC: guarded");
         Check(NpcPopCore.SendHome(true, false, true, false) == NpcPopCore.kSendExempt, "household without sendhomenullhh: EA's");
@@ -40,6 +41,7 @@ static class NpcPopTest
         // Reinstantiated(last, now)
         Check(NpcPopCore.Reinstantiated(1000f, 1100f), "again after 100 min: churn");
         Check(!NpcPopCore.Reinstantiated(1000f, 1180f), "again after 180 min: not counted");
+        Check(!NpcPopCore.Reinstantiated(1000f, 900f), "clock went back (new world): not counted");
         Check(!NpcPopCore.Reinstantiated(-1f, 10f), "first seen: not counted");
         // FireBuffChanged(lotHasFire, otherSimOnFire)
         Check(NpcPopCore.FireBuffChanged(false, false), "only this Sim could set the lot on fire: changed");
