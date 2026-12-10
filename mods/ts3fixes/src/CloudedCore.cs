@@ -844,17 +844,28 @@ namespace Ts3Fixes
         {
             switch (season) { case kSeasonSummer: return kSeasonSpring; case kSeasonFall: return kSeasonSummer; case kSeasonWinter: return kSeasonFall; default: return kSeasonWinter; }
         }
-        // the season at a tick, from the memory log of season transitions (times ascending, ids = the season that began) kept since
-        // logStart; cur = today's season. Before the log starts the season is unknown: today's (collapse, never a guess).
-        public static int SeasonAt(IList<long> times, IList<int> seasons, long logStart, long tick, int cur)
+        public static bool IsSeason(int s) { return s == kSeasonSummer || s == kSeasonFall || s == kSeasonWinter || s == kSeasonSpring; }
+        // the season at a tick, from the memory log of season transitions (times ascending, ids = the season that began, prevs = the
+        // season it ended, SeasonTransitionEvent.PreviousSeason) kept since logStart; cur = today's season (live). Before the log
+        // starts the season is unknown: today's (collapse, never a guess). docs/370 §54.8 + season settings live (docs/408):
+        // the player can disable seasons and change lengths in Options mid-game, so EA's order skips disabled seasons
+        // (ProgressManager.GetNextEnabledSeason [verified]) and the season before the first entry is the logged one; the natural
+        // order (SeasonBefore) only when no prevs were logged. A logged season that is now disabled stays: those days were that
+        // season on a loaded lot too. A record that is no season id maps to today's (never throws).
+        public static int SeasonAt(IList<long> times, IList<int> seasons, IList<int> prevs, long logStart, long tick, int cur)
         {
             if (times == null || seasons == null || tick < logStart) return cur;
             int n = Math.Min(times.Count, seasons.Count);
             if (n == 0) return cur;
-            if (tick < times[0]) return SeasonBefore(seasons[0]);
-            int k = 0;
-            for (int i = 0; i < n; i++) if (times[i] <= tick) k = i;
-            return seasons[k];
+            int s;
+            if (tick < times[0]) s = prevs != null && prevs.Count > 0 ? prevs[0] : SeasonBefore(seasons[0]);
+            else
+            {
+                int k = 0;
+                for (int i = 0; i < n; i++) if (times[i] <= tick) k = i;
+                s = seasons[k];
+            }
+            return IsSeason(s) ? s : cur;
         }
         // what one replayed plant growth day does: kSjCall = EA's EvaluatePlantGrowth as today, kSjSkip = no growth (a dormant day),
         // kSjGrow = the growth step alone (AutoGrow) with the seasonal flags cleared, because today's frost would stop the callback (only when today is dormant).

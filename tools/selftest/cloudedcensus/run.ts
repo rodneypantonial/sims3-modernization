@@ -126,6 +126,17 @@ console.log('hidden objects counted as they are now ok');
   if (carryOk(born.replace('CbStateMk(lot, id, null, "pagein", CbCarryHidden(id))', 'CbStateMk(lot, id, null, "pagein")'), wt) || carryOk(born, wt.replace('CbState(lot, id, null, carriedHidden);', 'CbState(lot, id, null, 0);'))) { console.log('FAIL §193 wiring mutant survived'); process.exit(1); }
   console.log('§193 page-in hidden carry wired, 2 mutants killed');
 }
+// docs/408 season settings live: the season log keeps each transition's previous season (EA skips disabled seasons) and the
+// plant catch-up passes it to SeasonAt; mutants with either piece dropped must fail the same check.
+{
+  const sm = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSeasonMutations.cs'), 'utf8');
+  const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8');
+  const prevOk = (m: string, c: string) => m.includes('SmAdd(sSmSeasonP, (int)s.PreviousSeason);') && m.includes('sSmSeasonS.Clear(); sSmSeasonP.Clear();')
+    && c.includes('CloudedCore.SeasonAt(sSmSeasonT, sSmSeasonS, sSmSeasonP, sSmLogStart, tick,');
+  if (!prevOk(sm, cu)) { console.log('FAIL docs/408: season log must record PreviousSeason and the catch-up must pass it'); process.exit(1); }
+  if (prevOk(sm.replace(' SmAdd(sSmSeasonP, (int)s.PreviousSeason);', ''), cu) || prevOk(sm.replace(' sSmSeasonP.Clear();', ''), cu) || prevOk(sm, cu.replace('sSmSeasonS, sSmSeasonP, sSmLogStart', 'sSmSeasonS, null, sSmLogStart'))) { console.log('FAIL docs/408 wiring mutant survived'); process.exit(1); }
+  console.log('docs/408 season previous-season log wired, 3 mutants killed');
+}
 
 // docs/370 §43.4: an untagged non-residential lot gets its venue type from an object count at Lot.PostWorldLoad, so the mark
 // pins it (UntaggedVenue), and a page-in from an older list recounts it once the objects are in.
@@ -289,7 +300,12 @@ const mutants: [string, string, string][] = [
   ['season jump: unknown season trusted', 'if (sheltered || !seasonKnown) return kSjCall;', 'if (sheltered) return kSjCall;'],
   ['season jump: grow without frost today', 'return nowDormant && canGrow ? kSjGrow : kSjCall;', 'return canGrow ? kSjGrow : kSjCall;'],
   ['season jump: no grow step fallback', 'return nowDormant && canGrow ? kSjGrow : kSjCall;', 'return nowDormant ? kSjGrow : kSjCall;'],
-  ['season jump: before the first transition', 'if (tick < times[0]) return SeasonBefore(seasons[0]);', 'if (tick < times[0]) return cur;'],
+  ['season jump: before the first transition', 'if (tick < times[0]) s = prevs != null && prevs.Count > 0 ? prevs[0] : SeasonBefore(seasons[0]);', 'if (tick < times[0]) s = cur;'],
+  // docs/408 season settings live
+  ['season settings: logged previous season ignored', 's = prevs != null && prevs.Count > 0 ? prevs[0] : SeasonBefore(seasons[0]);', 's = SeasonBefore(seasons[0]);'],
+  ['season settings: natural-order fallback lost', 's = prevs != null && prevs.Count > 0 ? prevs[0] : SeasonBefore(seasons[0]);', 's = prevs != null && prevs.Count > 0 ? prevs[0] : cur;'],
+  ['season settings: bad record not mapped', 'return IsSeason(s) ? s : cur;', 'return s;'],
+  ['season settings: season id set too wide', '|| s == kSeasonWinter || s == kSeasonSpring; }', '|| s == kSeasonWinter || s == kSeasonSpring || s == 3; }'],
   ['season jump: log start ignored', 'if (times == null || seasons == null || tick < logStart) return cur;', 'if (times == null || seasons == null) return cur;'],
   ['season jump: first transition not last', 'for (int i = 0; i < n; i++) if (times[i] <= tick) k = i;', 'for (int i = 0; i < n; i++) if (times[i] <= tick) { k = i; break; }'],
   // docs/370 §54.7 plausible catch-up

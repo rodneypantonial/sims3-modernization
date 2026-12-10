@@ -322,11 +322,11 @@ static class CloudedCensusTest
         {
             long[] lt = { 100, 200, 300 }; int[] ls = { CloudedCore.kSeasonFall, CloudedCore.kSeasonWinter, CloudedCore.kSeasonSpring };
             int W = CloudedCore.kSeasonWinter, SP = CloudedCore.kSeasonSpring, SU = CloudedCore.kSeasonSummer, FA = CloudedCore.kSeasonFall;
-            Check(CloudedCore.SeasonAt(lt, ls, 0, 50, SP) == SU, "season: before the first logged transition (Fall) it was Summer");
-            Check(CloudedCore.SeasonAt(lt, ls, 0, 150, SP) == FA && CloudedCore.SeasonAt(lt, ls, 0, 250, SP) == W && CloudedCore.SeasonAt(lt, ls, 0, 350, SP) == SP, "season: each tick reads the last transition at or before it");
-            Check(CloudedCore.SeasonAt(lt, ls, 0, 200, SP) == W && CloudedCore.SeasonAt(lt, ls, 0, 199, SP) == FA, "season: the boundary tick belongs to the new season");
-            Check(CloudedCore.SeasonAt(lt, ls, 120, 50, SP) == SP, "season: before the log started = today's season (collapse)");
-            Check(CloudedCore.SeasonAt(new long[0], new int[0], 0, 50, W) == W, "season: empty log = today's season");
+            Check(CloudedCore.SeasonAt(lt, ls, null, 0, 50, SP) == SU, "season: before the first logged transition (Fall) it was Summer");
+            Check(CloudedCore.SeasonAt(lt, ls, null, 0, 150, SP) == FA && CloudedCore.SeasonAt(lt, ls, null, 0, 250, SP) == W && CloudedCore.SeasonAt(lt, ls, null, 0, 350, SP) == SP, "season: each tick reads the last transition at or before it");
+            Check(CloudedCore.SeasonAt(lt, ls, null, 0, 200, SP) == W && CloudedCore.SeasonAt(lt, ls, null, 0, 199, SP) == FA, "season: the boundary tick belongs to the new season");
+            Check(CloudedCore.SeasonAt(lt, ls, null, 120, 50, SP) == SP, "season: before the log started = today's season (collapse)");
+            Check(CloudedCore.SeasonAt(new long[0], new int[0], null, 0, 50, W) == W, "season: empty log = today's season");
             Check(CloudedCore.SeasonBefore(SU) == SP && CloudedCore.SeasonBefore(SP) == W && CloudedCore.SeasonBefore(W) == FA && CloudedCore.SeasonBefore(FA) == SU, "season: cycle Spring Summer Fall Winter");
             // summer -> winter (today winter, frost on): summer days grow, winter days skip; vanilla-today would skip both
             Check(CloudedCore.SeasonJumpAction(false, true, false, true, true) == CloudedCore.kSjGrow, "summer day, winter today: growth step alone");
@@ -344,10 +344,30 @@ static class CloudedCensusTest
             for (int d = 0; d < 6; d++)
             {
                 long tick = 140 + d * 20;   // 140..240, boundary at 200
-                int a = CloudedCore.SeasonJumpAction(false, true, CloudedCore.SeasonAt(lt, ls, 0, tick, W) == W, true, true);
+                int a = CloudedCore.SeasonJumpAction(false, true, CloudedCore.SeasonAt(lt, ls, null, 0, tick, W) == W, true, true);
                 if (a == CloudedCore.kSjGrow) grow++; else if (a == CloudedCore.kSjSkip) skip++;
             }
             Check(grow == 3 && skip == 3, "window across the boundary: 3 fall days grow, 3 winter days skip (not 6 skipped)");
+            // docs/408 season settings live: Options can disable seasons and change lengths mid-game (EA walks only enabled seasons)
+            {
+                // Fall + Winter disabled: Spring began at 100 after Summer, Summer at 200 after Spring; today Summer
+                long[] dt = { 100, 200 }; int[] ds = { SP, SU }, dp = { SU, SP };
+                Check(CloudedCore.SeasonAt(dt, ds, dp, 0, 50, SU) == SU, "settings: before the first entry = its logged previous season (Summer), not the natural Winter");
+                Check(CloudedCore.SeasonAt(dt, ds, null, 0, 50, SU) == W, "settings: without prevs the natural order (old behaviour) says Winter");
+                int sk = 0;
+                for (int d = 0; d < 10; d++) if (CloudedCore.SeasonJumpAction(false, true, CloudedCore.SeasonAt(dt, ds, dp, 0, 20 + d * 20, SU) == W, false, true) == CloudedCore.kSjSkip) sk++;
+                Check(sk == 0, "settings: a span over a disabled Winter has no winter day to skip");
+                // lengths changed mid-game: Fall 30 ticks (shortened), Winter 270 (lengthened); the log times carry the lengths
+                long[] lt2 = { 100, 130, 400 }; int[] ls2 = { FA, W, SP }, lp2 = { SU, FA, W };
+                Check(CloudedCore.SeasonAt(lt2, ls2, lp2, 0, 129, SP) == FA && CloudedCore.SeasonAt(lt2, ls2, lp2, 0, 130, SP) == W && CloudedCore.SeasonAt(lt2, ls2, lp2, 0, 399, SP) == W && CloudedCore.SeasonAt(lt2, ls2, lp2, 0, 400, SP) == SP, "settings: changed lengths read from the logged transition times");
+                // current season disabled mid-season: EA ends it early (GetEndTimeForSeason half a transition), the log holds the early end
+                long[] lt3 = { 100, 112 }; int[] ls3 = { W, SP }, lp3 = { FA, W };
+                Check(CloudedCore.SeasonAt(lt3, ls3, lp3, 0, 111, SP) == W && CloudedCore.SeasonAt(lt3, ls3, lp3, 0, 112, SP) == SP, "settings: a disabled current season ends at its logged early end");
+                // a record that is no season id maps to today's season, never throws
+                Check(CloudedCore.SeasonAt(dt, new[] { 0, 99 }, dp, 0, 150, SU) == SU && CloudedCore.SeasonAt(dt, ds, new[] { 3 }, 0, 50, FA) == FA, "settings: a record that is no season maps to today's");
+                Check(CloudedCore.SeasonAt(dt, ds, new int[0], 0, 50, SU) == W, "settings: an empty prevs list falls back to the natural order");
+                Check(CloudedCore.IsSeason(SU) && CloudedCore.IsSeason(FA) && CloudedCore.IsSeason(W) && CloudedCore.IsSeason(SP) && !CloudedCore.IsSeason(0) && !CloudedCore.IsSeason(3) && !CloudedCore.IsSeason(16), "settings: season ids are EA's flags 1 2 4 8");
+            }
         }
         // fishing spot net state: active 8:00, deplete 10:00, inactive 20:00. Out 9:00 day 1 -> 21:00 day 2 (dt 36): inactive, deplete set
         Check(CloudedCore.FishNet(11, 23, 13, 36) == (CloudedCore.kFnDeactivate | CloudedCore.kFnDeplete), "fish: ends on the 20:00 deactivate, deplete after the last activate");
