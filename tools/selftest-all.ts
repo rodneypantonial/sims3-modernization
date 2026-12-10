@@ -200,6 +200,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/bathtwin/run.ts': CSC,
   'tools/selftest/nullservice/run.ts': CSC,
   'tools/selftest/vacation/run.ts': CSC,
+  'tools/selftest/linestale/run.ts': CSC,
   'tools/selftest/uniformbackup/run.ts': CSC,
   'tools/selftest/convturn/run.ts': CSC,
   'tools/selftest/savecleanup/run.ts': CSC,

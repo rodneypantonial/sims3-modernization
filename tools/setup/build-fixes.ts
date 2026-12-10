@@ -203,6 +203,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLineSwitchPc value="False" />
     <kBookSkipUnseen value="True" />
     <kAlibiWalk value="False" />
+    <kLineStale value="False" />
+    <kLineStaleHh value="False" />
+    <kLineStaleLog value="False" />
+    <kLineStaleMinutes value="5" />
     <kAlibiWalkLog value="False" />
     <kAlibiWalkMinM value="60" />
     <kAlibiWalkTailM value="10" />

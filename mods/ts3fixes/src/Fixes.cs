@@ -1895,6 +1895,9 @@ namespace Ts3Fixes
         // switched) / plans to candidates / errors. 4610-4614 are left to the pending npcloops PR (post/npcloops-1123).        // [4660-4669] left to pending PRs (hotpaths 4660-4661, spotwaitattr up to 4665).
         // [4670-4679] reactoverlay (ReactOverlay.cs, docs/686 §26): overlaid now / from the queue / would, off / queued by EA / dropped stale /
         // would drop, off / queued that ran / their summed ms / max ms / errors.
+        // [4680-4686] linestale (LineStale.cs, docs/686 §29; the same slots as the combo branch): heads dropped / would, off / kept (household
+        // head without linestalehh) / stale kind: queued behind another action / ended without leaving the line / errors / ended, still in the
+        // use list, away from it.
         // [4700-4710] elevskip / elevtriplog (ElevSkip.cs, docs/686 §33): set through, unseen NPCs / with fade / would, off / NPC in view kept /
         // household exempt / repeat kept / no exit spot / errors / car launches / riders at launch / one-rider launches.
         // [4721] elevskiphhunseen (ElevSkip.cs, docs/686 §33): set through, household, unseen.
@@ -2912,6 +2915,9 @@ namespace Ts3Fixes
                 case "sprelcount": return Instantiator.kSpRelCount;
                 case "spcollectnull": return Instantiator.kSpCollectNull;
                 case "spclonedict": return Instantiator.kSpCloneDict;
+                case "linestale": return Instantiator.kLineStale;  // LineStale.cs (docs/686 §29): a line head whose action ended or sits queued behind another action leaves the line after 5 sim-min, NPC heads, off
+                case "linestalehh": return Instantiator.kLineStaleHh;  // LineStale.cs (docs/686 §29): household and selected heads too, off
+                case "linestalelog": return Instantiator.kLineStaleLog;  // LineStale.cs (docs/686 §29): one line per case, off
                 case "splotlookup": return Instantiator.kSpLotLookup;
                 case "spbucketindex": return Instantiator.kSpBucketIndex;
                 case "spcreatemovein": return Instantiator.kSpCreateMoveIn;
