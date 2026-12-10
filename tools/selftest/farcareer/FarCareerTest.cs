@@ -219,6 +219,35 @@ static class FarCareerTest
             Ok(p == 80 && FC.TakeDue(cr) == 0, cls[k] + ": paid once at the apply");
         }
 
+        // Seasons holiday (docs/409 rows 15 / 16): a paid day off at EA's amount (GetPayForPto = pay x day length = a shift's pay),
+        // no shift, no performance step, read live at each settle (the calendar can change between two settles)
+        {
+            long holiDay = 3;   // Wednesday
+            FC.Tune ht = Fixed(5f); ht.Holiday = delegate(long d) { return d == holiDay; };
+            FC.Rec hr = Rec(0, 0f);
+            FC.Settle hs = FC.Run(hr, Office(9, 0), ht, 7 * 24, false);   // Sun..Sat: Mon Tue Wed(holiday) Thu Fri
+            Ok(hs.Holidays == 1 && hs.Shifts == 4 && hs.Pay == 5 * 8 * 20 && hr.Perf == 20f, "holiday: paid day off, 4 shifts, perf only for 4");
+            Ok(hr.Shifts == 4 && hr.Paid == 800, "holiday: record counts 4 shifts, pays 5 days");
+            hr = Rec(0, 0f); hs = FC.Run(hr, Office(9, 0), Fixed(5f), 7 * 24, false);   // no probe: the old behaviour
+            Ok(hs.Holidays == 0 && hs.Shifts == 5 && hs.Pay == 800, "holiday: no probe = every work day is a shift");
+            hr = Rec(0, 0f); FC.Settle first = FC.Run(hr, Office(9, 0), ht, 3 * 24 + 5, false);   // before the holiday shift
+            holiDay = 4;   // the player moved the holiday: the next settle reads it live
+            FC.Settle second = FC.Run(hr, Office(9, 0), ht, 7 * 24, false);
+            Ok(first.Holidays == 0 && second.Holidays == 1 && second.Shifts == 2 && hr.Shifts + 0 == 4 && hr.Paid == 800, "holiday: calendar read live per settle");
+            // holiday on a day off (Sunday): nothing
+            holiDay = 0; hr = Rec(0, 0f); hs = FC.Run(hr, Office(9, 0), ht, 7 * 24, false);
+            Ok(hs.Holidays == 0 && hs.Shifts == 5, "holiday: on a non-work day nothing changes");
+            // a shift still running at a go-live (close) on the holiday: the day is paid in full, no partial, not paid again
+            holiDay = 1; hr = Rec(0, 0f); hs = FC.Run(hr, Office(9, 0), ht, 24 + 13, true);
+            FC.Settle again = FC.Run(hr, Office(9, 0), ht, 24 + 20, true);
+            Ok(hs.Holidays == 1 && hs.Pay == 160 && !hs.Partial && again.Pay == 0 && again.Holidays == 0 && hr.Perf == 0f, "holiday: running shift at close paid in full once, no perf");
+            // an open (not closed) settle inside the holiday shift: paid at the start, not waiting
+            holiDay = 1; hr = Rec(0, 0f); hs = FC.Run(hr, Office(9, 0), ht, 24 + 13, false);
+            Ok(hs.Holidays == 1 && hs.Pay == 160 && hr.FromH == 24 + 13, "holiday: open settle pays at the shift start");
+            // far Sims are never household / selected / unknown: a player record is refused before any settle
+            Ok(FC.DetachRule(true, true, true, false, false) == FC.RPlayer, "holiday: household / selected / unknown scope never far");
+        }
+
         Console.WriteLine("farcareer selftest: " + sPass + " passed, " + sFail + " failed");
         return sFail == 0 ? 0 : 1;
     }

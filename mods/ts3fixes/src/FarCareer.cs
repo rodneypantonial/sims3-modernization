@@ -6,6 +6,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Seasons;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using FC = Ts3Fixes.FarCareerCore;
@@ -59,7 +60,25 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, Career> sFcJob = new Dictionary<ulong, Career>();
         static readonly Dictionary<ulong, bool> sFcSeenRefused = new Dictionary<ulong, bool>();
         static readonly Dictionary<ulong, string> sFcBack = new Dictionary<ulong, string>();   // last reattach per id (harness)
-        static readonly FC.Tune sFcTune = new FC.Tune();
+        static readonly FC.Tune sFcTune = MakeFcTune();
+
+        static FC.Tune MakeFcTune() { FC.Tune t = new FC.Tune(); t.Holiday = FcHoliday; return t; }
+
+        // EA's HolidayManager.IsThisDayAHoliday at noon of that sim day (docs/409 rows 15 / 16), asked at every settle and every
+        // hand-back, never cached: the calendar can be edited mid-game. EA keeps one holiday (current or next); a day it no longer
+        // knows (a holiday long past) counts as a work day [inferred, I-797-2].
+        static bool FcHoliday(long day)
+        {
+            try
+            {
+                HolidayManager hm = HolidayManager.Instance;
+                if (hm == null) return false;
+                DateAndTime t = SimClock.CurrentTime();
+                t.Ticks += SimClock.ConvertToTicks((float)(day * 24.0 + 12.0 - FcNowH()), TimeUnit.Hours);
+                return hm.IsThisDayAHoliday(t);
+            }
+            catch (Exception) { return false; }
+        }
         static double sFcPassH = -1;
         static int sFcSeenCount = -1, sFcLines;
         static bool sFcDue;
@@ -224,6 +243,7 @@ namespace Ts3Fixes
             FC.Settle s = FC.Run(r, FcJob(c), sFcTune, now, close);
             if (s.Shifts == 0 && s.Pay == 0) return s;
             FcCount(FcSettles, 1); FcCount(FcShifts, s.Shifts);
+            if (s.Holidays > 0) FcLog("settle holiday days=" + s.Holidays + " sim=" + d.FullName);
             FcPayOut(d, c, s.Pay);
             sFcPerfF.SetValue(c, r.Perf);
             if (s.Cut) FcLog("settle cut at " + sFcTune.MaxDays + " days sim=" + d.FullName);

@@ -52,6 +52,7 @@ namespace Ts3Fixes
             public float PerfLo = -6f, PerfHi = 12f;   // per worked shift; mean +3: one promotion in about 33 shifts [inferred plausible]
             public float Max = 100f, Min = -100f;      // Career.cMaxPerformance / cMinPerformance; EA promotes at >= 100 (PromoteIfShould)
             public int MaxDays = 3650;                 // bound of one settle; a longer stretch is cut (Cut = true)
+            public HolidayProbe Holiday;               // Seasons holiday on that sim day, read live at every settle (null = none); EA gives a paid day off
             public int HandWaitMax = 30;               // frames a hand-back waits for a fully set-up Sim before it applies anyway (logged)
         }
 
@@ -124,7 +125,10 @@ namespace Ts3Fixes
         // record is held and not handed. Exactly one is right for a far Sim with a job; more is the double job (I-786-6).
         public static int Runners(bool eaArmed, bool recorded, bool handed) { return (eaArmed ? 1 : 0) + (recorded && !handed ? 1 : 0); }
 
-        public struct Settle { public int Shifts, Promotes, Demotes; public long Pay; public bool Partial, Cut; }
+        // No Func<> in the game's .NET 2.0 profile. day = absolute sim day (0 = Sunday).
+        public delegate bool HolidayProbe(long day);
+
+        public struct Settle { public int Holidays, Shifts, Promotes, Demotes; public long Pay; public bool Partial, Cut; }
 
         // splitmix64 of (id, day): the same Sim on the same day always draws the same, independent of settle timing
         public static double U(ulong id, long day)
@@ -155,6 +159,14 @@ namespace Ts3Fixes
                 double st = d * 24.0 + j.Start, en = st + j.Length;
                 if (st < r.FromH) continue;          // settled already, or started before the detach (EA's shift)
                 if (st >= toH) break;
+                if (t.Holiday != null && t.Holiday(d))
+                {
+                    // Occupation.TryGiveDayOffForHoliday -> TakePaidTimeOff(1): the day is paid at GetPayForPto = PayPerHourOrStipend x
+                    // DayLength (Career.cs:2172, the same as a shift), no shift worked, no performance step; due at the shift start
+                    s.Holidays++;
+                    s.Pay += (long)(j.Pay * j.Length);
+                    continue;
+                }
                 if (en > toH)
                 {
                     if (!close) { next = st; break; }

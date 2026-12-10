@@ -42,6 +42,14 @@ const MUT: [string, string, string][] = [
   ['draw ignores day', 'ulong z = id ^ (ulong)day * 0x9E3779B97F4A7C15UL;', 'ulong z = id;'],
   ['bound ignored', 'if (d1 - d0 > t.MaxDays) { d1 = d0 + t.MaxDays; s.Cut = true; }', ''],
   ['perf floor lost at level 1', 'else p = t.Min;', 'else { }'],
+  // Seasons holiday (docs/409 rows 15 / 16)
+  ['holiday still a shift', '                    s.Holidays++;\n', '                    s.Holidays++; s.Shifts++;\n'],
+  ['holiday unpaid', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    continue;'],
+  ['holiday gives performance', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    s.Pay += (long)(j.Pay * j.Length);\n                    r.Perf += 5f;\n                    continue;'],
+  ['holiday paid per hour only', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    s.Pay += (long)j.Pay;\n                    continue;'],
+  ['holiday probe ignored', 'if (t.Holiday != null && t.Holiday(d))', 'if (false)'],
+  ['holiday probe wrong day', 'if (t.Holiday != null && t.Holiday(d))', 'if (t.Holiday != null && t.Holiday(d + 1))'],
+  ['holiday waits for shift end', '                if (st >= toH) break;\n                if (t.Holiday', '                if (st >= toH) break;\n                if (en > toH && !close) { next = st; break; }\n                if (t.Holiday'],
   // creation hand-back (docs/406 §9.7 design, §9.8 as built)
   ['handed not winning', '            if (handed) return AHanded;\n', ''],
   ['second creation hands back again', 'if (!recorded || handed) return HNone;', 'if (!recorded) return HNone;'],
@@ -69,6 +77,8 @@ const FC_MUT: [string, string, string][] = [
   ['gone pays', 'long due = FC.TakeDue(r);', 'long due = FC.TakeDue(r); FcPayOut(d, c, due);'],
   ['gone takes the apply path', 'if (h == FC.HGone) { FcHandGone(id, d); continue; }', ''],
   ['ready gate without InWorld', 's.InWorld && ', ''],
+  ['holiday not wired', 't.Holiday = FcHoliday;', ''],
+  ['holiday cached', 'HolidayManager hm = HolidayManager.Instance;', 'HolidayManager hm = sFcHm ?? (sFcHm = HolidayManager.Instance); static HolidayManager sFcHm;'],
   ['late not logged', 'if (r.Late) FcLog(', 'if (false) FcLog('],
 ];
 
@@ -111,6 +121,8 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
     ['adapter is the only read of FS-16', (fc.match(/sFt4Desc/g) ?? []).length === 2],
     ['counters 6207-6218 in registry', /kFc = 6207/.test(fc) && /kFcN = 12/.test(fc) && /\| 6207-6218 \|/.test(reg)],
     ['no work while paused or saving', /if \(SaveInProgress\(\) \|\| FarHubPaused\(\)\) return;/.test(fc)],
+    ['holiday: tune wired to the EA HolidayManager, read live, no cache, no field', /t\.Holiday = FcHoliday;/.test(fc) && /HolidayManager\.Instance/.test(body(fc, 'static bool FcHoliday('))
+      && /IsThisDayAHoliday\(t\)/.test(body(fc, 'static bool FcHoliday(')) && !/\?\?|\bs[A-Z]\w*\s*=/.test(body(fc, 'static bool FcHoliday('))],
     ['light logging capped', /const int kFcLogCap = 60;/.test(fc)],
   ];
 }
