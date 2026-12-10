@@ -88,6 +88,14 @@ static class ReachAssistTest
         Check(!ReachAssistCore.DropExitReason(true, false, false) && !ReachAssistCore.DropExitReason(false, true, true) && !ReachAssistCore.DropExitReason(false, false, false),
             "walked, had it before, or a walk that ended: kept as is");
 
+        // offline review additions (A7, 12-10): boundaries and policy table values that mutants showed untested
+        Check(fire.SnapMax == 1.5f && food.SnapMax == 1.5f && other.SnapMax == 0f, "policy snap limits: fire 1.5, kitchen/food/carry 1.5, other none");
+        Check(ReachAssistCore.Step(food, false, false, true, ReachAssistCore.kClipMax, false, false, false) == ReachAssistCore.kClip, "a clip walk of exactly kClipMax is allowed");
+        ReachPolicy noReach = ReachAssistCore.Policy(Fo); noReach.Reach = 0f;
+        Check(ReachAssistCore.Step(noReach, false, false, false, 0f, false, true, false) == ReachAssistCore.kKeep, "no near spot without a reach");
+        Check(ReachAssistCore.SnapOk(true, 1.5f, 1f, 1.5f, false, false, false), "snap at exactly the limit and one level height");
+        Check(ReachAssistCore.SnapOk(true, ReachAssistCore.kSnapCap, 0f, 9f, false, false, false), "snap at exactly the cap");
+        Check(!ReachAssistCore.DropExitReason(true, true, false), "walked: the exit reason stays whatever the plan result");
         Console.WriteLine("reachassist self-check: " + (sRun - sFail) + "/" + sRun + " passed");
         return sFail == 0 ? 0 : 1;
     }
