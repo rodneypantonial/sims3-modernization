@@ -68,7 +68,7 @@ if (bad) process.exit(1);
 console.log(`glue shape ok (${need.length})`);
 
 // mutations: each must turn the selftest red
-const core = readFileSync(coreFile, 'utf8');
+const core = readFileSync(coreFile, 'utf8').replace(/\r\n/g, '\n'); // anchors are LF: line-ending agnostic
 const mutants: [string, string, string][] = [
   ['household boat allowed', 'if (hull && hullHousehold) return kHouseholdBoat;', ''],
   ['household sails ignored', 'if (householdSails) return kHouseholdSails;', ''],
