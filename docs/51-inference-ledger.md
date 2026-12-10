@@ -9394,3 +9394,13 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | V-743-2 | 370 §200 | The vanilla twin read 0 objects because `recloud-lottype-left` was itself the page-in | twin log: `born pagein-native ... objects=200 left=5` after the `left` answer `objects=0` | - | - | - | **verified** (log order) |
 | I-743-3 | 370 §200 | The 4 forbidden objects are late kept spawns / EnsureLotObjects results that attach after the check finish | not read yet: the new `forbidden-left tag=..` lines name class, id and pass | gate 5 fix arm | `late-finish` / `late-tick` tags, forbidden 4->0 | forbidden stays >= 1 at `left-op` | **inferred** |
 | I-743-4 | 370 §200 | A mailbox / trash can missing after a type change to kMisc_NoVisitors (`census=differs`, objdiff missing=2) is EA behaviour, not a loss | same missing=2 in fix arm and twin | gate 5 twin | missing=2 in the twin too | twin shows no missing | **inferred** |
+
+## 785. Generic object catch-up: census and design (2026-12-10, docs/403 §4, design only, not built)
+
+- [verified, inheritance scan of 3 core + Sims3StoreObjects + 61 Store S3SA decompiles] `Plant` has 8 subclasses, all in Sims3GameplaySystems; no Store assembly subclasses `Plant`. 376 object-owned alarm callback keys grouped in `docs/data/generic-catchup-families.csv`.
+- [verified, S3SA index scan, read-only] the chicken coop is a Store item: `ChickenCoopClassic` in `Sims3StoreObjects.dll` and in Store assembly `StoreObjectsChickenCoopClassic`, package `Sims 3 Store Updates 041-051 v1.4.package`. `AddEggs` (daily 5:00, 17:00 once fed) sets eggs, counts skipped collections, hatches chicks at 5, ends with `RestartAlarms`.
+- [verified] EA interfaces do not span a family: `ISpoilable` (PreparedFood, ServingContainer), `IHarvestable` (2 classes), `IProducesFood` (Fridge, FutureFoodSynthesizer).
+- I-785-1 [inferred] a Store plant is an OBJD on EA's plant classes (OBJD script class not read). Check: read the OBJD of one Store plant in the 001-051 repacks.
+- I-785-2 [inferred] which of the two `ChickenCoopClassic` copies the game binds is unknown (they differ). Check: log `cb.Method.DeclaringType.Assembly` in the G1 repro's catch-up line.
+- I-785-3 [inferred] GC-9's `ApOnce` can once-fire `FishTank.OnHungryFishShouldDie` / `OnFilthyFishShouldDie`, `FishBowlBase.KillFish`, `CowPlant.OnStarvationAlarm` (a death from catch-up) because their bodies may not reach a `kReachOutTypes` type. Check: run `CloudedCore.ReachOf` on these four bodies offline (G0 self-test).
+- [inferred] family assignment is by callback name rules, hand-checked only for rows whose policy is not `leave`; the `steps` caps of G1 rows other than the coop are not read yet.
