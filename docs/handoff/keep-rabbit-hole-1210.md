@@ -14,3 +14,4 @@
 - Task 2: RecloudCore.WorkLocationPick inside RandomCareerPick (NPC, same career+level, school same, both locations bound); recloud selftest 5 cases + 3 mutants (150/150).
 - Task 3: rhsettle ok=True missing = cascade: repro stops at step 12 (careers), rhsettle steps 13/18/22 never ran (docs/370 §201.8).
 - Task 5: master merged; build set clouded-cost-1208v-krh2 (native 0.36.336-krh1210 + ts3fixes) registered; rerun queues repinned with repin.ts (3 queues, dry-run preflight ok; frozen needed tools/harness/rewind/build.cmd first). Second-mark rerun probably not needed (VOID was the verdict ambiguity guard).
+- Selftests: selftest-all --changed 235 PASS / 1 FAIL (cloudedindex quit-shape pin, fixed in cfb48c417); full locked run 512 PASS, 0 FAIL. Pushed to dev. Next: run clouded-careers-settle-rerun1-1210 (keep tier jobs RUN FIRST), frozen rerun2; second-mark rerun optional. Player-baseline: 30 Rivervue packages need Rodney's OK before player-baseline.ts accept.
