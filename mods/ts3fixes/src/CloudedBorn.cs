@@ -1216,6 +1216,7 @@ namespace Ts3Fixes
             // §41.11: which pairing ran. defer = the native gates were written (Expect(id, 4) top bit) and the lot had no pre-existing
             // helper, so each record adopted its layer copy by id; position = pre-existing helpers paired by class + spot (fallback)
             uint bits = 0; try { bits = CloudedIc.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
+            CiDropCollisionTwins(lot, id, dropped);   // §211: a layer copy of an original EA already loaded (identity collision pair)
             if (!sCbArch.TryGetValue(id, out ids))
             {
                 CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=" + ((bits & 0x80000000u) != 0 ? "defer" : "none") + " defer=0x" + (bits & 0x7FFFFFFFu).ToString("X"));

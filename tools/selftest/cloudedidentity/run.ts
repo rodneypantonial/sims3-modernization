@@ -76,7 +76,15 @@ need.push(
   [glue, 'CiResPageIn(id);   // §58.8', 'page-in: ids leave the set, pairs remap'],
   [glue, 'h += CloudedIdentityCore.Remap(refs, o, nu);', 'pairs feed Remap'],
   [glue, 'if (n > 0) CloudedIc.Reserve(10, 0, 0);', 'pairs dropped once read'],
+  // §211 collision twins
+  [born, 'CiDropCollisionTwins(lot, id, dropped);   // §211', 'twin drop runs in CbDropArchTwins (before the check, both paths)'],
+  [glue, 'if (!CiResOn() || lot == null || lot.Household != null) return;', 'twin drop: reserve switch gate, household lots untouched'],
+  [glue, 'if (sCiTwinDropped.Remove(nu)) continue;', 'dropped copy: holders keep the original (no remap)'],
 );
+{
+  const d = born.indexOf('CiDropCollisionTwins(lot, id, dropped);'), e = born.indexOf('if (!sCbArch.TryGetValue(id, out ids))', born.indexOf('static List<ObjectGuid> CbDropArchTwins('));
+  if (d < 0 || e < d) { console.log('FAIL §211: twin drop must run before the arch early return'); process.exit(1); }
+}
 {
   const pin = glue.indexOf('CiResPageIn(id);   // §58.8'), att = glue.indexOf('CiReattach(id);', pin);
   if (pin < 0 || att < 0) { console.log('FAIL reserve: remap must run before the reattach'); process.exit(1); }
@@ -129,6 +137,11 @@ console.log(`glue shape ok (${need.length + 1})`);
 // mutations: each must turn the selftest red
 const core = readFileSync(coreFile, 'utf8');
 const mutants: [string, string, string][] = [
+  ['§211 twin without live original', 'return oldAlive && sameLot && !newBusy', 'return sameLot && !newBusy'],
+  ['§211 twin on any lot', 'return oldAlive && sameLot && !newBusy', 'return oldAlive && !newBusy'],
+  ['§211 twin of any class', '&& oldCls == newCls &&', '&&'],
+  ['§211 twin at any spot', '&& Math.Abs(oldPos[0] - newPos[0]) <= 0.05f', '&& true'],
+  ['§211 busy copy dropped', 'return oldAlive && sameLot && !newBusy', 'return oldAlive && sameLot'],
   ['unknown holder allowed', 'bool ok = h != null && (', 'bool ok = h == null || ('],
   ['custom holder always allowed', '(h.Kind != kCustom || (liveCustom', '(true || (liveCustom'],
   ['no walk allowed', 'if (hits == null) return "no reference walk";', 'if (hits == null) return null;'],

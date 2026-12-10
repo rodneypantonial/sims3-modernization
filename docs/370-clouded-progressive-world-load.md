@@ -8904,3 +8904,29 @@ after the mid-fill reload `CloudedBornLeft` stayed 1 for the whole 1200 s wait, 
 - **Not the China stall** [verified, live log of `china-clouded-roundtrip-1208w-ea169`]: 0xADE5002AE71D8B80 is a re-clouded save-load deferred row
   (`defer=0x507`, `kept=0`, no keep row, no `kept=-`): `born pagein-native ... rc=-21 objects=0 vanilla=3 census=ok defer=0x507`, `saveload in ... bound 0
   of 0 save indexes`, then the same page-in again with `pairing ... path=defer` repeating. Separate triage; this fix does not touch it.
+
+## 211. France Alexis's Relics born keep lot: two doors twice after the page-in; tomb replay `made=0` read as a failure (2026-12-11, `bugfix/ea-france-born-1211`, built, NOT RUN)
+
+Found in `ea-1208w-fold-rerun1-1210` job `france-clouded-roundtrip-fold-ea169` (set clouded-1208w-ea169-fold, ts3native 0.36.337-cc1208wfold), two forbidden lines.
+- **Doors, lot 0xB128002B8215A170** (`marked-venue sub=kEP1_MarketSmall`, community, no household, §56 keep row `keep .. objects=207 clouded=205/205 kept=2`):
+  after the reload `born before-objects before=4 kept=2: -7`, then `identity collision old=0x6C11002BB3E79C00 new=0xFFD200F630DB75D0` and
+  `old=0x6C11002BB3E7A250 new=0xFFD200F630DB75E0`, `keep-row .. originals=4 spawns=0`, `differs .. objects=209/207 .. extra
+  DoorDoubleAsianGardenArch2x1,DoorDoubleFranceCellar`; objdiff names the new ids (`src=native+script lot=this level=0`).
+- **Cause** [verified, log]: the two doors were on the lot before the page-in with their mark ids (EA loaded them at the world load; which reader
+  is not known [inferred: not the object stream the readslice filters]) and were in the cloud list too, so the layer made them again; EA's reserve
+  refused the taken id and the §65.8 remap gave the copy a new id. Same lines in the 1208w proof (`ea-1208w-proof-1210`), where the old rule read all
+  4 as kept spawns (`kept .. spawns=4 .. CounterIslandCountrySuite,DoorDoubleAsianGardenArch2x1,DoorDoubleFranceCellar,RelicStoreRegister`,
+  `objects=205/207 missing CounterIslandCountrySuite,RelicStoreRegister`); §209 counts the originals as lot content and exposes the twins. Ours.
+- **Fix** (managed, `kCloudedStableIds` + `[Clouded] ReserveIds=1`): `CiDropCollisionTwins` at the start of `CbDropArchTwins` (after the page-in,
+  before the check, both replay paths) reads the native collision pairs (ops 5..9, not cleared) and destroys the new copy when
+  `CloudedIdentityCore.CollisionTwin`: old id a live object on this lot, same class, same spot (0.05), copy not in use. The copy's id goes to
+  `k.Dropped` (the check waits for it) and `CiResPageIn` skips its remap, so holders keep the original. Lots with a household: never (twin stays,
+  check reads differs). Log `clouded-ids: collision twin lot=.. kept=0x.. dropped=0x.. class ..`.
+- **Tomb `made=0`, lot 0xB128002996900480 Nectary** [verified, EA source + log]: `tomb treasure replay .. spawn=70 made=0`. EA's
+  `TreasureSpawnPoint.SpawnTreasure` returns when `mSpawnedTreasure != null`: the layer brought the treasure rolled in game 1 (mark ids), so nothing
+  is made, as in vanilla. Census `rc=0 .. objects=1774 vanilla=1774 census=equal`, `clouded-ids .. remade-classes` holds no treasure class, round
+  trip `equal 10 differs 0`. Harness: the line gains `held=N` (points whose treasure was already there); the forbid regex fails only when
+  `held` differs from `spawn` (`spawn=([1-9]\d*) held=(?!\1 )\d+ made=0$`). Old regexes do not match the new line; queues pinned to this set use the new one.
+- **Checks**: `tools/selftest/cloudedidentity` (7 `CollisionTwin` cases, 5 mutants, 3 shape anchors + order check; 64/64 mutants). The glue
+  `--replay` names neither symptom (no fixture rows for collisions or tomb rolls): no offline replay scenario.
+- **Open**: that the original doors stand at the copies' spot (the twin rule fails closed: differs again); the reader that loads them.

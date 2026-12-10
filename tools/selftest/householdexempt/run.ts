@@ -84,7 +84,7 @@ const SHAPES: [string, string][] = [
   ['CloudedRecloudUnit.cs', 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));'],
   ['UnloadDesim.cs', 'bool p = UdPlayer(s); player = UnloadDesimCore.KeepScope(p, onLot, heading, !p && (onLot || heading) && UdOdd(s, carriers)); }'],
   ['UnloadDesim.cs', 'catch (Exception) { onLot = true; resident = heading = false; player = true; }'],
-  ['UnloadDesim.cs', 'int a = UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);'],
+  ['UnloadDesim.cs', 'return UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);'],   // hbdock pick: ClearArea and UdKeepers share UdAction
   ['FarSimT4.cs', 'int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),'],
   // docs/370 sec. 167: the mark's household gate, its home-capable facts and the live / census / re-cloud hard checks
   ['CloudedBorn.cs', 'r = CbHomeGate(lot, r, markHh, ref hhDeferred, ref hhHeld);'],
