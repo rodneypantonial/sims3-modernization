@@ -58,6 +58,13 @@ Status: ok-live (reads at use), inherited (runs inside an EA path that reads the
 3. Seasons (rows 13, 14): on the season branch already; row 14 only after the sidecar sampling ships.
 4. Guard rule for future lanes (rows 6, 7, 26): any far-model or catch-up life event (age, death, move, occult, pregnancy) reads EA's own option at apply time; add it to the lane quality gate (docs/407).
 
+## Status 2026-12-10 (built, branch `feature/far-rh-l1-1210`, NOT RUN in game)
+- Rows 15 / 16 (holidays): `FarCareerCore.Run` takes a live `HolidayProbe` (`FarCareer.cs` `FcHoliday` = `HolidayManager.Instance.IsThisDayAHoliday` at noon of the work day, asked at every settle and hand-back, never cached). A holiday work day is paid at EA's PTO amount (`Career.GetPayForPto` = `PayPerHourOrStipend * DayLength`, the same sum as a shift, `Career.cs:2172`; `TakePaidTimeOff` sets `mDaysOff`, the pay is `PayPto`, `Occupation.cs:3700-3740`) with no shift counted and no performance step. Closes the open question below [verified, read]. Row 16 needs no code: the hand-back runs EA's own `RegularWorkDayTwoHourBeforeStartAlarmHandler`, which calls `TryGiveDayOffForHoliday` first (`Occupation.cs:3369`; `ActiveCareer.cs:1732`), so a Sim is not pushed to work on a holiday, and a second pay would double EA's; a skip in `GoToWorkDue` was built and dropped for that reason [verified Occupation / ActiveCareer; the Academic, FireFighter, ProSports and School overrides not read]. Limit: EA keeps one holiday (the current or next), so a long past holiday is a work day [inferred].
+- Row 9 (free will): `FsExcl` (the far pass's single exclusion source) answers `FSituation` with `FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims, situations)`, read live at every probe. Off for all Sims: every NPC is excluded as XSituation (settles to now, goes live, none goes far); back on: the next pass lifts it. Scope facts stay before it (household, selected, unknown scope keep their scope reasons). One line in `FarSimShadow.cs` (`FsExcl`) and the rule in our `FarSimOwnCore.cs`; nothing in `FarSimModel`. `OffForSelectableSims` (npconly) leaves NPCs autonomous, so it is not read; pets are excluded already (XPet).
+- Rule 4 added to docs/407.
+- Tests: `tools/selftest/farcareer` (93 rules, 50 core + 2 game mutants, 26 shape pins), `tools/selftest/farsimown` (`--mutate` 4/4).
+- Still to run: one repro each (holiday on a work day, far Sim with a job; free will off for all Sims at a pass).
+
 ## Open questions
 - Row 25 touches household Sims' wishes on the memory-tight path; check against the household rule (not an option issue).
-- Does EA's holiday paid day off change pay as well as performance for an NPC (`TakePaidTimeOff`)? Not read.
+- ~~Does EA's holiday paid day off change pay as well as performance for an NPC?~~ Answered: it pays the day as a shift (no performance step); see Status.

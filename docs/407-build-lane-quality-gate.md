@@ -16,6 +16,9 @@ A pass writes `probe-out/gate/<branch>.json {sha}`.
 - queue.ts: a queue with `"gateBranch": "<branch>"` refuses to start (live only, not `--dry-run`) unless the stamp sha equals the branch tip; `"gateWaived": "<reason>"` overrides. Queues without `gateBranch` are not checked (the build's source branch cannot be derived from the pinned set name), so lanes set it and the merger gates fold inputs.
 - ts3-lane-builder agent carries the 9-step checklist.
 
+## Rule: player options at apply time (2026-12-10, docs/409 row 9, 15, rule 4)
+Any far-model, catch-up or clouding life event or day plan (age, death, move, occult, pregnancy, career day, NPC day plan) reads EA's own option at the moment it is applied, never cached: no field, no value copied at start, no read in a setup pass. The option can change mid-game (free will, Seasons holiday calendar, story progression, aging). A pure core takes the option as a parameter or a probe delegate; the game side calls EA's getter inside the call. Pin it with a shape test (no field, getter inside the body) and a mutant that caches it. Household, selected and unknown-scope Sims are excluded before the option is read.
+
 ## Pre-mortem
 - Stamp written from a dirty tree that differs after the commit: tree key mismatches, gate fails (safe side).
 - Queue hook not live-tested (a chain held the queue lock before the hook): read-checked only; first live use must confirm the refusal text.

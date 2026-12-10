@@ -9527,3 +9527,5 @@ Renumber at merge if §785 is taken.
 | I-797-2 | 409 rows 15-16 | A far NPC is paid a shift and goes to work on a Seasons holiday where EA gives a paid day off | FarCareerCore.Run counts DaysOfWeekToWork only; EA Occupation.TryGiveDayOffForHoliday | repro: holiday on a work day, far Sim with a job | no shift, no push | shift paid | inferred |
 | I-797-3 | 409 row 2 | EA aging alarms keep running for parked, T4 placeholder and de-simmed NPCs (our park never touches them) | AgingManager alarms on AlarmManager.Global with a SimDescription owner; CloudedAlarmPark skips Sim owners | age-up due while parked / T4 | ages on time | late or skipped | inferred |
 | I-797-4 | 409 row 28 | MasterController aging and lifespan options write EA's AgingManager fields, so our live reads see them | not read in MC sources | MC lifespan change, read GetCurrentAgingStageLength | equal | differs | inferred |
+
+Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), unit tests PASS, game repro still to run; row 16 half of I-797-2 dropped (EA's handler checks the holiday, verified in Occupation.cs:3369).
