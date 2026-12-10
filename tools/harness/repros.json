@@ -234428,7 +234428,7 @@
           "all": [
             {
               "path": "",
-              "matches": "markworld world=Egypt marked=yes"
+              "matches": "markworld world=China marked=yes"
             }
           ],
           "everyS": 10,
@@ -234581,6 +234581,17 @@
         "soft": true
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "no background fill: the sweep pages lots in itself"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -234616,17 +234627,6 @@
           "maxS": 90
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "hold"
-          ]
-        },
-        "mustMatch": "cloudedborn: hold left [1-9]",
-        "note": "no background fill: the sweep pages lots in itself"
       },
       {
         "cmd": "set_speed",
