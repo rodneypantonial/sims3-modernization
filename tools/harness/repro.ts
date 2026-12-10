@@ -166,7 +166,7 @@ const fail = async (msg: string) => {
 };
 const bad = async (s: any, i: number, msg: string): Promise<boolean> => { // true = soft: recorded, the caller goes on
   if (!softGate(softFails, s, i, msg)) { await fail(msg); return false; }
-  console.log(`${stamp()} SOFT FAIL step ${i} ${s.cmd}: ${msg.slice(0, 900)}`);
+  console.log(`${stamp()} ${s.soft === 'ok' ? 'SOFT IGNORED' : 'SOFT FAIL'} step ${i} ${s.cmd}: ${msg.slice(0, 900)}`);
   return true;
 };
 // --steps a:b (docs/270 §42): only steps a..b-1; queue.ts menu-prefix rewind groups run 0:cut (the shared prefix, then the snapshot)

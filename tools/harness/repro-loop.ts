@@ -94,8 +94,10 @@ export function modalStuck(seen: { title?: string; since?: number }, res: any, n
 export const HOLLOW = /^hollow repro: /;
 // "soft": true on a repro step (docs/370 §37): its failure is recorded and the repro goes on, so one run reaches save, reload and the
 // round trip and reports every difference. softGate returns true (recorded) for a soft step, false for a hard one (the caller stops).
-export const softGate = (fails: string[], s: { soft?: boolean; cmd?: string }, i: number, msg: string): boolean => {
+// "soft": "ok" = a best-effort step (docs/370 sec. 200): its failure is logged "SOFT IGNORED" and does not count; hard steps still stop the run
+export const softGate = (fails: string[], s: { soft?: boolean | string; cmd?: string }, i: number, msg: string): boolean => {
   if (!s.soft) return false;
+  if (s.soft === 'ok') return true;
   fails.push(`step ${i} ${s.cmd}: ${msg.replace(/^(\S+ )?FAIL: /, '')}`.slice(0, 700));
   return true;
 };
@@ -685,6 +687,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal(softGate(f, { cmd: 'a' }, 3, 'FAIL: x'), false); assert.deepEqual(f, [], 'a hard step is not recorded');
     assert.equal(softGate(f, { cmd: 'reflect_call', soft: true }, 13, '12:00:00 FAIL: hollow repro: no spawn'), true);
     assert.equal(softGate(f, { cmd: 'reflect_call', soft: true }, 20, 'FAIL: roundtrip differs 2'), true);
+    assert.equal(softGate(f, { cmd: 'camera', soft: 'ok' }, 10, 'FAIL: step failed'), true); assert.equal(f.length, 2, 'soft ok is not recorded');
     assert.deepEqual(f, ['step 13 reflect_call: hollow repro: no spawn', 'step 20 reflect_call: roundtrip differs 2']);
     assert.match(softVerdict('PASS', f), /^FAIL: 2 soft step failure\(s\): step 13 .*step 20 /);
     assert.equal(softVerdict('PASS', []), 'PASS');
