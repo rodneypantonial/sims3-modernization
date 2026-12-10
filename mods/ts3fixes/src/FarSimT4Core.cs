@@ -105,10 +105,18 @@ namespace Ts3Fixes
 
         // Save, travel, switch off (docs/340 §3 L2 save rule): every placeholder rebuilt in id order, no budget. Returns how
         // many descriptions are left with no Sim (must be 0 when EA saves).
-        public int Flush(IOps ops, bool save)
+        public int Flush(IOps ops, bool save) { return Flush(ops, save, null); }
+        // docs/410 S2 (unloaddesimfarsave): ids in keep stay held through a save or travel flush (clouding takes, no placeholder);
+        // the .sims3 holds them as descriptions with no Sim, as the stub fade does, and the desim reinstate restores them at load.
+        public int Kept;
+        public int Flush(IOps ops, bool save, IDictionary<ulong, bool> keep)
         {
             int left = 0;
-            foreach (ulong id in Ids()) if (Wake(id, KFlush, ops) == 2) left++;
+            foreach (ulong id in Ids())
+            {
+                if (keep != null && keep.ContainsKey(id)) { Kept++; continue; }
+                if (Wake(id, KFlush, ops) == 2) left++;
+            }
             if (save) LeftAtSave += left;
             return left;
         }

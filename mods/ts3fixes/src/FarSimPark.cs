@@ -357,7 +357,7 @@ namespace Ts3Fixes
         // FsReset (switch off, quit) and the save flush: every parked Sim unparked and woken, id order, no budget (docs/355 §3.4).
         static void FpUnparkAll(bool flush)
         {
-            Ft4Flush(false);  // FS-16: placeholders rebuilt first (FarSimT4.cs); world quit drops them
+            Ft4Flush(false, flush);  // FS-16: placeholders rebuilt first (FarSimT4.cs); world quit drops them; flush = save / travel: clouding takes stay held (docs/410 S2)
             if (sFpCore != null)
                 foreach (ulong id in Fp.Ids())
                 {

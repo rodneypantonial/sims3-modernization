@@ -149,18 +149,25 @@ namespace Ts3Fixes
         }
 
         // Save (DisposeSaveHook, via FpSaveFlush), travel and switch off (via FpUnparkAll): every placeholder rebuilt first.
-        static void Ft4Flush(bool save)
+        static void Ft4Flush(bool save) { Ft4Flush(save, save); }
+        // savePath: the save hook or the travel save (FpUnparkAll(true)). There, with unloaddesimfarsave on, clouding takes (sUhNoPh,
+        // no placeholder) stay held: a rebuild would stand them at their spot on a clouded lot and page it in on the save's frame
+        // (docs/410 §4.2). They stay held after the save too, so sFt4Desc (far career, far-rh L1) keeps them.
+        static void Ft4Flush(bool save, bool savePath)
         {
             if (save) sFt4Flushes++; else sFt4Tried.Clear();
             if (sFt4.Count == 0) { Ft4Counters(); return; }
-            int left;
+            int left, kept = sFt4.Kept;
             try
             {
                 if (GameStates.IsGameShuttingDown || GameStates.IsWorldShuttingDown) { sFt4.Reset(sFt4Ops); left = 0; }  // world quit
-                else left = sFt4.Flush(sFt4Ops, save);
+                else left = sFt4.Flush(sFt4Ops, save, savePath && ShortcutOn("unloaddesimfarsave") ? sUhNoPh : null);
             }
             catch (Exception) { sFt4.Errors++; left = sFt4.Count; }
             if (left != 0) ShortcutLog("farsimt4: " + left + " description(s) with no Sim after the " + (save ? "save" : "unpark") + " flush (must be 0)");
+            kept = sFt4.Kept - kept;
+            PatchCounters()[kUhSaveKept] = sFt4.Kept;
+            if (kept != 0 && sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + kept + " clouding take(s) kept held through the " + (save ? "save" : "travel") + " flush (unloaddesimfarsave)");
             Ft4Counters();
         }
 

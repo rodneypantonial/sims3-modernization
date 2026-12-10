@@ -250849,10 +250849,12 @@
           "farsimshadow": false,
           "farsimt3": true,
           "farhold": true,
-          "farsimt4": true
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
         },
         "waitS": 2,
-        "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
       },
       {
         "cmd": "reflect_call",
@@ -254588,10 +254590,12 @@
           "farsimshadow": false,
           "farsimt3": true,
           "farhold": true,
-          "farsimt4": true
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
         },
         "waitS": 2,
-        "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
       },
       {
         "cmd": "reflect_call",
@@ -273979,10 +273983,12 @@
      "farsimt3": true,
      "farhold": true,
      "farsimt4": true,
+     "farsimoneinst": true,
+     "farsimnraas": true,
      "farcareer": true
     },
     "waitS": 2,
-    "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly)"
+    "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly)"
    },
    {
     "cmd": "reflect_call",
@@ -274573,11 +274579,13 @@
           "farsimt3": true,
           "farhold": true,
           "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
           "farcareer": true,
           "farrhl1": true
         },
         "waitS": 2,
-        "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly); farrhl1 on (docs/406 §9.6, default ON, set explicitly)"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly); farrhl1 on (docs/406 §9.6, default ON, set explicitly)"
       },
       {
         "cmd": "reflect_call",
@@ -275199,11 +275207,13 @@
           "farsimt3": true,
           "farhold": true,
           "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
           "farcareer": true,
           "farrhl1": true
         },
         "waitS": 2,
-        "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly); farrhl1 on (docs/406 §9.6, default ON, set explicitly)"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly); farrhl1 on (docs/406 §9.6, default ON, set explicitly)"
       },
       {
         "cmd": "reflect_call",
@@ -275696,11 +275706,13 @@
           "farsimt3": true,
           "farhold": true,
           "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
           "farcareer": true,
           "farrhl1": true
         },
         "waitS": 2,
-        "note": "docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly); farrhl1 on (docs/406 §9.6, default ON, set explicitly)"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly); farrhl1 on (docs/406 §9.6, default ON, set explicitly)"
       },
       {
         "cmd": "reflect_call",

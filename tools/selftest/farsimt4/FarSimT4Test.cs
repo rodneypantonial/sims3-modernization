@@ -86,6 +86,16 @@ static class FarSimT4Test
         Check(t.Wake(7, C.KStory, o) == 2 && t.Conflicts == 3, "a rebuild that says ok but leaves no Sim is a conflict (ok && HasSim)");
         o.Lie = false;
 
+        // docs/410 S2 (unloaddesimfarsave): a kept clouding take stays held through the flush, not rebuilt, not left, not forgotten
+        C t3 = new C();
+        Ops o3 = new Ops();
+        t3.Held(20, 0); t3.Held(21, 0);
+        Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();
+        keep[21] = true;
+        Check(t3.Flush(o3, true, keep) == 0 && t3.Kept == 1 && t3.LeftAtSave == 0, "save keep: one kept, none left");
+        Check(!t3.Has(20) && t3.Has(21) && o3.Rebuilds == 1 && !o3.Forgot.Contains(21), "save keep: the other rebuilt, the kept one still held with its refs");
+        Check(t3.Flush(o3, false, null) == 0 && !t3.Has(21) && t3.Kept == 1, "save keep: a flush with no keep set (switch off) rebuilds it");
+
         // "this hold is over" (HeldAt / Ended): what a harness check asks after a wait; the rebuilt Sim may be held again
         C t2 = new C();
         Ops o2 = new Ops();

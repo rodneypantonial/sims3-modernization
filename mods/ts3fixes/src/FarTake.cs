@@ -42,7 +42,29 @@ namespace Ts3Fixes
         static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
 
-        static bool UhOn() { return ShortcutOn("unloaddesimfar") && UdOn() && Ft4On() && sFs != null; }
+        static bool UhOn() { return UhGate() == 0; }
+
+        // docs/410 S1 gate truth: every far-first input in order, the first one off closes the gate. FS-5 (farsimoneinst) and
+        // FS-14 (farsimnraas, needed only while NRaas StoryProgression is loaded) are in it: without them a take can be built twice,
+        // or the far machine stands down at start and every take silently becomes the stub. Counter 6247 = the index (0 = open);
+        // one read-back line per change, 20 a world.
+        const int kUhGate = 6247, kUhSaveKept = 6248;
+        static readonly string[] sUhGateName = { "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",
+            "farsimt4", "farhold", "farsimoneinst", "farsimnraas", "[Far] Surface", "far driver", "stood down" };
+        static int sUhGateLast = -1, sUhGateLines;
+        static int UhGate()
+        {
+            int g = !ShortcutOn("unloaddesimfar") ? 1 : !ShortcutOn("unloaddesim") ? 2 : !ShortcutOn("cloudedborn") ? 3 : !ShortcutOn("farsimt3") ? 4
+                : ShortcutOn("farsimshadow") ? 5 : !ShortcutOn("farsimt4") ? 6 : !ShortcutOn("farhold") ? 7 : !ShortcutOn("farsimoneinst") ? 8
+                : !(ShortcutOn("farsimnraas") || FsnSp() < 0) ? 9 : !FxSurface(OnSimThread()) ? 10 : sFs == null ? 11 : sFs.StoodDown ? 12 : 0;
+            if (g != sUhGateLast)
+            {
+                sUhGateLast = g;
+                PatchCounters()[kUhGate] = g;
+                if (sUhGateLines++ < 20) ShortcutLog("clouded-desim: far gate " + (g == 0 ? "open" : "closed (first missing " + sUhGateName[g] + ")"));
+            }
+            return g;
+        }
 
         static void UhCount(int i)
         {
@@ -170,6 +192,7 @@ namespace Ts3Fixes
             foreach (UhTake t in sUhTakes.ToArray()) FarSurface.UnloadCancelled(t.Lot);
             sUhTakes.Clear();
             sUhNoPh.Clear();
+            sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }
 
         // FS-7 restore (FpRestore) of a parked Sim standing on a clouded lot: must be 0 (TakeForUnload drops parks first);
@@ -226,7 +249,8 @@ namespace Ts3Fixes
 
         static string UhState()
         {
-            string r = "clouded-desim: far state on=" + UhOn() + " offered=" + sUhN[UhOffered] + " pending=" + sUhN[UhPending] + " held=" + sUhN[UhHeld]
+            int g = UhGate();
+            string r = "clouded-desim: far state on=" + (g == 0) + " gate=" + sUhGateName[g] + " save-keep=" + ShortcutOn("unloaddesimfarsave") + " kept=" + sFt4.Kept + " offered=" + sUhN[UhOffered] + " pending=" + sUhN[UhPending] + " held=" + sUhN[UhHeld]
                 + " refused scope=" + sUhN[UhRefScope] + " excl=" + sUhN[UhRefExcl] + " age-career=" + sUhN[UhRefAge] + " seen=" + sUhN[UhRefSeen]
                 + " timeouts=" + sUhN[UhTimeout] + " cancels=" + sUhN[UhCancel] + " confirms=" + sUhN[UhConfirm] + " must0=" + sUhN[UhMust0] + " errors=" + sUhN[UhErrors]
                 + " inflight=" + sUhTakes.Count + " ordered=" + sUhOrdered + " order-bad=" + sUhOrderBad;

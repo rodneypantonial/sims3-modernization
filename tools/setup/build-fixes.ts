@@ -330,6 +330,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
+    <kUnloadDesimFarSave value="True" />
     <kCloudedHouseboats value="True" />
     <kCloudedOwnables value="True" />
     <kCloudedKeepObjects value="True" />

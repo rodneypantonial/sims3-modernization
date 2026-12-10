@@ -25,6 +25,7 @@ const cloud = readFileSync(join(SRC, 'CloudedCore.cs'), 'latin1');
 // game side: pinned by text (the game DLLs are not loadable here)
 const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
+const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), fp = readFileSync(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const shape: [string, boolean][] = [
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
@@ -56,7 +57,18 @@ const shape: [string, boolean][] = [
   ['stub-owned Sims never offered', /foreach \(UdWalk x in sUdWalks\) if \(x\.S == s\) return UdStart\(s, lot\);/.test(ud)],
   ['area waits on far confirm', /if \(!FarSurface\.UnloadConfirmed\(lot\.LotId, out far\)\) \{ refs \+= "far in flight " \+ far; return false; \}/.test(ud)],
   ['far takes polled and reset', /UhTick\(\);/.test(ud) && /UdReset\(\) \{ UhReset\(\);/.test(ud)],
-  ['switch gate unloaddesimfar + stub + FS-16', /ShortcutOn\("unloaddesimfar"\) && UdOn\(\) && Ft4On\(\)/.test(ft)],
+  // docs/410 S1 gate truth: every far-first input in UD / FS-16 order, then FS-5, FS-14 (only with NRaas SP), surface, driver, stand-down
+  ['gate: UhOn is the gate', /static bool UhOn\(\) \{ return UhGate\(\) == 0; \}/.test(ft)],
+  ['gate: input order', (() => { const m = ft.match(/int g = ([^;]+);/); const g = m ? m[1] : '';
+    const keys = ['"unloaddesimfar"', '"unloaddesim"', '"cloudedborn"', '"farsimt3"', '"farsimshadow"', '"farsimt4"', '"farhold"', '"farsimoneinst"', '"farsimnraas") || FsnSp() < 0', 'FxSurface(OnSimThread())', 'sFs == null', 'sFs.StoodDown'];
+    let at = -1; return keys.every((k, i) => { const p = g.indexOf(k); const ok = p > at && g.includes('? ' + (i + 1)); at = p; return ok; }); })()],
+  ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down" \}/.test(ft)],
+  ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && /"clouded-desim: far gate "/.test(ft)],
+  ['gate: farstate names the gate and save keep', /" gate=" \+ sUhGateName\[g\] \+ " save-keep=" \+ ShortcutOn\("unloaddesimfarsave"\)/.test(ft)],
+  // docs/410 S2 save keep
+  ['save keep: only on the save / travel path with the switch on, clouding takes only', /sFt4\.Flush\(sFt4Ops, save, savePath && ShortcutOn\("unloaddesimfarsave"\) \? sUhNoPh : null\)/.test(t4)],
+  ['save keep: save hook and travel pass the save path, frame switch-off does not', /static void Ft4Flush\(bool save\) \{ Ft4Flush\(save, save\); \}/.test(t4) && /Ft4Flush\(false, flush\);/.test(fp) && /if \(!on \|\| sFs == null\) \{ Ft4Flush\(false\); return; \}/.test(t4)],
+  ['save keep: switch defaults on', /public static bool kUnloadDesimFarSave = true;/.test(inst)],
   ['take: scope Other only (unknown = household)', /bool other = d != null && !IsPlayerSim\(s\) && FxDescScope\(d\) == FarScope\.Other;/.test(ft)],
   ['take: EA reset then fade-and-destroy', /s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ft)],
   ['take: inventory kept, vehicle off the Sim before dispose', /UdKeepState\(s\);/.test(ft) && /s\.SetReservedVehicle\(null\)/.test(ft)],
