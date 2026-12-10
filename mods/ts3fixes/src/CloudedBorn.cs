@@ -1323,7 +1323,7 @@ namespace Ts3Fixes
                 return false;
             }
             sCbAfterFlush.Done(id);
-            if (CbCount() <= 0 || CbIndex(id) < 0) return true;
+            if (CbCount() <= 0 || CbIndex(id) < 0) { SpiCancel(id); return true; }   // already whole: a queued entry is stale
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
@@ -1373,7 +1373,9 @@ namespace Ts3Fixes
                 long sg0 = CbNowUs();
                 SgPagedIn(id);   // docs/370 §106: spawns the gate blocked while clouded
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
-                sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k); return true;
+                sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);
+                SpiCancel(id);   // docs/370 stale queued entry: a unit partner / sync / any whole page-in leaves no sliced request behind (never the flight or a Loading lot)
+                return true;
             }
             // docs/370 §58: a lag is no failure: tried again next frame, no backoff, no line (rc1i/rerun19: 14 vacant lots -7 at Play)
             if (CloudedCore.SettleWait(st == null ? 0 : st[0], lag)) { if (st == null) sCbSettle[id] = st = new int[] { 0, lag }; st[0]++; return false; }
@@ -1945,6 +1947,7 @@ namespace Ts3Fixes
             // docs/384 §4 P4: the ring's last member paged in leaves no clouded row, so the PlStep below never ran again and the lot
             // stayed "requested" and held (preload-ring-sv-1207 c1207r2f: recloud in why=preload, done=0 for 10 min); with no row
             // PlStep only counts done and releases members (no join, empty seam queue)
+            SpiPurgeStale();   // docs/370 stale queued entry: before the early return, so the pipeline clears with no clouded row left
             if (n <= 0 && !sCbSaving && GameStates.IsLiveState) PlStep(tickMs);
             if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
