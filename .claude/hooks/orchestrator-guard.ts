@@ -68,8 +68,8 @@ export function tokens(seg: string): string[] {
 }
 
 const BAD_FLAGS = /^(--apply|--fix|--write|--delete|--force|-Recurse)$/i;
-const GIT_SUB = /^((status|log|show|merge-base|worktree list|diff --stat)(\s|$)|branch( (-a|-r|-v|-vv|--list|--show-current|--all|--remotes))*$)/;
-const HARNESS = /^node (\.\/)?tools\/(harness\/)?(triage-diff|run-verdict|verdict|status|open-items)\.ts(\s|$)/;
+const GIT_SUB = /^((status|log|show|merge-base|rev-parse|ls-remote|for-each-ref|worktree list|diff --stat)(\s|$)|branch( (-a|-r|-v|-vv|--list|--show-current|--all|--remotes))*$)/;
+const HARNESS = /^node (\.\/)?tools\/(harness\/)?(triage-diff|run-verdict|verdict|status|open-items|cleanup)\.ts(\s|$)/;
 const HARNESS_SUB = /^node (\.\/)?tools\/(harness\/)?(chain|track)\.ts (status|list)(\s|$)/;
 const CAT: Record<string, string> = { cat: 'cat', head: 'cat', tail: 'cat', 'get-content': 'cat', gc: 'cat', type: 'cat', grep: 'grep', 'select-string': 'grep', sls: 'grep' };
 const FILTERS = new Set(['head', 'tail', 'grep', 'wc', 'sort', 'uniq', 'cut', 'select-object', 'measure-object', 'select-string']);
@@ -88,6 +88,8 @@ export function headOk(seg: string): boolean {
     if (t.some((x) => /^--apply$/.test(x))) return false;
     return HARNESS.test(flat) || HARNESS_SUB.test(flat);
   }
+  if (cmd === 'wc') return true;
+  if (cmd === 'du') return t.length === 3 && /^-s[hm]$/.test(t[1]) && !/^-/.test(t[2]);
   if (['df', 'tasklist', 'date', 'get-date'].includes(cmd)) return !/[\\/]/.test(flat.slice(cmd.length));
   if (['ls', 'dir', 'get-childitem', 'gci'].includes(cmd)) return !t.slice(1).some((x) => /^(-R|-r|--recursive|-Recurse)$/i.test(x) || /^-[a-zA-Z]*R[a-zA-Z]*$/.test(x));
   if (CAT[cmd]) {
@@ -261,7 +263,9 @@ function selfCheck(): number {
     ['cat ~/.claude/settings.json', false], ['cat docs/handoff-1.md | grep x', true], ['cat docs/handoff-1.md | grep x y.txt', false], ['cat docs/handoff-1.md | xargs rm', false],
     ['grep "a;b" docs/handoff-1.md', true], ['grep "$(x)" docs/handoff-1.md', false], ["grep '$(x)' docs/handoff-1.md", true],
     ['Get-Content docs/handoff-1.md -Tail 20', true], ['Get-Content src/a.cpp', false], ['Select-String -Path docs/index.md -Pattern x', false], ['Get-Date', true],
-    ['git status 2>&1', true], ['', false], ['git status |', false], ['echo "unterminated', false],
+    ['wc -l docs/index.md', true], ['wc', true], ['wc -l a | head', true], ['wc -l a; ls', false], ['du -sh docs', true], ['du -sm C:/x/y', true], ['du -sh a b', false], ['du -sh', false], ['du -a docs', false], ['du -sh a && ls', false],
+    ['git rev-parse HEAD', true], ['git -C x rev-parse --show-toplevel', true], ['git ls-remote dev', true], ['git merge-base --is-ancestor a b', true], ['git for-each-ref refs/heads', true], ['git rev-parse HEAD && ls', false], ['git config x y', false],
+    ['node tools/harness/cleanup.ts', true], ['node tools/harness/cleanup.ts worktrees', true], ['node tools/harness/cleanup.ts --apply', false], ['node tools/harness/cleanup.ts worktrees --apply', false], ['git status 2>&1', true], ['', false], ['git status |', false], ['echo "unterminated', false],
   ];
   for (const [c, want] of sh) t(`shellOk(${JSON.stringify(c)}) = ${want}`, shellOk(c) === want);
   // write paths
