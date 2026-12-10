@@ -1,5 +1,5 @@
 {
-  "note": "EA fold quit-stone rerun1 (2026-12-11): china-quit-stone-foldfb-ea169 only, set clouded-1208w-ea169-foldfb, harness fix bugfix/ea-quitstone-2-1211 (clouded-sweep busy-reply retry). Correctness only, Apex + bridge. NOT ARMED.",
+  "note": "EA fold quit-stone rerun1 (2026-12-11): china-quit-stone-foldfb-ea169 only, set clouded-1208w-ea169-foldfc, harness fix bugfix/ea-quitstone-2-1211 (clouded-sweep busy-reply retry). Correctness only, Apex + bridge. NOT ARMED.",
   "stopQueueOnFail": false,
   "repin": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-1208w-ea169-fold",
@@ -1124,10 +1124,10 @@
   "jobs": [
     {
       "id": "china-quit-stone-foldfb-ea169",
-      "note": "EA fold quit-stone rerun1 (2026-12-11) on set clouded-1208w-ea169-foldfb (ts3native 0.36.337-cc1208wfold; asi/ini/agent clouded-1208w-ea169-fold), harness bugfix/ea-quitstone-2-1211: the sweep asks a late CbIndex / game_state reply again for up to 60 s. | was: china-quit-stone-fold-ea169 (12-10) stopped at lot 1/9 0xADE500295BB04B30 as \"game not answering\" while the game ran on (CbIndex reply late during the China arrival, then previous request still pending), not-reached 9, stone-paired 0. | docs/370 s202.1 rerun (triage 12-10): china-quit-stone-1208w-ea169 failed hollow at repro step 19 (hold left 0: background fill had emptied the born lots, recloud refused -7 by a page-in in flight; step 7 also waited for world=Egypt). Repro: hold before recloud, markworld world=China. Build ts3native 0.36.337-cc1208wrc7 + ts3fixes ea-china-defer-1210.",
+      "note": "EA fold quit-stone rerun1 (2026-12-11) on set clouded-1208w-ea169-foldfc (ts3native 0.36.337-cc1208wfold; asi/ini/agent clouded-1208w-ea169-fold), harness bugfix/ea-quitstone-2-1211: the sweep asks a late CbIndex / game_state reply again for up to 60 s. | was: china-quit-stone-fold-ea169 (12-10) stopped at lot 1/9 0xADE500295BB04B30 as \"game not answering\" while the game ran on (CbIndex reply late during the China arrival, then previous request still pending), not-reached 9, stone-paired 0. | docs/370 s202.1 rerun (triage 12-10): china-quit-stone-1208w-ea169 failed hollow at repro step 19 (hold left 0: background fill had emptied the born lots, recloud refused -7 by a page-in in flight; step 7 also waited for world=Egypt). Repro: hold before recloud, markworld world=China. Build ts3native 0.36.337-cc1208wrc7 + ts3fixes ea-china-defer-1210.",
       "asi": "game-copy/ts3native.asi.clouded-1208w-ea169-fold",
       "iniBase": "game-copy/ts3native.ini.clouded-1208w-ea169-fold",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208w-ea169-foldfb",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208w-ea169-foldfc",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
