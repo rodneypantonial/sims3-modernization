@@ -106,7 +106,7 @@ const SHAPES: Shape[] = [
     (s) => { const e = s.split('sCbNativeEv.Enter("').length - 1, l = s.split('finally { sCbNativeEv.Leave(p); }').length - 1; return e >= 10 && e === l; },
     ['finally { sCbNativeEv.Leave(p); } }\r\n            public static void PendDestOrig', 'sCbNativeEv.Leave(p); }\r\n            public static void PendDestOrig']],
   ['native gate: every docs/405 §6 dispatcher is swapped', 'CloudedVenues.cs',
-    (s) => NEV_TARGETS.every(([m]) => s.includes(`"${m}", `)),
+    (s) => NEV_TARGETS.every(([m]) => s.includes(`NevBind(typeof(`) && new RegExp(`NevBind\\(typeof\\([\\w.]+\\), "${m}", `).test(s)),
     ['            bool w13 = NevBind(typeof(World), "OnObjectPendingDestruction", pd, typeof(NevWorld), "PendDestHook", "PendDestOrig", "world13", bound);\r\n', '            bool w13 = false;\r\n']],
   ['native gate: hot-path hooks are depth + call only (no counter, no log)', 'CloudedVenues.cs',
     (s) => { const b = s.slice(s.indexOf('public static class NevWorld'), s.indexOf('public static void EventHook(object sender')); const hooks = b.split('\n').filter((l) => /Hook\(/.test(l)); return hooks.length === 7 && hooks.every((l) => /^\s*public static (void|bool) \w+Hook\([^)]*\) \{ string p = sCbNativeEv\.Enter\("\w+"\); try \{ (return )?\w+Orig\([^)]*\); \} finally \{ sCbNativeEv\.Leave\(p\); \} \}\r?$/.test(l)); },

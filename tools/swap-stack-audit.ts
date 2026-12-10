@@ -101,12 +101,13 @@ export function splitArgs(s: string): string[] {
 export function parsePatches(text: string, file: string): Patch[] {
   const out: Patch[] = [];
   const clean = text.replace(/^\s*\/\/.*$/gm, '');
-  for (const m of clean.matchAll(/(?<![\w.])(?:Patch|Hook)\(/g)) {
+  for (const m of clean.matchAll(/(?<![\w.])(?:Patch|Hook|NevBind)\(/g)) {
     if (/static\s+\w+\s+$/.test(clean.slice(Math.max(0, m.index! - 30), m.index))) continue;
     let d = 1, i = m.index! + m[0].length;
     for (let q = false; d > 0 && i < clean.length; i++) { if (clean[i] === '"') q = !q; if (!q && clean[i] === '(') d++; if (!q && clean[i] === ')') d--; }
     const a = splitArgs(clean.slice(m.index! + m[0].length, i - 1).replace(/\s+/g, ' '));
     if (m[0].startsWith('Hook')) a.shift();
+    if (m[0].startsWith('NevBind')) a.splice(-2); // NevBind(target, m, args, hook, rep, stub, tag, bound)
     if (a.length !== 5 && a.length !== 6) continue;
     if (!a[1].startsWith('"')) continue; // forwarder: Patch(target, method, ...)
     const [hookE, rep, stub] = a.slice(-3);
