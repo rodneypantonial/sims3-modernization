@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.340-cc1208x3"  // clouded-cost-1208x3 = 1208x2 + Lenovo EA 1208w shared fixes (China CslStage re-clouded lots off the defer list, hbdock RecloudCore.KeepPose; ts3fixes, docs/370 §206/§207) + sweep repro fixes (born-check wait, China hold order); native code unchanged; before: 0.36.339-cc1208x2
+#define TS3NATIVE_VERSION "0.36.341-cc1208y"  // clouded-cost-1208y = 1208x3 + careers-settle 1208x + far-clouding S1 gate truth (farsimoneinst, farsimnraas, counter 6247) + S2 save keep (unloaddesimfarsave, counter 6248) (ts3fixes, docs/410 S1/S2); native code unchanged; before: 0.36.340-cc1208x3
 // was "0.36.339-cc1208x2"  // clouded-cost-1208x2 = 1208x + household wishes never cancelled (ts3fixes), far-rh L1 holiday pay = EA GetPayForPto (ts3fixes), 1208v repro fixes + vacate_home force (agent), worktree rewind-spike.exe preflight (harness); native code unchanged; before: 0.36.338-cc1208x
 // was "0.36.338-cc1208x"  // clouded-cost-1208x = 1208w + keep-rabbit-hole keep identity (krh1210) + season settings live; before: 0.36.337-cc1208w, 0.36.336-krh1210
 // was "0.36.337-cc1208w"  // clouded-cost-1208w = 1208v + catch-up cost kill switch ([Clouded] CatchUpCost, q 17, cu1210), quit cancels sliced page-in / re-cloud drop + stone pairing by id (qc1210); before: 0.36.336-qc1210, 0.36.335-cu1210
