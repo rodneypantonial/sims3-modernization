@@ -25,14 +25,22 @@ namespace Ts3Fixes
         }
 
         // Reattach reasons for a detached record (0 = stays far).
-        public const int AStay = 0, AGone = 1, APlayer = 2, ALive = 3, AReleased = 4, AOff = 5, kA = 6;
-        public static readonly string[] kAName = { "stay", "gone", "player", "live", "released", "off" };
+        public const int AStay = 0, AGone = 1, APlayer = 2, ALive = 3, AReleased = 4, AOff = 5, AHanded = 6, kA = 7;
+        public static readonly string[] kAName = { "stay", "gone", "player", "live", "released", "off", "handback" };
 
         // gone: the description or its job is no longer there (death, quit, another job): nothing to re-arm.
         public static int ReattachRule(bool descValid, bool sameJob, bool playerOrUnknown, bool hasSim, bool held, bool on)
         {
+            return ReattachRule(descValid, sameJob, playerOrUnknown, hasSim, held, on, false);
+        }
+
+        // handed: a Sim.OnCreation already settled the record and ended far ownership (CreationRule); it wins over every
+        // later state (the Sim may be gone again by the next pass): never settled twice, never back to far without a detach
+        public static int ReattachRule(bool descValid, bool sameJob, bool playerOrUnknown, bool hasSim, bool held, bool on, bool handed)
+        {
             if (!descValid || !sameJob) return AGone;
             if (playerOrUnknown) return APlayer;
+            if (handed) return AHanded;
             if (hasSim) return ALive;
             if (!held) return AReleased;
             if (!on) return AOff;
@@ -59,7 +67,28 @@ namespace Ts3Fixes
             public int Pending;    // level change to apply at reattach (+ promotions, - demotions), within [-MaxDown, MaxUp]
             public long Paid;      // simoleons paid by the model in this stretch
             public int Shifts;     // shifts worked in this stretch
+            public bool Handed;    // a creation settled it to its hour and ended far ownership (docs/406 §9.7 hand-back)
         }
+
+        // Creation hand-back (docs/406 §9.7): every Sim.OnCreation runs Career.OnLoadFixup (Sim.cs:51953-51955), which re-arms
+        // EA's work-day alarms (Career.cs:2716-2719), whoever creates the Sim (EA, NRaas Instantiation, story mods). A recorded
+        // far Sim is then handed back at once: settle to the creation hour, model stopped. A player / selected / unknown-scope
+        // Sim is never detached, so it has no record (HNone); a record for one is a bug (HMust0: model stopped, no pay).
+        public const int HNone = 0, HBack = 1, HMust0 = 2;
+        public static int CreationRule(bool recorded, bool handed, bool playerOrUnknown)
+        {
+            if (!recorded || handed) return HNone;   // handed already (a second creation before the next pass): settled once
+            if (playerOrUnknown) return HMust0;
+            return HBack;
+        }
+
+        // the reattach's OnSetupWorkDayAlarms(false) only when none of that kind is armed: EA's re-arm at creation set the end
+        // handle (Occupation.CleanUpAlarmHandles clears it at the detach), so EA's set stands and none is added
+        public static bool SetupNeeded(bool endArmed) { return !endArmed; }
+
+        // harness / selftest: who runs the job after a creation. EA runs it when its work-day set is armed; the far model when a
+        // record is held and not handed. Exactly one is right for a far Sim with a job; more is the double job (I-786-6).
+        public static int Runners(bool eaArmed, bool recorded, bool handed) { return (eaArmed ? 1 : 0) + (recorded && !handed ? 1 : 0); }
 
         public struct Settle { public int Shifts, Promotes, Demotes; public long Pay; public bool Partial, Cut; }
 

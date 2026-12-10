@@ -272179,7 +272179,7 @@
      "farcareer: WRONG not reattached yet detached=1"
     ]
    },
-   "^farcareer: back ok=True reattach sim=.+ why=live level=[0-9]+->[0-9]+ .* rearmed=True funds=": {
+   "^farcareer: back ok=True reattach sim=.+ why=(handback|live) level=[0-9]+->[0-9]+ .* rearmed=True funds=": {
     "match": [
      "farcareer: back ok=True reattach sim=Ann Bee why=live level=3->3 id=0x00000000000000AB perf=17.0 pending=0 shifts=3 paid=520 rearmed=True funds=20450->20970 detached=1"
     ],
@@ -272197,7 +272197,7 @@
      "farcareer: household untouched=True members=4 touched=0 must0=1"
     ]
    },
-   "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[1-9][0-9]* shifts=[1-9][0-9]* pay=[1-9][0-9]* promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0$": {
+   "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[1-9][0-9]* shifts=[1-9][0-9]* pay=[1-9][0-9]* promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0( handbacks=[0-9]+ playerNoop=[0-9]+ kept=[0-9]+)?$": {
     "match": [
      "farcareer: state on=True far=0 detached=2 settles=3 shifts=4 pay=640 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=5 lost=0 must0=0 errors=0"
     ],
@@ -272564,7 +272564,7 @@
       "back"
      ]
     },
-    "mustMatch": "^farcareer: back ok=True reattach sim=.+ why=live level=[0-9]+->[0-9]+ .* rearmed=True funds=",
+    "mustMatch": "^farcareer: back ok=True reattach sim=.+ why=(handback|live) level=[0-9]+->[0-9]+ .* rearmed=True funds=",
     "note": "back: Sim present, level within 3 of before, perf in [-100,100], funds not lower, alarms re-armed (OnSetupWorkDayAlarms), must0 0, errors 0"
    },
    {
@@ -272587,7 +272587,7 @@
      ]
     },
     "waitS": 30,
-    "mustMatch": "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[1-9][0-9]* shifts=[1-9][0-9]* pay=[1-9][0-9]* promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0$",
+    "mustMatch": "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[1-9][0-9]* shifts=[1-9][0-9]* pay=[1-9][0-9]* promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0( handbacks=[0-9]+ playerNoop=[0-9]+ kept=[0-9]+)?$",
     "note": "end counters: must0 0, errors 0"
    }
   ]
@@ -272600,6 +272600,34 @@
     "note": "NOT RUN (2026-12-10). farcareer-bp on Sunset Valley with farrhl1 set explicitly: far take, FarRhL1Check pick (fails fast with \"no ProSports far NPC\" instead of a hollow pass; never a household, selectable or unknown-scope Sim), strip checked, go-live by camera, back, rearm checked (no double alarm), household untouched. The 4-day age step is skipped (the strip and re-arm do not need paid shifts).",
     "expect": "farrhl1 pick job=ProSports kinds has gameday, strip ok=True alarms=none carpool=False, farcareer back ok=True rearmed=True, farrhl1 rearm ok=True doubles=0 did has gameday, household untouched=True, end farrhl1 state must0=0 errors=0",
     "regexCases": {
+      "^farcareer: create ok=True sim=.+ job=[A-Za-z]+ path=InstantiateOffScreen handed=True$": {
+        "match": [
+          "farcareer: create ok=True sim=Ann Bee job=Business path=InstantiateOffScreen handed=True"
+        ],
+        "noMatch": [
+          "farcareer: create ok=True sim=Ann Bee job=Business path=InstantiateOffScreen handed=False",
+          "farcareer: create ok=False why=no second detached far NPC with a home (far=3)"
+        ]
+      },
+      "^farcareer: (one ok=|WRONG|N/A)": {
+        "match": [
+          "farcareer: one ok=False runners=2 ea=True doubles=0 x",
+          "farcareer: WRONG created Sim left far without a reattach",
+          "farcareer: N/A, nothing created (hollow)"
+        ],
+        "noMatch": [
+          "farcareer: one wait handed=True detached=1"
+        ]
+      },
+      "^farcareer: one ok=True runners=1 ea=True doubles=0 reattach sim=.+ why=handback level=[0-9]+->[0-9]+ .* rearmed=True detached=": {
+        "match": [
+          "farcareer: one ok=True runners=1 ea=True doubles=0 reattach sim=Ann Bee why=handback level=3->3 id=0x00000000000000AB perf=17.0 pending=0 shifts=0 paid=0 rearmed=True detached=2 settles=1"
+        ],
+        "noMatch": [
+          "farcareer: one ok=True runners=1 ea=True doubles=0 reattach sim=Ann Bee why=live level=3->3 id=0x00000000000000AB perf=17.0 pending=0 shifts=0 paid=0 rearmed=True detached=2",
+          "farcareer: one ok=False runners=2 ea=True doubles=1 reattach sim=Ann Bee why=handback level=3->3 id=0x1 rearmed=True detached=2"
+        ]
+      },
       "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
         "match": [
           "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
@@ -272690,7 +272718,7 @@
           "farcareer: WRONG not reattached yet detached=1"
         ]
       },
-      "^farcareer: back ok=True reattach sim=.+ why=live level=[0-9]+->[0-9]+ .* rearmed=True funds=": {
+      "^farcareer: back ok=True reattach sim=.+ why=(handback|live) level=[0-9]+->[0-9]+ .* rearmed=True funds=": {
         "match": [
           "farcareer: back ok=True reattach sim=Ann Bee why=live level=3->3 id=0x00000000000000AB perf=17.0 pending=0 shifts=3 paid=520 rearmed=True funds=20450->20970 detached=1"
         ],
@@ -272763,7 +272791,7 @@
           "farrhl1: state on=True far=1 stripped=1 gameday=1 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=2"
         ]
       },
-      "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0$": {
+      "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0( handbacks=[0-9]+ playerNoop=[0-9]+ kept=[0-9]+)?$": {
         "match": [
           "farcareer: state on=True far=1 detached=1 settles=0 shifts=0 pay=0 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=0 lost=0 must0=0 errors=0"
         ],
@@ -273142,7 +273170,7 @@
             "back"
           ]
         },
-        "mustMatch": "^farcareer: back ok=True reattach sim=.+ why=live level=[0-9]+->[0-9]+ .* rearmed=True funds=",
+        "mustMatch": "^farcareer: back ok=True reattach sim=.+ why=(handback|live) level=[0-9]+->[0-9]+ .* rearmed=True funds=",
         "note": "back: Sim present, level within 3 of before, perf in [-100,100], funds not lower, alarms re-armed (OnSetupWorkDayAlarms), must0 0, errors 0"
       },
       {
@@ -273155,6 +273183,79 @@
         },
         "note": "rearm: five game-day alarms back once (no double of any kind), demotion once if still imminent, must0 0, errors 0",
         "mustMatch": "^farrhl1: rearm ok=True doubles=0 alarms=.*GameDay.* l1 rearm sim=.+ kinds=([a-z]+[+])*gameday([+][a-z]+)* did=.*gameday.* stripped=[1-9][0-9]* "
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "job Business"
+          ]
+        },
+        "waitS": 20,
+        "optional": true,
+        "note": "test tooling: a second far NPC with no job gets Business, so the EA creation below never goes hollow (never household, selectable or unknown scope)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "create-result"
+          ]
+        },
+        "optional": true,
+        "note": "answer of the second job step"
+      },
+      {
+        "cmd": "reflect_call_async",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "create"
+          ]
+        },
+        "waitS": 10,
+        "note": "docs/406 §9.7: EA creation path (SimDescription.InstantiateOffScreen on its home lot, the C4 / C5 path) of a second detached far Sim, not the FS-16 go-live; never household, selectable or unknown scope"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "create-result"
+          ]
+        },
+        "mustMatch": "^farcareer: create ok=True sim=.+ job=[A-Za-z]+ path=InstantiateOffScreen handed=True$",
+        "note": "Sim.OnCreation handed the record back at once (settled, model stopped)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarCareerCheck",
+          "args": [
+            "one"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarCareerCheck",
+            "args": [
+              "one"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farcareer: (one ok=|WRONG|N/A)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "mustMatch": "^farcareer: one ok=True runners=1 ea=True doubles=0 reattach sim=.+ why=handback level=[0-9]+->[0-9]+ .* rearmed=True detached=",
+        "note": "one job only: EA work-day set armed once (no kind twice), far record reattached as handback, far model off (runners 1), must0 0, errors 0"
       },
       {
         "cmd": "reflect_call",
@@ -273176,7 +273277,7 @@
           ]
         },
         "waitS": 30,
-        "mustMatch": "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0$",
+        "mustMatch": "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0( handbacks=[0-9]+ playerNoop=[0-9]+ kept=[0-9]+)?$",
         "note": "end counters of the career step: must0 0, errors 0 (shifts may be 0, no age step)"
       },
       {

@@ -31,3 +31,14 @@ FAIL lines:
 - Test tooling `FarCareerCheck job <ProSports|any|OccupationName>` (run with reflect_call_async) + `job-result`: gives one far (held, no Sim) human teen-or-above NPC with a home and no job the career; refuses household, selectable, unknown-scope (`FcPlayer`). Used in `farcareer-bp` (any) and `farrhl1-sv` (ProSports). The pick step keeps its clear fail line when no eligible far NPC exists. [inferred] AcquireOccupation on a far description works without a Sim (same call as the roommate-job fix); not run.
 - selftest FAILs: interaction-sweep-report (farrhl1-sv sat after the sweep-* block) and swap-stack-audit (Delegate.CreateDelegate in FarCareerL1.cs) were MINE, not pre-existing; both fixed. fix-repro-check farcareer/farrhl1 names fixed by the agent names list.
 - Native build + selftest ok.
+
+## Status 12-10 (third pass: creation hand-back, docs/406 §9.7, WIP, context cap hit)
+Done (NOT built, NOT selftested):
+- `FarCareerCore.cs`: `AHanded` ("handback"), `ReattachRule(..., handed)` overload, `Rec.Handed`, `CreationRule` (HNone/HBack/HMust0), `SetupNeeded(endArmed)`, `Runners(ea, recorded, handed)`.
+- `FarCareer.cs`: `FcOnCreation` (settle close to the creation hour, mark handed, sFcDue), `ApplyFarCareerCreation` (installs the shared hook with kFarCareer), FcReattach skips settle for handed and skips `OnSetupWorkDayAlarms` when EA's end handle is armed (counts kept); counters 6242-6244 (reserved `fixes-6242`: handbacks, playerNoop, kept; registry row still says "reserved", fill it in); harness modes `create` / `create-result` / `one`.
+- `CloudedRhGate.cs`: `RhGateCreateInstall()` shared, `RhGateSimHook.CreateHook` calls `FcOnCreation`. `Fixes.cs`: `ApplyFarCareerCreation()` before `ApplyCloudedRabbitHoleHousehold()`.
+- repros.json `farrhl1-sv`: steps job Business, create, create-result, one (until) before household + 3 regexCases; `why=live` regexes now `why=(handback|live)` (FS-16 go-live also passes Sim.OnCreation); farcareer state regexes accept the new tail.
+Left (next agent):
+1. Selftest: tools/selftest/farcareer FarCareerTest.cs rules for CreationRule / SetupNeeded / Runners / ReattachRule handed, one case per caller class C1-C12 (class a/d: no record -> HNone + playerNoop; b/c: HBack, Runners 1; C12 SafeStore second OnLoadFixup: EA set idempotent, SetupNeeded false); mutants in run.ts; shape pins (the `re-arm` regex at run.ts must change to the SetupNeeded line; add hook + install pins); counters row in docs/registry.md.
+2. docs/406 §9.7: pre-mortem + static review of the hand-back; ledger entry (reserve via tools/registry.ts), PLAN.md line.
+3. Build ts3fixes, `node tools/builds.ts add build/ts3fixes.package --name ts3fixes.far-rh-l1-1210 --commit <c>`, repin queue, dry-run queue far-rh-l1-1210 (and far-career-step-1210), native selftest, selftest-all (no --changed on this branch), commit, push dev.

@@ -31,16 +31,27 @@ namespace Ts3Fixes
     //   scope, or farcareer goes off: settle to now (a running shift ends pro rata), Pending through EA's PromoteSim /
     //   DemoteSim (Sim present), model performance written back, then EA's OnSetupWorkDayAlarms(false) as Career.OnLoadFixup
     //   does (Career.cs:2716-2719), only with a CareerLoc. A job that changed or a description that died: record dropped.
+    //   Creation hand-back (docs/406 §9.7): every Sim.OnCreation runs Career.OnLoadFixup (Sim.cs:51953-51955), which re-arms
+    //   EA's work-day alarms (Career.cs:2716-2719), for EA's Instantiate overloads, NRaas Instantiation.Perform* (which bypass
+    //   them) and story paths alike (callers C1-C12). FcOnCreation runs after that body on the shared §159 creation hook
+    //   (RhGateSimHook, CloudedRhGate.cs) and ends far ownership at once: settle to the creation hour (the running shift
+    //   pro rata), record marked handed (the model stops), the rest (Pending, L1 re-arm) in the next frame's reattach, which
+    //   then adds no work-day set of its own when EA's is armed (SetupNeeded). A household / selected / unknown-scope Sim has
+    //   no record: a counted no-op.
     //   Save: nothing of ours is saved; the Career object is the far state (docs/406 §8.5). Records are runtime only.
     // Counters [6207-6218] (docs/registry.md): detached, settles, shifts, pay, promotes applied, demotes applied,
     // reattached, alarms re-armed, refused player (first sight), pending lost, must-be-0 (a player Sim reached a detach,
-    // pay or reattach step), errors.
+    // pay or reattach step), errors. [6242-6244]: creation hand-backs, player-scope creations (no-op, never a record), EA's
+    // re-armed work-day set kept at a reattach (none added).
     public static partial class Fixes
     {
         const int kFc = 6207;
         const int FcDetached = 0, FcSettles = 1, FcShifts = 2, FcPay = 3, FcPromotes = 4, FcDemotes = 5, FcReattached = 6,
             FcRearmed = 7, FcRefPlayer = 8, FcLost = 9, FcMust0 = 10, FcErrors = 11, kFcN = 12;
         static readonly int[] sFcN = new int[kFcN];
+        const int kFcH = 6242;
+        const int FcHandBack = 0, FcHandNoop = 1, FcKept = 2, kFcHN = 3;
+        static readonly int[] sFcHN = new int[kFcHN];
         static readonly Dictionary<ulong, FC.Rec> sFc = new Dictionary<ulong, FC.Rec>();
         static readonly Dictionary<ulong, SimDescription> sFcDesc = new Dictionary<ulong, SimDescription>();
         static readonly Dictionary<ulong, Career> sFcJob = new Dictionary<ulong, Career>();
@@ -51,7 +62,7 @@ namespace Ts3Fixes
         static int sFcSeenCount = -1, sFcLines;
         static bool sFcDue;
         const int kFcLogCap = 60;
-        static FieldInfo sFcPerfF, sFcAtWorkF;
+        static FieldInfo sFcPerfF, sFcAtWorkF, sFcEndF;
         static FieldInfo[] sFcHandles;
         static MethodInfo sFcCleanM, sFcSetupM;
 
@@ -65,6 +76,13 @@ namespace Ts3Fixes
             for (int j = 0; j < kFcN; j++) k[kFc + j] = sFcN[j];
         }
 
+        static void FcHCount(int i)
+        {
+            if (sFcHN[i] < int.MaxValue) sFcHN[i]++;
+            int[] k = PatchCounters();
+            for (int j = 0; j < kFcHN; j++) k[kFcH + j] = sFcHN[j];
+        }
+
         static void FcLog(string s) { if (sFcLines++ < kFcLogCap) { string l = "farcareer: " + s; ShortcutLog(l); DiagLine(l); } }   // ts3native.log as "ts3fixes: farcareer: ..."
 
         static double FcNowH() { return SimClock.ConvertFromTicks(SimClock.CurrentTicks, TimeUnit.Hours); }
@@ -75,11 +93,12 @@ namespace Ts3Fixes
             const BindingFlags I = BindingFlags.Instance | BindingFlags.NonPublic;
             sFcPerfF = typeof(Career).GetField("mPerformance", I);
             sFcAtWorkF = typeof(Occupation).GetField("mIsAtWork", I);
+            sFcEndF = typeof(Occupation).GetField("mRegularWorkDayEndHandle", I);
             sFcHandles = new FieldInfo[] { typeof(Career).GetField("mRegularWorkDayHourAfterStartHandle", I),
                 typeof(Career).GetField("mRegularWorkDayFastWalkHandle", I), typeof(Career).GetField("mRegularWorkDayRunHandle", I) };
             sFcCleanM = typeof(Occupation).GetMethod("CleanUpAlarmHandles", I, null, Type.EmptyTypes, null);
             MethodInfo setup = typeof(Occupation).GetMethod("OnSetupWorkDayAlarms", I, null, new Type[] { typeof(bool) }, null);
-            bool ok = sFcPerfF != null && sFcAtWorkF != null && sFcCleanM != null && setup != null;
+            bool ok = sFcPerfF != null && sFcAtWorkF != null && sFcEndF != null && sFcEndF.FieldType == typeof(AlarmHandle) && sFcCleanM != null && setup != null;
             foreach (FieldInfo f in sFcHandles) ok &= f != null && f.FieldType == typeof(AlarmHandle);
             if (!ok) { FcCount(FcErrors, 1); FcLog("reflection lookup failed; the step stays off"); return false; }
             sFcSetupM = setup;
@@ -104,7 +123,7 @@ namespace Ts3Fixes
                     SimDescription d = sFcDesc[id];
                     Career c = d == null ? null : d.Occupation as Career;
                     int a = FC.ReattachRule(d != null && d.IsValidDescription, c != null && c == sFcJob[id] && c.CurLevel != null,
-                        FcPlayer(d), d != null && d.CreatedSim != null, FcHeld(id), on);
+                        FcPlayer(d), d != null && d.CreatedSim != null, FcHeld(id), on, sFc[id].Handed);
                     if (a == FC.AStay) FcSettle(id, d, c, now, false);
                     else FcReattach(id, a, now);
                 }
@@ -116,8 +135,38 @@ namespace Ts3Fixes
             catch (Exception e) { FcCount(FcErrors, 1); FcLog("tick threw " + e.GetType().Name + ": " + e.Message); }
         }
 
+        // the creation hook (shared with §159, CloudedRhGate.cs); here, in the tuned phase, so kFarCareer is the ini value
+        static void ApplyFarCareerCreation()
+        {
+            if (!Instantiator.kFarCareer) return;
+            bool ok = RhGateCreateInstall();
+            TunedLog("farcareer", ok, "creation hand-back Sim.OnCreation " + ok);
+        }
+
         // go-live (UnloadDesim.cs PosHook, after EA's Instantiate): reattach in the next frame, once FS-16 forgot the record
         static void FcGoLive(SimDescription d) { if (d != null && sFc.ContainsKey(d.SimDescriptionId)) sFcDue = true; }
+
+        // Sim.OnCreation post-hook (RhGateSimHook, after EA's body and its Career.OnLoadFixup): every creation path, docs/406 §9.7
+        static void FcOnCreation(SimDescription d)
+        {
+            if (d == null) return;
+            try
+            {
+                FC.Rec r;
+                bool rec = sFc.TryGetValue(d.SimDescriptionId, out r), player = FcPlayer(d);
+                int h = FC.CreationRule(rec, rec && r.Handed, player);
+                if (h == FC.HNone) { if (player) FcHCount(FcHandNoop); return; }
+                r.Handed = true;   // the model stops here, whatever follows
+                sFcDue = true;     // Pending and the L1 re-arm in the next frame (FcReattach, why = handback)
+                FcHCount(FcHandBack);
+                if (h == FC.HMust0) { FcCount(FcMust0, 1); return; }   // never detached by rule: no model pay
+                Career c = d.Occupation as Career;
+                if (c == null || c != sFcJob[d.SimDescriptionId] || c.CurLevel == null || !FcReflect()) return;   // gone: the pass drops it
+                FC.Settle s = FcSettle(d.SimDescriptionId, d, c, FcNowH(), true);
+                FcLog("handback sim=" + d.FullName + " shifts=" + s.Shifts + " paid=" + s.Pay + (s.Partial ? " partial" : "") + " " + FC.Line(r));
+            }
+            catch (Exception e) { FcCount(FcErrors, 1); FcLog("handback threw " + e.GetType().Name + ": " + e.Message); }
+        }
 
         static void FcTryDetach(ulong id, SimDescription d, double now)
         {
@@ -189,7 +238,7 @@ namespace Ts3Fixes
             try
             {
                 sFc[id] = r;   // FcSettle reads the record
-                if (why != FC.APlayer) FcSettle(id, d, c, now, true);
+                if (why != FC.APlayer && why != FC.AHanded) FcSettle(id, d, c, now, true);   // handed: settled at its creation
                 sFc.Remove(id);
                 int from = c.CurLevel.Level;
                 if (d.CreatedSim != null && why != FC.APlayer)
@@ -200,7 +249,13 @@ namespace Ts3Fixes
                 }
                 else if (r.Pending != 0) FcCount(FcLost, 1);
                 bool armed = false;
-                if (c.CareerLoc != null && d.Occupation == c) { sFcSetupM.Invoke(c, new object[] { false }); armed = true; FcCount(FcRearmed, 1); }
+                if (c.CareerLoc != null && d.Occupation == c)
+                {
+                    armed = true; FcCount(FcRearmed, 1);   // the set is armed after the reattach (EA's or ours)
+                    // only if none of this kind is armed: a creation's Career.OnLoadFixup re-armed EA's set already (docs/406 §9.7)
+                    if (FC.SetupNeeded((AlarmHandle)sFcEndF.GetValue(c) != AlarmHandle.kInvalidHandle)) sFcSetupM.Invoke(c, new object[] { false });
+                    else FcHCount(FcKept);
+                }
                 FcL1Rearm(id, d, c, armed);   // FarCareerL1.cs: game days, demotion, carpool, go-to-work one-shot
                 FcCount(FcReattached, 1);
                 string line = "reattach sim=" + d.FullName + " why=" + FC.kAName[why] + " level=" + from + "->" + c.CurLevel.Level + " " + FC.Line(r) + " rearmed=" + armed;
@@ -257,6 +312,51 @@ namespace Ts3Fixes
             catch (Exception e) { return "farcareer: job ok=False why=" + e.GetType().Name + ": " + e.Message; }
         }
 
+        // test tooling (docs/406 §9.7): create a detached far Sim through EA's own SimDescription.InstantiateOffScreen(Lot)
+        // (the C4 / C5 path, Opportunity.cs:3063, Role / Service NPCs), not the FS-16 go-live; never a household, selectable or
+        // unknown-scope Sim (FcPlayer), never the Sim the go-live steps picked
+        static ulong sFcCreate;
+        static string sFcCreateResult = "farcareer: create ok=False why=not run";
+        static string FcCreate()
+        {
+            try
+            {
+                sFcDue = true; FcTick();
+                foreach (ulong id in new List<ulong>(sFc.Keys))
+                {
+                    SimDescription d = sFcDesc[id];
+                    if (id == sFcPick || sFc[id].Handed || d == null || d.CreatedSim != null || d.LotHome == null || d.Household == null || FcPlayer(d)) continue;
+                    sFcCreate = id;
+                    Sim s = d.InstantiateOffScreen(d.LotHome);
+                    FC.Rec r;
+                    bool rec = sFc.TryGetValue(id, out r);
+                    return "farcareer: create ok=" + (s != null) + " sim=" + d.FullName + " job=" + sFcJob[id].GetType().Name + " path=InstantiateOffScreen handed=" + (rec && r.Handed);
+                }
+                return "farcareer: create ok=False why=no second detached far NPC with a home (far=" + sFc.Count + ")";
+            }
+            catch (Exception e) { return "farcareer: create ok=False why=" + e.GetType().Name + ": " + e.Message; }
+        }
+
+        // one job only after the EA creation: EA's work-day set armed once (no kind twice), the far record gone through a
+        // hand-back (why=handback), so the far model no longer runs it (FC.Runners == 1)
+        static string FcOne(string tail)
+        {
+            if (sFcCreate == 0) return "farcareer: N/A, nothing created (hollow)";
+            string line;
+            if (sFc.ContainsKey(sFcCreate)) return "farcareer: one wait handed=" + sFc[sFcCreate].Handed + tail;
+            if (!sFcBack.TryGetValue(sFcCreate, out line)) return "farcareer: WRONG created Sim left far without a reattach" + tail;
+            SimDescription d = null;
+            foreach (SimDescription x in Household.EverySimDescription()) if (x.SimDescriptionId == sFcCreate) d = x;
+            Career c = d == null ? null : d.Occupation as Career;
+            if (c == null || !FcReflect() || !L1Reflect()) return "farcareer: WRONG job gone or reflection " + line + tail;
+            bool ea = (AlarmHandle)sFcEndF.GetValue(c) != AlarmHandle.kInvalidHandle;
+            int runners = FC.Runners(ea, sFc.ContainsKey(sFcCreate), false), max = 0;
+            foreach (KeyValuePair<string, int> kv in L1CountByCallback(c, null, null)) if (Array.IndexOf(kL1Kinds, kv.Key) >= 0 && kv.Value > max) max = kv.Value;
+            bool ok = runners == 1 && max == 1 && line.Contains(" why=handback ") && line.EndsWith("rearmed=True") && sFcN[FcMust0] == 0 && sFcN[FcErrors] == 0;
+            if (max > 1) FcCount(FcMust0, 1);
+            return "farcareer: one ok=" + ok + " runners=" + runners + " ea=" + ea + " doubles=" + (max > 1 ? max - 1 : 0) + " " + line + tail;
+        }
+
         public static string FarCareerCheck(string what)
         {
             string r;
@@ -272,7 +372,11 @@ namespace Ts3Fixes
             string tail = " detached=" + sFcN[FcDetached] + " settles=" + sFcN[FcSettles] + " shifts=" + sFcN[FcShifts] + " pay=" + sFcN[FcPay]
                 + " promotes=" + sFcN[FcPromotes] + " demotes=" + sFcN[FcDemotes] + " reattached=" + sFcN[FcReattached] + " rearmed=" + sFcN[FcRearmed]
                 + " refusedPlayer=" + sFcN[FcRefPlayer] + " lost=" + sFcN[FcLost] + " must0=" + sFcN[FcMust0] + " errors=" + sFcN[FcErrors];
+            tail += " handbacks=" + sFcHN[FcHandBack] + " playerNoop=" + sFcHN[FcHandNoop] + " kept=" + sFcHN[FcKept];
             if (w[0] == "state") return "farcareer: state on=" + FcOn() + " far=" + sFc.Count + tail;
+            if (w[0] == "create") return sFcCreateResult = FcCreate();   // reflect_call_async: EA's creation can yield
+            if (w[0] == "create-result") return sFcCreateResult;
+            if (w[0] == "one") return FcOne(tail);
             if (w[0] == "job") return sFcJobResult = FcGiveJob(w.Length > 1 ? w[1] : "any");   // run with reflect_call_async: AcquireOccupation can yield
             if (w[0] == "job-result") return sFcJobResult;
             if (w[0] == "pick")

@@ -1002,7 +1002,7 @@
         "farcareer: WRONG not reattached yet detached=1"
       ]
     },
-    "^farcareer: back ok=True reattach sim=.+ why=live level=[0-9]+->[0-9]+ .* rearmed=True funds=": {
+    "^farcareer: back ok=True reattach sim=.+ why=(handback|live) level=[0-9]+->[0-9]+ .* rearmed=True funds=": {
       "match": [
         "farcareer: back ok=True reattach sim=Ann Bee why=live level=3->3 id=0x00000000000000AB perf=17.0 pending=0 shifts=3 paid=520 rearmed=True funds=20450->20970 detached=1"
       ],
@@ -1075,7 +1075,7 @@
         "farrhl1: state on=True far=1 stripped=1 gameday=1 demotion=0 gotowork=0 carpools=0 notrearmed=0 must0=0 errors=2"
       ]
     },
-    "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0$": {
+    "^farcareer: state on=True far=[0-9]+ detached=[1-9][0-9]* settles=[0-9]+ shifts=[0-9]+ pay=[0-9]+ promotes=[0-9]+ demotes=[0-9]+ reattached=[1-9][0-9]* rearmed=[1-9][0-9]* refusedPlayer=[0-9]+ lost=[0-9]+ must0=0 errors=0( handbacks=[0-9]+ playerNoop=[0-9]+ kept=[0-9]+)?$": {
       "match": [
         "farcareer: state on=True far=1 detached=1 settles=0 shifts=0 pay=0 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=0 lost=0 must0=0 errors=0"
       ],
