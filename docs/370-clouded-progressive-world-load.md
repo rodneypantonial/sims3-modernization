@@ -2577,6 +2577,77 @@ a `pick lot=none` means no spot there has an active window: rerun on Moonlight F
 NOT chained). Self-test `tools/selftest/cloudedcensus`: item map cases, full-vs-once order case, wiring checks (every item row has a
 switch case), 4 mutants. Ledger docs/51 §772.
 
+### 54.7 Plausible-and-cheap uncloud catch-up (2026-12-10, `design/catchup-plausible-1210`, design + built, NOT RUN, queues NOT chained)
+
+Rodney 12-10: "We don't need to catch up everything or even have exactness on the end state. What's important is that after
+catch-up the lot state ends up something realistic", and it must be performant. A clouded lot is unseen, so only the state at
+page-in counts. Page-out / page-in exactness rules are unchanged; this is only the time catch-up. Addition (Rodney 12-10): catch-up
+never carries a negative state far (no lot burns down after catch-up; decay damped and capped).
+
+**Classes.** (a) closed form: compute the state from dt, set once. (b) cyclic: set the state of the current phase only. (c)
+stochastic: EA's own draws over a bounded window (random-equal, §63.1). (d) accumulator: dt x rate, clamped to EA's limit. (e) skip:
+invisible or self-correcting. (f) keep the replay (reason given). **Direction**: + positive (growth, refill), 0 neutral, - negative
+(decay, damage, hazard).
+
+**Cost today** is fires per clouded day per object (each fire also re-reads the lot's whole `AlarmManager` timer list by reflection,
+so a lot's cost is fires x timers; cap 2000 fires per lot). **After** = fires per page-in, independent of dt past the window.
+
+| item | callbacks | class | dir | today | after (switch) | plausibility asserts |
+|---|---|---|---|---|---|---|
+| plant growth + fruit | `Plant.EvaluatePlantGrowth`; `HarvestPlant.DeleteHarvestables` / `End` | c (window 240 h) | + | 1 / plant / day + fruit chain (~0.3) | <= 10 growth fires / plant + its fruit chain (`kCloudedCatchUpPlausible`) | `dead=0`, `weeds=0` (born lots are auto-grow), `fruit-off-harvest=0` (no fruit on a dead or non-Harvest plant), stages within EA's 0..Harvest |
+| object spawners | `ObjectSpawner.TriggerSpawn` / `DeleteOldestUntakenObject` | c (window 24 h) | 0 | ~16 / spawner / day at capacity (3 h prune + respawn, each an object create or destroy) | <= one day of it (~16) / spawner (`kCloudedCatchUpPlausible`) | items <= `MaxSpawnCapacity` (`spawner` check op); `lost=` small |
+| honey | `BeekeepingBox.ProduceHoney` (5 h, limit 5) | d (window 30 h) | + | 4.8 / box / day forever (EA removes the alarm from `Global`, it lives on the lot: keeps firing at the limit) [verified] | <= 6 / box | jars <= `kHoneyStorageLimit` (EA's own early return) |
+| nectar rack | `NectarRack.GenerateDailyBottles` | b (window 24 h) | 0 | 1 / rack / day (empty + refill) | 1 / rack | rack holds one day's fill |
+| fishing spots | `FishingSpot.ActivateSpawner` / `DeactivateSpawner`, `FishingSpotData.DepleteSpot` | a (net state, `CloudedCore.FishNet`) | 0 | 3 / spot / day, VFX start + stop daily | <= 2 calls / spot, at most one VFX start, no churn (`kCloudedCatchUpFishingSpots`, changed from §54.6's full replay) | active iff the last activate is after the last deactivate; deplete set iff a deplete came after the last activate (unit cases) |
+| prepared food spoil | `PreparedFood.ForceSpoil` / `FoodSpoilageAlarmHandler` | d, damped (cap 2 steps / food) | - | 1 / 8 h to Horrifying (~4 steps, bounded) | <= 2 steps / food (`kCloudedCatchUpPlausible`) | spoiled <= food; fresh food ends mid-range, never Horrifying from catch-up alone; already-spoiled food moves at most 2 steps |
+| trash pile, shreds | `TrashPile.AlarmCallbackFreshToOld` / `OldToAncient`, `HarvestableShreds.AlarmCallbackDecay` | d, damped (1 step / object) | - | <= 2 one-shots / pile | <= 1 ageing step / object | never fresh -> ancient from catch-up |
+| pumpkin rot / light out, melted heap, wildflower lifespan | §54.2 list | f | 0 | 1-2 one-shots, bounded | unchanged | object fades as EA does (self-limiting, no extremes) |
+| lot-local alarms (GC-9 once) incl. fish tank, coop, pet feeder, registers, gallery sale (docs/376 D3) | `ApOnce` | f (one fire, then vanilla's phase) | mixed | <= 1 / alarm | unchanged | one step at most: a negative one (tank dirt, fish death, putrid egg) advances one step, never to extremes |
+| alarm carry (re-cloud) | `kCloudedAlarmCarry*` | e (time restore, no fire) | 0 | 0 | 0 | - |
+| seasons / festival / venue swaps M1-M18 | `CbSeasonRecloud`, `CbSpecialReplay`, kick / transition handlers | b (current season / venue state; transitions once per logged boundary) | 0 | once per page-in | unchanged | festival set of the current season; no festival lot re-clouds (M4) |
+| cause-effect spawners, world-start replays | `CbWorldStartReplay`, `CbFutureReplay`, `CbSmallReplay` | f (EA's one-time init has side effects a direct set would miss: portals, registration, routing) | 0 | once per page-in | unchanged | census equal (exactness rules) |
+| fire on the lot at page-in | `Fire` `TestSpread` (5 min), `StateChangeObjects` (burns objects -> `AshPile`), `TestGoingOut` (lifetime 180 min) [verified, Fire.cs] | hazard damp (new) | - | resumes at page-in; GC-9 once-fires the spread and burn alarms in the page-in frame | out at page-in (`kCloudedCatchUpFireDamp`, `CxFireDamp`: EA's `ExtinguishFire` per fire, then `Lot.RemoveAllFires`) before the replay | `fires=0` after the page-in; `fires-out=N` logged; `lost=` small; no burn fire in the replay (unit case) |
+
+**Negative rule (Rodney 12-10).** Self-resolving hazards are resolved by page-in: a fire alive at page-out is out at page-in with the
+burn it already did (scorched objects, burnt tiles on the lot record) and nothing new; never a burn-down, mass destruction or a death
+from catch-up. Negative accumulators are damped per object (`CloudedCore.CatchUpNegCap`, group + cap per owner): spoil 2 steps, trash
+and shreds 1 step; an alarm over its cap stays as EA set it at the page-in (counts from now). Lot-local negative alarms outside the
+list fire at most once (GC-9). Dirt and breakage have no time mechanism (§54.1: use only); puddles and burnt tiles live on the lot
+record and evaporate / clear as vanilla while out (§43.6 G6); flooding = puddles; pests: none on lot objects found [inferred, I-776-4];
+NPC needs: no Sim stays on a clouded lot (de-sim, §sim-blocked unload). Positive and neutral items follow their window or net state.
+
+**Where fire can start or spread on a clouded lot [verified, Fire.cs / FireManager.cs, Steam 1.67].** A `Fire` arms lot-manager
+alarms (`AlwaysPersisted`): `BurstIntoFlame` (smoulder), `StateChangeObjects` / `SemiBurnObjects` (burn objects; burnt ones are
+destroyed and leave `AshPile`s), `TestSpread` every 5 min (up to `kMaxFiresPerLot` 35) and `TestGoingOut` after 180 min. Starts need
+a Sim (cooking, fireplace, candles, electrical repair) or a meteor (§196: `RemoveAllFires` in the meteor replay); a born lot has none
+(§54.1). Page-out does not freeze them: the Fire objects page with the lot [inferred, I-776-5] and the alarm carry restores their time
+left, then the GC-9 once-fire runs the spread and burn alarms in the page-in frame. That is the path `kCloudedCatchUpFireDamp` closes
+(before the replay, after the household / unknown-scope exits).
+
+**Window semantics** (`CatchUpAlarm.WindowH`, `CloudedCore.CatchUpWindowH`): an allowed alarm of a windowed callback starts its
+replay at virtual dt - W instead of 0 (a daily alarm keeps its hour; a one-shot chain starts at dt - W + its time left); alarms a
+callback adds count from their fire as before. dt <= W = the full §54.2 replay, so short outages stay exact. Windows: spawner 24 h,
+plant 240 h, honey 30 h, nectar 24 h [inferred, I-776-1 / I-776-2: steady state reached inside the window].
+
+**Example cost** (park lot, 40 plants, 6 spawners, ~60 timers): out 10 days, today ~1,360 fires x 60 timer reads (~82k reflection
+reads); after ~496 fires. Out 30 days: today capped at 2000 (rest left as EA set them, logged `capped`); after still ~496.
+
+**Execution.** All catch-up runs in the page-in's finish step (`CbFinish` / `RcFinish`), which is already inside the sliced page-in
+(the reveal waits for it); the windows bound it to O(objects), not O(objects x days), so no single-frame burst grows with dt. Lazy by
+construction: a lot catches up only at its page-in, and far lots page in on first observe (docs/329 class b); a lot never observed
+costs nothing. Not built: a resumable `CatchUpRun` across frames (state object: known, neg, fires) and a timer-list cache instead of
+the per-fire reflection rescan; only needed if a live `clouded-catchup` line shows a frame over budget.
+
+**Tests.** Plausibility replaces equality with vanilla for catch-up. Unit (`tools/selftest/cloudedcensus`, `CatchUpPlausible`):
+30-day plant growth = 10 fires with the 5:00 phase; dt under the window = the full replay; spawner chain 200 h = 6 fires from 179 h;
+spoil 2 steps per food (2 foods = 4); trash one step; growth has no cap; fire undamped fires spread + burn, damped fires nothing;
+fishing net state (5 cases incl. a deplete before the last activate, no fire in dt, absent deactivate); `DailyLastFire`. 7 new
+mutants (window ignored, window on short dt, neg cap ignored, cap per lot, tie activate, deplete before activate, last fire <= 0);
+wiring: switches ON in source and tuning XML, `CxFireDamp` between the exits and `CatchUpRun`, fishing alarms out of the replay.
+Harness asserts (queue `clouded-catchup-plausible-1210`): `catchupstate` must show `dead=0 weeds=0 fruit-off-harvest=0`, `fires=0`,
+spoiled <= food; the catch-up line must not show `lost=` >= 26 (no lot loses more than 25 objects to catch-up) or `threw=`.
+Household / selected / unknown-scope exits unchanged (`mechanisms=none ... household` / `unknown-scope`). Ledger docs/51 §776.
+
 ## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
 
 One layout for every clouded skip-list / manifest row bit (native `clouded.cpp` `CL_*` comment block, managed `CloudedCore`
