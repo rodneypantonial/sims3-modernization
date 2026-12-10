@@ -614,6 +614,38 @@ namespace Ts3Fixes
                 return "cloudedborn: rhgate hooks types " + sRhLjHookTypes + " methods " + sRhLjHookMethods + " pool-full " + sRhLjHookFull + " failed " + sRhLjHookFailed
                     + " partial " + sRhLjPartial + " harness " + (hm != null && sRhLjHookedMethods.ContainsKey(hm.MethodHandle.Value)) + " ok " + RhGateOk();
             }
+            if (op == "rhunseen" || op == "rhunseen:advance")
+            {   // 12-10 (docs/401): pick an unseen NPC worker whose job is at a rabbit hole, camera away; :advance sets the clock one hour before its start (EA AddOneHour)
+                int cand = 0, camNear = 0;
+                SimDescription pick = null; Career pc = null; RabbitHole prh = null;
+                Vector3 cam = CameraController.GetTarget();
+                foreach (SimDescription k in Household.EveryHumanSimDescription())
+                {
+                    try
+                    {
+                        if (k == null || RhScope(k) != CloudedRhLiveCore.kUnseen || !k.YoungAdultOrAbove || k.CareerManager == null) continue;   // household, selected and unknown scope never (RhScope)
+                        RhHeld hk;
+                        Career c = (sRhHeld.TryGetValue(k, out hk) ? hk.Job : k.CareerManager.Occupation) as Career;
+                        if (c == null || c.CurLevel == null || !c.IsWorkDay || c.CurLevel.DayLength <= 0) continue;
+                        RabbitHole rh = c.CareerLoc == null ? null : c.CareerLoc.Owner as RabbitHole;
+                        if (rh == null) continue;
+                        Vector3 d3 = rh.Position - cam;
+                        if (d3.x * d3.x + d3.z * d3.z < 150f * 150f) { camNear++; continue; }   // camera away from the building
+                        cand++;
+                        if (pick == null) { pick = k; pc = c; prh = rh; }
+                    }
+                    catch (Exception) { }
+                }
+                if (pick == null) return "cloudedborn: rhunseen none cand 0 camnear " + camNear + counts;
+                float start = pc.StartTime;
+                if (op == "rhunseen:advance")
+                {
+                    int hr = ((int)Math.Floor(start) + 23) % 24, n = 0;
+                    while (SimClock.Hours24 != hr && n++ < 24) SimClock.AddOneHour();
+                }
+                return "cloudedborn: rhunseen pick sim=" + pick.FullName + " rh=" + prh.GetType().Name + " start " + start.ToString("0.0") + " hour " + SimClock.Hours24
+                    + " cand " + cand + " camnear " + camNear + " unseen " + (pick.CreatedSim == null) + " held " + sRhHeld.ContainsKey(pick) + counts;
+            }
             if (op == "rhactive")
             {
                 int n = 0, outN = 0;

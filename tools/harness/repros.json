@@ -250418,7 +250418,7 @@
     "bug": "docs/370 §10.1 / §10.2: born clouding on save load (seam 1, deferred bind): a save load clouded nothing",
     "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
     "save": "menu",
-    "note": "NOT RUN (2026-12-09). Bridgeport copy of clouded-saveload-sv (docs/370 §10.3): a second Steam world with many community lots; same steps, harness saves CloudedSL-bp*.",
+    "note": "NOT RUN (2026-12-09; 12-10: vacate_home step added so the defer list has vacant homes). Bridgeport copy of clouded-saveload-sv (docs/370 §10.3): a second Steam world with many community lots; same steps, harness saves CloudedSL-bp*.",
     "expect": "censusdump written; defer-list-written lots>0; defer-match yes; hold lots>0; saveload in lot bound>0; household deferred 0; pageone in yes equal yes; saveload-roundtrip differs 0 pending 0; deferred 0 after every save",
     "steps": [
       {
@@ -250502,6 +250502,15 @@
         },
         "note": "first visit: no born lots",
         "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2
+        },
+        "waitS": 20,
+        "note": "12-10 (docs/401): two NPC households move in with their partners through EA MoveInWithPartner (Household.Remove -> last member MoveOut + Destroy): their homes become vacant deferrable lots (Bridgeport offered 0: mark lots=0 vacant=0); never the household, a selectable Sim or an unknown scope",
+        "mustMatch": "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true"
       },
       {
         "cmd": "set_speed",
@@ -250741,7 +250750,18 @@
         "note": "nothing deferred, no save failure",
         "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true": {
+        "match": [
+          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}"
+        ],
+        "noMatch": [
+          "{\"moved\":0,\"homes\":[]}",
+          "{\"moved\":1,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":false}]}"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-saveload-rv",
@@ -258242,6 +258262,25 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "rhunseen:advance"
+          ]
+        },
+        "note": "12-10 (docs/401): pick an unseen NPC worker (no Sim, never household / selected / unknown scope) whose job is at a rabbit hole >150 m from the camera, clock one hour before its start; no such worker = fail fast here",
+        "mustMatch": "cloudedborn: rhunseen pick sim=.* start \\d+[.,]\\d hour \\d+ cand [1-9]\\d* camnear \\d+ unseen True held (True|False) parked hh"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the work hour comes: the parked unseen worker waits in the gate (or is due and bound)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "rhgate"
           ]
         },
@@ -258507,7 +258546,18 @@
         "mustMatch": "cloudedborn: rhgate parked .* missed 0 ok True park True",
         "note": "no slot was ever taken while a career waited"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: rhunseen pick sim=.* start \\d+[.,]\\d hour \\d+ cand [1-9]\\d* camnear \\d+ unseen True held (True|False) parked hh": {
+        "match": [
+          "cloudedborn: rhunseen pick sim=Ann Lee rh=RabbitHole start 9.0 hour 8 cand 3 camnear 1 unseen True held True parked hh 0 inst 0 unseen 2 held 0 runs 0"
+        ],
+        "noMatch": [
+          "cloudedborn: rhunseen none cand 0 camnear 2 parked hh 0 inst 0 unseen 0 held 0",
+          "cloudedborn: rhunseen pick sim=Ann Lee rh=RabbitHole start 9.0 hour 8 cand 0 camnear 1 unseen True held True parked hh 0"
+        ]
+      }
+    }
   },
   {
     "id": "careers-park-all-bp",

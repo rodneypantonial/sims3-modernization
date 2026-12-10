@@ -262,6 +262,7 @@ social_round,SocialRoundHandlers,Live,none: a round of EA socials between townie
 make_celebrity,StoryHandlers,Live,none for townies (EA force-set-level cheat path; level 0 removes the status),cheat,townies only: active household skipped (issue #40 leak stress),handler,live
 throw_party,StoryHandlers,Live,none: a townie throws a house party with townie guests,cheat,townies only: active household skipped (issue #40 leak stress),handler,live
 move_household,StoryHandlers,Live,Edit Town move of a townie household to a free furnished house,cheat,townies only: active household skipped (issue #40 leak stress),handler,live
+vacate_home,StoryHandlers,Live,none: EA story progression MoveInWithPartner on demand (an NPC household moves in with its partners; its home turns vacant),cheat,townies only: active household / selectable Sims / unknown scope refused (docs/401),handler,live
 story_days,StoryHandlers,Live,none: EA story progression days on demand (mode and actions per day set),cheat,refused while the active household accepts roommates (issue #40 leak stress),handler,live
 story_burst,StoryHandlers,Live,none: EA story action step repeated without the daily cap and category cooldowns,stress,townies only: active household skipped (issue #40 leak stress),handler,live
 story_burst_state,StoryHandlers,Any,none (read),harness,,handler,none
