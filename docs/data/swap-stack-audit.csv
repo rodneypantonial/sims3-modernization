@@ -1046,6 +1046,14 @@ MbRunHook.RunHook,BedMakeBed,Run,MakeBedBoth.cs,RunOrig,yes,BedMakeBed::Run > In
 MapViewKeepHook.ToggleHook,HudController,OnCameraMapViewEnabled,MapViewKeep.cs,ToggleOrig,yes,HudController::OnCameraMapViewEnabled > SceneMgrWindow::set_MapViewModeEnabled > .. 6 .. > StateMachineClient::RequestState,MapViewKeep,"keep, stub remap (SavedStacks.cs)"
 MapViewKeepHook.UnloadHook,Sims3.UI.Hud.MapViewController,Unload,MapViewKeep.cs,UnloadOrig,no,no path to a yield in 1 overload(s),MapViewKeep,keep
 MapViewKeepHook.LoadHook,Sims3.UI.Hud.MapViewController,Load,MapViewKeep.cs,LoadOrig,no,no path to a yield in 1 overload(s),MapViewKeep,keep
+MgObjHook.PosHook,ScriptCore.Objects,SetPosition,ModGuard.cs,PosOrig,no,no path to a yield in 1 overload(s),ModGuard,keep
+MgObjHook.XfHook,ScriptCore.Objects,SetTransform,ModGuard.cs,XfOrig,no,no path to a yield in 1 overload(s),ModGuard,keep
+MgSlotHook.SlotHook,GameObject,ParentToSlot,ModGuard.cs,SlotOrig,yes,GameObject::ParentToSlot > GameObject::ParentToSlot > .. 5 .. > StateMachineClient::RequestState,ModGuard,"keep, stub remap (SavedStacks.cs)"
+MgSlotHook.SlotAHook,GameObject,ParentToSlot,ModGuard.cs,SlotAOrig,yes,GameObject::ParentToSlot > GameObject::ParentToSlot > .. 5 .. > StateMachineClient::RequestState,ModGuard,"keep, stub remap (SavedStacks.cs)"
+MgSlotHook.UnHook,GameObject,UnParent,ModGuard.cs,UnOrig,yes,GameObject::UnParent > Vehicle::OnUnParent > .. 9 .. > SACS::SACS_AcquireDriverImpl,ModGuard,"keep, stub remap (SavedStacks.cs)"
+MgInvHook.AddHook,Inventory,TryToAdd,ModGuard.cs,AddOrig,yes,Inventory::TryToAdd > Inventory::TryToAdd > .. 5 .. > StateMachineClient::RequestState,ModGuard,"keep, stub remap (SavedStacks.cs)"
+MgInvHook.MoveHook,Inventory,TryToMove,ModGuard.cs,MoveOrig,yes,Inventory::TryToMove > Inventory::TryToAdd > .. 6 .. > StateMachineClient::RequestState,ModGuard,"keep, stub remap (SavedStacks.cs)"
+MgInvHook.RemHook,Inventory,RemoveInternal,ModGuard.cs,RemOrig,yes,Inventory::RemoveInternal > Inventory::RemoveInternal > .. 8 .. > StateMachineClient::RequestState,ModGuard,"keep, stub remap (SavedStacks.cs)"
 MdHook.UpdateHook,BuffManager,UpdateBuffs,MoodDrift.cs,UpdateOrig,yes,BuffManager::UpdateBuffs > BuffManager::AddDelayedElement > .. 4 .. > Simulator::Sleep,MoodDrift,"keep, stub remap (SavedStacks.cs)"
 MpHook.ChangeHook,BuffManager,ChangeMoodValue,MoodPending.cs,ChangeOrig,no,no path to a yield in 2 overload(s),MoodPending,keep
 McPickHook.ClosestHook,Terrain.PuddleInteraction,GetClosestPuddle,MopClaim.cs,ClosestOrig,no,no path to a yield in 1 overload(s),"mopclaim (docs/686 §43): EA's nearest puddle, or the nearest one no other mopping Sim holds; reads only, no yield in its own code",keep

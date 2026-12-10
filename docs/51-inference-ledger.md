@@ -9487,3 +9487,21 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] A coop is plausible after min(5, missed 05:00 alarms) `AddEggs` calls: an empty coop ends with eggs and at most 4 uncollected batches, never chicks from catch-up alone; the 17:00 alarm of a fed coop is dropped by the first call's `RestartAlarms` (at most one batch a day counted, below vanilla). Check: repro `clouded-catchup-coopeggs-sv` state `coops=1 eggs=1..5 chicks=0` and catch-up line `coop-eggs=`.
 - [inferred] At runtime the OBJK class name resolves to one of the two assemblies; the code matches coops by type name, so either works. Check: `asm=` in the repro's `catchupcoop` line.
 - [inferred] A coop placed by the harness out of world gets its alarms on `AlarmManager.Global` (OnStartup before placement); EA's `RestartAlarms` after `AddToWorld` moves them to the lot (old Global handles removed by handle). Check: `alarms=` >= 1 in the `catchupcoop` line.
+
+## 771. Frozen-lot mod guard (2026-12-10, docs/402, design only, not built or run)
+
+- [verified, source] A refused script create (InvalidObjectGuid from `Simulator.CreateObject`) throws in EA's own `GlobalFunctions.GetInitializedScriptObject` (proxy null), and NRaas StoryProgression's product buyer reads the type of a null result; a create refusal is not a safe guard.
+- [verified, source] `ScriptCore.Objects.SetPosition` / `SetTransform` are interface-dispatched instance methods over private icalls; every `GameObject.SetPosition` overload ends there. They are the narrow managed waist for object placement.
+- [verified, source] The guard never runs on a household, selected or unknown-scope lot: `FpoBegin` refuses a `FarLotExempt` lot and `FpoFCancelWhy` re-reads it before every F step.
+- [inferred] The static `SimIFace.Objects.SetPosition` wrapper is small enough for Mono to inline into callers, so a swap there can be bypassed; hook the ScriptCore instance method. Confirm: a probe counter on both.
+- [inferred] Mod changes inside the freeze window are well under 5 % of mod-caused dirty lots (window of seconds vs a live life of minutes to hours). Confirm: the `why=census` attribution line (docs/402 §7.1).
+- [inferred] No TS3 script mod body-swaps EA methods (no Harmony-style patcher; none in the NRaas source), so our swaps sit under every mod call. A mod that replaces a whole feature with its own code skips our hook on that feature only.
+
+## 784. Frozen-lot mod guard build: M, G1, G2 (2026-12-10, docs/402 sec. 9, built, not run)
+
+- [verified, source] Object ids survive page-out / page-in (`kCloudedStableIds`, `CloudedIdentity.cs`: ids come back through EA's stream create, `CiCompare` checks them each page-in), so the G2 tombstone and the post-flush re-read work by `ObjectGuid` (docs/402 O1).
+- [verified, source] `GameObject.ParentToSlot` has two terminal overloads, `(IGameObject, uint, ref TransformParentingReturnCode)` and `(IGameObject, uint, float, bool)`; both call `Slots.AttachToSlot` and every other overload reaches one of them (docs/402 O2).
+- [verified, source] The sliced drop (`RcSliceTick`) destroys census objects by id wherever they stand, so a census object moved off the frozen lot in D is not a twin at page-in; without a guard the move is lost (it comes back at its old place). Corrects docs/402 sec. 5 E2 "twin" note.
+- [inferred] A call on a non-Sim task (alarm, script object) has no household scope; the guard treats it as no Sim actor (tombstone allowed in D). Check: the ops job's `by=` words and a household-arm run.
+- [inferred] `CbFirst` after the D-flush pages the lot in synchronously in the normal case, so `MgLive` finds the paged-in instance; with a page-in backoff the caller's change is lost (no crash). Check: ops job arm 2 (move in D) lands on the live lot.
+- [inferred] The SetPosition / SetTransform hook costs one static read when no lot is frozen and an `RcObj` + `GetLotAtPoint` per call during a freeze (seconds). Check: `max-slice-ms` and hitch numbers of `clouded-modguard-g-1210` vs the S4 queue.

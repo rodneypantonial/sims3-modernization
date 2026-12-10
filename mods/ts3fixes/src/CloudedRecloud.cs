@@ -1175,7 +1175,7 @@ namespace Ts3Fixes
                 for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
                 if (!FrozenPageOutCore.SameIds(vector, now))   // the freeze held the lot, so a change is a game create / destroy that bypassed it: no row from a stale census
                 {
-                    c[kRcRefused]++; c[kFpo + 14]++;
+                    c[kRcRefused]++; c[kFpo + 14]++; MgMovedNote(id);
                     DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " census moved " + vector.Count + " -> " + now.Count);
                     ans[0] = "recloud: REFUSED lot changed while frozen (census moved, retry in flight)"; yield break;
                 }
@@ -1196,6 +1196,7 @@ namespace Ts3Fixes
             List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);   // §98: out of `before` before its hash goes in the row
             List<string> born;
             sRcBorn.TryGetValue(id, out born);
+            MgDirtyWhy(id, before, born);   // docs/402 M: why this frozen lot is dirty (log only)
             bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));   // docs/399 S5: a frozen lot with a household touch takes the exact path
             uint census = RecloudCore.Hash(before);
             uint lo = Lo(id), hi = Hi(id);
@@ -1354,6 +1355,7 @@ namespace Ts3Fixes
             int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
             bool fz = FpoFrozen(s.Id);   // docs/399 sec. 14.4: a frozen drop notes each owner's kids first
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
+            sMgOwn++;   // docs/402: the drop's own writes are never guarded
             try
             {
             while (s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
@@ -1380,7 +1382,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("recloud: drop native-only " + no.ToString("X16") + " threw " + x.GetType().Name); }
             }
             }
-            finally { if (s.RingOn) CloudedIc.DestroyRec(2, 0); }
+            finally { sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); }
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
             if (budgetUs != long.MaxValue) { if (us > s.MaxSliceUs) s.MaxSliceUs = us; if (s.AbsorbUs > s.MaxAbsorbUs) s.MaxAbsorbUs = s.AbsorbUs; }   // budgeted slices only (not a flush, not the end checks)
@@ -2069,6 +2071,7 @@ namespace Ts3Fixes
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
             if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
             if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));   // docs/399 S5: marks a lot dirty (test only)
+            if (op.StartsWith("recloud-guard:")) return MgTestOp(op.Substring(14));   // docs/402: an outside write while the lot is frozen
             if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
@@ -2146,6 +2149,7 @@ namespace Ts3Fixes
             string r = null;
             try
             {
+                if (sMgTest != 0 && FpoFrozen(s.Id)) { MgTestRun(false); if (sRcSlice != s) return; }   // docs/402 harness: an outside write before the first slice (a D-flush ended the drop)
                 if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);   // docs/399 S4 harness: F ended in one step, the arrival goes before the first slice
                 string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now
                 if (fw != null) { RcSliceFlush(s.Id, fw); return; }

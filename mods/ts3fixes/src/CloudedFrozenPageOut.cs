@@ -53,7 +53,7 @@ namespace Ts3Fixes
         static void FpoMarkDirty(Lot lot, int counter)
         {
             if (lot == null || !Instantiator.kCloudedFrozenPageOut) return;
-            if (!sFpoDirty.ContainsKey(lot.LotId)) { sFpoDirty[lot.LotId] = true; PatchCounters()[kFpo + counter]++; }
+            if (!sFpoDirty.ContainsKey(lot.LotId)) { sFpoDirty[lot.LotId] = true; PatchCounters()[kFpo + counter]++; MgMarkNote(lot.LotId, counter); }
         }
         // Sim.InternalOnSetLotCurrent (VnSim.SetLotHook): a household / selected / unknown-scope Sim now on this lot
         static void FpoDirtyArrive(Sim sim, Lot lot) { if (Instantiator.kCloudedFrozenPageOut && sim != null && FrozenPageOutCore.MarksDirty(IsPlayerSim(sim))) FpoMarkDirty(lot, 32); }
@@ -101,6 +101,7 @@ namespace Ts3Fixes
             public void EndMoveOrig() { }
             public bool TypeHook(ulong lotId, bool deleteInvalidObjects, LotType newType, CommercialLotSubType c, ResidentialLotSubType r)
             {
+                MgLot(ModGuardCore.kE11, LotManager.GetLot(lotId));   // docs/402 G1: F cancel / D flush before the change
                 bool ok = TypeOrig(lotId, deleteInvalidObjects, newType, c, r);
                 if (ok) { try { FpoEtMark(LotManager.GetLot(lotId)); } catch (Exception) { } }
                 return ok;
@@ -112,6 +113,7 @@ namespace Ts3Fixes
             public static void BulldozeHook(Lot lot, bool bAllowDestruction, bool bRestartLotRenderer)
             {
                 try { FpoEtMark(lot); } catch (Exception) { }
+                MgLot(ModGuardCore.kE11, lot);   // docs/402 G1
                 BulldozeOrig(lot, bAllowDestruction, bRestartLotRenderer);
             }
             public static void BulldozeOrig(Lot lot, bool bAllowDestruction, bool bRestartLotRenderer) { }
@@ -130,7 +132,7 @@ namespace Ts3Fixes
         }
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); MgReset(); }   // world reset / quit: the world ends, no shift needed
 
         // S4 addendum (docs/399 sec. 14.4): the game's Dispose of an object our drop destroyed destroys its kids (Plant.Dispose: soil, seed) at
         // the ScriptTick drain, after the drop window; the ring then holds those as the game's. Kids are noted before our Destroy of the owner
@@ -267,7 +269,7 @@ namespace Ts3Fixes
             if (lot == null || FarLotExempt(lot)) return false;   // household / selected / unknown scope or no lot: RcOut's own gates answer
             sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
             sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
-            sFpoDestroyCls.Clear();
+            sFpoDestroyCls.Clear(); MgBegin();   // docs/402: a new freeze, no tombstones yet
             c[kFpo]++;
             return true;
         }
@@ -353,6 +355,7 @@ namespace Ts3Fixes
         // S4 addendum: after the drop start (seq0) a game record of a Dispose-cascade kid is the drop's (counted 6175)
         static bool FpoForgive(ulong id)
         {
+            if (MgForgive(id)) return true;   // docs/402 G2: a tombstoned destroy is guard-destroyed, not a FAIL
             if (!sFpoCasc.ContainsKey(id)) return false;
             PatchCounters()[kFpoCasc + 1]++;
             return true;
@@ -423,6 +426,7 @@ namespace Ts3Fixes
         static string FpoFCancelWhy()
         {
             if (sFpoArriveWho != 0 && FrozenPageOutCore.ArriveDue(true, sFpoArriveSteps++)) FpoArriveRun(true);   // S4 harness: the arrival happens between two F steps
+            if (sMgTest != 0) MgTestRun(true);   // docs/402 harness: an outside write between two F steps
             if (sFpoCancelWhy != null) return sFpoCancelWhy;
             Lot lot = LotManager.GetLot(sFpoItId);
             if (lot == null || lot.HasBeenDestroyed) return "lot-gone";
