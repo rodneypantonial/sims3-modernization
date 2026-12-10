@@ -23,7 +23,7 @@ namespace Ts3Fixes
     //   camera fly-over: the camera eye (CameraController.GetPosition) near a clouded lot pages it in, as the target already does.
     //   GC-12: an NPC description's preferred car does not pin its lot (CldVehPicksFill); EA's GetVehicleForSim then picks another
     //   car or none [V, decompiled Sim.cs], and a reserved car still pins.
-    // Log lines only (no counters): "clouded-household: pagein lot=0x.. why=..", "forget lot=..", "npccar ..", "memory gate ..".
+    // Log lines only (no counters): "clouded-household: pagein lot=0x.. why=..", "npccar ..", "memory gate ..".
     public static partial class Fixes
     {
         static bool HpOn() { return Instantiator.kCloudedHouseholdPlan && ShortcutOn("cloudedborn"); }
@@ -141,85 +141,8 @@ namespace Ts3Fixes
             }
             return sHpTight;
         }
-        static bool HpForgetGate() { return HpOn() && HpTight(); }
-
-        // ---- GC-10 forget: wishes ----
-        // RcHouseLots walks the household without its DreamsAndPromisesManager subtrees when the gate is tight; this walks them
-        // apart and keeps (adds to lots) every wish-reached lot CloudedHouseholdCore.Verdict holds: a household Sim near it or the
-        // active home. Far wish-only lots are left out: they may cloud, and their wishes drop at page-out (HpCancelWishes).
-        static bool HpWishLots(Household hh, Dictionary<object, bool> lots)
-        {
-            List<object> roots = new List<object>();
-            foreach (Sim s in hh.AllActors) if (s != null && s.DreamsAndPromisesManager != null) roots.Add(s.DreamsAndPromisesManager);
-            Dictionary<object, bool> wish = new Dictionary<object, bool>(new RcByRef());
-            if (!RcReach(roots, 6, 60000, false, wish)) return false;
-            foreach (object o in wish.Keys)
-            {
-                Lot l = o as Lot;
-                if (l == null || lots.ContainsKey(l)) continue;
-                if (HpVerdict(hh, l, false) != CloudedHouseholdCore.kForget) lots[l] = true;
-            }
-            return true;
-        }
-
-        static int HpVerdict(Household hh, Lot l, bool clouded)
-        {
-            bool near = false, known = hh != null;
-            try { if (known) foreach (Sim s in hh.AllActors) if (s == null || CldNear(s.Position, l)) { near = true; break; } }
-            catch (Exception) { known = false; }
-            return CloudedHouseholdCore.Verdict(known, near, false, known && hh.LotHome == l, HpForgetGate(), clouded);
-        }
-
-        sealed class HpWish { public DreamsAndPromisesManager M; public ActiveDreamNode N; public string Who; }
-        static FieldInfo sHpDreams, sHpShown;
-        static int sHpForgot;
-
-        // before the page-out: unpromised wishes of household Sims whose subject object is on the lot (gate tight, verdict forget)
-        static List<HpWish> HpWishesOn(Lot lot)
-        {
-            List<HpWish> r = new List<HpWish>();
-            Household hh = Household.ActiveHousehold;
-            if (!HpForgetGate() || hh == null || HpVerdict(hh, lot, false) != CloudedHouseholdCore.kForget) return r;
-            if (sHpDreams == null)
-            {
-                sHpDreams = typeof(DreamsAndPromisesManager).GetField("mDreamNodes", BindingFlags.Instance | BindingFlags.NonPublic);
-                sHpShown = typeof(DreamsAndPromisesManager).GetField("mDisplayedDreamNodes", BindingFlags.Instance | BindingFlags.NonPublic);
-            }
-            foreach (Sim s in hh.AllActors)
-            {
-                DreamsAndPromisesManager m = s == null ? null : s.DreamsAndPromisesManager;
-                if (m == null) continue;
-                foreach (FieldInfo f in new FieldInfo[] { sHpDreams, sHpShown })
-                {
-                    IList list = f == null ? null : f.GetValue(m) as IList;
-                    if (list == null) continue;
-                    foreach (object o in list)
-                    {
-                        ActiveDreamNode n = o as ActiveDreamNode;
-                        try
-                        {
-                            if (n == null || n.IsPromised || n.Subject == null || n.Subject.mType != DreamNodePrimitive.InputSubjectType.Object) continue;
-                            GameObject g = n.Subject.mObject;
-                            if (g == null || g.HasBeenDestroyed || g.LotCurrent != lot) continue;
-                            bool dup = false; foreach (HpWish w in r) if (w.N == n) dup = true;
-                            if (!dup) { HpWish w = new HpWish(); w.M = m; w.N = n; w.Who = s.FullName; r.Add(w); }
-                        }
-                        catch (Exception) { }
-                    }
-                }
-            }
-            return r;
-        }
-
-        // the lot's row is written: EA's own CancelDream (removes it from the dream lists, tells the wish panel); promised = a plan, never here
-        static void HpCancelWishes(List<HpWish> wishes, ulong id)
-        {
-            if (wishes == null || wishes.Count == 0) return;
-            int n = 0;
-            foreach (HpWish w in wishes) { try { if (!w.N.IsPromised) { w.M.CancelDream(w.N); n++; } } catch (Exception) { } }
-            sHpForgot += n;
-            DiagLine("clouded-household: forget lot=0x" + id.ToString("X16") + " wishes=" + n + " total=" + sHpForgot);
-        }
+        // GC-10 wish forget removed 12-10 (docs/376 §11.8): it cancelled household Sims' wishes under memory pressure, which the
+        // household rule forbids. Wish-reached lots stay held at any memory level; relief comes from non-household lots.
 
         // ---- GC-12 cleanup: EA's generated NPC car (Sim.GetVehicleForSim: CarOwnable.GeneratedOwnableForNpc, LotHome = the NPC's
         // home) for an NPC whose home (and own car) is clouded. Once the NPC is off screen and out of the car, the car is destroyed
@@ -369,11 +292,32 @@ namespace Ts3Fixes
                         int d = CloudedCore.RecloudDecide(RcFacts(hh.LotHome, v));   // the decision only: nothing is paged
                         return "clouded-household: hhhome refused=" + (d != CloudedCore.kCloudable ? 1 : 0) + " out=" + (HpClouded(hh.LotHome.LotId) ? 1 : 0) + " (" + CloudedCore.Name(d) + ")";
                     }
+                    case "wish":   // household wishes never cancelled (12-10): read only. wish-reached lots all held, none cloud-able, node count stable across calls
+                    {
+                        if (hh == null) return "clouded-household: wish no household";
+                        List<object> wr = new List<object>();
+                        foreach (Sim ws in hh.AllActors) if (ws != null && ws.DreamsAndPromisesManager != null) wr.Add(ws.DreamsAndPromisesManager);
+                        Dictionary<object, bool> wl = new Dictionary<object, bool>(new RcByRef());
+                        bool wc = RcReach(wr, 6, 60000, false, wl);
+                        int wn = sRcReachNodes;
+                        Dictionary<object, bool> held = RcHouseLots(hh, out wc);
+                        int n = 0, inHeld = 0, clouded = 0, refused = 0;
+                        foreach (object o in wl.Keys)
+                        {
+                            Lot l = o as Lot; if (l == null) continue;
+                            n++;
+                            if (held.ContainsKey(l)) inHeld++;
+                            if (HpClouded(l.LotId)) clouded++;
+                            List<ulong> v = new List<ulong>(); RcCensus(l.LotId, v);
+                            if (CloudedCore.RecloudDecide(RcFacts(l, v)) != CloudedCore.kCloudable) refused++;
+                        }
+                        return "clouded-household: wish nodes " + wn + " lots " + n + " held " + inHeld + " refused " + refused + " clouded " + clouded + " complete " + (wc ? 1 : 0);
+                    }
                     case "status":
                     {
                         int gen = 0;
                         foreach (CarOwnable c in Sims3.Gameplay.Queries.GetObjects<CarOwnable>()) if (c != null && c.GeneratedOwnableForNpc) gen++;
-                        return "clouded-household: status forgot " + sHpForgot + " npccars " + sHpCarsGone + " npcs " + sHpNpcsGone + " generated-live " + gen + " tight " + (HpTight() ? 1 : 0);
+                        return "clouded-household: status forgot 0 npccars " + sHpCarsGone + " npcs " + sHpNpcsGone + " generated-live " + gen + " tight " + (HpTight() ? 1 : 0);
                     }
                 }
                 return "clouded-household: unknown op " + op;
