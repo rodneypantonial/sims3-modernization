@@ -1406,3 +1406,4 @@ BuffAddHook.AddHook,BuffManager,AddBuff,WriterMemos.cs,AddOrig,yes,BuffManager::
 BuffAddHook.AddFullHook,BuffManager,AddBuff,WriterMemos.cs,AddFullOrig,yes,BuffManager::AddBuff > BuffManager::AddBuff > .. 2 .. > Simulator::Sleep,docs/275 M1 decaymemo: add generation bumped around every buff add,"keep, stub remap (SavedStacks.cs)"
 DecayMultHook.MultHook,Motive,GetCommodityDecayMultiplier,WriterMemos.cs,MultOrig,no,no path to a yield in 1 overload(s),docs/275 M1 decaymemo: decay multiplier 1 while the three reward buffs are absent,keep
 BdHook.ChooseHook,IdleManager,ChooseBalloon,BalloonDepth.cs,ChooseOrig,yes,IdleManager::ChooseBalloon > DreamsAndPromisesManager::GetIconsForBalloon > .. 7 .. > Simulator::Sleep,BalloonDepth,"keep, stub remap (SavedStacks.cs)"
+FrontDoorNullHook.DoorHook,Lot,GetFrontDoor,FrontDoorNull.cs,DoorOrig,no,no path to a yield in 1 overload(s),docs/698 frontdoornull: an uncached null front door sets EA's own validated flag,keep
