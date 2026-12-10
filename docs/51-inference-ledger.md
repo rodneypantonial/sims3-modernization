@@ -9322,3 +9322,11 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, source] `Meteor.MeteorCollisionCallback` creates SpaceRockSmall ("MeteorMedium") and SpaceRockMedium ("MeteorLarge") rocks within 15 m of the impact via `CreateAtGoodLocation`; it is not an ObjectSpawner. [inferred] key 0x319E4F1D = SpaceRockSmall (name only), and that the impact happened while the lot was in re-cloud-out (the lot is near the selected Sim's impact; not logged). Check: next all-on run reads `stone-made ... =Meteor.spawn`; a Rock not tagged still FAILs.
 - [inferred] `dropped=64` in the create summary were age-outs of unplaced creates, not the 4096 cap (pending=998). Check: the new `clouded-create: dropped lot=` lines.
 - [verified, source] no script code creates a Falcon (only the `MinorPetSpecies.BirdFalcon` enum); its creator is unknown (native or data), no exemption.
+
+## 770. Frozen page-out S7: the open native write cannot be split (2026-12-10, docs/399 sec. 17, design only)
+
+- [verified, Capstone 1.67] script save begin `0x94ED90` sets `ctx+0x41` and calls the managed `BeginSaveObjects` without reading `+0x41`; its only direct callers are `0x94F140` and `0x94F180` (script save context methods, vtable-reached).
+- [verified, decompiled 1.67] `BeginSaveObjects` / `EndSaveObjects` keep the cycle in statics (`mObjectGroupWriter`, `sTaskStates`); `BeginLoadObjects` replaces `sTaskStates`, `EndLoadObjects` nulls it. A save or object-group load between two slices of an open page-out would corrupt or lose our cycle.
+- [verified, docs/370 §53.1 W3] `0xC6F520` is one pass with back-patched header / shared-section / side-table fields: no resume point without re-implementing it.
+- [inferred] F1 (slice the walk, classification and statics before `OutBegin`, replay `AddObject` in one step) gives a page equal to the unsliced seed when the native object generation and the static values did not move. Check: F1 exactness gate + the RUN FIRST seed-split timing.
+- [inferred] a Mono method swap on `BeginSaveObjects` / `BeginLoadObjects` would not catch native calls through the cached handle at `ctx+0x3C` (S7b). Check: static read of the swap mechanism before any S7b build.
