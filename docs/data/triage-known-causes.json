@@ -264,6 +264,18 @@
    "class": "load-time page-in, ids > objects: a pre-start page-in puts the listed Outside objects (docs/370 s94) in the lot vector; census and worth equal, +1 object (fixed: the check counts Count+Outside at both ends)",
    "match": "differs lot=0x[0-9A-F]{16} rc=-21 objects=\\d+/\\d+ census ([0-9a-f]{8})/\\1 worth (\\d+)/\\2 random=0 diff none leveldiff none",
    "cases": { "match": ["ts3fixes: cloudedborn: differs lot=0xF5900033BA9E8C10 rc=-21 objects=168/167 census d53bbc0e/d53bbc0e worth 76326/76326 random=0 diff none leveldiff none classes MailboxWall,FridgeModerate"], "noMatch": ["ts3fixes: cloudedborn: differs lot=0x6C11001B51A4D8B0 rc=-21 objects=291/259 census 1a2b3c4d/5e6f7a8b worth 125012/124948 random=0 diff extra Boatx9 leveldiff +Boat@L2147483647 x9"] }
+  },
+  {
+   "id": "saveload-deferred-bound-zero", "on": "lot", "verdict": "known", "fix": ["696f4c4b5"],
+   "class": "save-load deferred page-in bound no save rows (ClLayerPost read [stale end, end) after the push reallocated the set): the saved Mailbox/TrashcanOutside load NoScript and EnsureLotObjects makes twins, objects=4/2 census=differs (docs/370 s189; fixed: rows counted from begin)",
+   "match": "clouded: saveload in lot=0x[0-9A-F]{16} bound 0 of 0 save indexes",
+   "cases": { "match": ["clouded: saveload in lot=0x6C11001C85236210 bound 0 of 0 save indexes"], "noMatch": ["clouded: saveload in lot=0x6C11001C85236210 bound 2 of 2 save indexes"] }
+  },
+  {
+   "id": "recloud-loose-spirit-grew", "on": "lot", "verdict": "known", "fix": ["a723b5d4b"],
+   "class": "re-cloud page-in at night: SpiritMaker made a loose (unparented) Spirit during the page-in, grew +1 Spirit; the re-cloud census and pose now leave out the born no-content objects (docs/370 s183/s190)",
+   "match": "recloud: FAIL page-in created objects lot=0x[0-9A-F]{16} grew \\+\\d+ Spirit(?![,\\w+])",
+   "cases": { "match": ["ts3fixes: recloud: FAIL page-in created objects lot=0x6C11001B933089B0 grew +1 Spirit"], "noMatch": ["ts3fixes: recloud: FAIL page-in created objects lot=0xF5900033BA9E8B20 grew +2 <no script>,WeatherStone"] }
   }
  ]
 }
