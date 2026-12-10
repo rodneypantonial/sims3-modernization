@@ -8802,3 +8802,31 @@ Found in the EA IP hbdock rerun (`ea-hbdock-rerun-1210`, set clouded-1208t-ea169
   (the fill empties every born lot before the save); new require on the repair line, forbid on its failure forms.
 - **Open**: while the unit is out the hull stays live and docked with no gangway (visual and EA's move alarm see a hull); whether the hull should go out with the
   port (Steam: never run past this step either) is a design question, not this fix.
+
+## 207. France Nectary born keep lot -7 forever: negative kept count (2026-12-10, `bugfix/ea-france-rc7-1210`, built, NOT RUN)
+
+Found in the EA 1208w proof (`ea-1208w-proof-1210` job `france-clouded-roundtrip-1208w-ea169`, set clouded-1208w-ea169-on, ts3native 0.36.337-cc1208wea):
+after the mid-fill reload `CloudedBornLeft` stayed 1 for the whole 1200 s wait, `status left 1`, `roundtrip ... pending 1`. The lot is
+0xB128002996900480 "Champs Les Sims Nectary" (`marked-venue ... sub=kEP1_Nectary`, a community venue, no household), a §56 keep row.
+- **rc=-7** [verified, source]: `ClPageInPrep` (`native/ts3native/clouded.cpp`, the `before-objects` check after `-5`): objects already on the lot that
+  are neither the row's kept objects nor the ts3fixes Mark 5 hint: "stays born, flagged foreign" (`ClDoneImpl`). Not the §203 arrival / native-event
+  defer: those lines only queue the page-in; every attempt then ends at this check.
+- **Cause** [verified, log arithmetic]: the mark logged `keep lot=0xB128002996900480 objects=1774 clouded=1806/1806 kept=-32`. The row count leaves out
+  what the mark check leaves out (random fruit, effects: census 1809 vs count 1774), the cloud list holds every object but the 3 kept, so native
+  `kept = count - cloud` = kept - 35 = -32. When positive that bias cancels (check `before - kept`, hint `ClHintBeside(pre, kept)` both lose it);
+  negative, `ClHintBeside` returns `pre` but the check compares `before + 32`: `CbClearEnsure`'s hint (27, later 46 = every object on the lot) never
+  equals it. No `cloudedborn: foreign lot=` line, so `KeepBeside` passed and the second native page-in refused. Permanent: 23 tries over 20 min
+  (`before-objects ... before=27 kept=-32` game 2, `before=46 kept=-32` after the reload), each venue arrival (`venue-missed ... deferred`) one more.
+  Platform independent (any keep lot whose left-out objects outnumber its kept ones); Steam has no France roundtrip since the EP-world jobs left the
+  Steam queues (`d34b4aced`), so no Steam evidence either way.
+- **Fix** (native): `ClKeptOf(count, cloud)` = count - cloud, at least 0, used by `ClPageInPrep`: a negative row counts as no kept objects, so the hint
+  path pages it in like any born lot with objects on it; the census check after the page-in decides as before. Household / selected-Sim / unknown-scope
+  lots are refused earlier (`CbClearEnsure` household rule, unchanged). Selftest `clouded-test.h` (the France numbers); mutant (plain subtraction)
+  fails it. Version 0.36.337-cc1208wrc7.
+- **Harness**: `until.sameMaxS` (`repro-loop.ts` `sameStuck`): the polled value unchanged that long fails the wait. Set to 660 s (two 300 s backoff caps +
+  60 s) on all 109 `CloudedBornLeft == 0` waits; this job would have failed at ~14:00 instead of 14:09:51. Mutant (no reset on change) fails the self-check.
+- **Queue** `ea-france-rc7-rerun1-1210` (France job only, after chain `ea-1208w-1210`); requires `born pagein-native lot=0xB128002996900480 rc=(0|-21)`.
+- **Open**: that the paged-in Nectary reads `census=equal` (kept objects beside the layer); the excluded-object count itself is not recorded native-side.
+- **Not the China stall** [verified, live log of `china-clouded-roundtrip-1208w-ea169`]: 0xADE5002AE71D8B80 is a re-clouded save-load deferred row
+  (`defer=0x507`, `kept=0`, no keep row, no `kept=-`): `born pagein-native ... rc=-21 objects=0 vanilla=3 census=ok defer=0x507`, `saveload in ... bound 0
+  of 0 save indexes`, then the same page-in again with `pairing ... path=defer` repeating. Separate triage; this fix does not touch it.
