@@ -648,6 +648,7 @@ namespace Ts3Fixes
             ApplyPetStartleSkip();     // docs/656 §8.1 (PetStartleSkip.cs), off by default
             ApplyPetArrivePoint();     // docs/656 §4.1 (PetArrivePoint.cs), off by default
             ApplyStrayLeave();         // docs/656 §4.2 (StrayLeave.cs), off by default
+            ApplyModGuard();  // docs/402 G1 (ModGuard.cs): placement / slot / inventory hooks, patched only with kCloudedModGuardG1 (tuned)
             ApplyCloudedCreate();      // docs/370 §49 (CloudedCreate.cs): cloudedcreatedetect, off; swaps Simulator.CreateObject (3-arg) and Objects.Clone
             ApplyWildLotSkip();        // docs/656 §8.3 (WildLotSkip.cs; FindGoodLot rides wildhorselot's BEp4WhHook), off by default
             ApplyCloudedRabbitHoleHousehold();   // docs/370 sec. 74 (CloudedRabbitHoleHousehold.cs): job-building reader guards + on-demand page-in, kCloudedRabbitHoleHousehold, off (inert while nothing is parked); here, not in Apply: Apply saw the C# default false, so no guard went in and readers stayed FAIL (2026-12-08 sv-clouded-rhhh)

@@ -87,7 +87,7 @@ namespace Ts3Fixes
                 if (act == CloudedCreateCore.kOwn) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; return; }
                 if (act == CloudedCreateCore.kDrop) { sCdDropped++; CloudedCreateCore.DropNote(sCdDropLots, 0); return; }
                 CdPending p = new CdPending();
-                p.Id = g; p.Creator = CdCreator();
+                p.Id = g; p.Creator = CdCreator(); MgCreatorNote(g, p.Creator);
                 sCdPending.Add(p);
             }
             catch (Exception) { }

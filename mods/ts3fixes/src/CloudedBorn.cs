@@ -1739,7 +1739,8 @@ namespace Ts3Fixes
             if (k.Held > 0) CbDiag("cloudedborn: prestart-held lot=0x" + id.ToString("X16") + " held=" + k.Held + " started=" + sCbWorldStarted);   // §146
             long pf2 = CbNowUs();
             // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
-            if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");   // docs/370 sec. 65: ids against the mark, released holders reattached
+            if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");
+            if (rc == 0 && lot != null) MgTombPageIn(id);   // docs/402 G2: ids destroyed in D go again (stable ids)   // docs/370 sec. 65: ids against the mark, released holders reattached
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill); }   // §54: then the objects' own missed alarms
             if (rc == 0 && lot != null) CtsReplay(lot, id);   // §72: time statues built as the last pass left them
             if (rc == 0 && lot != null) SwPageIn(lot);   // docs/380 S5 / S9: spawner catch-ups after the check (plain world content then)
@@ -2543,6 +2544,7 @@ namespace Ts3Fixes
         {
             public void MoveInHook(Household household, bool bOnLoad)
             {
+                if (!bOnLoad) MgLot(ModGuardCore.kE10, (Lot)(object)this);   // docs/402 G1: F cancel / D flush (CbFirst below pages it in)
                 if (!bOnLoad) CbFirst((Lot)(object)this, "move-in");   // before EA reads the lot (beds, bills, worth)
                 MoveInOrig(household, bOnLoad);
             }
@@ -2551,6 +2553,7 @@ namespace Ts3Fixes
             // descendant pick, story progression) pages in first. Household homes are never born (rules 3-5).
             public Household MoveOutHook(Household household)
             {
+                MgLot(ModGuardCore.kE10, (Lot)(object)this);   // docs/402 G1
                 CbFirst((Lot)(object)this, "move-out");
                 return MoveOutOrig(household);
             }

@@ -366,6 +366,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBornScriptState value="True" />
     <kCloudedSaveLoad value="True" />
     <kCloudedFrozenPageOut value="True" />
+    <kCloudedModGuardLog value="True" />
+    <kCloudedModGuardG1 value="False" />
+    <kCloudedModGuardG2 value="False" />
     <kCloudedCensus value="True" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />

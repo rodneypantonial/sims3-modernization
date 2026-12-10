@@ -1,6 +1,6 @@
 # 402. Frozen-lot mod guard: keep other mods from changing a lot while it pages out
 
-Date: 2026-12-10. Design only, nothing built or run. Ledger §771. Builds on docs/399 (frozen page-out, S1-S6, `kCloudedFrozenPageOut`).
+Date: 2026-12-10. Status: M, G1, G2 built (sec. 9), selftests green, NOT RUN in game; M default ON (log only), G1 / G2 default OFF until M counts pass the sec. 9.1 threshold. Ledger §771, §784. Builds on docs/399 (frozen page-out, S1-S6, `kCloudedFrozenPageOut`).
 Ask (Rodney, 12-10): our clouding sits under other mods, runs before they change a lot, stops them changing a lot while it pages
 out (or cancels the change and resets the object), so page-outs get faster.
 
@@ -197,3 +197,77 @@ Recommended order: M first; build G1 / G2 only if the counts show cancels or D F
 - O2. Which `ParentToSlot` overload every caller ends in (and whether `Slots.AttachToSlot` is reached without it).
 - O3. Reading the Global alarm being run, for attribution only.
 - O4. Whether Sims moved by native route follow reach `Objects.SetPosition` (expected no; then E2 sees only teleports / placements).
+
+## 9. Build (2026-12-10, branch `feature/mod-guard-1210`, built + selftests, NOT RUN; ledger §784, counters 6178-6189 `fixes-6178`)
+
+Files: `mods/ts3fixes/src/ModGuardCore.cs` (pure: phase, action table, creator / walk attribution, census diff, lines),
+`mods/ts3fixes/src/ModGuard.cs` (game side), call sites in `CloudedRecloud.cs`, `CloudedFrozenPageOut.cs`, `CloudedCreate.cs`,
+`CloudedBorn.cs`, `DeadRefsPerLot.cs`, `Fixes.cs`. Selftest `tools/selftest/modguard/run.ts [--mutate] [--coverage]`: core 100 %
+statement coverage, 51/51 mutants caught (23 core, 28 wiring), queue regexes checked against the lines the code writes.
+
+| Step | Switch (Tunable, `tools/setup/build-fixes.ts`) | Default | What it does |
+|---|---|---|---|
+| M | `kCloudedModGuardLog` | **ON** (log only) | `recloud: frozen dirty-why lot= why=none\|mark\|census\|both mark=arrive\|run\|build\|- base=0\|1 census-add=N(mod=a,ea=b,unknown=c) census-gone=N frozen-moved=N` once per frozen page-out at the path decision. Creators come from createdetect's `CdSaw` (no extra stack walk; ids created while no born lot existed count `unknown`). `build` covers Build/Buy and Edit Town (one counter, 34). |
+| G1 | `kCloudedModGuardG1` | OFF | Hooks (patched only when ON): `ScriptCore.Objects.SetPosition` / `SetTransform` (E2), `GameObject.ParentToSlot(IGameObject, uint, ref TransformParentingReturnCode)` and `(IGameObject, uint, float, bool)` (E3, O2: the two terminal overloads, both call `Slots.AttachToSlot` [verified, source]), `UnParent()` (E3), `Inventory.TryToAdd(IGameObject, bool)` / `TryToMove` / `RemoveInternal(5 args)` (E6, dispose removals left to E5), guard calls in `CbLotHook` MoveIn / MoveOut (E10) and the S6 lot type / bulldoze hooks (E11). F -> `FpoFCancel(why=guard-E#)`; D -> `RcSliceFlushLot` + `CbFirst` (sync page-in; inside a native event the flush defers and no page-in runs here, docs/405), then the vanilla call on the live lot. |
+| G2 | `kCloudedModGuardG2` | OFF | `DrPlDestroyHook` (E5): F -> cancel; D -> vanilla destroy + memory-only tombstone, destroyed again right after the next page-in (`MgTombPageIn`, after `CiPageIn`); `FpoForgive` counts it guard-destroyed (6188), not `FAIL frozen-check`. |
+
+Counters: 6178 dirty-why lines, 6179 marked, 6180 census changed, 6181 census equal (would-be clean), 6182 every add mod-made,
+6183 mod-made adds, 6184 F cancels, 6185 D-flushes, 6186 tombstones placed, 6187 tombstones destroyed after page-in, 6188 end-check
+ids forgiven, 6189 guarded calls left vanilla (own write, W, switch off). Guard line (first 64 a session):
+`recloud: guard act=cancel|flush|tombstone entry=E# by=mod|ea|hh|unknown|unsampled phase=F|D lot=0x..`; `by` = `hh` when the current
+task's Sim `IsPlayerSim`, else a bounded single-frame walk (frames 3-14, 8 walks a freeze).
+
+Household, selected, unknown scope: the lot is never frozen (sec. 6). The actor is the Sim of `Simulator.CurrentTask`; `IsPlayerSim`
+(household / selected / unknown scope) never takes a tombstone, it gets the D-flush, so its result is vanilla on the live lot. A
+non-Sim task (alarm, script object) counts as no Sim actor [inferred: such a task has no household scope]. Nobody is refused (no new
+refusal, sec. 5). Sims are never E2 / E3 targets (their arrival has its own hooks); Sim inventories are not lot state. Our own writes
+are never guarded: the F steps (`sFpoRunning`) and the drop slices (`sMgOwn`, set in `RcSliceTick`). Nothing goes into a save.
+
+Answers to the open questions: **O1** ids are stable over page-out / page-in (`kCloudedStableIds`: ids come back through EA's stream
+create, `CiCompare` checks them at every page-in [verified, source `CloudedIdentity.cs`]), so the tombstone and the re-read of a stale
+instance work by `ObjectGuid`. **O2** above. **O3** not built (the walk covers alarms too). **O4** open (Sims excluded from E2).
+Correction to sec. 5 [verified, source `RcSliceTick`]: the drop destroys census objects by id wherever they stand, so a census object
+moved out in D is not a twin; it would come back at its old place at page-in. The D-flush keeps the move (flush, page-in, then the
+by-id `SetPosition` hits the paged-in object). Instance-based entries (E3, E5, E6) re-read the caller's object by id after the flush
+and call the public EA method on the paged-in one (`MgLive`).
+
+Harness op (test code only): `recloud-guard:<move|destroy>:<F|D>[:<lot>|*]` re-clouds the lot and, between two F steps (F) or before
+the first drop slice (D), moves one plain lot object 1 cm or destroys it, as an outside writer would (never a Sim).
+
+### 9.1 Threshold: when G1 / G2 go ON (read from M)
+
+From one M world run (queue `clouded-modguard-m-1210`, then the 1208v world sweeps with M on):
+
+- **G1 ON** when census-moved refusals (`frozen-moved` summed, or counter 6139) are at least 1 per 20 frozen page-outs (5 %), or any
+  `frozen cancel ... why=census-moved` repeats on the same lot 3 times (a lot that never pages out).
+- **G2 ON** when any `FAIL frozen-check ... game-destroyed` from D shows up in a world run (each one is a FAIL today) and the
+  `clouded-modguard-g-1210` ops job is green.
+- Neither: both stay OFF; the `why=none` share (6181 / 6178) sizes the sec. 7.2 lever (page out sooner) instead.
+
+### 9.2 Queues (dry-run green, NOT started)
+
+- `tools/harness/queues/clouded-modguard-m-1210.json` (M measurement, SV Central Park + Bridgeport frozen re-cloud, package
+  `ts3fixes.package.mod-guard-1210`): the dirty-why line required, everything the S4 jobs check still holds. No mod-heavy lot set
+  exists yet: add an NRaas StoryProgression arm when a mod-heavy save is set up.
+- `tools/harness/queues/clouded-modguard-g-1210.json` (G1 + G2 correctness, package `ts3fixes.package.mod-guard-1210-g`): S4 SV job
+  with the hooks patched + the ops job (repro `clouded-modguard-ops`: move in F -> cancel, move in D -> flush, destroy in F -> cancel,
+  destroy in D -> tombstone + `tombstone ids=1 destroyed=1`); `guard act=tombstone ... by=hh` forbidden; `scriptErrorsMax: 0`.
+
+### 9.3 Pre-mortem (how this fails in the first run)
+
+1. **Hook cost while frozen**: every `SetPosition` / `SetTransform` in the world pays `RcObj` + `GetLotAtPoint` during a freeze
+   (seconds, cap 30 s). Expected small [inferred]; the ops job and the SV job show it in `max-slice-ms` and hitch numbers. Off: zero
+   (not patched).
+2. **Re-entrancy**: a D-flush runs inside an EA call (e.g. inside `ParentToSlot` of a mod's interaction). The flush and sync page-in
+   are the docs/384 reader pattern, but this is a new call site; inside native events `NevDefers` keeps the flush deferred and skips
+   the page-in, so the vanilla call then still sees the half-dropped lot (end check may flag it). Watch for `threw` and FAIL lines.
+3. **Stale instance after D-flush**: if `CbFirst` does not page in synchronously (backoff, sliced page-in queue), `MgLive` finds no
+   paged-in twin and the vanilla call runs on the destroyed instance: the change is lost (no crash expected; EA calls on a destroyed
+   object mostly no-op) [inferred].
+4. **Tombstone and save**: tombstones are memory only. A save pages re-clouded lots in first (`SavePageIn`), so they apply before
+   the write; a crash or quit between the destroy and the page-in loses the tombstone and the object comes back (same as vanilla
+   page-out today).
+5. **Attribution is approximate**: `mod` = a non-EA frame took part, not who started it (sec. 2 caveat); creators of objects made
+   while no born lot existed are `unknown`.
+6. **`Inventory.RemoveInternal` is private**: matched by name + 5 argument types; a missing match logs `tuned: cloudedmodguard on: <hook> MISSING`
+   (forbidden in the G queue).
