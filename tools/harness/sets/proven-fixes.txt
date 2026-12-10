@@ -41,7 +41,8 @@
 # skateoccult (EA autonomous occult skater time-out) is ON by default since the 2026-11-28 Dalexlol #769 import (natural off/on runs, two seeds), so no longer listed
 #   fglinbound fglinboundhh
 #   standwaitfixhh standwaitlog standwaitsocialhh reactoverlayhh reactoverlaylog
-#   standwaitnodest standwaitnodesthh
+#   standwaitnodesthh
+# standwaitnodest (#913) moved to default ON in the v0.3.4 RC (offline-proven: selftest 9/9, no household reach), so no longer listed
 #   sharelaneshh laddersharehh spiralsharehh simpass simpasshh angleentry angleentryhh lanewaitlog
 #   stairflowhh stairtimelog
 #   blockedusehh
@@ -49,7 +50,8 @@
 #   petrelaxhh petrelaxlog
 #   clipwait clipwaithh clipwaitlog
 #   reachusehh reachuselog
-#   reachuse2 reachuse2hh reachuse2log
+#   reachuse2hh reachuse2log
+# reachuse2 (#990) moved to default ON in the v0.3.4 RC (offline-proven, fridge case proven in game s2713), so no longer listed
 #   linewaitlog rhsharehh servingsharehh
 #   showertogetherhh showerpeehh showersharelog
 #   viewlenienthh viewlenientlog
@@ -66,7 +68,7 @@
 #   overwatchspread overwatchstucknotice posturepopcycle simfestkeep socialworkeronlot splashroof unigradkeep
 #   vacexitreturn vacexport vacimportfix vaclistenernull vacreturnskip vacstoreguard vacteendelete
 # docs/948 sec 2 modsubclass: needs NRaas Woohooer or Shooless installed (their subclasses), not in any test set; offline self-check only:
-#   modsubclass
+# modsubclass (#903) moved to default ON in the v0.3.4 RC (offline-proven; only skips more, no-op without a mod subclass), so no longer listed
 # docs/656 pets: petlonghome / petlongvisit ran in s134 / s136, no off/on verdict; the others never exercised:
 # idle-watchdog fix (PR #584, needs watchdogidle): watchdogfailcap, default off, no evidence; watchdogocean is ON since the 2026-12-10 import (Isla Paradiso jobs with the local build only (not an off/on pair):
 #   watchdogfailcap
@@ -108,7 +110,7 @@
 # docs/500 (PR #583): fired in a 40-min natural run only, no off/on check, default off in the v0.3.4 RC:
 #   lotentrypet horselotentry
 # built 2026-12-07 (docs/712 load hitch, post/loadhitch-1207), default off, NOT RUN in game (needs the CI ts3native with ImageShaAsync):
-#   imageshaasync
+# imageshaasync (#1006) moved to default ON in the v0.3.4 RC (offline-proven, native selftest), so no longer listed
 # built 2026-11-19 (docs/661 lot gameplay, contributor PR), default off, NOT RUN in game (pure checks only: barcloseorphan-check, venueintensity-check):
 # built 2026-11-19 (docs/658 CAS audit, contributor PR), default off, NOT RUN in game (castintreset is an unconfirmed candidate; casoccultlog is log only):
 #   casoccultlog castintreset
@@ -207,14 +209,18 @@
 # docs/983 autqueue (2026-12-04): household entries first in EA's autonomy queue + the queue wait census; default off, A/B s2140 pending:
 #   autqueuehh autqueuelog
 # hourly sweep / PartnerPull cost switches (docs/909), default off, not proven: one BP A/B (arm B on: the hourly stop 16 ms in one tick -> 10 ms over 21 ticks; cross-run ms only); alarmquitremove self-test only:
-#   outfitwaitsavedcache outfitwaitsavedcacheverify hourlyspread partnerpullidle alarmquitremove
+#   outfitwaitsavedcache outfitwaitsavedcacheverify hourlyspread partnerpullidle
+# alarmquitremove (#982) moved to default ON in the v0.3.4 RC (offline-proven, world-quit only), so no longer listed
 # sprinkler in a basement (docs/745, built 2026-12-06, proven in game s2431, default off until import): sprinklerbasement off:
-#   sprinklerbasement
+# sprinklerbasement (#1001) moved to default ON in the v0.3.4 RC (proven in game s2431), so no longer listed
 # basement sweep (docs/728), proven in game s2450 2026-12-06, default off until review: randposbasement sprinklersnowshelter off:
-#   randposbasement sprinklersnowshelter
+#   sprinklersnowshelter
+# randposbasement (#1002) moved to default ON in the v0.3.4 RC (EA bug fix, proven in game s2450), so no longer listed
 # stair stop-and-restart (docs/697, built 2026-12-05 from code, not yet run in game): stairstop off (stairstophh defaults off, acts only with stairstop):
-#   stairstop
+# stairstop (#963) moved to default ON in the v0.3.4 RC (offline-proven, glue proven in game s2674; stairstophh stays off), so no longer listed
 # docs/629 fireclip firecliphh (post/fireclip-1206), default off, built from code, not yet run in game (forced repro fire-clip / spool s2700-fireclip-force):
-#   fireclip firecliphh
+#   firecliphh
+# fireclip (#992) moved to default ON in the v0.3.4 RC (offline-proven; needs reachuse2), so no longer listed
 # celebrity fans (docs/701), default off, built 2026-12-09, NOT RUN in game:
-#   celebwaitreact celebwaitreacthh autographfan autographfanhh celebimpress celebimpresshh
+#   celebwaitreacthh autographfanhh celebimpresshh
+# celebwaitreact, autographfan, celebimpress (#1020) moved to default ON in the v0.3.4 RC (proven in game s2630/s2660), so no longer listed

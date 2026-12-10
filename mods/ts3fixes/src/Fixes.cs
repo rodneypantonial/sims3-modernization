@@ -1911,7 +1911,7 @@ namespace Ts3Fixes
         // [5120-5123] castfill (CastFill.cs, docs/875; reserved 2026-11-29 after lanewaitspot 5110-5119): fills run by the hook / tiles added / yields / debug-only name builds skipped
         // [5110-5116] lanewaitspot (LaneWaitSpot.cs, docs/686 §49; 5117-5119 spare): lane waits whose waiting-spot walk had a failed plan / waited where they
         // stood (on) / would (off) / exempt (household without lanewaitspothh) / of the waits in place: got the lane / gave up / errors.
-        const int kCounterSlots = 8130;  // covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
+        const int kCounterSlots = 8140;  // 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [8060-8065] sprinklerbasement (SprinklerBasement.cs, docs/745; 8066-8069 spare): basement tiles walked (on) / would (off) /
         //   sprinklables sprinkled below ground / of which soil / puddles set or cleared below ground / errors.
         // [8090-8097] basement sweep (BasementSweep.cs, docs/728; 8098-8099 spare): randposbasement calls given basement levels (on) /
@@ -2137,10 +2137,10 @@ namespace Ts3Fixes
                 case "cartrip": return Instantiator.kCarTrip;  // CarTrip.cs (docs/693): an unseen NPC's car drive ended mid-trip at the leg end, EA's get-out follows, off
                 case "cartriplog": return Instantiator.kCarTripLog;  // CarTrip.cs: measure NPC drives, count what cartrip would cut, off
                 case "lanewaitspot": return Instantiator.kLaneWaitSpot;  // LaneWaitSpot.cs (docs/686 §49): a lane wait whose waiting-spot walk has a failed plan waits where the Sim stands instead of failing the route
-                case "celebwaitreact": return Instantiator.kCelebWaitReact;  // CelebrityFans.cs (docs/701): stale celebrity waiting-to-react entries cleared, NPC pairs, off
+                case "celebwaitreact": return Instantiator.kCelebWaitReact;  // ON in the v0.3.4 RC CelebrityFans.cs (docs/701): stale celebrity waiting-to-react entries cleared, NPC pairs, off
                 case "celebwaitreacthh": return Instantiator.kCelebWaitReactHousehold;  // CelebrityFans.cs: the same with a household or selected Sim, off
-                case "autographfan": return Instantiator.kAutographFan;  // CelebrityFans.cs (docs/701): individual autograph ask tests the autographer, NPC pairs, off
-                case "celebimpress": return Instantiator.kCelebImpress;  // CelebrityImpress.cs (docs/701 §2.3): impress meter skipped on a celebrity out of SocializingPosture (seated social), NPC pairs, off
+                case "autographfan": return Instantiator.kAutographFan;  // ON in the v0.3.4 RC CelebrityFans.cs (docs/701): individual autograph ask tests the autographer, NPC pairs, off
+                case "celebimpress": return Instantiator.kCelebImpress;  // ON in the v0.3.4 RC CelebrityImpress.cs (docs/701 §2.3): impress meter skipped on a celebrity out of SocializingPosture (seated social), NPC pairs, off
                 case "celebimpresshh": return Instantiator.kCelebImpressHousehold;  // CelebrityImpress.cs: the same with a household or selected Sim (needs celebimpress), off
                 case "autographfanhh": return Instantiator.kAutographFanHousehold;  // CelebrityFans.cs: the same with a household or selected Sim, off
                 case "lanewaitspothh": return Instantiator.kLaneWaitSpotHousehold;  // LaneWaitSpot.cs: lanewaitspot for household and selected Sims too
@@ -2179,7 +2179,7 @@ namespace Ts3Fixes
                 case "wildflowertask": return Instantiator.kWildflowerTask;
                 case "doormirror": return Instantiator.kDoorMirror;
                 case "autshadow": return Instantiator.kAutShadow || IniUnseen();
-                case "imageshaasync": return Instantiator.kImageShaAsync;  // off (AutShadow.cs ModuleCheck, docs/712)
+                case "imageshaasync": return Instantiator.kImageShaAsync;  // ON in the v0.3.4 RC (AutShadow.cs ModuleCheck, docs/712)
                 case "autoffenv": case "autoffbcast": case "autoffdry": return false; // docs/208 offload Mode R (AutOffload.cs): test runs only
                 // docs/208 §8 apply switches: unset read true here (default branch) while the agent showed them off
                 case "autoffenvapply": case "autoffbcastapply": case "autoffnoref": return false;
@@ -2474,7 +2474,7 @@ namespace Ts3Fixes
                 case "horseshoesolo": return Instantiator.kHorseshoeSolo;
                 case "fglinbound": return Instantiator.kFglInBound;  // FglInBound.cs (docs/682 §9): FindGoodLocationNearby's indoors stage announced to ts3native [FglInside] (no placement tests on tiles without a room; EA's answer), off
                 case "minirelset": return Instantiator.kMiniRelSet;  // on (AlgoSweep665.cs, docs/665 §3.1), exact speedup
-                case "randposbasement": return Instantiator.kRandPosBasement;  // BasementSweep.cs (docs/728): Lot.GetRandomPosition's default floor list also holds the lot's basement levels (EA's 0..4 skips them), off
+                case "randposbasement": return Instantiator.kRandPosBasement;  // ON in the v0.3.4 RC BasementSweep.cs (docs/728): Lot.GetRandomPosition's default floor list also holds the lot's basement levels (EA's 0..4 skips them), off
                 case "sprinklersnowshelter": return Instantiator.kSprinklerSnowShelter;  // BasementSweep.cs (docs/728): the auto-water alarm runs a sheltered (greenhouse, basement, indoor) sprinkler under snow too, off
                 case "nearestlotlazy": return Instantiator.kNearestLotLazy;  // NearestLot.cs (docs/677): GetNearestLot tests the nearest lots first, on
                 case "stucktaskflag": return Instantiator.kStuckTaskFlag;  // docs/662 §2: the stuck check's flag per task (FewerPlans.cs), on
@@ -2494,7 +2494,7 @@ namespace Ts3Fixes
                 case "standwaitfixhh": return Instantiator.kStandWaitFixHousehold;  // StandWait.cs (docs/686): standwaitfix for household and selected Sims too, off
                 case "standwaitsocial": return Instantiator.kStandWaitSocial;  // StandWaitSocial.cs (docs/686 §30): a social half whose spot cannot be reached without people either ends its stand-and-wait after 2 failed passes, NPCs, ON (2026-11-29 decision)
                 case "standwaitsocialhh": return Instantiator.kStandWaitSocialHh;  // StandWaitSocial.cs (docs/686 §30): household and selected Sims too, off
-                case "standwaitnodest": return Instantiator.kStandWaitNoDest;  // StandWaitNoDest.cs (docs/955 �2): a stand-and-wait whose people-free passes find no destination ends as the timeout ends it
+                case "standwaitnodest": return Instantiator.kStandWaitNoDest;  // ON in the v0.3.4 RC StandWaitNoDest.cs (docs/955 �2): a stand-and-wait whose people-free passes find no destination ends as the timeout ends it
                 case "standwaitnodesthh": return Instantiator.kStandWaitNoDestHh;  // StandWaitNoDest.cs (docs/955 �2): household and selected Sims too, off
                 case "sharelanes": return Instantiator.kShareLanes;  // ShareLanes.cs (docs/686 §8): a stair, door, gate or ladder lane held from the other end is shared; a portal closed by standing Sims is tried without people at once, off
                 case "sharelaneshh": return Instantiator.kShareLanesHousehold;  // ShareLanes.cs: sharelanes for household and selected Sims too (as the arriving Sim and as a lane holder), off
@@ -2506,7 +2506,7 @@ namespace Ts3Fixes
                 case "stairtimelog": return Instantiator.kStairTimeLog;  // StairFlow.cs (docs/686 §32): one line per stair, ladder or spiral use with approach, first-step and on-stairs times, off
                 case "spiralsharehh": return Instantiator.kSpiralShareHousehold;  // ShareLanes.cs: spiralshare for household and selected Sims too, off
                 case "simpass": return Instantiator.kSimPass;  // ShareLanes.cs (docs/686 §8): a walking Sim with only Sims in its way walks through them (the game's ignore-obstacles timer) instead of the stand-and-wait, off
-                case "stairstop": return Instantiator.kStairStop;  // StairStop.cs (docs/697): the walk to a stair / spiral / ladder lane start goes on past Sims at the lane (game's ignore-obstacles timer) instead of stop, free the lane, wait and start over, off
+                case "stairstop": return Instantiator.kStairStop;  // ON in the v0.3.4 RC StairStop.cs (docs/697): the walk to a stair / spiral / ladder lane start goes on past Sims at the lane (game's ignore-obstacles timer) instead of stop, free the lane, wait and start over, off
                 case "stairstophh": return Instantiator.kStairStopHh;  // the same for household and selected Sims, on (acts only with stairstop)
                 case "simpasshh": return Instantiator.kSimPassHousehold;  // ShareLanes.cs: simpass for household and selected Sims too (as walker and as the Sim walked through), off
                 case "angleentry": return Instantiator.kAngleEntry;  // ShareLanes.cs (docs/686 §8): stairs and ladders climbed from below are approached by a point plan without facing, off
@@ -2557,7 +2557,7 @@ namespace Ts3Fixes
                 case "blockeduse": return Instantiator.kBlockedUse;  // BlockedUse.cs (docs/686 §10): an NPC whose route to an object's slot fails on furniture or a wall walks the last stretch through objects or is put on the slot, and back afterwards, off
                 case "blockedusehh": return Instantiator.kBlockedUseHousehold;  // BlockedUse.cs: the same for household and selected Sims (stands alone), off
                 case "makebedboth": return Instantiator.kMakeBedBoth;  // MakeBedBoth.cs (docs/686 §13): an NPC makes a bed half it cannot reach from the other side, off
-                case "sprinklerbasement": return Instantiator.kSprinklerBasement;  // SprinklerBasement.cs (docs/745): a sprinkler on a basement level waters, puts out and wets its own room like on any other level, off
+                case "sprinklerbasement": return Instantiator.kSprinklerBasement;  // ON in the v0.3.4 RC SprinklerBasement.cs (docs/745): a sprinkler on a basement level waters, puts out and wets its own room like on any other level, off
                 case "barcloseorphan": return Instantiator.kBarCloseOrphan;  // ON (BarCloseOrphan.cs, docs/661 §3.1)
                 case "frontdoornull": return Instantiator.kFrontDoorNull;  // ON in the v0.3.4 RC (FrontDoorNull.cs, docs/698)
                 case "frontdoornullhh": return Instantiator.kFrontDoorNullHh;  // off (FrontDoorNull.cs, docs/698)
@@ -2574,10 +2574,10 @@ namespace Ts3Fixes
                 case "reachuse": return Instantiator.kReachUse;  // ReachUse.cs (docs/686 §12): an NPC's chore (fire, mop, pick up, plant) whose spot is closed is done from within reach; chores at a slot get blockeduse's rules, off
                 case "reachusehh": return Instantiator.kReachUseHousehold;  // ReachUse.cs: the same for household and selected Sims (stands alone), off
                 case "reachuselog": return Instantiator.kReachUseLog;  // ReachUse.cs (docs/686 §12): one line per act, off
-                case "reachuse2": return Instantiator.kReachUse2;  // ReachUse2.cs (docs/626): an NPC's kitchen, food or carry task whose spot objects close is done through them (grace, clip walk, near spot, faded snap of 2 m at most), off
+                case "reachuse2": return Instantiator.kReachUse2;  // ON in the v0.3.4 RC ReachUse2.cs (docs/626): an NPC's kitchen, food or carry task whose spot objects close is done through them (grace, clip walk, near spot, faded snap of 2 m at most), off
                 case "reachuse2hh": return Instantiator.kReachUse2Household;  // ReachUse2.cs: the same for household and selected Sims (needs reachuse2), off
                 case "reachuse2log": return Instantiator.kReachUse2Log;  // ReachUse2.cs (docs/626): one line per act, off
-                case "fireclip": return Instantiator.kFireClip;      // FireClip.cs (docs/629): put-out with no plan to any tile walks / clips / snaps after the grace, NPCs, off
+                case "fireclip": return Instantiator.kFireClip;      // ON in the v0.3.4 RC FireClip.cs (docs/629): put-out with no plan to any tile walks / clips / snaps after the grace, NPCs, off
                 case "firecliphh": return Instantiator.kFireClipHh;  // same for household and selected Sims, off
                 case "viewlenient": return Instantiator.kViewLenient;  // ViewLenient.cs (docs/686 §16): an NPC whose route to contemplate, view or watch fails looks from where it stands or the nearest place with a view, no balloon, off
                 case "viewlenienthh": return Instantiator.kViewLenientHousehold;  // ViewLenient.cs: the same for household and selected Sims (stands alone), off
@@ -3004,7 +3004,7 @@ namespace Ts3Fixes
                 case "safespotdedupe": return Instantiator.kSafeSpotDedupe;
                 case "woohoosnap": return Instantiator.kWooHooSnap;  // WooHooSnap.cs (docs/686 §20): a WooHoo partner (NPC pairs) whose route to the bed, shower or other object fails is put on its spot, ON (2026-11-29 decision)
                 case "woohoosnaphh": return Instantiator.kWooHooSnapHousehold;  // WooHooSnap.cs: the same for pairs with a household or selected Sim, ON (2026-11-29, Rodney: explicit household-rule exception, a backup after EA's route failed)
-                case "modsubclass": return Instantiator.kModSubclass;  // off (ModSubclass.cs, docs/948 sec 2)
+                case "modsubclass": return Instantiator.kModSubclass;  // ON in the v0.3.4 RC (ModSubclass.cs, docs/948 sec 2)
                 case "woohoosnaplog": return Instantiator.kWooHooSnapLog;  // WooHooSnap.cs (docs/686 §20): one line per act, off
                 case "pairsnap": return Instantiator.kPairSnap;  // WooHooSnap.cs (docs/686 §20): a paired social (kiss, hug) of two NPCs within 3 m whose placement or route fails is lined up by a snap, ON (2026-11-29 decision)
                 case "pairsnaphh": return Instantiator.kPairSnapHousehold;  // WooHooSnap.cs: the same for pairs with a household or selected Sim, ON (2026-11-29, Rodney: explicit household-rule exception, a backup after EA's route failed)
@@ -3173,7 +3173,7 @@ namespace Ts3Fixes
                 case "farobjlight": return Instantiator.kFarObjLight;  // docs/358, off
                 case "farobjshadow": return Instantiator.kFarObjShadow;  // docs/358 diagnostic, off
                 case "farobjpulseprobe": return Instantiator.kFarObjPulseProbe;  // docs/358 diagnostic, off
-                case "alarmquitremove": return Instantiator.kAlarmQuitRemove;  // AlarmQuit.cs (docs/909 section 7): our global alarms removed and their handles forgotten at world quit, off
+                case "alarmquitremove": return Instantiator.kAlarmQuitRemove;  // ON in the v0.3.4 RC AlarmQuit.cs (docs/909 section 7): our global alarms removed and their handles forgotten at world quit, off
                 case "outfitwaitsavedcache": return Instantiator.kOutfitWaitSavedCache;  // OutfitWaitSaved.cs (docs/909): the hourly pass walks the script-object table once per load, then reads the alarm managers' one-shot lists, off
                 case "outfitwaitsavedcacheverify": return Instantiator.kOutfitWaitSavedCacheVerify;  // the cached pass also walks and judges the tasks outside its set (5500, 5501 must stay 0; 5493 is information), off
                 case "hourlyspread": return Instantiator.kHourlySpread;  // ErrorTrapSims.cs (docs/909): the hourly passes one a tick in a task, off

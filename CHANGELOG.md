@@ -4,7 +4,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 ## v0.3.4 (release candidate, 2026-12-11)
 
-A release candidate on top of v0.3.3. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired), and they ship on. Contributor fixes without in-game proof are not in this release. The lot clouding work is in the code but every part of it stays off (`[Clouded] Born=0`, all `kClouded*` tunables false).
+A release candidate on top of v0.3.3. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired), and they ship on. A second group has an in-game check or an offline test of its decision logic (a self-test that catches changes to the rule) and ships on too. Contributor fixes with neither are not in this release. The lot clouding work is in the code but every part of it stays off (`[Clouded] Born=0`, all `kClouded*` tunables false).
 
 ### Download
 
@@ -21,14 +21,21 @@ A release candidate on top of v0.3.3. It adds the contributor fixes that have in
 - **NRaas Overwatch and NPCs at home (PR #860).** With NRaas Overwatch installed, NPCs standing idle at their own home are no longer destroyed and re-made every night. Your household is never skipped. (`kOwIdleHome`)
 - **No more "Collection was modified" in the line switch (PR #897).** A race in our own line-switch search is fixed.
 - **Lots without a front door (PR #1005).** The game remembers that a community lot has no front door instead of searching it again on every visit. Your household lot is left to the game. (`kFrontDoorNull`)
+- **Basements.** Sprinklers on a basement level water, put out fires and wet the soil like on the ground floor (PR #1001, `kSprinklerBasement`); the game no longer picks random spots only on floors 0 and up, so Sims and objects can use a basement room (PR #1002, `kRandPosBasement`).
+- **Stairs and ladders (PR #963).** An NPC walking to the start of a stair, spiral stair or ladder lane no longer stops and restarts for every Sim in the way (`kStairStop`). Your household Sims keep the game's own behavior.
+- **Kitchen chores and fires (PRs #990, #992).** An NPC whose fridge, counter, stove or dishwasher spot is blocked now finishes the chore instead of waiting for good (`kReachUse2`); a room on fire whose every put-out spot is covered by furniture gets put out (`kFireClip`). Your household Sims are never moved.
+- **Celebrity fans (PR #1020).** Fans of a celebrity no longer stay stuck waiting to react, the autograph ask tests the right Sim, and the impress meter is skipped for a celebrity out of the social (`kCelebWaitReact`, `kAutographFan`, `kCelebImpress`). NPC pairs only.
+- **Waits that cannot end (PRs #913, #903).** An NPC standing and waiting with nowhere to go ends the wait as the timeout would (`kStandWaitNoDest`); our fixes now also work when a mod such as NRaas Woohooer replaces an interaction with its own subclass (`kModSubclass`).
+- **Less work at world exit and load (PRs #982, #1006).** Our repeating alarms are removed when you leave the world (`kAlarmQuitRemove`); the module hash that the shadow check runs at load goes to a worker thread (`kImageShaAsync`, in `ts3native`).
 
 ### Still off
 
+- The household variants of the new fixes, `kAutQueueHh` (household-first autonomy queue, PR #935), the other hourly-sweep switches of PR #982 and `kSprinklerSnowShelter` (PR #1002) stay off.
 - `kLotEntryPet` and `kHorseLotEntry` (PR #583) fired in a natural run but have no off/on check yet; the household variants (`*hh`) of every fix stay off.
 
 ### Thanks
 
-- Thank you, Dalexlol (alexvixell35-stack), for every fix in this release, each with its own in-game check.
+- Thank you, Dalexlol (alexvixell35-stack), for every fix in this release, each checked in game or by an offline test.
 
 ## v0.3.3 (2026-12-03, stable release)
 

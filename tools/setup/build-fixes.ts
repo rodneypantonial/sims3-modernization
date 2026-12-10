@@ -90,7 +90,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTooltipThrottle value="False" />
     <kDoorMirror value="True" />
     <kAutShadow value="False" />
-    <kImageShaAsync value="False" />
+    <kImageShaAsync value="True" />
     <kReplanDefer value="False" />
     <kReplanSpread value="False" />
     <kUnseenEnvThrottle value="False" />
@@ -178,7 +178,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSafeSpotDedupe value="True" />
     <kWooHooSnap value="True" />
     <kWooHooSnapHousehold value="True" />
-    <kModSubclass value="False" />
+    <kModSubclass value="True" />
     <kWooHooSnapLog value="False" />
     <kPairSnap value="True" />
     <kPairSnapHousehold value="True" />
@@ -472,7 +472,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarObjLight value="False" />
     <kFarObjShadow value="False" />
     <kFarObjPulseProbe value="False" />
-    <kAlarmQuitRemove value="False" />
+    <kAlarmQuitRemove value="True" />
     <kOutfitWaitSavedCache value="False" />
     <kOutfitWaitSavedCacheVerify value="False" />
     <kHourlySpread value="False" />
@@ -862,7 +862,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kObjFailMemoHours value="1" />
     <kFireNre value="True" />
     <kFireCount value="True" />
-    <kFireClip value="False" />
+    <kFireClip value="True" />
     <kFireClipHh value="False" />
     <kBirthdayAgers value="True" />
     <kSneakOutListener value="True" />
@@ -1014,7 +1014,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFglnNearSpotMargin value="4" />
     <kFollowerLastTry value="True" />
     <kMiniRelSet value="True" />
-    <kRandPosBasement value="False" />
+    <kRandPosBasement value="True" />
     <kSprinklerSnowShelter value="False" />
     <kNearestLotLazy value="True" />
     <kNearestLotLazyShadow value="False" />
@@ -1054,8 +1054,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStairFlowDeg value="30" />
     <kStairTimeLog value="False" />
     <kSimPass value="False" />
-    <kStairStop value="False" />
+    <kStairStop value="True" />
     <kStairStopHh value="False" />
+    <kStandWaitNoDest value="True" />
+    <kCelebWaitReact value="True" />
+    <kAutographFan value="True" />
+    <kCelebImpress value="True" />
+    <kStandWaitNoDestHh value="False" />
+    <kCelebWaitReactHousehold value="False" />
+    <kAutographFanHousehold value="False" />
+    <kCelebImpressHousehold value="False" />
     <kSimPassHousehold value="False" />
     <kSimPassMinutes value="3" />
     <kClipGraceMinutes value="2.5" />
@@ -1071,7 +1079,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
     <kBarCloseOrphan value="True" />
-    <kSprinklerBasement value="False" />
+    <kSprinklerBasement value="True" />
     <kVenueIntensity value="True" />
     <kFrontDoorNull value="True" />
     <kFrontDoorNullHh value="False" />
@@ -1095,7 +1103,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReachUse value="True" />
     <kReachUseHousehold value="False" />
     <kReachUseLog value="False" />
-    <kReachUse2 value="False" />
+    <kReachUse2 value="True" />
     <kReachUse2Household value="False" />
     <kReachUse2Log value="False" />
     <kLineWaitLog value="False" />
