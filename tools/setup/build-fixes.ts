@@ -319,6 +319,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCatchUpFireDamp value="True" />
     <kCloudedCatchUpFishTankDirt value="True" />
     <kCloudedCatchUpSeasonJump value="True" />
+    <kCloudedProtestPage value="True" />
+    <kCloudedHolidayLights value="True" />
+    <kCloudedCatchUpStaleOnce value="True" />
+    <kWeatherStoneBind value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />

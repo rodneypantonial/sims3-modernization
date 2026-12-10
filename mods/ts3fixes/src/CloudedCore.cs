@@ -797,6 +797,7 @@ namespace Ts3Fixes
             public double Off, Next;   // set by CatchUpRun: virtual time it was set at, virtual time of its next fire (0 = born, dt = now)
             public double WindowH;   // docs/370 §54.7: > 0 = replay only the last WindowH of dt (CatchUpWindowH); 0 = all of dt
             public object Owner; public string NegGroup; public int NegCap;   // §54.7 negative damping: at most NegCap fires per owner and group
+            public double SpanH;   // docs/404 rank 3 / §54.9: > 0 = a once-fired daily alarm is dropped when its last missed fire is older than SpanH (OnceStale)
         }
 
         // docs/370 §54.7 plausible catch-up: callbacks whose end state after dt is reached (or forgotten) within a bounded window,
@@ -900,6 +901,27 @@ namespace Ts3Fixes
             return off + leftH;
         }
 
+        // docs/404 rank 3 (docs/370 §54.9): a missed daily alarm whose effect has an active span (ghost rising 5 h, fireworks show 1 h)
+        // fires at page-in only when its last missed fire is at most spanH old; older = skipped, the next fire is vanilla's. next = the
+        // first virtual fire (0..dtH), period = its period in hours (> 0, whole days), dtH = hours out. spanH <= 0 = no span known.
+        public static bool OnceStale(double next, double periodH, double dtH, double spanH)
+        {
+            if (spanH <= 0 || periodH <= 0 || next > dtH) return false;
+            double last = next + Math.Floor((dtH - next) / periodH) * periodH;
+            return dtH - last > spanH;
+        }
+        public static int StaleSkips;   // test / log counter: once-fires dropped as stale
+        // callback key (ApKey) -> active span in hours; 0 = none known (Urnstone ghost stays kGhostSpawnDuration = 5 h [V, Urnstone.cs], City Hall show kFireworkShowDuration = 60 min [V, CityHall.cs])
+        public static double OnceSpanH(string key)
+        {
+            switch (key)
+            {
+                case "Urnstone.AlarmCallbackSpawnGhost": return 5;
+                case "ScheduleFireworkShow.SetOffFireworks": return 1;
+                default: return 0;
+            }
+        }
+
         // §54: replays the allowed alarms of one object in virtual time (0 = the moment the lot was born, dtH = now) in fire order,
         // the way AlarmManager.Simulate would have fired them: snapshot() lists the object's alarms as they are now, fire(a) runs
         // EA's callback (one-shot: removed first, as Simulate does). Alarms a callback adds count from the virtual moment they were
@@ -928,6 +950,13 @@ namespace Ts3Fixes
                     int c; m.TryGetValue(due.NegGroup, out c);
                     if (c >= due.NegCap) { known.Remove(due.Key); damped[due.Key] = true; continue; }
                     m[due.NegGroup] = c + 1;
+                }
+                if (due.Once && OnceStale(due.Next, due.PeriodH, dtH, due.SpanH))
+                {
+                    StaleSkips++;   // docs/404 rank 3: the active span is over; wait for vanilla's next fire (phase as GC-9 keeps it)
+                    due.Next += due.PeriodH;
+                    while (due.Next <= dtH) due.Next += due.PeriodH;
+                    continue;
                 }
                 double tau = due.Next;
                 fire(due);

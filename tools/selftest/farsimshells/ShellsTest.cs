@@ -348,6 +348,25 @@ static class ShellsTest
         Eq(false, CloudedSpawnerSweepCore.PartyPage(true, false, true), "party: off");
         Eq(false, CloudedSpawnerSweepCore.PartyPage(true, true, false), "party: loaded home");
 #endif
+#if TIMED
+        Eq(true, CatchupTimedCore.PageLot(true, true, true), "timed page: born lot pages in");
+        Eq(false, CatchupTimedCore.PageLot(false, true, true), "timed page: no lot");
+        Eq(false, CatchupTimedCore.PageLot(true, false, true), "timed page: off");
+        Eq(false, CatchupTimedCore.PageLot(true, true, false), "timed page: loaded lot");
+        Eq(true, CatchupTimedCore.LightsReapply(true, true, false, false), "lights: recorded lit, engine lost = re-applied");
+        Eq(false, CatchupTimedCore.LightsReapply(true, true, true, false), "lights: engine kept them");
+        Eq(false, CatchupTimedCore.LightsReapply(true, false, false, false), "lights: never recorded");
+        Eq(false, CatchupTimedCore.LightsReapply(false, true, false, false), "lights: off");
+        Eq(false, CatchupTimedCore.LightsReapply(true, true, false, true), "lights: household or unknown scope never touched");
+        Eq(true, CatchupTimedCore.LightsKeep(true), "lights: enable keeps the record");
+        Eq(false, CatchupTimedCore.LightsKeep(false), "lights: disable forgets the record");
+        Eq(CatchupTimedCore.kStoneBind, CatchupTimedCore.StoneBind(true, false, false, false), "stone: no instance = bind");
+        Eq(CatchupTimedCore.kStoneBind, CatchupTimedCore.StoneBind(true, false, false, true), "stone: no instance = bind even in use");
+        Eq(CatchupTimedCore.kStoneNone, CatchupTimedCore.StoneBind(true, true, true, false), "stone: already the instance");
+        Eq(CatchupTimedCore.kStoneDrop, CatchupTimedCore.StoneBind(true, true, false, false), "stone: a second idle stone is dropped");
+        Eq(CatchupTimedCore.kStoneNone, CatchupTimedCore.StoneBind(true, true, false, true), "stone: a second stone in use or on a household lot stays");
+        Eq(CatchupTimedCore.kStoneNone, CatchupTimedCore.StoneBind(false, false, false, false), "stone: off");
+#endif
         if (sFail > 0) { Console.WriteLine("farsimshells: " + sFail + " failed"); return 1; }
         return 0;
     }

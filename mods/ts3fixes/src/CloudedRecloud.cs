@@ -1114,6 +1114,7 @@ namespace Ts3Fixes
             if (PlHeld(id)) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " is held by the preload ring (docs/384 sec. 4)"; yield break; }
             if (stepped) yield return true;   // docs/399 S2: F step 1 = the gates; each yield below ends a sim step of the frozen lot
             RcStage("census lot=0x" + id.ToString("X16"));
+            try { TlLightsOut(lot); } catch (Exception) { }   // docs/404 rank 2: log-only check of the holiday lights at page-out
             List<ulong> vector = new List<ulong>();
             List<string> before = RcCensus(id, vector);
             if (stepped) yield return true;

@@ -24,7 +24,7 @@ namespace Ts3Fixes
     //   S9  kCloudedWildflowerSkip a born wildflower pick is skipped (its tick consumed as EA's), one flower placed at page-in if
     //                             the same spring is still on (random-equal)
     //   S21 kCloudedShopStock     pedestal display stock is random content to the census (CbRandomObj): census only, nothing dropped
-    //   S24 kCloudedNpcParty      a bonfire / juice kegger party at a born NPC home pages the home in before the host is placed
+    //   S24 kCloudedNpcParty      any NPC party (bonfire, kegger, costume, house, pool, feast, ...) at a born NPC home pages the home in before the host is placed (CatchupTimed.cs: base OnHappening, Snowflake gift pile)
     // Counters 6013-6018 (docs/registry.md fixes-6013): ce caught up, meteor draws without born lots, wildflower picks skipped,
     // wildflowers placed at page-in, stock objects left out of a census, party homes paged in.
     // Household: born lots hold no household home (mark rules 3-5); nothing here moves, resets or reads a Sim except the party
@@ -42,12 +42,13 @@ namespace Ts3Fixes
             if (inv != null) Patch(inv, "EnsureHostAtHome", Type.EmptyTypes, typeof(SwHostHook), "HostHook", "HostOrig");
         }
 
-        static void SwWorldQuit() { sSwCeDone.Clear(); sSwWfDue.Clear(); sSwWfStart.Clear(); }
+        static void SwWorldQuit() { sSwCeDone.Clear(); sSwWfDue.Clear(); sSwWfStart.Clear(); TlWorldQuit(); }
 
         // after a lot's page-in check (CbFinish, beside the day replay): the catch-ups that change lot content
         static void SwPageIn(Lot lot)
         {
             try { SwCeCatchUp(lot); } catch (Exception x) { DiagLine("cloudedborn: ce-catchup lot=0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
+            try { TlLightsIn(lot); } catch (Exception x) { DiagLine("cloudedborn: holidaylights lot=0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
             try { SwWfPlace(lot); } catch (Exception x) { DiagLine("cloudedborn: wildflower lot=0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + ": " + x.Message); }
         }
 
@@ -171,12 +172,12 @@ namespace Ts3Fixes
         }
 
         // NpcParty+DisplayInvitation.EnsureHostAtHome force-places the host on its home: the home pages in first (the host's spot and
-        // the later keg / bonfire spot then see the vanilla lot). Only bonfire and kegger parties (S24 scope).
+        // the later keg / bonfire spot then see the vanilla lot). Every NpcParty type since docs/404 rank 1 (was bonfire and kegger only).
         public class SwHostHook : ChildSituation<NpcParty>
         {
             public void HostHook()
             {
-                try { NpcParty p = Parent; if (p is NpcBonfireParty || p is NpcJuiceKeggerParty) SwPartyPage(p.Host, "party host home"); } catch (Exception) { }
+                try { NpcParty p = Parent; if (p != null) SwPartyPage(p.Host, "party host home"); } catch (Exception) { }
                 HostOrig();
             }
             public void HostOrig() { } // receives NpcParty+DisplayInvitation.EnsureHostAtHome's original body
@@ -220,6 +221,13 @@ namespace Ts3Fixes
                     return sSwCheckLot != 0 && CbPageIn(sSwCheckLot, "spawner check") ? "ok lot=0x" + sSwCheckLot.ToString("X16") : "FAIL no lot";
                 case "party":
                     return NpcBonfireParty.StartNpcBonfireParty(SimClock.CurrentTime(), true) ? "ok started" : "FAIL no host";
+                case "party-costume": return NpcCostumeParty.StartNpcCostumeParty(SimClock.CurrentTime()) ? "ok started" : "FAIL no host";   // docs/404 rank 1: EA starts the other party types on demand
+                case "party-feast": return NpcFeastParty.StartNpcFeastParty(SimClock.CurrentTime()) ? "ok started" : "FAIL no host";
+                case "party-pool": return NpcPoolParty.StartNpcPoolParty(SimClock.CurrentTime()) ? "ok started" : "FAIL no host";
+                case "party-house": return NpcHouseParty.StartNpcHouseParty(SimClock.CurrentTime()) ? "ok started" : "FAIL no host";
+                case "stone-count": return "ok stones " + Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Environment.WeatherStone>().Length + " instance " + (Sims3.Gameplay.Objects.Environment.WeatherStone.Instance != null ? 1 : 0);   // docs/404 rank 5
+                case "lights-set": return TlCheckLights(true);   // docs/404 rank 2: light one NPC home (records it), then re-cloud and page it in
+                case "lights-read": return TlCheckLights(false);
                 case "ce-dirty":
                 {
                     object pd = CwtCePd();

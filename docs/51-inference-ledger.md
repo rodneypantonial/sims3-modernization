@@ -9414,3 +9414,16 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] I-778-2: `Plant.OnStartup` may not run for a paged-in object, so a plant would get its seasonal state at the next 5:00 alarm. `UpdateVisuals()` once after the replay closes it either way. Check: `season-upd` = plants in the catch-up line and `dormant=` right after the page-in.
 - [inferred] I-778-3: `ForceRequestSeason` (test_env fixed) raises `kSeasonTransition` like a natural change, so the memory log sees it. Check: `seasonlog=` >= 2 in the state line before the page-in.
 
+## 777. Catch-up for seasonal object states and time-gated events (2026-12-10, docs/404, design only)
+
+- [inferred] I-777-1: holiday house lights set by `World.LotSetHolidayHouseLights` on an NPC home survive a page-out / page-in of the lot's building (relations R11 says "not broken" without a check). Check: log `Lot.AreHolidayHouseLightsEnabled` at `RcOut` and after page-in in winter (docs/404 rank 2).
+- [inferred] I-777-2: GC-9 `ApOnce` once-fires the `Urnstone` "Ghost - Spawner" daily alarm at page-in (depends on `ApReach` for a callback that instantiates a ghost Sim), so a noon page-in can raise a ghost in daylight. Check: `ApReach` on `AlarmCallbackSpawnGhost`, then a full-moon graveyard page-in at noon.
+- [inferred] I-777-3: a missed City Hall fireworks alarm once-fired at page-in starts the show late (same GC-9 rule).
+- [inferred] I-777-4: no World Adventures, Showtime or Late Night calendar event changes lot objects (class grep only; paparazzi are Sims).
+- [inferred] I-777-5: no engine eclipse or comet event exists (no script class or handler found).
+- [verified, decompile] zombies from the full moon are instantiated only on the selected Sim's lot (`LunarCycleManager.PossiblySpawnZombie`); lightning strikes objects and Sims only on `LotManager.FocusLot`, elsewhere it burns a terrain tile; hail changes no object state.
+- [verified, decompile + `CloudedSpawnerSweep.cs:167-179`] the Seasons holiday NPC parties (costume, house, pool, feast) use `host.LotHome`, and S24 `kCloudedNpcParty` pages the host home in only for bonfire and kegger parties.
+- [verified, decompile] moon dial FX, concessions menus, graffiti snow gate, pond skating and ice cream truck hours read the season or lunar phase live or in `OnStartup` (self-heal at page-in).
+- [verified, decompile + CloudedCore.ReachOf rules] I-777-6 (resolves I-777-2): `Urnstone.AlarmCallbackSpawnGhost` -> `GhostSpawn` -> `Household.NpcHousehold.Add` / `SimDescription.Instantiate`, so `ApReach` is out and GC-9 does not once-fire the ghost alarm; a noon page-in raises no ghost through GC-9. Built as a guard anyway (docs/370 sec. 54.9, `kCloudedCatchUpStaleOnce`).
+- [verified, decompile] I-777-7 (resolves I-777-3): City Hall fireworks and their TNS are `AlarmManager.Global` alarms (`CityHall.cs:1280-1303`), never in a lot alarm manager, so no GC-9 once-fire starts a late show.
+- [inferred] I-777-8: after `WeatherStone.OnStartup` binds `sInstance`, live-mode entry no longer spawns a second stone (`TrySpawnWeatherStone` returns on a live instance); needs a save with a stone, loaded twice, and a count of `WeatherStone` objects (queue `clouded-catchup-timed-1210`).

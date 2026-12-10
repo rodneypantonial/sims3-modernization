@@ -26,6 +26,7 @@ const AREAS: Record<string, string[]> = {
   PORTAL: ['CloudedTimePortalCore.cs'],
   HOLDER: ['CloudedHolderCheckCore.cs'],
   SWEEP: ['CloudedSpawnerSweepCore.cs'],
+  TIMED: ['CatchupTimedCore.cs'],
 };
 
 // compile one area (one core optionally replaced by mutated text) and run it; true = all cases passed
@@ -84,6 +85,13 @@ const SHAPES: Shape[] = [
   ['holder: never the active household lot', 'CloudedHolderCheck.cs', 'lot != null && lot == Household.ActiveHouseholdLot)) continue;', ['lot != null && lot == Household.ActiveHouseholdLot)) continue;', 'false)) continue;']],
   ['sweep: party page-in only for a born home', 'CloudedSpawnerSweep.cs', 'home != null && CbIndex(home.LotId) >= 0)) return;', ['home != null && CbIndex(home.LotId) >= 0)) return;', 'home != null)) return;']],
   ['sweep: wildflower spring survives the drain end', 'CloudedSpawnerSweep.cs', 'WfSameSpring(ReferenceEquals(cur, spring), sWfLots != null && cur == null, started && isSpring && SeasonsManager.StartTime.Ticks == start);', ['sWfLots != null && cur == null, started', 'false, started']],
+  ['timed: gift pile pages its host home in', 'CatchupTimed.cs', 'TlPage(p.Host != null ? p.Host.LotHome : null, "gift party home", 6162, SwOn(Instantiator.kCloudedNpcParty))', ['6162, SwOn(Instantiator.kCloudedNpcParty))', '6162, false)']],
+  ['timed: every party type at its happening', 'CatchupTimed.cs', 'TlPage(p.Host != null ? p.Host.LotHome : null, "npc party happening", 6018, SwOn(Instantiator.kCloudedNpcParty))', ['6018, SwOn(Instantiator.kCloudedNpcParty))', '6018, false)']],
+  ['timed: host hook covers every party type', 'CloudedSpawnerSweep.cs', 'NpcParty p = Parent; if (p != null) SwPartyPage(p.Host, "party host home");', ['if (p != null) SwPartyPage', 'if (p is NpcBonfireParty || p is NpcJuiceKeggerParty) SwPartyPage']],
+  ['timed: protest lot pages in', 'CatchupTimed.cs', 'TlPage(Target, "protest lot", 6163, TlOn(Instantiator.kCloudedProtestPage))', ['6163, TlOn(Instantiator.kCloudedProtestPage))', '6163, false)']],
+  ['timed: a household lot never pages', 'CatchupTimed.cs', 'if (TlHousehold(lot)) return;   // belt and braces', ['if (TlHousehold(lot)) return;', '']],
+  ['timed: lights re-applied through the core', 'CatchupTimed.cs', 'bool re = CatchupTimedCore.LightsReapply(on, rec, eng, TlHousehold(lot));', ['LightsReapply(on, rec, eng, TlHousehold(lot))', 'LightsReapply(on, rec, eng, false)']],
+  ['timed: stone never destroyed in use', 'CatchupTimed.cs', 'bool busy = self.IsSummoning || self.InUse ||', ['self.IsSummoning || self.InUse ||', 'false ||']],
   ['sweep: meteor draws loaded lots','CloudedSpawnerSweep.cs', 'delegate(Lot l) { return CloudedSpawnerSweepCore.MeteorLot(CbIndex(l.LotId) >= 0); }', ['MeteorLot(CbIndex(l.LotId) >= 0)', 'MeteorLot(false)']],
 ];
 const src: Record<string, string> = {};
@@ -312,6 +320,19 @@ const MUTS: [string, string, string, string, string][] = [
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'party: loaded home paged', 'return hasHome && on && homeBorn; }', 'return hasHome && on; }'],
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'party: off', 'return hasHome && on && homeBorn; }', 'return hasHome && homeBorn; }'],
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'party: no home', 'return hasHome && on && homeBorn; }', 'return on && homeBorn; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'page: no lot', 'return hasLot && on && born; }', 'return on && born; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'page: off', 'return hasLot && on && born; }', 'return hasLot && born; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'page: loaded lot', 'return hasLot && on && born; }', 'return hasLot && on; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'lights: not recorded', 'return on && recordedLit && !engineLit && !householdOrUnknown; }', 'return on && !engineLit && !householdOrUnknown; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'lights: engine kept them', 'return on && recordedLit && !engineLit && !householdOrUnknown; }', 'return on && recordedLit && !householdOrUnknown; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'lights: off', 'return on && recordedLit && !engineLit && !householdOrUnknown; }', 'return recordedLit && !engineLit && !householdOrUnknown; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'lights: household', 'return on && recordedLit && !engineLit && !householdOrUnknown; }', 'return on && recordedLit && !engineLit; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'lights: disable kept', 'public static bool LightsKeep(bool enable) { return enable; }', 'public static bool LightsKeep(bool enable) { return true; }'],
+  ['TIMED', 'CatchupTimedCore.cs', 'stone: off', 'if (!on || selfIsInstance) return kStoneNone;', 'if (selfIsInstance) return kStoneNone;'],
+  ['TIMED', 'CatchupTimedCore.cs', 'stone: instance rebinds', 'if (!on || selfIsInstance) return kStoneNone;', 'if (!on) return kStoneNone;'],
+  ['TIMED', 'CatchupTimedCore.cs', 'stone: no instance', 'if (!instanceAlive) return kStoneBind;', 'if (!instanceAlive) return kStoneNone;'],
+  ['TIMED', 'CatchupTimedCore.cs', 'stone: busy second stone destroyed', 'return selfBusyOrHousehold ? kStoneNone : kStoneDrop;', 'return kStoneDrop;'],
+  ['TIMED', 'CatchupTimedCore.cs', 'stone: idle second stone kept', 'return selfBusyOrHousehold ? kStoneNone : kStoneDrop;', 'return kStoneNone;'],
 ];
 const only = process.argv.includes('--area') ? process.argv[process.argv.indexOf('--area') + 1] : null;
 let killed = 0;
