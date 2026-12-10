@@ -45,9 +45,9 @@ static class CloudedSlicedTest
         // stale queued entry (docs/370, 1208t hbdock): the unit partner is queued, then paged whole by its unit
         {
             const ulong A = 0xA1, B = 0xB2, F = 0xF3, L = 0xC4;
-            System.Func<ulong, ulong> idOf = x => x;
+            SpiIdOf<ulong> idOf = x => x;
             System.Collections.Generic.HashSet<ulong> clouded = new System.Collections.Generic.HashSet<ulong> { A, B };
-            System.Func<ulong, bool> isClouded = x => clouded.Contains(x);
+            SpiPred isClouded = x => clouded.Contains(x);
             System.Collections.Generic.List<ulong> q = new System.Collections.Generic.List<ulong> { A, B };
             Check(CloudedSlicedCore.Pipeline(false, false, q, idOf, B, isClouded) && CloudedSlicedCore.Queued(q, idOf, A, isClouded), "queued clouded lot is in the pipeline");
             clouded.Remove(B);   // paged whole by the unit: row gone, entry still queued

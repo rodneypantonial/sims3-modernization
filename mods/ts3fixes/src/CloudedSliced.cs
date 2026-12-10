@@ -83,9 +83,9 @@ namespace Ts3Fixes
         static bool SpiFloorDue(long now) { return SlackFloorLive() && CloudedCore.SlackFloor(sSpiFloorLastUs, now); }
 
         static bool SpiP2() { int v = CloudedIc.Version(); if (v >= 5) return true; if (!sSpiFallbackLogged) { sSpiFallbackLogged = true; PatchCounters()[6028]++; DiagLine(CloudedSlicedCore.FallbackLine(v)); } return false; }
-        static readonly Func<SpiWant, ulong> sSpiWantId = w => w.Id;
-        static readonly Func<ulong, bool> sSpiCloudedNow = id => CbIndex(id) >= 0;
-        static readonly Func<ulong, bool> sSpiQueuedLive = id => CbIndex(id) >= 0 && LotManager.GetLot(id) != null;
+        static readonly SpiIdOf<SpiWant> sSpiWantId = w => w.Id;
+        static readonly SpiPred sSpiCloudedNow = id => CbIndex(id) >= 0;
+        static readonly SpiPred sSpiQueuedLive = id => CbIndex(id) >= 0 && LotManager.GetLot(id) != null;
         // a queued entry whose row left the clouded set is stale and does not count (every reader: recloud refusal, SpiOwnsDest, SpiRunHook, edge wait, arm checks)
         static bool SpiPipeline(ulong id) { return CloudedSlicedCore.Pipeline(sSpiLoading.ContainsKey(id), sSpiFlight == id, sSpiQueue, sSpiWantId, id, sSpiCloudedNow); }
         // drops queued entries whose lot is no longer clouded; CbStep runs it before its early return (no clouded row left)

@@ -8479,3 +8479,16 @@ Gate 4 (`clouded-seasonmut-gate4-1210-ea`, set sm3, lot 0xAE66005049690B20 on Au
   **Soft step:** `"soft": "ok"` on a repro step (repro-loop.ts `softGate`, repro.ts): best effort, failure logged `SOFT IGNORED` and not counted in the final verdict; `soft: true` and hard
   steps are unchanged. Used on the camera step of `clouded-lottype-as` and `clouded-lottype-vanilla-as`.
   **Set `clouded-1208l-ea169-sp-fix1-m18b`:** byte copy of m18 (source unchanged; asi/ini/agent/ts3fixes sha256 equal m18). Queue `clouded-seasonmut-gate6-1210-ea` (fix arm + twin, ~15 min each, correctness). NOT RUN.
+
+## 201. Stale sliced queue entry after a houseboat unit page-in (2026-12-10, `bugfix/sliced-stale-1210`, built, NOT RUN)
+
+Found in the 1208t IP houseboat-dock run: a lot paged in whole by a unit partner (`HbPageUnit`) or a sync venue page-in kept its entry in the sliced page-in queue
+(`Clouded.SlicedPageIn=1`), so `SpiPipeline` / `SpiOwnsDest` / `SpiRunHook` / the edge wait / the re-cloud refusal still saw it as queued [verified, code read].
+- **Fix** (`CloudedSlicedCore.Pipeline/Queued/Cancel/Purge`, pure and generic): a queued entry whose `CbIndex < 0` (row left the clouded set) is stale and never counts.
+  `CbPageIn` calls `SpiCancel(id)` in its success branch (every whole path, unit partners included) and in the already-whole early return; `SpiPurgeStale` runs before the
+  `CbStep` early return and in `SpiStep`. The lot in flight and a frozen (Loading) lot are never in the queue, so never touched. No new switch (rides `Clouded.SlicedPageIn`, default OFF).
+  Household untouched: queue bookkeeping only, no Sim is moved or skipped.
+- **Delegates:** the game's mscorlib has no `Func<>`; the core uses `SpiIdOf<T>` / `SpiPred` (build error found at the first build, fixed).
+- **Test:** `node tools/selftest/cloudedsliced/run.ts`: model, wiring, 7 of 7 mutants killed.
+- **Build:** `ts3fixes.package.sliced-stale-1210`. Queue `clouded-hbdock-ip-1209` (`Clouded.SlicedPageIn=1`) repinned to it; dry-run green except the worktree-only `rewind-spike.exe` preflight.
+- Audit: all whole page-in paths go through `CbPageIn` (only `CbClearEnsure`'s native call is internal) [verified, grep].
