@@ -1,11 +1,11 @@
 {
   "note": "clouded second mark 1209 (Steam, correctness, RUN FIRST before the 1208q fold): docs/370 sec. 187 second mark pass, candidates fed to the sec. 75 re-cloud, no pass-2 row written. Pinned to clouded-cost-1208o asi/ini/agent + ts3fixes clouded-second-mark-1209 (travel-home-1209 tunings + kCloudedSecondMark); repin at the 1208q fold. scriptErrorsMax 0, no household-born / held-born, no re-cloud page-in differs; skipped-changed forbidden (docs/51 sec. 741 check).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
   "regexCases": {
-    "^ts3native 0.36.332-cc1208s ": {
+    "^ts3native 0.36.333-cc1208t ": {
       "match": [
-        "ts3native 0.36.332-cc1208s (built Dec  8 2026) loaded"
+        "ts3native 0.36.333-cc1208t (built Dec  8 2026) loaded"
       ],
       "noMatch": [
         "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
@@ -391,9 +391,9 @@
     {
       "id": "sv-clouded-secondpass-1209",
       "note": "docs/370 sec. 187: second mark pass + feed to the sec. 75 re-cloud after Play (new game SV, save after the feed)",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -414,7 +414,7 @@
         "repro": "clouded-secondpass-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.332-cc1208s ": 1,
+        "^ts3native 0.36.333-cc1208t ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -466,7 +466,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s"
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t"
     }
   ]
 }

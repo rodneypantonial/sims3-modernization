@@ -3,7 +3,7 @@
  "note": "1209f triage rerun (docs/370 §189-§191): save-load bind rows, re-cloud no-content census, rhleave partial check, alarmcarry paused sweeps, SV careers requires world-conditional. bp-saveload left out: BP had 0 deferrable lots in 1209f (needs an agent op that vacates a home).",
  "rewind": "auto",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s",
+ "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
    "match": [
@@ -1591,12 +1591,12 @@
     "ts3fixes: cloudedborn: census lot=0x7D6F001A00D62480 unexplained=0"
    ]
   },
-  "^ts3native 0.36.332-cc1208s ": {
+  "^ts3native 0.36.333-cc1208t ": {
    "match": [
-    "ts3native 0.36.332-cc1208s 2026-12-10 05:35:31"
+    "ts3native 0.36.333-cc1208t 2026-12-10 05:35:31"
    ],
    "noMatch": [
-    "prior log: ts3native 0.36.332-cc1208s 2026-12-10 05:16:47",
+    "prior log: ts3native 0.36.333-cc1208t 2026-12-10 05:16:47",
     "ts3native 0.36.330-cc1208r 2026-12-10 05:35:31"
    ]
   },
@@ -1613,9 +1613,9 @@
   {
    "id": "sv-careers-park-all",
    "note": "docs/370 sec. 159 park-all careers + occupation gate (correctness, BP 10 min not needed: SV world run); RUN AFTER the clouded-cost-1208 chain 1209f rerun: BP-only world-builder requires moved off SV (SV logs `world-builder data none in world`); `unknown` stays forbidden.",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1633,7 +1633,7 @@
     "repro": "careers-park-all-sv"
    },
    "logRequire": {
-    "^ts3native 0.36.332-cc1208s ": 1,
+    "^ts3native 0.36.333-cc1208t ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
@@ -1708,9 +1708,9 @@
   {
    "id": "sv-saveload",
    "note": "[clouded-saveload-source-1209] [clouded-saveload-1208] new game Sunset Valley -> census + save -> save load with deferred lots -> save (all page in) -> round trip equal -> reload -> 120 s live -> save. Pass = defer-match yes, hold > 0, bound > 0, round trip differs 0, household deferred 0, deferred 0 after each save.",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1732,7 +1732,7 @@
     "repro": "clouded-saveload-sv"
    },
    "logRequire": {
-    "^ts3native 0.36.332-cc1208s ": 1,
+    "^ts3native 0.36.333-cc1208t ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
@@ -1796,9 +1796,9 @@
   {
    "id": "bp-careers-park-all",
    "note": "docs/370 sec. 159 transfer case on Bridgeport (careers with more than one building) + BP 10 min ultra; correctness; RUN AFTER the clouded-cost-1208 chain",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1816,7 +1816,7 @@
     "repro": "careers-park-all-bp"
    },
    "logRequire": {
-    "^ts3native 0.36.332-cc1208s ": 1,
+    "^ts3native 0.36.333-cc1208t ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
@@ -1896,9 +1896,9 @@
   {
    "id": "sv-clouded-alarmcarry-1209",
    "note": "SV: mark, pick a lot with plants, page in, re-cloud, +2 days, page in; carry line restored>0 with Plant.EvaluatePlantGrowth, catch-up path=recloud without FAIL. Correctness only (docs/clouded-mutations-objtime.md §4): re-cloud alarm carry. BP 10 min is not applicable (a scripted round trip, ~20 min). scriptErrorsMax 0; switch read-back via settings-on lines; household untouched: the picked lot has no household (catchuppick), the carry refuses the active household lot and unknown scope. NOT ARMED: do not chain while exact page-in/out tests run. 1209f rerun: paused through the clock sweeps so recloud-in finds the lot still clouded.",
-   "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
-   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208s",
+   "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+   "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -1919,7 +1919,7 @@
     "repro": "clouded-alarmcarry-sv"
    },
    "logRequire": {
-    "^ts3native 0.36.332-cc1208s ": 1,
+    "^ts3native 0.36.333-cc1208t ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -1964,7 +1964,7 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208s"
+   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t"
   }
  ]
 }
