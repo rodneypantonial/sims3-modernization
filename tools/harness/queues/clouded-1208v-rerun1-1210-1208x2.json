@@ -1531,22 +1531,6 @@
         "ts3fixes: cloudedborn: mark replays world-builder data yes, spawner quiet"
       ]
     },
-    "^ts3native 0.36.329-cc1208q ": {
-      "match": [
-        "ts3native 0.36.329-cc1208q (built Dec  8 2026) loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
-      ]
-    },
-    "^ts3native 0.36.330-cc1208r ": {
-      "match": [
-        "ts3native 0.36.330-cc1208r (Steam 1.67) loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.322-cc1208k (Steam 1.67) loaded"
-      ]
-    },
     "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": {
       "match": [
         "ts3fixes: settings on: kCastFill, kCloudedAlarmCarry, kZzz",
@@ -2084,20 +2068,6 @@
       ],
       "noMatch": [
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
-      ]
-    },
-    "^ts3native 0.36.322-cc1208k ": {
-      "match": [
-        "ts3native 0.36.322-cc1208k 2026-12-09 18:00:00"
-      ],
-      "noMatch": [
-        "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
-        "ts3native 0.36.319-b3r1f1208fe 2026-12-06 03:30:00",
-        "ts3native 0.36.312-c1205b 2026-12-05 18:00:00",
-        "ts3native 0.36.312-c1205cx 2026-12-05",
-        "ts3native 0.36.312-c1205c 2026-12-05 18:00:00",
-        "ts3native 0.36.312-c1205c1 2026-12-05 18:00:00",
-        "ts3native 0.36.319-b3r1f1208e 2026-12-08 11:07:08"
       ]
     },
     "^\\[Rewind\\] Park on: ": {

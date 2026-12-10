@@ -3,14 +3,6 @@
   "stopQueueOnFail": false,
   "rewind": "auto",
   "regexCases": {
-    "^ts3native 0.36.339-cc1208x2 ": {
-      "match": [
-        "ts3native 0.36.339-cc1208x2 (built Dec  8 2026) loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
-      ]
-    },
     "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedPreload, kCloudedZ",
@@ -828,6 +820,14 @@
       "noMatch": [
         "ts3fixes: clouded-household: status forgot 0 npccars 0"
       ]
+    },
+    "^ts3native 0\\.36\\.339-cc1208x2 ": {
+      "match": [
+        "ts3native 0.36.339-cc1208x2 (built Dec  8 2026) loaded"
+      ],
+      "noMatch": [
+        "ts3native 0.36.317-cc1208 (built Dec  8 2026) loaded"
+      ]
     }
   },
   "jobs": [
@@ -860,7 +860,6 @@
         "repro": "clouded-householdwish-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.339-cc1208x2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -915,7 +914,8 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ .* left=0 ": 1
+        "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ .* left=0 ": 1,
+        "^ts3native 0\\.36\\.339-cc1208x2 ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

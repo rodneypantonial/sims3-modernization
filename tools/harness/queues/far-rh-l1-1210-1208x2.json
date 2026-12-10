@@ -642,9 +642,9 @@
         "ts3fixes: recloud drop-born lot=0x7D6F001A00D62480 seen=56 owner-less-fx=56 dropped=56"
       ]
     },
-    "^ts3native 0[.]36[.]335-cc1208v ": {
+    "^ts3native 0[.]36[.]339-cc1208x2 ": {
       "match": [
-        "ts3native 0.36.335-cc1208v 2026-12-08 05:34:11"
+        "ts3native 0.36.339-cc1208x2 2026-12-08 05:34:11"
       ],
       "noMatch": [
         "ts3native 0.36.314-c1207r1 2026-12-07 12:00:00"
@@ -1123,9 +1123,9 @@
     {
       "id": "sv-farrhl1",
       "note": "docs/406 §9.6 far-rh L1 on Sunset Valley: far ProSports NPC, strip checked, go-live by camera, re-arm checked (no double alarm), household untouched [est 15 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210f",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208x2",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x2",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208x2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1149,9 +1149,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.far-rh-l1-1210",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208x2",
       "logRequire": {
-        "^ts3native 0[.]36[.]335-cc1208v ": 1,
+        "^ts3native 0[.]36[.]339-cc1208x2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1243,15 +1243,14 @@
         "farcareer: (tick|reattach) threw": 0,
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0
-      },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210f (creation hand-back, kFarRhL1 and kFarCareer ON)"
+      }
     },
     {
       "id": "sv-farrhl1-holiday",
       "note": "docs/406 9.9: Seasons holiday on a far worker's work day, paid day off (PTO), no shift, no performance step, holiday line logged; EA calendar restored [est 12 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210f",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208x2",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x2",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208x2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1275,9 +1274,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.far-rh-l1-1210",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208x2",
       "logRequire": {
-        "^ts3native 0[.]36[.]335-cc1208v ": 1,
+        "^ts3native 0[.]36[.]339-cc1208x2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1369,15 +1368,14 @@
         "farcareer: (tick|reattach) threw": 0,
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0
-      },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210f (creation hand-back, kFarRhL1 and kFarCareer ON)"
+      }
     },
     {
       "id": "sv-farrhl1-freewill",
       "note": "docs/409 row 9: free will off for all Sims, far pass excludes NPCs (situation), back on mid-game and the next pass picks them up [est 12 min]",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
-      "fixesPackage": "game-copy/ts3fixes.package.far-rh-l1-1210f",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208x2",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208x2",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208x2",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1401,9 +1399,9 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.far-rh-l1-1210",
+      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208x2",
       "logRequire": {
-        "^ts3native 0[.]36[.]335-cc1208v ": 1,
+        "^ts3native 0[.]36[.]339-cc1208x2 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1496,8 +1494,7 @@
         "farcareer: reflection lookup failed": 0,
         "farcareer: settle cut": 0,
         "^ts3fixes: farrhea: freewill probe (off|on) ok=False ": 0
-      },
-      "pinReason": "feature/far-rh-l1-1210 on the far career step (eade06bae): ts3native / ini / agent ts3agent.package.far-rh-l1-1210 (farcareer + farrhl1 patch names), ts3fixes ts3fixes.far-rh-l1-1210f (creation hand-back, kFarRhL1 and kFarCareer ON)"
+      }
     }
   ]
 }
