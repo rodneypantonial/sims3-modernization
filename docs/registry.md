@@ -1419,6 +1419,23 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] SlaveUnlink` and `Dead
 | 0x00-0x17 | `unlinkOn` (SlaveUnlink installed), `tripOn` (DeadSlaveTrip installed), `sets` (slave lists recorded at Route.Start, 0x955809), `unlinks` (destroyed slaves taken off a live master list; "ea fix: SlaveUnlink" lines), `overflow` (slaves not recorded: 64-pair table full), `tripHits` (destroyed slave answered null at an avoidance read; "ea fix: DeadSlaveTrip" lines, stays 0 with SlaveUnlink=1) |
 | 0x18-0x23 | `cap` (pairs the table holds now: 64, doubled when every pair is live, up to 65,536), `hw` (most pairs held at once), `grows` (times it doubled; "ea fix: SlaveUnlink: ... table grown" lines); docs/321 H4, 0.36.299-ucap1. `overflow` now counts only lists refused at the 65,536-pair ceiling |
 
+## ts3native `ts3native_vbdelay` export (`VbDelayCounters` in `native/ts3native/eafix.cpp`)
+
+Separate struct of `LONG`, not versioned (`[EaCrashFixes] VbFreeDelayMs` / `VbOwnerDelay`, docs/67 §44 / §44.1). Append fields at the end only. The `ts3native_counters` layout is unchanged.
+
+| Offsets | Fields |
+|---|---|
+| 0x00-0x37 | `ownerOn`, `wrappers`, `owners`, `ownerZeroed`, `freed`, `forced`, `queued`, `hw`, `flushes`, `aliasOn`, `aliases`, `aliasHw`, `aliasCleared`, `aliasFull` (docs/67 §44.1) |
+| 0x38 | `stale` (docs/67 §44.2, 0.36.333-cc1208tqd, 2026-12-10): ring blocks whose memory changed after we queued them (or became unreadable); their free was skipped ("ea fix: VbFreeDelay: stale block" lines, first 32) |
+
+## ts3native `ts3native_quitdiag` export (`QuitDiagCounters` in `native/ts3native/eafix.cpp`)
+
+Separate struct of `LONG`, not versioned (`[EaCrashFixes] StateCtlCheck`, docs/67 §44.2, 0.36.333-cc1208tqd, 2026-12-10). Append fields at the end only.
+
+| Offsets | Fields |
+|---|---|
+| 0x00-0x13 | `stateOn` (state controller sim slot detour installed), `stateChecks` (pops seen: queued state stack not empty), `stateBad` (queued state's first dword outside TS3W .rdata), `stateSame` (queued state == current state), `stateFault` (state stack unreadable) |
+
 ## ts3native `ts3native_lanea` export (`Ts3nLaneA` in `native/ts3native/lanea.cpp`)
 
 docs/321 §10 (0.36.299-cp34): lane A consumers. `version` (1), `n` (8), then per row five `LONG`: `on` (its `[LaneA]` key),

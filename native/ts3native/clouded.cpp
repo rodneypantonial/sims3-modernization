@@ -2095,10 +2095,11 @@ static int ClOpenImpl() {
     return g_clSetN;
 }
 static void ClSnapDrop();  // docs/370 §10.3
+static void ClSlQuitFlush();  // clouded-sliced-ops.inl
 static int ClQuitImpl() {
     CoDrain("world quit");  // docs/395
     CoQuit();
-    ClSlFlush("quit");  // docs/384 §13
+    ClSlQuitFlush();  // docs/384 §13 flush, logged (docs/67 §44.2)
     ClSlQuitReset();
     RkQuit();
     ClImpQuit();

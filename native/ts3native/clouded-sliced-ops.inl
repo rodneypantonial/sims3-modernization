@@ -310,3 +310,20 @@ static void ClSlApply(const wchar_t* ini) {
     else Log("SKIP clouded: sliced page-in SlicedPageIn=1: call sites not patched (%s)", create ? "progress / destroy" : "create");
 }
 static void ClSlQuitReset() { g_clSlL.rcReady = false; }
+// world quit (ClQuitImpl): the flush of a sliced page-in still in flight, logged with its lot, objects, GC pushes and fiber time
+static void ClSlQuitFlush() {
+    ClSlLoad& L = g_clSlL;
+    if (!L.on) {
+        if (g_clSlOn) Log("sliced-pagein: quit flush none in flight");
+        return;
+    }
+    const ClU64 id = L.id;
+    const LONG gm = ts3native_counters.spGcPushMain, gf = ts3native_counters.spGcPushFiber;
+    const LONGLONG t = ClQpc();
+    const bool done = ClSlFlush("quit");  // docs/384 §13
+    const int objs = ClLotObjects(L.ls.lot);
+    g_clSlQuitLot = id, g_clSlQuitObjs = objs, g_clSlQuitTick = GetTickCount();
+    Log("sliced-pagein: quit flush lot=0x%016I64X %s rc=%d objects=%d slices=%lu fiber-us=%lu flush-us=%lu gc-main=+%ld gc-fiber=+%ld (totals %ld / %ld)",
+        id, done ? "done" : "refused", L.rc, objs, g_clSlc.slices, g_clSlc.busyUs, ClUs(ClQpc() - t), ts3native_counters.spGcPushMain - gm,
+        ts3native_counters.spGcPushFiber - gf, ts3native_counters.spGcPushMain, ts3native_counters.spGcPushFiber);
+}

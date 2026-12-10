@@ -6,6 +6,12 @@
 // so a session never has both. Values: tools/selftest/cloudednativeguard checks each row against the CloudedIc fallback.
 // All icalls are cdecl; a stub with fewer args than the managed signature is safe (the caller cleans the stack), and a 64-bit
 // return (edx:eax) covers int, uint, ulong and void callers.
+// docs/67 §44.2 quit diagnostics (always on, log only; both builds, retail compiles clouding out): the sliced page-in a world
+// quit finished (clouded-sliced-ops.inl ClSlQuitFlush), read by eafix.cpp's state controller check (EA quit crash 2026-12-10:
+// a 41-object page-in flushed right before a freed state object was entered)
+static volatile DWORD g_clSlQuitTick;
+static volatile int g_clSlQuitObjs;
+static unsigned __int64 g_clSlQuitLot;
 static unsigned __int64 __cdecl ClStub0() { return 0; }
 static unsigned __int64 __cdecl ClStub1() { return 1; }
 static unsigned __int64 __cdecl ClStub2() { return 2; }

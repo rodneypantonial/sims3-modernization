@@ -435,14 +435,45 @@ static void TestVbDelay() {
     assert(VqDrain(now, kVqCap) == 0 && g_vqtFrees == 0);                       // delay not over
     assert(VqDrain(now + 10000, 1) == 1 && g_vqtLastFree == a && k.queued == 2);  // oldest first, max honoured
     assert(VqDrain(now + 10000, kVqCap) == 2 && g_vqtLastFree == w && k.queued == 0 && k.freed == 3 && g_vqtFrees == 3);
-    // ring full: the oldest is freed early, never more than kVqCap held
-    for (DWORD i = 0; i < kVqCap + 3; i++) VqPush((u8*)(uintptr_t)(0x10000 + i * 16), false);
-    assert(k.queued == (LONG)kVqCap && k.hw == (LONG)kVqCap && k.forced == 3 && g_vqtFrees == 6 && g_vqtLastFree == (void*)(uintptr_t)(0x10000 + 2 * 16));
+    // ring full: the oldest is freed early, never more than kVqCap held (real 0x80 blocks: the stale check reads them)
+    u8* const blk = (u8*)VirtualAlloc(NULL, (kVqCap + 3) * 0x80, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    assert(blk);
+    for (DWORD i = 0; i < kVqCap + 3; i++) VqPush(blk + i * 0x80, false);
+    assert(k.queued == (LONG)kVqCap && k.hw == (LONG)kVqCap && k.forced == 3 && g_vqtFrees == 6 && g_vqtLastFree == blk + 2 * 0x80 && k.stale == 0);
     // flush at world load: everything past the delay goes
     g_vqMs = 1;
     Sleep(20);
     VqFlush("selftest");
-    assert(k.queued == 0 && k.flushes == 1 && g_vqtFrees == 6 + (LONG)kVqCap);
+    assert(k.queued == 0 && k.flushes == 1 && g_vqtFrees == 6 + (LONG)kVqCap && g_vqLastFreed == kVqCap && !strcmp(g_vqLastWhy, "selftest"));
+    VirtualFree(blk, 0, MEM_RELEASE);
+    // docs/67 §44.2 stale check: a block changed after we queued it (freed and reused) is kept, not freed; a late Release /
+    // AddRef on a pinned wrapper still frees; an unreadable block is kept
+    {
+        g_vqMs = 10000;  // nothing drains while pushing
+        const LONG f0 = g_vqtFrees, fr0 = k.freed;
+        alignas(4) static u8 ow[0x80], wr[0x30], wr2[0x30], wr3[0x30];
+        *(DWORD*)ow = 0x00000001, *(DWORD*)(ow + 0x70) = 0;
+        *(DWORD*)wr = 0xFF39F8, *(DWORD*)(wr + 0x14) = 0;
+        *(DWORD*)wr2 = 0xFF39F8, *(DWORD*)(wr2 + 0x14) = 0;
+        *(DWORD*)wr3 = 0xFF39F8, *(DWORD*)(wr3 + 0x14) = 0;
+        VqPush(ow, false), VqPush(wr, true), VqPush(wr2, true), VqPush(wr3, true);
+        assert(*(DWORD*)(wr + 4) == 0x40000000 && k.queued == 4);
+        *(DWORD*)ow = 0x00D2C3B4;            // owner memory reused: +0 changed
+        *(DWORD*)(wr + 4) = 0x3FFFFFFF;      // late Release: still ours
+        *(DWORD*)(wr2 + 4) = 1;              // pin gone: reused
+        *(DWORD*)(wr3 + 0x14) = 0x12345678;  // +0x14 written: reused
+        g_vqMs = 1, Sleep(20);
+        VqFlush("selftest stale");
+        assert(k.stale == 3 && g_vqtFrees == f0 + 1 && g_vqtLastFree == wr && k.freed == fr0 + 1 && k.queued == 0 && g_vqLastFreed == 1);
+        u8* const gone = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        assert(gone);
+        g_vqMs = 10000;
+        VqPush(gone, false);
+        VirtualFree(gone, 0, MEM_RELEASE);   // unreadable at the flush
+        g_vqMs = 1, Sleep(20);
+        VqFlush("selftest gone");
+        assert(k.stale == 4 && g_vqtFrees == f0 + 1 && k.queued == 0);
+    }
     // aliases (I-604-5): copies hold the owner's wrapper; the owner's delete clears theirs, an alias delete only drops itself
     static u8* alTab[2 * 16];
     alignas(4) static u8 own[0x80], al1[0x80], al2[0x80], other[0x80];
@@ -476,6 +507,48 @@ static void TestVbDelay() {
     printf("EaCrashFixes VbFreeDelay + VbOwnerDelay: owner dtor run without its free, +0x70 cleared (ours when EA keeps it), "
            "owners queued unpinned, wrappers pinned, freed after the delay oldest first, ring full frees early (cap %lu), "
            "flush frees all due; VbGuard owner from the 0xA84D00 frame: ok\n", kVqCap);
+}
+
+// docs/67 §44.2 StateCtlCheck on a dummy controller: +0x10 on, state stack {state, arg} pairs +0x14..+0x18, current +0x24;
+// the hook reads, logs and always calls the original with the same arguments
+static DWORD g_sctA, g_sctB;
+static u8* g_sctSelf;
+static void __fastcall SctOrig(u8* self, void*, DWORD a, DWORD b) { g_sctSelf = self, g_sctA = a, g_sctB = b; }
+static void TestStateCtl() {
+    QuitDiagCounters& k = ts3native_quitdiag;
+    static DWORD vtGood[8], vtGood2[8];  // not const: never folded into one
+    const DWORD lo0 = g_scRdLo, hi0 = g_scRdHi;
+    g_scRdLo = (DWORD)(uintptr_t)vtGood, g_scRdHi = g_scRdLo + sizeof vtGood;  // the dummy's ".rdata"
+    alignas(4) static u8 ctl[0x30];
+    static DWORD stack[4], st1[2], st2[2];
+    *(DWORD*)(ctl + 0x10) = 1, *(DWORD*)(ctl + 0x14) = *(DWORD*)(ctl + 0x18) = (DWORD)(uintptr_t)stack;
+    assert(ScCheck(ctl) == 0 && k.stateChecks == 0);                    // empty stack: nothing to check
+    st1[0] = (DWORD)(uintptr_t)vtGood, stack[0] = (DWORD)(uintptr_t)st1, stack[1] = 7;
+    *(DWORD*)(ctl + 0x18) = (DWORD)(uintptr_t)(stack + 2);
+    assert(ScCheck(ctl) == 0 && k.stateChecks == 1);                    // a live state
+    *(DWORD*)(ctl + 0x24) = (DWORD)(uintptr_t)st1;
+    assert(ScCheck(ctl) == 2 && k.stateSame == 1);                      // queued == current
+    *(DWORD*)(ctl + 0x24) = 0;
+    st2[0] = 0x6D695300, stack[2] = (DWORD)(uintptr_t)st2, stack[3] = 9;  // freed, a string in it: "\0Sim"
+    *(DWORD*)(ctl + 0x18) = (DWORD)(uintptr_t)(stack + 4);
+    assert(ScCheck(ctl) == 1 && k.stateBad == 1);                       // the top pair is checked
+    st2[0] = (DWORD)(uintptr_t)vtGood2;                                 // outside the dummy range
+    assert(ScCheck(ctl) == 1 && k.stateBad == 2);
+    stack[2] = 0x10;                                                    // unreadable state pointer
+    assert(ScCheck(ctl) == 3 && k.stateFault == 1);
+    stack[2] = 0;                                                       // EA skips a null state
+    assert(ScCheck(ctl) == 0);
+    *(DWORD*)(ctl + 0x10) = 0;
+    const LONG c0 = k.stateChecks;
+    assert(ScCheck(ctl) == 0 && k.stateChecks == c0);                   // +0x10 == 0: EA returns first
+    const ScSimFn orig0 = g_scOrig;
+    g_scOrig = SctOrig, *(DWORD*)(ctl + 0x10) = 1, stack[2] = (DWORD)(uintptr_t)st2, st2[0] = 0;
+    ScSimHook(ctl, NULL, 0x11, 0x22);
+    assert(g_sctSelf == ctl && g_sctA == 0x11 && g_sctB == 0x22 && k.stateBad == 3);  // logged and passed through
+    g_scOrig = orig0, g_scRdLo = lo0, g_scRdHi = hi0;
+    memset(&k, 0, sizeof k);
+    printf("EaCrashFixes StateCtlCheck: queued state outside .rdata / equal to current / unreadable logged, empty and null skipped, "
+           "the original always called with the same arguments: ok\n");
 }
 
 static void TestEaCrashFixes() {
@@ -872,4 +945,5 @@ static void TestEaCrashFixes() {
            "table patched once: ok\n");
     TestSlaveLink();
     TestVbDelay();
+    TestStateCtl();
 }

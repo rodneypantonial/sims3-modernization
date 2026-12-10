@@ -992,10 +992,11 @@ static bool ApplySlaveLink(const wchar_t* ini) {
 // memory. VbOwnerDelay tracks aliases (call 0xA89696) and clears +0x70 of every live alias of a wrapper its owner releases:
 // the late alias draw binds NULL, what vanilla binds while the freed wrapper is not reused (+0x14 = 0).
 struct VbDelayCounters { volatile LONG ownerOn, wrappers, owners, ownerZeroed, freed, forced, queued, hw, flushes, aliasOn, aliases, aliasHw,
-                         aliasCleared, aliasFull; };
+                         aliasCleared, aliasFull, stale; };
 // Own export block (counters layout unchanged, docs/registry.md): switch read-back, wrappers / owners queued, owners whose +0x70
-// we cleared, blocks freed, freed early (ring full), queued now, most queued at once, world load / quit flushes.
-extern "C" __declspec(dllexport) VbDelayCounters ts3native_vbdelay = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+// we cleared, blocks freed, freed early (ring full), queued now, most queued at once, world load / quit flushes; alias fields;
+// stale (docs/67 §44.2, appended 2026-12-10): blocks whose memory changed after we queued them, their free skipped.
+extern "C" __declspec(dllexport) VbDelayCounters ts3native_vbdelay = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static DWORD g_vqMs;
 // EA 1.69.47: the owner dtor, the game free and the alias copy are mapped (docs/51 V-604-1, Lenovo session); the VB wrapper
 // dtors are mapped since feature/ea169-parity-a (0x61B500 / 0x61B5D0, docs/51 §588), so EA gets the wrapper delay, owner delay and alias clear.
@@ -1011,42 +1012,75 @@ typedef void*(__fastcall* VqDelFn)(u8* self, void* edx, DWORD flags);
 static VqDelFn g_vqOrig[2], g_voOrig;
 static void(__cdecl* g_vqFree)(void*) = (void(__cdecl*)(void*))(uintptr_t)kVqFree;  // selftest swaps it
 static const DWORD kVqCap = 8192;
-static u8* g_vqPtr[kVqCap];
-static DWORD g_vqTick[kVqCap], g_vqHead, g_vqN;
+// one queued block and its fingerprint at push: dword +0 (wrapper: base vtable; owner: flag byte), +0x14 (wrapper: D3D VB, 0
+// once EA released it) or +0x70 (owner: wrapper pointer, 0 once cleared), pinned = a wrapper (refcount +4 = 0x40000000)
+struct VqEnt { u8* p; DWORD tick, w0, aux; bool pin; };
+static VqEnt g_vq[kVqCap];
+static DWORD g_vqHead, g_vqN;
 static SRWLOCK g_vqLock = SRWLOCK_INIT;
-// frees up to max blocks whose delay is over, outside the lock
+static bool VqPeek(const u8* p, bool pin, DWORD* w0, DWORD* aux, DWORD* rc) {  // false: unreadable
+    __try {
+        *w0 = *(const volatile DWORD*)p, *aux = *(const volatile DWORD*)(p + (pin ? 0x14 : 0x70)), *rc = *(const volatile DWORD*)(p + 4);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+// docs/67 §44.2 (2026-12-10 EA quit crash: a state object freed under the sim thread, suspect a stale ring entry whose address
+// EA had already freed and reused): free only a block that still looks as we queued it (+0 and +0x14 / +0x70 unchanged, a
+// wrapper's pin held; a late Release / AddRef moves it by a few). Anything else is logged and kept: a leak, never a free of a
+// live object.
+static bool VqStillOurs(const VqEnt& e, DWORD now) {
+    DWORD w0 = 0, aux = 0, rc = 0;
+    const bool rd = VqPeek(e.p, e.pin, &w0, &aux, &rc);
+    if (rd && w0 == e.w0 && aux == e.aux && (!e.pin || rc - 0x3FFF0000u < 0x20000u)) return true;
+    const LONG n = InterlockedIncrement(&ts3native_vbdelay.stale);
+    if (n <= 32)
+        Log("ea fix: VbFreeDelay: stale block 0x%08lX vt %08lX pin %08lX age %lu ms (%s, queued +0 %08lX +0x%02X %08lX, now +0x%02X %08lX%s): "
+            "free skipped (%ld stale)", (DWORD)(uintptr_t)e.p, w0, rc, now - e.tick, e.pin ? "wrapper" : "owner", e.w0, e.pin ? 0x14 : 0x70, e.aux,
+            e.pin ? 0x14 : 0x70, aux, rd ? "" : ", unreadable", n);
+    return false;
+}
+static DWORD VqFreeChecked(const VqEnt* e, DWORD n, DWORD now) {  // returns the blocks freed
+    DWORD f = 0;
+    for (DWORD i = 0; i < n; i++)
+        if (VqStillOurs(e[i], now)) g_vqFree(e[i].p), f++;
+    return f;
+}
+// frees up to max blocks whose delay is over, outside the lock (max counts the blocks taken off the ring, stale ones included)
 static DWORD VqDrain(DWORD now, DWORD max) {
-    DWORD total = 0;
+    DWORD total = 0, freed = 0;
     for (;;) {
-        u8* due[64];
+        VqEnt due[64];
         DWORD n = 0;
         AcquireSRWLockExclusive(&g_vqLock);
-        while (g_vqN && n < 64 && total + n < max && now - g_vqTick[g_vqHead] >= g_vqMs)
-            due[n++] = g_vqPtr[g_vqHead], g_vqHead = (g_vqHead + 1) % kVqCap, g_vqN--;
+        while (g_vqN && n < 64 && total + n < max && now - g_vq[g_vqHead].tick >= g_vqMs)
+            due[n++] = g_vq[g_vqHead], g_vqHead = (g_vqHead + 1) % kVqCap, g_vqN--;
         ts3native_vbdelay.queued = (LONG)g_vqN;
         ReleaseSRWLockExclusive(&g_vqLock);
-        for (DWORD i = 0; i < n; i++) g_vqFree(due[i]);
+        freed += VqFreeChecked(due, n, now);
         total += n;
         if (n < 64 || total >= max) break;
     }
-    if (total) InterlockedExchangeAdd(&ts3native_vbdelay.freed, (LONG)total);
-    return total;
+    if (freed) InterlockedExchangeAdd(&ts3native_vbdelay.freed, (LONG)freed);
+    return freed;
 }
 static void VqPush(u8* self, bool pin) {
     if (pin) *(volatile LONG*)(self + 4) = 0x40000000;  // refcount (0xEC17A0 left 1): a late Release never reaches 0
     const DWORD now = GetTickCount();
     VqDrain(now, 16);
-    u8* early = NULL;
+    VqEnt e = {self, now, 0, 0, pin}, early = {};
+    DWORD rc;
+    VqPeek(self, pin, &e.w0, &e.aux, &rc);  // our caller just ran EA's dtor on it: readable
     AcquireSRWLockExclusive(&g_vqLock);
-    if (g_vqN == kVqCap) early = g_vqPtr[g_vqHead], g_vqHead = (g_vqHead + 1) % kVqCap, g_vqN--;
-    const DWORD t = (g_vqHead + g_vqN) % kVqCap;
-    g_vqPtr[t] = self, g_vqTick[t] = now, g_vqN++;
+    if (g_vqN == kVqCap) early = g_vq[g_vqHead], g_vqHead = (g_vqHead + 1) % kVqCap, g_vqN--;
+    g_vq[(g_vqHead + g_vqN) % kVqCap] = e, g_vqN++;
     ts3native_vbdelay.queued = (LONG)g_vqN;
     if ((LONG)g_vqN > ts3native_vbdelay.hw) ts3native_vbdelay.hw = (LONG)g_vqN;
     ReleaseSRWLockExclusive(&g_vqLock);
-    if (early) {
+    if (early.p) {
         if (InterlockedIncrement(&ts3native_vbdelay.forced) == 1) Log("ea fix: VbFreeDelay: queue full (%lu), freeing early", kVqCap);
-        g_vqFree(early), InterlockedIncrement(&ts3native_vbdelay.freed);
+        if (VqFreeChecked(&early, 1, now)) InterlockedIncrement(&ts3native_vbdelay.freed);
     }
 }
 #ifndef TS3A_RETAIL
@@ -1111,14 +1145,88 @@ static void* __fastcall VoDtor(u8* self, void* edx, DWORD flags) {
     return r;
 }
 // world load / quit (userdiag.cpp, sim thread): every block whose delay is over is freed (the ring otherwise drains only on new deletes)
+static const char* volatile g_vqLastWhy;  // the last flush, for the state controller check below
+static volatile DWORD g_vqLastTick, g_vqLastFreed;
 static void VqFlush(const char* why) {
     if (!g_vqMs) return;
     const DWORD n = VqDrain(GetTickCount(), kVqCap);
+    g_vqLastWhy = why, g_vqLastFreed = n, g_vqLastTick = GetTickCount();
     const LONG f = InterlockedIncrement(&ts3native_vbdelay.flushes);
     const VbDelayCounters& k = ts3native_vbdelay;
     if (f <= 50)
         Log("ea fix: VbFreeDelay flush at %s: %lu freed, %ld still queued; totals: %ld wrappers, %ld owners (%ld +0x70 cleared), %ld freed, "
             "high water %ld, early %ld", why, n, k.queued, k.wrappers, k.owners, k.ownerZeroed, k.freed, k.hw, k.forced);
+}
+// [EaCrashFixes] StateCtlCheck (docs/67 §44.2, default 0, log only; Steam 1.67 and EA 1.69): EA 1.69 world quit crash
+// 2026-12-10: the sim slot of a state controller (Steam 0xEC5340 / EA 0xEC51B0, both start push esi ; mov esi,ecx ;
+// mov eax,[esi+10h], same body) pops the queued next state at +0xFE (stack end +0x18, pairs {state, arg}), releases the
+// current state +0x24 (vtbl +4) and calls state->vtbl[0x18](controller, arg); the popped state was freed and held a string, the
+// call landed at eip 0. The entry detour reads the top of that stack before EA does: a state whose first dword is not a TS3W
+// .rdata vtable, or the same object as the current state (the release right before the call would free it), is logged with
+// the last VbFreeDelay flush and the last sliced quit flush. EA's code always runs unchanged.
+struct QuitDiagCounters { volatile LONG stateOn, stateChecks, stateBad, stateSame, stateFault; };
+// own export block (docs/registry.md): switch read-back, pops seen, queued state outside .rdata, queued == current, unreadable
+extern "C" __declspec(dllexport) QuitDiagCounters ts3native_quitdiag = {0, 0, 0, 0, 0};
+static const DWORD kScAt = TS3A(0x00EC5340);  // EA 1.69.47 0xEC51B0 (bytes read 2026-12-10, docs/51 §784); retail row 0 = SKIP
+static const u8 kScPro[] = {0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x10};  // push esi ; mov esi,ecx ; mov eax,[esi+10h]
+typedef void(__fastcall* ScSimFn)(u8* self, void* edx, DWORD a, DWORD b);
+static ScSimFn g_scOrig;
+static DWORD g_scRdLo, g_scRdHi;  // TS3W.exe .rdata (selftest: its own)
+static void ScRdata() {
+    const u8* base = (const u8*)GetModuleHandleW(NULL);
+    const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+    const IMAGE_SECTION_HEADER* x = IMAGE_FIRST_SECTION(nt);
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, x++)
+        if (!memcmp(x->Name, ".rdata", 6)) g_scRdLo = (DWORD)(uintptr_t)(base + x->VirtualAddress), g_scRdHi = g_scRdLo + x->Misc.VirtualSize;
+}
+// 0 = fine or nothing queued, 1 = queued state outside .rdata, 2 = queued state == current, 3 = unreadable
+static int ScPeek(const u8* self, DWORD* obj, DWORD* vt, DWORD* cur, DWORD* arg, DWORD* depth) {
+    __try {
+        if (!*(const DWORD*)(self + 0x10)) return 0;
+        const DWORD b = *(const DWORD*)(self + 0x14), e = *(const DWORD*)(self + 0x18);
+        if (b == e) return 0;
+        *depth = (e - b) / 8, *obj = *(const DWORD*)(uintptr_t)(e - 8), *arg = *(const DWORD*)(uintptr_t)(e - 4), *cur = *(const DWORD*)(self + 0x24);
+        if (!*obj) return 0;  // EA returns at 0xEC52D6 for a null state
+        *vt = *(const DWORD*)(uintptr_t)*obj;
+        if (*vt < g_scRdLo || *vt >= g_scRdHi || (*vt & 3)) return 1;
+        return *obj == *cur ? 2 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 3;
+    }
+}
+static int ScCheck(const u8* self) {
+    DWORD obj = 0, vt = 0, cur = 0, arg = 0, depth = 0;
+    const int r = ScPeek(self, &obj, &vt, &cur, &arg, &depth);
+    if (!depth) return r;
+    InterlockedIncrement(&ts3native_quitdiag.stateChecks);
+    if (!r) return 0;
+    const LONG n = InterlockedIncrement(r == 1 ? &ts3native_quitdiag.stateBad : r == 2 ? &ts3native_quitdiag.stateSame : &ts3native_quitdiag.stateFault);
+    if (n > 16) return r;
+    const DWORD now = GetTickCount(), vq = g_vqLastTick, sl = g_clSlQuitTick;
+    const char* why = g_vqLastWhy;
+    char last[192];
+    SFmt(last, sizeof last, "last quit events: VbFreeDelay flush %s%s %lu ms ago freed %lu; sliced quit flush %lu ms ago lot 0x%016I64X objects %d",
+         why ? "at " : "none", why ? why : "", vq ? now - vq : 0, g_vqLastFreed, sl ? now - sl : 0, g_clSlQuitLot, g_clSlQuitObjs);
+    if (r == 1) Log("ea fix: statectl: queued state 0x%08lX vt 0x%08lX outside .rdata (controller 0x%08lX depth %lu arg 0x%08lX current 0x%08lX); %s",
+                    obj, vt, (DWORD)(uintptr_t)self, depth, arg, cur, last);
+    else if (r == 2) Log("ea fix: statectl: queued state 0x%08lX vt 0x%08lX is the current state (released right before its enter call; controller "
+                         "0x%08lX depth %lu arg 0x%08lX); %s", obj, vt, (DWORD)(uintptr_t)self, depth, arg, last);
+    else Log("ea fix: statectl: controller 0x%08lX state stack unreadable (depth %lu); %s", (DWORD)(uintptr_t)self, depth, last);
+    return r;
+}
+static void __fastcall ScSimHook(u8* self, void* edx, DWORD a, DWORD b) {
+    ScCheck(self);
+    g_scOrig(self, edx, a, b);
+}
+static bool ApplyStateCtlCheck(const wchar_t* ini) {
+    if (!GetPrivateProfileIntW(L"EaCrashFixes", L"StateCtlCheck", 0, ini)) return false;  // default off: a detour on a per-tick sim function, on per test job
+    if (!kScAt) return Log("SKIP ea fix: StateCtlCheck (docs/67 §44.2): state controller sim slot not mapped on " TS3A_HOST_NAME), false;
+    ScRdata();
+    g_scOrig = (ScSimFn)InstallDetour("ea fix StateCtlCheck state controller sim slot 0xEC5340 (check only)", kScAt, kScPro, sizeof(kScPro), (void*)ScSimHook, &g_scOrig);
+    ts3native_quitdiag.stateOn = g_scOrig ? 1 : 0;
+    Log("%s ea fix: StateCtlCheck (docs/67 §44.2): queued state checked before the controller enters it (vtable in TS3W .rdata 0x%08lX-0x%08lX, "
+        "not the current state); log only", g_scOrig ? "OK  " : "SKIP", g_scRdLo, g_scRdHi);
+    return g_scOrig != NULL;
 }
 static bool ApplyVbFreeDelay(const wchar_t* ini) {
     g_vqMs = GetPrivateProfileIntW(L"EaCrashFixes", L"VbFreeDelayMs", 0, ini);
@@ -1162,6 +1270,7 @@ static bool ApplyEaCrashFixes(const wchar_t* ini) {
     keep = ApplyMintDivGuard(ini) || keep;
     keep = ApplySlaveLink(ini) || keep;
     keep = ApplyVbFreeDelay(ini) || keep;
+    keep = ApplyStateCtlCheck(ini) || keep;
 #ifdef TS3N_EA_PORT
     keep = ApplySimNoTexture(ini) || keep;
     keep = ApplySimNoTextureAtlas(ini) || keep;
