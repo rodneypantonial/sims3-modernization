@@ -6685,3 +6685,27 @@ its log / day-replay hooks.
   Reference arm = Born=1 with the test-only op `recloud-lottype-m18:off` (static flag, default on, no tunable: shipped behaviour
   unchanged): EA reads the home empty (`was-out=1 out-now=1`), `left` must show forbidden >= 1; fix arm `left` forbidden=0. Queues
   `clouded-seasonmut-gate2-1209-ea` / `clouded-seasonmut-gate2-vanilla-1209-ea`. Same change on Steam: `bugfix/clouded-seasonmut-m18-1209`.
+
+## 197. M18 late cleanup and the hollow vanilla twin (2026-12-10, `bugfix/ea-m18-late-1210`, EA laptop, built, NOT RUN)
+
+Gate 4 (`clouded-seasonmut-gate4-1210-ea`, set sm3, lot 0xAE66005049690B20 on Aurora Skies, EA 1.69).
+- **Fix arm:** hook fired (`lot-type page-in ... ok`) but `recloud-lottype: ... objects-before=0 objects-after=0`, then after the 3 s settle
+  `recloud-lottype-left: ... objects=182 forbidden=4`. Cause [verified in ts3native.log order]: `CbPageIn` is the native load only; the lot's script objects
+  attach in the check's finish (`recloud in-why ... why=lot type change`, `recloud in ... kept=18/18`, `cloudedmodplaced: done`), which runs
+  after EA's `ChangeLotTypeHelper` returned. The helper (`lot.GetObjects(IsNotValidCommunityLotObject)`, destroy, idempotent) therefore ran on an empty
+  lot [verified in the helper's source], and what it should have deleted attached afterwards. Which 4 objects and in which pass: unknown until
+  the new diag lines run [inferred: late kept spawns / EnsureLotObjects].
+- **Twin:** hollow, `objects=0 forbidden=0`, from the repro, not the code [verified]: with M18 off nothing pages the lot in during the type change, so
+  `recloud-lottype-left` (it calls `CbFirst`) IS the page-in and counts before the script init (`born pagein-native ... objects=200`, `left=5` came after the read).
+- **Fix:** `CloudedSeasonMutations.cs`: the hook queues `{lot, type, sub types}` when it paged the lot in and `deleteInvalidObjects`; `SmLateRun` re-runs EA's helper
+  body (`HelperOrig`, bypasses the hook) after `CbFinish` (both callers) and on each 1 s `CbScan`, while `CloudedCore.LotTypeRerun(knownNonHousehold,
+  forbidden, passes)` (forbidden > 0, `lot.Household == null` and an active household known, passes < `kLotTypeLatePasses` = 8). Unknown scope never re-runs;
+  clouded lots are never household lots. Lines: `cloudedborn: lot-type forbidden-left tag=<late-finish-N|late-tick-N|left-op> lot=.. class=.. id=.. parent=..`
+  (one per forbidden object, max 12; the tag names the pass, so the attach time is read against the cleanup) and `cloudedborn: lot-type late cleanup lot=.. why=.. pass=N
+  objects=a->b forbidden=c->d`. No new switch or counter (M18 stays always on with cloudedborn; slots 6093-6099 stay with lane A). The `recloud-lottype-m18:off` test op is unchanged.
+- **Repro:** twin reads twice (page-in read, not judged; 4 s settle; read must show forbidden >= 1); fix arm settles 10 s.
+  `census=differs` on the type-changed lot is expected (mailbox / trash can missing in both arms, objdiff missing=2; EA does not ensure them for
+  kMisc_NoVisitors [inferred]), so the queue forbids only `pagein ... census=differs` and any `forbidden-left tag=left-op` in the fix arm.
+- **Tests:** `tools/selftest/cloudinggates` area LOT (`LotTypeRerun` cases, 3 core mutants); recloud + selftest-all.
+- **Build / queue.** Set `clouded-1208l-ea169-sp-fix1-m18` (= sm3 with only ts3fixes changed, tunings key by key = sm3). Queue `clouded-seasonmut-gate5-1210-ea`
+  (fix arm + twin, correctness, ~15 min each): fix arm needs `recloud-lottype-left ... objects=[1-9].. forbidden=0`; twin `forbidden=[1-9]`. NOT RUN.

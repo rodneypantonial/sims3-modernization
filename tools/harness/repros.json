@@ -255544,8 +255544,8 @@
       },
       {
         "cmd": "game_state",
-        "waitS": 3,
-        "note": "settle: the paged-in lot's script init (ScriptProxy.PostLoad) runs in the next simulate pass; until then lot queries see no objects (gate 3: objects-before=0), so the read below waits one pass (fixed wait, not an event)"
+        "waitS": 10,
+        "note": "settle: the paged-in lot's script init (ScriptProxy.PostLoad) runs in the next simulate pass; until then lot queries see no objects (gate 3: objects-before=0), so the read below waits one pass (fixed wait, not an event); 10 s: the M18 late passes (docs/370 sec. 197) re-run EA's helper after the finish and on each scan second, at most 8"
       },
       {
         "cmd": "reflect_call",
@@ -255818,8 +255818,19 @@
         "note": "reference: M18 off, EA's helper reads the paged-out home as empty (the bug path; was-out=1 out-now=1)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-lottype-left"
+          ]
+        },
+        "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[0-9]+ forbidden=[0-9]+$",
+        "note": "reference: this first read IS the page-in (M18 off: nothing paged the lot in during the type change), so it reads before the lot's script init (gate 4 twin: objects=0 forbidden=0, hollow); its answer is not judged"
+      },
+      {
         "cmd": "game_state",
-        "waitS": 3,
+        "waitS": 4,
         "note": "settle: the paged-in lot's script init (ScriptProxy.PostLoad) runs in the next simulate pass; until then lot queries see no objects (gate 3: objects-before=0), so the read below waits one pass (fixed wait, not an event)"
       },
       {

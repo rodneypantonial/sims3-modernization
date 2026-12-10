@@ -1345,6 +1345,7 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 CbFinish(k, lot);
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
+                SmLateRun(k.Id, "finish");   // docs/370 sec. 197: M18 again once the lot's script objects exist (after MpQueue: cloudedmodplaced selftest pins CbFinish then MpQueue)
             }
             PcChecks(pk, pt);
             CxAdd("checks-wbd", sCbChecks.Count, 0, 0, CbNowUs() - wbdT0);
@@ -1691,7 +1692,7 @@ namespace Ts3Fixes
             if (!GameStates.IsLiveState) return;
             HbSplitCheck();   // docs/370 §44: once per session, a unit split at load pages in
             long now = CbNowUs();
-            if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScan(); }
+            if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScan(); SmLateRun(0, "tick"); }
             if (CbAfterFlushStep()) return;   // one per frame, before the must-loads
             while (sCbMust.Count > 0)
             {

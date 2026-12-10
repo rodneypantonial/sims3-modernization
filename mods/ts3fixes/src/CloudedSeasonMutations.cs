@@ -31,9 +31,12 @@ namespace Ts3Fixes
         {
             public static bool HelperHook(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType)
             {
-                try { SmLotTypeFirst(lot, newType + "/" + commercialSubType + "/" + residentialSubType); }
+                bool paged = false;
+                try { paged = SmLotTypeFirst(lot, newType + "/" + commercialSubType + "/" + residentialSubType); }
                 catch (Exception x) { ShortcutLog("cloudedborn: lot-type page-in threw " + x.GetType().Name); }
-                return HelperOrig(lot, deleteInvalidObjects, newType, commercialSubType, residentialSubType);
+                bool r = HelperOrig(lot, deleteInvalidObjects, newType, commercialSubType, residentialSubType);
+                if (paged && deleteInvalidObjects) SmLateAdd(lot, newType, commercialSubType, residentialSubType);   // its script objects attach after this returns
+                return r;
             }
             public static bool HelperOrig(Lot lot, bool deleteInvalidObjects, LotType newType, CommercialLotSubType commercialSubType, ResidentialLotSubType residentialSubType) { return false; } // receives EditTownModel.ChangeLotTypeHelper's original body
         }
@@ -42,10 +45,10 @@ namespace Ts3Fixes
         // Default on; only the op clears it, for the rest of that game session (never saved, no tunable, shipped behaviour unchanged)
         static bool sSmM18On = true;
 
-        static void SmLotTypeFirst(Lot lot, string to)
+        static bool SmLotTypeFirst(Lot lot, string to)
         {
-            if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;
-            if (!sSmM18On) { DiagLine("cloudedborn: lot-type m18-off-test lot=0x" + lot.LotId.ToString("X16") + " to=" + to + " out"); return; }
+            if (lot == null || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return false;
+            if (!sSmM18On) { DiagLine("cloudedborn: lot-type m18-off-test lot=0x" + lot.LotId.ToString("X16") + " to=" + to + " out"); return false; }
             int[] c = PatchCounters();
             c[kSmTypeIn]++;
             CbFirst(lot, "lot type change");
@@ -53,6 +56,63 @@ namespace Ts3Fixes
             if (still) c[kSmTypeOut]++;
             else SmTypeCount(lot, out sSmTypeObjs, out sSmTypeBad);   // what EA's helper sees now (harness read-back)
             DiagLine("cloudedborn: lot-type page-in lot=0x" + lot.LotId.ToString("X16") + " to=" + to + (still ? " STILL-OUT (EA reads an empty lot)" : " ok"));
+            return true;
+        }
+
+        // M18 late (docs/370 sec. 197): the page-in above is the native load; the lot's script objects (and late kept spawns) attach in
+        // the check's finish and after it, so EA's helper just ran on an empty lot (gate 4: objects-before=0, later forbidden=4). The helper
+        // (deletes only what the new type forbids, idempotent) is run again after the finish and on the 1 s scan, at most
+        // CloudedCore.kLotTypeLatePasses times, only on a known non-household lot (clouded lots never are one; unknown scope = household).
+        sealed class SmPend { public ulong Id; public LotType T; public CommercialLotSubType C; public ResidentialLotSubType R; public int Passes; }
+        static readonly List<SmPend> sSmPend = new List<SmPend>();
+
+        static void SmLateAdd(Lot lot, LotType t, CommercialLotSubType c, ResidentialLotSubType r)
+        {
+            SmPend p = new SmPend(); p.Id = lot.LotId; p.T = t; p.C = c; p.R = r;
+            sSmPend.RemoveAll(delegate (SmPend o) { return o.Id == p.Id; });
+            sSmPend.Add(p);
+        }
+
+        // once per scan second (only = 0) and right after a check's finish (only = lot id)
+        static void SmLateRun(ulong only, string why)
+        {
+            if (sSmPend.Count == 0) return;
+            for (int i = sSmPend.Count - 1; i >= 0; i--)
+            {
+                SmPend p = sSmPend[i];
+                if (only != 0 && p.Id != only) continue;
+                try
+                {
+                    Lot lot = LotManager.GetLot(p.Id);
+                    if (lot == null || p.Passes >= CloudedCore.kLotTypeLatePasses) { sSmPend.RemoveAt(i); continue; }
+                    if (CbIndex(p.Id) >= 0) continue;   // clouded again: nothing to read
+                    p.Passes++;
+                    bool known = lot.Household == null && Household.ActiveHousehold != null;
+                    int objs, bad;
+                    SmTypeCount(lot, out objs, out bad);
+                    if (!CloudedCore.LotTypeRerun(known, bad, p.Passes - 1)) { if (!known) sSmPend.RemoveAt(i); continue; }
+                    SmListForbidden(lot, "late-" + why + "-" + p.Passes);
+                    CbLotTypeHook.HelperOrig(lot, true, p.T, p.C, p.R);
+                    int objs2, bad2;
+                    SmTypeCount(lot, out objs2, out bad2);
+                    DiagLine("cloudedborn: lot-type late cleanup lot=0x" + p.Id.ToString("X16") + " why=" + why + " pass=" + p.Passes + " objects=" + objs + "->" + objs2 + " forbidden=" + bad + "->" + bad2);
+                }
+                catch (Exception x) { DiagLine("cloudedborn: lot-type late cleanup threw " + x.GetType().Name); sSmPend.RemoveAt(i); }
+            }
+        }
+
+        // one line per forbidden object left (class, id, where it sits): shows what attached after EA's helper and when (the tag names the pass)
+        static void SmListForbidden(Lot lot, string tag)
+        {
+            MethodInfo m = sSmEditTown.GetMethod("IsNotValidCommunityLotObject", kStaticAll);
+            if (m == null) return;
+            int n = 0;
+            foreach (GameObject g in lot.GetObjects<GameObject>())
+            {
+                if (g == null || !(bool)m.Invoke(null, new object[] { g })) continue;
+                if (++n > 12) break;
+                DiagLine("cloudedborn: lot-type forbidden-left tag=" + tag + " lot=0x" + lot.LotId.ToString("X16") + " class=" + g.GetType().Name + " id=0x" + g.ObjectId.Value.ToString("X16") + " parent=" + (g.Parent == null ? "none" : g.Parent.GetType().Name));
+            }
         }
 
         static readonly Type sSmEditTown = typeof(Lot).Assembly.GetType("Sims3.Gameplay.EditTownModel");   // internal class
@@ -101,6 +161,7 @@ namespace Ts3Fixes
                 SmTypeCount(l, out o, out b);
                 string r = "recloud-lottype-left: lot=0x" + l.LotId.ToString("X16") + " type=" + l.CommercialLotSubType + " out-now=" + (CbIndex(l.LotId) >= 0 ? 1 : 0) + " objects=" + o + " forbidden=" + b;
                 DiagLine(r);
+                if (b > 0) SmListForbidden(l, "left-op");
                 return r;
             }
             string[] ps = op.Substring(16).Split(':');

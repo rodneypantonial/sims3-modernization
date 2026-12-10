@@ -204,6 +204,11 @@ static class GatesTest
         Eq(true, CloudedCore.SettleWait(CloudedCore.kSettleMaxTries - 1, CloudedCore.kLagView), "settle: lag waits");
         Eq(false, CloudedCore.SettleWait(CloudedCore.kSettleMaxTries, CloudedCore.kLagView), "settle: ceiling");
         Eq(false, CloudedCore.SettleWait(0, CloudedCore.kLagNone), "settle: no lag no wait");
+        Eq(true, CloudedCore.LotTypeRerun(true, 4, 0), "m18 late: forbidden left, known lot reruns");
+        Eq(false, CloudedCore.LotTypeRerun(true, 0, 0), "m18 late: nothing forbidden, no rerun");
+        Eq(false, CloudedCore.LotTypeRerun(false, 4, 0), "m18 late: household or unknown scope never reruns");
+        Eq(true, CloudedCore.LotTypeRerun(true, 1, CloudedCore.kLotTypeLatePasses - 1), "m18 late: last pass");
+        Eq(false, CloudedCore.LotTypeRerun(true, 1, CloudedCore.kLotTypeLatePasses), "m18 late: ceiling");
 #endif
 #if CSL
         // ---- save-load hold (CloudedCore.HoldObject / DeferListable, docs/370 10.1, docs/389 S4): unknown = EA's order (vanilla) ----

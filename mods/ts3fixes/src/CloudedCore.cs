@@ -657,6 +657,11 @@ namespace Ts3Fixes
         // GetMetaAutonomyVenueType read the marker live, so a paged-out marker changes both (docs/370 ยง157)
         public static bool FestivalRefused(int markers, bool festivalSubType) { return markers > 0 || festivalSubType; }
 
+        // M18 late (docs/370 ง370-EA2): the lot-type helper paged a lot in, but its script objects (and late kept spawns) attach after it ran;
+        // it is re-run on that lot while forbidden objects remain, at most kLotTypeLatePasses times. Unknown scope (not a known non-household lot) never re-runs.
+        public const int kLotTypeLatePasses = 8;
+        public static bool LotTypeRerun(bool knownNonHousehold, int forbidden, int passes) { return knownNonHousehold && forbidden > 0 && passes >= 0 && passes < kLotTypeLatePasses; }
+
         public static int DailyRunsBetween(long t0, long t1, long tph, double hourOfDay)
         {
             if (tph <= 0 || t1 <= t0) return 0;
