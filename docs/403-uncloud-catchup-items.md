@@ -31,3 +31,122 @@ Harness: `catchuppick:fishtankdirt` picks the lowest marked non-household lot wh
 two days) vs game 2 (born lot paged in); pass = dirt after page-in in 0..(control dirt) and below 60 per tank (damped), `tanks` equal, household untouched, scriptErrorsMax 0.
 World: no world census lists `FishTank` objects (the scans list only uncovered classes; `DigitalFishTank` is a different class, apartments in Bridgeport); the repro runs on
 Sunset Valley and a `pick lot=none` line means no non-household tank there [inferred, unchecked]: rerun on Bridgeport / Moonlight Falls. Dry-run OK, NOT chained.
+
+## 4. Generic object catch-up: census and design (2026-12-10, `docs/generic-catchup-1210`, design only, NOT BUILT; ledger §792)
+
+Rodney 12-10: "if it's a generic plant, we do a generic catch-up"; same for other build/buy and Store items. Rules as §1 (plausible, closed
+form, set once at page-in, no replay, not every item; negative states damped; household, selected and unknown scope exits unchanged; no mod
+data in saves). This section groups every object class with time-driven state into families, gives each family one closed-form policy, and
+matches classes by their alarm callback key, so a new class needs one table row, not new code.
+
+### 4.1 Census method
+
+Source: `docs/data/alarm-callback-census.csv` (docs/346, every `AddAlarm*` site of Sims3GameplayObjects, Sims3GameplaySystems and
+Sims3StoreObjects, Steam 1.67) plus a scan of the 61 Store script assemblies decompiled from the player baseline's Store repacks (83
+`AddAlarm*` sites; `game-copy/decompiled-cc`, local only). Kept: callbacks whose declaring type descends from `GameObject` (inheritance
+scan over all 64 assemblies) and whose owner is not a Sim. Family by callback name rules, hand-checked for every row whose policy is not
+`leave`. Result `docs/data/generic-catchup-families.csv`: 376 callback keys (family, key, assembly, registrations, covered today, policy).
+EP code ships inside the core assemblies, so the pack of a class is not in the census (OBJD not read); Store = `Sims3StoreObjects` or a
+Store S3SA [verified]. Time state outside alarms: none that needs catch-up. Timestamps read lazily against the global clock keep
+counting while clouded (`SimClock.ElapsedTime` against a saved `DateAndTime`, e.g. the coop's chick age), and dirt and breakage change
+only on use (docs/370 §54.1) [verified].
+
+### 4.2 Families
+
+| family | match | callbacks / classes (Store) | state the callbacks change | covered today | policy |
+|---|---|---|---|---|---|
+| P plant | base type `Plant` (9 classes: `Plant` + 8 subclasses, all Sims3GameplaySystems) | 3 / 2 (0) | growth stage, fruit, dormancy | all: §54.2 replay, §54.7 240 h window, §54.8 season jump | covered. No Store assembly subclasses `Plant` [verified, 64-assembly scan], so a Store plant is an OBJD on EA's plant classes [inferred, I-792-1] and the base-type walk already matches it |
+| R producer | key table | 33 / 24 (6) | eggs, honey, bottles, spawned items, shop stock | 6 (spawner 2, fishing 3, honey, nectar via §54.7) | `steps` (6: coop eggs, cow plant milk, junk pile, treasure pedestal, sunflower sun, tiberium growth), `once` (15: registers, pedestals, lot-local daily rolls = today's GC-9), `leave` (6: global alarms, pets needed, household) |
+| D decay | key table | 33 / 27 (4) | spoil, dirt, ageing, expiry | 10 (spoil, trash, shreds, pumpkin, melt, wildflower, fish tank dirt) | `end-steps damped` (6: terrarium dirt, chocolate fountain, ice cream spoil, putrid egg, vomit, crystal plant charge), `never` (5: fish deaths, unfed fish, cow plant starvation), `once` (3: expiry), `leave` (9: Sim-made mess, household value) |
+| T process | key table | 26 / 19 (11) | done flag of a started cycle (dryer, dishwasher, clothesline, cauldron, ice cream, deep fryer, chicks, hatch) | 0 (GC-9 once where lot-local) | `finish-once` (15), `leave` (11: recharge, sprinklers, meteor timers) |
+| H hazard | key table | 38 / 15 (1) | fire start / spread, cooking loops, meteors, window fire, convict escape | `Fire.*` by `kCloudedCatchUpFireDamp` (§54.7) | `never` (22) |
+| C, X, O | none | 243 / 150 (55) | VFX, lights, sound, Sim autonomy, timeouts, contests, active-lot gnomes | n/a | `leave` |
+
+Store items in the census: 61 S3SA [verified scan]; the time-driven ones are coop, cow plant, pet feeding station, fruit and veggie stand,
+chocolate fountain, ice cream maker, deep fryer, cauldron, wishing well, baby dragon, tree of prosperity, sunflower.
+
+### 4.3 Chicken coop verdict
+
+- Store item [verified]: class `Sims3.Store.Objects.ChickenCoopClassic` is in `Sims3StoreObjects.dll` (game install) and again in its own
+  Store assembly `StoreObjectsChickenCoopClassic` (title `Sims3StoreChickenCoopClassic`), held by `Sims 3 Store Updates 041-051 v1.4.package`
+  in the player baseline's `Mods\Packages\Sims 3 Store` (S3SA index scan, read-only). The two copies differ (1,380 vs 1,516 decompiled lines);
+  which one the game binds the OBJD to is open [inferred, I-792-2]. A key match by type name + method (as `CxAllowed`) hits both.
+- No shipped world places one (docs/403 §1) [inferred]: a coop exists only where a player bought it, so on a clouded lot only through
+  re-cloud (page-out of a lot the player built on) or a save's world file.
+- Mechanism [verified, decompile]: `AddEggs` on `AddAlarmDay` 5:00 (and 17:00 once fed), AlwaysPersisted. Each fire: no eggs = eggs now;
+  eggs already = skipped + 1; at 5 skipped the eggs hatch into chicks (`AddChicks`: VFX, loop sound, a notice only for the active
+  household), chicks leave after 48 h (`RemoveChicks`, a one-shot re-made from the saved hatch time). `AddEggs` ends with `RestartAlarms`,
+  which removes and re-adds its own alarms. Egg yield and quality are drawn at harvest, not at the fire.
+- First producer instance: row `coopeggs`, family R, steps 1, keys `ChickenCoopClassic.AddEggs`. Result: a coop that missed at least
+  one 5:00 has eggs waiting; never chicks from catch-up (5 more steps). `RemoveChicks` (a re-clouded coop with chicks) = family T
+  `finish-once`: chicks gone when the 48 h passed. The exotic egg's `OnEggGoesPutrid` = family D, damped, 1 step.
+
+### 4.4 Design
+
+**Table.** `CloudedCore.kFamilyRows` replaces `kEndStateItems` (same shape plus two columns): `{item, family, policy, steps, damp,
+keys...}`. Policies, all through EA's own callback, at the single page-in moment, after `CxFireDamp` and inside CxRun's household /
+unknown-scope exits:
+
+| policy | calls at page-in (n = whole periods missed: `(dt - next) / period + 1`, one-shot n = 1) | then |
+|---|---|---|
+| `steps` (R) | `min(steps, n)`; the callback's own storage limit still applies (as honey) | alarm moved to vanilla's phase (`UpdateAlarmTime`), skipped when the callback re-made its alarm (handle gone) |
+| `end-steps damped` (D) | `min(steps, floor(n x damp))`, damp 0.5, steps 1..4 (= today's `EndFires`) | as above |
+| `finish-once` (T) | 1 if the one-shot was due, else 0 | none (one-shot) |
+| `once` | today's GC-9 `ApOnce` (lot-local, not reach-out) | as today |
+| `never` (D deaths, H) | 0 | alarm keeps the time EA set at page-in (counts from now); `ApOnce` must not fire it either |
+| `leave` / no row | today's path unchanged (GC-9 once if lot-local and not reach-out, else nothing) | as today |
+
+Closed forms per family: producer = `min(cap, floor(elapsed / interval))` with cap = steps to a visible, non-extreme state (coop 1);
+decay = damped elapsed fraction, capped below EA's end; process = done if its finish was due; plants and the §54.7 window items unchanged.
+
+**Matching.** Key = declaring type `Name` + `.` + method name, walking base types (`CxAllowed`), so subclasses, the two Store copies and a mod
+subclass that does not rename the method all match. Alarm callbacks are `AlarmTimerCallback` (no arguments), so the signature cannot
+discriminate; the key is the match. EA's interfaces do not span a family [verified, 64-assembly scan]: `ISpoilable` (PreparedFood,
+ServingContainer: already covered), `IHarvestable` (2 classes), `IProducesFood` (Fridge, FutureFoodSynthesizer: no alarm), so a base-type rule
+is used only for `Plant`. Unmatched classes (CC, later Store items, mods) keep today's path: nothing new runs for them.
+
+**Never list (finding).** Today GC-9 once-fires any lot-local alarm whose callback does not reach out (docs/376 §11.7), and §54.7 accepts
+"a fish death advances one step". `FishTank.OnHungryFishShouldDie` / `OnFilthyFishShouldDie`, `FishBowlBase.KillFish`, `CowPlant.OnStarvationAlarm`
+can therefore run once on a page-in when their alarm is due [inferred, I-792-3: depends on `ApReach` for these bodies]. Rodney's negative rule
+(never a death from catch-up) needs them in `never`, checked before `ApOnce`.
+
+**Cost.** One pass over the lot's timer snapshot (as today); per alarm at most `steps` calls (<= 4, coop 1), `finish-once` 1, `never` 0;
+the per-lot cap 2000 stays shared. Bound: O(alarms on the lot), independent of dt. No reflection beyond today's timer read; the key
+lookup is a string compare on a table of ~40 rows (a dictionary if a live line shows it in a frame).
+
+**Logging and counters.** The catch-up line gains `fam=R:a/D:b/T:c never=d once=e` (calls per family, never-skips). Counters at build time
+(reserve with ts3-agent-merge): calls per family (R, D, T), never-skips, unmatched lot-local alarms seen. Harness: `catchuppick:<item>` /
+`catchupstate` per item as docs/403 §3 (`coop=eggs|chicks|none`).
+
+**Household and saves.** CxRun's exits come first (active household lot and unknown scope fire nothing; Sim-owned alarms never fire); a
+household lot never clouds. The state lands in EA's own fields, saved as vanilla saves them; nothing of ours is saved.
+
+### 4.5 Pre-mortem
+
+1. A callback re-makes its own alarm (`AddEggs` -> `RestartAlarms`): the stale handle's move must be a no-op, and the steps loop must not
+   pick up the new alarm as a second due fire [verified body; check in the unit case].
+2. Side effects at page-in: VFX and sound start on a lot being revealed (rooster call, hatch VFX). Cosmetic; run before the reveal (inside
+   the sliced finish step, as today).
+3. A callback that notifies or pays the active household (registers, `AddChicks` notice): exits and `ApReach` keep them out; registers stay
+   `once`/`leave`.
+4. Global RNG draws (random-equal, §63.1): accepted.
+5. Steps that cross a threshold EA treats as an event (5 skipped eggs -> chicks): caps sit below such thresholds unless the event is wanted.
+6. A death or destruction reached through a non-listed callback: `never` list plus the per-lot `lost=` assert (< 26) from §54.7.
+7. A class whose `OnStartup` did not run on page-in has no alarm: nothing to catch up (as I-660-75); counted `unmatched`.
+8. Mods that replace a class with a different method name: unmatched, today's path.
+9. Two Store copies of one class with different tuning: the key matches both; tuning is read by EA's callback, so it follows whichever binds.
+10. Re-cloud t0: catch-up from the page-out clock (§54.3), so no double catch-up across page-out / page-in pairs.
+11. Process `finish-once` on a cycle whose Sim was de-simmed: the machine ends done (dishes clean, clothes dry), plausible; a cooking loop is `never` (fire risk).
+12. Cost growth if a mod adds many alarms on one lot: the 2000 cap per lot stays.
+
+### 4.6 Lanes (one family per lane; design only, nothing built)
+
+| lane | scope | est. |
+|---|---|---|
+| G0 table | `kFamilyRows` (folds `kEndStateItems`), policy switch in CxRun, `never` before `ApOnce`, log fields, counters, self-test (`cloudedcensus`: table shape, every CSV row with a non-`leave` policy has a row, never-list cases, mutants) | ~1-2 h |
+| G1 producers R | coop eggs first (`coopeggs`), then cow plant milk, junk pile, treasure pedestal, sunflower, tiberium: read each callback, set steps; repro: coop on a re-clouded lot (needs a buy step in game 1) | ~2-3 h + 1 game run |
+| G2 decay D | terrarium dirt (as fish tank), chocolate fountain, ice cream spoil, putrid egg, vomit, crystal plant; never list (fish deaths, cow plant starvation) | ~2 h + 1 game run |
+| G3 processes T | finish-once rows (dryer, dishwasher, clothesline, microwave, cauldron, wishing well, ice cream, deep fryer, chicks, baby dragon hatch, gnome age-up) | ~1-2 h + 1 game run |
+| G4 census tool | script that rebuilds the families CSV from the census CSV + Store scan and fails on a callback without a family (keeps new Store items visible) | ~1 h |
+
+Order: G0, then G1 (coop) and G2 in parallel, then G3; G4 any time. Hazards stay with `kCloudedCatchUpFireDamp` (§54.7) plus G0's never list.
