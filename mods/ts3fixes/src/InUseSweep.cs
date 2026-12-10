@@ -64,6 +64,7 @@ namespace Ts3Fixes
         public static void InUseSweepWorldLoad()
         {
             sIusMarks.Clear();
+            sTgCap.Clear();  // #918 review: tiles captured on a task of the old world
             sIusTask = ObjectGuid.InvalidObjectGuid;
             if (AlarmManager.Global == null) return;
             if (sIusAlarm != AlarmHandle.kInvalidHandle) AlarmManager.Global.RemoveAlarm(sIusAlarm);

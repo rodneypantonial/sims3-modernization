@@ -56,6 +56,7 @@ static class InUseSweepTest
         Check(InUseDirectCore.Seat(true, false, W) == InUseSweepCore.kWould, "napseat: off would");
         Check(InUseDirectCore.Tile(true, false, G) == R && InUseDirectCore.Tile(true, true, G) == K && InUseDirectCore.Tile(false, false, G) == K, "tileguard: orphaned tile destroyed; held or gone kept");
         Check(InUseDirectCore.Tile(true, false, X) == InUseSweepCore.kExempt, "tileguard: household walk exempt without hh");
+        Check(InUseDirectCore.TileHeld(true, false, false) && InUseDirectCore.TileHeld(false, true, false) && InUseDirectCore.TileHeld(false, false, true) && !InUseDirectCore.TileHeld(false, false, false), "tileguard (#918 review): a tile the keep, a queued teleport or any other field of the owner holds is not destroyed");
         Check(InUseDirectCore.Stranded(0, 1) && !InUseDirectCore.Stranded(2, 1) && !InUseDirectCore.Stranded(0, 0), "resetcleanuplog: stranded only with an empty queue and pending interactions");
         Console.WriteLine((sFail == 0 ? "OK" : "FAILED") + " inusesweep selftest: " + (sRun - sFail) + "/" + sRun);
         return sFail == 0 ? 0 : 1;

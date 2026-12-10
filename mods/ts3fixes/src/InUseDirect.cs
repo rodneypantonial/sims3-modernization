@@ -191,12 +191,32 @@ namespace Ts3Fixes
             return l;
         }
 
+        // #918 review: a tile any interaction of the owner holds is not an orphan, whatever field holds it (not only TeleportMeHere.ReservedTile).
+        static readonly Dictionary<Type, FieldInfo[]> sTgFields = new Dictionary<Type, FieldInfo[]>();  // by interaction type: bounded by the number of EA types, no world references
+
+        static FieldInfo[] TgFieldsOf(Type t)
+        {
+            FieldInfo[] r;
+            if (sTgFields.TryGetValue(t, out r)) return r;
+            List<FieldInfo> l = new List<FieldInfo>();
+            for (Type b = t; b != null && b != typeof(object); b = b.BaseType)
+                foreach (FieldInfo f in b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    if (!f.FieldType.IsValueType && (typeof(IGameObject).IsAssignableFrom(f.FieldType) || f.FieldType.IsAssignableFrom(typeof(IGameObject)))) l.Add(f);
+            return sTgFields[t] = l.ToArray();
+        }
+
         static bool TgHeld(IGameObject tile, Sim owner)
         {
             if (owner == null || owner.HasBeenDestroyed || owner.InteractionQueue == null) return false;
+            bool tele = false, other = false;
             foreach (InteractionInstance ii in owner.InteractionQueue.InteractionList)
-                if (ii is Terrain.TeleportMeHere && object.ReferenceEquals(sTgTeleTile.GetValue(ii), tile)) return true;
-            return false;
+            {
+                if (ii is Terrain.TeleportMeHere && object.ReferenceEquals(sTgTeleTile.GetValue(ii), tile)) tele = true;
+                else
+                    foreach (FieldInfo f in TgFieldsOf(ii.GetType()))
+                        if (object.ReferenceEquals(f.GetValue(ii), tile)) { other = true; break; }
+            }
+            return InUseDirectCore.TileHeld(false, tele, other);
         }
 
         // The guarded method ended (any path): orphaned captured tiles are destroyed. keep: a tile the interaction still owns.

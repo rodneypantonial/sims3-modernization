@@ -17,6 +17,10 @@ namespace Ts3Fixes
         // ends and that no queued teleport and no interaction field holds is destroyed.
         public static int Tile(bool alive, bool referenced, int scope) { return Act(alive && !referenced, scope); }
 
+        // #918 review: a captured tile is held (not an orphan) when it is the one the guarded interaction keeps, or a queued
+        // teleport or any other interaction field of the owner still refers to it.
+        public static bool TileHeld(bool isKeep, bool queuedTeleport, bool otherField) { return isKeep || queuedTeleport || otherField; }
+
         // resetcleanuplog: InteractionQueue.OnReset runs the Cleanup of its transition / running interactions only inside
         // its loop over the queue; with an empty queue they are "stranded" (no Cleanup from OnReset).
         public static bool Stranded(int queueCount, int pending) { return queueCount == 0 && pending > 0; }
