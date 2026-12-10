@@ -59,5 +59,5 @@ The scratch run of gate-check.ts `--no-stamp` failed every input on stamps that 
 - 1208w+1: merge bugfix/keep-rabbit-hole-1210 final head (native too: asi rebuild + version line), rerun its `finish`;
   merge feature/far-rh-l1-1210 once green (rebuild ts3fixes, agent; repin far-rh-l1-1210 and far-career-step-1210).
 - Chain the careers-settle-rerun1 and frozen-pageout-rerun2 queues (already pinned `-1208w`) after keep-rabbit-hole lands.
-- Build rewind-spike.exe in this worktree (`tools/harness/rewind/build.cmd`) before the chain: the 1209f queue preflight FAILs without it.
+- rewind-spike.exe built in this worktree (selftest PASS); all 21 `-1208w` dry-runs: 0 FAIL, 0 regexCases errors.
 - Full locked `node tools/selftest-all.ts` on this fold: NOT run (context stop); run it before starting the chain.
