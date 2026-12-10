@@ -1425,3 +1425,5 @@ HccWorldHook.FglWorldHook,ScriptCore.World,FindGoodLocationOnWorld,HotCallCensus
 HccQueryHook.GetObjectsHook,ScriptCore.Queries,GetObjects,HotCallCensus.cs,GetObjectsOrig,no,no path to a yield in 3 overload(s),HotCallCensus,keep
 CfmHook.CarpetHook,Sim.PetPlayOnCarpet,GetCarpetLocation,CarpetFailMemo.cs,CarpetOrig,no,no path to a yield in 1 overload(s),CarpetFailMemo,keep
 PrHook.RouteHook,RolePaparazzi.FollowCelebrity,RouteCloseToSim,PaparazziRadius.cs,RouteOrig,yes,RolePaparazzi+FollowCelebrity::RouteCloseToSim > ScubaBuoy::AddToWorld > ScubaBuoy::StartUpStateMachine > StateMachineClient::RequestState,PaparazziRadius,"keep, stub remap (SavedStacks.cs)"
+ShoreMemoHook.FindHook,World,FindPlacesOnShoreline,ShoreMemo.cs,FindOrig,no,no path to a yield in 2 overload(s),ShoreMemo,keep
+ServiceWarmHook.AddHook,Service,CheckIfSimShouldBeAddedToPool,ServiceWarm.cs,AddOrig,yes,Service::CheckIfSimShouldBeAddedToPool > GrimReaper::CreateNewNPCForPool > .. 4 .. > Simulator::Sleep,ServiceWarm,"keep, stub remap (SavedStacks.cs)"
