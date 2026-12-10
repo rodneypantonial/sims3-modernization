@@ -149,14 +149,17 @@ static void TestClSliced() {
     volatile LONG markState = 1;  // docs/384 §16: a collection in progress first (the dropped fiber stays), then none
     volatile LONG* const markWas = g_clSlMarkState;
     g_clSlMarkState = &markState;
+    volatile DWORD markStk[3] = {0x1000, 0, 0x0FFC};  // base, -, top = base - 4: empty
+    volatile DWORD* const stkWas = g_clSlMarkStk;
+    g_clSlMarkStk = markStk;
     const LONG freed0 = ts3native_counters.spFiberFreed;
     ClSlEnd(true);  // dropped: never switched to again, freed by ClSlDropFree
-    assert(g_clSlc.fiber == NULL && g_clSlc.dropped[0] == fiber0 && !g_clSlc.live && !g_clSlc.inSlice && !ClSlOnFiber());
-    assert(ClSlDropFree() == 0 && g_clSlc.dropped[0] == fiber0 && ts3native_counters.spFiberFreed == freed0);  // mark in progress: kept
+    assert(g_clSlc.fiber == NULL && g_clSlc.nDropped == 1 && g_clSlc.dropped[0] == fiber0 && !g_clSlc.live && !g_clSlc.inSlice && !ClSlOnFiber());
+    assert(ClSlDropFree() == 0 && g_clSlc.nDropped == 1 && g_clSlc.dropped[0] == fiber0 && ts3native_counters.spFiberFreed == freed0);  // mark in progress: kept
     g_tslBody = 0, g_tslSpinUs = 0;
-    assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.fiber && g_clSlc.fiber != fiber0 && g_clSlc.dropped[0] == fiber0 && TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslN == kAll);
+    assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.fiber && g_clSlc.fiber != fiber0 && g_clSlc.nDropped == 1 && g_clSlc.dropped[0] == fiber0 && TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslN == kAll);
     markState = 0;
-    assert(ClSlDropFree() == 1 && g_clSlc.dropped[0] == NULL && ts3native_counters.spFiberFreed == freed0 + 1 && g_clSlc.fiber);  // the live one stays
+    assert(ClSlDropFree() == 1 && g_clSlc.nDropped == 0 && ts3native_counters.spFiberFreed == freed0 + 1 && g_clSlc.fiber);  // the live one stays
     // quit cancel (docs/384 §16): one slice in, the fiber dropped mid-body (never resumed); with no collection it is freed at the
     // next start, which gets a new fiber and runs whole; the fiber in flight is never freed
     {
@@ -166,16 +169,41 @@ static void TestClSliced() {
         assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.fiber == f1 && ts3native_counters.spFiberReuse == reuse + 1);
         assert(!ClSlRun(100) && g_tslN == 1 && g_clSlc.live);
         ClSlEnd(true);
-        assert(!g_clSlc.live && g_clSlc.fiber == NULL && g_clSlc.dropped[0] == f1);
+        assert(!g_clSlc.live && g_clSlc.fiber == NULL && g_clSlc.nDropped == 1 && g_clSlc.dropped[0] == f1);
         g_tslN = g_tslGotN = 0, g_tslSpinUs = 0;
-        assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.dropped[0] == NULL && ts3native_counters.spFiberFreed == freed0 + 2);
+        assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.nDropped == 0 && ts3native_counters.spFiberFreed == freed0 + 2);
         assert(g_clSlc.fiber && TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslN == kAll && g_tslGotN == kTslCreates + 2);
         void* const f2 = g_clSlc.fiber;
-        g_clSlc.dropped[1] = f2;  // never the fiber in flight (a stale entry naming it is skipped)
-        assert(ClSlDropFree() == 0 && g_clSlc.dropped[1] == f2);
-        g_clSlc.dropped[1] = NULL;
+        g_clSlc.dropped[g_clSlc.nDropped++] = f2;  // never the fiber in flight (a stale entry naming it is kept)
+        assert(ClSlDropFree() == 0 && g_clSlc.nDropped == 1 && g_clSlc.dropped[0] == f2);
+        g_clSlc.nDropped = 0;
     }
-    g_clSlMarkState = markWas;
+    // no-leak: 7 drops inside one collection (the old 4-slot list kept the 5th+ allocated) all stay listed while marking,
+    // all freed once it ends; the list grows past its first 4 slots
+    {
+        markState = 1;
+        const LONG freedA = ts3native_counters.spFiberFreed;
+        void* made[7];
+        for (int i = 0; i < 7; i++) {
+            g_tslN = g_tslGotN = 0, g_tslSpinUs = 300;
+            assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.fiber && !ClSlRun(100));
+            made[i] = g_clSlc.fiber;
+            ClSlEnd(true);
+            assert(g_clSlc.fiber == NULL && g_clSlc.nDropped == (DWORD)i + 1 && g_clSlc.dropped[i] == made[i]);
+            assert(ClSlDropFree() == 0);
+        }
+        assert(g_clSlc.capDropped >= 7 && ts3native_counters.spFiberFreed == freedA);
+        markState = 0, markStk[2] = 0x1000;  // state idle but an entry on the mark stack: still kept
+        assert(ClSlDropFree() == 0 && g_clSlc.nDropped == 7);
+        markStk[2] = 0x0FFC;
+        for (int i = 0; i < 7; i++)
+            for (int j = 0; j < i; j++) assert(made[i] != made[j]);
+        markState = 0;
+        assert(ClSlDropFree() == 7 && g_clSlc.nDropped == 0 && ts3native_counters.spFiberFreed == freedA + 7);
+        g_tslN = g_tslGotN = 0, g_tslSpinUs = 0;
+        assert(ClSlStart(TslBody, TslServe) == NULL && TslRunAll(0) == 1 && !g_clSlc.faulted && g_tslN == kAll && !g_clSlc.live);
+    }
+    g_clSlMarkState = markWas, g_clSlMarkStk = stkWas;
     // GC root hook: from the main side the dormant fiber (marker local + spilled ebx), from the fiber the main stack; EA's push
     // first every time; nothing extra once the body is over
     {

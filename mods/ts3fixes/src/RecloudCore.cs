@@ -21,7 +21,7 @@ namespace Ts3Fixes
     // rerun1-1204 wrote inventory contents inline: 169 objects after page-in for 167 in the page).
     public static class RecloudCore
     {
-        // docs/370 §197 (quit cancel): a sliced drop in flight at world quit is dropped, not finished (nothing is saved at quit; a
+        // docs/370 §205 (quit cancel): a sliced drop in flight at world quit is dropped, not finished (nothing is saved at quit; a
         // save flushes it first in RecloudSavePageIn; the next load reads the save)
         public static string QuitCancelLine(ulong id, int at, int ticks) { return "recloud: quit-cancel lot=0x" + id.ToString("X16") + " at=" + at + " ticks=" + ticks + " (no flush at quit)"; }
         public sealed class PageNode

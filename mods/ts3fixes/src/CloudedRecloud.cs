@@ -129,10 +129,12 @@ namespace Ts3Fixes
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
 
+        static bool sRcQuitHold;   // harness recloud-quithold only, cleared at world quit
         static void RcWorldQuit()
         {
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
-            RcSliceQuitCancel();   // docs/370 §197: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
+            RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
+            sRcQuitHold = false;
             sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset();
@@ -1412,8 +1414,9 @@ namespace Ts3Fixes
         // docs/370 §114: an interaction run or queued on an object of the lot mid-drop (any Sim) sees the lot as the one-call drop leaves it
         static void RcSliceFlushLot(Lot l, string why) { if (l != null && NevDefers()) { NevDeferFlush(l.LotId, why); return; } if (l != null) { FpoFCancel(l.LotId, why); if (sRcSlice != null) RcSliceFlush(l.LotId, why); } }
 
-        // world quit (docs/370 §197): the drop in flight stops where it is. Every save path flushes first (RecloudSavePageIn,
-        // DisposeSaveHook before EA writes), so no save sees the half-dropped lot; the world and its rows go with the quit.
+        // world quit (docs/370 §205): the drop in flight stops where it is. Every save path flushes first (SaveGame: RecloudSavePageIn
+        // from DisposeSaveHook; SaveTravel: CbSaveHook.SaveTravelHook) before EA writes, and save-and-quit saves before World.OnWorldQuit
+        // [verified static, docs/51 §790], so no save sees the half-dropped lot; the world and its rows go with the quit.
         static void RcSliceQuitCancel()
         {
             if (sFpoIt != null) FpoFCancel(sFpoItId, "quit");
@@ -2090,6 +2093,9 @@ namespace Ts3Fixes
             if (op.StartsWith("recloud-age:")) return RcAgeOp(op.Substring(12));
             if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));   // docs/399 S5: marks a lot dirty (test only)
             if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
+            // docs/370 §205 harness: a sliced drop stops after its first slice until the world quit (a save still flushes it)
+            if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
+            if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
             if (op == "recloud-in" || op.StartsWith("recloud-in:"))
             {
                 List<ulong> ids = new List<ulong>();
@@ -2163,6 +2169,7 @@ namespace Ts3Fixes
         static void RcSliceStep()
         {
             RcSlice s = sRcSlice;
+            if (sRcQuitHold && s.Next >= 1) return;   // harness "recloud-quithold" only (docs/370 §205): mid-drop until the quit
             string r = null;
             try
             {

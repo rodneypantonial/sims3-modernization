@@ -28,7 +28,7 @@ export const LEFTOUT = /cloudedborn: left-out lot=(0x[0-9A-F]{16}) via=(\w+) fx=
 export const STONEPAIRED = /cloudedborn: stone-paired lot=(0x[0-9A-F]{16}) kept=(0x[0-9A-F]{16}) mark=(0x[0-9A-F]{16}) mark-live=([01]) pos=(-?\d+\.\d,-?\d+\.\d,-?\d+\.\d)\s*$/;
 // docs/370 §194/§196/§202: a re-cloud census line new since the page-out, paired with its maker (RcFinish stone-made DiagLine)
 export const STONEMADE = /recloud stone-made lot=(0x[0-9A-F]{16}) (\S.*)=(WeatherStone|Meteor|Harness|ObjectSpawner)\.(spawn|part|fx)\s*$/;
-// docs/384 §16 / docs/370 §197: world quit drops a sliced page-in and a sliced re-cloud drop (no flush at quit)
+// docs/384 §16 / docs/370 §205: world quit drops a sliced page-in and a sliced re-cloud drop (no flush at quit)
 export const QUITCANCEL = /(?:sliced-pagein: cancelled lot=0x[0-9A-F]{16} why=quit slices=\d+ \(fiber dropped: no post, no creates; freed \d+\)|sliced-pagein: quit-cancel lot=0x[0-9A-F]{16} loading=\d+ queued=\d+ \(no flush at quit\)|recloud: quit-cancel lot=0x[0-9A-F]{16} at=\d+ ticks=\d+ \(no flush at quit\))/;
 export type LeftOut = { world: string; lot: string; via: string; fx: number; spawn: number };
 

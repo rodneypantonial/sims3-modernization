@@ -1,36 +1,27 @@
-# Handoff: bugfix/quit-cancel-stone-pair-1210 (WIP 2, context cap)
+# Handoff: bugfix/quit-cancel-stone-pair-1210 (WIP 3, context cap)
 
-Base 9c37a9972. Dev PR #3 comments 7579265280 (EA quit crash), 7578800400 (China WeatherStone). Main's decisions (12-10):
-cancel (not flush) sliced page-in and sliced re-cloud drop at quit; no fiber leak; stone pairing by id; post nothing on PR #3.
+Base 9c37a9972. See WIP 2 commit (514b5afbd) for the earlier work. Do not run the game.
 
-## Done (this commit; built + selftests green locally)
-- VbFreeDelay ring (docs/67 §44.2): stale/dup checks, held from world quit to world load (WIP 1).
-- Native `ClSlCancel("quit")` (clouded-sliced-ops.inl) replaces `ClSlFlush("quit")` in ClQuitImpl; log
-  `sliced-pagein: cancelled lot=... why=quit slices=N (fiber dropped: no post, no creates; freed N)`.
-- No fiber leak: `ClSlCore.dropped[4]`; ClSlEnd(true) parks the fiber; `ClSlDropFree` DeleteFiber's it when EA's mark state
-  [0x11F3078] == 0 (no collection in progress, incremental Boehm), never the fiber in flight; called at cancel, ClSlStart,
-  ClSlBeginImpl. Counter v235 `spFiberFreed` +0x6D10 (registry native-v235 reserved), size 6981 int32, all asserts updated.
-  Selftest (clouded-sliced-test.h): kept while marking, freed after, cancel mid-body -> next start new fiber runs whole.
-  `build.cmd out-qc1210`: selftest ok.
-- Managed: `CloudedSlicedCore.QuitCancels` + `QuitCancelLine`; SpiModeGate drops records (SpiReset) when the world/game shuts
-  down. `RcSliceQuitCancel` replaces `RcSliceFlushAny("quit")` (line `recloud: quit-cancel lot=... at= ticks= (no flush at quit)`).
-  Static check: every save flushes first (RecloudSavePageIn `RcSliceFlushAny("save")`, CbSaveHook SpiFlushAll, native ClSavePre);
-  no quit path writes a save after the cancel [inferred from the hook order; save-and-quit saves before quit].
-- Stone pairing: `RecloudCore.HarnessMade` (sCbHarnessStones, tagged at spawn already, CloudedBorn ~2244) and `SpawnerMade`
-  (sSpMadeBy filled in CbVacationPreSpawn by mObjectSet diff, cleared with sWsTags, spawner must be live); RcFinish calls both;
-  stone-made DiagLine includes =Harness./=ObjectSpawner.
-- Tests: cloudedsliced run.ts (QuitCancel regex), recloud run.ts (§197 wiring + §202 checks), clouded-objdiff.ts STONEMADE and
-  QUITCANCEL regexes with match/noMatch. ts3fixes built (build-fixes.ts ok). game-copy junction created in this worktree
-  (remove link only before worktree removal).
+## Done (this commit)
+- Fix 1 no-leak: `ClSlCore.dropped` is a growable list (`nDropped`/`capDropped`, process heap, doubles from 4); `ClSlStart`
+  reserves room first (`ClSlDropReserve`, refuses "no memory for the drop list"), so `ClSlEnd(true)` never allocates. Selftest:
+  7 drops inside one collection, all kept while marking (and while mark stack non-empty with state 0), all 7 freed after.
+- Fix 2 [verified static]: state 0 => empty mark stack (only store of 0 at 0xE4D38F after top<base). Gate now also checks
+  top [0x1234340] < base [0x1234338]; `MemoryBarrier()` in ClSlEnd. docs/51 §790.
+- Fix 3: save order verified static except a GAP: `SaveTravel` skipped `RecloudSavePageIn`. Fixed in `SaveTravelHook`
+  (`RcSliceFlushAny("travel")`, `sRcSaving` held until the write). recloud selftest check + mutant added. docs/51 §790.
+- docs/370 §197 was taken (station check): this lane's quit cancel is docs/370 §205 (code refs renumbered); §202.1 pairing.
+- TS3NATIVE_VERSION 0.36.336-qc1210. Native rebuilt (out-qc1210, selftest ok), ts3fixes rebuilt; both registered in builds.json
+  (`ts3native.asi.quit-cancel-1210` 7b1ecd144d08..., `ts3fixes.package.quit-cancel-1210` a4efeff579ab...), `builds.ts check` OK.
+- Harness ops (test only, ts3fixes): `SlicedPageInCheck("quitwant"|"quitstate")` keeps the biggest venue's sliced page-in mid
+  flight after slice 1 until quit; `CloudedBornCheck("recloud-quithold"|"recloud-quitstate")` same for a re-cloud drop.
+- Docs: 384 §16, 370 §205 + §202.1, 67 §44.2, 51 §790, index line, registry v235 row.
 
 ## To do
-1. Register builds (`node tools/builds.ts`, see its usage): ts3native.asi.quit-cancel-1210 (native/ts3native/out-qc1210),
-   ts3fixes.package.quit-cancel-1210 (build/ts3fixes.package); bump TS3NATIVE_VERSION (ts3native.cpp line 21) first, rebuild.
-2. `node tools/selftest-all.ts --changed --base 9c37a9972`, then one full locked run.
-3. Queue (dry-run only): SV quit during a sliced page-in (SlicedPageIn=1, VbFreeDelayMs>0), quit during a re-cloud drop, China
-   round trip if available; regexes = clouded-objdiff.ts QUITCANCEL / STONEMADE (regexCases).
-4. Docs: docs/384 §16 (quit cancel + fiber free), docs/370 §197 (recloud quit cancel) + §202 (pairing), docs/67 §44.2, docs/51
-   §790 (reserved: mark-state-0 => empty mark stack [inferred]; save-before-quit order [inferred]), index line, registry.md
-   v235 row, ledger via tools/agent-merge.cjs, PLAN.md.
-5. Commit + push dev (token helper, memory dev-push-personal-token).
-Game job was running (chain-clouded-worlds-1208v): do not run the game.
+1. `node tools/selftest-all.ts --changed --base 9c37a9972`, then one full locked run (not run yet this WIP).
+2. Repros + queue `tools/harness/queues/quit-cancel-1210.json` (dry-run, regexCases): (a) clouded-sliced-paused-sv steps 0-11,
+   then `quitwant`, until `quitstate` ticks>=1, `main_menu`, reload SV; logRequire `sliced-pagein: cancelled lot=0x[0-9A-F]{16}
+   why=quit`, no crash, `[EaCrashFixes] VbFreeDelayMs=2000`; (b) recloud SV: `recloud-quithold`, `recloud:<id>`, until
+   `recloud-quitstate` at>=1, `main_menu`; logRequire `recloud: quit-cancel lot=`; (c) China round trip STONEMADE if available.
+   Stage with `node tools/stage-build.ts`; asi/fixes names above; BP 10 min, scriptErrorsMax 0, switch read-back.
+3. PLAN.md line, ledger via tools/agent-merge.cjs, commit, push dev.

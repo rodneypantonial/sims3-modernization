@@ -60,7 +60,7 @@ static class RecloudRandom
             Chk(RecloudCore.SpawnerMade("00000000000000EE:WeatherStone", mb, par, live) == null, "202 spawner: its spawner is gone = growth");
             Chk(RecloudCore.SpawnerMade("00000000000000DD:WeatherStone", mb, par, live) == null, "202 spawner: an untagged duplicate is growth");
             Chk(RecloudCore.SpawnerMade("00000000000000AB:X", new Dictionary<ulong, ulong>(), par, live) == null && RecloudCore.SpawnerMade("00000000000000AB:X", null, par, live) == null, "202 spawner: no tags = growth");
-            Chk(RecloudCore.QuitCancelLine(0x6C1100342B1C14A0UL, 12, 3) == "recloud: quit-cancel lot=0x6C1100342B1C14A0 at=12 ticks=3 (no flush at quit)", "370 §197: quit-cancel line");
+            Chk(RecloudCore.QuitCancelLine(0x6C1100342B1C14A0UL, 12, 3) == "recloud: quit-cancel lot=0x6C1100342B1C14A0 at=12 ticks=3 (no flush at quit)", "370 §205: quit-cancel line");
         }
         {   // §196 meteor made: same proof as the stone, own reason
             ulong[] tg = new ulong[] { 0xAB };
