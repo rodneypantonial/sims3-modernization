@@ -9347,3 +9347,16 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | I-779-4 | 370 §200.2 | EA's Sim fixups run after every `RabbitHole.OnLoad` (post-world initializers) | NRaas copy of EA's initializer list, not EA's XML | inferred; the design does not depend on it |
 | I-779-5 | 370 §200.4 | ts3native's keep load (`KeepObjects=1`) works in a game with the re-cloud, sliced page-in and save-load code written since 12-05 | never run | inferred; `sv-careers-settle-keep` RUN FIRST |
 | I-779-6 | 370 §200.2 | Combo children register their locations in their own startup after the parent's `OnCreation` made them | call chain read, order not traced | inferred |
+
+## 783. Far rabbit holes: what can unload in Modernization (2026-12-10, docs/406, `design/far-rabbit-holes-1210`, static, design only)
+
+| id | where | claim | evidence | status |
+|---|---|---|---|---|
+| V-783-1 | 406 §1 | Only the rabbit hole makes its `CareerLocation`s (20 classes, in startup); the location ctor adds to `Career.Locations`, `Dispose` removes it and repairs workers | 1.67 decompile, `CareerLocation.cs:23-86`, `RabbitHole.cs:4415`, `4699-4706` | verified |
+| V-783-2 | 406 §1, §2 | `FindClosestCareerLocation` reads `Owner.RabbitHoleProxy` of every location of the career, with or without workers; hire / school / job-list picks run over all locations | `Career.cs:3534-3570`, `3401-3470` | verified |
+| V-783-3 | 406 §2 | Candidates (a) zero workers, (b) light record and (c) all-far workers are not vanilla by construction in Modernization; (0) career-free, non-transport, non-University, non-venue, no household tie is safe on all 78 rows | docs/370 §200.2 matrix + §1 reads | verified (static) |
+| I-783-4 | 406 §2.1 | Set M is 0 rabbit holes on SV and BP (BP's only career-free kind is Subway) | kinds in `docs/data/clouded-static-coverage-1208.csv` | inferred; a `rhsettle` run lists live classes |
+| I-783-5 | 406 §2.2 | Hiding a rabbit hole's model releases model / LOD memory while all 78 paths stay vanilla | not traced | inferred; static RE of model lifetime first |
+| I-783-6 | 406 §6 | One kept rabbit hole costs 0.05-0.3 MB and under 0.1 ms/s per 200 | object counts from §200.3 only | inferred; mono-census + ea-heap-prof diff decides |
+| V-783-7 | 406 §1 | An invested rabbit hole is resolved by object id from `RealEstateManager` (household tie) | `RealEstateManager.cs:178`, `244-264` | verified |
+| I-783-8 | 406 §7 | NRaas Overwatch `DropInvalidVactionHomes` does not need ResortTower rabbit holes in | file found by grep, body not read | inferred |
