@@ -608,3 +608,11 @@ the native load begin entry. Even then `0xC6F520` (~0.33 s) stays one step (18.2
 
 The travel window (memory: sliced page-in in the travel window) fits page-ins, not page-outs: a page-out runs where no household goes, so
 no travel window hides W. Not proposed.
+
+### 14.5 Addendum (2026-12-10, triage lane `bugfix/clouded-1208t-triage-1210`): allon-compare SV game-destroyed, class-name diag
+
+Queue `clouded-allon-compare-1210`, job `allon-compare-sv-1210` (set 1208u): the one frozen drop of the run, lot 0x6C11001C82372890 (Ocean Vista Cottage, NPC home), read `FAIL frozen-check ... census=179 dropped=179 game-destroyed=[6 ids, 3 pairs]`, while the sliced end read `destroy-ring ... ours=0 game=0 unexplained=0` and the drop itself `left 0`. The lot holds 3 plants (`clouded-catchup ... plants=3`, `EvaluatePlantGrowth:3`) and is the only frozen lot. [inferred] the 6 ids are the 3 plants' soils and seeds, destroyed by `Plant.Dispose` after our drop (sec. 14.4, the same shape as the EA TB Community Gardens case), so the Dispose-cascade fix (`bugfix/fpo-dispose-cascade-1210`, in the 1208v inputs) covers it. Not proven: the log has no class for those ids.
+
+Diag added (no behaviour change): while a lot is frozen, the managed `GameObject.Destroy` hook (`DrPlDestroyHook`) notes id -> class (cap 4096, cleared at FpoBegin); a failing end check adds `recloud: frozen-check lot=... game-destroyed classes=[id=Class,...]` (`?` = no managed Destroy seen, i.e. a native destroy). Check at the rerun: with 1208v the line should read `frozen-check ... ok`; if it still FAILs, the classes line names the cause.
+
+Other SV extras of the same job [inferred, EA transients, not ours]: `+CarServiceSedan@L0` on rabbit-hole lot 0x0908001FD5991D50 (runtime id, `src=script`, `outside=1/0`, service car of an arriving Sim); `+SocialJigOnePerson@L2` at 28 Hour Wellness Gym 0x6C11001D27D24720 (`via=save`, 220 live / 219 saved: the census already read 220 objects with "a Sim is on the lot" before the save; a runtime social jig is not saved).

@@ -148,6 +148,7 @@ namespace Ts3Fixes
                 CiMarkDestroy(this, id);  // docs/370 §102 diag (CloudedIdentity.cs)
                 DestroyOrig();
                 SdiUrnDestroy(this, id);  // docs/359 (SimDescIndex.cs)
+                FpoDestroyNote(this, id);  // docs/399 sec. 14.5 diag (CloudedFrozenPageOut.cs)
                 if (id == 0 || !sPl.Seeded || !sPl.Has(id)) return;
                 try { if (GameObject.GetObject(new ObjectGuid(id)) == null && sPl.Drop(id)) { int[] c = PatchCounters(); c[1722]++; DrPlGauges(c); } } catch (Exception) { PatchCounters()[410]++; }
             }
