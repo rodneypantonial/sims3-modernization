@@ -308,6 +308,9 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209 drop note: unparked leave past the log cap', 'CloudedRhGate.cs', 'CkDropNote(d, "leave-run", who + " via " + by + " reason " + (Career.LeaveJobReason)reason);\r\n                }', '}'],
     ['1209 drop note: NPC acquire only (household untouched)', 'CloudedRhGate.cs', 'if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)', 'if (CbCount() > 0 && od != null)'],
     ['1209 drop note: acquire caller walk capped', 'CloudedRhGate.cs', 'if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);', 'RhLjModCaller(out who, out by);'],
+    ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& l.GetObjects<Plant>().Length > 0 && !CxRefused(l)) { sCxPick = id; break; }', '&& l.GetObjects<Plant>().Length > 0) { sCxPick = id; break; }'],
+    ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'return CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null;', 'return false;'],
+    ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
   ];
   let w2bad = 0;
   for (const [name, f, must, mut] of W2) {

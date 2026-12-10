@@ -271,7 +271,7 @@ namespace Ts3Fixes
                     Lot l = LotManager.GetLot(id);
                     // an untagged venue is must-load at world load (docs/376): its page-in never waits, so the lot is never clouded in game 2
                     if (l != null && l.Household == null && !(l.LotType != LotType.Residential && l.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined)
-                        && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0)) { sCxPick = id; break; }
+                        && (item == null ? l.GetObjects<Plant>().Length > 0 : CxItemAlarms(l, item) > 0) && !CxRefused(l)) { sCxPick = id; break; }
                 }
                 string r = "clouded-catchup: pick lot=" + (sCxPick == 0 ? "none" : "0x" + sCxPick.ToString("X16")) + " marked=" + ids.Count;
                 DiagLine(r);
@@ -316,6 +316,11 @@ namespace Ts3Fixes
             return n;
         }
 
+        // the pick must be a lot the re-cloud accepts (1209f sv-clouded-alarmcarry: a rabbit-hole lot was picked, refused, the job hollow)
+        static bool CxRefused(Lot l)
+        {
+            try { return RcWouldRefuse(l); } catch (Exception) { return true; }
+        }
         static string CxState(Lot lot)
         {
             int[] stages = new int[8];

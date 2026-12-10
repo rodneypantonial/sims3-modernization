@@ -287,6 +287,10 @@ static class RecloudTest
         Chk(RecloudCore.FxFate(false, false) == RecloudCore.kFxOrphanDrop, "effect fate: no slot parent drops with the lot");
         Chk(RecloudCore.FxFate(true, true) == RecloudCore.kFxOwned, "effect fate: owner on the lot remakes it");
         Chk(RecloudCore.FxFate(true, false) == RecloudCore.kFxOwnerOffLot, "effect fate: owner off the lot refuses");
+        // 1209f: the pins a re-cloud refuses (the catch-up pick skips them)
+        Chk(RecloudCore.PinReason(true, false, true) == "pinned: rabbit hole", "pin: a rabbit hole always pins");
+        Chk(RecloudCore.PinReason(false, true, false) == "pinned: urnstone" && RecloudCore.PinReason(false, true, true) == null, "pin: an urnstone pins only without stable ids");
+        Chk(RecloudCore.PinReason(false, false, false) == null, "pin: an ordinary object does not pin");
         // §112 drop-born objects (12-07 SV Central Park festival: left=56 <no script>, ids newer than every vector object)
         // docs/370 §114 item 1: in-census diff rows in clouded-objdiff.ts ROW shape
         Chk(RecloudCore.DiffRow(0x7D6F001A00D62480UL, "missing", RecloudCore.EffectLine(0xF87500F611A1E000UL, 0x6fdb3ffeUL), "Stereo") == "cloudedborn: objdiff lot=0x7D6F001A00D62480 kind=missing class=<no_script> key=fx:6FDB3FFE id=- pos=- owner=F87500F611A1E000/Stereo", "diff row: effect by owner + instance");

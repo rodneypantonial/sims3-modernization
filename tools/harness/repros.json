@@ -250431,6 +250431,17 @@
     "bug": "docs/370 §10.1 / §10.2: born clouding on save load (seam 1, deferred bind): a save load clouded nothing",
     "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
     "save": "menu",
+    "regexCases": {
+      "cloudedborn: status left 0 marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 1 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 deferred 0"
+        ]
+      }
+    },
     "note": "NOT RUN (2026-12-08). Harness save made in the job: new game Sunset Valley (first visit, nothing born), census + save while paused, reload (deferred + held), save again (all page in), round trip against the census, reload, live 120 s, save again.",
     "expect": "censusdump written; defer-list-written lots>0; defer-match yes; hold lots>0; saveload in lot bound>0; household deferred 0; pageone in yes equal yes; saveload-roundtrip differs 0 pending 0; deferred 0 after every save",
     "steps": [
@@ -250513,7 +250524,25 @@
             "status"
           ]
         },
-        "note": "first visit: no born lots",
+        "note": "first visit: no born lots; polls until the fill is done (sv-saveload 1209f: left 1 marks 1, 17 s after Play)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left 0 marks [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)"
+        },
         "mustMatch": "cloudedborn: status left 0 marks [1-9]"
       },
       {
