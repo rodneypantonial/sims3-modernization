@@ -9292,3 +9292,7 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 ## 766. All-on compare 3: the Egypt +8 is the stone and its parts (2026-12-10, docs/370 §194, built, not run)
 
 - [inferred] The 8 new census lines at the re-cloud page-in are the WeatherStone EA spawned while the lot was out plus its native parts (owned effects, objects slotted to it). Basis: `TrySpawnWeatherStone` creates exactly one script object [verified, source]; the part list is not read from a log (EA log not on this laptop). Check: Egypt re-cloud sweep logs `recloud stone-made` for the lines and none remains in `grew`; a part not slotted to / owned by the stone stays growth and names itself.
+
+## 767. All-on compare 4: the France panels are remade, not extra (2026-12-10, docs/370 §195, built, not run)
+
+- [inferred] The `objects=64/66 missing TreasureChestKeystonePanelx2` lot read short because the roll destroyed the mark's two panels and the remade ones are kept (out of count and census). Basis: `ResetTreasureChestSettings` destroys and re-parents a panel [verified, source]; the kept panel being already in the lot vector at the check is [inferred] from the §171 231/230 case. Check: France roundtrip logs `remade-paired paired=2 unlisted=0` and `census=equal`; `unlisted>0` means the attach timing matters and the attach-signal route is needed.
