@@ -2086,7 +2086,7 @@ namespace Ts3Fixes
         {
             {
                 int st = CloudedIc.PagedState(Lo(id), Hi(id));
-                if (!RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RcPose(id); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
+                if (!RecloudCore.SavePageIn(st) && !FpoKillPending(id)) { sRcSaved[id] = r.Census; sRcSavedPose[id] = RecloudCore.KeepPose(r.Pose, RcPose(id)); DiagLine("recloud save keep lot=0x" + id.ToString("X16") + " state=" + st + " same=" + (r.Same ? 1 : 0)); return; }
                 long t0 = CbNowUs();
                 CbPageIn(id, "save");
                 // the check needs the objects' script init (the host's next simulate pass): yield when the save runs in a task
