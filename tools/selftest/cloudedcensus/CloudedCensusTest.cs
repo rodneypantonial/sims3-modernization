@@ -307,6 +307,37 @@ static class CloudedCensusTest
         live.RemoveAll(delegate(FakeAlarm f) { return f.Key == "TestSpread" || f.Key == "StateChangeObjects"; });   // ExtinguishFire disposes them
         order.Clear();
         Check(RunFake(live, 6, 100, sh, out capped, order) == 0, "fire: damped first, no burn fire at page-in");
+        // docs/370 §54.8 season jump. Log: Fall began at tick 100, Winter at 200, Spring at 300 (log started at tick 0); today = Spring (300+).
+        {
+            long[] lt = { 100, 200, 300 }; int[] ls = { CloudedCore.kSeasonFall, CloudedCore.kSeasonWinter, CloudedCore.kSeasonSpring };
+            int W = CloudedCore.kSeasonWinter, SP = CloudedCore.kSeasonSpring, SU = CloudedCore.kSeasonSummer, FA = CloudedCore.kSeasonFall;
+            Check(CloudedCore.SeasonAt(lt, ls, 0, 50, SP) == SU, "season: before the first logged transition (Fall) it was Summer");
+            Check(CloudedCore.SeasonAt(lt, ls, 0, 150, SP) == FA && CloudedCore.SeasonAt(lt, ls, 0, 250, SP) == W && CloudedCore.SeasonAt(lt, ls, 0, 350, SP) == SP, "season: each tick reads the last transition at or before it");
+            Check(CloudedCore.SeasonAt(lt, ls, 0, 200, SP) == W && CloudedCore.SeasonAt(lt, ls, 0, 199, SP) == FA, "season: the boundary tick belongs to the new season");
+            Check(CloudedCore.SeasonAt(lt, ls, 120, 50, SP) == SP, "season: before the log started = today's season (collapse)");
+            Check(CloudedCore.SeasonAt(new long[0], new int[0], 0, 50, W) == W, "season: empty log = today's season");
+            Check(CloudedCore.SeasonBefore(SU) == SP && CloudedCore.SeasonBefore(SP) == W && CloudedCore.SeasonBefore(W) == FA && CloudedCore.SeasonBefore(FA) == SU, "season: cycle Spring Summer Fall Winter");
+            // summer -> winter (today winter, frost on): summer days grow, winter days skip; vanilla-today would skip both
+            Check(CloudedCore.SeasonJumpAction(false, true, false, true, true) == CloudedCore.kSjGrow, "summer day, winter today: growth step alone");
+            Check(CloudedCore.SeasonJumpAction(false, true, true, true, true) == CloudedCore.kSjSkip, "winter day, winter today: skipped");
+            // winter -> spring (today thawed): winter days skip, spring days call EA's own callback (it flips the flags itself)
+            Check(CloudedCore.SeasonJumpAction(false, true, true, false, true) == CloudedCore.kSjSkip, "winter day, spring today: skipped (old code grew it)");
+            Check(CloudedCore.SeasonJumpAction(false, true, false, false, true) == CloudedCore.kSjCall, "spring day, spring today: EA callback as before");
+            // greenhouse / indoor: no dormancy in any season, every day calls
+            Check(CloudedCore.SeasonJumpAction(true, true, true, true, true) == CloudedCore.kSjCall && CloudedCore.SeasonJumpAction(true, true, false, true, true) == CloudedCore.kSjCall, "greenhouse / indoor plant: every day calls, in winter too");
+            // unknown season (log not covering) or a lot without auto-grow: as before
+            Check(CloudedCore.SeasonJumpAction(false, false, true, true, true) == CloudedCore.kSjCall, "season unknown: collapse to the callback");
+            Check(CloudedCore.SeasonJumpAction(false, true, false, true, false) == CloudedCore.kSjCall, "no auto-grow step: the callback");
+            // a window spanning the boundary: 6 daily days, 3 before tick 200 (Fall, Summer) and 3 after (Winter), today winter, frost on
+            int grow = 0, skip = 0;
+            for (int d = 0; d < 6; d++)
+            {
+                long tick = 140 + d * 20;   // 140..240, boundary at 200
+                int a = CloudedCore.SeasonJumpAction(false, true, CloudedCore.SeasonAt(lt, ls, 0, tick, W) == W, true, true);
+                if (a == CloudedCore.kSjGrow) grow++; else if (a == CloudedCore.kSjSkip) skip++;
+            }
+            Check(grow == 3 && skip == 3, "window across the boundary: 3 fall days grow, 3 winter days skip (not 6 skipped)");
+        }
         // fishing spot net state: active 8:00, deplete 10:00, inactive 20:00. Out 9:00 day 1 -> 21:00 day 2 (dt 36): inactive, deplete set
         Check(CloudedCore.FishNet(11, 23, 13, 36) == (CloudedCore.kFnDeactivate | CloudedCore.kFnDeplete), "fish: ends on the 20:00 deactivate, deplete after the last activate");
         // out 9:00 day 1 -> 15:00 day 2 (dt 30): last activate 8:00 day 2 after the 20:00 deactivate; deplete 10:00 day 2 after it

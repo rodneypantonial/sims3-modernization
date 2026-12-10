@@ -43,6 +43,7 @@ namespace Ts3Fixes
         static readonly List<int> sSmSeasonS = new List<int>();
         static readonly List<float> sSmMeltA = new List<float>();
         static EventListener sSmSeasonL, sSmMeltL;
+        static long sSmLogStart;   // docs/370 §54.8: the clock when the log began; earlier times are unknown (season jump collapses to today)
 
         // CbWorldLoaded: this world's log starts empty; listeners only while the switch is on
         static void SmWorldLoaded()
@@ -50,7 +51,8 @@ namespace Ts3Fixes
             sSmSeasonT.Clear(); sSmSeasonS.Clear(); sSmMeltT.Clear(); sSmMeltA.Clear();
             try { if (sSmSeasonL != null) EventTracker.RemoveListener(sSmSeasonL); if (sSmMeltL != null) EventTracker.RemoveListener(sSmMeltL); } catch (Exception) { }
             sSmSeasonL = sSmMeltL = null;
-            if (!CbSeasonOn()) return;
+            sSmLogStart = SimClock.CurrentTicks;
+            if (!CbSeasonOn() && !Instantiator.kCloudedCatchUpSeasonJump) return;
             try
             {
                 sSmSeasonL = EventTracker.AddListener(EventTypeId.kSeasonTransition, SmOnSeason);

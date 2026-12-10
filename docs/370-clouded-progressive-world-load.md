@@ -2514,7 +2514,7 @@ Deterministic (spoil, ageing, lifespans without jitter): equal to vanilla. Rando
 wax, wildflower jitter): the draws are EA's own calls from the global stream, so each result is from EA's distribution with the
 right number of draws, but not vanilla's exact sequence (vanilla's sequence depends on every other draw in the world; there is no
 per-object stream to replay). A household Sim visiting the lot sees a plausible garden. Plant dormancy is read from today's season
-for every replayed day [inferred, I-660-76].
+for every replayed day [verified wrong across a season change, I-660-76: fixed by §54.8 `kCloudedCatchUpSeasonJump`].
 
 Log: `clouded-catchup: lot=0x... mechanisms=Plant.EvaluatePlantGrowth:6,... dt=52.0h fires=N moved=M plants=P
 plants-without-alarm=Q [capped] [threw=T]`; `unknown-scope` / `household` lines fire nothing. `plants-without-alarm` > 0 would mean
@@ -2647,6 +2647,41 @@ wiring: switches ON in source and tuning XML, `CxFireDamp` between the exits and
 Harness asserts (queue `clouded-catchup-plausible-1210`): `catchupstate` must show `dead=0 weeds=0 fruit-off-harvest=0`, `fires=0`,
 spoiled <= food; the catch-up line must not show `lost=` >= 26 (no lot loses more than 25 objects to catch-up) or `threw=`.
 Household / selected / unknown-scope exits unchanged (`mechanisms=none ... household` / `unknown-scope`). Ledger docs/51 §776.
+
+### 54.8 Plants and fruit across a season change (2026-12-10, `bugfix/catchup-season-jump-1210`, built, NOT RUN, queue `clouded-catchup-season-jump-1210` not chained; ledger §778)
+
+Rodney 12-10: plants and fruit differ per season; what happens when a lot is paged out in summer and paged in in winter?
+
+**What vanilla does [verified, decompiled `Plant` / `HarvestPlant`, Steam 1.67].** `Plant.UpdateSeasonalState` (private; run at
+`OnCreation`, `OnStartup`, `UpdateVisuals` and first thing in the daily `EvaluatePlantGrowth` alarm, 5:00 + up to 15 min) sets three
+flags from the Seasons state: `mFallColorState` (`TreeAutumnColorAmount` > 0.5), `mLeaflessState` (`TreeLeavesCoverage` < 0.5) and
+`mDormant` (`FrostLevel` > 0.5, plus the leaf coverage for trees). They follow frost and leaf cover, not the season id.
+
+| plant | winter / frost | fruit | source |
+|---|---|---|---|
+| outdoor plant (any kind) | dormant: `EvaluatePlantGrowth` returns before growth, water use and the death check (`GrowthProgress <= min`), so **no growth, no wilt, no death from winter** | none new: `CreateHarvestables` is skipped while dormant or leafless; fruit already hanging stays until its own timeout alarm (`DeleteHarvestables`), unless the plant has a leafless visual | [verified] `Plant.cs` `EvaluatePlantGrowth`, `HarvestPlant.CreateHarvestables` |
+| fruit tree (`PlantLargeTree`, the only kind with a leafless "Winter" and fall "Fall" material) | dormant and leafless as leaf cover and frost say | **fruit is seasonal through leaf cover only**: when the state flips to leafless or dormant while at Harvest, `CheckForDeleteHarvestables` -> `DeleteHarvestables` (fruit fades, plant goes to Mature, or dies when it cannot produce more: `mBarren`); no fruit is made again until leaves return | [verified] `GetLeaflessMaterialStateName`, `CheckForDeleteHarvestables` (needs `HasLeaflessVisualState`) |
+| bush, vine, ghost chili, coffee | frosted material when dormant | no leafless visual, so a flip does not delete fruit; the timeout does | [verified] `GetFrostedMaterialStateName` |
+| greenhouse or indoor (`World.IsPosInsideGreenhouse`, or `!IsOutside` and `IsShelteredFromPrecipitation`) | the else branch clears all three flags: **never dormant, leafless or fall-coloured in any season**; grows every day | fruit as in summer | [verified] `UpdateSeasonalState`; a plant under a porch roof counts as sheltered with `plantroofshelter` (Batch593Logic) |
+| auto-grow lot (every non-household lot: `PlantHelper.IsLotAutoPlantGrow`) | dormant plants skip `AutoGrow` too (it sits after the dormant return); a dead plant is revived by `AutoGrow` on the next non-dormant day | as above | [verified] `EvaluatePlantGrowth`, `AutoGrow` |
+
+There is no per-plant season table (`PlantDefinition` has no season field): "seasonal fruit" is only the leaf and frost state above [verified]. The only winter death path is the barren one: leaving Harvest with `CanProduceMoreHarvestables` false marks the plant barren and dead; on an auto-grow lot it is revived by the first non-dormant day.
+
+**Wrong cases in the §54.2 replay (static, read in our code).**
+(a) [verified] The replay calls EA's callback, which reads today's frost first. Summer page-out, winter page-in: the first fire flips the plant dormant and every replayed day, summer ones included, returns at the dormant check: **no growth at all** (vanilla grew the summer days). Winter page-out, spring page-in: the callback un-freezes the plant on its first fire, so every replayed day grows, **winter days included** (vanilla grew none of them).
+(b) [verified] The flip to dormant deletes fruit on a leafless-visual plant at the first fire, before the replayed summer days could make any: harmless to the end state, and the same as vanilla's flip. A bush keeps its fruit until the timeout: also as vanilla. No off-season fruit is made because `CreateHarvestables` is blocked while the flags are set. Not wrong, no change.
+(c) [verified] Winter cannot kill or wilt a plant (see the table). The barren death after the flip is vanilla's too. No change.
+(d) = (a) winter to spring (growth through winter days).
+(e) [inferred, I-778-2] `OnStartup` (which runs `UpdateSeasonalState`) may not run for a paged-in object; the daily alarm then sets it up to a day late. Closed by the step below.
+
+**Fix (`kCloudedCatchUpSeasonJump`, default OFF in source, ON in the test package).** Per replayed growth day (`CxSjAction` -> `CloudedCore.SeasonJumpAction`), the season comes from the memory-only log of `kSeasonTransition` (`sSmSeasonT/S`, started at world load; it is also listened to when only this switch is on; nothing is saved; `CloudedCore.SeasonAt`):
+- greenhouse / indoor / roofed plant: the callback as before, every day (no dormancy in any season);
+- a day whose season is Winter: skipped (dormant, no growth: vanilla);
+- a non-winter day while today is frozen (`FrostLevel` > 0.5): the callback would return at the dormant check, so the seasonal flags are cleared (`mDormant`, `mLeaflessState`: the state of a non-winter day, so fruit can form) and EA's `AutoGrow` runs alone (auto-grow lots only);
+- anything else (no log for that time, a lot without auto-grow, today thawed): EA's callback as before (it flips the flags itself).
+After the replay every plant gets EA's `UpdateVisuals()` once (public: `UpdateSeasonalState` + `UpdateMaterialState`; the private method is swapped by `plantdormantflip` so it is not invoked by reflection): the dormant / leafless / frosted look of today, and fruit of a leafless tree fades as in vanilla. Collapse reasons (today's season for the day, as before): a replayed time before the log started (a save list's day 0) or no transition logged; the whole window then behaves as §54.2. Dormancy = Winter [inferred, I-778-1]: frost can start late in Fall and end early in Spring, so a boundary day can differ by one day. The 240 h plant window (§54.7) bounds the cost: <= 10 days x plants, no more than before.
+
+**Tests.** Unit (`tools/selftest/cloudedcensus`): season at a tick (before the first transition, each season, the boundary tick, before the log start, empty log, the cycle); summer day with winter today = grow step; winter day = skip; winter day with spring today = skip (old code grew it); spring day = callback; greenhouse / indoor in winter = callback; unknown season and no auto-grow = callback; a 6-day window across the boundary = 3 grow + 3 skip. 8 mutants (skip dropped, sheltered skipped, unknown trusted, grow without frost today, grow without the auto-grow step, no season before the first transition, log start ignored, first transition not last), all killed (145/145 in the suite). Wiring: switch in source (OFF) and tuning XML, season step between the exits and the callback, `UpdateVisuals` after `CatchUpRun`. Repro `clouded-catchup-season-jump` (Sunset Valley, needs Seasons): a non-household lot with plants (`catchuppick`); two summer days then two winter days (`test_env` fixed season = EA `ForceRequestSeason`, hour jumps), once loaded (control) and once born, then paged in. The state line now carries `dormant=`, `leafless=`, `season=<season>/frost<level>`, `seasonlog=`. Asserts (queue `clouded-catchup-season-jump-1210`, NOT chained): `season-skip` >= 1 and `season-upd` >= 1 in the catch-up line, `fruit-off-harvest=0`, `fires=0`, no `threw=`, no `season=none`; compare by eye: `dormant` / `leafless` equal the control, `dead` <= control. Household / unknown-scope exits unchanged.
 
 ## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
 

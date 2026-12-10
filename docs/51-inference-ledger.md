@@ -8298,7 +8298,7 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-660-55 | 370 §47 | `PlaceLotWizardCheck` imports the festival venue onto a target lot that may be born; page-in afterwards would layer the old lot's objects onto the venue. Check: read the import path for a target-lot clear/bulldoze and whether it reads the lot's objects. |
 | I-660-56 | 370 §47 | A vacation world's born load happens only on a travel arrival (`IsTravelling`), never via the harness `load_world`; B1/B2 need a travel step. |
 | I-660-75 | 370 §54.2 | A born lot's page-in makes its world-file objects through `OnCreation` as a new game does, so plants, wildflowers and trash cans get the alarms the catch-up replays (log `plants-without-alarm` checks it). |
-| I-660-76 | 370 §54.2 | Reading plant dormancy from today's season for every replayed day changes the result only across a season change inside dt (dormant days skip growth). |
+| I-660-76 | 370 §54.2 | Reading plant dormancy from today's season for every replayed day changes the result only across a season change inside dt (dormant days skip growth). RESOLVED 12-10 §778: [verified] true (summer to winter: no growth at all; winter to spring: winter days grow); fixed per day by 370 §54.8. |
 | I-660-77 | 370 §54.2 | A whole-day repeating alarm on a lot object was set with `AddAlarmDay` (clock phase); other repeating alarms count from the call. |
 | I-660-78 | 370 §54.1 | Newspaper delivery serves households only, so a born lot without a household misses none. |
 | I-660-79 | 370 §43.6 G9 | Refines V06: a born lot is always auto-grow (`IsLotAutoPlantGrow`), so water, weeds and fertilizer are reset daily; a paged-in plant differs in growth stage and fruit only. |
@@ -9340,3 +9340,12 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, Fire.cs] spread every 5 min (`kSpreadFrequency`), lifetime 180 min, up to 35 fires per lot; `StateChangeObjects` destroys burnt objects and leaves `AshPile`s; `ExtinguishFire` destroys the fire and the spread fires on its burning objects' tiles.
 - [verified, BeekeepingBox.cs] `ProduceHoney` every 5 h up to `kHoneyStorageLimit` 5; at the limit it removes the alarm from `AlarmManager.Global`, but the alarm lives on the lot manager (an EA bug: it keeps firing and returning).
 - [verified, FishingSpotData.cs] `ActivateSpot` sets active and clears the deplete flag and the catch count; `DepleteSpot` only sets the flag; `DeactivateSpot` clears active and stops the VFX: the net state is the last of each.
+
+## 778. Plants and fruit across a season change in the uncloud catch-up (2026-12-10, docs/370 §54.8, built, not run)
+
+- [verified, Plant.cs] `UpdateSeasonalState` sets dormant from `FrostLevel` > 0.5, leafless from `TreeLeavesCoverage` < 0.5; a greenhouse or sheltered indoor plant takes the else branch and is never dormant. A dormant plant returns from `EvaluatePlantGrowth` before growth, water use and the death check: winter never kills or wilts a plant. I-660-76 resolved: the old replay read today's frost for every day.
+- [verified, Plant.cs / HarvestPlant.cs] only `PlantLargeTree` has leafless and fall materials; `CheckForDeleteHarvestables` (fruit fade on a flip to dormant / leafless at Harvest) needs a leafless visual; `CreateHarvestables` is blocked while dormant or leafless; no per-plant season table in `PlantDefinition`.
+- [inferred] I-778-1: a replayed day is dormant when its season is Winter (frost follows the season; a Fall or Spring boundary day can differ by one day). Check: `catchupstate` `dormant=` and `leafless=` of the paged-in lot equal the loaded control after summer then winter.
+- [inferred] I-778-2: `Plant.OnStartup` may not run for a paged-in object, so a plant would get its seasonal state at the next 5:00 alarm. `UpdateVisuals()` once after the replay closes it either way. Check: `season-upd` = plants in the catch-up line and `dormant=` right after the page-in.
+- [inferred] I-778-3: `ForceRequestSeason` (test_env fixed) raises `kSeasonTransition` like a natural change, so the memory log sees it. Check: `seasonlog=` >= 2 in the state line before the page-in.
+

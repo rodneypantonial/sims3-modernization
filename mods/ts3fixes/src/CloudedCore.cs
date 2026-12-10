@@ -829,6 +829,38 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/370 §54.8 season jump: a plant growth day replays with the season of the replayed day, not today's. EA season ids
+        // (Sims3.SimIFace.Enums.Season): Summer 1, Fall 2, Winter 4, Spring 8. Plant dormancy is frost > 0.5 [verified Plant.UpdateSeasonalState];
+        // frost follows the season, so a replayed day is dormant when its season is Winter [inferred, I-660-77].
+        public const int kSeasonSummer = 1, kSeasonFall = 2, kSeasonWinter = 4, kSeasonSpring = 8;
+        public static int SeasonBefore(int season)
+        {
+            switch (season) { case kSeasonSummer: return kSeasonSpring; case kSeasonFall: return kSeasonSummer; case kSeasonWinter: return kSeasonFall; default: return kSeasonWinter; }
+        }
+        // the season at a tick, from the memory log of season transitions (times ascending, ids = the season that began) kept since
+        // logStart; cur = today's season. Before the log starts the season is unknown: today's (collapse, never a guess).
+        public static int SeasonAt(IList<long> times, IList<int> seasons, long logStart, long tick, int cur)
+        {
+            if (times == null || seasons == null || tick < logStart) return cur;
+            int n = Math.Min(times.Count, seasons.Count);
+            if (n == 0) return cur;
+            if (tick < times[0]) return SeasonBefore(seasons[0]);
+            int k = 0;
+            for (int i = 0; i < n; i++) if (times[i] <= tick) k = i;
+            return seasons[k];
+        }
+        // what one replayed plant growth day does: kSjCall = EA's EvaluatePlantGrowth as today, kSjSkip = no growth (a dormant day),
+        // kSjGrow = the growth step alone (AutoGrow) with the seasonal flags cleared, because today's frost would stop the callback (only when today is dormant).
+        // A greenhouse or indoor plant is sheltered: no dormancy in any season [verified], so its days always call. Without the
+        // auto-grow step (a lot that is not auto-grow) or the season log the day calls as before.
+        public const int kSjCall = 0, kSjSkip = 1, kSjGrow = 2;
+        public static int SeasonJumpAction(bool sheltered, bool seasonKnown, bool thenWinter, bool nowDormant, bool canGrow)
+        {
+            if (sheltered || !seasonKnown) return kSjCall;
+            if (thenWinter) return kSjSkip;
+            return nowDormant && canGrow ? kSjGrow : kSjCall;   // today not dormant: the callback itself flips the flags and grows
+        }
+
         public const int kFnActivate = 1, kFnDeactivate = 2, kFnDeplete = 4;
         public static double DailyLastFire(double leftH, double dtH)
         {
