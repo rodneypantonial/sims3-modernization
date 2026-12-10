@@ -9327,3 +9327,12 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `FirefighterPole.OnStartup` creates its `FirefighterPoleRim` (EP2) with `CreateObjectOutOfWorld`; the rim never slot-parents to the pole and `ImportContent` returns false, `CleanupOrphanedRims` destroys rims without a pole parent at world load.
 - [inferred] vanilla lot load therefore makes the same rims as our page-in (no vanilla run read; follows from source plus startup running on every load). Check: next TB census page-in reads `census=equal`, objects 294/294 on lot 0x6C11002FED8BD860; an unpaired rim still FAILs.
+
+## 956. Urnstone rhhh read before init: leave on an ownerless stand-in (2026-12-10, docs/370 §199, source + selftests, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-956-1 | 370 §191, §199 | The `rhhh read before init` of world-builder dead Sims comes from `Urnstone.WorldBuilderDeathProcessSim` -> `CareerManager.LeaveAllJobs(kDied)` on a parked career whose building object is missing; EA then runs `LeaveJobNow` on a stand-in with null `Owner` and empty `Workers` | decompiled Urnstone.cs:3385-3403, CareerManager.cs:906, Career.cs:3663; RhHhLendCore; logged caller chain (morning-decisions 1209) | static | as stated | - | verified (was inferred in §191) |
+| V-956-2 | 370 §199 | No NRE and no wrong household decision: `LeaveJobNow` null-checks the owner; a household-less Sim is unknown scope = household; the gate pages in or yields | Career.cs:3663-3722; RhScope, CloudedRhGateCore.Gate | static | as stated | - | verified |
+| V-956-3 | 370 §199 | The stand-in skips EA's per-worker step (other workers' `RemoveCoworker(dead)`, boss reset); a household worker could keep a dead boss (`CheckBoss` keeps a valid description) | Career.cs:3670-3693, 4498-4513; Occupation.cs:2986 | selftest rhhousehold (fix: RhLjOrphanLeave) | `rhleave orphan cleanup` lines, careers compare equal | a dead boss or coworker left on a worker of that building | verified (source), fix not run |
+| I-956-4 | 370 §199 | The rabbit hole is missing right after the gate's page-in because a born lot's objects initialise over frames (or the owner id names no live object for a world-builder dead Sim) | `rhlive page-in lots=4` then `GetObject(owner)` null | log the page-in rc and the owner id's lot at the next careers-park-all run | object found a frame later | owner id names no object | inferred |

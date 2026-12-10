@@ -407,7 +407,46 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedborn: rhleave threw " + x.GetType().Name + " " + why); if (l == null && RhHhParkedOcc(c)) l = RhHhLend(d, why); }
             return l;
         }
-        static void RhLjExit(List<RhHhLent> l) { if (sLjDepth > 0) sLjDepth--; RhHhUnlend(l); }
+        static void RhLjExit(List<RhHhLent> l) { if (sLjDepth > 0) sLjDepth--; RhLjOrphanLeave(l); RhHhUnlend(l); }
+
+        // docs/370 §199: a leave that ran on a stand-in without its building (rhhh read before init: Urnstone.WorldBuilderDeathProcessSim
+        // -> CareerManager.LeaveAllJobs(kDied), sv-careers-park-all 1209) iterated no CareerLoc.Workers; EA's per-worker step of
+        // Career.LeaveJobNow runs here on vanilla's Workers of that building (the other waiting careers, parked or held), any scope.
+        static void RhLjOrphanLeave(List<RhHhLent> l)
+        {
+            if (l == null) return;
+            foreach (RhHhLent x in l)
+            {
+                try
+                {
+                    SimDescription dead = x.C.OwnerDescription;
+                    CareerManager cm = dead == null ? null : dead.CareerManager;
+                    bool inMgr = cm != null && (cm.Occupation == x.C || cm.School == x.C);
+                    if (dead == null || !CloudedRhGateCore.OrphanLeaveOwed(x.L.Owner == null, inMgr)) continue;
+                    List<SimDescription> ws = new List<SimDescription>(sRhHhParked.Keys);
+                    foreach (SimDescription w in sRhHeld.Keys) if (!sRhHhParked.ContainsKey(w)) ws.Add(w);
+                    int cw = 0, boss = 0;
+                    foreach (SimDescription w in ws)
+                    {
+                        CareerManager wm = w == null ? null : w.CareerManager;
+                        RhHeld h; sRhHeld.TryGetValue(w, out h);
+                        List<Career> seen = new List<Career>();
+                        foreach (Occupation o in new Occupation[] { wm == null ? null : wm.Occupation, wm == null ? null : wm.School, h == null ? null : h.Job, h == null ? null : h.School })
+                        {
+                            Career c = o as Career;
+                            if (c == null || seen.Contains(c)) continue;
+                            seen.Add(c);
+                            if (!CloudedRhGateCore.SameWorkplace(w == dead, (ulong)c.Guid, (ulong)x.C.Guid, ((ObjectGuid)sRhOwner.GetValue(c)).Value, x.G.Value)) continue;
+                            if (c.Coworkers.Contains(dead)) cw++;
+                            c.RemoveCoworker(dead);
+                            if (c.Boss == dead) { c.SetBoss(null); boss++; }
+                        }
+                    }
+                    RhLjLog("cloudedborn: rhleave orphan cleanup sim=" + dead.FullName + " job " + RhOcc(x.C) + " coworkers " + cw + " bosses " + boss);
+                }
+                catch (Exception e) { ShortcutLog("cloudedborn: rhleave orphan cleanup threw " + e.GetType().Name); }
+            }
+        }
 
         // a mod career type with its own LeaveJobNow / LeaveJob override we did not hook: its own code ran before our frame (logged once)
         static void RhLjPartialCheck(Career c)

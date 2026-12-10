@@ -137,6 +137,15 @@ static class RhGateTest
             Check(b == (parked && !vnull && !same && !ours), "relocation rule parked " + parked + " null " + vnull + " same " + same + " ours " + ours);
         }
         Check(rlBlocked == 1 && rlPassed == 15, "relocation: exactly one blocked row (" + rlBlocked + "/" + rlPassed + ")");
+        // sec. 199: EA's per-worker leave step is owed only for an ownerless stand-in whose career left the manager
+        foreach (bool si in tf) foreach (bool inMgr in tf)
+            Check(CloudedRhGateCore.OrphanLeaveOwed(si, inMgr) == (si && !inMgr), "orphan leave owed standIn " + si + " inManager " + inMgr);
+        // vanilla Workers of the out building: another Sim, same career guid, same (valid) owner id
+        Check(CloudedRhGateCore.SameWorkplace(false, 7, 7, 0x55, 0x55), "workplace: coworker at the same building");
+        Check(!CloudedRhGateCore.SameWorkplace(true, 7, 7, 0x55, 0x55), "workplace: the leaver itself is no worker");
+        Check(!CloudedRhGateCore.SameWorkplace(false, 8, 7, 0x55, 0x55), "workplace: other career at the same building");
+        Check(!CloudedRhGateCore.SameWorkplace(false, 7, 7, 0x56, 0x55), "workplace: same career, other building");
+        Check(!CloudedRhGateCore.SameWorkplace(false, 7, 7, 0, 0), "workplace: no owner id matches nothing");
         // caller frames
         foreach (string ea in new string[] { "Sims3GameplaySystems", "Sims3GameplayObjects", "ScriptCore", "SimIFace", "UI", "Sims3Metadata", "Sims3StoreObjects" })
             Check(CloudedRhGateCore.FrameKind(ea) == 1, "EA assembly " + ea);

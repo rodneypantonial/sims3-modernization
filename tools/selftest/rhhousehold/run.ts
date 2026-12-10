@@ -200,6 +200,12 @@ const gCoreMutants: [string, string, string][] = [
   ['unhookedown: subtree ignored', 'for (Type b = t; b != null && b != root && root.IsAssignableFrom(b); b = b.BaseType)', 'for (Type b = t; b != null && b != root; b = b.BaseType)'],
   ['bind before the building is made', 'return buildingReady ? kBind : kLend;', 'return kBind;'],
   ['never binds', 'return buildingReady ? kBind : kLend;', 'return kLend;'],
+  ['orphan: owed without a stand-in', 'return standInNoBuilding && !stillInManager;', 'return !stillInManager;'],
+  ['orphan: owed while still employed', 'return standInNoBuilding && !stillInManager;', 'return standInNoBuilding;'],
+  ['workplace: leaver counted', 'return !isLeaver && leftOwner != 0 && owner == leftOwner && guid == leftGuid;', 'return leftOwner != 0 && owner == leftOwner && guid == leftGuid;'],
+  ['workplace: no owner id matches', 'return !isLeaver && leftOwner != 0 && owner == leftOwner && guid == leftGuid;', 'return !isLeaver && owner == leftOwner && guid == leftGuid;'],
+  ['workplace: any building', 'return !isLeaver && leftOwner != 0 && owner == leftOwner && guid == leftGuid;', 'return !isLeaver && leftOwner != 0 && guid == leftGuid;'],
+  ['workplace: any career', 'return !isLeaver && leftOwner != 0 && owner == leftOwner && guid == leftGuid;', 'return !isLeaver && leftOwner != 0 && owner == leftOwner;'],
 ];
 let gKilled = 0;
 for (const [name, from, to] of gCoreMutants) {
@@ -252,7 +258,13 @@ function gatePins(x: Src): string[] {
   pin(/sHkGateLjn = RhLjInstall\(\);/.test(x.gate) && /sHkGateCreate && sHkGateLjn; \}/.test(x.gate), 'pre-init leave hooks required for park (fail closed)');
   // inner frames only lend; the depth always comes back
   pin(/if \(sLjDepth > 0 \|\| d == null\) \{ sLjDepth\+\+; return RhHhParkedOcc\(c\) \? RhHhLend\(d, why\) : null; \}/.test(x.gate), 'inner leave frames lend only');
-  pin(/static void RhLjExit\(List<RhHhLent> l\) \{ if \(sLjDepth > 0\) sLjDepth--; RhHhUnlend\(l\); \}/.test(x.gate), 'exit restores depth and unlends');
+  pin(/static void RhLjExit\(List<RhHhLent> l\) \{ if \(sLjDepth > 0\) sLjDepth--; RhLjOrphanLeave\(l\); RhHhUnlend\(l\); \}/.test(x.gate), 'exit restores depth, owes the orphan-leave step, then unlends');
+  // docs/370 §199: a leave on a stand-in without its building (Urnstone world-builder deaths) gets EA's per-worker step
+  { const a = x.gate.indexOf('static void RhLjOrphanLeave('), b = x.gate.indexOf('catch (Exception e) { ShortcutLog("cloudedborn: rhleave orphan cleanup threw', a), body = a > 0 && b > a ? x.gate.slice(a, b) : '';
+    pin(body.includes('bool inMgr = cm != null && (cm.Occupation == x.C || cm.School == x.C);') && body.includes('CloudedRhGateCore.OrphanLeaveOwed(x.L.Owner == null, inMgr)'), 'orphan step only after a leave on an ownerless stand-in');
+    pin(body.includes('new List<SimDescription>(sRhHhParked.Keys)') && body.includes('foreach (SimDescription w in sRhHeld.Keys) if (!sRhHhParked.ContainsKey(w)) ws.Add(w);') && body.includes('h == null ? null : h.Job, h == null ? null : h.School'), 'orphan step walks parked and held careers (vanilla Workers of the out building)');
+    pin(body.includes('CloudedRhGateCore.SameWorkplace(w == dead, (ulong)c.Guid, (ulong)x.C.Guid, ((ObjectGuid)sRhOwner.GetValue(c)).Value, x.G.Value)'), 'orphan step matches career guid + owner id');
+    pin(body.includes('c.RemoveCoworker(dead);') && body.includes('if (c.Boss == dead) { c.SetBoss(null); boss++; }'), "orphan step = EA's RemoveCoworker + boss reset"); }
   pin((x.gate.match(/sLjDepth--;\s*return kLjSkip;/g) || []).length === 2, 'both skip paths restore the depth');
   // the pre-init caller: a mod's invalid-location leave of a parked career; deferred, never dropped
   pin(/bool mod = reason == CloudedRhGateCore\.kReasonInvalid && RhLjModCaller\(out who, out by\);/.test(x.gate), 'mod caller read for kJobBecameInvalid');
@@ -417,6 +429,11 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'rhjoin notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it leaves', '//'],
   ['gate', 'rhgate notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it changes', '//'],
   ['proxy', 'drop diag reads Career.Locations', ' + " by " + by;   // no Career Locations', ' + " by " + by + c.Locations.Count;   //'],
+  ['gate', 'orphan step never called', 'sLjDepth--; RhLjOrphanLeave(l); RhHhUnlend(l); }', 'sLjDepth--; RhHhUnlend(l); }'],
+  ['gate', 'orphan step skips held Sims', 'foreach (SimDescription w in sRhHeld.Keys) if (!sRhHhParked.ContainsKey(w)) ws.Add(w);', ''],
+  ['gate', 'orphan step keeps the dead boss', 'if (c.Boss == dead) { c.SetBoss(null); boss++; }', ''],
+  ['gate', 'orphan step keeps the coworker', 'c.RemoveCoworker(dead);', ''],
+  ['gate', 'orphan step ignores the manager', 'bool inMgr = cm != null && (cm.Occupation == x.C || cm.School == x.C);', 'bool inMgr = false;'],
   ['proxy', 'load-drop not logged', 'CkDropLog("load-drop", pre,', 'if (false) CkDropLog("load-drop", pre,'],
   ['gate', 'unparked leave not logged', 'if (CkDropRoom("leave-run")) { RhLjModCaller', 'if (false) { RhLjModCaller'],
   ['gate', 'leave-unbound not logged', 'hk.Job != c && hk.School != c', 'false'],
