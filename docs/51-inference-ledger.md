@@ -9470,6 +9470,13 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - I-785-3 [inferred] no save is written except through the two hooked EA calls (a mod saver calls them too); a writer outside them would save at most the alarms due within the hour 2 h later.
 - I-785-4 [verified, SimClock.cs] `UpdateAlarmTime(+2 h)` then `(-2 h)` returns the same tick count: `ConvertToTicks` is `(long)(time * ticks-per-hour)` in float, exact for whole hours and symmetric under truncation. Still checked: `moved=` equal in both jobs of the queue.
 
+## 793. Generic object catch-up G0: classification, log, counters (2026-12-10, docs/403 §4.7, built, not run)
+
+- [verified, self-test genericcatchup] the 97 non-leave P/R/D/T/H rows of `docs/data/generic-catchup-families.csv` equal `GenericCatchUpCore.kRows`, 27 of them `never`; 17 core mutants and the never-seed mutant are killed.
+- I-793-1 [inferred] objects held by a Sim are on the lot's `GetObjects` list with the Sim as their parent; objects in a Sim's inventory are not on the list and are not classified. Check: `never-hh=` on a page-in where a household Sim carries an object.
+- I-793-2 [inferred] no general per-object owner field (household or Sim) exists on `GameObject`, so ownership is read from the lot's household and the parent chain only. Check: decompile grep for an owner field on `GameObject` / `ScriptObject`.
+- I-793-3 [inferred] every sweep page-in reaches `CxRun` (kCloudedCatchUp on, dt > 0 after a mark game), so one `clouded-generic:` line comes per paged-in lot. Check: in `clouded-generic-g0-1210`, the number of `clouded-generic:` lines equals the number of `clouded-catchup:` lines.
+
 ## 792. Generic object catch-up: census and design (2026-12-10, docs/403 §4, design only, not built)
 
 - [verified, inheritance scan of 3 core + Sims3StoreObjects + 61 Store S3SA decompiles] `Plant` has 8 subclasses, all in Sims3GameplaySystems; no Store assembly subclasses `Plant`. 376 object-owned alarm callback keys grouped in `docs/data/generic-catchup-families.csv`.

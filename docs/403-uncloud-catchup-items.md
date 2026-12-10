@@ -150,3 +150,52 @@ household lot never clouds. The state lands in EA's own fields, saved as vanilla
 | G4 census tool | script that rebuilds the families CSV from the census CSV + Store scan and fails on a callback without a family (keeps new Store items visible) | ~1 h |
 
 Order: G0, then G1 (coop) and G2 in parallel, then G3; G4 any time. Hazards stay with `kCloudedCatchUpFireDamp` (§54.7) plus G0's never list.
+
+### 4.7 G0 built (2026-12-10, `feature/generic-catchup-g0-1210` off `feature/catchup-cost-1210` 716d13a85 + this design; NOT RUN; ledger §793)
+
+Classification, log and counters only; **G0 applies nothing to the game.**
+
+- `GenericCatchUpCore.cs` (pure, self-test `tools/selftest/genericcatchup`): `kRows` = the 97 rows of
+  `docs/data/generic-catchup-families.csv` whose policy is not `leave` (families P/R/D/T/H, policy names with spaces as dashes), in
+  family order P R D T H. The self-test fails when the CSV and the table differ in either direction. `Classify(chain, exempt)` takes an
+  object's type names, most derived first. The rules, in order:
+  1. A household, selected or unknown-scope object is `never-hh`.
+  2. Otherwise a `never` row anywhere on the chain (CSV `never`, 27 rows, plus the seed `kNeverSeed` = FishTank, FishBowlBase,
+     CowPlant for I-792-3) gives `never`.
+  3. Otherwise the most derived type with a row names the family (one type with rows in two families: P before R before D before T
+     before H; the coop is R, the ice cream maker is D).
+  4. Otherwise the object is `none`.
+  `Policy(key)`, `Missed(dt, next, period)` and `Calls(policy, missed, steps, damp)` are the closed forms of §4.4 for G1-G3. They are
+  tested, but nothing in the game calls them yet.
+- `GenericCatchUp.cs`: `GcClassify(lot, id, objs, dt)` runs at the top of `CxRun`, which is the first slice of the existing catch-up
+  run (page-in and re-cloud, after the §54.10 ordering). It runs before CxRun's exits, so an unknown-scope or household page-in still
+  logs a line, with every object `never-hh`. It reuses the `GetObjects` array the run already reads (no new pass). It writes one line
+  per run: `clouded-generic: lot=0x… fam P=a R=b D=c T=d H=e never=f never-hh=g none=h applied=0 dt=…h [unknown-scope|household]
+  [threw=n]`. The family of each type is cached per `Type`. `GcApply(kind, o, dt)` is the per-family hook and returns 0 in G0.
+- Household: `lotExempt` = no active household, or the lot is the active household's. Objects held by a Sim (parent chain) use
+  `IsPlayerSim`, not `HouseholdExempt`: HouseholdToo never lifts catch-up, because the later families include damped and finish-once
+  ends. An object that throws while it is classified counts as `never-hh`.
+- Switch `kCloudedGenericCatchUp` is ON in the source and in the tuning XML (it only logs). It works only under `kCloudedCatchUp`.
+  Counters 6232-6241 (`fixes-6232`).
+- Build `ts3fixes.package.generic-catchup-g0-1210`. Queue `clouded-generic-g0-1210` (SV, BP and IP sweeps; needs the family line,
+  `P>=1` once per world, no `applied=[1-9]`, no `threw=`; dry-run 81/81 ok, 0 warn, NOT RUN, NOT CHAINED).
+
+**Pre-mortem (G0).**
+1. The line floods the log on a sweep: one line per page-in, as `clouded-catchup:`. `CbDiag` splits long lines.
+2. A type name collides with an unrelated CC class (for example a mod class called `Fire`): it is mislabelled in the log only. G1-G3 match
+   by key (type + method), as `CxAllowed` does.
+3. Page-in cost: a type-chain walk once per new type, then one dictionary hit per object. `GetObjects` now also runs on the
+   `dt<=0` and scope exits, which is one array read per page-in.
+4. `IsPlayerSim` on a Sim parent that is being destroyed: it is inside the per-object try, so the object counts as `never-hh`.
+5. The design's "`never` before `ApOnce`" is **not** in G0 (the brief: G0 applies nothing). Until a lane enforces it, GC-9 can still
+   once-fire a fish death or a cow plant starvation (I-792-3). G0's `never=` count shows how often such an object reaches a page-in.
+6. A household lot never clouds, so `never-hh` should appear only when the scope is unknown or the active household moved onto a
+   clouded lot. A `never-hh` count on a sweep is a finding to read, not a FAIL.
+
+**Static review (G0).**
+- Hook order: `GcClassify` comes before the `dt<=0` exit and both scope exits. The self-test pins this.
+- Sim thread only: `CxRun` is reached from `CbFinish` and `RcFinish`.
+- Nothing writes game state: no alarm, field or save change.
+- Per-object exceptions are caught.
+- `sGcKind` grows with the number of distinct object types, which is bounded.
+- The counter slots are inside `kCounterSlots` 7000.

@@ -181,6 +181,8 @@ namespace Ts3Fixes
             long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours), now = SimClock.CurrentTicks;
             double dt = (double)(now - t0) / tph;
             string head = "dt=" + dt.ToString("F1") + "h";
+            GameObject[] objs = lot.GetObjects<GameObject>();
+            if (Instantiator.kCloudedGenericCatchUp) GcClassify(lot, id, objs, dt);   // docs/403 §4 G0: one line per page-in, before the scope exits (household = never-hh)
             if (dt <= 0) return "mechanisms=none " + head;
             if (Household.ActiveHousehold == null) return "mechanisms=none " + head + " unknown-scope";
             if (lot.Household != null && lot.Household == Household.ActiveHousehold) return "mechanisms=none " + head + " household";
@@ -192,7 +194,7 @@ namespace Ts3Fixes
             job.Lot = lot; job.Id = id; job.Path = path; job.Late = late; job.Mgr = mgr; job.Now0 = now; job.Tph = tph; job.Dt = dt; job.Head = head;
             job.Cost = CxCostOn();
             job.Cache = new CloudedCore.CatchUpCache(job.Cost);
-            job.ObjsIn = lot.GetObjects<GameObject>().Length;
+            job.ObjsIn = objs.Length;
             job.FiresOut = Instantiator.kCloudedCatchUpFireDamp ? CxFireDamp(lot) : 0;   // §54.7: before the replay, so no fire alarm once-fires
             Dictionary<object, AlarmTimerCallback> cbs = new Dictionary<object, AlarmTimerCallback>();
             Dictionary<string, int> fired = job.Fired;
