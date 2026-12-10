@@ -331,9 +331,10 @@
         "ts3fixes: settings on: kCloudedCatchUp"
       ]
     },
-    "clouded-catchup: state lot=0x[0-9A-F]{16} .* fruit-off-harvest=0 .*spots=[0-9]+/[1-9][0-9]* fires=0 born=False .* on=True": {
+    "clouded-catchup: state lot=0x[0-9A-F]{16} .* fruit-off-harvest=0 .*spots=[0-9]+/[1-9][0-9]* .*fires=0 born=False .* on=True": {
       "match": [
-        "ts3fixes: clouded-catchup: state lot=0x0812000000000123 plants=3 stages=Harvest:3 dead=0 weeds=0 fruit=4 fruit-off-harvest=0 food=0 spoiled=0 spots=1/2 fires=0 born=False day=2.00 on=True"
+        "ts3fixes: clouded-catchup: state lot=0x0812000000000123 plants=3 stages=Harvest:3 dead=0 weeds=0 fruit=4 fruit-off-harvest=0 food=0 spoiled=0 spots=1/2 fires=0 born=False day=2.00 on=True",
+        "ts3fixes: clouded-catchup: state lot=0x0812000000000123 plants=3 stages=Harvest:3 dead=0 weeds=0 fruit=4 fruit-off-harvest=0 food=0 spoiled=0 spots=1/2 tanks=1 dirt=0 fires=0 born=False day=2.00 on=True"
       ],
       "noMatch": [
         "ts3fixes: clouded-catchup: state lot=0x0812000000000123 plants=3 stages=Harvest:3 dead=0 weeds=0 fruit=4 fruit-off-harvest=2 food=0 spoiled=0 spots=1/2 fires=0 born=False day=2.00 on=True",
@@ -409,7 +410,7 @@
         "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=catchup rc=0 .* census=equal": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUpPlausible(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": 1,
-        "clouded-catchup: state lot=0x[0-9A-F]{16} .* fruit-off-harvest=0 .*spots=[0-9]+/[1-9][0-9]* fires=0 born=False .* on=True": 1,
+        "clouded-catchup: state lot=0x[0-9A-F]{16} .* fruit-off-harvest=0 .*spots=[0-9]+/[1-9][0-9]* .*fires=0 born=False .* on=True": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": 1,
         "^ts3fixes: clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(S*,)?Plant.EvaluatePlantGrowth:[0-9]+.* season-skip=[1-9][0-9]* season-grow=[0-9]+ season-upd=[1-9][0-9]*": 1,
         "clouded-catchup: state lot=0x[0-9A-F]{16} .* dormant=[0-9]+ leafless=[0-9]+ season=Winter/frost[0-9.]+ seasonlog=[2-9] .* born=False .* on=True": 2,
