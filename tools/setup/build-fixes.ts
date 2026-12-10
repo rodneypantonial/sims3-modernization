@@ -467,6 +467,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarObjPulseProbe value="False" />
     <kDeadRefConvo value="True" />
     <kTakeARiskGuard value="True" />
+    <kPlaypenFlags value="True" />
+    <kVoodooBindWait value="True" />
+    <kSaunaWooHooPreg value="True" />
+    <kLotEntryPet value="True" />
+    <kHorseLotEntry value="True" />
     <kMiniHomeLot value="True" />
     <kVehParkReserve value="False" />
     <kVehGetInLeak value="False" />
