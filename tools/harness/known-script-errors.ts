@@ -443,10 +443,10 @@ if (argv[0] === '--self-check') {
   assert.deepEqual(tri.yields.map(g => [g.top.join(' < '), g.n, g.hook]), [['Services:Simulate < ScriptProxy:Simulate', 2, false], ['GameObject:FindAvailableExitSlot < ChairBarStool:StateMachineStandAndExitOrig < Fixes+BarStoolHook:StateMachineStandAndExit', 1, true]]);
   assert.match(tri.yields[0].refuse, /^#2 \(thread 4242\): cause state\+0x148 clear .* in Sims3\.Gameplay\.Services\.Services:Simulate ip 0x37 \(same method\)$/, 'paired by the throwing method, records cut');
   assert.match(tri.yields[1].refuse, /^#1 .*FindAvailableExitSlot ip 0x37 \(same method\)$/);
-  const lines = triageLines(tri);
-  assert.equal(lines.length, 3); assert.match(lines[0], /^2 mod report dump\(s\) .* not counted \(wishvariety-dump 2\)$/);
-  assert.match(lines[1], /^yield in a non-yielding context x2 at Services:Simulate < ScriptProxy:Simulate; Ts3Fixes frame on the stack: no; yieldrefuse #2 /); assert.match(lines[2], /x1 at GameObject:FindAvailableExitSlot .* Ts3Fixes frame on the stack: yes; /);
-  assert.ok(!lines.join('\n').includes('Some Player Sim') && !lines.join('\n').includes('Sparkling Sands'), 'no name or lot from the xml reaches the summary');
+  const tlines = triageLines(tri);
+  assert.equal(tlines.length, 3); assert.match(tlines[0], /^2 mod report dump\(s\) .* not counted \(wishvariety-dump 2\)$/);
+  assert.match(tlines[1], /^yield in a non-yielding context x2 at Services:Simulate < ScriptProxy:Simulate; Ts3Fixes frame on the stack: no; yieldrefuse #2 /); assert.match(tlines[2], /x1 at GameObject:FindAvailableExitSlot .* Ts3Fixes frame on the stack: yes; /);
+  assert.ok(!tlines.join('\n').includes('Some Player Sim') && !tlines.join('\n').includes('Sparkling Sands'), 'no name or lot from the xml reaches the summary');
   const noLog = triage([yx(svc), yx(hooked)], refuse(7, 'Other.Type:Method'), dumps);
   assert.match(noLog.yields[0].refuse, /^#7 .* \(next unused line\)$/); assert.equal(noLog.yields[1].refuse, '', 'one log line pairs once');
   assert.match(triageLines(noLog)[1], /yieldrefuse line: none in ts3native\.log$/);
