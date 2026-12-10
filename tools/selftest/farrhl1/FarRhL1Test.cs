@@ -73,6 +73,30 @@ static class FarRhL1Test
 
         Ok(L1.MaskName(0) == "none" && L1.MaskName(L1.KGameDay | L1.KCarpool) == "gameday+carpool" && L1.MaskName(L1.KDemotion) == "demotion", "mask names");
 
+        // demotion warning: the remaining time is saved at the detach and re-armed with what is left, never a fresh 48 h, at least 1 h
+        Ok(L1.DemotionLeftH(30.0, 100.0, 100.0) == 30.0, "demotion left: no far time passed");
+        Ok(L1.DemotionLeftH(30.0, 100.0, 110.0) == 20.0, "demotion left: far time counts");
+        Ok(L1.DemotionLeftH(30.0, 100.0, 129.5) == 1.0, "demotion left: 0.5 h left lifts to the 1 h floor");
+        Ok(L1.DemotionLeftH(30.0, 100.0, 500.0) == 1.0, "demotion left: long over lifts to the 1 h floor");
+        Ok(L1.DemotionLeftH(0.0, 100.0, 100.0) == 1.0, "demotion left: nothing left lifts to the 1 h floor");
+        Ok(L1.DemotionLeftH(48.0, 100.0, 100.0) == 48.0, "demotion left: never above what was left");
+
+        // ProSports reattach after the hour-before alarm: day 5 (bit 5) is a game day, game 18:00-21:00
+        const int GD = 1 << 5;
+        Ok(L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 17.5, 18f, 3f, GD, true), "gamepush: 17:30, hour-before passed, game ahead");
+        Ok(L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 17.0, 18f, 3f, GD, true), "gamepush: exactly 17:00 (alarm is not re-armed for today)");
+        Ok(L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 19.0, 18f, 3f, GD, true), "gamepush: game running");
+        Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 16.9, 18f, 3f, GD, true), "gamepush: before 17:00 the re-armed alarm does it");
+        Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 21.0, 18f, 3f, GD, true), "gamepush: game over");
+        Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 23.0, 18f, 3f, GD, true), "gamepush: game long over");
+        Ok(!L1.GameDayPushDue(L1.KGameDay, 4 * 24 + 17.5, 18f, 3f, GD, true), "gamepush: not a game day");
+        Ok(L1.GameDayPushDue(L1.KGameDay, 12 * 24 + 17.5, 18f, 3f, GD, true), "gamepush: day 12 = day 5 of week 2");
+        Ok(!L1.GameDayPushDue(0, 5 * 24 + 17.5, 18f, 3f, GD, true), "gamepush: game days were not stripped");
+        Ok(!L1.GameDayPushDue(L1.KDemotion, 5 * 24 + 17.5, 18f, 3f, GD, true), "gamepush: other kind stripped");
+        Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 17.5, 18f, 3f, GD, false), "gamepush: no Sim");
+        Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 0.5, 0.5f, 3f, GD, true), "gamepush: window crossing midnight is never due");
+        Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 22.0, 22f, 3f, GD, true), "gamepush: game past midnight is never due");
+
         Console.WriteLine("farrhl1 selftest: " + sPass + " passed, " + sFail + " failed");
         return sFail == 0 ? 0 : 1;
     }

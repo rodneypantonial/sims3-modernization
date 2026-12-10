@@ -49,16 +49,29 @@ const MUT: [string, string, string][] = [
   ['rearm demotion unchecked', 'if (wantDemotion && demotionN != 1) return false;', ''],
   ['rearm wants game days without a Sim', '(mask & KGameDay) != 0 && hasSim && winLoss', '(mask & KGameDay) != 0 && winLoss'],
   ['rearm wants demotion after a level change', '(mask & KDemotion) != 0 && imminent;', '(mask & KDemotion) != 0;'],
+  ['demotion left ignores far time', 'double left = leftAtDetachH - (nowAbsH - detachAbsH);', 'double left = leftAtDetachH;'],
+  ['demotion left floor 0', 'DemotionMinH = 1.0;', 'DemotionMinH = 0.0;'],
+  ['demotion left no floor', 'return left < DemotionMinH ? DemotionMinH : left;', 'return left;'],
+  ['demotion left restarts at 48 h', 'return left < DemotionMinH ? DemotionMinH : left;', 'return 48.0;'],
+  ['demotion left adds far time', 'leftAtDetachH - (nowAbsH - detachAbsH)', 'leftAtDetachH + (nowAbsH - detachAbsH)'],
+  ['gamepush when over', 'hod >= startH + lenH) return false;', 'hod >= startH + lenH + 24.0) return false;'],
+  ['gamepush before the hour-before', 'hod < startH - 1.0 ||', 'hod < startH - 7.0 ||'],
+  ['gamepush not on a game day', 'return FarCareerCore.WorksOn(gameDaysMask, (long)Math.Floor(nowAbsH / 24.0));', 'return true;'],
+  ['gamepush not stripped', '(mask & KGameDay) == 0 || !hasSim) return false;', '!hasSim) return false;'],
+  ['gamepush without a Sim', '(mask & KGameDay) == 0 || !hasSim) return false;', '(mask & KGameDay) == 0) return false;'],
+  ['gamepush start one hour late', 'hod < startH - 1.0 ||', 'hod < startH ||'],
+  ['gamepush midnight window', 'if (startH < 1f || startH + lenH > 24f) return false;', ''],
   ['mask name order', 's += "+gameday";', 's += "+gd";'],
 ];
 
+function sL1GdOrder(g: string): boolean { return /kL1GdM = \{ "GameDayEarlyWarningBeforeStartAlarmHandler", "GameDayHourBeforeStartAlarmHandler"/.test(g); }
 // game side: pinned by text (the game DLLs are not loadable here)
 function shape(): [string, boolean][] {
   const g = readFileSync(join(SRC, 'FarCareerL1.cs'), 'utf8'), fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8');
   const fx = readFileSync(join(SRC, 'Fixes.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
   const reg = readFileSync(join(ROOT, 'docs', 'registry.md'), 'utf8');
   return [
-    ['switch farrhl1 default OFF and read', /\[Tunable\] public static bool kFarRhL1 = false;/.test(inst) && /case "farrhl1": return Instantiator\.kFarRhL1;/.test(fx)],
+    ['switch farrhl1 default ON (clouding fold, kill switch kept) and read', /\[Tunable\] public static bool kFarRhL1 = true;/.test(inst) && /case "farrhl1": return Instantiator\.kFarRhL1;/.test(fx)],
     ['strip reuses the step detach (one call, after its work-day strip)', (fc.match(/FcL1Strip\(id, d, c\);/g) ?? []).length === 1
       && fc.indexOf('FcL1Strip(id, d, c);') > fc.indexOf('f.SetValue(c, AlarmHandle.kInvalidHandle);')],
     ['re-arm reuses the step reattach (after OnSetupWorkDayAlarms), job-gone path forgets', /FcCount\(FcRearmed, 1\); \}\s*FcL1Rearm\(id, d, c, armed\);/.test(fc) && /FcL1Rearm\(id, d, c, false\);/.test(fc)],
@@ -72,6 +85,8 @@ function shape(): [string, boolean][] {
     ['go-to-work: old one-shot removed, then EA two-hours-before handler', /L1RemoveByCallback\(c, sL1GoToWorkH\.Name\);\s*sL1TwoHour\.Invoke\(c, null\);/.test(g)],
     ['five game-day handles and handlers', /"mGameDayEarlyWarningBeforeStartHandle", "mGameDayHourBeforeStartHandle", "mGameDayEndHandle", "mGameDayStartHandle", "mGameDayHourAfterStartHandle"/.test(g)
       && /sL1Gd\[2\]/.test(g)],
+    ['demotion: saved left at detach, re-armed cut to what is left', /sFcL1Dem\[id\] = new double\[\] \{ AlarmManager\.Global\.GetTimeLeft\(/.test(g) && /sL1AddDem\.Invoke\(c, null\);[^]{0,300}SetNewAlarmTime\([^]{0,80}L1\.DemotionLeftH\(dem0\[0\], dem0\[1\], FcNowH\(\)\)/.test(g) && /FcL1Reset\(\) \{ sFcL1\.Clear\(\); sFcL1Dem\.Clear\(\);|static void FcL1Reset\(\) \{ sFcL1\.Clear\(\); sFcL1Dem\.Clear\(\);/.test(g)],
+    ['game-day push: EA hour-before handler after the re-arm, rule-gated', /L1ArmGameDays\(ps\);[^]{0,300}L1\.GameDayPushDue\(m, FcNowH\(\)[^]{0,200}sL1GdM\[1\]\.Invoke\(ps, null\)/.test(g) && sL1GdOrder(g)],
     ['no save path of ours', !/SaveGame|Persistable|ISaveable/.test(g)],
     ['counters 6224-6231 in registry', /kL1 = 6224/.test(g) && /kL1N = 8/.test(g) && /\| 6224-6231 \|/.test(reg)],
   ];

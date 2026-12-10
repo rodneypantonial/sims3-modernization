@@ -12,7 +12,7 @@ using L1 = Ts3Fixes.FarCareerL1Core;
 
 namespace Ts3Fixes
 {
-    // far-rh L1 completion (docs/406 §9.6, switch farrhl1, default OFF). Extends the far-Sim career step (FarCareer.cs) and
+    // far-rh L1 completion (docs/406 §9.6, switch farrhl1, default ON). Extends the far-Sim career step (FarCareer.cs) and
     // reuses its detach / reattach: two calls there (FcL1Strip after its work-day strip, FcL1Rearm after its
     // OnSetupWorkDayAlarms), no second path. Nothing here touches L2: CareerLoc, Workers, locations and lots stay as they are.
     //   Strip (switch on, at the step's detach, same gates: scope Other only, FcPlayer = shared FxDescScope + IsPlayerDesc,
@@ -35,6 +35,7 @@ namespace Ts3Fixes
         const int L1Stripped = 0, L1GameDay = 1, L1Demotion = 2, L1GoToWork = 3, L1Carpool = 4, L1NotRearmed = 5, L1Must0 = 6, L1Errors = 7, kL1N = 8;
         static readonly int[] sL1N = new int[kL1N];
         static readonly Dictionary<ulong, int> sFcL1 = new Dictionary<ulong, int>();      // far id -> stripped kinds
+        static readonly Dictionary<ulong, double[]> sFcL1Dem = new Dictionary<ulong, double[]>();   // far id -> {warning hours left, absolute hour} at the detach
         static readonly Dictionary<ulong, string> sFcL1Back = new Dictionary<ulong, string>();   // harness: last re-arm line
         static readonly Dictionary<ulong, int> sFcL1BackM = new Dictionary<ulong, int>();        // harness: kinds stripped before it
         static FieldInfo sL1DemH, sL1DemI, sL1Pool, sL1AmTimers, sL1TimerCb;
@@ -104,7 +105,7 @@ namespace Ts3Fixes
                 int m = L1.StripMask(false, gd, dem, pool);
                 if (gd)
                     for (int i = 0; i < sL1Gd.Length; i++) { AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1Gd[i].GetValue(ps)); sL1Gd[i].SetValue(ps, AlarmHandle.kInvalidHandle); }
-                if (dem) { AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c)); sL1DemH.SetValue(c, AlarmHandle.kInvalidHandle); }   // imminent flag kept
+                if (dem) { sFcL1Dem[id] = new double[] { AlarmManager.Global.GetTimeLeft((AlarmHandle)sL1DemH.GetValue(c), TimeUnit.Hours), FcNowH() }; AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c)); sL1DemH.SetValue(c, AlarmHandle.kInvalidHandle); }   // imminent flag kept
                 if (pool) { c.RemoveCarpool(); L1Count(L1Carpool, 1); }
                 if (m == 0) return;
                 sFcL1[id] = m;
@@ -120,6 +121,7 @@ namespace Ts3Fixes
             int m;
             if (!sFcL1.TryGetValue(id, out m)) m = 0;
             sFcL1.Remove(id);
+            double[] dem0; sFcL1Dem.TryGetValue(id, out dem0); sFcL1Dem.Remove(id);
             if (!armed) { if (m != 0) L1Count(L1NotRearmed, 1); return; }
             try
             {
@@ -130,12 +132,17 @@ namespace Ts3Fixes
                 if (ps != null && L1.GameDayRearm(m, ps.HasWinLossRecordMetric(), L1Valid((AlarmHandle)sL1Gd[2].GetValue(ps)), sim))
                 {
                     L1ArmGameDays(ps); L1Count(L1GameDay, 1); done += " gameday";
+                    // reattach after today's hour-before alarm, game not over: EA's own handler sends the Sim (counted as go-to-work)
+                    if (L1.GameDayPushDue(m, FcNowH(), (float)sL1GStart.GetValue(null), (float)sL1GLen.GetValue(null), L1GameDaysMask(), sim))
+                    { sL1GdM[1].Invoke(ps, null); L1Count(L1GoToWork, 1); done += " gamepush"; }
                 }
                 else if ((m & L1.KGameDay) != 0) L1Count(L1NotRearmed, 1);
                 if (L1.DemotionRearm(m, (bool)sL1DemI.GetValue(c)))
                 {
                     AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c));
-                    sL1AddDem.Invoke(c, null); L1Count(L1Demotion, 1); done += " demotion";   // EA's AddDemotionAlarm: kDemotionWarningHours from now
+                    sL1AddDem.Invoke(c, null);   // EA's AddDemotionAlarm: kDemotionWarningHours from now ...
+                    if (dem0 != null) AlarmManager.Global.SetNewAlarmTime((AlarmHandle)sL1DemH.GetValue(c), (float)L1.DemotionLeftH(dem0[0], dem0[1], FcNowH()), TimeUnit.Hours);   // ... cut to what was left
+                    L1Count(L1Demotion, 1); done += " demotion";
                 }
                 if (L1.CarpoolRearm(m, c.CurLevel != null && c.CurLevel.HasCarpool, (bool)sL1Pool.GetValue(c), c.PickUpCarpool == null))
                 {
@@ -153,6 +160,13 @@ namespace Ts3Fixes
                 if (m != 0 || done.Length > 0) FcLog(line);
             }
             catch (Exception e) { L1Count(L1Errors, 1); FcLog("l1 rearm threw " + e.GetType().Name + ": " + e.Message); }
+        }
+
+        static int L1GameDaysMask()
+        {
+            int days = 0;
+            foreach (DaysOfTheWeek x in (DaysOfTheWeek[])sL1GDays.GetValue(null)) days |= (int)x;
+            return days & 0x7F;
         }
 
         // as ProSports.SetLevel arms them (ProSports.cs:888-901); the boo broadcaster is not re-made (not saved by EA either)
@@ -203,7 +217,7 @@ namespace Ts3Fixes
             foreach (AlarmHandle h in hits) AlarmManager.Global.RemoveAlarm(h);
         }
 
-        static void FcL1Reset() { sFcL1.Clear(); sFcL1Back.Clear(); sFcL1BackM.Clear(); }
+        static void FcL1Reset() { sFcL1.Clear(); sFcL1Dem.Clear(); sFcL1Back.Clear(); sFcL1BackM.Clear(); }
 
         // ---- harness (reflect_call Ts3Fixes.Fixes.FarRhL1Check) ----
         static readonly string[] kL1Kinds = { "RegularWorkDayGoToWorkHandle", "RegularWorkDayTwoHourBeforeStartAlarmHandler", "RegularWorkDayStartAlarmHandler",
@@ -258,6 +272,7 @@ namespace Ts3Fixes
                     if (best == 0 || (isPs && !bestPs)) { best = id; bestPs = isPs; }
                 }
                 if (best == 0) return "farrhl1: no employed far NPC (detached far Sims with a job, a home and scope Other: 0, far=" + sFc.Count + ")";
+                if (!bestPs) return "farrhl1: no ProSports far NPC (far=" + sFc.Count + ", employed non-household far Sims all have another job; no hollow pass)";
                 SimDescription b = sFcDesc[best];
                 int m; sFcL1.TryGetValue(best, out m);
                 sFcPick = best; sFcPickLevel = sFcJob[best].CurLevel.Level; sFcPickFunds = b.Household.FamilyFunds;   // the step's back / household ops read these

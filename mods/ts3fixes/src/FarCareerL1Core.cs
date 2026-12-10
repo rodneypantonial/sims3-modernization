@@ -2,7 +2,7 @@ using System;
 
 namespace Ts3Fixes
 {
-    // Rules of the far-rh L1 completion (docs/406 §9.6, switch farrhl1, default off): what the far-Sim career step's detach
+    // Rules of the far-rh L1 completion (docs/406 §9.6, switch farrhl1, default on): what the far-Sim career step's detach
     // also strips (ProSports game-day alarms, the demotion alarm, carpools) and what its reattach re-arms, including the
     // AlwaysPersisted go-to-work one-shot (docs/406 §9.4 item 7, the V-784-2 correction). Pure, no game types: selftest
     // tools/selftest/farrhl1. Game side: FarCareerL1.cs.
@@ -52,6 +52,28 @@ namespace Ts3Fixes
             if (h <= 0.0 || h >= 2.0) return false;
             long day = (long)Math.Floor(nowAbsH / 24.0) + (hod + h >= 24.0 ? 1 : 0);
             return FarCareerCore.WorksOn(daysMask, day);
+        }
+
+        // demotion warning time left at the reattach: EA's alarm had `leftAtDetachH` hours at the detach; the far time since
+        // then counts (deadline = detach + left). At least 1 h so the warning still fires and never starts a fresh 48 h.
+        public const double DemotionMinH = 1.0;
+        public static double DemotionLeftH(double leftAtDetachH, double detachAbsH, double nowAbsH)
+        {
+            double left = leftAtDetachH - (nowAbsH - detachAbsH);
+            return left < DemotionMinH ? DemotionMinH : left;
+        }
+
+        // ProSports game day, reattach after that day's hour-before alarm (start - 1 h) has passed: the re-armed alarm only
+        // covers the next game day. Game still ahead (now before the end of the game) = run EA's hour-before handler once so
+        // the Sim goes to work; the game is over = skip (far Sims are plausible, not exact). Window kept inside one day
+        // (shortcut: start >= 1 and start + length <= 24 as in EA's tunables; otherwise never due, upgrade if EA changes them).
+        public static bool GameDayPushDue(int mask, double nowAbsH, float startH, float lenH, int gameDaysMask, bool hasSim)
+        {
+            if ((mask & KGameDay) == 0 || !hasSim) return false;
+            if (startH < 1f || startH + lenH > 24f) return false;
+            double hod = nowAbsH % 24.0;
+            if (hod < startH - 1.0 || hod >= startH + lenH) return false;
+            return FarCareerCore.WorksOn(gameDaysMask, (long)Math.Floor(nowAbsH / 24.0));
         }
 
         // harness: re-armed set is right and has no double (counts per callback kind after the reattach)
