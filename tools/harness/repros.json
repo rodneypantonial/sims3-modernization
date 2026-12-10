@@ -188774,6 +188774,331 @@
     }
   },
   {
+    "id": "clouded-native-defer-sv",
+    "bug": "docs/405 §5: a visitor NPC walking off a lot whose home is clouded reaches UdHooks.GoHomeHook inside native event 0x11 (LotManager.OnWorldEvent); the page-in of the home must wait for the next CbStep (kCloudedNativeEventDefer)",
+    "fix": "ts3fixes CloudedVenues.cs NevDefers / CbPageIn native-event gate (kCloudedNativeEventDefer, ts3fixes.native-defer-1210)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-10, lane B2). Sunset Valley, NPCs only: after the first-visit mark and Play, one townie (agent npc_home_recloud choose: NPC of another household with its own home lot) is set up on the household lot (setup_sims, EA Teleport Me Here, autonomy off) so EA makes its VisitSituation; its home is re-clouded while it is away (harness op recloud:0x<home>, every re-cloud gate applies); then it is sent to walk off to the farthest community lot (GoToCommunityLot, UserDirected), so VisitSituation.OnSimLeavingLot -> Sim.MakeSimGoHome -> GoHomeHook runs inside the room-change event. The household Sims are never touched (no household id passes npc_home_recloud; household-touched and household-born forbidden). NOT forced: the event path itself (EA leaves by its own visit logic); if the Sim leaves some other way (script MakeSimGoHome, depth 0) the page-in runs in place, no native-defer line, and the job is hollow by logRequire. The harness arms sVnTeleArm / sCaArm are not used (they keep the in-place order).",
+    "expect": "recloud out lot=0x...; native-defer kind=pagein lot=0x... depth>=1 at least once; no crash, scriptErrorsMax 0, no household-touched / household-born line",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: recloud out lot=0x[0-9A-F]{16}": {
+        "match": [
+          "recloud: recloud out lot=0x6C1100337D1DB570 npc=1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "adult,youngadult",
+          "count": 8,
+          "townies": true
+        },
+        "waitS": 1,
+        "note": "instantiated townies of the world (no names); the next step keeps the first one that is an NPC with its own home lot"
+      },
+      {
+        "cmd": "npc_home_recloud",
+        "args": {
+          "phase": "choose"
+        },
+        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced)"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "picked:1"
+          ],
+          "lot": "home",
+          "autonomy": false
+        },
+        "waitS": 2,
+        "note": "the visitor stands on the household lot (EA Teleport Me Here: LotCurrent changes, VisitSituation is made); autonomy off so it stays until sent"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "picked:1"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "visitor idle on the household lot"
+      },
+      {
+        "cmd": "npc_home_recloud",
+        "args": {
+          "phase": "recloud",
+          "sim": "picked:1"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "expectLog": [
+          "recloud out lot=0x[0-9A-F]{16}"
+        ],
+        "note": "the visitor home is clouded while it is away (harness op recloud:0x<home>; a refusal names why and the poll times out: fix-fast)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "the walk off the lot runs at ultra"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "picked:1",
+          "lot": "far",
+          "how": "goto",
+          "autonomous": false
+        },
+        "waitS": 60,
+        "expectLog": [
+          "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9]"
+        ],
+        "note": "the visitor walks off the household lot (UserDirected GoToCommunityLot): VisitSituation.OnSimLeavingLot -> MakeSimGoHome with its home clouded, inside event 0x11; expectLog = early FAIL when no native-defer line after 60 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 20,
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "the deferred page-in drains at the next CbStep; status after it"
+      }
+    ]
+  },
+  {
     "id": "clouded-proxy-sv",
     "bug": "docs/370 sec. 52: reader proxy (role givers, resident vehicles, rabbit holes with the load-time job hold), Sunset Valley.world",
     "fix": "ts3fixes CloudedProxy.cs (CbProxyRecord, CbProxyMust, CbProxyHome, RhHook) + native clouded.cpp CL_PROXY_REC",
