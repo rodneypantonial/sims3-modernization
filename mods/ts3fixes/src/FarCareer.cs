@@ -228,7 +228,7 @@ namespace Ts3Fixes
         static FC.Job FcJob(Career c)
         {
             FC.Job j = new FC.Job();
-            j.Start = c.StartTime; j.Length = c.DayLength; j.Pay = c.PayPerHourOrStipend * c.SalaryMultiplier;
+            j.Start = c.StartTime; j.Length = c.DayLength; j.Pay = c.PayPerHourOrStipend * c.SalaryMultiplier; j.PtoPay = c.PayPerHourOrStipend;
             j.Days = (int)c.DaysOfWeekToWork & 0x7F;
             int up = 0;
             for (CareerLevel l = c.CurLevel; l != null && l.NextLevels.Count > 0 && up < 20; l = l.NextLevels[0]) up++;

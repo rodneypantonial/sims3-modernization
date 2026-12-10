@@ -37,6 +37,7 @@ const MUT: [string, string, string][] = [
   ['pre-detach shift paid', '                if (st < r.FromH) continue;', '                if (st < r.FromH - 24) continue;'],
   ['open shift skipped for good', 'if (!close) { next = st; break; }', 'if (!close) { break; }'],
   ['closed shift paid in full', 's.Pay += (long)(j.Pay * (toH - st));', 's.Pay += (long)(j.Pay * j.Length);'],
+  ['holiday pay x SalaryMultiplier', '(long)(int)(j.PtoPay * j.Length)', '(long)(int)(j.Pay * j.Length)'],
   ['weekday off by one', '(1 << (int)(day % 7))', '(1 << (int)((day + 1) % 7))'],
   ['record paid not summed', '            r.Paid += s.Pay;\n', ''],
   ['draw ignores day', 'ulong z = id ^ (ulong)day * 0x9E3779B97F4A7C15UL;', 'ulong z = id;'],

@@ -12,7 +12,7 @@ static class FarCareerTest
     // Mon-Fri 9:00-17:00, 20 / hour: DaysOfTheWeek Monday..Friday = bits 1-5
     static FC.Job Office(int up, int down)
     {
-        FC.Job j = new FC.Job(); j.Start = 9f; j.Length = 8f; j.Pay = 20f; j.Days = 0x3E; j.MaxUp = up; j.MaxDown = down; return j;
+        FC.Job j = new FC.Job(); j.Start = 9f; j.Length = 8f; j.Pay = 20f; j.PtoPay = 20f; j.Days = 0x3E; j.MaxUp = up; j.MaxDown = down; return j;
     }
     static FC.Rec Rec(double fromH, float perf) { FC.Rec r = new FC.Rec(); r.Id = 0x1234ABCDUL; r.FromH = fromH; r.Perf = perf; return r; }
     static FC.Tune Fixed(float step) { FC.Tune t = new FC.Tune(); t.PerfLo = step; t.PerfHi = step; return t; }
@@ -244,6 +244,9 @@ static class FarCareerTest
             // an open (not closed) settle inside the holiday shift: paid at the start, not waiting
             holiDay = 1; hr = Rec(0, 0f); hs = FC.Run(hr, Office(9, 0), ht, 24 + 13, false);
             Ok(hs.Holidays == 1 && hs.Pay == 160 && hr.FromH == 24 + 13, "holiday: open settle pays at the shift start");
+            // SalaryMultiplier 2: shifts pay x2, the holiday (EA GetPayForPto) stays at the base rate
+            { FC.Job m = Office(9, 0); m.Pay = 40f; holiDay = 3; hr = Rec(0, 0f); hs = FC.Run(hr, m, ht, 7 * 24, false);
+              Ok(hs.Holidays == 1 && hs.Shifts == 4 && hs.Pay == 4 * 8 * 40 + 8 * 20, "holiday: pay ignores SalaryMultiplier (got " + hs.Pay + ")"); }
             // far Sims are never household / selected / unknown: a player record is refused before any settle
             Ok(FC.DetachRule(true, true, true, false, false) == FC.RPlayer, "holiday: household / selected / unknown scope never far");
         }

@@ -58,7 +58,7 @@ namespace Ts3Fixes
 
         // The job as EA reads it now (CurLevel getters): start hour, shift length in hours, pay per hour incl. extras and
         // the salary multiplier, DaysOfTheWeek mask (Sunday = bit 0, EA SimClock.IntToDay), level headroom.
-        public struct Job { public float Start, Length, Pay; public int Days, MaxUp, MaxDown; }
+        public struct Job { public float Start, Length, Pay, PtoPay; public int Days, MaxUp, MaxDown; }
 
         // One far Sim. Hours are absolute sim hours (SimClock ticks / ticks per hour); day d has weekday d % 7.
         public sealed class Rec
@@ -162,9 +162,9 @@ namespace Ts3Fixes
                 if (t.Holiday != null && t.Holiday(d))
                 {
                     // Occupation.TryGiveDayOffForHoliday -> TakePaidTimeOff(1): the day is paid at GetPayForPto = PayPerHourOrStipend x
-                    // DayLength (Career.cs:2172, the same as a shift), no shift worked, no performance step; due at the shift start
+                    // DayLength (Career.cs:2172; NOT x SalaryMultiplier, unlike FinishWorking), no shift worked, no performance step; due at the shift start
                     s.Holidays++;
-                    s.Pay += (long)(j.Pay * j.Length);
+                    s.Pay += (long)(int)(j.PtoPay * j.Length);   // EA: (int)(PPH x DayLength), no SalaryMultiplier
                     continue;
                 }
                 if (en > toH)
