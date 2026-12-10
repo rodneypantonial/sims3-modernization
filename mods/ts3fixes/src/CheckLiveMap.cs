@@ -472,7 +472,6 @@ namespace Ts3Fixes
                 case "rummagebcast": return EpJoin(EpLive(typeof(RmbCleanupHook), 1), EpLive(typeof(RmbCreateHook), 1));
                 case "safelocunhide": return EpLive(typeof(HrResetHook), 1);
                 case "safespotcap": return EpLive(typeof(SafeSpotCapHook), 1);
-                case "sandboxtns": return EpLive(typeof(SbtHook), 1);
                 case "sandscoins": return EpLive(typeof(SandsCoinsHook), 0, "sScFlag", sScFlag, typeof(bool), "sScWeights", sScWeights, null, "sScWeights", sScWeights, "static", "sScLocalize", sScLocalize, 3, "sScFlag", sScFlag, null);
                 case "sandwichalarm": return EpLive(typeof(SaHook), 1, "sSaShow", sSaShow, null, "sSaHandle", sSaHandle, null);
                 case "sarcmummynpc": return EpLive(typeof(SmHook), 1, "sSmMummy", sSmMummy, null);
