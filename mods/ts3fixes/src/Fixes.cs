@@ -878,6 +878,8 @@ namespace Ts3Fixes
         // [1353-1356] venuepicktime (VenuePickTime.cs, logging only): venue arrival picks timed / picks whose searches took >= 200 ms / ms in those searches / errors.
         // [1357-1359] venuepickfast (VenuePickTime.cs, timing only, NPCs only): yields before a venue arrival motive search / searches not yielded (not the Sim's own task, no yield context, a player Sim) / errors.
         // [1360-1369] autonomyfailcooldown (AutonomyFailCooldown.cs): autonomous offers refused in a cooldown / would have been refused (switch off) / route failures recorded / cooldowns started / route failures of household, selected or unknown-scope Sims not recorded / errors / continuation route failures recorded on their pusher / all-targets cooldowns started / route failures not counted after a locked door / route failures of a Hidden (script-pushed) head not recorded.
+        // [5470-5473] autonomyfailcooldownhh (AutonomyFailCooldown.cs; block 5470-5479, 5475-5479 spare): household offers refused / would have been refused (a switch off) / household cooldowns started / household all-targets cooldowns started.
+        // [5474] routefailflagfix (RouteFailFlagCore.cs RunLeavesLearnedOut, MopUnreachable.cs MuClosest): learned burnt tiles left out of an autonomous MopBurnt run's next-tile pick (per pick).
         // [1374-1375] autonomyfailcooldown (AutonomyFailCooldown.cs, follow-up): route failures of a head with search type None not recorded / NPC pianist breaks after a failed PianistPerform route.
         // [2778-2779] errortraploop (ErrorTrapLoop.cs): ErrorTrap re-run loops ended (same error 3 times on one non-Sim task) / errors.
         // [2784] errortraploop (ErrorTrapLoop.cs, diagnostic): OnScriptError hook calls with a re-run answer and the switch on.
@@ -3157,6 +3159,9 @@ namespace Ts3Fixes
                 case "overwatchrelretry": return Instantiator.kOverwatchRelRetry;
                 case "fightorphanwait": return Instantiator.kFightOrphanWait;
                 case "poolnolane": return Instantiator.kPoolNoLane;
+                case "autonomyfailcooldownhh": return Instantiator.kAutonomyFailCooldownHh;  // AutonomyFailCooldown.cs: household, selected and unknown-scope Sims too, off
+                case "autonomyfailcooldownimm": return Instantiator.kAutonomyFailCooldownImm;  // AutonomyFailCooldown.cs "Immediate offers": an NPC's mop and pet puddle follow-ups count on its offer, off
+                case "routefailflagfix": return Instantiator.kRouteFailFlagFix;  // RouteFailFlagCore.cs: the watchdog's failed-plan count and mopunreachable's skip see through EA's route-fail turn and its RouteFailed, off
                 case "autonomyfailcooldown": return Instantiator.kAutonomyFailCooldown;
                 case "venuepicktime": return Instantiator.kVenuePickTime;
                 case "venuepickfast": return Instantiator.kVenuePickFast;

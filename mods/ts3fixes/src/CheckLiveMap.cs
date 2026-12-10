@@ -33,6 +33,8 @@ namespace Ts3Fixes
                 case "autographfanhh": return EpJoin(EpLive(typeof(CfAskLoopHook), 1), EpLive(typeof(CfAskTestHook), 1));
                 case "autonomyfailblock": return EpLive(typeof(AfbHook), 1);
                 case "autonomyfailcooldown": return EpLive(typeof(AutonomyFailCooldownHook), 1);
+                case "autonomyfailcooldownhh": return EpLive(typeof(AutonomyFailCooldownHook), 1);
+                case "autonomyfailcooldownimm": return EpLive(typeof(AutonomyFailCooldownHook), 1);
                 case "autonomyinuseblock": return EpLive(typeof(AibHook), 1, "sAibHeadActive", sAibHeadActive, typeof(bool));
                 case "autqueuehh": return EpLive(typeof(AqMgrHook), 0);
                 case "autroommemo": return EpJoin(EpLive(typeof(ArmLotCacheHook), 0), EpLive(typeof(ArmPairHook), 0));
@@ -88,7 +90,7 @@ namespace Ts3Fixes
                 case "burglarapt": return EpLive(typeof(BaHook), 1);
                 case "burglaridle": return EpLive(typeof(BiHook), 1);
                 case "burglarreact": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));
-                case "burnttilefloor": return EpLive(typeof(BurntTileHook), 0);
+                case "burnttilefloor": return EpJoin(EpLive(typeof(BurntTileHook), 0), EpLive(typeof(MopRunHook), 1, "sMuJig", sMuJig, null));
                 case "buycellrecycle": return EpLive(typeof(BcrHook), 0, "sBcrCatalogGrid", sBcrCatalogGrid, null);
                 case "buyclearrecycle": return EpLive(typeof(BcrHook), 0, "sBcrCatalogGrid", sBcrCatalogGrid, null);
                 case "buyiconleak": return EpLive(typeof(BilHook), 1);
@@ -488,6 +490,7 @@ namespace Ts3Fixes
                 case "roundupreturn": return EpLive(typeof(B13RuHook), 1);
                 case "routableasync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "routablecache": return EpLive(typeof(RoutableCacheHook), 1);
+                case "routefailflagfix": return EpLive(typeof(MopRunHook), 1, "sMuJig", sMuJig, null);
                 case "routefaillog": return EpLive(typeof(SafeSpotCapHook), 1);
                 case "routesrc": return EpJoin(EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(BouncerHook), 1)), EpLive(typeof(VehicleLegHook), 1));
                 case "royaltyorphan": return EpLive(typeof(RoyaltyOrphanHook), 0, "sRoAlarm", sRoAlarm, null);
