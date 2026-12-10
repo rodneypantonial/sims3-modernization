@@ -2089,6 +2089,7 @@ namespace Ts3Fixes
                 DiagLine(r);   // the queue's logRequire reads ts3native.log, not the reflect answer (rerun9: 0 lines though the step ran)
                 return r;
             }
+            if (op.StartsWith("nevforce:")) return NevForce(op.Substring(9));   // docs/405 §7 native-event gate repro (CloudedVenues.cs)
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "costflush") { sCxNext = 1; CxTick(CbNowUs()); return "cloudedborn: costflush left " + n; }   // harness: the 60 s cost summaries now (a short job ends before the window)
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 65 stable ids

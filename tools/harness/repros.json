@@ -275248,5 +275248,311 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-nevgate-bp",
+    "bug": "docs/405 §6: 0x13 (PlumbBob / PaperBoy), video, route (0x39 / 0x3A) and synchronous SACS handlers ran heavy lot work outside the §5 depth gate",
+    "fix": "ts3fixes CloudedVenues.cs kCloudedNativeEventDefer: depth raised at the shared dispatchers (World.On* statics, LotManager route handlers, EventQueue.OnNativeEvent)",
+    "save": "menu",
+    "note": "clouded-arrive-bp up to the first re-cloud, then two forced dispatchers (world13, video) during clouding, then 10 min of play on Bridgeport for natural route / SACS events",
+    "expect": "nevforce world13 / video deferred=1 depth-after=0 hh-lot-clouded=False; native-defer src=world13 / src=video; the held page-ins land (after flush) rc=0; bound line names every swap",
+    "regexCases": {
+      "^cloudedborn: nevforce world13 lot=0x[0-9A-F]{16} depth=1 src=world13 in-now=False deferred=1 depth-after=0 hh-lot-clouded=False$": {
+        "match": [
+          "cloudedborn: nevforce world13 lot=0x0908001F824947A0 depth=1 src=world13 in-now=False deferred=1 depth-after=0 hh-lot-clouded=False"
+        ],
+        "noMatch": [
+          "cloudedborn: nevforce world13 lot=0x0908001F824947A0 depth=0 src= in-now=True deferred=0 depth-after=0 hh-lot-clouded=False",
+          "cloudedborn: nevforce world13 no clouded lot",
+          "cloudedborn: nevforce world13 lot=0x0908001F824947A0 depth=1 src=world13 in-now=False deferred=1 depth-after=1 hh-lot-clouded=False"
+        ]
+      },
+      "^cloudedborn: nevforce video lot=0x[0-9A-F]{16} depth=1 src=video in-now=False deferred=1 depth-after=0 hh-lot-clouded=False$": {
+        "match": [
+          "cloudedborn: nevforce video lot=0x0908001F824947A0 depth=1 src=video in-now=False deferred=1 depth-after=0 hh-lot-clouded=False"
+        ],
+        "noMatch": [
+          "cloudedborn: nevforce video lot=0x0908001F824947A0 depth=1 src=lmworld in-now=False deferred=1 depth-after=0 hh-lot-clouded=False",
+          "cloudedborn: nevforce video lot=0x0908001F824947A0 depth=1 src=video in-now=False deferred=1 depth-after=0 hh-lot-clouded=True"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born / re-clouded lots before the MP steps"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "nevforce:world13"
+          ]
+        },
+        "mustMatch": "^cloudedborn: nevforce world13 lot=0x[0-9A-F]{16} depth=1 src=world13 in-now=False deferred=1 depth-after=0 hh-lot-clouded=False$",
+        "note": "docs/405 §7: fire World.OnObjectPendingDestruction (object id 0) with a one-shot subscriber that asks CbPageIn of a clouded non-household lot: deferred inside the swapped dispatcher (src=world13), page-in at the next CbStep"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "CbStep drains the held page-in (after flush)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "nevforce:video"
+          ]
+        },
+        "mustMatch": "^cloudedborn: nevforce video lot=0x[0-9A-F]{16} depth=1 src=video in-now=False deferred=1 depth-after=0 hh-lot-clouded=False$",
+        "note": "docs/405 §7: fire World.OnObjectVideoStopped (object id 0) with a one-shot subscriber that asks CbPageIn of a clouded non-household lot: deferred inside the swapped dispatcher (src=video), page-in at the next CbStep"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 600,
+        "note": "BP 10 min: natural route callbacks (0x39 / 0x3A) and SACS events with clouding live; any native-defer line names its src"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "end state"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "^cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs [0-9]+ pending [0-9]+ ",
+        "note": "census of the paged lots"
+      }
+    ]
   }
 ]

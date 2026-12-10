@@ -48,6 +48,30 @@ for (const a of Object.keys(AREAS)) if (!run(a, '')) fail(`area ${a}`);
 if (!hasCsl) console.log('note: CSL area skipped (CloudedCore.HoldObject not in this tree; it comes with docs/389 S4)');
 
 // ---- source shape: the production sites feed the cores the right household facts ----
+// docs/405 §7 swap targets: [method, decompiled file, signature text]; pinned by grep in game-copy/decompiled (never copied)
+const NEV_TARGETS: [string, string, string][] = [
+  ['OnObjectLotUpdate', 'SimIFace/Sims3.SimIFace/World.cs', 'private static void OnObjectLotUpdate(ulong objectId, ulong lotId, int level, int roomId)'],
+  ['OnObjectPendingDestruction', 'SimIFace/Sims3.SimIFace/World.cs', 'private static void OnObjectPendingDestruction(ulong objectId, ulong lotId)'],
+  ['OnLotAdded', 'SimIFace/Sims3.SimIFace/World.cs', 'private static void OnLotAdded(ulong lotId, bool editable)'],
+  ['OnLotRemoved', 'SimIFace/Sims3.SimIFace/World.cs', 'private static void OnLotRemoved(ulong lotId)'],
+  ['OnObjectVideoStopped', 'SimIFace/Sims3.SimIFace/World.cs', 'private static void OnObjectVideoStopped(ulong objectId)'],
+  ['OnWorldEvent', 'Sims3GameplaySystems/Sims3.Gameplay.Core/LotManager.cs', 'public static void OnWorldEvent(object sender, EventArgs args)'],
+  ['OnRoutingEventHandler', 'Sims3GameplaySystems/Sims3.Gameplay.Core/LotManager.cs', 'public static bool OnRoutingEventHandler(object sender, World.OnRoutingEventArgs args)'],
+  ['OnRoutingEvent_ObstaclesEncountered_Handler', 'Sims3GameplaySystems/Sims3.Gameplay.Core/LotManager.cs', 'public static bool OnRoutingEvent_ObstaclesEncountered_Handler(object sender, World.OnRoutingEvent_ObstaclesEncountered_Args args)'],
+  ['OnNativeEvent', 'ScriptCore/ScriptCore/EventQueue.cs', 'private void OnNativeEvent(uint type, uint subType, uint id, string message)'],
+  ['OnSynchronousEvent', 'SimIFace/Sims3.SimIFace/StateMachineClient.cs', 'private void OnSynchronousEvent(IEvent evt)'],
+];
+{
+  const dec = join(ROOT, 'game-copy', 'decompiled');
+  let seen = 0;
+  for (const [m, f, sig] of NEV_TARGETS) {
+    let t: string;
+    try { t = readFileSync(join(dec, f), 'latin1'); } catch { continue; }   // no game copy (public CI): shape pins skipped
+    seen++;
+    if (!t.includes(sig)) fail(`swap target signature not in the decompile: ${m} (${f})`);
+  }
+  if (seen) console.log(`native gate targets pinned in the decompile: ${seen}/${NEV_TARGETS.length}`); else console.log('note: game-copy/decompiled missing, swap target pins skipped');
+}
 type Shape = [string, string, (s: string) => boolean, [string, string]];   // name, file, check, source mutation it must catch
 const SHAPES: Shape[] = [
   ['tpgate: HouseholdToo never lifts a teleport / far take (no HouseholdExempt)', 'CloudedTeleportGate.cs', (s) => !s.includes('HouseholdExempt('),
@@ -78,6 +102,15 @@ const SHAPES: Shape[] = [
   ['venues: H1 runs the gate, then the sliced hook, then the page-in', 'CloudedVenues.cs',
     (s) => /Lot vl = VnLotOf\(ii\.Target\);[^\n]*if \(!TgTripStart\(ii, vl\)\) return false; if \(!SpiRunHook\(ii, vl\)\) return false; VnDest/.test(s),
     ['if (!SpiRunHook(ii, vl)) return false; ', '']],
+  ['native gate: every dispatcher hook lowers depth in finally (one Leave(p) per Enter)', 'CloudedVenues.cs',
+    (s) => { const e = s.split('sCbNativeEv.Enter("').length - 1, l = s.split('finally { sCbNativeEv.Leave(p); }').length - 1; return e >= 10 && e === l; },
+    ['finally { sCbNativeEv.Leave(p); } }\r\n            public static void PendDestOrig', 'sCbNativeEv.Leave(p); }\r\n            public static void PendDestOrig']],
+  ['native gate: every docs/405 §6 dispatcher is swapped', 'CloudedVenues.cs',
+    (s) => NEV_TARGETS.every(([m]) => s.includes(`"${m}", `)),
+    ['            bool w13 = NevBind(typeof(World), "OnObjectPendingDestruction", pd, typeof(NevWorld), "PendDestHook", "PendDestOrig", "world13", bound);\r\n', '            bool w13 = false;\r\n']],
+  ['native gate: hot-path hooks are depth + call only (no counter, no log)', 'CloudedVenues.cs',
+    (s) => { const b = s.slice(s.indexOf('public static class NevWorld'), s.indexOf('public static void EventHook(object sender')); const hooks = b.split('\n').filter((l) => /Hook\(/.test(l)); return hooks.length === 7 && hooks.every((l) => /^\s*public static (void|bool) \w+Hook\([^)]*\) \{ string p = sCbNativeEv\.Enter\("\w+"\); try \{ (return )?\w+Orig\([^)]*\); \} finally \{ sCbNativeEv\.Leave\(p\); \} \}\r?$/.test(l)); },
+    ['string p = sCbNativeEv.Enter("route"); try {', 'string p = sCbNativeEv.Enter("route"); PatchCounters()[kNevExtended]++; try {']],
 ];
 // ---- wiring pins (test audit 12-08 gap 7): each decision line of the shells, exact; any mutant of the line breaks the pin.
 // The rule it carries is the name. Lines not pinned in these shells are logs, counters, cost lines or harness ops (docs/393 §7).
@@ -132,7 +165,10 @@ const PINS: [string, string, string][] = [
   ['venues: H8 venue page-in only in place when not deferred', 'CloudedVenues.cs', 'if (!defer) VnDest(lot, "arrival");'],
   ['venues: H8 deferred arrivals queued, else cloudedarrive in place', 'CloudedVenues.cs', 'if (defer) VnArrivalQueue((Sim)(object)this, lot);'],
   ['native defer: gate from the core (switch, harness arm, depth)', 'CloudedVenues.cs', 'static bool NevDefers() { return CloudedVenuesCore.NativeEventDefers(Instantiator.kCloudedNativeEventDefer, sVnTeleArm || sCaArm, sCbNativeEv.Depth); }'],
-  ['native defer: swap lowers depth in finally', 'CloudedVenues.cs', 'finally { sCbNativeEv.Leave(); }'],
+  ['native defer: swap lowers depth in finally', 'CloudedVenues.cs', 'finally { sCbNativeEv.Leave(p); }\r\n            }'],
+  ['native defer: World fallback only when 0x11 or 0x13 did not bind', 'CloudedVenues.cs', 'if (!w11 || !w13) NevBind(typeof(LotManager), "OnWorldEvent"'],
+  ['native defer: SACS fallback only when EventQueue did not bind', 'CloudedVenues.cs', 'if (!NevBind(typeof(ScriptCore.EventQueue), "OnNativeEvent"'],
+  ['native defer: extended counter from the core', 'CloudedVenues.cs', 'if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;\r\n            if (sNevPaged'],
   ['native defer: CbPageIn defers before any flush', 'CloudedBorn.cs', 'if (nev && ((CbCount() > 0 && CbIndex(id) >= 0) || RcSlicing(id) || sSpiFlight == id) && NevDeferPageIn(id, why)) return false;'],
   ['native defer: SpiBeforeSync only outside the event', 'CloudedBorn.cs', 'if (!nev) SpiBeforeSync(id);'],
   ['native defer: RcSliceFlushLot defers', 'CloudedRecloud.cs', 'if (l != null && NevDefers()) { NevDeferFlush(l.LotId, why); return; }'],
@@ -253,6 +289,13 @@ const MUTS: [string, string, string, string, string][] = [
   ['VEN', 'CloudedVenuesCore.cs', 'depth: nesting flat', 'public void Enter() { mD++; }', 'public void Enter() { mD = 1; }'],
   ['VEN', 'CloudedVenuesCore.cs', 'depth: Leave goes negative', 'if (mD > 0) mD--;', 'mD--;'],
   ['VEN', 'CloudedVenuesCore.cs', 'depth: Leave keeps depth', 'public void Leave() { if (mD > 0) mD--; }', 'public void Leave() { }'],
+  ['VEN', 'CloudedVenuesCore.cs', 'src: Enter does not name the source', 'string p = mSrc; mSrc = src; mD++; return p; }', 'string p = mSrc; mD++; return p; }'],
+  ['VEN', 'CloudedVenuesCore.cs', 'src: Enter(src) does not raise depth', 'string p = mSrc; mSrc = src; mD++; return p; }', 'string p = mSrc; mSrc = src; return p; }'],
+  ['VEN', 'CloudedVenuesCore.cs', 'src: Leave(prev) keeps depth', 'public void Leave(string prev) { Leave(); mSrc', 'public void Leave(string prev) { mSrc'],
+  ['VEN', 'CloudedVenuesCore.cs', 'src: Leave(prev) keeps the inner source', 'mSrc = mD > 0 ? prev : ""; }', '}'],
+  ['VEN', 'CloudedVenuesCore.cs', 'src: Run(src) without finally', 'try { body(); } finally { Leave(p); } }', 'body(); Leave(p); }'],
+  ['VEN', 'CloudedVenuesCore.cs', 'extended: counts 0x11', 'src != "world11" && src != "lmworld"; }', 'src != "lmworld"; }'],
+  ['VEN', 'CloudedVenuesCore.cs', 'extended: counts outside events', 'return src != null && src != "" && src', 'return src != null && src'],
   ['VEN', 'CloudedVenuesCore.cs', 'queued arrival: walked-on Sim arrives', 'return simLive && onLot; }', 'return simLive; }'],
   ['VEN', 'CloudedVenuesCore.cs', 'queued arrival: gone Sim arrives', 'return simLive && onLot; }', 'return onLot; }'],
   ['CREATE', 'CloudedCreateCore.cs', 'drop: overflow bucket', 'if (!d.ContainsKey(lot) && d.Count >= kDropLots) lot = kDropOther;', 'if (false) lot = kDropOther;'],

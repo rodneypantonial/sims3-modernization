@@ -309,45 +309,95 @@ namespace Ts3Fixes
         // (GoHomeHook, LeaveHook, WorklotHook, LocHook; rare: CleanupHook) all end in CbPageIn, which asks here first. Depth is a plain
         // static (no [ThreadStatic], docs/191); the swap lowers it in finally. Household / selected / unknown-scope Sims: the page-in
         // is not refused, it lands at the next CbStep (one frame); the readers get their existing not-in-yet answer for that call.
-        const int kNevDeferred = 6176, kNevRun = 6177;
+        const int kNevDeferred = 6176, kNevRun = 6177, kNevExtended = 6206;
         static readonly CloudedVenuesCore.NativeEvDepth sCbNativeEv = new CloudedVenuesCore.NativeEvDepth();
         static readonly Dictionary<ulong, bool> sNevPaged = new Dictionary<ulong, bool>();      // lots whose page-in waits in sCbAfterFlush because of the gate
         static readonly List<KeyValuePair<ulong, string>> sNevFlush = new List<KeyValuePair<ulong, string>>();   // RcSliceFlushLot asks, by lot
         const int kNevMax = 256;
         static int sNevLines;
         static bool NevDefers() { return CloudedVenuesCore.NativeEventDefers(Instantiator.kCloudedNativeEventDefer, sVnTeleArm || sCaArm, sCbNativeEv.Depth); }
+        // docs/405 §6 / §7: the depth is raised at the shared dispatchers native code calls, so every subscriber is covered (PlumbBob,
+        // PaperBoy and mods on 0x13 too). Native reaches the World statics by name (World_RegisterCallbackMethodImpl stores type +
+        // method strings; host slot +0x138 0xD7D2F0 resolves them to the MonoMethod via 0xD7C660 and calls mono_runtime_invoke
+        // 0xEA1090) and the route / SACS handlers through managed delegates on the same MonoMethod: Patch rewrites that MonoMethod
+        // in place before its first call, so both paths run the hook [verified disassembly, docs/405 §7]. A target already compiled
+        // at tuning time is refused by Patch and logged; then the narrower fallback binds (LotManager.OnWorldEvent, OnSynchronousEvent).
         static void ApplyCloudedNativeEventTuned()
         {
             if (!Instantiator.kCloudedNativeEventDefer) return;
-            bool ok = Patch(typeof(LotManager), "OnWorldEvent", new Type[] { typeof(object), typeof(EventArgs) }, typeof(NevWorld), "EventHook", "EventOrig");
-            TunedLog("kCloudedNativeEventDefer", ok, "LotManager.OnWorldEvent");
+            Type[] lu = { typeof(ulong), typeof(ulong), typeof(int), typeof(int) }, pd = { typeof(ulong), typeof(ulong) }, la = { typeof(ulong), typeof(bool) }, one = { typeof(ulong) };
+            List<string> bound = new List<string>();
+            bool w11 = NevBind(typeof(World), "OnObjectLotUpdate", lu, typeof(NevWorld), "LotUpdHook", "LotUpdOrig", "world11", bound);
+            bool w13 = NevBind(typeof(World), "OnObjectPendingDestruction", pd, typeof(NevWorld), "PendDestHook", "PendDestOrig", "world13", bound);
+            NevBind(typeof(World), "OnLotAdded", la, typeof(NevWorld), "LotAddHook", "LotAddOrig", "lotadd", bound);
+            NevBind(typeof(World), "OnLotRemoved", one, typeof(NevWorld), "LotRemHook", "LotRemOrig", "lotrem", bound);
+            NevBind(typeof(World), "OnObjectVideoStopped", one, typeof(NevWorld), "VideoHook", "VideoOrig", "video", bound);
+            // fallback: the §5 swap when a World static did not bind (same depth, nesting counts)
+            if (!w11 || !w13) NevBind(typeof(LotManager), "OnWorldEvent", new Type[] { typeof(object), typeof(EventArgs) }, typeof(NevWorld), "EventHook", "EventOrig", "lmworld", bound);
+            NevBind(typeof(LotManager), "OnRoutingEventHandler", new Type[] { typeof(object), typeof(World.OnRoutingEventArgs) }, typeof(NevWorld), "RouteHook", "RouteOrig", "route", bound);
+            NevBind(typeof(LotManager), "OnRoutingEvent_ObstaclesEncountered_Handler", new Type[] { typeof(object), typeof(World.OnRoutingEvent_ObstaclesEncountered_Args) }, typeof(NevWorld), "ObstHook", "ObstOrig", "obst", bound);
+            if (!NevBind(typeof(ScriptCore.EventQueue), "OnNativeEvent", new Type[] { typeof(uint), typeof(uint), typeof(uint), typeof(string) }, typeof(NevSacs), "EqHook", "EqOrig", "sacs", bound))
+                NevBind(typeof(StateMachineClient), "OnSynchronousEvent", new Type[] { typeof(IEvent) }, typeof(NevSacs), "SyncHook", "SyncOrig", "sacs-smc", bound);
+            DiagLine("cloudedborn: native-gate bound=" + string.Join(",", bound.ToArray()));
         }
+        static bool NevBind(Type t, string m, Type[] a, Type hook, string h, string o, string src, List<string> bound)
+        {
+            bool ok = Patch(t, m, a, hook, h, o);
+            TunedLog("kCloudedNativeEventDefer", ok, t.Name + "." + m);
+            if (ok) bound.Add(src);
+            return ok;
+        }
+        // hot paths (0x11 per moved object, route events per walking Sim): name the source, raise the depth, call; nothing else
         public static class NevWorld
         {
+            public static void LotUpdHook(ulong o, ulong l, int lv, int r) { string p = sCbNativeEv.Enter("world11"); try { LotUpdOrig(o, l, lv, r); } finally { sCbNativeEv.Leave(p); } }
+            public static void LotUpdOrig(ulong o, ulong l, int lv, int r) { }  // receives World.OnObjectLotUpdate
+            public static void PendDestHook(ulong o, ulong l) { string p = sCbNativeEv.Enter("world13"); try { PendDestOrig(o, l); } finally { sCbNativeEv.Leave(p); } }
+            public static void PendDestOrig(ulong o, ulong l) { }  // receives World.OnObjectPendingDestruction
+            public static void LotAddHook(ulong l, bool e) { string p = sCbNativeEv.Enter("lotadd"); try { LotAddOrig(l, e); } finally { sCbNativeEv.Leave(p); } }
+            public static void LotAddOrig(ulong l, bool e) { }  // receives World.OnLotAdded
+            public static void LotRemHook(ulong l) { string p = sCbNativeEv.Enter("lotrem"); try { LotRemOrig(l); } finally { sCbNativeEv.Leave(p); } }
+            public static void LotRemOrig(ulong l) { }  // receives World.OnLotRemoved
+            public static void VideoHook(ulong o) { string p = sCbNativeEv.Enter("video"); try { VideoOrig(o); } finally { sCbNativeEv.Leave(p); } }
+            public static void VideoOrig(ulong o) { }  // receives World.OnObjectVideoStopped
+            public static bool RouteHook(object s, World.OnRoutingEventArgs a) { string p = sCbNativeEv.Enter("route"); try { return RouteOrig(s, a); } finally { sCbNativeEv.Leave(p); } }
+            public static bool RouteOrig(object s, World.OnRoutingEventArgs a) { return false; }  // receives LotManager.OnRoutingEventHandler
+            public static bool ObstHook(object s, World.OnRoutingEvent_ObstaclesEncountered_Args a) { string p = sCbNativeEv.Enter("obst"); try { return ObstOrig(s, a); } finally { sCbNativeEv.Leave(p); } }
+            public static bool ObstOrig(object s, World.OnRoutingEvent_ObstaclesEncountered_Args a) { return false; }  // receives LotManager.OnRoutingEvent_ObstaclesEncountered_Handler
             public static void EventHook(object sender, EventArgs args)
             {
-                sCbNativeEv.Enter();
+                string p = sCbNativeEv.Enter("lmworld");
                 try { EventOrig(sender, args); }
-                finally { sCbNativeEv.Leave(); }
+                finally { sCbNativeEv.Leave(p); }
             }
-            public static void EventOrig(object sender, EventArgs args) { } // receives LotManager.OnWorldEvent
+            public static void EventOrig(object sender, EventArgs args) { } // receives LotManager.OnWorldEvent (fallback only)
+        }
+        // SACS: instance targets need instance stubs (docs/04 F8); `this` is the EventQueue / StateMachineClient at run time
+        public class NevSacs
+        {
+            public void EqHook(uint t, uint st, uint id, string m) { string p = sCbNativeEv.Enter("sacs"); try { EqOrig(t, st, id, m); } finally { sCbNativeEv.Leave(p); } }
+            public void EqOrig(uint t, uint st, uint id, string m) { }  // receives ScriptCore.EventQueue.OnNativeEvent
+            public void SyncHook(IEvent e) { string p = sCbNativeEv.Enter("sacs"); try { SyncOrig(e); } finally { sCbNativeEv.Leave(p); } }
+            public void SyncOrig(IEvent e) { }  // receives StateMachineClient.OnSynchronousEvent (fallback only)
         }
         // CbPageIn: true = the page-in waits in sCbAfterFlush (drained by CbStep); the caller answers "not in yet"
         static bool NevDeferPageIn(ulong id, string why)
         {
             PatchCounters()[kNevDeferred]++;
+            if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;
             if (sNevPaged.Count < kNevMax) sNevPaged[id] = true;
-            if (sCbAfterFlush.Defer(id, why + " native-event") && sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=pagein lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth);
+            if (sCbAfterFlush.Defer(id, why + " native-event") && sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=pagein lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth + " src=" + sCbNativeEv.Src);
             return true;
         }
         // RcSliceFlushLot: the flush of a half-dropped lot waits for CbStep
         static void NevDeferFlush(ulong id, string why)
         {
             PatchCounters()[kNevDeferred]++;
+            if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;
             foreach (KeyValuePair<ulong, string> q in sNevFlush) if (q.Key == id) return;
             if (sNevFlush.Count >= kNevMax) return;
             sNevFlush.Add(new KeyValuePair<ulong, string>(id, why));
-            if (sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=flush lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth);
+            if (sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=flush lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth + " src=" + sCbNativeEv.Src);
         }
         // CbStep, before CbAfterFlushStep, outside any native event: the flushes the gate held back
         static void NevStep()
@@ -360,6 +410,33 @@ namespace Ts3Fixes
                 PatchCounters()[kNevRun]++;
                 try { RcSliceFlushLot(LotManager.GetLot(f.Key), f.Value + " (native-defer)"); } catch (Exception) { }
             }
+        }
+        // harness (docs/405 §7 repro, CloudedBornCheck "nevforce:<world13|video>"): fires one swapped World dispatcher by reflection with
+        // object id 0 (every EA subscriber looks the id up and finds nothing) and a one-shot subscriber that asks CbPageIn of a clouded
+        // non-household lot. With the swap bound the ask is deferred (native-defer src=<which>) and lands at the next CbStep.
+        static string NevForce(string which)
+        {
+            string field = which == "world13" ? "sOnObjectPendingDestructionEventHandler" : which == "video" ? "sOnObjectVideoStoppedEventHandler" : null;
+            if (field == null) return "cloudedborn: nevforce " + which + " unknown (world13|video)";
+            ulong lot = 0;
+            foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot && l.Household == null && CbIndex(l.LotId) >= 0) { lot = l.LotId; break; }
+            if (lot == 0) return "cloudedborn: nevforce " + which + " no clouded lot";
+            const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+            FieldInfo f = typeof(World).GetField(field, st);
+            string seen = "not-called";
+            EventHandler h = delegate (object s, EventArgs e) { bool inNow = CbPageIn(lot, "nevforce " + which); seen = "depth=" + sCbNativeEv.Depth + " src=" + sCbNativeEv.Src + " in-now=" + inNow; };
+            int before = PatchCounters()[kNevDeferred];
+            f.SetValue(null, Delegate.Combine((Delegate)f.GetValue(null), h));
+            try
+            {
+                if (which == "world13") typeof(World).GetMethod("OnObjectPendingDestruction", st).Invoke(null, new object[] { 0UL, 0UL });
+                else typeof(World).GetMethod("OnObjectVideoStopped", st).Invoke(null, new object[] { 0UL });
+            }
+            finally { f.SetValue(null, Delegate.Remove((Delegate)f.GetValue(null), h)); }
+            string r = "cloudedborn: nevforce " + which + " lot=0x" + lot.ToString("X16") + " " + seen + " deferred=" + (PatchCounters()[kNevDeferred] - before) + " depth-after=" + sCbNativeEv.Depth
+                + " hh-lot-clouded=" + (Sims3.Gameplay.CAS.Household.ActiveHousehold != null && Sims3.Gameplay.CAS.Household.ActiveHousehold.LotHome != null && CbIndex(Sims3.Gameplay.CAS.Household.ActiveHousehold.LotHome.LotId) >= 0);   // household-untouched check: the forced lot is never the household's
+            DiagLine(r);
+            return r;
         }
         // <<< docs/405 §3
 
