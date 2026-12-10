@@ -682,6 +682,7 @@ namespace Ts3Fixes
             ApplyServiceFadeWalk();    // docs/783 §3 (VhomeFadeWalk.cs): servicefadewalk, off by default; swaps ServiceSituation.CleanUp (over serviceshowalarm's swap) only when on at load
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
+            ApplyOldSib1205();    // docs/986 (OldSib1205.cs): gnomegrabwalk (swaps MagicGnomeBase.GrabAngryGnome.Run/Cleanup), snoopleak (PrivateEyeInteractions.SnoopForClues.Run/Cleanup), household gate oldsibhh, disposebase2 (MosquitoRepellent / FVShoppingRegister / ClothingPedestal / PetBowlBottomless.Dispose), all off by default
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
             try { Alloc87Sync(); } catch (Exception) { }  // docs/625: before any save loads, when the tuning turns them on
         }
@@ -1975,6 +1976,7 @@ namespace Ts3Fixes
         // [7330-7332] horsejumploop (Stab1205.cs, docs/993): next-jump continuations skipped for a Jump that never ran / seen but left to EA / errors.
         // [7325-7328] errfirstlog (Stab1205.cs, docs/993): errors seen / lines sent / not stored / send failed. 7323-7324, 7329, 7333-7359 spare (post/stab-1205).
         // [7400-7402] portalbeamgone, [7403-7405] waterjumpgone, [7406-7408] watchfirefail (Sib1205.cs, docs/982): removed / seen and left / errors. 7409-7439 spare (post/sib-1205).
+        // [7440-7442] gnomegrabwalk, [7443-7446] snoopleak, [7447-7449] disposebase2 (OldSib1205.cs, docs/986). 7450-7479 spare (post/oldsib-1205).
         // [8060-8065] sprinklerbasement (SprinklerBasement.cs, docs/745; 8066-8069 spare): basement tiles walked (on) / would (off) /
         //   sprinklables sprinkled below ground / of which soil / puddles set or cleared below ground / errors.
         // [8090-8097] basement sweep (BasementSweep.cs, docs/728; 8098-8099 spare): randposbasement calls given basement levels (on) /
@@ -2347,6 +2349,10 @@ namespace Ts3Fixes
                 case "portalbeamgone": return Instantiator.kPortalBeamGone;  // Sib1205.cs (docs/982): a Sim reset on its way to an ancient portal is taken off the portal's routing list in Cleanup (EA: refused there for good), NPCs
                 case "waterjumpgone": return Instantiator.kWaterJumpGone;  // Sib1205.cs (docs/982): a Sim reset while drinking at a water jump is taken off its startle list in Cleanup, NPCs
                 case "watchfirefail": return Instantiator.kWatchFireFail;  // Sib1205.cs (docs/982): a WatchFire whose walk failed or was cancelled takes the Sim off the fire's watcher list (EA: never told to react to that fire again), NPCs
+                case "gnomegrabwalk": return Instantiator.kGnomeGrabWalk;  // OldSib1205.cs (docs/986): GrabAngryGnome releases the Run and Sneak requests its Run added (EA takes back only the current style), NPCs
+                case "snoopleak": return Instantiator.kSnoopLeak;  // OldSib1205.cs (docs/986): SnoopForClues releases its snoop walk after a reset and removes its discarded "snoop finished" alarm, NPCs
+                case "oldsibhh": return Instantiator.kOldSibHh;  // household gate of gnomegrabwalk and snoopleak
+                case "disposebase2": return Instantiator.kDisposeBase2;  // OldSib1205.cs (docs/986): base Dispose after MosquitoRepellent / FVShoppingRegister / ClothingPedestal / PetBowlBottomless.Dispose
                 case "sibstalehh": return Instantiator.kSibStaleHh;  // household gate of portalbeamgone, waterjumpgone and watchfirefail
                 case "stairadj": return Instantiator.kStairAdj;  // StairNear.cs (docs/876): a failed plan to an object by a stair landing is made again with the landing's keep-clear area ignored, off
                 case "stairadjhh": return Instantiator.kStairAdjHh;  // the same for household and selected Sims, off (imported off; acts only with stairadj)

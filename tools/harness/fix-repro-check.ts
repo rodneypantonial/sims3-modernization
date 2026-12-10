@@ -96,6 +96,7 @@ export const EXEMPT: Record<string, string> = {
   portalbeamgone: 'docs/982: a Sim reset during the walk to an ancient portal (Al Simhara tombs); no forced repro step yet (needs a reset at that moment). Rule Sib1205Core.Acts in tools/selftest/sib1205; spool job sib-portalbeam queued',
   waterjumpgone: 'docs/982: a Sim reset while drinking at a water jump; no forced repro step yet. Rule Sib1205Core.Acts in tools/selftest/sib1205',
   watchfirefail: 'docs/982: WatchFire cancelled during its walk; no forced fire repro step yet. Rule Sib1205Core.WfRemove in tools/selftest/sib1205',
+  oldsibhh: 'household gate of gnomegrabwalk / snoopleak (docs/986); rule OldSib1205Core.Acts in tools/selftest/oldsib1205',
   sibstalehh: 'household gate of portalbeamgone / waterjumpgone / watchfirefail (docs/982); rule Sib1205Core.Acts in tools/selftest/sib1205',
   linestale: 'storm proof (docs/686 §29): a stale line head needs another action to cut in front of the turn-taking one or end it without RemoveFromQueue; judged by storm replays with linestalelog, no forced repro yet',
   linestalehh: 'storm proof (docs/686 §29), as linestale: household heads of the same storms',
