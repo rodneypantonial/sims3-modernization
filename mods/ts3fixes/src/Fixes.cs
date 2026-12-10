@@ -4630,3 +4630,9 @@ namespace Ts3Fixes
 
     }
 }
+            ApplySib1205();       // docs/982 (Sib1205.cs): portalbeamgone (swaps AncientPortal.CatchABeam.Cleanup), waterjumpgone (WaterJump.Drink / MountedDrink.Cleanup), watchfirefail (FireSource.WatchFire.Run), household gate sibstalehh, all off by default
+        // [7400-7402] portalbeamgone, [7403-7405] waterjumpgone, [7406-7408] watchfirefail (Sib1205.cs, docs/982): removed / seen and left / errors. 7409-7439 spare (post/sib-1205).
+                case "portalbeamgone": return Instantiator.kPortalBeamGone;  // Sib1205.cs (docs/982): a Sim reset on its way to an ancient portal is taken off the portal's routing list in Cleanup (EA: refused there for good), NPCs
+                case "waterjumpgone": return Instantiator.kWaterJumpGone;  // Sib1205.cs (docs/982): a Sim reset while drinking at a water jump is taken off its startle list in Cleanup, NPCs
+                case "watchfirefail": return Instantiator.kWatchFireFail;  // Sib1205.cs (docs/982): a WatchFire whose walk failed or was cancelled takes the Sim off the fire's watcher list (EA: never told to react to that fire again), NPCs
+                case "sibstalehh": return Instantiator.kSibStaleHh;  // household gate of portalbeamgone, waterjumpgone and watchfirefail
