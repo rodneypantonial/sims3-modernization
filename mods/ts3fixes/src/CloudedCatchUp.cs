@@ -163,7 +163,7 @@ namespace Ts3Fixes
             public readonly Dictionary<GameObject, bool> Coops = new Dictionary<GameObject, bool>();   // docs/403 §1b
             public readonly Dictionary<object, int> ProdCalls = new Dictionary<object, int>();   // docs/403 §1b: across slices
             public bool Sj, Cost;
-            public int Threw, SjSkip, SjGrow, SjUpd, ObjsIn, FiresOut, FishFires, Stale, Timers, ParkMax;
+            public int NeverSkip, Threw, SjSkip, SjGrow, SjUpd, ObjsIn, FiresOut, FishFires, Stale, Timers, ParkMax;
             public readonly List<object> Parked = new List<object>();
         }
         static readonly List<CxJob> sCxJobs = new List<CxJob>();
@@ -184,6 +184,8 @@ namespace Ts3Fixes
             long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours), now = SimClock.CurrentTicks;
             double dt = (double)(now - t0) / tph;
             string head = "dt=" + dt.ToString("F1") + "h";
+            GameObject[] objs = lot.GetObjects<GameObject>();
+            if (Instantiator.kCloudedGenericCatchUp) GcClassify(lot, id, objs, dt);   // docs/403 §4 G0: one line per page-in, before the scope exits (household = never-hh)
             if (dt <= 0) return "mechanisms=none " + head;
             if (Household.ActiveHousehold == null) { CeExempt(lot); return "mechanisms=none " + head + " unknown-scope"; }
             if (lot.Household != null && lot.Household == Household.ActiveHousehold) { CeExempt(lot); return "mechanisms=none " + head + " household"; }
@@ -195,7 +197,7 @@ namespace Ts3Fixes
             job.Lot = lot; job.Id = id; job.Path = path; job.Late = late; job.Mgr = mgr; job.Now0 = now; job.Tph = tph; job.Dt = dt; job.Head = head;
             job.Cost = CxCostOn();
             job.Cache = new CloudedCore.CatchUpCache(job.Cost);
-            job.ObjsIn = lot.GetObjects<GameObject>().Length;
+            job.ObjsIn = objs.Length;
             job.FiresOut = Instantiator.kCloudedCatchUpFireDamp ? CxFireDamp(lot) : 0;   // §54.7: before the replay, so no fire alarm once-fires
             Dictionary<object, AlarmTimerCallback> cbs = new Dictionary<object, AlarmTimerCallback>();
             Dictionary<string, int> fired = job.Fired;
@@ -241,7 +243,7 @@ namespace Ts3Fixes
                     string name = CxAllowed(cb);
                     if (name == "Plant.EvaluatePlantGrowth") { plantAlarms[owner] = true; if (sj) owners[e.Key] = owner; }
                     int endSteps = name != null ? CloudedCore.EndSteps(name) : 0;   // docs/403: an end-state item is set once, not replayed
-                    bool once = endSteps > 0 || (name == null && ApOnce(cb, owner, lot));   // docs/376 GC-9: a parked lot-local alarm fires once
+                    bool once = endSteps > 0 || (name == null && ApOnce(cb, owner, lot) && !GcOnceSkip(job, owner));   // docs/376 GC-9: a parked lot-local alarm fires once
                     if (once && endSteps == 0) name = "once:" + ApKey(cb);
                     bool rep = (bool)sCxRepeating.GetValue(t, null);
                     long ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks;
@@ -374,7 +376,7 @@ namespace Ts3Fixes
             int fires = j.St.Fires + j.FishFires;
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + j.Head + " fires=" + fires + " moved=" + shifts.Count
                 + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + j.ObjsIn + "->" + objsNow + " lost=" + Math.Max(0, j.ObjsIn - objsNow)
-                + (j.Sj ? " season-skip=" + j.SjSkip + " season-grow=" + j.SjGrow + " season-upd=" + j.SjUpd : "") + (j.FiresOut > 0 ? " fires-out=" + j.FiresOut : "") + (j.Stale > 0 ? " stale-skipped=" + j.Stale : "") + (j.St.Capped ? " capped" : "") + (j.Threw > 0 ? " threw=" + j.Threw : "") + CeTail(j.Coops.Count, j.Fired)
+                + (j.Sj ? " season-skip=" + j.SjSkip + " season-grow=" + j.SjGrow + " season-upd=" + j.SjUpd : "") + (j.FiresOut > 0 ? " fires-out=" + j.FiresOut : "") + (j.NeverSkip > 0 ? " never-skip=" + j.NeverSkip : "") + (j.Stale > 0 ? " stale-skipped=" + j.Stale : "") + (j.St.Capped ? " capped" : "") + (j.Threw > 0 ? " threw=" + j.Threw : "") + CeTail(j.Coops.Count, j.Fired)
                 + CxCostTail(j);
         }
 
