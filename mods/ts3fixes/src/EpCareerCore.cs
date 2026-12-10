@@ -28,6 +28,10 @@ namespace Ts3Fixes
         // marked: the reference is set. alive: that Sim still exists and has a death type.
         // A reference EA already used is only cleared (EA never clears it: every later show on the stage would kill the
         // Sim again). A cut-short show still owes the death EA had already played: kill, then clear.
+        // #929 review: EA's end ran when nobody holds the stage and this Sim runs no other show on it. "Held" is by ANY
+        // performer: a stage another performer holds is not at a normal end, its pending kill is theirs.
+        public static bool NormalEnd(bool heldByAnyone, bool other) { return !heldByAnyone && !other; }
+
         public static int KillDecide(bool allowed, bool release, bool normalEnd, bool marked, bool alive)
         {
             if (!allowed || !marked) return kKillNone;

@@ -17,6 +17,7 @@ const suites: Record<string, { test: string; cores: string[] }> = {
   pask: { test: join(ROOT, 'tools', 'selftest', 'portalask', 'PortalAskTest.cs'), cores: ['PortalAskCore.cs'] },
   fgl: { test: join(ROOT, 'tools', 'selftest', 'fglfamily', 'FglFamilyTest.cs'), cores: ['FglFamilyCore.cs'] },
   bath: { test: join(ROOT, 'tools', 'selftest', 'bathtwin', 'BathTwinTest.cs'), cores: ['BathTwinCore.cs'] },
+  epc: { test: join(ROOT, 'tools', 'selftest', 'epcareer', 'EpCareerTest.cs'), cores: ['EpCareerCore.cs'] },
   situ: { test: join(ROOT, 'tools', 'selftest', 'situwatch', 'SituWatchTest.cs'), cores: ['SituWatchCore.cs'] },
 };
 
@@ -66,6 +67,9 @@ const mutants: { suite: string; file: string; from: string; to: string; what: st
   { suite: 'bath', file: 'BathTwinCore.cs', from: 'return !inLockedRoom;', to: 'return inLockedRoom;', what: 'Candidate: inverted (#914)' },
   { suite: 'bath', file: 'BathTwinCore.cs', from: 'return !inLockedRoom;', to: 'return true;', what: 'Candidate: locked room kept as candidate (#914)' },
   { suite: 'bath', file: 'BathTwinCore.cs', from: 'return !inLockedRoom;', to: 'return false;', what: 'Candidate: nothing eligible (#914)' },
+  { suite: 'epc', file: 'EpCareerCore.cs', from: 'return !heldByAnyone && !other;', to: 'return !other;', what: 'NormalEnd: held ignored (#929)' },
+  { suite: 'epc', file: 'EpCareerCore.cs', from: 'return !heldByAnyone && !other;', to: 'return !heldByAnyone;', what: 'NormalEnd: other show ignored (#929)' },
+  { suite: 'epc', file: 'EpCareerCore.cs', from: 'return !heldByAnyone && !other;', to: 'return !heldByAnyone || !other;', what: 'NormalEnd: and -> or (#929)' },
 ];
 let killed = 0;
 for (const m of mutants) {

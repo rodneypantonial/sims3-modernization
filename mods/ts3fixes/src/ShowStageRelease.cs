@@ -115,7 +115,7 @@ namespace Ts3Fixes
                 bool markedHousehold = marked == null || marked.HasBeenDestroyed || marked.SimDescription == null || HouseholdExempt(marked);
                 bool allowed = markedHousehold ? onHh : on;
                 bool alive = marked != null && !marked.HasBeenDestroyed && marked.SimDescription != null && marked.SimDescription.DeathStyle != SimDescription.DeathType.None;
-                int k = EpCareerCore.KillDecide(allowed, release, !held && !other, marked != null, alive);
+                int k = EpCareerCore.KillDecide(allowed, release, EpCareerCore.NormalEnd(sSsrPerformer.GetValue(stage) != null, other), marked != null, alive);
                 if (k != EpCareerCore.kKillNone)
                 {
                     stage.mSimToKillAfterShow = null;

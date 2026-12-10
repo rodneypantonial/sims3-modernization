@@ -24,6 +24,7 @@ static class EpCareerTest
             Check(EpCareerCore.StageDecide(on, hh, true, true, house) == EpCareerCore.kStageNone, "a live show holds the stage: nothing (" + i + ")");
         }
         // kill reference (allowed, release, normalEnd, marked, alive)
+        Check(EpCareerCore.NormalEnd(false, false) && !EpCareerCore.NormalEnd(true, false) && !EpCareerCore.NormalEnd(false, true) && !EpCareerCore.NormalEnd(true, true), "normal end: only when no performer holds the stage and no other show of this Sim runs (#929)");
         Check(EpCareerCore.KillDecide(true, false, true, true, true) == EpCareerCore.kKillClear, "EA's end ran: used reference cleared");
         Check(EpCareerCore.KillDecide(true, false, true, true, false) == EpCareerCore.kKillClear, "EA's end ran, Sim gone: cleared");
         Check(EpCareerCore.KillDecide(true, true, false, true, true) == EpCareerCore.kKillThenClear, "cut short with a death owed: kill then clear");
