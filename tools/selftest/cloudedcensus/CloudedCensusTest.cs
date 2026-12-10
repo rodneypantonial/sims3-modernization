@@ -170,13 +170,13 @@ static class CloudedCensusTest
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
-    sealed class FakeAlarm { public string Key; public double Left, Period, Window; public bool Allowed, Once; public CloudedCore.CatchUpFire OnFire; public string Owner, Group; public int Cap; }
+    sealed class FakeAlarm { public string Key; public double Left, Period, Window, Span; public bool Allowed, Once; public CloudedCore.CatchUpFire OnFire; public string Owner, Group; public int Cap; }
     static int RunFake(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order)
     {
         CloudedCore.CatchUpSnapshot snap = delegate
         {
             List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
-            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; l.Add(a); }
+            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; a.SpanH = f.Span; l.Add(a); }
             return l;
         };
         CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
@@ -318,6 +318,26 @@ static class CloudedCensusTest
         // out 7:00 -> 9:00 (dt 2): activate fired at 8:00, deplete (10:00) not yet: active, not depleted
         Check(CloudedCore.FishNet(23, 11, 1, 2) == CloudedCore.kFnActivate, "fish: activate only");
         Check(CloudedCore.FishNet(-1, -1, -1, 50) == 0 && CloudedCore.FishNet(10, -1, -1, 50) == CloudedCore.kFnActivate, "fish: absent alarms, no deactivate alarm = stays active");
+        // docs/404 rank 3 (stale once-fire): a daily alarm with an active span fires once at page-in only when its last missed fire is inside the span
+        Check(CloudedCore.OnceStale(2, 24, 36, 5) && !CloudedCore.OnceStale(2, 24, 30, 5), "stale: last missed fire 10 h old is stale, 4 h old is not");
+        Check(!CloudedCore.OnceStale(2, 24, 36, 0) && !CloudedCore.OnceStale(2, 0, 36, 5) && !CloudedCore.OnceStale(40, 24, 36, 5), "stale: no span, no period, or no fire due = never stale");
+        Check(!CloudedCore.OnceStale(2, 24, 31, 5) && CloudedCore.OnceStale(2, 24, 31.5, 5), "stale: the span edge is inclusive");
+        Check(CloudedCore.OnceSpanH("Urnstone.AlarmCallbackSpawnGhost") == 5 && CloudedCore.OnceSpanH("ScheduleFireworkShow.SetOffFireworks") == 1 && CloudedCore.OnceSpanH("Plant.EvaluatePlantGrowth") == 0 && CloudedCore.OnceSpanH(null) == 0, "stale: ghost 5 h, fireworks 1 h, others none");
+        live.Clear(); sh.Clear(); order.Clear(); int skips0 = CloudedCore.StaleSkips;
+        live.Add(new FakeAlarm { Key = "ghost", Left = 2, Period = 24, Allowed = true, Once = true, Span = 5 });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 0 && CloudedCore.StaleSkips == skips0 + 1 && sh.Count == 0, "stale: a ghost alarm whose last fire was 22 h ago does not fire at page-in, vanilla phase kept");
+        live.Clear(); sh.Clear(); order.Clear(); skips0 = CloudedCore.StaleSkips;
+        live.Add(new FakeAlarm { Key = "ghost", Left = 2, Period = 24, Allowed = true, Once = true, Span = 5 });
+        Check(RunFake(live, 100, 100, sh, out capped, order) == 0 && CloudedCore.StaleSkips == skips0 + 1, "stale: a 4-day outage skips the ghost once, not once per missed day");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "ghost", Left = 20, Period = 24, Allowed = true, Once = true, Span = 5 });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 1 && order[0] == "ghost@8", "stale: the same alarm 4 h after its last fire fires once");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "daily", Left = 2, Period = 24, Allowed = true, Once = true });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 1, "stale: an alarm with no known span still once-fires (unchanged)");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "plant", Left = 2, Period = 24, Allowed = true, Span = 5 });
+        Check(RunFake(live, 36, 100, sh, out capped, order) == 1, "stale: a replayed (not once-fired) alarm is never judged by the span");
         Check(CloudedCore.DailyLastFire(17, 52) == 45 && CloudedCore.DailyLastFire(5, 2) == -1 && CloudedCore.DailyLastFire(-1, 52) == -1, "fish: last daily fire in (0, dt]");
     }
 

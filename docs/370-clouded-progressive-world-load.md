@@ -2648,6 +2648,27 @@ Harness asserts (queue `clouded-catchup-plausible-1210`): `catchupstate` must sh
 spoiled <= food; the catch-up line must not show `lost=` >= 26 (no lot loses more than 25 objects to catch-up) or `threw=`.
 Household / selected / unknown-scope exits unchanged (`mechanisms=none ... household` / `unknown-scope`). Ledger docs/51 §776.
 
+### 54.8 Seasonal and timed-event catch-up, built (2026-12-10, `design/catchup-seasonal-timed-1210`, docs/404 ranks 1-5, NOT RUN, queue NOT chained)
+
+Rules: plausible end state, cheap; negative states damped; every feature switch ON (all-on rule); household, selected and unknown
+scope exits unchanged. Code: `CatchupTimed.cs` + `CatchupTimedCore.cs` (pure), `CloudedCore.OnceStale`, counters 6162-6169 (`fixes-6162`).
+
+| rank | item | switch (default) | what runs | household / unknown scope |
+|---|---|---|---|---|
+| 1 | every NPC party type, Snowflake gift pile | `kCloudedNpcParty` (ON, S24 widened) | `NpcParty+DisplayInvitation.EnsureHostAtHome` hook drops its bonfire / kegger filter; `NpcParty.OnHappening` (base) and `GiftGivingParty.TryCreateAndPlaceGiftPile` page the host's born home in first (`CatchupTimedCore.PageLot`) | only a born row pages; a born row is never a household home; `TlHousehold` re-checks |
+| 2 | holiday house lights on NPC homes | `kCloudedHolidayLights` (ON) | `Lot.SetHolidayHouseLightsColor` settings kept per lot in memory (never in a save); log `holidaylights out/in lot= engine= recorded=` at page-out (`RcOutIter`) and page-in (`SwPageIn`); re-applied only when recorded lit and the engine reports lost | active household lot and unknown scope never re-applied (`LightsReapply`) |
+| 3 | missed daily alarms | `kCloudedCatchUpStaleOnce` (ON, with cloudedcatchup) | a GC-9 once-fire with a known span (`CloudedCore.OnceSpanH`: ghost rising 5 h, fireworks show 1 h) fires only if its last missed fire is at most the span old (`OnceStale`); else skipped and moved to vanilla's phase; log `stale-skipped=N` | CxRun's household / unknown exits are before it |
+| 4 | University protest lot | `kCloudedProtestPage` (ON) | `ImprovedProtestSituation+StartImprovedProtest.Run` pages `Target` (the park or City Hall lot) in before EA places the podium, signs and barrel | as rank 1 |
+| 5 | EA bug: duplicate weather stone after a load | `kWeatherStoneBind` (ON, runtime name `weatherstonebind`, all worlds) | `WeatherStone.OnStartup` binds `sInstance` to the loaded stone when none is alive, so `TrySpawnWeatherStone` (live-mode entry) no longer makes a second one; a second saved stone that is idle and not on a household lot is destroyed (`SetToDestroy`, as EA's PostWorldInit does) | a stone in use, summoning, or on a household / unknown lot is never destroyed |
+
+Verdicts of the checks the design asked for:
+- I-777-2 refuted [verified, decompile + `CloudedCore.ReachOf` rules]: `Urnstone.AlarmCallbackSpawnGhost` -> `GhostSpawn` calls `Household.NpcHousehold.Add` and `SimDescription.Instantiate`, both in `kReachOutTypes`, so `ApReach` answers out and GC-9 never once-fires it; the urn's alarm is re-made by the urn page-in path (§71.4). The span table keeps the 5 h rule as a guard should a mod or a later EA build make the walk answer local.
+- I-777-3 refuted [verified, decompile]: the City Hall fireworks alarms are `AlarmManager.Global` alarms (`CityHall.cs:1280-1303`), not in a lot's alarm manager, so CxRun never sees them; the 1 h span row is a guard as above.
+- I-777-1 stays [inferred]: the engine keeps `World.LotSetHolidayHouseLights` state per lot id and a clouded lot keeps its Lot; the `holidaylights` lines decide in a winter run (`engine=0 recorded=1` at page-in = lost, then `reapplied=1`).
+- Settings made before the session (a loaded save) are not recorded, so nothing is re-applied for them: they stay as the engine kept them.
+
+Tests: `tools/selftest/farsimshells` area TIMED (13 core mutants, 7 shape mutants), `tools/selftest/cloudedcensus` (stale once-fire cases, 5 mutants). Queue `clouded-catchup-timed-1210` (not chained): see docs/404 sec. 5.
+
 ## 55. Skip-list row layout: flags word + ext word (2026-12-05, static, built, not run)
 
 One layout for every clouded skip-list / manifest row bit (native `clouded.cpp` `CL_*` comment block, managed `CloudedCore`

@@ -165,6 +165,7 @@ namespace Ts3Fixes
                     a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - nowT) / tph);
                     a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
                     a.Once = once;
+                    if (once && Instantiator.kCloudedCatchUpStaleOnce) a.SpanH = CloudedCore.OnceSpanH(ApKey(cb));   // docs/404 rank 3: a missed daily alarm fires only inside its active span
                     if (a.Allowed && CloudedCore.CatchUpItem(name) == "fishingspot")
                     {
                         CxFish f;
@@ -197,6 +198,7 @@ namespace Ts3Fixes
             };
             Dictionary<object, double> shifts = new Dictionary<object, double>();
             bool capped;
+            CloudedCore.StaleSkips = 0;
             int fires = CloudedCore.CatchUpRun(snap, fire, dt, kCxCapFires, shifts, out capped);
             foreach (KeyValuePair<object, double> s in shifts) mgr.UpdateAlarmTime((AlarmHandle)s.Key, (float)s.Value, TimeUnit.Hours);
             foreach (CxFish f in fish.Values)
@@ -214,7 +216,7 @@ namespace Ts3Fixes
             mech.Sort(StringComparer.Ordinal);
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + head + " fires=" + fires + " moved=" + shifts.Count
                 + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + objsIn + "->" + objsNow + " lost=" + Math.Max(0, objsIn - objsNow)
-                + (firesOut > 0 ? " fires-out=" + firesOut : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "");
+                + (firesOut > 0 ? " fires-out=" + firesOut : "") + (CloudedCore.StaleSkips > 0 ? " stale-skipped=" + CloudedCore.StaleSkips : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "");
         }
 
         // docs/370 §54.7 hazard damping: a fire still burning on an unseen lot at page-in has burnt out by then (EA: 5 min spread,

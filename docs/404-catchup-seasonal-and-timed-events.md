@@ -1,6 +1,6 @@
 # 404. Catch-up for seasonal object states and time-gated events (static audit + design, 2026-12-10)
 
-Status: design only, nothing built or run. Branch `design/catchup-seasonal-timed-1210` (from `design/catchup-plausible-1210`
+Status: ranks 1-5 of sec. 4 built 2026-12-10 (sec. 5, docs/370 sec. 54.8), NOT RUN, queue not chained. Original status: design only, nothing built or run. Branch `design/catchup-seasonal-timed-1210` (from `design/catchup-plausible-1210`
 @6d79a8434). Ledger: docs/51 §777.
 
 Question (Rodney 12-10): seasonal fruit trees and greenhouses, other seasonal object states, and catch-up during a full moon or
@@ -126,3 +126,16 @@ Uncovered with a lasting player-visible effect: none; the partly rows are page-i
 
 Not proposed: zombies, Lunacy, werewolves, hail, eclipses, market days, paparazzi, garbage and bills (Sims only, household only,
 or no such mechanism).
+
+## 5. Built (2026-12-10, ranks 1-5, docs/370 sec. 54.8, NOT RUN)
+
+| rank | built | switch (ON) | unit cases + mutants |
+|---|---|---|---|
+| 1 | S24 widened to every `NpcParty` type (`EnsureHostAtHome` filter dropped, base `OnHappening` hook) and the Snowflake gift pile | `kCloudedNpcParty` | farsimshells TIMED page cases, shape checks |
+| 2 | holiday lights: in-memory record per lot, log at page-out / page-in, re-apply only if lost | `kCloudedHolidayLights` | lights cases, 5 mutants |
+| 3 | stale once-fire window (ghost 5 h, fireworks 1 h) in `CatchUpRun`; I-777-2 and I-777-3 refuted (ghost callback is out for `ApReach`, fireworks are Global alarms), so the rule is a guard | `kCloudedCatchUpStaleOnce` | cloudedcensus stale cases, 4 mutants |
+| 4 | protest lot pages in before the signs | `kCloudedProtestPage` | shape check + mutant |
+| 5 | weather stone bound after a load, a second idle stone destroyed | `kWeatherStoneBind` | stone cases, 5 mutants |
+
+Queue `tools/harness/queues/clouded-catchup-timed-1210.json` (written, dry-run, NOT chained): see the file's `note` for the worlds and steps.
+Ledger: docs/51 sec. 777 (I-777-6 .. I-777-8).
