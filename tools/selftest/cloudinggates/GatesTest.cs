@@ -119,6 +119,35 @@ static class GatesTest
         Eq(true, CloudedVenuesCore.ArrivalHolds(true, true), "queued arrival: live Sim still on the lot runs cloudedarrive");
         Eq(false, CloudedVenuesCore.ArrivalHolds(true, false), "queued arrival: Sim walked on, nothing arrived");
         Eq(false, CloudedVenuesCore.ArrivalHolds(false, true), "queued arrival: Sim gone");
+        // docs/405 sec. 3: native-event gate (page-in / flush callers GoHomeHook, LeaveHook, WorklotHook, LocHook, CleanupHook all ask it)
+        Eq(true, CloudedVenuesCore.NativeEventDefers(true, false, 1), "native defer: inside the event, switch on");
+        Eq(false, CloudedVenuesCore.NativeEventDefers(true, false, 0), "native defer: outside the event runs in place");
+        Eq(false, CloudedVenuesCore.NativeEventDefers(false, false, 1), "native defer: switch off keeps the old order");
+        Eq(false, CloudedVenuesCore.NativeEventDefers(true, true, 1), "native defer: harness arm reads the result in place");
+        Eq(true, CloudedVenuesCore.NativeEventDefers(true, false, 3), "native defer: nested depth still defers");
+        {
+            CloudedVenuesCore.NativeEvDepth d = new CloudedVenuesCore.NativeEvDepth();
+            Eq(0, d.Depth, "depth: starts 0");
+            int inner = -1, outer = -1;
+            d.Run(delegate { d.Run(delegate { inner = d.Depth; }); outer = d.Depth; });
+            Eq(2, inner, "depth: nested handler is 2");
+            Eq(1, outer, "depth: back to 1 after the inner handler");
+            Eq(0, d.Depth, "depth: 0 after the outer handler");
+            bool threw = false;
+            try { d.Run(delegate { d.Run(delegate { throw new System.InvalidOperationException("handler"); }); }); } catch (System.InvalidOperationException) { threw = true; }
+            Eq(true, threw, "depth: the exception still propagates");
+            Eq(0, d.Depth, "depth: reset to 0 after an exception in a handler");
+            d.Leave(); d.Leave();
+            Eq(0, d.Depth, "depth: Leave never goes below 0");
+            d.Enter(); d.Enter(); d.Leave();
+            Eq(1, d.Depth, "depth: Enter twice, Leave once = 1");
+        }
+        // the crash-class callers of the audit: each asks the gate inside the event (depth 1) and defers; outside it runs
+        foreach (string caller in new string[] { "GoHomeHook", "LeaveHook", "WorklotHook", "LocHook", "CleanupHook" })
+        {
+            Eq(true, CloudedVenuesCore.NativeEventDefers(true, false, 1), "native defer " + caller + ": inside event");
+            Eq(false, CloudedVenuesCore.NativeEventDefers(true, false, 0), "native defer " + caller + ": next CbStep runs it");
+        }
 #endif
 #if CREATE
         // ---- creation detector (CloudedCreateCore) ----

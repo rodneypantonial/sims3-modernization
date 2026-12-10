@@ -304,6 +304,65 @@ namespace Ts3Fixes
         }
         // <<< docs/370 §203
 
+        // >>> docs/405 §3 kCloudedNativeEventDefer: one gate for every hook that can run heavy lot work inside EA's native lot / object
+        // event (LotManager.OnWorldEvent: 0x11 lot update, pending destruction, lot added / removed). The audit's crash-class callers
+        // (GoHomeHook, LeaveHook, WorklotHook, LocHook; rare: CleanupHook) all end in CbPageIn, which asks here first. Depth is a plain
+        // static (no [ThreadStatic], docs/191); the swap lowers it in finally. Household / selected / unknown-scope Sims: the page-in
+        // is not refused, it lands at the next CbStep (one frame); the readers get their existing not-in-yet answer for that call.
+        const int kNevDeferred = 6176, kNevRun = 6177;
+        static readonly CloudedVenuesCore.NativeEvDepth sCbNativeEv = new CloudedVenuesCore.NativeEvDepth();
+        static readonly Dictionary<ulong, bool> sNevPaged = new Dictionary<ulong, bool>();      // lots whose page-in waits in sCbAfterFlush because of the gate
+        static readonly List<KeyValuePair<ulong, string>> sNevFlush = new List<KeyValuePair<ulong, string>>();   // RcSliceFlushLot asks, by lot
+        const int kNevMax = 256;
+        static int sNevLines;
+        static bool NevDefers() { return CloudedVenuesCore.NativeEventDefers(Instantiator.kCloudedNativeEventDefer, sVnTeleArm || sCaArm, sCbNativeEv.Depth); }
+        static void ApplyCloudedNativeEventTuned()
+        {
+            if (!Instantiator.kCloudedNativeEventDefer) return;
+            bool ok = Patch(typeof(LotManager), "OnWorldEvent", new Type[] { typeof(object), typeof(EventArgs) }, typeof(NevWorld), "EventHook", "EventOrig");
+            TunedLog("kCloudedNativeEventDefer", ok, "LotManager.OnWorldEvent");
+        }
+        public static class NevWorld
+        {
+            public static void EventHook(object sender, EventArgs args)
+            {
+                sCbNativeEv.Enter();
+                try { EventOrig(sender, args); }
+                finally { sCbNativeEv.Leave(); }
+            }
+            public static void EventOrig(object sender, EventArgs args) { } // receives LotManager.OnWorldEvent
+        }
+        // CbPageIn: true = the page-in waits in sCbAfterFlush (drained by CbStep); the caller answers "not in yet"
+        static bool NevDeferPageIn(ulong id, string why)
+        {
+            PatchCounters()[kNevDeferred]++;
+            if (sNevPaged.Count < kNevMax) sNevPaged[id] = true;
+            if (sCbAfterFlush.Defer(id, why + " native-event") && sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=pagein lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth);
+            return true;
+        }
+        // RcSliceFlushLot: the flush of a half-dropped lot waits for CbStep
+        static void NevDeferFlush(ulong id, string why)
+        {
+            PatchCounters()[kNevDeferred]++;
+            foreach (KeyValuePair<ulong, string> q in sNevFlush) if (q.Key == id) return;
+            if (sNevFlush.Count >= kNevMax) return;
+            sNevFlush.Add(new KeyValuePair<ulong, string>(id, why));
+            if (sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=flush lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth);
+        }
+        // CbStep, before CbAfterFlushStep, outside any native event: the flushes the gate held back
+        static void NevStep()
+        {
+            if (sNevFlush.Count == 0 || sCbNativeEv.Depth > 0) return;
+            KeyValuePair<ulong, string>[] q = sNevFlush.ToArray();
+            sNevFlush.Clear();
+            foreach (KeyValuePair<ulong, string> f in q)
+            {
+                PatchCounters()[kNevRun]++;
+                try { RcSliceFlushLot(LotManager.GetLot(f.Key), f.Value + " (native-defer)"); } catch (Exception) { }
+            }
+        }
+        // <<< docs/405 §3
+
         public class VnRealEstate
         {
             public System.Collections.Generic.List<Sims3.UI.IForSalePropertyData> ForSaleHook()

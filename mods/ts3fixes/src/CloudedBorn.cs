@@ -374,7 +374,7 @@ namespace Ts3Fixes
             SpiReset();   // docs/384
             if (!CbLive()) return;
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
-            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sVnArrivals.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
+            sCbEpoch++; sCbBornT0 = -1; sCbHold = false; sCbFreezeChecks = false; sCbBank = 0; sCbFillLastUs = 0; sCbBackoff.Clear(); sCbFails.Clear(); sCbSettle.Clear(); sCbAfterFlush.Clear(); sNevPaged.Clear(); sNevFlush.Clear(); sVnArrivals.Clear(); sCbMust.Clear(); sCbSeenSit.Clear(); sCbHhBorn.Clear(); sCbHeldBorn.Clear(); sCbNextScan = 0; UdReset(); CbChestReset(); ScReset();
             // docs/370 §92: a travel / save load pages born lots in before this event (Sim.InternalOnSetLotCurrent -> VnDest; OL
             // c1205c13: 20 of 28). Their checks, kept / arch lists and data-object notes stay (CbWorldQuit drops the last world's);
             // EA's world start still runs on those lots, so their check skips our replay of it. sCbPageIn holds this load's checks only.
@@ -1315,7 +1315,11 @@ namespace Ts3Fixes
             // docs/370 §114: a sliced drop in progress ends before its lot pages in (not counted as ours). The page-in waits
             // RecloudCore.kFlushSettleUs: loaded in the flush's own call it gave 0 objects (rc -21, row kept, left=1), the next scan 694, so
             // one lot got two checks and census=differs (spawngate-repro-sv-1207, SV Central Park). false = not in yet, no backoff.
-            SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
+            // docs/405 §3: inside EA's native lot / object event the page-in (and every flush it starts) waits for CbStep; a lot that is not
+            // born and not mid-drop has nothing to flush: it answers as before (true), without finishing another lot's sliced page-in here
+            bool nev = NevDefers();
+            if (nev && ((CbCount() > 0 && CbIndex(id) >= 0) || RcSlicing(id) || sSpiFlight == id) && NevDeferPageIn(id, why)) return false;
+            if (!nev) SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
             int spiRc; double spiMs;
             bool spi = SpiTakeDone(id, out spiRc, out spiMs);   // its native part ran in slices: the rc, no second call
             if (!spi && !RecloudCore.PageInAfterFlush(RcSliceFlush(id, "pagein " + why), RcSinceFlushUs(id)))
@@ -1959,6 +1963,7 @@ namespace Ts3Fixes
             HbSplitCheck();   // docs/370 §44: once per session, a unit split at load pages in
             long now = CbNowUs();
             if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScan(); SmLateRun(0, "tick"); }
+            NevStep();   // docs/405 §3: flushes held back inside a native event
             if (CbAfterFlushStep()) return;   // one per frame, before the must-loads
             while (sCbMust.Count > 0)
             {
@@ -2011,6 +2016,7 @@ namespace Ts3Fixes
         {
             ulong id; string why;   // RecloudCore.AfterFlush.Next: an entry paged in by another path meanwhile leaves
             if (!sCbAfterFlush.Next(delegate (ulong k) { return CbIndex(k) >= 0; }, RcSinceFlushUs, CbBackedOff, out id, out why)) return false;
+            if (sNevPaged.Remove(id)) PatchCounters()[kNevRun]++;   // docs/405 §3: a page-in the native-event gate held back
             CbPageIn(id, why + " (after flush)");
             return true;
         }
