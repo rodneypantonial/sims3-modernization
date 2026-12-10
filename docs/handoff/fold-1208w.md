@@ -39,3 +39,25 @@ The scratch run of gate-check.ts `--no-stamp` failed every input on stamps that 
 3. Run one full LOCKED `node tools/selftest-all.ts`, then the native selftest.
 4. Write `probe-out/queue/chain-clouded-1208w.sh`, modelled on the 1208v chain: cleanup gate first; lanes nevgate, coopeggs, modguard-m, catchup-cost, frozen-pageout x2, quit-cancel, native-defer; then the world chain. Do not start it.
 5. Commit with `Assisted with AI` plus the Claude-Session line, then push to dev with the personal-token helper (memory dev-push-personal-token).
+
+## Session 2 (2026-12-10, set built)
+- Set `clouded-cost-1208w` built and registered: asi 0.36.337-cc1208w (f558538e, native selftest ok), ini (source ini, 52f88ee2),
+  agent (d70e4514, same bytes as ts3agent.package.native-defer-repro-1210: the agent source did not change after that lane),
+  ts3fixes rebuilt after the late merges (b203c32d, tuning 8985a394). `builds.ts check` OK on all four.
+- Late merges: bugfix/keep-rabbit-hole-1210 at b5867d486 (rabbit hole no kept kind; ts3fixes only) and
+  feature/generic-catchup-g0-1210 at 3fb3e4480 (finish exit 0). keep-rabbit-hole's worktree is still in use (its finisher
+  added native work, WIP 9d03311d1): `agent-merge.cjs finish bugfix/keep-rabbit-hole-1210` exits 1 (uncommitted changes).
+  Merge its final head (native: rebuild asi, new version line) into 1208w+1, then rerun finish.
+- Selftest anchors moved to the fold code (cloudedcensus CeTail / owner; genericcatchup scope exit with CeExempt).
+- Queues `*-1208w.json` (lanes, 1208v world queues, generic-g0, krh reruns careers-settle-rerun1 / frozen-pageout-rerun2).
+  catchup-cost gained a version read-back. 1209f needs `tools/harness/rewind/build.cmd` in this worktree (rewind-spike.exe).
+- Chain `probe-out/queue/chain-clouded-1208w.sh` (main checkout, not started). careers-settle and frozen-pageout reruns are
+  OUT until keep-rabbit-hole lands complete; far-rh-l1 not merged (no green report: its selftests were still open).
+
+## Left (main 12-10: no more late input here; a 1208w+1 fold agent takes L1, keep-rabbit-hole final, G0 follow-ups)
+- keep-rabbit-hole b5867d486 and G0 3fb3e4480 were merged before main's stop note; they stay in 1208w (ts3fixes only).
+- 1208w+1: merge bugfix/keep-rabbit-hole-1210 final head (native too: asi rebuild + version line), rerun its `finish`;
+  merge feature/far-rh-l1-1210 once green (rebuild ts3fixes, agent; repin far-rh-l1-1210 and far-career-step-1210).
+- Chain the careers-settle-rerun1 and frozen-pageout-rerun2 queues (already pinned `-1208w`) after keep-rabbit-hole lands.
+- Build rewind-spike.exe in this worktree (`tools/harness/rewind/build.cmd`) before the chain: the 1209f queue preflight FAILs without it.
+- Full locked `node tools/selftest-all.ts` on this fold: NOT run (context stop); run it before starting the chain.
