@@ -110,6 +110,8 @@ namespace Ts3Fixes
                     // always refuses. The same walk filters the pick (unknown household or incomplete walk = reached = skipped).
                     if (house == null) { Household ah = Household.ActiveHousehold; house = ah == null ? null : RcHouseLots(ah, out houseDone); }
                     if (house == null || !houseDone || house.ContainsKey(hb)) { skipped.Add(at + "NPC household, but the played household reaches the lot"); continue; }
+                    string kr;
+                    if (UdOn() && UdKeepers(hb, out kr)) { skipped.Add(at + "NPC household, but ClearArea keeps a Sim there (" + kr.Trim() + ")"); continue; }   // 2026-12-11 (hbdock-fold-ea169: Tariq Scott kept)
                     return dock;
                 }
                 if (!npc && hb.Household == null) return dock;
