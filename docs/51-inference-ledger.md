@@ -9322,3 +9322,12 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, source] `Meteor.MeteorCollisionCallback` creates SpaceRockSmall ("MeteorMedium") and SpaceRockMedium ("MeteorLarge") rocks within 15 m of the impact via `CreateAtGoodLocation`; it is not an ObjectSpawner. [inferred] key 0x319E4F1D = SpaceRockSmall (name only), and that the impact happened while the lot was in re-cloud-out (the lot is near the selected Sim's impact; not logged). Check: next all-on run reads `stone-made ... =Meteor.spawn`; a Rock not tagged still FAILs.
 - [inferred] `dropped=64` in the create summary were age-outs of unplaced creates, not the 4096 cap (pending=998). Check: the new `clouded-create: dropped lot=` lines.
 - [verified, source] no script code creates a Falcon (only the `MinorPetSpecies.BirdFalcon` enum); its creator is unknown (native or data), no exemption.
+
+## 771. Frozen-lot mod guard (2026-12-10, docs/402, design only, not built or run)
+
+- [verified, source] A refused script create (InvalidObjectGuid from `Simulator.CreateObject`) throws in EA's own `GlobalFunctions.GetInitializedScriptObject` (proxy null), and NRaas StoryProgression's product buyer reads the type of a null result; a create refusal is not a safe guard.
+- [verified, source] `ScriptCore.Objects.SetPosition` / `SetTransform` are interface-dispatched instance methods over private icalls; every `GameObject.SetPosition` overload ends there. They are the narrow managed waist for object placement.
+- [verified, source] The guard never runs on a household, selected or unknown-scope lot: `FpoBegin` refuses a `FarLotExempt` lot and `FpoFCancelWhy` re-reads it before every F step.
+- [inferred] The static `SimIFace.Objects.SetPosition` wrapper is small enough for Mono to inline into callers, so a swap there can be bypassed; hook the ScriptCore instance method. Confirm: a probe counter on both.
+- [inferred] Mod changes inside the freeze window are well under 5 % of mod-caused dirty lots (window of seconds vs a live life of minutes to hours). Confirm: the `why=census` attribution line (docs/402 §7.1).
+- [inferred] No TS3 script mod body-swaps EA methods (no Harmony-style patcher; none in the NRaas source), so our swaps sit under every mod call. A mod that replaces a whole feature with its own code skips our hook on that feature only.
