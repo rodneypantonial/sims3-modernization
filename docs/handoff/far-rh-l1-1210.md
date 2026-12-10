@@ -18,3 +18,10 @@ Branched from dev/feature/far-career-step-1210 (eade06bae) + docs/far-rh-census-
 5. `selftest-all --changed`, one full locked run, native selftest; commit, push dev with the personal-token helper.
 
 Risks: ProSports game-day push missed if reattach falls after the hour-before alarm on a game day; demotion re-armed with a full 48 h window (plausible).
+
+## Status 12-10 (final, commit after 8c3d99d92)
+Done: farrhl1 ON, demotion time left, ProSports push, repro farrhl1-sv, queue far-rh-l1-1210 (dry-run clean), docs 406 §9.6, ledger §789, PLAN, build ts3fixes.far-rh-l1-1210 registered. Career-step dev tip still eade06bae (nothing to merge). `selftest-all --changed` does not exist on this branch (not merged yet): full run only.
+Full selftest-all (923 s): 508 PASS, 3 FAIL, 0 TIMEOUT. Native compile gate ok (578 ok); separate native selftest NOT run.
+FAIL lines:
+- tools/harness/fix-repro-check.ts: `farcareer` and `farrhl1`: ts3fixes switch missing from the agent's names list (PatchHandlers.cs). MINE TO FIX NEXT: add both names to the agent's PatchHandlers.cs, rebuild the agent package, else the `patches` step with farcareer/farrhl1 cannot set them.
+- tools/harness/interaction-sweep-report.ts --self-check, tools/swap-stack-audit.ts --self-check: not touched by this lane (likely pre-existing; check on master).
