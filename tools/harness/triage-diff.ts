@@ -47,7 +47,7 @@ export function lots(native: string[], answer = ''): Lot[] {
   const m = new Map<string, Lot>();
   const get = (lot: string) => { let r = m.get(lot); if (!r) m.set(lot, r = { lot, lines: [], judged: '', counts: '', diff: '', rt: false, differs: false }); return r; };
   for (const l of native) {
-    const lot = LOT.exec(l)?.[1]; if (!lot || !/cloudedborn|recloud|clouded-catchup|clouded: born/.test(l)) continue;
+    const lot = LOT.exec(l)?.[1]; if (!lot || !/cloudedborn|recloud|clouded-catchup|clouded: (?:born|saveload in)/.test(l)) continue;
     const r = get(lot); r.lines.push(l);
     if (!DIFFER.test(l)) continue;
     const rt = /roundtrip-diff lot=\S+ (?:via=(\w+) )?(.*)$/.exec(l);

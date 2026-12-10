@@ -39,3 +39,6 @@ Read first: AGENTS.md, the ts3-agent-merge skill (`.claude/skills/ts3-agent-merg
 ## Report (under 250 words)
 Merged commits, conflicts resolved, builds + hashes, chain contents + ETA, anything skipped and why.
 - New TS3W.exe addresses in `native/ts3native/*.cpp|h` go through `TS3A(0x...)` (a row in both ts3addr tables, 0 if unresolved); a raw hex address fails `node tools/ts3a-raw-addr-check.ts` (part of selftest-all; non-address constants take `// ts3a-raw-ok <reason>`; the baseline file only shrinks).
+
+## Waiting (no process leaks, 2026-12-09)
+Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 leaked `sleep 299` shells on 12-09). Run the long command itself with run_in_background and wait for its completion notification; at most one bounded wait on your own task. Stop any watcher you started before your final report.

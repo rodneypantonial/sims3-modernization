@@ -758,6 +758,42 @@
           "SOFT FAIL step 30 reflect_call: FAIL: repro step reflect_call answer does not match /cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0/: cloudedborn: roundtrip listed 66 equal 65 differs 1 pending 0 ruled 0 via save 66 pagein 0 row 0 [0x6C11001BCDB06290 save objects 445/446 census 948f03b7/826498be inv 86/86]"
         ]
       }
+    },
+    {
+      "id": "saveload-deferred-bound-zero",
+      "on": "lot",
+      "verdict": "known",
+      "fix": [
+        "696f4c4b5"
+      ],
+      "class": "save-load deferred page-in bound no save rows (ClLayerPost read [stale end, end) after the push reallocated the set): the saved Mailbox/TrashcanOutside load NoScript and EnsureLotObjects makes twins, objects=4/2 census=differs (docs/370 s189; fixed: rows counted from begin)",
+      "match": "clouded: saveload in lot=0x[0-9A-F]{16} bound 0 of 0 save indexes",
+      "cases": {
+        "match": [
+          "clouded: saveload in lot=0x6C11001C85236210 bound 0 of 0 save indexes"
+        ],
+        "noMatch": [
+          "clouded: saveload in lot=0x6C11001C85236210 bound 2 of 2 save indexes"
+        ]
+      }
+    },
+    {
+      "id": "recloud-loose-spirit-grew",
+      "on": "lot",
+      "verdict": "known",
+      "fix": [
+        "a723b5d4b"
+      ],
+      "class": "re-cloud page-in at night: SpiritMaker made a loose (unparented) Spirit during the page-in, grew +1 Spirit; the re-cloud census and pose now leave out the born no-content objects (docs/370 s183/s190)",
+      "match": "recloud: FAIL page-in created objects lot=0x[0-9A-F]{16} grew \\+\\d+ Spirit(?![,\\w+])",
+      "cases": {
+        "match": [
+          "ts3fixes: recloud: FAIL page-in created objects lot=0x6C11001B933089B0 grew +1 Spirit"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: FAIL page-in created objects lot=0xF5900033BA9E8B20 grew +2 <no script>,WeatherStone"
+        ]
+      }
     }
   ]
 }
