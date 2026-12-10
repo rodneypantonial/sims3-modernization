@@ -1,20 +1,20 @@
-# Handoff: bugfix/clouded-allon-compare-1210 (2026-12-10, stopped at the context limit)
+# Handoff: bugfix/clouded-allon-compare-1210 (2026-12-10, second agent, stopped at the context limit)
 
-Worktree `.claude/worktrees/allon-compare-1210` (game-copy junction made), base dev `merge/clouded-cost-1208r` a05a201fa (staleref f3e97b1b9 already in it). Pushed to dev.
+Worktree `.claude/worktrees/allon-compare-1210`. Merged dev `merge/clouded-cost-1208r` fc5bcf65f (cloudedcensus / masterpush default-on pins now green; one run.ts conflict resolved, kept the `(Late, )?Hidden` regex).
 
-## Done (committed, pushed, selftest cloudedcensus green up to a base FAIL)
-- Fix 1, docs/370 §192, ledger §764 reserved + written: `CloudedCore.ReplayTwins` (id + same-spot, 0.05); replay-kept ids in `sCbReplayKept` via `CbKeepLate(.., replay=true)` (3 callers in CloudedSpecial.cs). Exact by ids; plain kept spawns keep the class rule.
-- Fix 2, docs/370 §193, ledger §765: `sCbSaveHidden` + `CloudedCore.CarriedHidden` into `CbStateMk(..., carriedHidden)` at the CbFinish page-in. [inferred] which compare read 19/20 (EA log not here); RcReloadSame untouched.
+## Done (committed, pushed to dev)
+- Fix 1 docs/370 §192, ledger §764 (replay twins by id and spot). Fix 2 §193, ledger §765 (page-in carried hidden).
+- Fix 3 docs/370 §194, ledger §766: `CbStoneHook.SpawnHook` opens a scope while a lot is in re-cloud-out (`sRcLots.Count > 0`); `sWsTags` = stone id + ids made by `Simulator.CreateObject`/`Clone` in the call (CdHooks, needs the create hook = createdetect/spawngate ON). `RcFinish` runs `LiveMadeJoined` with `RecloudCore.StoneMade`: tagged id, FX owned by a tagged id, or object slot-parented to a tagged id. Everything else stays `grew`. Tests: recloud selftest 9 cases, 4 mutants (145/145 caught). [verified] TrySpawnWeatherStone makes one script object; the 7 other lines being its parts is [inferred] (no EA log here).
+- Fix 4 docs/370 §195, ledger §767: FALLBACK (pairing), not the attach-signal route. `CbPairRemade` (end of `CbTreasureCheck`, before `CbStateMk`) releases remade replay-kept `TreasureChestKeystonePanel`s up to the mark panels the lot lost (`CloudedEpCensusCore.RemadeRelease`). Log `remade-paired ... unlisted=`: `unlisted>0` means attach timing matters and the attach-signal route is needed. Reasoning [inferred]: the kept panel is already in the vector at the check, so the count is short by the kept-out panels. epcensus selftest: 6 cases, 3 mutants, 3 wiring checks, plus two stale shape checks repinned (§192/§193) -> 48/48 shape.
+- Build `ts3fixes.package.clouded-allon-compare-1210` (source defaults = 1208r all-on tuning; kCloudedKeepObjects, WeatherStone, CreateDetect True, PageInCost False) built from tools/setup/build-fixes.ts, registered in docs/data/builds.json, `builds.ts check` OK. Package file is in `build/` (not committed); copy it to game-copy before a run.
 
-## Not done
-- Fix 3 (Egypt +8, TrySpawnWeatherStone tagging, docs/370 §194, ledger §766 reserved): needs the decompile of TrySpawnWeatherStone and its native parts; tag spawns made inside the call during re-cloud-out (CloudedWeatherStone.cs:81 is the nearest hook; WeatherStone.Instance), count exactly those as expected, report the rest as a diff. No blanket class exemption.
-- Fix 4 (France, `differs lot=0xB128002A0B0B08A0 objects=64/66 missing TreasureChestKeystonePanelx2`, remade=4): take the page-in compare after the late kept spawns attach (attach signal, no timer; look at CbTreasureKeepChests/CbKeepLate atCheck path in CloudedSpecial.cs, CbFinish order: CbTreasureCheck runs before CbStateMk), fallback pair remade same-class panels through the late-spawn record. Needs its own § (§195, reserve a ledger id).
-- Build `ts3fixes.package.clouded-allon-compare-1210` (1208r all-on tuning, feature ON, debug OFF) + builds.json + `node tools/builds.ts check`.
-- `node tools/selftest-all.ts` once (no timeout wrapper).
-- Queue `clouded-allon-compare-1210` copying the EA China/Egypt roundtrip job pattern for SV/BP, regexCases, dry-run to jobfail 0, feature switches not forbidden.
-- fix-ledger.jsonl lines for the commits (not appended yet).
+## Spawn-gate verdict (coordinator question: WeatherStone / Rock / Falcon)
+Gate = `CloudedSpawnGate.cs`: SgClear on every cloud path (born mark, RcOut) clears class A spawner products and class B one-shots; `TryPlaceSpawnedObjectInWorld` destroys a spawn placed inside a clouded lot. Page-in catch-up (`CxRecloud`) runs AFTER the RcFinish census, so catch-up spawns cannot be the extra census lines.
+- WeatherStone: NOT gated [verified: kExclude/kOneShot lists and the spawner gate do not cover it; TrySpawnWeatherStone is an EA world-event static, not an ObjectSpawner]. Expected by design, now paired by tag (§194), not by class.
+- Rock (EA fix2k-on, lot 0xAE66004A9DC2BF10, rabbit hole, extra Rockx3 +Rock@L0, worth +55): UNDECIDED, [inferred] it is a gate/clear miss, not an expected spawn: Rock is RockGemMetalBase made by ObjectSpawner/rift-style spawners (class A). Likely cause: the KeepObjects (§56) rabbit-hole lot path skips SgClear or the placed-position test (SgLotAt) for it, or the Rock is made by a non-spawner creator (GeyserRift/ConspicuousMound/Dumpster call RockGemMetalBase.Make). NOT exempted in the compare: it still FAILs. Next step: read `clouded-create: lot=0xAE66004A9DC2BF10 class=Rock creator=` lines in the fix2k-on log (create detector already names the creator), then fix SgClear / gate for KeepObjects lots, or tag if the creator is a deliberate un-gated EA event.
+- Falcon: not investigated here (no log); same rule: name the creator from the clouded-create line first.
 
-## Base FAILs seen (not mine)
-- cloudedcensus run.ts stops at `season replay: Instantiator.cs missing kCloudedSeasonReplay = false` (all-on defaults); later checks in that run do not execute.
-- cloudedmasterpush: kCloudedMasterPush / kSpeakerReloadFix must exist default off (4 FAIL), same cause.
-- The run.ts §188 wiring check failed on the Steam mirror (`Late, Hidden`); fixed with a regex in fix 1.
+## Left
+- Queue `clouded-allon-compare-1210` NOT written (generator `mkqueue.js` was drafted in scratchpad, lost). Recipe: take job `china-clouded-roundtrip-1208l-sp-ea-fix2j` from `git show a164ba0ca:tools/harness/queues/world-egypt-china-fix2j-1210-ea.json`; swap to asi/ini `game-copy/ts3native.{asi,ini}.clouded-cost-1208r`, fixesPackage `game-copy/ts3fixes.package.clouded-allon-compare-1210`, version pin `^ts3native 0.36.330-cc1208r `, agentPackage `ts3agent.package.clouded-cost-1208r`; repros `clouded-born-sv` and `clouded-born-bp` (clouded-integ-china/egypt exist only on the EA branch); gameArgs `-disablestoryprogression`; drop the logForbid entries for kCloudedHouseboats and `^OK   pkglock:` (feature switches ON) and their regexCases; dry-run to jobfail 0.
+- Rock/Falcon gate investigation above.
+- selftest-all result: see PLAN/last commit message (run started once, no timeout wrapper).
