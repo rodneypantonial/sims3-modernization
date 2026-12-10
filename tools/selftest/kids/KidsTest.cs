@@ -29,6 +29,12 @@ static class KidsTest
         for (long t = 0; t < 1000 && !ended; t++) ended = PenWaitCore.Step(true, false, t, 60, ref m) == PenWaitCore.kOwnerGone;
         Check(ended, "stale field with the owner gone always ends (EA: never)");
 
+        // the field clears mid-grace: a later hold with the owner gone starts a fresh grace (mutation review 2026-12-10)
+        m = -1;
+        PenWaitCore.Step(true, false, 200, 10, ref m);
+        Check(PenWaitCore.Step(false, false, 205, 10, ref m) == PenWaitCore.kDone && m == -1, "field cleared mid-grace: grace reset");
+        Check(PenWaitCore.Step(true, false, 215, 10, ref m) == PenWaitCore.kWait && m == 215, "held again later: a fresh grace, not the old one");
+
         // ---- walker take-out loop
         Check(!PenWaitCore.SpinYield(1) && !PenWaitCore.SpinYield(PenWaitCore.kSpinPasses), "EA's first passes unchanged (no yield)");
         Check(PenWaitCore.SpinYield(PenWaitCore.kSpinPasses + 1), "later passes yield");
@@ -79,6 +85,10 @@ static class KidsTest
         Check(FlagWaitCore.Step(true, false, false, 50, 10, 50, ref fm, ref fh) == FlagWaitCore.kCap, "no owner test: cap only");
         Check(FlagWaitCore.Step(false, false, false, 51, 10, 50, ref fm, ref fh) == FlagWaitCore.kDone && fh == -1 && fm == -1, "field flips (EA's normal end): clocks reset");
         Check(FlagWaitCore.Step(true, false, false, 60, 10, 50, ref fm, ref fh) == FlagWaitCore.kWait, "held again later: a fresh cap");
+        fm = -1; fh = -1;
+        FlagWaitCore.Step(true, true, false, 300, 10, 0, ref fm, ref fh);
+        Check(FlagWaitCore.Step(false, true, false, 305, 10, 0, ref fm, ref fh) == FlagWaitCore.kDone && fm == -1, "field flips mid-grace: owner clock reset");
+        Check(FlagWaitCore.Step(true, true, false, 315, 10, 0, ref fm, ref fh) == FlagWaitCore.kWait, "held again with the owner gone: a fresh grace");
         fm = -1; fh = -1;
         for (long t = 0; t < 100000; t += 777) Check(FlagWaitCore.Step(true, true, true, t, 10, 0, ref fm, ref fh) == FlagWaitCore.kWait, "owner runs, no cap: waits as long as EA (t " + t + ")");
         Check(FlagWaitCore.PingPongWaiter(true, false), "ping pong B (has a master, not it) is the waiter");
