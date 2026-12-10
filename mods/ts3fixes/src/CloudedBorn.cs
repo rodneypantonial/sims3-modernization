@@ -432,6 +432,7 @@ namespace Ts3Fixes
             sCbTransient.Clear();   // §165 A/D
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
             CxReset();   // docs/389 S2
+            CxJobsReset();   // docs/370 §54.10: open catch-up runs end with their world
             CaReset();   // docs/391 MP-1
             if (!CbLive()) return;
             CslArm();
@@ -1516,12 +1517,13 @@ namespace Ts3Fixes
                 CbSaveFlush(travel);
                 double ms = (CbNowUs() - t0) / 1000.0;
                 CbSaveClock();
+                CxDrainAll(travel ? "travel" : "save");   // docs/370 §54.10: no parked catch-up alarm is written
                 uint r = SaveGameOrig(info, bIsTravelling);
                 ScAfterSave(sc, travel, r, ms);
                 return r;
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            public static uint SaveTravelHook() { CslSaveStep("travel save"); long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
+            public static uint SaveTravelHook() { CslSaveStep("travel save"); long t0 = CbNowUs(); List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); CxDrainAll("travel"); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
 
@@ -1740,7 +1742,7 @@ namespace Ts3Fixes
             long pf2 = CbNowUs();
             // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
             if (rc == 0 && lot != null) CiPageIn(lot, id, st.Ids, st.Classes, "pagein");   // docs/370 sec. 65: ids against the mark, released holders reattached
-            if (rc == 0 && lot != null) { CbDayReplay(lot, id); if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill); }   // §54: then the objects' own missed alarms
+            if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; if (!CxCatchUp(lot, id, cf)) cf(); }   // §54: then the objects' own missed alarms
             if (rc == 0 && lot != null) CtsReplay(lot, id);   // §72: time statues built as the last pass left them
             if (rc == 0 && lot != null) SwPageIn(lot);   // docs/380 S5 / S9: spawner catch-ups after the check (plain world content then)
             PcFinish(k, pf0, pf1, pf2, CbNowUs());
@@ -1940,6 +1942,7 @@ namespace Ts3Fixes
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             long mt0 = CbNowUs();
             CxTick(mt0);   // docs/389 R2 summary lines
+            CxPump();   // docs/370 §54.10: one slice of the oldest open catch-up run
             MtSweep();  // docs/370 sec. 62 map tags of lots paged in by any path reattach
             PcMt(mt0);
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in

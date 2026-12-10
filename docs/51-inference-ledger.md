@@ -9460,3 +9460,12 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
 - [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
 
+## 785. Catch-up cost: resumable run and timer-list cache (2026-12-10, docs/370 §54.10, built, not run)
+
+- [verified, AlarmManager.cs] `UpdateAlarmTime` and `SetNewAlarmTime` replace the handle's Timer with a clone and clear the old one (left in `mTimerQueue` until it reaches the head); `RemoveAlarm` drops the handle's entry; `Simulate` moves a repeating Timer in place and fires a missed repeat once, then skips to the next future time. So a cache keyed by handle with the Timer object as identity is re-read whenever EA replaces or removes it.
+- [verified, Lot.cs] `Lot.Simulate` runs the lot's own `AlarmManager.Simulate` every tick: between two catch-up slices the lot's alarms fire live, hence parking.
+- [verified, CloudedBorn.cs] every save path passes one of EA's two static save calls (`SaveGame`, `SaveTravel`), both hooked; the drain sits right before the original call.
+- I-785-1 [inferred, not measured] a plant growth fire costs a few tens of microseconds, so 2 ms a frame takes a 500-fire lot in ~5-15 frames. Check: the `slices=` field and counter 6191 against the fires of the same line.
+- I-785-2 [inferred] `CtsReplay`, `SwPageIn` and `CbSeasonRecloud`, which still run in the page-in frame, read no alarm still in the replay, so running them before the later slices changes nothing. Check: the kill-switch job (one frame) and the sliced job give the same state lines.
+- I-785-3 [inferred] no save is written except through the two hooked EA calls (a mod saver calls them too); a writer outside them would save at most the alarms due within the hour 2 h later.
+- I-785-4 [verified, SimClock.cs] `UpdateAlarmTime(+2 h)` then `(-2 h)` returns the same tick count: `ConvertToTicks` is `(long)(time * ticks-per-hour)` in float, exact for whole hours and symmetric under truncation. Still checked: `moved=` equal in both jobs of the queue.

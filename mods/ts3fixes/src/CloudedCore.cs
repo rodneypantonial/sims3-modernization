@@ -930,18 +930,54 @@ namespace Ts3Fixes
         public static int CatchUpRun(CatchUpSnapshot snapshot, CatchUpFire fire, double dtH, int cap,
             Dictionary<object, double> shifts, out bool capped)
         {
-            capped = false;
-            Dictionary<object, CatchUpAlarm> known = new Dictionary<object, CatchUpAlarm>();
-            Dictionary<object, bool> damped = new Dictionary<object, bool>();   // §54.7: over its negative cap, left as EA set it
-            Dictionary<object, Dictionary<string, int>> neg = new Dictionary<object, Dictionary<string, int>>();
+            CatchUpState s = new CatchUpState(dtH, cap);
+            CatchUpBegin(s, snapshot);
+            CatchUpStep(s, snapshot, fire, null, 0);
+            CatchUpShifts(s, shifts);
+            capped = s.Capped;
+            return s.Fires;
+        }
+
+        // docs/370 §54.10 catch-up cost: the run as a resumable state (CatchUpRun = Begin, one unbounded Step, Shifts). A Step fires
+        // at least one alarm, then asks more() before each further fire; false = the slice ends with every alarm still to fire in
+        // Known (the caller parks those due soon, CatchUpParkKeys). eH = real hours since Begin (0 inside its frame): an alarm a
+        // callback adds in a later slice was set at the real clock, so a non-day alarm's time left is read back to its length.
+        public delegate bool CatchUpMore();
+        public sealed class CatchUpState
+        {
+            public readonly double DtH; public readonly int Cap;
+            public readonly Dictionary<object, CatchUpAlarm> Known = new Dictionary<object, CatchUpAlarm>();
+            public readonly Dictionary<object, bool> Damped = new Dictionary<object, bool>();   // §54.7: over its negative cap, left as EA set it
+            public readonly Dictionary<object, Dictionary<string, int>> Neg = new Dictionary<object, Dictionary<string, int>>();
+            public int Fires, Slices; public bool Capped, Done;
+            public CatchUpState(double dtH, int cap) { DtH = dtH; Cap = cap; }
+        }
+
+        public static void CatchUpBegin(CatchUpState s, CatchUpSnapshot snapshot)
+        {
+            double dtH = s.DtH;
+            Dictionary<object, CatchUpAlarm> known = s.Known;
             foreach (CatchUpAlarm a in snapshot())
                 if (a.Allowed) { a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, a.Off, dtH); known[a.Key] = a; }
-            int fires = 0;
+        }
+
+        // true = done (nothing left due, or the cap); false = the budget ended the slice, call again
+        public static bool CatchUpStep(CatchUpState s, CatchUpSnapshot snapshot, CatchUpFire fire, CatchUpMore more, double eH)
+        {
+            if (s.Done) return true;
+            double dtH = s.DtH; int cap = s.Cap;
+            Dictionary<object, CatchUpAlarm> known = s.Known;
+            Dictionary<object, bool> damped = s.Damped;
+            Dictionary<object, Dictionary<string, int>> neg = s.Neg;
+            int fires = s.Fires, slice = 0;
+            bool capped = false;
+            s.Slices++;
             while (true)
             {
                 CatchUpAlarm due = null;
                 foreach (CatchUpAlarm a in known.Values) if (a.Next <= dtH && (due == null || a.Next < due.Next)) due = a;
                 if (due == null) break;
+                if (slice > 0 && more != null && !more()) { s.Fires = fires; return false; }   // §54.10: budget over, resume later
                 if (fires >= cap) { capped = true; break; }
                 if (due.NegCap > 0 && due.Owner != null && due.NegGroup != null)
                 {
@@ -960,8 +996,9 @@ namespace Ts3Fixes
                 }
                 double tau = due.Next;
                 fire(due);
+                slice++;
                 if (due.Once && due.Steps > 1 && due.PeriodH > 0)
-                    for (int s = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s > 0 && fires < cap; s--) { fire(due); fires++; }
+                    for (int s2 = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s2 > 0 && fires < cap; s2--) { fire(due); fires++; }
                 if (due.PeriodH > 0) { due.Next += due.PeriodH; if (due.Once) while (due.Next <= dtH) due.Next += due.PeriodH; }   // GC-9: once, then vanilla's phase
                 else known.Remove(due.Key);
                 fires++;
@@ -975,19 +1012,89 @@ namespace Ts3Fixes
                     if (a.Key.Equals(due.Key)) continue;   // the one-shot just fired, if the snapshot still lists it
                     if (damped.ContainsKey(a.Key)) continue;
                     if (a.Once) continue;   // GC-9: an alarm a once-fire set stays as EA set it (counts from now): one fire per parked alarm
-                    a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH); known[a.Key] = a;
+                    a.Off = tau; a.Next = CatchUpFirst(CatchUpLeftAt(a.LeftH, a.PeriodH, eH), a.PeriodH, tau, dtH); known[a.Key] = a;
                 }
                 List<object> gone = new List<object>();
                 foreach (object key in known.Keys) if (!seen.ContainsKey(key)) gone.Add(key);
                 foreach (object key in gone) known.Remove(key);
             }
+            s.Fires = fires; s.Capped = capped; s.Done = true;
+            return true;
+        }
+
+        // §54.10: an alarm's time left as read at a resumed slice is from the run's start clock (anchored), so the alarm a callback
+        // just added at the real clock (eH after the start) has eH more than its length. A whole-day alarm keeps its hour of day
+        // (CatchUpFirst reads the phase from the anchored time); any other counts from when it was set: its length.
+        public static double CatchUpLeftAt(double leftH, double periodH, double eH)
+        {
+            if (eH <= 0 || (periodH > 0 && periodH % 24.0 == 0)) return leftH;
+            return Math.Max(0, leftH - eH);
+        }
+
+        public static void CatchUpShifts(CatchUpState s, Dictionary<object, double> shifts)
+        {
+            double dtH = s.DtH;
             if (shifts != null)
-                foreach (CatchUpAlarm a in known.Values)
+                foreach (CatchUpAlarm a in s.Known.Values)
                 {
                     double want = a.Next - dtH;   // > 0 unless capped
                     if (want > 0 && Math.Abs(want - a.LeftH) > 1e-6) shifts[a.Key] = want - a.LeftH;
                 }
-            return fires;
+        }
+
+        // §54.10 parking: between slices the lot's own AlarmManager keeps simulating, so an alarm still in the replay whose real fire
+        // comes within kParkWithinH is pushed kParkH later (UpdateAlarmTime) and back at the next slice: no live fire doubles a
+        // virtual one. A run whose real clock moved kDrainAfterH since Begin finishes in that slice (parked time stays bounded).
+        public const double kParkWithinH = 1, kParkH = 2, kDrainAfterH = 0.5;
+        public static List<object> CatchUpParkKeys(CatchUpState s, double eH)
+        {
+            List<object> r = new List<object>();
+            foreach (CatchUpAlarm a in s.Known.Values) if (a.LeftH - eH < kParkWithinH) r.Add(a.Key);
+            return r;
+        }
+        public static bool CatchUpMustDrain(double eH) { return eH >= kDrainAfterH; }
+
+        // §54.10 timer-list cache: one lot's AlarmManager timers as the catch-up read them, keyed by handle with the Timer object as
+        // identity (EA replaces the Timer on UpdateAlarmTime / SetNewAlarmTime and removes the entry on RemoveAlarm, so a changed
+        // or new identity is read again and a key not seen in a pass is evicted: the cache never holds more than the live list).
+        // Off = every TryGet misses (the old per-fire full read). One cache per run, dropped with it.
+        public sealed class CatchUpCache
+        {
+            sealed class Entry { public object Id; public object V; public int Pass; }
+            readonly Dictionary<object, Entry> map = new Dictionary<object, Entry>();
+            int pass;
+            public readonly bool On;
+            public int Hits, Reads, Evicts, Peak, Live;
+            public CatchUpCache(bool on) { On = on; }
+            public void BeginPass() { pass++; Live = 0; }
+            // true = v is what the last read of this timer gave; false = read it again (then Put)
+            public bool TryGet(object key, object ident, out object v)
+            {
+                Live++;
+                Entry e;
+                if (map.TryGetValue(key, out e) && ReferenceEquals(e.Id, ident)) { e.Pass = pass; Hits++; v = e.V; return true; }
+                Reads++; v = null;
+                return false;
+            }
+            public void Put(object key, object ident, object v)
+            {
+                if (!On) return;
+                Entry e;
+                if (!map.TryGetValue(key, out e)) map[key] = e = new Entry();
+                e.Id = ident; e.V = v; e.Pass = pass;
+            }
+            // evicts every key not seen in this pass; evicted (may be null) gets their keys
+            public int EndPass(List<object> evicted)
+            {
+                List<object> drop = new List<object>();
+                foreach (KeyValuePair<object, Entry> kv in map) if (kv.Value.Pass != pass) drop.Add(kv.Key);
+                foreach (object k in drop) { map.Remove(k); if (evicted != null) evicted.Add(k); }
+                Evicts += drop.Count;
+                if (map.Count > Peak) Peak = map.Count;
+                return drop.Count;
+            }
+            public int Count { get { return map.Count; } }
+            public int Leak { get { return Math.Max(0, map.Count - Live); } }   // > 0 = an entry outlived its timer (logged cache-leak=)
         }
 
 

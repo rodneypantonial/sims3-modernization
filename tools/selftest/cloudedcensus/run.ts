@@ -145,7 +145,7 @@ console.log('untagged venue pinned and recounted ok');
 
 // docs/370 §43.6 G6/G7: the day replay runs after the census line, only for a page-in that passed (rc 0), and the cleanup
 // never runs for an unknown scope or the active household's lot
-const pinLine = fin.indexOf('CbDiag("cloudedborn: pagein lot=0x"'), dayCall = fin.indexOf('if (rc == 0 && lot != null) { CbDayReplay(lot, id); if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill); }');
+const pinLine = fin.indexOf('CbDiag("cloudedborn: pagein lot=0x"'), dayCall = fin.indexOf('if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; if (!CxCatchUp(lot, id, cf)) cf(); }');
 if (pinLine < 0 || dayCall < pinLine) { console.log('FAIL CbFinish: day replay must follow the census check'); process.exit(1); }
 const cl = day.slice(day.indexOf('static string CbCleanupReplay('), day.indexOf('static FieldInfo sCbWindInst'));
 const iUnk = cl.indexOf('if (active == null || Household.ActiveHousehold == null) return "unknown-scope'), iHh = cl.indexOf('lot.Household == Household.ActiveHousehold) return "household'), iLoop = cl.indexOf('foreach (GameObject item in lot.FindAllObjectsToClean())');
@@ -261,9 +261,9 @@ const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'
 // removes a one-shot before its callback (as AlarmManager.Simulate), never replays a yielding alarm, and is switch-gated.
 const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8');
 const cuRun = cu.slice(cu.indexOf('static string CxRun('), cu.indexOf('static string CxCheck('));
-const iU = cuRun.indexOf('if (Household.ActiveHousehold == null) return'), iH = cuRun.indexOf('lot.Household == Household.ActiveHousehold) return'), iR = cuRun.indexOf('CloudedCore.CatchUpRun(');
+const iU = cuRun.indexOf('if (Household.ActiveHousehold == null) return'), iH = cuRun.indexOf('lot.Household == Household.ActiveHousehold) return'), iR = cuRun.indexOf('CloudedCore.CatchUpBegin(');
 if (iU < 0 || iH < 0 || iR < 0 || iU > iR || iH > iR) { console.log('FAIL CxRun: unknown-scope / household exits before the replay'); process.exit(1); }
-if (!cuRun.includes('if (owner == null || owner is Sim) continue;') || !cuRun.includes('((byte)sCxData.GetValue(t) & 0x40) == 0')) { console.log('FAIL CxRun: object alarms only, no yielding alarm'); process.exit(1); }
+if (!cuRun.includes('if (owner == null || owner is Sim) { cache.Put(e.Key, t, null); continue; }') || !cuRun.includes('((byte)sCxData.GetValue(t) & 0x40) == 0')) { console.log('FAIL CxRun: object alarms only, no yielding alarm'); process.exit(1); }
 const iRm = cuRun.indexOf('if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);'), iCb = cuRun.indexOf('try { cb(); }');
 if (iRm < 0 || iCb < 0 || iRm > iCb) { console.log('FAIL CxRun: a one-shot is removed before its callback'); process.exit(1); }
 if (!/static bool CxOn\(\) \{ return Instantiator\.kCloudedCatchUp && ShortcutOn\("cloudedcatchup"\) && ShortcutOn\("cloudedborn"\); \}/.test(cu) || !cu.includes('return lot == null || !CxOn() || !CxCatchUp(')) { console.log('FAIL CloudedCatchUp: gated by kCloudedCatchUp + cloudedborn'); process.exit(1); }
@@ -310,7 +310,7 @@ const mutants: [string, string, string][] = [
   ['end fires lose the damping', 'Math.Floor(((dtH - nextH) / periodH + 1) * kEndDamp)', 'Math.Floor(((dtH - nextH) / periodH + 1))'],
   ['end fires ignore the step clamp', 'return n > steps ? steps : (int)n;', 'return (int)n;'],
   ['end fires fire a not-due alarm', 'if (steps <= 0 || nextH > dtH) return 0;', 'if (steps <= 0) return 0;'],
-  ['end item replays every fire (no once-clamp loop)', 'for (int s = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s > 0 && fires < cap; s--)', 'for (int s = 1000; s > 0 && fires < cap; s--)'],
+  ['end item replays every fire (no once-clamp loop)', 'for (int s2 = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s2 > 0 && fires < cap; s2--)', 'for (int s2 = 1000; s2 > 0 && fires < cap; s2--)'],
   ['catch-up item drops fishing deplete', '"FishingSpot.DeactivateSpawner", "FishingSpotData.DepleteSpot" }', '"FishingSpot.DeactivateSpawner" }'],
   // docs/370 §146 pre-start hold (rerun-round-1209): ends at world start, time ceiling with the hook, pass ceiling without
   ['pre-start hold back on the pass cap', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return held < kWbdMaxPasses;'],
@@ -406,7 +406,7 @@ const mutants: [string, string, string][] = [
   ['GC-9 once chain replayed', 'if (a.Once) continue;', ''],
   ['GC-9 static store local', 'if (op == "stsfld")', 'if (op == "never")'],
   ['GC-9 walk cap ignored', 'if (depth + 1 > maxDepth || seen.Count >= maxMethods)', 'if (false)'],
-  ['catch-up added alarm counts from now', 'a.Off = tau; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, tau, dtH);', 'a.Off = dtH; a.Next = CatchUpFirst(a.LeftH, a.PeriodH, dtH, dtH);'],
+  ['catch-up added alarm counts from now', 'a.Off = tau; a.Next = CatchUpFirst(CatchUpLeftAt(a.LeftH, a.PeriodH, eH), a.PeriodH, tau, dtH);', 'a.Off = dtH; a.Next = CatchUpFirst(CatchUpLeftAt(a.LeftH, a.PeriodH, eH), a.PeriodH, dtH, dtH);'],
   ['catch-up cap ignored', 'if (fires >= cap) { capped = true; break; }', ''],
   ['§59 tombs lifted without the bit', 'return (SpecialLift & kSpTombs) != 0;', 'return true;'],
   ['§59 festival marker lifted with tombs', 'case "SeasonalLotMarker": return (SpecialLift & kSpFestivals) != 0;', 'case "SeasonalLotMarker": return (SpecialLift & kSpTombs) != 0;'],
@@ -441,6 +441,20 @@ const mutants: [string, string, string][] = [
   ['identity place change not moved', 'if (x.SamePlace(y) && x.SamePos(y) && x.Lv == y.Lv) return;', 'if (x.SamePos(y) && x.Lv == y.Lv) return;'],
   ['identity slot not in the place', 'ParKI == o.ParKI && Slot == o.Slot && InvK', 'ParKI == o.ParKI && InvK'],
   ['identity lot not in the place', 'InvKI == o.InvKI && LotCur == o.LotCur; }', 'InvKI == o.InvKI; }'],
+  // docs/370 §54.10 catch-up cost: resumable run + timer-list cache
+  ['cost: slice ends before its first fire (no progress)', 'if (slice > 0 && more != null && !more()) { s.Fires = fires; return false; }', 'if (more != null && !more()) { s.Fires = fires; return false; }'],
+  ['cost: slice never counts its fires', 'fire(due);\r\n                slice++;', 'fire(due);'],
+  ['cost: fires lost between slices', 'if (slice > 0 && more != null && !more()) { s.Fires = fires; return false; }', 'if (slice > 0 && more != null && !more()) { return false; }'],
+  ['cost: budget ignored', 'if (slice > 0 && more != null && !more()) { s.Fires = fires; return false; }', ''],
+  ['cost: added alarm read from the real clock', 'return Math.Max(0, leftH - eH);', 'return leftH;'],
+  ['cost: whole-day alarm loses its anchored phase', 'if (eH <= 0 || (periodH > 0 && periodH % 24.0 == 0)) return leftH;', 'if (eH <= 0) return leftH;'],
+  ['cost: park ignores the real clock', 'if (a.LeftH - eH < kParkWithinH) r.Add(a.Key);', 'if (a.LeftH < kParkWithinH) r.Add(a.Key);'],
+  ['cost: drain edge exclusive', 'return eH >= kDrainAfterH;', 'return eH > kDrainAfterH;'],
+  ['cache: identity not compared', 'if (map.TryGetValue(key, out e) && ReferenceEquals(e.Id, ident))', 'if (map.TryGetValue(key, out e))'],
+  ['cache: off still caches', 'if (!On) return;\r\n                Entry e;', 'Entry e;'],
+  ['cache: gone timers never evicted', 'foreach (KeyValuePair<object, Entry> kv in map) if (kv.Value.Pass != pass) drop.Add(kv.Key);', ''],
+  ['cache: a hit is evicted', 'e.Pass = pass; Hits++;', 'Hits++;'],
+  ['cache: leak never seen', 'public int Leak { get { return Math.Max(0, map.Count - Live); } }', 'public int Leak { get { return 0; } }'],
 ];
 let killed = 0;
 // docs/370 §58 (from e34add8a0): a first-try -7 that is only a lag settles uncounted before the counted failure; the forced
@@ -589,11 +603,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const bad: string[] = [];
     if (/YieldRequired"\)/.test(s.cx)) bad.push('catch-up: reflects the swapped get_YieldRequired');
     if (!s.cx.includes('((byte)sCxData.GetValue(t) & 0x40) == 0') || !s.cx.includes('sCxData = tt.GetField("mData", kInstAll);')) bad.push('catch-up: yield flag not read from mData');
-    if (!s.cx.includes('catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; }')) bad.push('catch-up: throw not logged as FAIL with its message');
+    if (!fn(s.cx, 'internal static string CxCatchUp(Lot lot, ulong id, long t0, string path, CxFail late)').includes('catch (Exception x) { r = "FAIL " + x.GetType().Name + ": " + x.Message; CxUnpark(j); }')) bad.push('catch-up: throw not logged as FAIL with its message');
+    if (!fn(s.cx, 'static void CxDone(').includes('if (r.StartsWith("FAIL ") && j.Late != null) { try { j.Late(); } catch (Exception) { } }')) bad.push('catch-up: a later-slice failure does not fail the check (§54.10)');
     if (!s.cx.includes('.StartsWith("FAIL ")')) bad.push('catch-up: failure not returned to CbFinish');
     const f = fn(s.cx, 'static void CbCatchUpFailed(');
     if (!f.includes('PatchCounters()[6010]++') || !f.includes('sCbReloadIn[id] = false') || !f.includes('sRcBorn.Remove(id)') || !f.includes('"cloudedborn: differs lot=0x"')) bad.push('CbCatchUpFailed: check not failed');
-    if (!s.born.includes('if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill);')) bad.push('CbFinish: catch-up failure ignored');
+    if (!s.born.includes('CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; if (!CxCatchUp(lot, id, cf)) cf();')) bad.push('CbFinish: catch-up failure ignored');
     const epb = fn(s.replay, 'static void CbReplayEpB(');
     if (!epb.includes('catch (Exception x) { throw new InvalidOperationException(step + ": "') || /DiagLine\("cloudedborn: replay lot=/.test(epb)) bad.push('EP-B: sub-step throw swallowed in the old line form');
     return bad;
@@ -603,7 +618,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const mut: [string, keyof S, string, string][] = [
     ['yield back to the swapped getter', 'cx', '((byte)sCxData.GetValue(t) & 0x40) == 0', '!(bool)tt.GetProperty("YieldRequired").GetValue(t, null)'],
     ['catch-up throw silent', 'cx', 'r = "FAIL " + x.GetType().Name + ": " + x.Message;', 'r = "threw " + x.GetType().Name;'],
-    ['catch-up result dropped', 'born', 'if (!CxCatchUp(lot, id)) CbCatchUpFailed(id, ok, refill);', 'CxCatchUp(lot, id);'],
+    ['catch-up result dropped', 'born', 'if (!CxCatchUp(lot, id, cf)) cf();', 'CxCatchUp(lot, id, null);'],
+    ['later-slice failure dropped', 'cx', 'if (r.StartsWith("FAIL ") && j.Late != null) { try { j.Late(); } catch (Exception) { } }', ''],
     ['catch-up fail keeps the D3 baseline', 'cx', 'sRcBorn.Remove(id);', ''],
     ['EP-B swallows', 'replay', 'catch (Exception x) { throw new InvalidOperationException(step + ": " + x.GetType().Name + ": " + x.Message, x); }', 'catch (Exception x) { DiagLine("cloudedborn: replay lot=0x" + step + x.Message); }'],
   ];
@@ -625,11 +641,11 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   type S = typeof srcs;
   const rcCheck = (s: S): string[] => {
     const bad: string[] = [];
-    if (!s.cx.includes('static bool CxRecloud(Lot lot, ulong id, long outT) { return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud").StartsWith("FAIL "); }')) bad.push('CxRecloud: not gated by CxOn or not from the page-out clock');
+    if (!s.cx.includes('static bool CxRecloud(Lot lot, ulong id, long outT, CxFail late) { return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud", late).StartsWith("FAIL "); }')) bad.push('CxRecloud: not gated by CxOn or not from the page-out clock');
     if (!s.cx.includes('(path != null ? " path=" + path : "")')) bad.push('catch-up line: no path= tag');
     if (!s.rc.includes('rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);')) bad.push('RcOut: page-out clock not kept');
     const i0 = s.rc.indexOf('static void RcFinish('), fin = s.rc.slice(i0, s.rc.indexOf('\n        }', i0));
-    const iL = fin.indexOf('DiagLine(l);'), iF = fin.indexOf('idl = FpRcIn('), iC = fin.indexOf('!CxRecloud(lot, k.Id, r.OutT)');
+    const iL = fin.indexOf('DiagLine(l);'), iF = fin.indexOf('idl = FpRcIn('), iC = fin.indexOf('!CxRecloud(lot, k.Id, r.OutT, rf)');
     if (iC < 0 || iL < 0 || iF < 0 || iC < iL || iC < iF) bad.push('RcFinish: catch-up missing or before the census / identity diff');
     if (!fin.includes('if (why == null && lot != null && !CxRecloud(')) bad.push('RcFinish: catch-up after a failed reattach');
     if (!fin.includes('if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }') || !fin.includes('"recloud: FAIL catch-up lot=0x"')) bad.push('RcFinish: catch-up failure not counted / logged');
@@ -638,10 +654,10 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const base = rcCheck(srcs);
   if (base.length) { for (const b of base) console.log('FAIL ' + b); process.exit(1); }
   const mut: [string, keyof S, string, string][] = [
-    ['re-cloud catch-up ungated', 'cx', 'return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud")', 'return lot == null || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud")'],
-    ['re-cloud from the born clock', 'cx', '!CxCatchUp(lot, id, outT, "recloud")', '!CxCatchUp(lot, id, CbBornSince(1), "recloud")'],
+    ['re-cloud catch-up ungated', 'cx', 'return lot == null || !CxOn() || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud", late)', 'return lot == null || outT <= 0 || !CxCatchUp(lot, id, outT, "recloud", late)'],
+    ['re-cloud from the born clock', 'cx', '!CxCatchUp(lot, id, outT, "recloud", late)', '!CxCatchUp(lot, id, CbBornSince(1), "recloud", late)'],
     ['page-out clock dropped', 'rc', 'rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);', ''],
-    ['re-cloud catch-up never called', 'rc', 'if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT))', 'if (false)'],
+    ['re-cloud catch-up never called', 'rc', 'if (why == null && lot != null && !CxRecloud(lot, k.Id, r.OutT, rf)) rf();', 'if (false) { }'],
     ['re-cloud catch-up failure silent', 'rc', 'DiagLine("recloud: FAIL catch-up lot=0x"', 'DiagLine("recloud: catch-up lot=0x"'],
     ['path tag dropped', 'cx', '(path != null ? " path=" + path : "")', '""'],
   ];
@@ -652,6 +668,67 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     k4++;
   }
   console.log(`re-cloud catch-up from the page-out clock, after the census, path=recloud ok; mutations killed ${k4}/${mut.length}`);
+}
+
+// docs/370 §54.10 catch-up cost: the run over frames and the timer-list cache are wired where a parked alarm can never be saved or
+// paged out, household / unknown scope cancels, the kill switch reaches native q 17, and the cache hit still checks liveness.
+{
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
+  const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
+    inst: rd('mods/ts3fixes/src/Instantiator.cs'), xml: rd('tools/setup/build-fixes.ts'), nat: rd('native/ts3native/ts3native.cpp') };
+  type S = typeof srcs;
+  const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
+  const costCheck = (s: S): string[] => {
+    const bad: string[] = [];
+    const slice = fn(s.cx, 'static string CxSlice(');
+    const iU = slice.indexOf('CxUnpark(j);'), iS = slice.indexOf('CloudedCore.CatchUpStep('), iP = slice.indexOf('if (!done) { CxPark(j, eH); return null; }');
+    if (iU < 0 || iS < 0 || iP < 0 || iU > iS || iP < iS) bad.push('CxSlice: unpark before the step, park only an unfinished run');
+    if (!slice.includes('bool sync = !j.Cost || CxSyncNow() || CloudedCore.CatchUpMustDrain(eH);') || !slice.includes('if (!sync) more = delegate { return CbNowUs() < end; };')) bad.push('CxSlice: budget only when the cost switch is on and nothing forces a finish');
+    if (!fn(s.cx, 'static bool CxSyncNow()').includes('!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState')) bad.push('CxSyncNow: a save, travel or non-live state must finish the run now');
+    const pump = fn(s.cx, 'static void CxPump()');
+    if (!pump.includes('Household.ActiveHousehold == null ? "unknown-scope"') || !pump.includes('j.Lot.Household == Household.ActiveHousehold ? "household"') || !pump.includes('"lot-gone"')) bad.push('CxPump: household / unknown scope / lot gone must cancel');
+    const iCan = pump.indexOf('if (cancel != null)'), iSl = pump.indexOf('CxSlice(j, false)');
+    if (iCan < 0 || iSl < 0 || iCan > iSl || !pump.slice(iCan, iSl).includes('CxUnpark(j);')) bad.push('CxPump: a cancel unparks before any further slice');
+    if (!fn(s.cx, 'static void CxFinishNow(').includes('CxUnpark(j);')) bad.push('CxFinishNow: drain unparks first');
+    if (!fn(s.cx, 'static bool CxCostOn()').includes('HcWould(sYieldProbe, 17)') || !s.nat.includes('case 17: return g_clCatchUpKill == 1;') || !s.nat.includes('GetPrivateProfileIntW(L"Clouded", L"CatchUpCost", 1, ini) == 0 ? 1 : 0')) bad.push('kill switch: ts3native.ini [Clouded] CatchUpCost=0 through q 17');
+    if (!s.cx.includes('job.Cache = new CloudedCore.CatchUpCache(job.Cost);')) bad.push('cache: off with the cost switch');
+    const iHit = s.cx.indexOf('if (cache.TryGet(e.Key, t, out hit))'), hit = iHit < 0 ? '' : s.cx.slice(iHit, s.cx.indexOf('continue;\r\n                    }', iHit));
+    if (!hit.includes('if ((bool)sCxCleared.GetValue(t, null)) continue;') || !hit.includes('if (co == null || co.Proxy == null) continue;') || !hit.includes('c.LeftH = Math.Max(0, (double)(((DateAndTime)sCxTicks.GetValue(t)).Ticks - now) / tph);')) bad.push('cache hit: cleared / destroyed owner skipped, time left re-read from the anchored clock');
+    if (!s.cx.includes('foreach (object k in evicted) { cbs.Remove(k); owners.Remove(k); }')) bad.push('cache: evicted handles leave the callback map');
+    if (!s.cx.includes('if (owner == null || owner is Sim) { cache.Put(e.Key, t, null); continue; }')) bad.push('cache: a Sim alarm stays out of the replay');
+    const step = fn(s.born, 'static void CbStep(');
+    if (!step.includes('CxPump();')) bad.push('CbStep: no pump');
+    if (!fn(s.born, 'static void CbWorldQuit(').includes('CxJobsReset();')) bad.push('world quit: open runs not dropped');
+    const iD = s.born.indexOf('CxDrainAll(travel ? "travel" : "save");'), iW = s.born.indexOf('uint r = SaveGameOrig(info, bIsTravelling);');
+    if (iD < 0 || iW < 0 || iD > iW || !s.born.includes('CxDrainAll("travel"); uint r = SaveTravelOrig();')) bad.push('save / travel: open runs drained before the write');
+    if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
+    if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');
+    if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6197]++;')) bad.push('log: cache size and leak in the catch-up line');
+    return bad;
+  };
+  const base = costCheck(srcs);
+  if (base.length) { for (const b of base) console.log('FAIL ' + b); process.exit(1); }
+  const mut: [string, keyof S, string, string][] = [
+    ['park before the step', 'cx', 'if (!done) { CxPark(j, eH); return null; }', 'if (!done) { return null; }'],
+    ['no unpark on cancel', 'cx', 'sCxJobs.RemoveAt(0);\r\n                CxUnpark(j);', 'sCxJobs.RemoveAt(0);'],
+    ['household cancel dropped', 'cx', 'j.Lot.Household == Household.ActiveHousehold ? "household"', 'false ? "household"'],
+    ['save drain dropped', 'born', 'CxDrainAll(travel ? "travel" : "save");', ''],
+    ['travel drain dropped', 'born', 'CxDrainAll("travel"); uint r = SaveTravelOrig();', 'uint r = SaveTravelOrig();'],
+    ['page-out drain dropped', 'fpo', 'CxDrain(id, "recloud");', ''],
+    ['no pump', 'born', 'CxPump();', ''],
+    ['kill switch ignored', 'cx', 'HcWould(sYieldProbe, 17)', 'false'],
+    ['budget while saving', 'cx', '!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState', '!sCbSaveHooked || GameStates.IsTravelling || !GameStates.IsLiveState'],
+    ['cache hit ignores a destroyed owner', 'cx', 'if (co == null || co.Proxy == null) continue;', 'if (co == null) continue;'],
+    ['cache always on', 'cx', 'job.Cache = new CloudedCore.CatchUpCache(job.Cost);', 'job.Cache = new CloudedCore.CatchUpCache(true);'],
+    ['switch default off', 'inst', '[Tunable] public static bool kCloudedCatchUpCost = true;', '[Tunable] public static bool kCloudedCatchUpCost = false;'],
+  ];
+  let k5 = 0;
+  for (const [name, file, from, to] of mut) {
+    if (!srcs[file].includes(from)) { console.log(`FAIL catch-up cost mutation anchor missing: ${name}`); process.exit(1); }
+    if (costCheck({ ...srcs, [file]: srcs[file].replace(from, to) } as S).length === 0) { console.log(`FAIL catch-up cost mutation survived: ${name}`); process.exit(1); }
+    k5++;
+  }
+  console.log(`catch-up cost wired: slices park / unpark, drains at save / travel / page-out, scope cancels, kill switch q 17, cache liveness; mutations killed ${k5}/${mut.length}`);
 }
 
 // bp-publicroom c1205c10 (Bridgeport, 21 play-flow page-ins): EA's ReplaceWithCorrectInstanceIfNecessary made a new data object
@@ -765,7 +842,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'a.Once = once; a.Steps = endSteps;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (Household.ActiveHousehold == null) return "mechanisms=none " + head + " unknown-scope";'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (lot.Household != null && lot.Household == Household.ActiveHousehold) return "mechanisms=none " + head + " household";'],
-    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) continue;'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) { cache.Put(e.Key, t, null); continue; }'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpPlausible = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFireDamp = true;'],
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpStaleOnce = true;'],
@@ -798,8 +875,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   for (const it of items) if (!cu.includes(`case "${it}": return Instantiator.kCloudedCatchUp`)) { console.log(`FAIL catch-up item ${it} has no switch case`); process.exit(1); }
   if (items.length < 1) { console.log('FAIL catch-up items: table not found'); process.exit(1); }
   // §54.7: the fire damp runs after the household / unknown-scope exits and before the replay (no fire alarm once-fires)
-  const iHh = cu.indexOf('" household";'), iDamp = cu.indexOf('? CxFireDamp(lot) : 0;'), iRun = cu.indexOf('int fires = CloudedCore.CatchUpRun(');
-  if (!(iHh > 0 && iDamp > iHh && iRun > iDamp)) { console.log('FAIL catch-up: CxFireDamp not between the exits and CatchUpRun'); process.exit(1); }
+  const iHh = cu.indexOf('" household";'), iDamp = cu.indexOf('? CxFireDamp(lot) : 0;'), iRun = cu.indexOf('CloudedCore.CatchUpBegin(job.St, snap);');
+  if (!(iHh > 0 && iDamp > iHh && iRun > iDamp)) { console.log('FAIL catch-up: CxFireDamp not between the exits and CatchUpBegin'); process.exit(1); }
   // §54.8: the season step reads after the exits; the per-day decision sits before the callback; the end update after CatchUpRun
   const iSj = cu.indexOf('int act = CxSjAction('), iCb = cu.indexOf('try { cb(); }'), iEnd = cu.indexOf('sp.UpdateVisuals()');
   if (!(iHh > 0 && iSj > iHh && iCb > iSj && iEnd > iRun)) { console.log('FAIL catch-up: season jump not wired between the exits, the callback and the end update'); process.exit(1); }
