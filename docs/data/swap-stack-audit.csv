@@ -381,6 +381,10 @@ CbSpiritHooks.MakeHook,SpiritMaker,MakeSpirit,CloudedEpCensus.cs,MakeOrig,yes,Sp
 CbJigHook.StartHook,SocialJig,OnStartup,CloudedEpCensus.cs,StartOrig,no,no path to a yield in 1 overload(s),CloudedEpCensus,keep
 FlLotHook.NameHook,Lot,get_Name,CloudedFestivalLots.cs,NameOrig,yes,Lot::get_Name > Lot::get_RawName > .. 9 .. > Simulator::Sleep,sim thread only (EA's script readers of Lot.Name / venue type run there; the snapshot is written there,"keep, stub remap (SavedStacks.cs)"
 FlLotHook.VenueHook,Lot,GetMetaAutonomyVenueType,CloudedFestivalLots.cs,VenueOrig,yes,Lot::GetMetaAutonomyVenueType > SeasonsManager::get_Enabled > .. 8 .. > SACS::SACS_AcquireDriverImpl,sim thread only (EA's script readers of Lot.Name / venue type run there; the snapshot is written there,"keep, stub remap (SavedStacks.cs)"
+FpoEtHook.EndPlaceHook,sFpoEtModel,EndPlaceLotContents,CloudedFrozenPageOut.cs,EndPlaceOrig,?,not found in the index: sFpoEtModel::EndPlaceLotContents,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
+FpoEtHook.EndMoveHook,sFpoEtModel,EndMoveRotateLotContents,CloudedFrozenPageOut.cs,EndMoveOrig,?,not found in the index: sFpoEtModel::EndMoveRotateLotContents,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
+FpoEtHook.TypeHook,sFpoEtModel,ChangeLotType,CloudedFrozenPageOut.cs,TypeOrig,?,not found in the index: sFpoEtModel::ChangeLotType,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
+FpoEtBin.BulldozeHook,sFpoBinCommon,BulldozeLot,CloudedFrozenPageOut.cs,BulldozeOrig,?,not found in the index: sFpoBinCommon::BulldozeLot,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
 CiFindHook.FindHook,SimDescription,Find,CloudedIdentityUrn.cs,FindOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.HomelessHook,SimDescription,GetHomelessSimDescriptionsFromUrnstones,CloudedIdentityUrn.cs,HomelessOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.UrnExistsHook,SimDescription,DoesUrnstoneExistForSimDescriptionId,CloudedIdentityUrn.cs,UrnExistsOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
