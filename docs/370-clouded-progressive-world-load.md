@@ -8802,3 +8802,27 @@ Found in the EA IP hbdock rerun (`ea-hbdock-rerun-1210`, set clouded-1208t-ea169
   (the fill empties every born lot before the save); new require on the repair line, forbid on its failure forms.
 - **Open**: while the unit is out the hull stays live and docked with no gangway (visual and EA's move alarm see a hull); whether the hull should go out with the
   port (Steam: never run past this step either) is a design question, not this fix.
+
+## 207. EA hbdock proof: pose differs after the reload, and six requires this repro cannot fire (2026-12-10, `bugfix/ea-hbdock-pose-1210`, built ts3fixes only, NOT RUN)
+
+`ip-clouded-hbdock-1208w-ea169` (chain ea-1208w-1210): pairing `hulls=10 ok=10 bad=0` three times (the §206 path is healthy), then
+`recloud: status ... reload equal 2 differs 0 ... in-differ 4 ... pose equal 1 differs 1`; the reload line names the houseboat lot `0x3A7A005540D45EF0`:
+`census=equal objects=92/92 ids=same pose=differs pose-was [BookGeneral@-20000.00,-20000.00,-20000.00/0.00,1.00 x3, +5] pose-now []`.
+- **Cause** [verified in the log order, source]: the save pages in the port lot, which pages in its unit partner (`pagein unit=1 lots=2`); the houseboat lot is already
+  native-live when `RcSavePageInOne` reaches it (`recloud save keep lot=0x3A7A... state=-1`) but its page-in check has not run (`oow-cleanup stowed=8` comes after).
+  The keep branch saved the census of the page-out (`r.Census`, 92) but the pose of the live vector (100: the 8 kept items sit at the out-of-world spot until the check
+  reattaches and stows them). After the reload the lot has 92 and the compare is 100 vs 92. Not `RcHullRepair` (no `unit repair` line: the hull was detached with its
+  lot, `recloud unit hull ... detached` x2), not EA re-docking: every `recloud in` line of both round trips has `pose=equal state=equal`.
+- **Fix**: `RecloudCore.KeepPose(r.Pose, live)`: the keep branch saves the page-out pose (the one the pending check compares against), the live one only without it.
+  Selftest case + mutant (tools/selftest/recloud).
+- **`in-differ 4`**: every `recloud in` line (2 lots x 2 round trips) has `census/pose/state equal`, no `nulled`, `Dangling`, `grew` or `problem:`; the only count is
+  `unresolved=26 first 1:08F300545BC74120` (hull-lot refs to port-lot objects whose proxies are not initialised at the read, e.g. LargeParkingSpace, Stairs,
+  lights; `census=out-lot=<port>`). The counter is global per page-in, so both lots print it. Real but harmless so far (no ref stayed null); not changed here, not part of
+  the repro's regexes. [inferred] it is the unit pair's cross-lot refs; a pair-aware unresolved rule needs a run that names whether they resolve later.
+- **`refused 3`**: `a household lives here (desim kept)` and `route cancel in flight 3 (retry)` x2: the guards working (household exemption), retried by the op.
+- **Events not fired** (harness bug, queue only): the repro does save and reload, but the fill empties every born lot first (`CloudedBornLeft` 0), so no
+  `manifest-written` / `manifest-read`; no tomb spawns on IP (`kept ... spawns`); the `unit out` regex had the probe-answer prefix `recloud: recloud unit out`
+  (log: `ts3fixes: recloud unit out`); the repair line fires only when the hull stays live (this run it was detached with the lot); the `departure gate` line is
+  step 26, never reached after the step 25 FAIL. Rerun queue `ea-hbdock-pose-rerun1-1210`.
+- **Unproven**: that the 8 kept books survive the save/reload in place (only their pose line was compared; census lines exclude them); the repair path of §206 (not
+  exercised in this world); the `departure gate` line.
