@@ -673,6 +673,7 @@ namespace Ts3Fixes
             ApplyShowStageRelease();    // docs/973 2 (ShowStageRelease.cs): showstagerelease / showstagereleasehh, off by default; swaps ShowStage.PerformTheShow.Cleanup and PerformTheShowAsDJ.Cleanup only when a switch is True in the package; here, not in Apply: its install reads the package tuning
             ApplyPortalAsk();          // docs/987 §2 (PortalAsk.cs): portalask / portalaskhh / portalasklog, off by default; swaps Sim.OnPortalPathPlan only when the package has kPortalAsk, kPortalAskHousehold or kPortalAskLog True
             ApplyBoxStallWait();       // docs/987 §5 (BoxStallWait.cs): boxstallwait / boxstallwaithh, off; swaps BoxStall+PutHorseIn.Run / +LetHorseOut.Run only when the package has one True
+            ApplyNpcPop();        // NpcPop.cs (docs/997): sendhomenull, npcpopcensus (doorbumpdedup lives in the DoorGen hooks); here, not in Apply: its install reads the package tuning
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
@@ -897,6 +898,7 @@ namespace Ts3Fixes
         // [2783] tagunseen (TagUnseen.cs): Tag players sent out at the no-route cap (120 sim min of laps with no route).
         // [2788] watchdog (RouteFixes.cs NotePlanResult): failed plans of a bouncer in VelvetRopes+WatchDoor, not counted for "route plans failing".
         // [2785-2787] socialnoeffect guard (SocialNoEffectGuard.cs): socials with no rule ended at GetStateMachine / no rule with the switch off (EA throws) / errors.
+        // [6800-6839, 6880-6919] doorbumpdedup / sendhomenull / npcpopcensus / servicesloopguard / servicerobotnull / instnullguard (NpcPop.cs, NpcPop2.cs, docs/997): see the counter lists there.
         // [2775-2777] rolenullpurge (RoleNullPurge.cs): null role lists removed / null Roles removed / errors, before EA's VerifyRoleGivingObjectRoles.
         // [2797-2799] loopidlebridge (LoopIdleBridge.cs): stale bridges (host reset, no C++ driver) dropped in Sim.LoopIdle / seen with the switch off (EA throws) / guard errors.
         // [2016-2019] bridgeguard (BridgeGuard.cs): bridges RequestState is certain to throw on (SittingInVehicle.Idle, SocialComponent.GoToStance, Sim.LoopIdle): on a disposed machine dropped / seen with the switch off (EA throws) / on a busy machine dropped / guard errors.
@@ -2336,6 +2338,13 @@ namespace Ts3Fixes
                 case "cloudedrecloud": return Instantiator.kCloudedRecloud;  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedcensus": return Instantiator.kCloudedCensus;  // CloudedCensus.cs: must-load census at world load, logs only
                 case "doorshare": return Instantiator.kDoorShare;  // DoorShare.cs (docs/674): mark Sim-independent door answers for ts3native [RouteSnap] DoorShare, off
+                case "doorbumpdedup": return Instantiator.kDoorBumpDedup;  // NpcPop.cs (docs/997): DoorGen sends no bump for a greeting / Household.Add / FillInWorldRole call that changed nothing, off
+                case "sendhomenull": return Instantiator.kSendHomeNull;  // NpcPop.cs (docs/997): SendSimHome's instantiate-at-home branch checks for a null Sim (NPCs), off
+                case "sendhomenullhh": return Instantiator.kSendHomeNullHousehold;  // NpcPop.cs (docs/997): household and selected Sims too, off
+                case "instnullguard": return Instantiator.kInstNullGuard;  // NpcPop2.cs (docs/997 �5): AddRoommate.Execute / Urnstone.GhostSpawn end cleanly after a null instantiate instead of throwing, off
+                case "servicesloopguard": return Instantiator.kServicesLoopGuard;  // NpcPop2.cs (docs/997 �6, #905 family): one throwing service no longer ends the services task, off
+                case "servicerobotnull": return Instantiator.kServiceRobotNull;  // NpcPop2.cs (docs/997 �6): CreateOrUpdateServiceNpc answers null for a null robot / NPC description, off
+                case "npcpopcensus": return Instantiator.kNpcPopCensus;  // NpcPop.cs (docs/997): role / instantiation churn census, one line per sim day, log only, off
                 case "doorgen": return Instantiator.kDoorGen;  // DoorGen.cs: bump ts3native's door generation when a door answer input changes (DoorMemoX=3)
                 case "alarmtime": case "boatreplanlog": case "owresettime": case "synctime": return false; // docs/247 §9: logging, hooks only with kHitchCauseHooks
                 case "legreplanskip": return Instantiator.kLegReplanSkip;
