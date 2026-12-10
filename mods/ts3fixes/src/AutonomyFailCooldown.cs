@@ -35,7 +35,7 @@ namespace Ts3Fixes
     //   counted (not Autonomous). A refused offer is only a pick autonomy does not make: no route, plan or running interaction
     //   changes. Household rule: it is still a skip, so household, selected and unknown-scope Sims (IsPlayerSim, not the
     //   HouseholdToo-liftable HouseholdExempt) are never recorded or refused; their failures are only counted [1364]
-    //   (autonomyfailcooldownhh, below, lifts this).
+    //   (autonomyfailcooldownhh, below, no longer lifts this: retired 2026-12-10, see the Household bullet).
     // - A continuation counts against the autonomous interaction that pushed it (2026-11-18): EA's continuation takes the
     //   pusher's GroupId (InteractionQueue.PushAsContinuation -> SetAsContinuation) [verified, decompiled]. A success with
     //   a continuation of its group queued behind it clears nothing; the continuation's end is the verdict, on the pusher's
@@ -112,6 +112,9 @@ namespace Ts3Fixes
     //   sim-minutes; the next role pass retries. Household and selected Sims are never touched (IsPlayerSim); gated by this
     //   switch.
     // - Household (2026-12-04, autonomyfailcooldownhh, tuning kAutonomyFailCooldownHh, off; needs autonomyfailcooldown).
+    //   RETIRED 2026-12-10 (review of #979): the refusal is a skip of an autonomous pick, which the household rule forbids; the switch
+    //   is kept so old ini files load but does nothing: household, selected and unknown-scope Sims are never recorded or refused.
+    //   The text below is the design as contributed.
     //   12-03/12-04 natural runs, failed plans of one household Sim per hour [verified, logs]: IP a pet's RunAround
     //   477-570; BP a pet's RunAround 151-180, DoggyGetInPool 90-92, DoggySwimAround 83-96, DrinkPuddle 71-87 (one goal),
     //   a Sim's GetInPool 88-94; SV a pet's RunAround 52-157; TB DoLaundry 15-49 per Sim on 5 Sims. All EA code, no copy
@@ -366,7 +369,7 @@ namespace Ts3Fixes
                 if (recentLock && (routeFailed || planFail)) PatchCounters()[1368]++;
                 if (!AfcRow.CountsAsRouteFailure(true, i.Cancelled, a.HasExitReason(ExitReason.CancelExternal), routeFailed, planFail, recentLock)) return;
                 bool hh = IsPlayerSim(a);
-                if (hh) { PatchCounters()[1364]++; if (!ShortcutOn("autonomyfailcooldownhh")) return; }  // household rule (header): recorded only with the hh switch
+                if (hh) { PatchCounters()[1364]++; return; }  // household rule (header): never recorded, so never refused (autonomyfailcooldownhh retired 2026-12-10)
                 if (!AfcRow.Records(hh, dt == typeof(Sims3.Gameplay.Socializing.SocialInteractionA.Definition))) return;  // household socials (header): the exact type, as the row key
                 List<AfcRow> rows = null;
                 if (!sAfcRows.TryGetValue(sid, out rows))

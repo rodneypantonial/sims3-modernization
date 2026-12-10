@@ -94,11 +94,12 @@ namespace Ts3Fixes
         // Autonomy.GetDefaultSearchFlags gives PieMenuChoices UserDirected, every other search Autonomous)
         public static bool AutonomousOffer(bool autonomousFlag, bool userDirectedFlag) { return autonomousFlag && !userDirectedFlag; }
 
-        // What a cooling row does to an offer. household = household, selected or unknown scope: refused only with both switches on.
+        // What a cooling row does to an offer. household = household, selected or unknown scope: never refused (2026-12-10: a refusal
+        // is a skip of an autonomous pick, so the household rule applies; autonomyfailcooldownhh no longer lifts it, hhOn is ignored).
         public const int kRefuse = 0, kWould = 1, kRefuseHh = 2, kWouldHh = 3;
         public static int Verdict(bool on, bool household, bool hhOn)
         {
-            if (household) return on && hhOn ? kRefuseHh : kWouldHh;
+            if (household) return kWouldHh;
             return on ? kRefuse : kWould;
         }
         public static bool Refused(int verdict) { return verdict == kRefuse || verdict == kRefuseHh; }
