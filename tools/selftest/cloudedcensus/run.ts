@@ -268,6 +268,15 @@ const mutants: [string, string, string][] = [
   ['catch-up item matches the item name', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 0; i < row.Length; i++) if (row[i] == key) return row[0];'],
   ['catch-up item skips its first callback', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 2; i < row.Length; i++) if (row[i] == key) return row[0];'],
   ['catch-up item returns the key', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return key;'],
+  // docs/370 §54.8 season jump
+  ['season jump: winter day grows', 'if (thenWinter) return kSjSkip;', 'if (false) return kSjSkip;'],
+  ['season jump: sheltered plant skipped in winter', 'if (sheltered || !seasonKnown) return kSjCall;', 'if (!seasonKnown) return kSjCall;'],
+  ['season jump: unknown season trusted', 'if (sheltered || !seasonKnown) return kSjCall;', 'if (sheltered) return kSjCall;'],
+  ['season jump: grow without frost today', 'return nowDormant && canGrow ? kSjGrow : kSjCall;', 'return canGrow ? kSjGrow : kSjCall;'],
+  ['season jump: no grow step fallback', 'return nowDormant && canGrow ? kSjGrow : kSjCall;', 'return nowDormant ? kSjGrow : kSjCall;'],
+  ['season jump: before the first transition', 'if (tick < times[0]) return SeasonBefore(seasons[0]);', 'if (tick < times[0]) return cur;'],
+  ['season jump: log start ignored', 'if (times == null || seasons == null || tick < logStart) return cur;', 'if (times == null || seasons == null) return cur;'],
+  ['season jump: first transition not last', 'for (int i = 0; i < n; i++) if (times[i] <= tick) k = i;', 'for (int i = 0; i < n; i++) if (times[i] <= tick) { k = i; break; }'],
   // docs/370 §54.7 plausible catch-up
   ['catch-up window ignored', 'a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0;', 'a.Off = 0;'],
   ['catch-up window applied to short dt', 'a.Off = a.WindowH > 0 && a.WindowH < dtH ? dtH - a.WindowH : 0;', 'a.Off = a.WindowH > 0 ? dtH - a.WindowH : 0;'],
@@ -742,6 +751,10 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['tools/setup/build-fixes.ts', '<kCloudedCatchUpFireDamp value="True" />'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (a.Allowed && !once && Instantiator.kCloudedCatchUpPlausible)'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'try { f.ExtinguishFire(); n++; } catch (Exception) { }'],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpSeasonJump = true;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpSeasonJump value="True" />'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'int act = CxSjAction(po as Plant, a.Next, dt, tph, now);'],
+    ['mods/ts3fixes/src/CloudedSeasonMutations.cs', '!Instantiator.kCloudedCatchUpSeasonJump) return;'],
   ];
   for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL catch-up items: ${f} missing ${n}`); process.exit(1); }
   // a switch whose case is missing would silently stay on the once-fire: every item row needs its case
@@ -752,6 +765,9 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   // §54.7: the fire damp runs after the household / unknown-scope exits and before the replay (no fire alarm once-fires)
   const iHh = cu.indexOf('" household";'), iDamp = cu.indexOf('? CxFireDamp(lot) : 0;'), iRun = cu.indexOf('int fires = CloudedCore.CatchUpRun(');
   if (!(iHh > 0 && iDamp > iHh && iRun > iDamp)) { console.log('FAIL catch-up: CxFireDamp not between the exits and CatchUpRun'); process.exit(1); }
+  // §54.8: the season step reads after the exits; the per-day decision sits before the callback; the end update after CatchUpRun
+  const iSj = cu.indexOf('int act = CxSjAction('), iCb = cu.indexOf('try { cb(); }'), iEnd = cu.indexOf('sp.UpdateVisuals()');
+  if (!(iHh > 0 && iSj > iHh && iCb > iSj && iEnd > iRun)) { console.log('FAIL catch-up: season jump not wired between the exits, the callback and the end update'); process.exit(1); }
   // fishing-spot alarms leave the replay and get their net state once (no per-day VFX churn)
   if (!/f\.Set\(name, a\.LeftH, \(AlarmTimerCallback\)cb\);\s*a\.Allowed = false;/.test(cu)) { console.log('FAIL catch-up: fishing alarms still replayed'); process.exit(1); }
   console.log(`catch-up items wiring ok (${items.length})`);

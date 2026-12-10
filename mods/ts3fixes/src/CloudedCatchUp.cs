@@ -138,6 +138,10 @@ namespace Ts3Fixes
             int threw = 0;
             // docs/370 §54.7: fishing-spot alarms are not replayed; their net state is set once after the run (CloudedCore.FishNet)
             Dictionary<GameObject, CxFish> fish = new Dictionary<GameObject, CxFish>();
+            // docs/370 §54.8: plant growth days read the season of the replayed day (CxSjAction); owners = alarm key -> plant
+            bool sj = Instantiator.kCloudedCatchUpSeasonJump && sCxAutoGrow != null && sPfDormant != null && sPrLeafless != null && SeasonsOn();
+            Dictionary<object, GameObject> owners = new Dictionary<object, GameObject>();
+            int sjSkip = 0, sjGrow = 0, sjUpd = 0;
             CloudedCore.CatchUpSnapshot snap = delegate
             {
                 List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
@@ -156,7 +160,7 @@ namespace Ts3Fixes
                     if (owner.Proxy == null) continue;   // Simulate drops a destroyed object's alarm without calling it
                     Delegate cb = sCxCb.GetValue(t) as Delegate;
                     string name = CxAllowed(cb);
-                    if (name == "Plant.EvaluatePlantGrowth") plantAlarms[owner] = true;
+                    if (name == "Plant.EvaluatePlantGrowth") { plantAlarms[owner] = true; if (sj) owners[e.Key] = owner; }
                     int endSteps = name != null ? CloudedCore.EndSteps(name) : 0;   // docs/403: an end-state item is set once, not replayed
                     bool once = endSteps > 0 || (name == null && ApOnce(cb, owner, lot));   // docs/376 GC-9: a parked lot-local alarm fires once
                     if (once && endSteps == 0) name = "once:" + ApKey(cb);
@@ -188,6 +192,20 @@ namespace Ts3Fixes
             {
                 AlarmTimerCallback cb;
                 if (!cbs.TryGetValue(a.Key, out cb)) return;
+                if (sj && a.Name == "Plant.EvaluatePlantGrowth")
+                {
+                    GameObject po; owners.TryGetValue(a.Key, out po);
+                    int act = CxSjAction(po as Plant, a.Next, dt, tph, now);
+                    int fc; fired.TryGetValue(a.Name, out fc);
+                    if (act != CloudedCore.kSjCall) fired[a.Name] = fc + 1;   // the mechanism stays visible in the line
+                    if (act == CloudedCore.kSjSkip) { sjSkip++; return; }
+                    if (act == CloudedCore.kSjGrow)
+                    {
+                        sjGrow++;
+                        try { CxSjGrow((Plant)po); } catch (Exception) { threw++; }
+                        return;
+                    }
+                }
                 if (a.PeriodH <= 0) mgr.RemoveAlarm((AlarmHandle)a.Key);   // Simulate removes a one-shot before its callback
                 int n; fired.TryGetValue(a.Name, out n); fired[a.Name] = n + 1;
                 try { cb(); }
@@ -208,6 +226,8 @@ namespace Ts3Fixes
                 if ((bits & CloudedCore.kFnActivate) != 0) fires += CxNet(f.Act, "FishingSpot.ActivateSpawner", fired, ref threw);
                 if ((bits & CloudedCore.kFnDeplete) != 0) fires += CxNet(f.Dep, "FishingSpotData.DepleteSpot", fired, ref threw);
             }
+            if (sj)   // the seasonal state of today, once, EA's own (UpdateVisuals = UpdateSeasonalState + material): dormant / leafless, fruit of a leafless tree fades as on a loaded lot
+                foreach (Plant sp in lot.GetObjects<Plant>()) { try { if (sp != null) { sp.UpdateVisuals(); sjUpd++; } } catch (Exception) { threw++; } }
             int plants = 0, noAlarm = 0;
             foreach (Plant p in lot.GetObjects<Plant>()) { plants++; if (!plantAlarms.ContainsKey(p)) noAlarm++; }
             int objsNow = lot.GetObjects<GameObject>().Length;
@@ -216,7 +236,38 @@ namespace Ts3Fixes
             mech.Sort(StringComparer.Ordinal);
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + head + " fires=" + fires + " moved=" + shifts.Count
                 + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + objsIn + "->" + objsNow + " lost=" + Math.Max(0, objsIn - objsNow)
-                + (firesOut > 0 ? " fires-out=" + firesOut : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "");
+                + (sj ? " season-skip=" + sjSkip + " season-grow=" + sjGrow + " season-upd=" + sjUpd : "") + (firesOut > 0 ? " fires-out=" + firesOut : "") + (capped ? " capped" : "") + (threw > 0 ? " threw=" + threw : "");
+        }
+
+        static readonly MethodInfo sCxAutoGrow = typeof(Plant).GetMethod("AutoGrow", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
+
+        static bool SeasonsOn()
+        {
+            try { return Sims3.Gameplay.Seasons.SeasonsManager.Enabled; } catch (Exception) { return false; }
+        }
+
+        // docs/370 §54.8: what the replayed growth day tau (virtual hours, dt = now) does for this plant. Shelter as EA's
+        // UpdateSeasonalState [verified] plus plantroofshelter's roofed case; frost > 0.5 is EA's dormancy threshold [verified]
+        static int CxSjAction(Plant p, double tauH, double dtH, long tph, long now)
+        {
+            if (p == null) return CloudedCore.kSjCall;
+            try
+            {
+                bool sheltered = World.IsPosInsideGreenhouse(p.Position)
+                    || (Sims3.Gameplay.Seasons.SeasonsManager.IsShelteredFromPrecipitation(p) && (!p.IsOutside || ShortcutOn("plantroofshelter")));
+                long tick = now - (long)((dtH - tauH) * tph);
+                int then = CloudedCore.SeasonAt(sSmSeasonT, sSmSeasonS, sSmLogStart, tick, (int)Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason);
+                return CloudedCore.SeasonJumpAction(sheltered, tick >= sSmLogStart, then == CloudedCore.kSeasonWinter,
+                    Sims3.Gameplay.Seasons.SeasonsManager.FrostLevel > 0.5f, PlantHelper.IsLotAutoPlantGrow(p.LotCurrent));
+            }
+            catch (Exception) { return CloudedCore.kSjCall; }
+        }
+
+        // a growth day of an auto-grow lot while today is dormant: the seasonal flags of a non-winter day, then EA's AutoGrow
+        static void CxSjGrow(Plant p)
+        {
+            sPfDormant.SetValue(p, false); sPrLeafless.SetValue(p, false);
+            sCxAutoGrow.Invoke(p, null);
         }
 
         // docs/370 §54.7 hazard damping: a fire still burning on an unseen lot at page-in has burnt out by then (EA: 5 min spread,
@@ -349,7 +400,15 @@ namespace Ts3Fixes
                 food++;
                 if (f.IsSpoiled) spoiled++;
             }
-            return "plants=" + plants + " stages=" + (st.Count > 0 ? string.Join(",", st.ToArray()) : "none") + " dead=" + dead + " weeds=" + weeds + " fruit=" + fruit + " fruit-off-harvest=" + fruitOff
+            int dorm = 0, leafl = 0;
+            foreach (Plant sp in lot.GetObjects<Plant>())
+            {
+                if (sPfDormant != null && (bool)sPfDormant.GetValue(sp)) dorm++;
+                if (sPrLeafless != null && (bool)sPrLeafless.GetValue(sp)) leafl++;
+            }
+            string seas = "none";
+            try { if (SeasonsOn()) seas = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason + "/frost" + Sims3.Gameplay.Seasons.SeasonsManager.FrostLevel.ToString("F2"); } catch (Exception) { }
+            return "plants=" + plants + " stages=" + (st.Count > 0 ? string.Join(",", st.ToArray()) : "none") + " dead=" + dead + " weeds=" + weeds + " fruit=" + fruit + " fruit-off-harvest=" + fruitOff + " dormant=" + dorm + " leafless=" + leafl + " season=" + seas + " seasonlog=" + sSmSeasonT.Count
                 + " food=" + food + " spoiled=" + spoiled + " spots=" + spotsOn + "/" + spots + " tanks=" + tanks + " dirt=" + dirt + " fires=" + fires;
         }
     }
