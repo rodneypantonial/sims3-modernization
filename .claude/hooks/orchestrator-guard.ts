@@ -138,7 +138,9 @@ export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boole
 // Past the cap: git add|commit|push|status|diff|log only (leading -C/-c options ok), no chaining outside quotes/heredoc.
 const CAP_GIT = /^git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+(add|commit|push|status|diff|log)(\s|$)/;
 export function capShellOk(cmd: string): boolean {
-  let c = cmd.trim().replace(/<<-?\s*['"]?(\w+)['"]?[\s\S]*$/, ''); // heredoc body (commit message) is data
+  // heredoc / PowerShell here-string bodies (commit messages) are data; only up to the terminator line, later lines stay checked
+  let c = cmd.trim().replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\s*\1\b/g, '').replace(/@(['"])\s*\n[\s\S]*?\n\1@/g, "''");
+  c = c.replace(/\|\s*(tail|head|wc)(\s+-?\w+)*\s*$/gm, ''); // output trimming of an allowed git command
   c = c.replace(/"[^"]*"|'[^']*'/g, "''").replace(/\s2>&1|\s2>\/dev\/null|\s2>\$null/g, '').replace(/\$\(\s*cat\s*$/, '');
   if (/[|`<>]/.test(c)) return false;
   // chains of allowed git commands and cd <path> only; a lone & (background) stays denied
@@ -146,13 +148,16 @@ export function capShellOk(cmd: string): boolean {
   if (!segs.length || segs.some((x) => /&/.test(x))) return false;
   return segs.every((x) => CAP_GIT.test(x) || /^(cd|set-location)\s+(-(literalpath|path)\s+)?\S+$/i.test(x));
 }
+// Past the cap, reads (Read limit <= 200, Grep with a path) of: scratchpad, docs/handoff, probe-out/**/*.log
+const capReadOk = (f: string, ctx: Pick<Ctx, 'tmp'>) => { const p = norm(f); return !/(^|\/)\.\.(\/|$)/.test(p) && (capPathOk(f) || /(^|\/)probe-out\/.*\.log$/i.test(p) || (p.toLowerCase().startsWith(norm(ctx.tmp).toLowerCase() + '/') && /\/claude[^/]*\//i.test(p) && /\/scratchpad\//i.test(p))); };
 const capPathOk = (f: string) => /(^|\/)docs\/handoff(\/|-)[^\s]*$/i.test(norm(f)) && !/(^|\/)\.\.(\/|$)/.test(norm(f));
 export function capVerdict(input: Input, ctx: Ctx): Verdict {
   const tool = input.tool_name ?? '', ti = input.tool_input ?? {};
   if (tool === 'TaskStop' || tool === 'SendMessage') return ALLOW;
   if (tool === 'Bash' || tool === 'PowerShell') return capShellOk(String(ti.command ?? '')) ? ALLOW : deny(CAP_REASON);
   if (tool === 'Edit' || tool === 'Write') { const f = String(ti.file_path ?? ''); return capPathOk(f) || writePathOk(f, { home: ctx.home, tmp: ctx.tmp }) && /\/scratchpad\//i.test(norm(f)) ? ALLOW : deny(CAP_REASON); }
-  if (tool === 'Read') return capPathOk(String(ti.file_path ?? '')) ? ALLOW : deny(CAP_REASON);
+  if (tool === 'Read') { const f = String(ti.file_path ?? ''); return capPathOk(f) || capReadOk(f, ctx) && typeof ti.limit === 'number' && ti.limit <= 200 ? ALLOW : deny(CAP_REASON); }
+  if (tool === 'Grep') return ti.path && capReadOk(String(ti.path), ctx) ? ALLOW : deny(CAP_REASON);
   return deny(CAP_REASON);
 }
 
@@ -314,10 +319,16 @@ function selfCheck(): number {
   t('cap: main unaffected', decide(main('Bash', { command: 'git status' }), at(250_000)).allow);
   t('cap: off allows', decide(sub('Bash', { command: 'msbuild x' }), mk({ off: true, subCtx: () => 250_000 })).allow);
   const capSh: [string, boolean][] = [
+    ['git commit -m "msg" 2>&1 | tail -3', true], ['git status | head -20', true], ['git log --oneline | cat', false],
+    ['git add -A && git commit -F - <<\'EOF\'\nmsg\nEOF', true], ['git commit -F - <<\'EOF\'\nmsg\nEOF\nrm -rf x', false],
+    ['cd "C:\\w\\x y" && git add -A && git commit -F -', true], ['git -C "C:\\w\\x y" commit -m a', true],
+    ['Set-Location "C:\\w\\x"; git add -A; git commit -m a', true], ['Set-Location -LiteralPath C:\\w; git status', true],
+    ["$m = @'\nmsg; &\n'@\ngit commit -m $m", false], ["git commit -m @'\nmsg\n'@", true],
+    ['git commit -m "a" ; echo ok', false], ['git add -A && curl x', false], ['git status & sleep 9', false],
     ['git add -A', true], ['git commit -m "x; y"', true], ['git status', true], ['git diff', true], ['git log --oneline -3', true], ['git -C C:/x add .', true],
     ['git commit -m "$(cat <<\'EOF\'\nmsg; with & stuff\n\nAssisted with AI\nEOF\n)"', true],
     ["git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo \"password=$PERSONAL_GITHUB_TOKEN\"; }; f' push dev feature/x", true],
-    ['git push dev feature/x', true], ['git -C C:/w/x add -A', true], ['git -C C:/w/x commit -F C:/t/m.txt', true], ['cd C:/w/x && git add -A && git commit -F m.txt', true], ['cd "C:/w/x y" && git add . ; git commit -m x', true], ['git add -A; git commit -m x', true], ['Set-Location C:/w/x; git add -A; git commit -m x', true], ['cd C:/w/x && git push dev feature/x', true], ['cd C:/w/x && msbuild x.sln', false], ['git add -A && rm -rf x', false], ['git add -A &', false], ['git add -A | tee x', false], ['cd C:/w/x && git add -A && git commit -m x > o.txt', false], ['git reset --hard; git add .', false], ['git reset --hard', false], ['git checkout x', false], ['git status && rm -rf x', false], ['git status; ls', false], ['git log | head', false],
+    ['git push dev feature/x', true], ['git -C C:/w/x add -A', true], ['git -C C:/w/x commit -F C:/t/m.txt', true], ['cd C:/w/x && git add -A && git commit -F m.txt', true], ['cd "C:/w/x y" && git add . ; git commit -m x', true], ['git add -A; git commit -m x', true], ['Set-Location C:/w/x; git add -A; git commit -m x', true], ['cd C:/w/x && git push dev feature/x', true], ['cd C:/w/x && msbuild x.sln', false], ['git add -A && rm -rf x', false], ['git add -A &', false], ['git add -A | tee x', false], ['cd C:/w/x && git add -A && git commit -m x > o.txt', false], ['git reset --hard; git add .', false], ['git reset --hard', false], ['git checkout x', false], ['git status && rm -rf x', false], ['git status; ls', false], ['git log | head', true],
     ['msbuild x.sln', false], ['node tools/selftest-all.ts', false], ['rm -rf x', false], ['', false],
   ];
   for (const [c, want] of capSh) t(`capShellOk(${JSON.stringify(c)}) = ${want}`, capShellOk(c) === want);
@@ -329,7 +340,18 @@ function selfCheck(): number {
   t('cap: memory write denied', !D(sub('Write', { file_path: 'C:/Users/u/.claude/projects/p/memory/a.md' }), 210_000).allow);
   t('cap: handoff read allowed', D(sub('Read', { file_path: 'C:/r/docs/handoff/lane.md' }), 210_000).allow);
   t('cap: other read denied', !D(sub('Read', { file_path: 'C:/r/src/a.cpp' }), 210_000).allow);
-  t('cap: Grep denied', !D(sub('Grep', { pattern: 'x' }), 210_000).allow);
+  t('cap: Grep no path denied', !D(sub('Grep', { pattern: 'x' }), 210_000).allow);
+  t('cap: Grep src denied', !D(sub('Grep', { pattern: 'x', path: 'C:/r/src' }), 210_000).allow);
+  t('cap: Grep scratchpad allowed', D(sub('Grep', { pattern: 'x', path: sp }), 210_000).allow);
+  t('cap: Grep handoff allowed', D(sub('Grep', { pattern: 'x', path: 'C:/r/docs/handoff/a.md' }), 210_000).allow);
+  t('cap: Read scratchpad log limit 200 allowed', D(sub('Read', { file_path: sp.replace('a.txt', 'sta.log'), limit: 200 }), 210_000).allow);
+  t('cap: Read scratchpad log backslashes allowed', D(sub('Read', { file_path: sp.replace(/\//g, '\\'), limit: 50 }), 210_000).allow);
+  t('cap: Read scratchpad no limit denied', !D(sub('Read', { file_path: sp }), 210_000).allow);
+  t('cap: Read scratchpad limit 201 denied', !D(sub('Read', { file_path: sp, limit: 201 }), 210_000).allow);
+  t('cap: Read probe-out log allowed', D(sub('Read', { file_path: 'C:/r/probe-out/x/run.log', limit: 100 }), 210_000).allow);
+  t('cap: Read probe-out json denied', !D(sub('Read', { file_path: 'C:/r/probe-out/x/run.json', limit: 100 }), 210_000).allow);
+  t('cap: Read scratchpad .. denied', !D(sub('Read', { file_path: sp.replace('scratchpad/a.txt', 'scratchpad/../../x.log'), limit: 10 }), 210_000).allow);
+  t('cap: Grep probe-out log allowed', D(sub('Grep', { pattern: 'x', path: 'C:/r/probe-out/x/run.log' }), 210_000).allow);
   t('cap: Agent denied', !D(sub('Agent', {}), 210_000).allow);
   t('cap: TaskStop/SendMessage allowed', D(sub('TaskStop', {}), 210_000).allow && D(sub('SendMessage', {}), 210_000).allow);
   // fake transcripts: tail parse, partial first line, big lines, missing file
