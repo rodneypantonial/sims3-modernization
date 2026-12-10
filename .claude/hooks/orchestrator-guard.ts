@@ -139,8 +139,12 @@ export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boole
 const CAP_GIT = /^git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+(add|commit|push|status|diff|log)(\s|$)/;
 export function capShellOk(cmd: string): boolean {
   let c = cmd.trim().replace(/<<-?\s*['"]?(\w+)['"]?[\s\S]*$/, ''); // heredoc body (commit message) is data
-  c = c.replace(/"[^"]*"|'[^']*'/g, "''").replace(/\s2>&1|\s2>\/dev\/null|\s2>\$null/g, '');
-  return CAP_GIT.test(c) && !/[;&|`\n\r<>]/.test(c.replace(/\$\(\s*cat\s*$/, ''));
+  c = c.replace(/"[^"]*"|'[^']*'/g, "''").replace(/\s2>&1|\s2>\/dev\/null|\s2>\$null/g, '').replace(/\$\(\s*cat\s*$/, '');
+  if (/[|`<>]/.test(c)) return false;
+  // chains of allowed git commands and cd <path> only; a lone & (background) stays denied
+  const segs = c.split(/&&|;|\n|\r/).map((x) => x.trim()).filter(Boolean);
+  if (!segs.length || segs.some((x) => /&/.test(x))) return false;
+  return segs.every((x) => CAP_GIT.test(x) || /^(cd|set-location)\s+(-(literalpath|path)\s+)?\S+$/i.test(x));
 }
 const capPathOk = (f: string) => /(^|\/)docs\/handoff(\/|-)[^\s]*$/i.test(norm(f)) && !/(^|\/)\.\.(\/|$)/.test(norm(f));
 export function capVerdict(input: Input, ctx: Ctx): Verdict {
@@ -313,7 +317,7 @@ function selfCheck(): number {
     ['git add -A', true], ['git commit -m "x; y"', true], ['git status', true], ['git diff', true], ['git log --oneline -3', true], ['git -C C:/x add .', true],
     ['git commit -m "$(cat <<\'EOF\'\nmsg; with & stuff\n\nAssisted with AI\nEOF\n)"', true],
     ["git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo \"password=$PERSONAL_GITHUB_TOKEN\"; }; f' push dev feature/x", true],
-    ['git push dev feature/x', true], ['git reset --hard', false], ['git checkout x', false], ['git status && rm -rf x', false], ['git status; ls', false], ['git log | head', false],
+    ['git push dev feature/x', true], ['git -C C:/w/x add -A', true], ['git -C C:/w/x commit -F C:/t/m.txt', true], ['cd C:/w/x && git add -A && git commit -F m.txt', true], ['cd "C:/w/x y" && git add . ; git commit -m x', true], ['git add -A; git commit -m x', true], ['Set-Location C:/w/x; git add -A; git commit -m x', true], ['cd C:/w/x && git push dev feature/x', true], ['cd C:/w/x && msbuild x.sln', false], ['git add -A && rm -rf x', false], ['git add -A &', false], ['git add -A | tee x', false], ['cd C:/w/x && git add -A && git commit -m x > o.txt', false], ['git reset --hard; git add .', false], ['git reset --hard', false], ['git checkout x', false], ['git status && rm -rf x', false], ['git status; ls', false], ['git log | head', false],
     ['msbuild x.sln', false], ['node tools/selftest-all.ts', false], ['rm -rf x', false], ['', false],
   ];
   for (const [c, want] of capSh) t(`capShellOk(${JSON.stringify(c)}) = ${want}`, capShellOk(c) === want);
