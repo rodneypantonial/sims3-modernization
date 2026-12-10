@@ -2557,7 +2557,7 @@ why=catchup) and logs the catch-up line and its state (`born=False` after the pa
 within one or two steps per plant (p = 0.5 a day), `dead=0`, `weeds=0`, food spoiled equal. Self-test: `CatchUpRun` / `CatchUpFirst`
 cases (day phase, one-shot chain, alarm added by a fire, removed alarm, cap) and source shape; 4 new mutants (14/14 killed).
 
-### 54.6 Uncloud catch-up items (2026-12-10, `feature/clouded-uncloud-catchup-1210`, static + built, NOT RUN, queues NOT chained)
+### 54.6 Uncloud catch-up items (2026-12-10; the later items and the 12-10 policy are in docs/403, `feature/clouded-uncloud-catchup-1210`, static + built, NOT RUN, queues NOT chained)
 
 Gap pass 12-10 over §54.4, §63, docs/376 D3 / §11.7, docs/380 S13 / S21-S23, docs/clouded-mutations-objtime.md F5 and
 docs/clouded-mutations-seasons.md: every §54.1 row is replayed, once-fired (GC-9), carried (re-cloud) or needs nothing, except the

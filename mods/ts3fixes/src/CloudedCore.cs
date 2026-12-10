@@ -787,6 +787,7 @@ namespace Ts3Fixes
         public sealed class CatchUpAlarm
         {
             public object Key; public double LeftH, PeriodH; public bool Allowed; public string Name;
+            public int Steps;   // docs/403: with Once, fire up to Steps times in a row at the first due moment (closed form), not once
             public bool Once;   // docs/376 GC-9: a parked lot-local alarm, fired at most once over dt (random-equal), then moved to vanilla's phase
             public double Off, Next;   // set by CatchUpRun: virtual time it was set at, virtual time of its next fire (0 = born, dt = now)
         }
@@ -827,6 +828,8 @@ namespace Ts3Fixes
                 if (fires >= cap) { capped = true; break; }
                 double tau = due.Next;
                 fire(due);
+                if (due.Once && due.Steps > 1 && due.PeriodH > 0)
+                    for (int s = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s > 0 && fires < cap; s--) { fire(due); fires++; }
                 if (due.PeriodH > 0) { due.Next += due.PeriodH; if (due.Once) while (due.Next <= dtH) due.Next += due.PeriodH; }   // GC-9: once, then vanilla's phase
                 else known.Remove(due.Key);
                 fires++;
@@ -860,13 +863,38 @@ namespace Ts3Fixes
         public static readonly string[][] kCatchUpItems = {
             new string[] { "fishingspot", "FishingSpot.ActivateSpawner", "FishingSpot.DeactivateSpawner", "FishingSpotData.DepleteSpot" },
         };
+        // docs/403 (Rodney policy 12-10: a realistic end state, set once, no per-fire replay; negative accumulators damped): row = item, steps,
+        // callbacks. Steps = the hard cap on calls at the single page-in moment; EndFires = elapsed periods x kEndDamp, clamped to it. Hay
+        // depletion and sculpture melt are binary (depleted / melted heap, no partial state): skipped, never fired by catch-up.
+        public static readonly object[][] kEndStateItems = {
+            new object[] { "fishtankdirt", 4, "FishTank.OnIncreaseDirtiness" },
+        };
         // the item a "Type.Method" callback key belongs to, or null
         public static string CatchUpItem(string key)
         {
             if (key == null) return null;
             foreach (string[] row in kCatchUpItems)
                 for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];
+            foreach (object[] row in kEndStateItems)
+                for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (string)row[0];
             return null;
+        }
+        // 0 = not an end-state item; else the most calls at the page-in moment
+        public static int EndSteps(string key)
+        {
+            if (key == null) return 0;
+            foreach (object[] row in kEndStateItems)
+                for (int i = 2; i < row.Length; i++) if ((string)row[i] == key) return (int)row[1];
+            return 0;
+        }
+        public const double kEndDamp = 0.5;   // a negative accumulator advances by half the elapsed periods, never past steps
+        // fires of one end-state alarm at the page-in moment: due periods x damping, at most steps
+        public static int EndFires(double nextH, double periodH, double dtH, int steps)
+        {
+            if (steps <= 0 || nextH > dtH) return 0;
+            if (periodH <= 0) return 1;
+            double n = Math.Floor(((dtH - nextH) / periodH + 1) * kEndDamp);
+            return n > steps ? steps : (int)n;
         }
 
         // docs/370 §59: Sims on the lot sit in the lot vector (script sees them there) but are no lot content; an unreadable count stays -1

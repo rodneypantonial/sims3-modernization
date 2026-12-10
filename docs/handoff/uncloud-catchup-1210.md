@@ -17,10 +17,10 @@ Branch `feature/clouded-uncloud-catchup-1210` (dev), worktree `.claude/worktrees
 | cause-effect spawners | docs/380 S5 | built, in 1208s (`kCloudedCeCatchUp`) |
 | bills, mail, newspaper | §54.1, objtime F8 | none needed (active household only; household lots never cloud) |
 | fishing spots full replay | objtime F5 step 2 | **built here** (`kCloudedCatchUpFishingSpots`, ON), not in 1208s |
-| hay pile deplete, sculpture melt (`HayPile.TryDeplete`, `SculptureComponent.AdvanceMeltStage`) | docs/380 S13 | designed, NOT built (next) |
-| shopping pedestal sale (`ShoppingPedestal.OnSaleCallback` / `EndSaleCallback`, random-equal) | objtime F5 | designed, NOT built |
-| fish tank dirt (`FishTank.OnIncreaseDirtiness` only; deaths excluded: NPC residents feed / clean in vanilla) | objtime F5 | designed, NOT built |
-| coop eggs (`ChickenCoopClassic.AddEggs`) | objtime F5, docs/380 S23 | designed, NOT built; no shipped-world coop, repro would be hollow |
+| hay pile deplete, sculpture melt | docs/380 S13 | SKIPPED (policy 12-10, docs/403): binary state, no partial end state |
+| shopping pedestal sale | objtime F5 | SKIPPED (docs/403): self-corrects within ~2 game hours, GC-9 once-fire plausible |
+| fish tank dirt | objtime F5 | **built here** (`kCloudedCatchUpFishTankDirt`, ON): damped end state, docs/403 |
+| coop eggs | objtime F5, docs/380 S23 | NOT built: no shipped world has a coop (hollow repro) |
 | relic / bake-sale / bot-shop stock | §54.1 | not a lot-manager alarm (`AlarmManager.Global` or static): stock rebuilt at page-in startup; nothing to build |
 | season event log across sessions, M13 per-season draws | seasons doc known gaps | not designed |
 | far-lot lazy catch-up of loaded lots | docs/329 class b | not designed (a throttle, not page-in) |
@@ -43,3 +43,9 @@ look for a non-household lot with `FishTank` in the mark game (`catchuppick:fish
 
 - `ts3fixes.uncloud-catchup-1210a` (game-copy/ts3fixes.package.uncloud-catchup-1210a, builds.json).
 - `tools/harness/queues/clouded-catchup-fishingspot-1210.json`: correctness, dry-run OK, NOT chained.
+
+## Update 2026-12-10 (second session)
+
+Policy from Rodney 12-10: realistic damped end state, closed form, set once, no per-fire replay; binary or self-correcting items skipped. See docs/403
+(registry doc-403, ledger 773-775). Build `ts3fixes.uncloud-catchup-1210b`, queue `clouded-catchup-fishtankdirt-1210` (dry-run, NOT chained). Fishing spots left as built
+(a design lane reworks them). The fish-tank world is unverified (no census lists FishTank): a `pick lot=none` means rerun on Bridgeport / Moonlight Falls.
