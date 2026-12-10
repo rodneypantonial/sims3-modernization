@@ -119,3 +119,29 @@ So one helper fixes the class, no per-hook copies:
   from frames that keep pointers (only `0x11` is verified, docs/370 §203).
 - Gates of the crash-class rows (`BeforeEnter`, `RhHhLend`, `RhGate`) were read as reachable, not proven to pass in a given
   save; a repro: NPC visitor walks off a lot whose home is clouded (`UdHooks.GoHomeHook` inside 0x11).
+
+## 5. Built 2026-12-10 (branch `bugfix/clouded-native-event-defer-1210` off 3f4c32a3a, build `ts3fixes.native-defer-1210`, NOT RUN in game)
+
+Switch `kCloudedNativeEventDefer` (default ON, crash guard; harness arms `sVnTeleArm` / `sCaArm` keep the in-place order). Counters
+[6176] deferred (page-in and flush asks held back), [6177] run (held asks that ran at `CbStep`). Probe line (first 50):
+`cloudedborn: native-defer kind=pagein|flush lot=0x... depth=N`.
+- One swap on `LotManager.OnWorldEvent(object, EventArgs)` (public static, verified in the decompile): `NevWorld.EventHook` raises a
+  plain-static depth counter (`CloudedVenuesCore.NativeEvDepth`, no `[ThreadStatic]`) and lowers it in `finally`, so a throwing
+  handler cannot leave the gate on. Nesting counts.
+- `CbPageIn`: inside an event, a lot that is clouded, mid-drop (`RcSlicing`) or the sliced page-in in flight is queued in
+  `sCbAfterFlush` (`why + " native-event"`) before `SpiBeforeSync` / `RcSliceFlush` and answers false (the existing not-in-yet
+  answer). A lot that is not born and not mid-drop answers true as before, without finishing another lot's sliced page-in there.
+  The queue drains one per frame in `CbStep`; household / selected / unknown-scope Sims get the page-in at the next `CbStep`, no refusal.
+- `RcSliceFlushLot` (callers `CaArrive`, the venue interaction hooks): queued per lot (cap 256), flushed by `NevStep` in `CbStep`
+  before the after-flush drain. `RcSliceFlushAny` (save / quit) is never inside a world event: unchanged.
+- `FpoBegin` is reached only through `RcOut`, whose callers are the recloud ops and unit steps (`RcStep`, harness, `CloudedRecloudUnit`),
+  none from a hook inside a world event [verified, grep of every `RcOut(` call]: no guard added there.
+- `kCloudedArrivalDefer` stays (H8's `CaArrive` / `FpoDirtyArrive` order); the new gate also covers a venue page-in H8 would have run.
+- Pure predicate `CloudedVenuesCore.NativeEventDefers` + `NativeEvDepth`; cloudinggates cases: switch on / off, harness arm, depth 0 / 1 / 3
+  for each audited caller (GoHomeHook, LeaveHook, WorklotHook, LocHook, CleanupHook), nesting, exception in a handler resets depth,
+  Leave never below 0; 8 core mutants + 6 shape pins.
+- Not done: `tools/native-reentry-audit.ts` (the two scratch scripts are not in the worktree); `clouded-objdiff.ts` does not exist on this
+  base, so no regex case for the probe line; `PlumbBob.OnObjectPendingDestruction`, route-callback and SACS dispatchers are not swapped
+  (rare rows; the `OnWorldEvent` swap covers the pending-destruction event only where it is the LotManager handler).
+- Run needed: repro of a visitor walking off a lot whose home is clouded (`GoHomeHook` inside 0x11): `native-defer kind=pagein` > 0 and
+  no crash. Correctness queue not written here (no game run allowed).

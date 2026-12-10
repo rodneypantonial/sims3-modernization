@@ -343,6 +343,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRabbitHoleHousehold value="True" />
     <kCloudedRhHhProSports value="True" />
     <kCloudedArrivalDefer value="True" />
+    <kCloudedNativeEventDefer value="True" />
     <kCloudedVenueRouteHook value="True" />
     <kCloudedRhqLength value="True" />
     <kCloudedTombs value="True" />

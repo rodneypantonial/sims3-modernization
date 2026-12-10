@@ -21,5 +21,20 @@ namespace Ts3Fixes
         public static bool ArrivalDefers(bool switchOn, bool harnessArm) { return switchOn && !harnessArm; }
         // a queued arrival runs cloudedarrive only for a live Sim still standing on that lot (else nothing arrived any more)
         public static bool ArrivalHolds(bool simLive, bool onLot) { return simLive && onLot; }
+
+        // docs/405 sec. 3 kCloudedNativeEventDefer: any heavy lot work (CbPageIn, sliced flush) asked while EA's LotManager.OnWorldEvent is
+        // on the stack (depth > 0) moves to the next CbStep; harness arms and the switch off keep the in-place order
+        public static bool NativeEventDefers(bool switchOn, bool harnessArm, int depth) { return switchOn && !harnessArm && depth > 0; }
+
+        // depth of nested native-event handlers; Run lowers it in finally, so a handler that throws cannot leave the gate stuck on
+        public delegate void Body();   // mscorlib 2.0 has no non-generic Action
+        public sealed class NativeEvDepth
+        {
+            int mD;
+            public int Depth { get { return mD; } }
+            public void Enter() { mD++; }
+            public void Leave() { if (mD > 0) mD--; }
+            public void Run(Body body) { Enter(); try { body(); } finally { Leave(); } }
+        }
     }
 }
