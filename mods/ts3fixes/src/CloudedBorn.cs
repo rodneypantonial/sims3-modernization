@@ -221,11 +221,14 @@ namespace Ts3Fixes
         // random-equal: Rodney 2026-12-05, EA's own draws, not vanilla's sequence)
         static bool CbSpawnersOn() { return ShortcutOn("cloudedborn") && Instantiator.kCloudedSpawners && GameUtils.IsOnVacation(); }
 
-        // docs/370 sec. 56: a kept kind = a RabbitHole or an IRoleGiver of EA's own assemblies whose class reads no other lot object
+        // docs/370 sec. 56: a kept kind = an IRoleGiver of EA's own assemblies whose class reads no other lot object.
+        // A RabbitHole is no kept kind (careers-settle 1210 triage): its keep load lost it twice (page-in read the kept building as a
+        // script spawn, census differs, kept-settle moved it; a cloud list longer than the census count, kept<0, left the lot born
+        // forever). Not kept = its hook pin refuses the keep plan and the proxy, so the lot stays in whole (docs/370 sec. 201).
         static bool CbKeepKind(GameObject g)
         {
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
-            if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
+            if (!CbKeepOn() || g is RabbitHole || !(g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
             return true;
         }

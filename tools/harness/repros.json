@@ -270110,6 +270110,13 @@
         "note": "docs/370 sec. 201: right after the born load"
       },
       {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 7
+        },
+        "note": "1210 triage: the world starts on a Sunday (SV: no unseen worker has a work day, rhunseen cand 0); EA AddOneHour to Monday 07:00 forces one"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -270512,6 +270519,13 @@
         },
         "mustMatch": "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 keep-rows-out=\\d+ named=[1-9]\\d* household=\\d+ owner-gone=0 unbound=0 waiting=0 ok=True",
         "note": "docs/370 sec. 201: right after the born load"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 7
+        },
+        "note": "1210 triage: the world starts on a Sunday (SV: no unseen worker has a work day, rhunseen cand 0); EA AddOneHour to Monday 07:00 forces one"
       },
       {
         "cmd": "reflect_call",
