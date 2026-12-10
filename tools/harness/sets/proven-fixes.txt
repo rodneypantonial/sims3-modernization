@@ -62,6 +62,8 @@
 #   overwatchspread overwatchstucknotice posturepopcycle simfestkeep socialworkeronlot splashroof unigradkeep
 #   vacexitreturn vacexport vacimportfix vaclistenernull vacreturnskip vacstoreguard vacteendelete
 # docs/656 pets: petlonghome / petlongvisit ran in s134 / s136, no off/on verdict; the others never exercised:
+# idle-watchdog fix (PR #584, needs watchdogidle): watchdogfailcap, default off, no evidence; watchdogocean is ON since the 2026-12-10 import (Isla Paradiso jobs with the local build only (not an off/on pair):
+#   watchdogfailcap
 #   petstartleskip petarrivepoint strayleave wildlotskip
 # unseen boats (docs/687, docs/851 §7-§8, docs/248 §12): unseenboatland / unseenboatgenboat acted in one-arm runs, no off/on verdict; unseenboatwide no recorded pass; failreplanboat never run:
 #   unseenboatland unseenboatwide failreplanboat
