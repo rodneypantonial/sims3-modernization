@@ -9460,3 +9460,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
 - [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
 
+
+## 795. Season Options changed mid-game (2026-12-10, docs/408, built, not run)
+
+- [verified, decompile] Options apply goes IOptionsModel -> SeasonsManager.SetSeasonEnabled / SetSeasonLength -> ProgressManager; disabling the current season keeps it until a shortened end; GetNextEnabledSeason skips disabled seasons; SeasonTransitionEvent carries PreviousSeason.
+- [verified, code read] no length math or season-list cache exists in our code; the only four-season assumption was CloudedCore.SeasonAt (natural order before the first logged transition), fixed to read the logged previous season.
+- [inferred] logged past days of a now-disabled season are what a loaded lot would have shown (EA parity), so they stay; confirm with queue clouded-season-settings-1210 (catch-up season-skip, no threw).
