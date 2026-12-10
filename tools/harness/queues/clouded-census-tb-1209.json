@@ -1568,6 +1568,7 @@
     },
     {
       "id": "tb-clouded-sweep-1209",
+      "needs": ["cloudableLots"],
       "note": "Twinbrook full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208q, exactness only. Replaces tb-static-sample-1208, which swept 0 lots (its onlyLots ids were not clouded at sweep start: Play pages the NPC homes in and only 3 lots were clouded). Template: tb-static-sample-1208 with repro clouded-sweep-tb (no onlyLots).",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",

@@ -1487,6 +1487,7 @@
   "jobs": [
     {
       "id": "sv-clouded-sweep-1208r",
+      "needs": ["cloudableLots"],
       "note": "Sunset Valley full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208r, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-sv). Hollow guard: the summary line requires lots>=1.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
@@ -1599,6 +1600,7 @@
     },
     {
       "id": "bp-clouded-sweep-1208r",
+      "needs": ["cloudableLots"],
       "note": "Bridgeport full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208r, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-bp). Hollow guard: the summary line requires lots>=1.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
@@ -1711,6 +1713,7 @@
     },
     {
       "id": "ip-clouded-sweep-1208r",
+      "needs": ["cloudableLots"],
       "note": "Isla Paradiso full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208r, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ip). Hollow guard: the summary line requires lots>=1.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
@@ -1823,6 +1826,7 @@
     },
     {
       "id": "ap-clouded-sweep-1208r",
+      "needs": ["cloudableLots"],
       "note": "Appaloosa Plains full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208r, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ap). Hollow guard: the summary line requires lots>=1.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",
@@ -1935,6 +1939,7 @@
     },
     {
       "id": "ol-clouded-sweep-1208r",
+      "needs": ["cloudableLots"],
       "note": "Oasis Landing full clouded sweep (every clouded lot: page in, re-cloud, page in) on set clouded-cost-1208r, exactness only. Clone of tb-clouded-sweep-1209 (repro clouded-sweep-ol). Hollow guard: the summary line requires lots>=1.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",

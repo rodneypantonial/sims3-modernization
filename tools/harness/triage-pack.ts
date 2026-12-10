@@ -16,6 +16,7 @@ import { classifyRun, gitInBuild, loadCatalog, report, resolveInput, roots, runs
 import { loadKnown, matchKnown, parseScriptError } from './known-script-errors.ts';
 import { IDENT } from './clouded-objdiff.ts';
 import { productNames } from '../product-names.ts';
+import { isPre } from './precheck.ts';
 import { QUEUE_DIR } from './hold.ts';
 
 const REPO = resolve(import.meta.dirname, '..', '..');
@@ -70,8 +71,10 @@ export function packOf(run: Run, cat: Cause[], pending: Pending[], inBuild: InBu
   let qjob: any; try { qjob = existsSync(queueFile) ? JSON.parse(readFileSync(queueFile, 'utf8')).jobs?.find((j: any) => j.id === run.job) : undefined; } catch { /* no queue file */ }
   const rb = readback(row, qjob);
   const unknown = rep.unknown, ids = new Set(r.hits.map(h => h.cause?.id).filter(Boolean) as string[]);
-  const cls = unknown ? 'UNKNOWN' : !rb.ok ? 'variant-collapse' : [...ids].some(i => i.startsWith('pending:')) ? 'covered-pending' : r.hits.some(h => h.status === 'KNOWN') ? 'known' : 'expected';
-  const needsAgent = unknown || !rb.ok;
+  // docs/400: the world could not test the job (precheck.ts HOLLOW-PRE): hollow/harness, never an agent, ahead of every other class
+  const pre = isPre(row.verdict);
+  const cls = pre ? 'hollow-pre' : unknown ? 'UNKNOWN' : !rb.ok ? 'variant-collapse' : [...ids].some(i => i.startsWith('pending:')) ? 'covered-pending' : r.hits.some(h => h.status === 'KNOWN') ? 'known' : 'expected';
+  const needsAgent = !pre && (unknown || !rb.ok);
   const [classBlock, ...detail] = rep.text.split('\n\n');
   const L: string[] = [`# pack ${run.queue} ${run.job}`, `class: ${cls}${needsAgent ? ' (AGENT NEEDED)' : ' (no agent needed)'}`,
     `time ${run.time} -> ${row.end ?? '?'} (${row.minutes ?? '?'} min) exit ${row.exitCode ?? '?'} build ${run.build} ver ${row.buildCheck?.logVersion ?? '?'} repro ${row.run?.repro ?? '-'} noise ${row.noise ?? '-'}${row.crashed ? ' CRASHED' : ''}${row.timedOut ? ' TIMEDOUT' : ''}`,
@@ -141,6 +144,9 @@ function selfCheck() {
   p = packOf(run, cat, [pc], () => true, []); assert.equal(p.cls, 'UNKNOWN', 'tip already in the build = regression, agent');
   p = packOf({ ...run, row: { ...row, asi: 'game-copy/ts3native.asi.zzz' } }, cat, [pc], never, []); assert.equal(p.cls, 'variant-collapse'); assert.ok(p.needsAgent);
   assert.equal(packOf(run, cat, [{ ...pc, match: 'nothing' }], never, []).cls, 'UNKNOWN', 'mutation: pending regex that does not match');
+  // docs/400: a pre-check abort is hollow-pre, no agent, even with an unexplained check or a read-back problem next to it
+  p = packOf({ ...run, row: { ...row, verdict: ['FAIL: HOLLOW-PRE deferrableHomes>=1: got 0 (cloudedsaveload: mark source=save lots=0 vacant=0); child stopped'] } }, cat, [], never, []);
+  assert.equal(p.cls, 'hollow-pre'); assert.ok(!p.needsAgent); assert.match(p.text, /class: hollow-pre [(]no agent needed[)]/);
   // size cap
   const big = { ...run, checks: Array.from({ length: 60 }, (_, i) => `FAIL: forbidden log lines: log /x${i} ${'y'.repeat(150)}/ 1 lines (want <= 0)`), row: { ...row, verdict: [REAL_VERDICT] } };
   assert.ok(Buffer.byteLength(packOf(big, cat, [], never, []).text) <= MAX);

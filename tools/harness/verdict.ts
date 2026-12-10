@@ -23,6 +23,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { classify, jsonlRowsChecked } from './run-verdict.ts';
 import { sweepRows } from './clouded-sweep.ts';
+import { PRE_RE } from './precheck.ts';
 
 const HERE = join(import.meta.dirname, '..', '..');
 const mainRoot = (() => { try { return dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, cwd: HERE, encoding: 'utf8', timeout: 15000 }).trim()); } catch { return HERE; } })();
@@ -31,7 +32,7 @@ const baseRoots = () => [...new Set([process.env.TS3_REPO, HERE, mainRoot, ...wo
 
 export type Kind = 'PASS' | 'FAIL' | 'HOLLOW' | 'VOID' | 'MISMATCH';
 export type SwitchV = { sw: string; kind: Kind; why: string; unclear?: boolean };
-export type JobVerdict = { queue: string; job: string; kind: Kind; suggest: string; switch: string; why: string; unclear?: boolean; voidErr?: boolean; measuring?: boolean; switches: SwitchV[]; sweep?: string[] };
+export type JobVerdict = { queue: string; job: string; kind: Kind; suggest: string; switch: string; why: string; unclear?: boolean; voidErr?: boolean; measuring?: boolean; switches: SwitchV[]; sweep?: string[]; pre?: boolean };
 export const SUGGEST: Record<Kind, string> = { PASS: 'suggest ON', FAIL: 'suggest OFF', MISMATCH: 'suggest OFF', HOLLOW: 'RERUN', VOID: 'RERUN' };
 const RANK: Kind[] = ['MISMATCH', 'FAIL', 'HOLLOW', 'VOID', 'PASS'];
 
@@ -120,7 +121,7 @@ function proofValue(n: string, row: any): number | undefined {
 const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|ERROR/, NOT_A_FAIL = /^(PASS|note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
 // a hollow line names the case that never happened ("hollow repro: <text>", a "HOLLOW" tool verdict); a bare /hollow/i also hit
 // world names ("Midnight Hollow.world") and switch names (deadsimhollow_sims)
-export const HOLLOW_LINE = /\bhollow repro\b|(^|: )HOLLOW\b/;
+export const HOLLOW_LINE = /\bhollow repro\b|(^|: )HOLLOW\b|\bHOLLOW-PRE\b/;
 const quiet = (s: string) => /noisy machine|machine load|cancel/i.test(s);
 const EXPLAINED = /noisy machine|machine load|NOT comparable|^FAIL: profile \d+ min|\brun void\b|child stopped|cancel|events not fired|log rules not checked/i; // FAIL lines a noise stop writes itself
 const same = (a: unknown, b: unknown) => String(a).replace(/\\/g, '/') === String(b).replace(/\\/g, '/');
@@ -145,6 +146,8 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   if (row.crashed || row.timedOut || (row.pass === true && failLines.length)) return mk('FAIL', [row.crashed && `crash${row.crash ? `: ${String(row.crash).split('\n')[0].slice(0, 120)}` : ''}`, row.timedOut && 'timed out', ...failLines].filter(Boolean).join('; '));
   const base = classify(row);
   const hollowLine = lines.find(l => HOLLOW_LINE.test(l));
+  // precheck.ts (docs/400): the world cannot test the job (offline fact or in-game abort): hollow by harness choice, not a clouding FAIL, no agent
+  if (hollowLine && PRE_RE.test(hollowLine)) return mk('HOLLOW', hollowLine.replace(/^(N\/A|FAIL): /, ''), { pre: true });
   if (hollowLine) return mk('HOLLOW', hollowLine);
   if (base.v === 'VOID') {
     const noise = lines.some(quiet), real = failLines.filter(l => !EXPLAINED.test(l));
@@ -239,7 +242,7 @@ export function verdictQueue(name: string, jsonl: string | undefined, qj: any, p
   return out;
 }
 // no agent for PASS and plain VOID; FAIL, MISMATCH, HOLLOW, VOID with errors and anything unclear need one
-export const needsAgent = (v: JobVerdict[]) => v.some(x => x.kind === 'FAIL' || x.kind === 'MISMATCH' || x.kind === 'HOLLOW' || x.unclear || (x.kind === 'VOID' && x.voidErr));
+export const needsAgent = (v: JobVerdict[]) => v.some(x => x.kind === 'FAIL' || x.kind === 'MISMATCH' || (x.kind === 'HOLLOW' && !x.pre) || x.unclear || (x.kind === 'VOID' && x.voidErr));
 
 export function resolve3(arg: string): { name: string; queues: Src[] } {
   const roots = baseRoots();
@@ -288,6 +291,11 @@ function selfTest() {
   { const c = J({ pass: false, error: 'session disconnected from console (another user is active); no display for D3D; refused before the game started', verdict: ['VOID: console inactive, no data (rerun): x', 'FAIL: UNKNOWN: no ts3native.log copy'] }); assert.deepEqual([c.kind, c.suggest, !!c.voidErr, !!c.unclear, needsAgent([c])], ['VOID', SUGGEST.VOID, false, false, false], 'console refusal: RERUN, no triage'); }
   assert.equal(J({ na: true, verdict: ['N/A: vanilla'] }).kind, 'VOID');
   assert.equal(J({ pass: false, verdict: ['FAIL: hollow repro: the P4 internal calls were never registered'] }).kind, 'HOLLOW');
+  // precheck.ts (docs/400): HOLLOW-PRE (in-game abort = FAIL row, offline = N/A row) is hollow + harness, no agent, never a FAIL
+  { const a = J({ pass: false, verdict: ['FAIL: HOLLOW-PRE deferrableHomes>=1: got 0 (cloudedsaveload: mark source=save lots=0 vacant=0); child stopped'] }), b = J({ na: true, verdict: ['N/A: HOLLOW-PRE PRECHECK-FAIL wbData Sunset Valley.world: no world-builder data (x)'] });
+    for (const v of [a, b]) { assert.equal(v.kind, 'HOLLOW'); assert.equal(v.pre, true); assert.ok(!needsAgent([v]), 'no agent for a pre-check abort'); assert.ok(!/^(FAIL|N[/]A): /.test(v.why)); }
+    assert.ok(needsAgent([J({ pass: false, verdict: ['FAIL: hollow repro: x'] })]), 'an ordinary hollow still needs an agent'); }
+  assert.ok(HOLLOW_LINE.test('FAIL: HOLLOW-PRE wbData: got 0 (x)'));
   // real lines: a world named Hollow or a deadsimhollow counter is not a hollow verdict (mh-clouded-sweep 2026-12-08)
   assert.ok(HOLLOW_LINE.test('step 13 reflect_call: hollow repro: no spawn') && HOLLOW_LINE.test('fartrace-pair: HOLLOW'));
   assert.ok(!HOLLOW_LINE.test('summary: clouded-sweep Midnight Hollow.world: lots 16 PASS 9 FAIL 0 SKIP 7 N/A 0 not-reached 0 budget ok rewound 0 rewind-fails 0 tainted-possible 0 rewind off'));

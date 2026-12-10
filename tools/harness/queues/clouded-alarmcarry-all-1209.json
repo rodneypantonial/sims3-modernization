@@ -377,6 +377,7 @@
   "jobs": [
     {
       "id": "sv-clouded-alarmcarry-all-1209",
+      "needs": ["targetLotClouded"],
       "note": "clouded-alarmcarry-all-1209 (Steam SV): Correctness only (docs/clouded-mutations-objtime.md §4.2): kCloudedAlarmCarryAll on top of kCloudedAlarmCarry (Global, owner-less, DeleteOnReset, component and helper targets). Exactness bar: every captured alarm back (owner-gone=0, no threw), Global stale timers removed at capture, census and catch-up as in clouded-alarmcarry-1209. BP 10 min not applicable (scripted round trip). scriptErrorsMax 0; switch read-back via settings-on lines; household untouched: the picked lot has no household, the carry refuses the active household lot, unknown scope, Sim owners and Sim targets. NOT ARMED: do not chain while exact page-in/out tests run.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208r",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208r",

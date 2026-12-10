@@ -153,6 +153,9 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   // resume (the job after a crash or a failed rewind, on a fresh load): lots the earlier job finished and the one it crashed in are not run again
   const seen = (id: string) => !!prev && (prev.done.has(hexOf(id)) || prev.open === hexOf(id));
   const only = onlyFilter(clouded, a.onlyLots);
+  // precheck.ts (docs/400): the facts a job's `needs` read, before the first page-in (queue.ts stops the child at HOLLOW-PRE)
+  d.out(`precheck: cloudableLots=${clouded.length}`);
+  if (a.onlyLots) d.out(`precheck: listedLotsClouded=${only.lots.length}`);
   if (a.onlyLots) d.out(`sweep onlyLots: ${a.onlyLots.length} listed, ${only.lots.length} clouded at start${only.missing.length ? `, not clouded: ${only.missing.join(',')}` : ''}`);
   // onlyLots not clouded at start were hollow (tb-static-sample-1208: Play pages the NPC homes in, 0 of 3 listed lots clouded, 0 swept): a listed lot that is
   // in the world and paged in joins the sweep and skips its first page-in (step 1); the re-cloud and the way back in judge it as for any lot
@@ -465,6 +468,9 @@ async function selfTest() {
   }
   assert.match(capNote('ts3fixes: cloudedborn lines capped at 400'), /LinesPerPrefix/);
   assert.equal(capNote('ts3fixes: cloudedhooks lines capped at 400'), '');
+  // precheck.ts (docs/400): the sweep states the facts a job's `needs` read, before its first page-in
+  { const o: string[] = [], n = clouded.size; await cloudedSweep({ world: 'Fake', budgetS: -1, onlyLots: ['999'] }, { ...deps, out: l => o.push(l) });
+    assert.ok(o.includes(`precheck: cloudableLots=${n}`) && o.includes('precheck: listedLotsClouded=0'), o.join(' | ')); }
   // budget: zero budget reaches no lot and says so
   const r2 = await cloudedSweep({ world: 'Fake', budgetS: -1 }, { ...deps, out: () => {} });
   assert.match(r2.result, /not-reached [1-9]\d* budget hit/);
