@@ -428,6 +428,21 @@
       }
     },
     {
+      "id": "ea-social-jig-onperson-transient",
+      "on": "lot",
+      "verdict": "expected",
+      "class": "EA social jig of a Sim on the lot: a runtime SocialJigOnePerson (a Sim in a social/gym interaction), not lot content (1208v allon-compare sv, gym 0x6C11001D27D24720 sims 2/2; EA transient [inferred], no fix; a switch would be the page-in settle wait for lot Sims)",
+      "match": "[+]SocialJigOnePerson@L\\d+( |,|$)",
+      "cases": {
+        "match": [
+          "ts3fixes: cloudedborn: roundtrip-diff lot=0x6C11001D27D24720 via=save objects 220/219 held 0/0 native 222/222 sims 2/2 simheld 0/0 diff extra SocialJigOnePerson leveldiff +SocialJigOnePerson@L2 invdiff none outside 0/0 fx 2/2 odd []/[]"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: roundtrip-diff lot=0x6C11001D27D24720 via=save objects 219/220 held 0/0 diff missing SocialJigOnePerson leveldiff -SocialJigOnePerson@L2 invdiff none"
+        ]
+      }
+    },
+    {
       "id": "weatherstone-after-pagein",
       "on": "lot",
       "verdict": "known",

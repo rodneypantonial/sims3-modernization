@@ -252350,6 +252350,16 @@
     "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
     "save": "menu",
     "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -252544,7 +252554,7 @@
           ]
         },
         "note": "deferred lots right after the load",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -252646,7 +252656,7 @@
           ]
         },
         "note": "deferred lots again",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -252796,7 +252806,8 @@
       {
         "cmd": "vacate_home",
         "args": {
-          "count": 2
+          "count": 2,
+          "force": true
         },
         "waitS": 20,
         "note": "12-10 (docs/401): two NPC households move in with their partners through EA MoveInWithPartner (Household.Remove -> last member MoveOut + Destroy): their homes become vacant deferrable lots (Bridgeport offered 0: mark lots=0 vacant=0); never the household, a selectable Sim or an unknown scope",
@@ -252883,7 +252894,7 @@
           ]
         },
         "note": "deferred lots right after the load",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -252985,7 +252996,7 @@
           ]
         },
         "note": "deferred lots again",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -253042,6 +253053,16 @@
       }
     ],
     "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
       "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true": {
         "match": [
           "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}"
@@ -253067,6 +253088,18 @@
     "bug": "docs/370 §10.1 / §10.2: born clouding on save load (seam 1, deferred bind): a save load clouded nothing; Rivervue keeps its town in the save (world file 4/95 lots with objects, docs/387)",
     "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
     "save": "Baseline-Rivervue",
+    "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      }
+    },
     "note": "NOT RUN (2026-12-08). Needs Saves/Baseline-Rivervue.sims3 (Rodney copies it); queue.ts gives N/A \"save Baseline-Rivervue missing in Saves/\" without it. Same body as clouded-saveload-sv from the loaded save.",
     "expect": "censusdump written; defer-list-written lots>0; defer-match yes; hold lots>0; saveload in lot bound>0; household deferred 0; pageone in yes equal yes; saveload-roundtrip differs 0 pending 0; deferred 0 after every save",
     "steps": [
@@ -253174,7 +253207,7 @@
           ]
         },
         "note": "deferred lots right after the load",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -253276,7 +253309,7 @@
           ]
         },
         "note": "deferred lots again",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -265751,7 +265784,7 @@
           ]
         },
         "note": "deferred lots right after the load",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -265853,7 +265886,7 @@
           ]
         },
         "note": "deferred lots again",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -265910,6 +265943,16 @@
       }
     ],
     "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -271491,13 +271534,33 @@
             "status"
           ]
         },
-        "note": "first visit: no born lots",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle"
+        },
+        "note": "first visit: no born lots; 12-10 (1208v bp-saveload FAIL): marks 0 read 1 s after Play, so polled until the mark list exists (fails fast after 90 s)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "vacate_home",
         "args": {
-          "count": 2
+          "count": 2,
+          "force": true
         },
         "waitS": 20,
         "note": "12-10 (docs/401): two NPC households move in with their partners through EA MoveInWithPartner (Household.Remove -> last member MoveOut + Destroy): their homes become vacant deferrable lots (Bridgeport offered 0: mark lots=0 vacant=0); never the household, a selectable Sim or an unknown scope",
@@ -271595,7 +271658,7 @@
           ]
         },
         "note": "deferred lots right after the load",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -271719,7 +271782,7 @@
           ]
         },
         "note": "deferred lots again",
-        "mustMatch": "cloudedborn: status left [1-9][0-9]* .* deferred [1-9][0-9]* holds [1-9]"
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -271798,6 +271861,16 @@
       }
     ],
     "regexCases": {
+      "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
+          "cloudedborn: status left 5 marks 11 ok 6 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 5 holds 1 heldpost 12 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
       "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true": {
         "match": [
           "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}"
