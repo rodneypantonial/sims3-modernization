@@ -1327,6 +1327,7 @@ namespace Ts3Fixes
             // c1207r1: junkyard drop over 3 ticks / 365 ms read "outside destroyed 1", the same object read Dangling at page-in)
             RcSliceAbsorb(s);
             int n = s.Vector.Count + s.NativeOnly.Count, first = s.Next;
+            bool fz = FpoFrozen(s.Id);   // docs/399 sec. 14.4: a frozen drop notes each owner's kids first
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             try
             {
@@ -1338,6 +1339,7 @@ namespace Ts3Fixes
                     ulong o = s.Vector[i];
                     GameObject g = RcObj(o);
                     if (g == null) { s.Gone++; continue; } // went with its parent
+                    if (fz) FpoOwnNote(g);
                     try { g.Destroy(); s.Destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
                     continue;
                 }

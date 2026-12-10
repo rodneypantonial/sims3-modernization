@@ -9327,3 +9327,10 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `FirefighterPole.OnStartup` creates its `FirefighterPoleRim` (EP2) with `CreateObjectOutOfWorld`; the rim never slot-parents to the pole and `ImportContent` returns false, `CleanupOrphanedRims` destroys rims without a pole parent at world load.
 - [inferred] vanilla lot load therefore makes the same rims as our page-in (no vanilla run read; follows from source plus startup running on every load). Check: next TB census page-in reads `census=equal`, objects 294/294 on lot 0x6C11002FED8BD860; an unpaired rim still FAILs.
+
+## 781. Frozen page-out end check: Dispose cascade kids are the drop's (2026-12-10, docs/399 sec. 14.4, built, not run)
+
+- [verified, source] `Plant.Dispose()` destroys its soil (`GetSoil().Destroy()`) and `Seed`; 67 EA `Dispose()` overrides destroy kids they hold in a field, a collection or the parent. The engine runs Dispose after our drop window (ScriptTick drain), so the ring records the cascade as the game's (EA 1208t TB sweep, 186 ids: 90 soils, 96 seeds, `dropped=577 left=0`).
+- [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
+- [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
+
