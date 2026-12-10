@@ -20,3 +20,4 @@ Docs: docs/399 sec. 10.2 (done) and sec. 10.3 (to write). Counters 6201-6205 (bu
 
 ## Continuation (2026-12-10): steps 1-5 done
 run.ts parses; the cascade pre-pass is sliced (`RcSlice.OwnNext`, core `NoteSlice` / `NoteOnly`, `FpoOwnNoteSlice`); package built and registered; both queues require the `frozen own-note` line and dry-run; docs/399 sec. 10.3, ledger §791, PLAN. Next: the merger folds this branch; the game runs the two queues.
+selftest-all --changed --base 60659ae5e: 235 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP (824.7 s). Full locked run NOT done (stopped at the context limit): the merger runs it.
