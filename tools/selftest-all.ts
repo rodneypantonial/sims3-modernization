@@ -159,6 +159,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/maptag/run.ts': CSC,
   'tools/selftest/rhhousehold/run.ts': CSC,
   'tools/selftest/unloaddesim/run.ts': CSC,
+  'tools/selftest/farcareer/run.ts': CSC,
   'tools/selftest/tpgate/run.ts': CSC,
   'tools/selftest/cloudinggates/run.ts': CSC,
   'tools/selftest/cloudedcensusflags/run.ts': CSC,

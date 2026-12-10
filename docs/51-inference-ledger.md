@@ -9460,3 +9460,10 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
 - [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
 
+
+## 788. Far-Sim career step: plausibility of the closed form (2026-12-10, docs/406 §8.8, built, not run)
+
+- [verified] decompiled `Career.UpdatePerformance` returns at once for an NPC (`createdSim.IsNPC`, `Career.cs:4907`): vanilla NPC performance never moves; NPCs with a Sim are pushed to work (`RegularWorkDayTwoHourBeforeStartAlarmHandler` -> `CreateGoToWorkHandle` for a non-selectable Sim, `Occupation.cs:3367-3386`) and paid by `FinishWorking` (`Career.cs:3138-3156`).
+- [inferred] a far Sim that works every scheduled shift (no holidays, sick days or vacations) earns about what the same NPC earns when live; the per-shift drift [-6, +12] (about one promotion per 33 shifts, about 7 sim weeks) is plausible next to story-progression promotions. Check: the level / funds of far NPCs after a long far stretch vs live NPCs of the same career, at the first world run.
+- [inferred] `PayOwnerSim` with no Sim is safe (`GotPaidEvent` with a null Sim): EA's retirement pay does the same (docs/349 §2.2 row careers). Check: no ScriptError in `farcareer-bp`.
+- [inferred] `PromoteSim` / `DemoteSim` in the frame after an FS-16 rebuild do not re-enter FS-16 (its record is forgotten in `Ft4Ops.Forget` within the rebuild call). Check: FS-16 conflicts 0 in `farcareer-bp`.
