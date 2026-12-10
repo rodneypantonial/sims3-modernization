@@ -39,13 +39,13 @@ const read = (f: string) => { try { return readFileSync(f, 'utf8').trim(); } cat
 const ageMin = (f: string) => { try { return Math.max(0, Date.now() - statSync(f).mtimeMs) / 60000; } catch { return -1; } };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+// Windows PowerShell 5.1 ConvertTo-Json leaves raw control chars (e.g. 0x15) in long command lines: JSON.parse threw "Bad control character".
+export const parseProcJson = (out: string): any[] => JSON.parse(out.replace(/[\x00-\x1f]/g, ' '));
 export function realProcs(): Proc[] {
   const ps = `Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,@{n='S';e={$_.CreationDate.ToString('s')}} | ConvertTo-Json -Compress`;
   const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20 }).toString();
   const mp = msysParents();
-  // Windows PowerShell's ConvertTo-Json leaves some control characters raw inside strings, and a process whose command line holds
-  // one (2026-12-04: an agent's bash -c) made JSON.parse throw, so cleanup.ts gate refused three queues for "disk space". Blank them.
-  return (JSON.parse(out.replace(/[\u0000-\u001f]/g, ' ')) as any[]).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name ?? '', cmd: p.CommandLine ?? '', start: p.S, mppid: mp.get(p.ProcessId) }));
+  return parseProcJson(out).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name ?? '', cmd: p.CommandLine ?? '', start: p.S, mppid: mp.get(p.ProcessId) }));
 }
 // 2026-11-18 chain-1117j deadlock: `$(timeout 30 node track.ts status)` in a child chain: the $( ) subshell forks, execs timeout and
 // exits, so timeout.exe's Windows parent is dead and the Windows walk never reached the chain scripts. MSYS ps keeps the parent link.
@@ -359,6 +359,8 @@ if (import.meta.main) {
     const assert = (await import('node:assert')).strict;
     const d = mkdtempSync(join(tmpdir(), 'track-'));
     try {
+      assert.equal(parseProcJson('[{"ProcessId":7,"CommandLine":"a\u0015b"}]')[0].CommandLine, 'a b');   // raw 0x15 in a command line
+      assert.equal(parseProcJson('[{"ProcessId":7,"CommandLine":"plain \\\\n ok"}]')[0].ProcessId, 7);   // already-escaped input unchanged
       let ps: Proc[] = [
         { pid: 10, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/chain-mono.sh' },
         { pid: 11, ppid: 10, name: 'bash.exe', cmd: 'bash probe-out/queue/chain-mono.sh' },
