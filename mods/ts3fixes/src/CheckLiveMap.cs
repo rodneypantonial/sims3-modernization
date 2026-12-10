@@ -520,7 +520,6 @@ namespace Ts3Fixes
                 case "sentiencename": return EpLive(typeof(SentienceNameHook), 0, "sScName", sScName, null);
                 case "serviceassignexit": return EpLive(typeof(BSeHook), 1);
                 case "servicechurnlog": return EpLive(typeof(ServiceWarmHook), 1);
-                case "servicewarm": return EpLive(typeof(ServiceWarmHook), 1);
                 case "serviceleave": return EpJoin(EpJoin(EpJoin(EpLive(typeof(SlRepoHook), 0, "sSlRepoOut", sSlRepoOut, 2), EpLive(typeof(SlRepoTeleportHook), 1)), EpLive(typeof(SlRepoThroughHook), 0)), EpLive(typeof(SlResetHook), 1));
                 case "serviceshowalarm": return EpLive(typeof(BSsHook), 1, "sSsShow", sSsShow, null, "sSsDestroy", sSsDestroy, typeof(bool), "sSsMakeVisible", sSsMakeVisible, 0);
                 case "sharelanes": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 0));
