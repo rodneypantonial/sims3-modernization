@@ -8830,3 +8830,39 @@ after the mid-fill reload `CloudedBornLeft` stayed 1 for the whole 1200 s wait, 
 - **Not the China stall** [verified, live log of `china-clouded-roundtrip-1208w-ea169`]: 0xADE5002AE71D8B80 is a re-clouded save-load deferred row
   (`defer=0x507`, `kept=0`, no keep row, no `kept=-`): `born pagein-native ... rc=-21 objects=0 vanilla=3 census=ok defer=0x507`, `saveload in ... bound 0
   of 0 save indexes`, then the same page-in again with `pairing ... path=defer` repeating. Separate triage; this fix does not touch it.
+
+## 208. China re-clouded vacant home deferred on the save load: page-in reads 0 objects, -21 forever (2026-12-10, `bugfix/ea-china-defer-1210`, built, NOT RUN)
+
+Source: EA 1208w proof `china-clouded-roundtrip-1208w-ea169` (set `clouded-1208w-ea169-on`, ts3native 0.36.337-cc1208wea): after the reload of
+`CloudedInteg-china` `CloudedBornLeft` stayed 1 for 1200 s. (Section number: `bugfix/ea-hbdock-pose-1210` also took §207, so this is §208.)
+
+- **The lot** [verified, log]: 0xADE5002AE71D8B80, an empty China residential lot ("" name, Mailbox + TrashcanOutside), the harness stone lot of
+  game 2: born at world load, re-clouded by the harness (`recloud out ... objects=2 ... kept=0`), the harness WeatherStone spawned on it
+  (`cloudedborn: spawn ... WeatherStone`), paged in from its page for the save (`recloud in-why ... why=save`, `recloud save page-in ... objects=6`),
+  then listed as a vacant home by `CslStage` (`cloudedsaveload: mark source=save lots=5 vacant=4`, count 3). Saved during the vacation.
+- **rc=-21 with `bound 0 of 0 save indexes`** [verified, `native/ts3native/clouded.cpp`]: `ClPageInEnd` returns -21 when the load ran (`r & 1`,
+  ctx ok) but the lot does not hold the row count (`after == vanilla` false; "-20 / -21 the load ran and did not give them", comment above
+  `ClPageInImpl`). `bound B of N` is `ClBindRows` over the rows EA's save-load object pass queued into the set's +0x18 vector during this lot's
+  load (`ClLayerPost`, `s.def`): 0 of 0 = the layer load from the `.nhd` snapshot created no object, so no save index was bound and the 5 held
+  script objects (`hold lots 5 objects 43` = 38 bound on the other 4 lots + 5) never post-load.
+- **`defer=0x507`** [verified, `clouded.cpp`]: `CL_SLDEF` 0x400 (deferred on a save load, source the save's `.nhd`) | `CL_DEF_LATE` 0x100 |
+  stairs 1 | pool 2 | platform 4 (helper creators gated, run after the layer load). Same word on the 3 lots that paged in fine (rc=0, bound 2 of 2).
+- **Not a manifest gap** [verified, file]: the save's `China_0x0859db4c.nhd` (size 23756495 = the logged snapshot) holds the lot's object list
+  `0x4D1A5589` (3149 bytes, 7387 unpacked, 6 objects: the stone `0xFFD200F62E766360`, its 2 FX, `TrashcanOutside 0xBB51002BDD7120F0`,
+  `Mailbox 0xBB51002BDD712110`, one more) and its key table `0x05ED1226` group `0xF0B54D`; the good deferred lot 0xADE5002A7211E180 has the same
+  resources with 2 objects. Not a unit or keep partner (no keep row, `kept=0`). The one resource type the good lots have and this lot lacks is
+  `0x01C06880` (meaning unknown). Why EA's lot load gives 0 objects from this record on the deferred path is **not proven** (no RE yet).
+- **Why it never ends** [verified, log]: `ClDoneImpl` keeps a row whose page-in ended with no objects (`rc != 0 && now == 0`), so the row stays
+  `CL_SLDEF`; the snapshot never changes, so every retry (fill, view, `pairing ... path=defer`) reads the same 0 objects: 1094 page-ins in 20 min.
+  The first try was -7 (EnsureLotObjects' Mailbox + trash can, as on the 3 good lots); CbClearEnsure cleared them, the rest is -21.
+- **Correlation** [verified, counted]: of every deferred lot in the EA 1208w queue logs, this is the only one re-clouded before its save and the
+  only `bound 0 of 0`; plain born lots paged in at the save and deferred (0xADE500295BB04C30, 45 objects) bind and load.
+- **Fix** (ts3fixes, behind `kCloudedSaveLoad`): `CslStage` never lists a lot re-clouded this session (`sRcLots` out now or `sRcSaved` paged in
+  for this save); it loads whole at the next load, EA's own path. Mark line gains `re-clouded N`. Household / selected / unknown lots were already
+  never listed (`DeferListable`). Without it the next save would write the lot empty (`CslBeforeSave` saves a failed deferred lot as loaded).
+- **Checks**: `tools/selftest/cloudedcensus/run.ts` §208 wiring (after `DeferListable`, before `DeferStage`), 3 mutants (check dropped, either set
+  dropped). Build `ts3fixes.package.ea-china-defer-1210` (EA 1.69 assemblies) on top of ts3native 0.36.337-cc1208wrc7 (§207).
+- **Queue** `ea-china-defer-rerun1-1210`: France (§207) + China round trip; China requires `cloudedsaveload: mark source=save .* re-clouded 1`.
+- **Open**: the EA-side cause of the 0-object deferred load (RE of the save-load lot load on a record written after a page-file page-in);
+  the stage running before `ScPageInAll` lists born lots with their born count (0xADE500295BB04C30: vanilla=6, 45 loaded) - harmless here
+  (objects != 0 leaves the set), not changed.
