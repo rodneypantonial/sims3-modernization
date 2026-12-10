@@ -170,13 +170,13 @@ static class CloudedCensusTest
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
-    sealed class FakeAlarm { public string Key; public double Left, Period, Window; public bool Allowed, Once; public CloudedCore.CatchUpFire OnFire; public string Owner, Group; public int Cap; }
+    sealed class FakeAlarm { public string Key; public double Left, Period, Window; public bool Allowed, Once; public int Steps; public CloudedCore.CatchUpFire OnFire; public string Owner, Group; public int Cap; }
     static int RunFake(List<FakeAlarm> live, double dt, int cap, Dictionary<object, double> shifts, out bool capped, List<string> order)
     {
         CloudedCore.CatchUpSnapshot snap = delegate
         {
             List<CloudedCore.CatchUpAlarm> l = new List<CloudedCore.CatchUpAlarm>();
-            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; l.Add(a); }
+            foreach (FakeAlarm f in live) { CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm(); a.Key = f.Key; a.LeftH = f.Left; a.PeriodH = f.Period; a.Allowed = f.Allowed; a.Once = f.Once; a.Name = f.Key; a.WindowH = f.Window; a.Owner = f.Owner; a.NegGroup = f.Group; a.NegCap = f.Cap; a.Steps = f.Steps; l.Add(a); }
             return l;
         };
         CloudedCore.CatchUpFire fire = delegate(CloudedCore.CatchUpAlarm a)
@@ -246,6 +246,17 @@ static class CloudedCensusTest
         Check(CloudedCore.CatchUpItem("FishingSpot.ActivateSpawner") == "fishingspot" && CloudedCore.CatchUpItem("FishingSpot.DeactivateSpawner") == "fishingspot"
             && CloudedCore.CatchUpItem("FishingSpotData.DepleteSpot") == "fishingspot", "item: fishing-spot callbacks");
         Check(CloudedCore.CatchUpItem("fishingspot") == null && CloudedCore.CatchUpItem("Plant.EvaluatePlantGrowth") == null && CloudedCore.CatchUpItem(null) == null, "item: name, other and null keys are no callback");
+        Check(CloudedCore.CatchUpItem("FishTank.OnIncreaseDirtiness") == "fishtankdirt" && CloudedCore.CatchUpItem("HayPile.TryDeplete") == null && CloudedCore.CatchUpItem("SculptureComponent.AdvanceMeltStage") == null, "item: fish tank dirt only (hay and melt are binary, skipped)");
+        // docs/403 end-state item (policy 12-10: a damped end state, set once): fires = periods x 0.5, hard cap 4
+        Check(CloudedCore.EndSteps("FishTank.OnIncreaseDirtiness") == 4 && CloudedCore.EndSteps("FishingSpot.ActivateSpawner") == 0 && CloudedCore.EndSteps(null) == 0, "end: steps per item");
+        Check(CloudedCore.EndFires(0.5, 0.5, 1000, 4) == 4 && CloudedCore.EndFires(0.5, 0.5, 2.2, 4) == 2 && CloudedCore.EndFires(0.5, 0.5, 0.9, 4) == 0 && CloudedCore.EndFires(5, 1, 3, 4) == 0 && CloudedCore.EndFires(2, 1, 3, 0) == 0, "end: fires = due periods x damping, clamped");
+        for (double dt = 0; dt < 5000; dt += 0.37) Check(CloudedCore.EndFires(0.5, 0.5, dt, 4) <= 4 && CloudedCore.EndFires(0.5, 0.5, dt, 4) <= (dt + 0.5) / 0.5 * CloudedCore.kEndDamp + 1e-9, "end: cap assert (never past 4 calls, never past damped elapsed) dt=" + dt);
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "tank", Left = 0.5, Period = 0.5, Allowed = true, Once = true, Steps = 4 });
+        Check(RunFake(live, 100, 2000, sh, out capped, order) == 4 && !capped, "end: a tank 100 h away gets 4 dirt steps (cap), not 200");
+        live.Clear(); sh.Clear(); order.Clear();
+        live.Add(new FakeAlarm { Key = "tank", Left = 0.5, Period = 0.5, Allowed = true, Once = true, Steps = 4 });
+        Check(RunFake(live, 2.2, 2000, sh, out capped, order) == 2, "end: a tank 2.2 h away gets 2 dirt steps (half the elapsed periods)");
         // §54.6 why full replay: out 9:00 day 1 -> 21:00 day 2 (dt 36 h), activate daily at 8:00 (11 h left), deactivate at 20:00 (23 h left).
         // Full replay ends on the 20:00 day 2 deactivate (vanilla: inactive); the once-fire ends on the 8:00 day 2 activate (wrong)
         live.Clear(); sh.Clear(); order.Clear();

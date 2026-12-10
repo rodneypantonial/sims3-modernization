@@ -9362,3 +9362,17 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, Fire.cs] spread every 5 min (`kSpreadFrequency`), lifetime 180 min, up to 35 fires per lot; `StateChangeObjects` destroys burnt objects and leaves `AshPile`s; `ExtinguishFire` destroys the fire and the spread fires on its burning objects' tiles.
 - [verified, BeekeepingBox.cs] `ProduceHoney` every 5 h up to `kHoneyStorageLimit` 5; at the limit it removes the alarm from `AlarmManager.Global`, but the alarm lives on the lot manager (an EA bug: it keeps firing and returning).
 - [verified, FishingSpotData.cs] `ActivateSpot` sets active and clears the deplete flag and the catch count; `DepleteSpot` only sets the flag; `DeactivateSpot` clears active and stops the VFX: the net state is the last of each.
+
+## 773. Uncloud catch-up: fish tank dirt, damped end state (2026-12-10, docs/403 §1, built, not run)
+
+- [verified, source] `FishTank.OnIncreaseDirtiness` (repeating alarm, `Tuning.kIntervalToIncreaseDirtiness` min, AlwaysPersisted) returns when the tank holds no fish, else calls `Cleanable.DirtyIncFishtank()` once plus once per fish with `kChanceForAdditionalDirtinessIncrease`; each call lowers `mDirtyLevel` by `DirtyIncPerUse` (5, tuning default) down to -100. The body reaches no Sim and no household.
+- [inferred] A tank is plausible after the catch-up at floor(elapsed periods x 0.5) calls, at most 4 (policy 12-10: damped negative accumulator, never near the -100 floor from catch-up alone). Check: the repro's `tanks= dirt=` line after page-in (below 60 per tank, at most the control).
+- [inferred] No census lists `FishTank` per world (the world scans list only uncovered classes). Check: repro `pick lot=` line.
+
+## 774. Uncloud catch-up: hay pile deplete and sculpture melt skipped (2026-12-10, docs/403 §1)
+
+- [verified, source] `HayPile.TryDeplete` arms only after `mLifeTime >= MaxLifeTime` (a horse ate it) and then deletes the pile and creates the depleted object; `SculptureComponent.AdvanceMeltStageInstant` replaces the sculpture with a melted heap (and calls `Simulator.Sleep`). Both are binary: no partial state exists, so a damped advance is no advance. Not built.
+
+## 775. Uncloud catch-up: shopping pedestal sale skipped (2026-12-10, docs/403 §1)
+
+- [verified, source] `ShoppingPedestal.OnSaleCallback` rolls `kChanceOfSale` (50 %) every `kSaleStartHour` (14) minutes, `EndSaleCallback` ends it after `kDurationOfSale` (2) hours: the state corrects itself within about two game hours; the GC-9 once-fire (docs/376 §11.7) already leaves a plausible state. Not built.

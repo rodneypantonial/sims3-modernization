@@ -2557,7 +2557,7 @@ why=catchup) and logs the catch-up line and its state (`born=False` after the pa
 within one or two steps per plant (p = 0.5 a day), `dead=0`, `weeds=0`, food spoiled equal. Self-test: `CatchUpRun` / `CatchUpFirst`
 cases (day phase, one-shot chain, alarm added by a fire, removed alarm, cap) and source shape; 4 new mutants (14/14 killed).
 
-### 54.6 Uncloud catch-up items (2026-12-10, `feature/clouded-uncloud-catchup-1210`, static + built, NOT RUN, queues NOT chained)
+### 54.6 Uncloud catch-up items (2026-12-10; the later items and the 12-10 policy are in docs/403, `feature/clouded-uncloud-catchup-1210`, static + built, NOT RUN, queues NOT chained)
 
 Gap pass 12-10 over §54.4, §63, docs/376 D3 / §11.7, docs/380 S13 / S21-S23, docs/clouded-mutations-objtime.md F5 and
 docs/clouded-mutations-seasons.md: every §54.1 row is replayed, once-fired (GC-9), carried (re-cloud) or needs nothing, except the
@@ -2577,6 +2577,8 @@ a `pick lot=none` means no spot there has an active window: rerun on Moonlight F
 NOT chained). Self-test `tools/selftest/cloudedcensus`: item map cases, full-vs-once order case, wiring checks (every item row has a
 switch case), 4 mutants. Ledger docs/51 §772.
 
+
+Fold 1208u (merge of `feature/clouded-uncloud-catchup-1210` with this design): fishing spots take the final-state set below (CxFish, `a.Allowed=false`); the per-fire replay of §54.6 never runs for them (the `fishingspot` row stays only as the item name). `kCloudedCatchUpFishingSpots` gates the final-state set. Fish tank dirt (docs/403) is an end-state item (`a.Steps`, once-fire) and is not touched by the §54.7 window.
 ### 54.7 Plausible-and-cheap uncloud catch-up (2026-12-10, `design/catchup-plausible-1210`, design + built, NOT RUN, queues NOT chained)
 
 Rodney 12-10: "We don't need to catch up everything or even have exactness on the end state. What's important is that after

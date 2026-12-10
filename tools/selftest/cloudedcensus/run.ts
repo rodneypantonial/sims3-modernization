@@ -254,7 +254,7 @@ if (iRm < 0 || iCb < 0 || iRm > iCb) { console.log('FAIL CxRun: a one-shot is re
 if (!/static bool CxOn\(\) \{ return Instantiator\.kCloudedCatchUp && ShortcutOn\("cloudedcatchup"\) && ShortcutOn\("cloudedborn"\); \}/.test(cu) || !cu.includes('return lot == null || !CxOn() || !CxCatchUp(')) { console.log('FAIL CloudedCatchUp: gated by kCloudedCatchUp + cloudedborn'); process.exit(1); }
 // docs/376 GC-9: the alarm park is gated by its own switch under catch-up, and the catch-up snapshot marks lot-local alarms once
 const ap = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedAlarmPark.cs'), 'utf8');
-if (!/internal static bool ApOn\(\) \{ return Instantiator\.kCloudedAlarmPark && CxOn\(\); \}/.test(ap) || !cu.includes('bool once = name == null && ApOnce(cb, owner, lot);') || !cu.includes('a.Once = once;')) { console.log('FAIL CloudedAlarmPark: gate or catch-up wiring'); process.exit(1); }
+if (!/internal static bool ApOn\(\) \{ return Instantiator\.kCloudedAlarmPark && CxOn\(\); \}/.test(ap) || !cu.includes('bool once = endSteps > 0 || (name == null && ApOnce(cb, owner, lot));') || !cu.includes('a.Once = once;')) { console.log('FAIL CloudedAlarmPark: gate or catch-up wiring'); process.exit(1); }
 const gn = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedGeneric.cs'), 'utf8');
 { const iC = gn.indexOf('int ci = GnClassInit(f.DeclaringType);'), iV = gn.indexOf('try { v = f.GetValue(null); }');
   if (iC < 0 || iV < 0 || iC > iV || !gn.includes('if (ci == 0) continue;') || !gn.includes('if (sGnStaticFail != null) return sGnStaticFail;')) { console.log('FAIL CloudedGeneric: static read must check class init first (never run a mod static constructor)'); process.exit(1); } }
@@ -276,6 +276,11 @@ const mutants: [string, string, string][] = [
   ['fish net activate on a tie or absent', 'if (a > d) r |= kFnActivate;', 'if (a >= d) r |= kFnActivate;'],
   ['fish net deplete before the activate', 'if (p > 0 && p > a) r |= kFnDeplete;', 'if (p > 0) r |= kFnDeplete;'],
   ['fish net last fire before dt 0', 'return x > 0 ? x : -1;', 'return x;'],
+  ['end item loses its cap', '{ "fishtankdirt", 4, "FishTank.OnIncreaseDirtiness" }', '{ "fishtankdirt", 99, "FishTank.OnIncreaseDirtiness" }'],
+  ['end fires lose the damping', 'Math.Floor(((dtH - nextH) / periodH + 1) * kEndDamp)', 'Math.Floor(((dtH - nextH) / periodH + 1))'],
+  ['end fires ignore the step clamp', 'return n > steps ? steps : (int)n;', 'return (int)n;'],
+  ['end fires fire a not-due alarm', 'if (steps <= 0 || nextH > dtH) return 0;', 'if (steps <= 0) return 0;'],
+  ['end item replays every fire (no once-clamp loop)', 'for (int s = EndFires(due.Next, due.PeriodH, dtH, due.Steps) - 1; s > 0 && fires < cap; s--)', 'for (int s = 1000; s > 0 && fires < cap; s--)'],
   ['catch-up item drops fishing deplete', '"FishingSpot.DeactivateSpawner", "FishingSpotData.DepleteSpot" }', '"FishingSpot.DeactivateSpawner" }'],
   // docs/370 §146 pre-start hold (rerun-round-1209): ends at world start, time ceiling with the hook, pass ceiling without
   ['pre-start hold back on the pass cap', 'return hookIn ? heldUs < kPreStartHoldMaxUs : held < kWbdMaxPasses;', 'return held < kWbdMaxPasses;'],
@@ -725,6 +730,9 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['tools/setup/build-fixes.ts', '<kCloudedCatchUpFishingSpots value="True" />'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (CxItemOn(CloudedCore.CatchUpItem(k))) return k;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'case "fishingspot": return Instantiator.kCloudedCatchUpFishingSpots;'],
+    ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFishTankDirt = true;'],
+    ['tools/setup/build-fixes.ts', '<kCloudedCatchUpFishTankDirt value="True" />'],
+    ['mods/ts3fixes/src/CloudedCatchUp.cs', 'a.Once = once; a.Steps = endSteps;'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (Household.ActiveHousehold == null) return "mechanisms=none " + head + " unknown-scope";'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (lot.Household != null && lot.Household == Household.ActiveHousehold) return "mechanisms=none " + head + " household";'],
     ['mods/ts3fixes/src/CloudedCatchUp.cs', 'if (owner == null || owner is Sim) continue;'],
@@ -738,7 +746,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   for (const [f, n] of need) if (!rd(f).includes(n)) { console.log(`FAIL catch-up items: ${f} missing ${n}`); process.exit(1); }
   // a switch whose case is missing would silently stay on the once-fire: every item row needs its case
   const core = rd('mods/ts3fixes/src/CloudedCore.cs');
-  const items = [...core.matchAll(/new string\[\] \{ "([a-z]+)", "[A-Z]/g)].map(m => m[1]);
+  const items = [...core.matchAll(/new (?:string|object)\[\] \{ "([a-z]+)", (?:[0-9]+, )?"[A-Z]/g)].map(m => m[1]);
   for (const it of items) if (!cu.includes(`case "${it}": return Instantiator.kCloudedCatchUp`)) { console.log(`FAIL catch-up item ${it} has no switch case`); process.exit(1); }
   if (items.length < 1) { console.log('FAIL catch-up items: table not found'); process.exit(1); }
   // §54.7: the fire damp runs after the household / unknown-scope exits and before the replay (no fire alarm once-fires)

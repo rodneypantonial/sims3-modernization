@@ -69,6 +69,7 @@ namespace Ts3Fixes
             switch (item)
             {
                 case "fishingspot": return Instantiator.kCloudedCatchUpFishingSpots;
+                case "fishtankdirt": return Instantiator.kCloudedCatchUpFishTankDirt;
                 default: return false;
             }
         }
@@ -156,15 +157,16 @@ namespace Ts3Fixes
                     Delegate cb = sCxCb.GetValue(t) as Delegate;
                     string name = CxAllowed(cb);
                     if (name == "Plant.EvaluatePlantGrowth") plantAlarms[owner] = true;
-                    bool once = name == null && ApOnce(cb, owner, lot);   // docs/376 GC-9: a parked lot-local alarm fires once
-                    if (once) name = "once:" + ApKey(cb);
+                    int endSteps = name != null ? CloudedCore.EndSteps(name) : 0;   // docs/403: an end-state item is set once, not replayed
+                    bool once = endSteps > 0 || (name == null && ApOnce(cb, owner, lot));   // docs/376 GC-9: a parked lot-local alarm fires once
+                    if (once && endSteps == 0) name = "once:" + ApKey(cb);
                     bool rep = (bool)sCxRepeating.GetValue(t, null);
                     long ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks;
                     double period = rep ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) / tph : 0;
                     CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm();
                     a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - nowT) / tph);
                     a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
-                    a.Once = once;
+                    a.Once = once; a.Steps = endSteps;
                     if (a.Allowed && CloudedCore.CatchUpItem(name) == "fishingspot")
                     {
                         CxFish f;
@@ -330,18 +332,20 @@ namespace Ts3Fixes
             }
             List<string> st = new List<string>();
             for (int i = 0; i < stages.Length; i++) if (stages[i] > 0) st.Add((PlantGrowthState)i + ":" + stages[i]);
-            int food = 0, spoiled = 0, spots = 0, spotsOn = 0, fires = lot.GetObjects<Sims3.Gameplay.Objects.Fire>().Length;
+            int food = 0, spoiled = 0, spots = 0, spotsOn = 0, tanks = 0, dirt = 0, fires = lot.GetObjects<Sims3.Gameplay.Objects.Fire>().Length;
             foreach (GameObject g in lot.GetObjects<GameObject>())
             {
                 Sims3.Gameplay.Objects.Fishing.FishingSpot fs = g as Sims3.Gameplay.Objects.Fishing.FishingSpot;   // docs/370 §54.6
                 if (fs != null) { spots++; if (fs.HasActiveSpawnedObject) spotsOn++; }
+                Sims3.Gameplay.Objects.Decorations.FishTank ft = g as Sims3.Gameplay.Objects.Decorations.FishTank;
+                if (ft != null && ft.Cleanable != null) { tanks++; dirt += (int)Math.Round(-ft.Cleanable.DirtyLevel); }   // 0 clean .. 100 filthiest
                 Sims3.Gameplay.Objects.CookingObjects.PreparedFood f = g as Sims3.Gameplay.Objects.CookingObjects.PreparedFood;
                 if (f == null) continue;
                 food++;
                 if (f.IsSpoiled) spoiled++;
             }
             return "plants=" + plants + " stages=" + (st.Count > 0 ? string.Join(",", st.ToArray()) : "none") + " dead=" + dead + " weeds=" + weeds + " fruit=" + fruit + " fruit-off-harvest=" + fruitOff
-                + " food=" + food + " spoiled=" + spoiled + " spots=" + spotsOn + "/" + spots + " fires=" + fires;
+                + " food=" + food + " spoiled=" + spoiled + " spots=" + spotsOn + "/" + spots + " tanks=" + tanks + " dirt=" + dirt + " fires=" + fires;
         }
     }
 }
