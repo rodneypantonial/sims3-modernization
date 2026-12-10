@@ -668,6 +668,7 @@ namespace Ts3Fixes
             ApplyBeeperEnd();        // docs/978 (Career2.cs): beeperend / beeperendhh, off by default; here (not in Apply) so the package tuning is read; swaps Medical / LawEnforcement.EndOfBeeperEventHandler
             ApplySkipWorkStale();    // docs/978 section 4 (Career2.cs): skipworkstale, off by default; here (not in Apply) so the package tuning is read; swaps Career.SkippingWorkCallback
             ApplyMedAlarmNull();     // docs/979 (Career2.cs): medalarmnull, off by default; here (not in Apply) so the package tuning is read; swaps Medical.RemoveLotAlarm
+            ApplyShowStageRelease();    // docs/973 2 (ShowStageRelease.cs): showstagerelease / showstagereleasehh, off by default; swaps ShowStage.PerformTheShow.Cleanup and PerformTheShowAsDJ.Cleanup only when a switch is True in the package; here, not in Apply: its install reads the package tuning
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
@@ -1964,6 +1965,8 @@ namespace Ts3Fixes
         // [7080-7085] beeperend / beeperendhh (Career2.cs, docs/978): exit reasons withheld (other Sims) / household / would / EA's body run /
         // errors / of the withheld: job no longer held; 7086-7089 spare. [7090-7092] skipworkstale (docs/978 section 4): dropped / would / errors;
         // 7093-7099 spare. [7100-7102] medalarmnull (docs/979): cleared / would / errors; 7103-7119 spare (block 7080-7119 given to branch post/career2-1204).
+        // [7000-7006] showstagerelease (ShowStageRelease.cs, docs/973 2): stages released npc / household / would (off) / household left / used kill refs cleared / owed deaths / errors.
+        // [7010-7017] npcshowautonomy (ShowtimeLogic.cs, docs/973 3): remembered / released / would (off) / EA released / household left / gone / not identified / errors.
         // [5090-5099] familybath (FamilyBath.cs, docs/686 §44; reserved 2026-11-27): household members let in / would / joined Sim accepted /
         // modest / not family / door locked by the player / let in on screen / errors / lines / planner asks answered open.
         // [4590-4595] readwalk (ReadWalk.cs, docs/686 §22): walks to the sit slot instead of the 3-5 m walk / while the child gets in / would, off /
@@ -2669,6 +2672,10 @@ namespace Ts3Fixes
                 case "hauntedumbrella": return Instantiator.kHauntedUmbrella;
                 case "permazombiemoon": return Instantiator.kPermaZombieMoon;
                 case "steadygigmiss": return Instantiator.kSteadyGigMiss;
+                case "showstagerelease": return Instantiator.kShowStageRelease;  // ShowStageRelease.cs (docs/973 2), off
+                case "showstagereleasehh": return Instantiator.kShowStageReleaseHh;
+                case "npcshowautonomy": return Instantiator.kNpcShowAutonomy;  // ShowtimeLogic.cs (docs/973 3), off
+                case "npcshowautonomyhh": return Instantiator.kNpcShowAutonomyHh;
                 case "npcshowstuck": return Instantiator.kNpcShowStuck;
                 case "gigpullaudience": return Instantiator.kGigPullAudience;
                 case "lunacysocials": return Instantiator.kLunacySocials;
