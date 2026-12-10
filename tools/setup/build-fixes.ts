@@ -1098,6 +1098,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRelicRegAlarm value="False" />
     <kCrowdEndAlarm value="False" />
     <kBowlCosmicAlarm value="False" />
+    <kAlarmTeardown2 value="False" />
+    <kAlarmTeardown2Hh value="False" />
+    <kDisposeBase3 value="False" />
+    <kBeehiveAlarm value="False" />
     <kNearestLotLazyShadow value="False" />
     <kStuckTaskFlag value="True" />
     <kWatchdogBusyDefer value="False" />
