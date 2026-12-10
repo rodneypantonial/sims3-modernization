@@ -290,8 +290,10 @@ namespace Ts3Fixes
         {
             if (lot == null) return null;
             RabbitHole[] rhs;
-            try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { return "rabbit hole check threw (unknown scope)"; }
-            if (rhs == null || rhs.Length == 0) return null;
+            try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { return CloudedCareersSettleCore.RecloudRefusal(0, false); }
+            // docs/370 sec. 200: a lot holding a rabbit hole never pages out; the old refusal / detach below is unreachable
+            string settle = CloudedCareersSettleCore.RecloudRefusal(rhs == null ? 0 : rhs.Length, true);
+            if (settle != null || rhs == null || rhs.Length == 0) return settle;
             string r = RhRecloudRefusal(lot);
             if (r != null) return r;
             RhRecloudDetach(lot);

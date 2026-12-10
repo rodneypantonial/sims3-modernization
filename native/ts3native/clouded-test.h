@@ -387,6 +387,11 @@ static void TestClouded() {
     const DWORD W = (DWORD)(uintptr_t)wm, L = (DWORD)(uintptr_t)lot, S = (DWORD)(uintptr_t)set;
     bool dfr = false;
     assert(ClWhy(W, L, S, &id, s2, &dfr) == 0 && id == 0x4F3A21 && !wcscmp(s2, path));  // listed community lot of a .world load: skipped
+    // docs/370 §200: a rabbit-hole proxy row and a keep row without the keep load are never skipped (why 13)
+    assert(!ClStaysIn(0, false, 0) && !ClStaysIn(CL_VACANT | CL_PROXY | 0x80, false, 0) && ClStaysIn(CL_PROXY | CL_PX_RH, true, 5) && !ClStaysIn(CL_PX_RH, true, 5));
+    assert(ClStaysIn(CL_KEEPS, false, 5) && ClStaysIn(CL_KEEPS, true, 0) && !ClStaysIn(CL_KEEPS, true, 5) && ClStaysIn(CL_KEEPS | CL_PROXY | CL_PX_RH, true, 5));
+    g_clSkip[0].flags = CL_PROXY | CL_PX_RH, assert(ClWhy(W, L, S, &id, s2, &dfr) == 13);
+    g_clSkip[0].flags = CL_KEEPS, assert(!g_clKeepOn && ClWhy(W, L, S, &id, s2, &dfr) == 13), g_clSkip[0].flags = l[0].flags;
     wm[0x41] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 1), wm[0x41] = 0;  // never once the world is loaded (our own page-ins)
     lot[0xC1] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 3), lot[0xC1] = 0;  // active lot
     ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4), ctx[0x42] = 0;  // save load
