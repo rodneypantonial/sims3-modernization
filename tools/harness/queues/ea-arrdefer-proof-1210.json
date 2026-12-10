@@ -967,7 +967,8 @@
         "cloudedborn: household-born lot=": 0,
         "^ts3fixes: cloudedborn: tomb treasure replay lot=0x[0-9A-F]{16} chests=\\d+ treasure=\\d+ spawn=[1-9]\\d* made=0$": 0,
         "^ts3fixes: cloudedborn: tomb treasure replay missing TreasureSpawnPoint\\.mSpawnedTreasure": 0
-      }
+      },
+      "pinReason": "unfixed baseline arm: the 1208t set without the arrival defer is the point of this job"
     },
     {
       "id": "sv-sliced-nested-flush-off-base-1210-ea",
@@ -1021,7 +1022,8 @@
         "^ts3fixes: cloudedborn: tomb treasure replay lot=0x[0-9A-F]{16} chests=\\d+ treasure=\\d+ spawn=[1-9]\\d* made=0$": 0,
         "^ts3fixes: cloudedborn: tomb treasure replay missing TreasureSpawnPoint\\.mSpawnedTreasure": 0,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 0
-      }
+      },
+      "pinReason": "unfixed baseline arm: the 1208t set without the arrival defer is the point of this job"
     },
     {
       "id": "france-clouded-roundtrip-base-heap-ea169",
@@ -1109,7 +1111,8 @@
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
-      ]
+      ],
+      "pinReason": "unfixed baseline arm: the 1208t set without the arrival defer is the point of this job"
     },
     {
       "id": "sv-sliced-nested-flush-on-arrdefer-1210-ea",
