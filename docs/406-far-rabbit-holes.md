@@ -234,6 +234,8 @@ Rodney 12-10: Dalexlol has no career work, we build the far-Sim career step. PR 
 | Tests | `tools/selftest/farcareer/run.ts`: 45 rule checks (thresholds, headroom, pay over one / four weeks, open and closed shifts, overnight shifts, hourly settles = one settle, reattach record = sum of settles), 17 source-shape pins (pause gate included); `--mutate` 18/18 killed; `--cov` 21/21 decisions both ways | |
 | Queue | `tools/harness/queues/far-career-step-1210.json` (one BP job, repro `farcareer-bp`: the far take of `clouded-desimfar-bp`, then detach, 4 sim days through the closed form by back-dating the record, go-live by camera, reattach checked, household untouched). Correctness only, dry-run, NOT STARTED. Hollow when the far NPC has no job | |
 
+Hollow guard (12-10): the harness `pick` skips household, selectable and unknown-scope Sims and fails with `farcareer: no employed far NPC` when no detached far NPC has a job; queue dry-run clean, not started.
+
 Not built here: L2 (stand-in `CareerLocation`, rabbit-hole unload), the §8.4 triggers, the mod-path census (§8.7 items 2-6). Open:
 - Plausibility tuning (drift [-6, +12] per shift, about one promotion in 33 shifts) is [inferred] (ledger §788); vanilla NPC performance never moves (`Career.UpdatePerformance` returns for an NPC, `Career.cs:4907`), vanilla NPC promotions come from story progression.
 - EA or NRaas story progression promoting / firing a far Sim still goes through FS-8's wake first (the Sim is rebuilt, then the reattach runs in the next frame): the model's `Pending` is applied on top. Rare; a merge rule can come with the census.

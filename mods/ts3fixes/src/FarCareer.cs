@@ -226,6 +226,37 @@ namespace Ts3Fixes
         static int sFcPickLevel;
         static long sFcPickFunds;
 
+        // test tooling (Rodney 12-10): give one far NPC a job so a repro never goes hollow in a world with no employed far NPC. Refuses household,
+        // selectable and unknown-scope Sims (FcPlayer); only a far (held, no Sim) human teen-or-above with a home and no occupation qualifies.
+        static string sFcJobResult = "farcareer: job ok=False why=not run";
+        static string FcGiveJob(string career)
+        {
+            try
+            {
+                if (!FcReflect()) return "farcareer: job ok=False why=reflection failed";
+                Career c = null;
+                if (career == "any" || career == "") { List<Career> all = Career.ValidRabbitHoleCareers(true); if (all != null && all.Count > 0) c = all[0]; }
+                else
+                {
+                    OccupationNames on = (OccupationNames)Enum.Parse(typeof(OccupationNames), career == "ProSports" ? "ProfessionalSports" : career, true);
+                    c = CareerManager.GetStaticOccupation(on) as Career;
+                }
+                if (c == null || c.Locations == null || c.Locations.Count == 0) return "farcareer: job ok=False why=no career or location for " + career;
+                Dictionary<ulong, SimDescription> far = FcFarSet();
+                if (far == null) return "farcareer: job ok=False why=no far set";
+                foreach (KeyValuePair<ulong, SimDescription> kv in far)
+                {
+                    SimDescription d = kv.Value;
+                    if (d == null || !d.IsValidDescription || d.IsDead || !d.IsHuman || !d.TeenOrAbove || d.CreatedSim != null || d.Occupation != null
+                        || d.LotHome == null || d.Household == null || FcPlayer(d)) continue;   // never a household, selectable or unknown-scope Sim
+                    bool ok = d.AcquireOccupation(new AcquireOccupationParameters(c.Guid, c.Locations[0], false, false));
+                    return "farcareer: job ok=" + ok + " sim=" + d.FullName + " career=" + career + " has=" + (d.Occupation != null);
+                }
+                return "farcareer: job ok=False why=no eligible far NPC without a job (far=" + far.Count + ")";
+            }
+            catch (Exception e) { return "farcareer: job ok=False why=" + e.GetType().Name + ": " + e.Message; }
+        }
+
         public static string FarCareerCheck(string what)
         {
             string r;
@@ -242,17 +273,19 @@ namespace Ts3Fixes
                 + " promotes=" + sFcN[FcPromotes] + " demotes=" + sFcN[FcDemotes] + " reattached=" + sFcN[FcReattached] + " rearmed=" + sFcN[FcRearmed]
                 + " refusedPlayer=" + sFcN[FcRefPlayer] + " lost=" + sFcN[FcLost] + " must0=" + sFcN[FcMust0] + " errors=" + sFcN[FcErrors];
             if (w[0] == "state") return "farcareer: state on=" + FcOn() + " far=" + sFc.Count + tail;
+            if (w[0] == "job") return sFcJobResult = FcGiveJob(w.Length > 1 ? w[1] : "any");   // run with reflect_call_async: AcquireOccupation can yield
+            if (w[0] == "job-result") return sFcJobResult;
             if (w[0] == "pick")
             {
                 sFcDue = true; FcTick();
                 foreach (ulong id in sFc.Keys)
                 {
                     SimDescription d = sFcDesc[id];
-                    if (d.LotHome == null || d.Household == null) continue;
+                    if (d.LotHome == null || d.Household == null || FcPlayer(d)) continue;   // test tooling: never a household, selectable or unknown-scope Sim
                     sFcPick = id; sFcPickLevel = sFcJob[id].CurLevel.Level; sFcPickFunds = d.Household.FamilyFunds;
                     return "farcareer: pick sim=" + d.FullName + " level=" + sFcPickLevel + " perf=" + sFc[id].Perf.ToString("0.0") + " funds=" + sFcPickFunds;
                 }
-                return "farcareer: pick none (no detached far Sim with a job and a home)";
+                return "farcareer: no employed far NPC (detached far Sims with a job, a home and scope Other: 0, far=" + sFc.Count + ")";
             }
             FC.Rec rec;
             if (sFcPick == 0) return "farcareer: N/A, nothing picked (hollow)";
