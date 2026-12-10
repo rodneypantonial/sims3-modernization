@@ -506,6 +506,8 @@ namespace Ts3Fixes
             ApplyEpBatch6();   // docs/587 EP6 §12.1
             ApplyStoreBatch1();   // docs/587 store §13
             ApplyEaBugs500();   // docs/500, default ON since the 2026-12-10 import (playpenflags, voodoobindwait, saunawoohoopreg, lotentrypet, horselotentry)
+            ApplyFakeMetaSeen();  // docs/854: fakemetaseen / fakemetabackoff (ON since the 2026-12-10 import): fake meta-autonomy NPCs only onto seen / not failing lots
+            ApplyPlaceholderUnseen();  // docs/854: placeholderunseen (opt-in, NPC households): children stay placeholders on unseen home lots
             ApplyAwardKeep();  // docs/546 §11, off by default
             ApplyEventRouteRetry();  // docs/546 §11, docs/548, off by default (ceremonyspot, eventcrowdring, eventrouteretry)
             ApplySimFestKeep();  // docs/546 §11, off by default
@@ -958,6 +960,7 @@ namespace Ts3Fixes
         // [2564-2565] free (released).
         // [2704-2707] tagunseen (TagUnseen.cs, docs/60 §3): Tag laps checked / laps run without a route / errors or members not found / a player seen (EA's lap).
         // [2566-2567] trainboost (TrainBoost.cs, docs/569 §1): Train Sim boosts undone after an unwound session / errors.
+        // [4040-4051] fakemetaseen (4040-4043), fakemetabackoff (4044-4047), placeholderunseen (4048-4051) (FakeMetaSeen.cs, PlaceholderUnseen.cs, docs/854): see the lists there.
         // [2568-2569] eatoutsidecount (EatOutsideCount.cs, docs/569 §2): Bistro eat-outside double decrements undone / errors.
         // [2570-2588] unseenoutfitdefer (UnseenOutfitDefer.cs, issue #451, docs/586): 2570 instant sets deferred, 2571 of those replacing a waiting one, 2572 applied: Sim seen, 2573 applied: selected / not a townie now, 2574 applied before a delayed set or model, 2575 applied: flush (switch off, not live, travel, save), 2576 dropped: Sim gone, 2577 dropped: EA's own set ran, 2578 dropped: model set, 2579 waiting now, 2580 most waiting, 2581 not deferred: first set after instantiate, 2582 not deferred: delayed swap open, 2583 not deferred: category or not a Sim outfit path, 2584 apply threw, 2585 not deferred: within the 40 m margin, 2586 applied: entered the margin, 2587 worst seen-to-apply ms (an upper bound), 2588 seen applies later than 250 ms.
         // [2702-2703] spotcheck (docs/560 §7): GoHome spot in view -> walk / lot-trip spot in view -> game's own trip.
@@ -3141,6 +3144,9 @@ namespace Ts3Fixes
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "lotentrypet": return Instantiator.kLotEntryPet;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "horselotentry": return Instantiator.kHorseLotEntry;  // EA bug fix, ON (EaBugs500b.cs, docs/500)
+                case "fakemetaseen": return Instantiator.kFakeMetaSeen;
+                case "fakemetabackoff": return Instantiator.kFakeMetaBackoff;
+                case "placeholderunseen": return Instantiator.kPlaceholderUnseen;
                 case "minihomelot": return Instantiator.kMiniHomeLot;  // EA bug fix, on (MiniHomeLot.cs, docs/266)
                 case "dancefloorlistguard": return Instantiator.kDanceFloorListGuard;  // EA bug fix, ON in release (Rodney 2026-11-09; DanceFloorDiag.cs, docs/253 §12)
                 case "compactionfail": return false;  // test only (Compaction.cs, docs/204 §6): the reload throws after the screen is up

@@ -298,6 +298,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kViewerPushDelta = true;      // ON (fix to our default-ON viewer push, docs/330): viewer / held tables sent on change or every 500 ms, LotManager.Actors walked every 4th wake while no ride is in progress; off = both tables every 5 ticks (A/B)
         [Tunable] public static bool kViewerRideHooks = false;     // off (docs/335 LC-4, needs kViewerPushDelta): the held table's rides from hooks on RidingPosture.StartRiding and Sim.Mount / Dismount / BeingDismounted.Run, LotManager.Actors walked at load and every 10 s (one miss = every wake); same held set
         [Tunable] public static bool kViewerRideHookShadow = false; // diagnostic, off (docs/335): with kViewerRideHooks, the walk-every-wake held set compared each wake (counter 1668 must stay 0)
+        [Tunable] public static bool kFakeMetaSeen = true;    // ON since the 2026-12-10 import (fired, soak clean): FakeMetaAutonomy spawns pool Sims only onto seen lots (FakeMetaSeen.cs, docs/854)
+        [Tunable] public static bool kFakeMetaBackoff = false;   // opt-in until measured: a lot whose fake-autonomy Sim died within 25 sim minutes is held out for 3 sim hours (FakeMetaSeen.cs, docs/854)
+        [Tunable] public static bool kPlaceholderUnseen = false;   // opt-in until measured: NPC households keep child placeholders while the home lot is unseen (PlaceholderUnseen.cs, docs/854)
         [Tunable] public static bool kFarHold = false;            // off (docs/346, docs/358): a lot parked in FarHold does not simulate its alarm manager; nothing parks a lot yet (test entry FarHoldDiag only)
         [Tunable] public static bool kFarHoldShadow = false;      // diagnostic, off (docs/358): the farhold decision is only counted (1842), the manager is simulated
         [Tunable] public static bool kFarObj = false;             // off (docs/350, docs/358): far-object master switch; alone it changes nothing
