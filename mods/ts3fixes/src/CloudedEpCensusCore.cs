@@ -32,7 +32,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        // §168 B2: a spawn point's treasure (EA's TreasureSpawnPoint.mSpawnedTreasure) is kept beside the layer only by origin: the
+        // §170 B2: a spawn point's treasure (EA's TreasureSpawnPoint.mSpawnedTreasure) is kept beside the layer only by origin: the
         // point holds a non-adventure treasure, this world's TravelComplete was seen (EA's roll or our replay), the row is born (a
         // re-cloud page brings looted / saved state back as it was) and the id is not in the mark (made this session). No mark ids
         // for the lot: inMark = true (nothing kept, exact compare).
@@ -48,7 +48,7 @@ namespace Ts3Fixes
             return hasTreasure && !adventure && travelDone && (rowFlags & kRowPaged) == 0 && !inMark;
         }
 
-        // §169: a Spirit in the lot's vector that the lot query does not list and that has no parent (EA's spawner Spirit made at world
+        // §171: a Spirit in the lot's vector that the lot query does not list and that has no parent (EA's spawner Spirit made at world
         // load: the mark counted it, the page-in had none, 3 Egypt lots 93/92 worth 5121/5096, 494/493, 57/55; each worth diff = its value)
         // is no lot content at any end. A listed or parented one still counts.
         public static bool UnlistedSpiritOut(bool isSpirit, bool parented)
@@ -56,28 +56,35 @@ namespace Ts3Fixes
             return isSpirit && !parented;
         }
 
-        // §173: a station's slot child (SU GroupScienceStation pieces) that EA's 0-minute assembly alarm made after the mark
+        // §182: a station's slot child (SU GroupScienceStation pieces) that EA's 0-minute assembly alarm made after the mark
         // (mark: assembly pending, no piece yet) is no lot content at any end of that station. Pieces of a station marked assembled stay counted.
         public static bool StationPieceOut(bool isPiece, bool parentIsStation, bool stationLate)
         {
             return isPiece && parentIsStation && stationLate;
         }
 
-        // §174: an unparented Spirit is no lot content at any end, listed or not (a save-basis round trip: the save had the Spirit
-        // unlisted (§169), the reload lists a new one, 124/123). A parented Spirit still counts.
+        // §198: an object made inside a counted parent's own OnStartup (tagged at create) is that parent's, no lot content of its own at any end.
+        // Untagged, or the parent gone: it still counts (an unpaired rim FAILs).
+        public static bool StartupChildOut(bool taggedByParentStartup, bool parentCounted)
+        {
+            return taggedByParentStartup && parentCounted;
+        }
+
+        // §183: an unparented Spirit is no lot content at any end, listed or not (a save-basis round trip: the save had the Spirit
+        // unlisted (§171), the reload lists a new one, 124/123). A parented Spirit still counts.
         public static bool LooseSpiritOut(bool isSpirit, bool parented)
         {
             return UnlistedSpiritOut(isSpirit, parented);
         }
 
-        // §175: a hidden, unparented "DynamicSlot" Null (EA's route / discourage footprint made by Sim activity: social groups,
+        // §184: a hidden, unparented "DynamicSlot" Null (EA's route / discourage footprint made by Sim activity: social groups,
         // regions, sim jigs) is no lot content. Any other Null, a visible one or a parented one still counts.
         public static bool FootprintOut(bool isNull, bool dynSlotKey, bool hiddenModel, bool parented)
         {
             return isNull && dynSlotKey && hiddenModel && !parented;
         }
 
-        // §168 3: Sim content in the lot's vector (§84, out of census and classes) leaves the count at every end alike
+        // §170 3: Sim content in the lot's vector (§84, out of census and classes) leaves the count at every end alike
         public static int LotCount(int raw, int simHeldVec)
         {
             return raw - simHeldVec;
@@ -128,7 +135,7 @@ namespace Ts3Fixes
                     ulong v = s.Slots[i];
                     if (v != s.Contained[i] || seen.ContainsKey(v) || (!now.ContainsKey(v) && !LateSlot(s, v, late))) return null;
                     seen[v] = true;
-                    if (!now.ContainsKey(v)) lateN++;   // §184: late piece, out of the census at every end: not an id, not a piece now
+                    if (!now.ContainsKey(v)) lateN++;   // §197: late piece, out of the census at every end: not an id, not a piece now
                     else if (!mark.ContainsKey(v)) r.Add(v);
                 }
                 slots += s.Slots.Count;
@@ -143,7 +150,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        // §184: a slot piece missing from the now-ids is fine only when the census keeps it out as late (§173): the caller lists those
+        // §197: a slot piece missing from the now-ids is fine only when the census keeps it out as late (§173): the caller lists those
         // slot ids in late. The `before` check below still needs the station pending with no piece at the mark. Missing and not late: refused.
         static bool LateSlot(Station s, ulong v, List<ulong> late)
         {
@@ -166,7 +173,7 @@ namespace Ts3Fixes
                 if (s.Slots.Count != s.Contained.Count) return "len";
                 if (s.MarkPieces.Count != 0) why = "pieces";
                 else if (!s.MarkPending) { if (why == "pending" || why == "assembled") why = "other"; }
-                else if (s.Slots.Count != 0) { if (why == "pending") why = "assembled"; }   // §184: pending at the mark, assembled now
+                else if (s.Slots.Count != 0) { if (why == "pending") why = "assembled"; }   // §197: pending at the mark, assembled now
             }
             return why;
         }

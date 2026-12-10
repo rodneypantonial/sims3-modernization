@@ -690,7 +690,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal(softVerdict('PASS', []), 'PASS');
     assert.match(softVerdict('FAIL: 1 stuck', f), /^FAIL: 1 stuck \(\+2 soft/);
     const src = readFileSync(new URL('./repro.ts', import.meta.url), 'utf8'); // repro.ts must route every step failure through the gate
-    for (const t of ["bad(s, stepNo, 'FAIL: ' + mm)", "bad(s, stepNo, 'FAIL: step failed')", 'softVerdict(verdict, softFails)'])
+    for (const t of ["bad(s, stepNo, 'FAIL: ' + (s.preNeed ? `HOLLOW-PRE ${s.preNeed}: ` : '') + mm)", "bad(s, stepNo, 'FAIL: step failed')", 'softVerdict(verdict, softFails)'])
       assert.ok(src.includes(t), `repro.ts lost soft-step wiring: ${t}`);
     assert.ok(!/await fail\('FAIL: (step failed|' + mm)/.test(src), 'a hard fail() beside the soft gate');
   }

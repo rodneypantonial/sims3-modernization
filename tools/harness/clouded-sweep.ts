@@ -92,6 +92,8 @@ export function summary(world: string, rows: LotResult[], notReached: number, x:
   return `summary: clouded-sweep ${world}: lots ${rows.length + notReached} PASS ${c('PASS')} FAIL ${c('FAIL')} SKIP ${c('SKIP')} N/A ${na} not-reached ${notReached} budget ${x.budgetHit ?? notReached ? 'hit' : 'ok'}${rw}${refusedCounts(rows) ? ` refused: ${refusedCounts(rows)}` : ''}${x.stopped ? ` stopped: ${x.stopped}` : ''}`;
 }
 // per-lot table from a job log (verdict.ts): the result lines, in order (flags such as [rewound] follow the kind)
+// docs/370 §161 M4: a festival lot (SeasonalLotMarker or festival sub type) is refused by RcOut itself, not by RecloudDecide: SKIP
+export const festivalRefused = (ans: string): boolean => /^recloud: recloud refused lot=0x[0-9A-F]{16}: festival\b/.test(ans);
 export const sweepRows = (log: string): string[] => [...log.matchAll(/sweep (0x[0-9A-F]{16}): (PASS|FAIL|SKIP)\b(.*)/g)].map(m => `${m[1]} ${m[2]}${m[3].slice(0, 140)}`);
 // crash-safe progress file (one JSON record per line): begin, start <hex>, done <hex> <kind>, rwfail, resume (fresh load asked), end
 export type SweepState = { begun: boolean; done: Set<string>; open: string | null; rwFails: number; resume: string; ended: boolean };
@@ -151,7 +153,17 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   // resume (the job after a crash or a failed rewind, on a fresh load): lots the earlier job finished and the one it crashed in are not run again
   const seen = (id: string) => !!prev && (prev.done.has(hexOf(id)) || prev.open === hexOf(id));
   const only = onlyFilter(clouded, a.onlyLots);
+  // precheck.ts (docs/400): the facts a job's `needs` read, before the first page-in (queue.ts stops the child at HOLLOW-PRE)
+  d.out(`precheck: cloudableLots=${clouded.length}`);
+  if (a.onlyLots) d.out(`precheck: listedLotsClouded=${only.lots.length}`);
   if (a.onlyLots) d.out(`sweep onlyLots: ${a.onlyLots.length} listed, ${only.lots.length} clouded at start${only.missing.length ? `, not clouded: ${only.missing.join(',')}` : ''}`);
+  // onlyLots not clouded at start were hollow (tb-static-sample-1208: Play pages the NPC homes in, 0 of 3 listed lots clouded, 0 swept): a listed lot that is
+  // in the world and paged in joins the sweep and skips its first page-in (step 1); the re-cloud and the way back in judge it as for any lot
+  const pagedIn = new Set<string>();
+  if (a.onlyLots) for (const m of only.missing) {
+    const l = lots.result.find((x: { id: unknown }) => hexOf(String(x.id)) === hexOf(m));
+    if (l) { only.lots.push({ id: String(l.id), hh: l.household, name: nameCount.get(String(l.name)) === 1 ? l.name : undefined }); pagedIn.add(String(l.id)); }
+  }
   const todo = only.lots.filter(l => !seen(l.id)).slice(0, a.maxLots ?? only.lots.length);
   const resumed = !prev ? '' : prev.open ? 'resumed after crash' : `resumed after ${prev.resume ? 'a failed rewind' : 'a stop'}`;
   d.out(`sweep ${world}: ${lots.result.length} lots, ${clouded.length} clouded at start${prev ? `, ${clouded.length - todo.length} done before (${resumed})` : ''}${todo.length < clouded.length && !prev ? `, first ${todo.length} swept (maxLots or onlyLots)` : ''}, active household ${activeHh ?? 'unknown'}`);
@@ -228,8 +240,9 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       const simsOf = async (): Promise<SimRow[] | null> => { if (!a.simCheck || !lot.name) return null; const r = await d.ag('sims_activity'); return r.ok && Array.isArray(r.result) ? r.result : null; };
       const simsBefore = await simsOf();
       if (!isRetry) await lane('clouded');
-      // 1 page in (born census against the world file)
-      const pi = isRetry ? { ok: true, result: 'recloud: in asked 1 started 1' } as AgRes : await call(`recloud-in:${hex}`);   // retry: still paged in, only the re-cloud is asked again
+      // 1 page in (born census against the world file); a listed lot already paged in at start skips it; a retry is still paged in (only the re-cloud is asked again)
+      if (!isRetry && !pagedIn.has(lot.id)) {
+      const pi = await call(`recloud-in:${hex}`);
       if (!pi.ok || !/started 1/.test(text(pi))) {
         const hh = d.logSince(from).includes(`household-born lot=0x${hex}`);
         const still = await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CbIndex', args: [lot.id] });
@@ -240,7 +253,8 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       // a lot re-clouded before the sweep (the repro's own recloud step) answers with the "recloud in" line, never "pagein" (CbFinish -> RcFinish)
       const l1 = isRetry ? 'retry' : await waitLine(from, log => pageInLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
       if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}`);
-      if (!isRetry && !pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
+      if (!pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
+      }
       if (!isRetry) await lane('in');
       // 2 re-cloud (fromB: any "recloud in" line of this lot after here is its way back in, the sweep's ask or play's)
       const fromB = d.logEnd(), b = await call(`recloud:${hex}`);
@@ -249,6 +263,8 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       const tEnd = d.now() + recloudMs;
       for (;;) { const p = await call('recloud-poll'); ans = text(p); if (p.ok && !/^recloud: running/.test(ans)) break; if (d.now() > tEnd) { ans = ''; break; } await d.sleep(poll); }
       if (!ans) return mk('FAIL', `re-cloud stalled: still running after ${recloudMs / 1000} s`);
+      if (/^recloud: REFUSED/.test(ans)) return mk('SKIP', `re-cloud refused (RecloudDecide): ${one(ans.slice(17))}`);
+      if (festivalRefused(ans)) return mk('SKIP', `re-cloud refused (festival lot, docs/370 §161 M4): ${one(ans.slice(9))}`);
       if (refusedSkip(ans)) return mk('SKIP', `re-cloud refused (by design): ${one(ans.slice(9))}`);
       if (refusedTransient(ans)) {
         refNote = refusalReason(ans);
@@ -329,6 +345,9 @@ async function selfTest() {
   assert.ok(recloudInOk(rin + ' differs 0 unresolved=0'));
   assert.deepEqual(badLines('clouded-ids: lot=0x00000000000000FF differs 0\ncloudedborn: differs lot=0x00000000000000FF rc=0', '00000000000000FF').length, 1);
   assert.deepEqual(fill({ a: ['x{hex}', 'y{lot}'], n: 3 }, '255', '00000000000000FF'), { a: ['x00000000000000FF', 'y255'], n: 3 });
+  assert.ok(festivalRefused('recloud: recloud refused lot=0x7D6F001A00D62480: festival (markers=1 sub=kEP8_Festival)'));
+  assert.ok(!festivalRefused('recloud: recloud refused lot=0x7D6F001A00D62480: object 00000000000000FF: script init pending'));
+  assert.ok(!festivalRefused('recloud: recloud out lot=0xF59000345CBEAA20 festival'));
   assert.deepEqual(sweepRows('09:00:00 sweep 0x00000000000000FF: PASS census=equal\n09:00:01 sweep lot 2/2 0x0000000000000100 start\n09:00:02 sweep 0x0000000000000100: FAIL page-in stalled'),
     ['0x00000000000000FF PASS census=equal', '0x0000000000000100 FAIL page-in stalled']);
   // the summary line must be kept by queue.ts verdicts() (^summary:) and a lot FAIL line must be a fail line (isFail shape)
@@ -449,6 +468,9 @@ async function selfTest() {
   }
   assert.match(capNote('ts3fixes: cloudedborn lines capped at 400'), /LinesPerPrefix/);
   assert.equal(capNote('ts3fixes: cloudedhooks lines capped at 400'), '');
+  // precheck.ts (docs/400): the sweep states the facts a job's `needs` read, before its first page-in
+  { const o: string[] = [], n = clouded.size; await cloudedSweep({ world: 'Fake', budgetS: -1, onlyLots: ['999'] }, { ...deps, out: l => o.push(l) });
+    assert.ok(o.includes(`precheck: cloudableLots=${n}`) && o.includes('precheck: listedLotsClouded=0'), o.join(' | ')); }
   // budget: zero budget reaches no lot and says so
   const r2 = await cloudedSweep({ world: 'Fake', budgetS: -1 }, { ...deps, out: () => {} });
   assert.match(r2.result, /not-reached [1-9]\d* budget hit/);

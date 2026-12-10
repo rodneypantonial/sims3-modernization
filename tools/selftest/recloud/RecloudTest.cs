@@ -155,6 +155,17 @@ static class RecloudTest
 
     static int Main()
     {
+        // ---- recloud-age harness op (spawngate-repro-sv-1207: catch-up dt 1.0h, no spawner alarm due) ----
+        Chk(RecloudCore.AgedOutT(1000000, 24, 10000) == 760000, "aged 24 h: out clock 24 h earlier");
+        Chk(RecloudCore.AgedOutT(1000000, 0.5, 10000) == 995000, "aged half an hour");
+        Chk(RecloudCore.AgedOutT(0, 24, 10000) == 0, "out clock unset: unchanged (CxRecloud skips it)");
+        Chk(RecloudCore.AgedOutT(1000000, 0, 10000) == 1000000, "0 h: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, -3, 10000) == 1000000, "negative hours: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, double.NaN, 10000) == 1000000, "NaN hours: unchanged");
+        Chk(RecloudCore.AgedOutT(1000000, RecloudCore.kAgeMaxH, 1) == 1000000 - 240, "the ceiling itself is allowed");
+        Chk(RecloudCore.AgedOutT(1000000, RecloudCore.kAgeMaxH + 1, 1) == 1000000, "over the ceiling: unchanged");
+        Chk(RecloudCore.AgedOutT(50, 24, 10000) == 1, "never before tick 1 (0 would read as unset)");
+        Chk(RecloudCore.AgedOutT(1000000, 24, 0) == 1000000, "no tick rate: unchanged");
         // ---- page-set rule ----
         World w = Lot();
         Dictionary<ulong, RecloudCore.PageNode> nodes = w.Nodes();
@@ -306,6 +317,55 @@ static class RecloudTest
         Chk(RecloudCore.OutByDrop(false, false, true, true) && !RecloudCore.OutByDrop(false, true, true, false), "ring lost or off: the full walk's rule (not in the baseline)");
         Chk(RecloudCore.SliceLine(0x7D6F001A00D62480UL, 197, 6630.25, 1951.04, 16.36, 11.36, 0.84, null) == "recloud: sliced lot=0x7D6F001A00D62480 ticks=197 total-ms=6630.3 busy-ms=1951.0 max-tick-ms=16.4 max-slice-ms=11.4 max-absorb-ms=0.8 budget-ms=10", "slice: summary line");
         Chk(RecloudCore.SliceLine(1UL, 3, 1, 1, 1, 1, 1, "pagein must-load: festival").EndsWith(" flushed-by=pagein-must-load:-festival"), "slice: flush reason one token");
+        // triage 1209: the resumable static scan visits the same fields in the same order as one call; the stage and l3 lines; the careers random-pick rule
+        {
+            long clock = 0; int[] calls = new int[1];
+            RecloudCore.NowUs now = delegate () { return clock; };
+            List<int> scA = new List<int>(), scB = new List<int>();
+            int nx = RecloudCore.ScanSlice(25, 0, long.MaxValue, now, delegate (int i) { scA.Add(i); clock += 3; });
+            Chk(nx == 25 && scA.Count == 25, "scan slice: an endless budget is one call over every field");
+            int next = 0;
+            while (next < 25) { int before = next; next = RecloudCore.ScanSlice(25, next, 10, now, delegate (int i) { scB.Add(i); clock += 3; }); calls[0]++; Chk(next > before, "scan slice: every call makes progress"); }
+            bool scSame = scA.Count == scB.Count; for (int q = 0; scSame && q < scA.Count; q++) scSame = scA[q] == scB[q];
+            Chk(scSame && calls[0] > 1, "scan slice: sliced calls visit the same fields in the same order as one call (" + calls[0] + " calls)");
+            Chk(calls[0] == 7, "scan slice: 25 fields at 3 us a field and a 10 us budget = 4 per call (7 calls, got " + calls[0] + ")");
+            int z = 0; int n0 = RecloudCore.ScanSlice(25, 0, 0, now, delegate (int i) { z++; });
+            Chk(n0 == 1 && z == 1, "scan slice: a zero budget still visits one field");
+            Chk(RecloudCore.ScanSlice(0, 0, 10, now, delegate (int i) { z++; }) == 0 && RecloudCore.ScanSlice(25, 25, 10, now, delegate (int i) { z++; }) == 25 && z == 1, "scan slice: empty or finished = no visit");
+            int last = RecloudCore.ScanSlice(5, 4, 0, now, delegate (int i) { z++; });
+            Chk(last == 5 && z == 2, "scan slice: the last field ends the scan inside its call");
+        }
+        Chk(RecloudCore.EndLine(0x7D6F001A00D62480UL, 1.04, 2.5, 150.25, false, 3.0, 0.5) == "recloud: sliced-end lot=0x7D6F001A00D62480 ring-ms=1.0 dropborn-ms=2.5 static-ms=150.3 static=sync tokscan-ms=3.0 rest-ms=0.5 total-ms=157.3", "stage line: sync");
+        Chk(RecloudCore.EndLine(1UL, 0, 0, 0, true, 0, 0).Contains(" static=deferred "), "stage line: deferred");
+        Chk(RecloudCore.StaticScanLine(0x7D6F001A00D62480UL, 3200, 40, 410.04, 380.5, 10.9, 2) == "clouded-ids: static scan lot=0x7D6F001A00D62480 fields=3200 ticks=40 total-ms=410.0 busy-ms=380.5 max-tick-ms=10.9 dangling=2 budget-ms=10", "static scan line");
+        Chk(RecloudCore.TokKindName(RecloudCore.kTokObject) == "object" && RecloudCore.TokKindName(RecloudCore.kTokStatic) == "static" && RecloudCore.TokKindName(RecloudCore.kTokStaticKey) == "static-key"
+            && RecloudCore.TokKindName(RecloudCore.kTokDescription) == "description" && RecloudCore.TokKindName(RecloudCore.kTokHousehold) == "household" && RecloudCore.TokKindName(RecloudCore.kTokSim) == "sim"
+            && RecloudCore.TokKindName(RecloudCore.kTokLot) == "lot" && RecloudCore.TokKindName(RecloudCore.kTokStaticPath) == "static-path" && RecloudCore.TokKindName(0) == "kind0" && RecloudCore.TokKindName(9) == "kind9", "unresolved: kind names");
+        int[] uk = new int[10]; uk[RecloudCore.kTokObject] = 598; uk[RecloudCore.kTokSim] = 2;
+        Chk(RecloudCore.UnresolvedKinds(uk) == "object:598,sim:2" && RecloudCore.UnresolvedKinds(new int[10]) == "none", "unresolved: kind counts");
+        Chk(RecloudCore.UnresolvedLine(0x6C11001C82372890UL, 1, RecloudCore.kTokObject, 0x1234UL, "", "", "", "born-lot=0xA 0000000000001234:Sims3.X") == "recloud: unresolved lot=0x6C11001C82372890 #1 kind=object id=0x0000000000001234 census=born-lot=0xA 0000000000001234:Sims3.X", "unresolved: object line with the census class");
+        Chk(RecloudCore.UnresolvedLine(1UL, 2, RecloudCore.kTokStaticKey, 0UL, "T", "f", "k", null) == "recloud: unresolved lot=0x0000000000000001 #2 kind=static-key id=0x0000000000000000 type=T.f:k census=none", "unresolved: static key line, no census");
+        Chk(RecloudCore.UnresolvedLine(1UL, 3, RecloudCore.kTokStatic, 0UL, "T", "f", "", null).Contains(" type=T.f census=none"), "unresolved: static line, no key part");
+        {   // careers random picks: an NPC school level / performance career from none; household, selected, unknown scope never
+            string sch1 = "Elementary:1@LOT/1,2", sch2 = "Elementary:2@LOT/1,2", hs = "HighSchool:1@LOT/3,4", doc = "Medical:1@LOT/5,6";
+            Chk(RecloudCore.RandomCareerPick(false, "-", sch1, "-", sch2), "career pick: an NPC school level changed");
+            Chk(RecloudCore.RandomCareerPick(false, "-", "-", "-", sch1), "career pick: an NPC school from none");
+            Chk(!RecloudCore.RandomCareerPick(true, "-", sch1, "-", sch2) && !RecloudCore.RandomCareerPick(true, "-", "-", "Singer:1@x", "-"), "career pick: household, selected and unknown scope never");
+            Chk(!RecloudCore.RandomCareerPick(false, "-", sch1, "-", "-"), "career pick: a school dropped is no pick");
+            Chk(!RecloudCore.RandomCareerPick(false, "-", sch1, "-", hs), "career pick: another school is no pick");
+            Chk(!RecloudCore.RandomCareerPick(false, doc, sch1, "-", sch2), "career pick: a lost job with a school change is no pick");
+            Chk(!RecloudCore.RandomCareerPick(false, doc, "-", doc, "-") && !RecloudCore.RandomCareerPick(false, "-", "-", "-", "-"), "career pick: equal rows are no pick");
+            Chk(RecloudCore.RandomCareerPick(false, "-", "-", "Singer:1@x", "-") && RecloudCore.RandomCareerPick(false, "-", "-", "Magician:2@x", "-"), "career pick: Singer / Magician from none");
+            Chk(!RecloudCore.RandomCareerPick(false, "-", "-", "Acrobat:1@x", "-") && !RecloudCore.RandomCareerPick(false, "-", "-", "Dancer:1@x", "-") && !RecloudCore.RandomCareerPick(false, "-", "-", "Comedian:1@x", "-"), "career pick: Acrobat, Dancer, Comedian are not accepted (not verified EA random)");
+            Chk(!RecloudCore.RandomCareerPick(false, "-", "-", doc, "-"), "career pick: a job from none that is no performance career is no pick");
+            Chk(!RecloudCore.RandomCareerPick(false, doc, "-", "Singer:1@x", "-"), "career pick: a performance career replacing a job is no pick");
+            Chk(RecloudCore.RandomCareerPick(false, "-", sch1, "Singer:1@x", sch1), "career pick: a performance career beside an unchanged school");
+            Chk(RecloudCore.RandomCareerPick(false, "-", sch1, "-", sch2) && !RecloudCore.RandomCareerPick(false, "-", sch1, "Singer:1@x", sch2), "career pick: a school change with a new job is no pick");
+            Chk(!RecloudCore.RandomCareerPick(false, null, "-", "-", sch1) && !RecloudCore.RandomCareerPick(false, "-", null, "-", sch1) && !RecloudCore.RandomCareerPick(false, "-", "-", null, sch1) && !RecloudCore.RandomCareerPick(false, "-", "-", "-", null), "career pick: a missing part is no pick");
+            Chk(!RecloudCore.RandomCareerPick(false, "-", "Elem:1@x", "-", "Elementary:1@x"), "career pick: a school whose guid only starts like the old one is another school");
+            Chk(!RecloudCore.IsPerformance(null) && !RecloudCore.IsPerformance("Singer") && !RecloudCore.IsPerformance(":1"), "career pick: no guid separator = not a performance career");
+        }
+
         Chk(!RecloudCore.PageInAfterFlush(true, long.MaxValue) && !RecloudCore.PageInAfterFlush(false, 0) && !RecloudCore.PageInAfterFlush(false, 999999) && RecloudCore.PageInAfterFlush(false, 1000000) && RecloudCore.PageInAfterFlush(false, long.MaxValue), "slice: a lot flushed now or < 1 s ago waits; never flushed or older pages in");
         Chk(RecloudCore.DropBornGoes(false, false, true, false), "drop-born: an owner-less effect made by the drop goes");
         Chk(!RecloudCore.DropBornGoes(true, false, true, false), "drop-born: a vector object is never swept here");
@@ -427,6 +487,13 @@ static class RecloudTest
         Chk(RecloudCore.RetryGapUs(0) == RecloudCore.kRetryGapMinUs, "first retry after the minimum gap, not the next frame");
         Chk(RecloudCore.RetryGapUs(4000000L) == 500000L, "gap grows with the wait (4 s waited: 0.5 s)");
         Chk(RecloudCore.RetryGapUs(59000000L) == RecloudCore.kRetryGapMaxUs, "gap capped at 1 s (a Sim gone is seen within 1 s)");
+        // rerun-open-1209: picking ops keep their pick across retries; explicit lists and units do not pick
+        Chk(RecloudCore.PickKept("recloud"), "bare recloud keeps its pick (olfxjig 1209: Bennett Obi faded 4x)");
+        Chk(RecloudCore.PickKept("recloud-npc"), "recloud-npc keeps its pick (bp-tpgate-refuse 1208k)");
+        Chk(RecloudCore.PickKept("recloud-kind:junkyard"), "recloud-kind keeps its pick");
+        Chk(!RecloudCore.PickKept("recloud:0x0000000000000001"), "an explicit list is not a pick");
+        Chk(!RecloudCore.PickKept("recloud-unit"), "a unit op is not a pick");
+        Chk(!RecloudCore.PickKept(null), "no op: nothing kept");
         // §11.9: routes across a re-cloud lot
         Chk(RecloudCore.RouteStep(true, true, false, 0) == RecloudCore.kRtRefuse && RecloudCore.RouteStep(true, false, true, 9000000L) == RecloudCore.kRtRefuse,
             "household / unknown-scope route: refuses, even long after (never cancelled)");
@@ -465,7 +532,7 @@ static class RecloudTest
         stN["00000000000000A2:Vase.mOther"] = "1";
         Chk(RecloudCore.StateDiff(stW, stN).Count == 2, "state: a field gone from a returned object differs");
         Chk(RecloudCore.StateDiff(null, stN).Count == 0 && RecloudCore.StateDiff(stW, null).Count == 0, "state: no capture, no diff");
-        // §182 (Karnak 0xF590002AA5C9BB80, fix2g): the coin count is re-rolled by EA's import, every other pile field still counts
+        // §186 (Karnak 0xF590002AA5C9BB80, fix2g): the coin count is re-rolled by EA's import, every other pile field still counts
         Dictionary<string, string> cpW = new Dictionary<string, string>(), cpN = new Dictionary<string, string>();
         cpW["00000000000000B1:AncientCoinPile.mCointCount"] = "412"; cpN["00000000000000B1:AncientCoinPile.mCointCount"] = "377";
         cpW["00000000000000B1:AncientCoinPile.mCollectedCoinCount"] = "0"; cpN["00000000000000B1:AncientCoinPile.mCollectedCoinCount"] = "0";

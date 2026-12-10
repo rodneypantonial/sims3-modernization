@@ -53,22 +53,6 @@
         "clouded: born list lw/clouded/skip/x.txt lots=0 (no list file)"
       ]
     },
-    "clouded: born manifest-written lots=[1-9]": {
-      "match": [
-        "clouded: born manifest-written lots=5 result=0 clock=00000000000a"
-      ],
-      "noMatch": [
-        "clouded: born manifest-fail lots=-1 result=0 clock=0"
-      ]
-    },
-    "clouded: born manifest-read lots=": {
-      "match": [
-        "clouded: born manifest-read lots=4 of 4 (not empty 0, not found 0) x"
-      ],
-      "noMatch": [
-        "clouded: born manifest-written lots=4"
-      ]
-    },
     "clouded: native fault": {
       "match": [
         "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
@@ -330,8 +314,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
@@ -397,8 +379,6 @@
         "^OK   clouded: born helper creators deferred ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,

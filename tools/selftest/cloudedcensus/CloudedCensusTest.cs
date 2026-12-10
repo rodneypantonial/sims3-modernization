@@ -117,7 +117,7 @@ static class CloudedCensusTest
         Check(CloudedCore.ShellExtFits(0) && !CloudedCore.ShellExtFits(0x10) && CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse) && !CloudedCore.ShellPenthouse(CloudedCore.kExtPenthouse | 0x10) && !CloudedCore.ShellPenthouse(~0u) && !CloudedCore.ShellPenthouse(0), "shell record: bit 8 only on rows without the lever 3c record");
         Check(CloudedCore.WorldStartLinkDue(false, true, 0) && !CloudedCore.WorldStartLinkDue(false, false, 0), "horse jump off: new game only");
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
-        // docs/370 §157: late data-object kill by origin, foreign-owned objects out of the count
+        // docs/370 §168: late data-object kill by origin, foreign-owned objects out of the count
         Check(CloudedCore.WbdLateKill(true, true, false), "exact count (99/99) with a leftover this page-in made: killed (BP 1208k, was saved)");
         Check(CloudedCore.CountNow(163, 0, 2, 0, 0, 163) == 161 && CloudedCore.WbdLateKill(true, true, false), "foreign surplus (163/161, 2 NPC cars): count back to the mark, our leftover killed (HS 1208l)");
         Check(!CloudedCore.WbdLateKill(true, false, true), "a data object in the world before the page-in: never killed, even when the count matches");
@@ -161,7 +161,7 @@ static class CloudedCensusTest
         Check(CloudedCore.CountNow(27, 0, 0, 1, 0, 26) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
         Check(CloudedCore.CountNow(31, 4, 1, 0, 0, 31) == 26, "kept spawn visible: out of the count");
         Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
-        // docs/370 §183: the reload snap carries the save snap's hidden count (china 0xADE5002A7211E140 save 19, load 20): one native-only spawn, 20 native, 19 visible
+        // docs/370 §188: the reload snap carries the save snap's hidden count (china 0xADE5002A7211E140 save 19, load 20): one native-only spawn, 20 native, 19 visible
         Check(CloudedCore.CountNow(20, 0, 0, 0, 1, 19) == 19 && CloudedCore.CountNow(20, 0, 0, 0, 0, 19) == 20, "carried hidden 1 with native-only 1: 19, save and load equal");
         // docs/370 §193: the page-in compare after the reload carries the same count (page-in 20 native, vanilla 19)
         Check(CloudedCore.CarriedHidden(true, 1) == 1 && CloudedCore.CountNow(20, 0, 0, 0, Math.Max(0, CloudedCore.CarriedHidden(true, 1)), 19) == 19, "page-in after reload: saved hidden 1 reads 19 (was 20 / 19)");
@@ -866,10 +866,18 @@ static class CloudedCensusTest
         Check(!CloudedCore.CheckAfterReplay(2 * CloudedCore.kCheckMaxPasses, 1), "§41.6: 2x the cap with a data object left: still waiting (gapbc BP differs)");
         Check(CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 1), "ceiling: checked anyway (caller logs wbd-pending)");
         // docs/370 §146: a pre-start page-in check waits for EA's world start (r1f bp: 12 lots objects=N+1/N at passes=5, the world file's data object)
-        Check(CloudedCore.PreStartHold(true, false, 0), "pre-start, world start not run: hold");
-        Check(!CloudedCore.PreStartHold(true, true, 0), "pre-start, world start ran: check");
-        Check(!CloudedCore.PreStartHold(false, false, 0), "normal page-in: never held");
-        Check(!CloudedCore.PreStartHold(true, false, CloudedCore.kWbdMaxPasses), "hook missing: held at most kWbdMaxPasses");
+        Check(CloudedCore.PreStartHold(true, false, true, 0, 0), "pre-start, world start not run: hold");
+        Check(!CloudedCore.PreStartHold(true, true, true, 0, 0), "pre-start, world start ran: check");
+        Check(!CloudedCore.PreStartHold(false, false, true, 0, 0), "normal page-in: never held");
+        Check(!CloudedCore.PreStartHold(false, false, false, 0, 0), "normal page-in, hook missing: never held");
+        // 1208o bp treededupe: the load frames ran out 600 passes before world start (every pre-start lot held=600 started=False)
+        Check(CloudedCore.PreStartHold(true, false, true, CloudedCore.kWbdMaxPasses * 10, 240L * 1000 * 1000), "hook in: passes do not end the hold (4 min world load)");
+        Check(CloudedCore.PreStartHold(true, false, true, 0, CloudedCore.kPreStartHoldMaxUs - 1), "hook in: held up to the time ceiling");
+        Check(!CloudedCore.PreStartHold(true, false, true, 0, CloudedCore.kPreStartHoldMaxUs), "hook in: checked at the time ceiling (crash guard)");
+        Check(CloudedCore.PreStartHold(true, false, false, CloudedCore.kWbdMaxPasses - 1, 0), "hook missing: held below kWbdMaxPasses");
+        Check(!CloudedCore.PreStartHold(true, false, false, CloudedCore.kWbdMaxPasses, 0), "hook missing: held at most kWbdMaxPasses");
+        Check(CloudedCore.PreStartHold(true, false, false, 0, CloudedCore.kPreStartHoldMaxUs * 2),"hook missing: time does not end the hold, passes do");
+        Check(!CloudedCore.PreStartHold(true, true, false, 0, 0), "hook missing but world start ran: check");
         // docs/370 §99: page-in count vs mark = Count+Outside at both ends (bp c1205d2: 168 listed vs 167 native, outside 1 vs 0)
         Check(CloudedCore.PageInCountSame(167, 1, 167, 1), "pagein count: outside on both ends, equal");
         Check(CloudedCore.PageInCountSame(168, 0, 167, 1), "pagein count: pre-start, the outside object now in the lot vector (168 = 167 + 1), same lot");
@@ -1074,6 +1082,12 @@ static class CloudedCensusTest
         Check(!CloudedCore.SettleWait(0, CloudedCore.kLagNone), "a real refusal (in use, household, retry foreign) counts at once");
         Check(!CloudedCore.SettleWait(0, 7) && !CloudedCore.SettleWait(-1, CloudedCore.kLagView), "unknown lag or odd tries: counted");
         Check(CloudedCore.LagName(CloudedCore.kLagView) == "view" && CloudedCore.LagName(CloudedCore.kLagDestroy) == "destroy" && CloudedCore.LagName(0) == "none", "lag names");
+        // l3 1208n BP Floodgate Apartments: a household lot while the active household is unknown (load) waits uncounted until play flow
+        Check(CloudedCore.SettleWait(CloudedCore.kSettleMaxTries, CloudedCore.kLagHousehold), "household unknown: waits past the view cap");
+        Check(CloudedCore.SettleWait(CloudedCore.kSettleHouseholdMaxTries - 1, CloudedCore.kLagHousehold), "household unknown: last uncounted try waits");
+        Check(!CloudedCore.SettleWait(CloudedCore.kSettleHouseholdMaxTries, CloudedCore.kLagHousehold), "household unknown: cap reached, counted (ceiling)");
+        Check(!CloudedCore.SettleWait(-1, CloudedCore.kLagHousehold), "household unknown: odd tries counted");
+        Check(CloudedCore.LagName(CloudedCore.kLagHousehold) == "household", "lag name household");
         List<string> kept = new List<string> { "G.WeatherStone" };
         Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
         Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
@@ -1220,6 +1234,15 @@ static class CloudedCensusTest
                 Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL2 }, new List<ulong> { tR }, new List<ulong> { tK }, new List<ulong>()).Count == 0, "treededupe: a record of another lot does not count");
                 Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL }, new List<ulong> { tX }, new List<ulong> { tK }, new List<ulong>()).Count == 0, "treededupe: a record of an id still alive leaves nothing out");
                 Check(CloudedCore.TreeMergeLeftOut(tL, saved, reload, new List<ulong> { tL, tL }, new List<ulong> { tR, tR }, new List<ulong> { tK, tK }, new List<ulong>()).Count == 1, "treededupe: a repeated record counts once");
+                // merge chain: tR -> tK at one save, tK -> tK2 at a later one; only tK2 is alive after the reload
+                const ulong tK2 = 0x2859003729D21E60UL;
+                List<ulong> cSaved = new List<ulong> { tR, tK, tK2, tX }, cReload = new List<ulong> { tK2, tX }, cTw = new List<ulong>();
+                List<ulong> cLo = CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, cTw);
+                Check(cLo.Count == 2 && cLo.Contains(tR) && cLo.Contains(tK) && cTw.Count == 2 && cTw[0] == tK2 && cTw[1] == tK2 && cSaved.Count - cLo.Count == cReload.Count, "treededupe: merge chain to a live tree is left out, count matches");
+                Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, new List<ulong> { tX }, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 0, "treededupe: merge chain with no live end stays a diff");
+                Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL2 }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 0, "treededupe: a chain hop on another lot does not count");
+                Check(CloudedCore.TreeMergeLeftOut(tL, cSaved, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tR }, new List<ulong>()).Count == 0, "treededupe: a looping chain stays a diff");
+                Check(CloudedCore.TreeMergeLeftOut(tL, new List<ulong> { tK, tK2, tX }, cReload, new List<ulong> { tL, tL }, new List<ulong> { tR, tK }, new List<ulong> { tK, tK2 }, new List<ulong>()).Count == 1, "treededupe: a removed id not in the save is not left out (only the saved chain member)");
                 Check(CloudedCore.TreeLeftOutLine(tL, tR, tK) == "cloudedborn: left-out lot=0xF59000345CBEA780 via=treededupe id=0x2859003729D21E80 twin=0x2859003729D21E70", "treededupe left-out line shape");
             }
             // numeric position text: tenths, negative, locale free
@@ -1292,6 +1315,27 @@ static class CloudedCensusTest
             Check(CloudedCore.HeldInVector(0x6C11001FE4606BD0UL, 0x10UL), "held in vector: manager is the lot");
             Check(!CloudedCore.HeldInVector(0x10UL, 0x10UL), "held in vector: global manager (inv-home / EA's load) not counted");
             Check(!CloudedCore.HeldInVector(0UL, 0x10UL), "held in vector: manager 0 reads as global");
+            // lever1c 1209 bp/sv: the wild MinorPetBirdLarge (world lot, over the lot at the save) gone at the reload is left out; one still there is not
+            List<ulong> sg = CloudedCore.StraysGone(new List<ulong> { 0xF87500F61FD1D060UL, 0x2UL }, new List<ulong> { 0x2UL, 0x3UL });
+            Check(sg.Count == 1 && sg[0] == 0xF87500F61FD1D060UL, "strays gone: only the stray missing after the reload");
+            Check(CloudedCore.StraysGone(new List<ulong>(), new List<ulong> { 0x2UL }).Count == 0 && CloudedCore.StraysGone(null, null).Count == 0, "strays gone: none at the save");
+            // lever1c 1209 ip Los Libros: hidden 1 at the page-in, gone by the check: subtract 0 (was 1 through native minus visible)
+            Dictionary<ulong, bool> hid = new Dictionary<ulong, bool> { { 0xAAUL, true } };
+            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0x2UL }, 2) == 0, "hidden left: gone hidden object not subtracted");
+            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0xAAUL }, 2) == 1, "hidden left: present hidden object subtracted");
+            Check(CloudedCore.HiddenLeft(1, null, new ulong[] { 0x1UL }, 1) == 1 && CloudedCore.HiddenLeft(0, hid, new ulong[] { 0xAAUL }, 1) == 0, "hidden left: no ids = count bound as before; none hidden = 0");
+            Check(CloudedCore.CountNow(351, 0, 1, 0, CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL }, 1), 337) == 350, "hidden left: ip Los Libros check reads vanilla 350");
+            // bp-treedrop 1209 Civic Plaza: WeatherStone 0x10 kept + its effect 0x11 before the page-in; the effect leaves as Fx, never as hidden too
+            Dictionary<ulong, bool> wsSeen = new Dictionary<ulong, bool> { { 0x10UL, true } }, wsFx = new Dictionary<ulong, bool> { { 0x11UL, true } };
+            ulong[] wsVec = { 0x10UL, 0x11UL };
+            Dictionary<ulong, bool> wsHid = CloudedCore.HiddenIds(wsVec, 2, wsSeen, wsFx);
+            Check(wsHid.Count == 0, "hidden ids: effect ruled out, spawn seen: none hidden");
+            ulong[] wsNow = new ulong[17]; for (int i = 0; i < 17; i++) wsNow[i] = 0x100UL + (ulong)i; wsNow[0] = 0x10UL; wsNow[1] = 0x11UL;
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(Math.Min(1, wsHid.Count), wsHid, wsNow, 17), 15) == 15, "hidden ids: Civic Plaza reads the mark's 15 (was 14: effect out twice)");
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(1, CloudedCore.HiddenIds(wsVec, 2, wsSeen, new Dictionary<ulong, bool>()), wsNow, 17), 15) == 14, "hidden ids: without the rule the effect leaves twice (the 1208o bug)");
+            Dictionary<ulong, bool> wsReal = CloudedCore.HiddenIds(new ulong[] { 0x10UL, 0x11UL, 0x12UL, 0x13UL }, 3, wsSeen, wsFx);
+            Check(wsReal.Count == 1 && wsReal.ContainsKey(0x12UL), "hidden ids: a real hidden entry stays, bound by n (0x13 past n)");
+            Check(CloudedCore.HiddenIds(null, 3, wsSeen, wsFx).Count == 0 && CloudedCore.HiddenIds(wsVec, 5, wsSeen, wsFx).Count == 0, "hidden ids: null vector / n past the array read nothing extra");
             Check(CloudedCore.RoundTripSame(278, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: books in the global manager on both sides, native 278/278 equal (c1205c7)");
             Check(!CloudedCore.RoundTripSame(326, 0, 7u, shelf48, 278, 0, 7u, shelf48), "rt same: inv-home missed 48 books (still in the vector, global test false) differs");
         }
@@ -1307,7 +1351,15 @@ static class CloudedCensusTest
         Check(CloudedCore.Summary("IslaParadiso", 24, 22, 2, 0, 1, 2, 0, 3, "+Stairs@L1 x2") == "clouded summary: world=IslaParadiso lots=24 equal=22 differs=2 pending=0 kept=1 hidden=2 twins=0 unpaired=3 classes=+Stairs@L1 x2", "summary line keys");
         // docs/370 §43.6 G6: daily 3:00 cleanup runs missed while born (tph 100 ticks per hour, tick 0 = day start)
         Check(CloudedCore.DailyRunsBetween(800, 2600, 100, 3.0) == 0, "day 0 8:00 to day 1 2:00: no 3:00 passed");
+        Check(CloudedCore.InOpenHours(20, 18, 2) && CloudedCore.InOpenHours(1, 18, 2) && !CloudedCore.InOpenHours(2, 18, 2) && !CloudedCore.InOpenHours(12, 18, 2), "festival lights: hours wrap midnight, close hour is off");
+        Check(CloudedCore.InOpenHours(10, 9, 17) && !CloudedCore.InOpenHours(17, 9, 17) && !CloudedCore.InOpenHours(8.9, 9, 17) && !CloudedCore.InOpenHours(5, 4, 4), "festival lights: same-day hours; open == close never on");
         Check(CloudedCore.DailyRunsBetween(800, 2700, 100, 3.0) == 1, "3:00 exactly at t1 counts (alarm fired)");
+        // docs/370 §161: season log helpers (M2 missed kick, M4 festival refusal)
+        List<long> slog = new List<long>(new long[] { 100, 500, 900 });
+        Check(CloudedCore.FirstAfter(slog, 0) == 0 && CloudedCore.FirstAfter(slog, 500) == 2 && CloudedCore.FirstAfter(slog, 900) == 3 && CloudedCore.FirstAfter(new List<long>(), 5) == 0, "season log: first entry strictly after t0");
+        Check(CloudedCore.KickMissed(800, 2600, 2700, 100) && !CloudedCore.KickMissed(800, 2600, 2650, 100), "kick: season change then a 3:00 before now = missed");
+        Check(!CloudedCore.KickMissed(3000, 2600, 9000, 100) && !CloudedCore.KickMissed(800, -1, 9000, 100), "kick: change before t0 or none logged = not missed");
+        Check(CloudedCore.FestivalRefused(1, false) && CloudedCore.FestivalRefused(0, true) && !CloudedCore.FestivalRefused(0, false), "festival: marker or festival sub type refuses re-cloud");
         Check(CloudedCore.DailyRunsBetween(300, 2600, 100, 3.0) == 0, "3:00 exactly at t0 does not count");
         Check(CloudedCore.DailyRunsBetween(800, 800 + 2400 * 5, 100, 3.0) == 5, "five days: five runs");
         Check(CloudedCore.DailyRunsBetween(2600, 800, 100, 3.0) == 0 && CloudedCore.DailyRunsBetween(0, 5000, 0, 3.0) == 0, "backwards clock / no tick rate: none");

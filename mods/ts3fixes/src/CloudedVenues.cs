@@ -121,6 +121,7 @@ namespace Ts3Fixes
         // change may land a frame later).
         static bool sVnTeleArm; // set only around the harness SetPosition: its H8 log reads venue-missed-tele, so the natural-flow forbid on venue-missed stays
         static Sim sVnTeleSim;
+        static int sVnPollLines;
         static Lot sVnTeleLot;
         static string VnTeleCheck(bool poll)
         {
@@ -128,8 +129,10 @@ namespace Ts3Fixes
             {
                 if (sVnTeleSim == null || sVnTeleLot == null) return "cloudedborn: venuetele-poll none";
                 bool alive = !sVnTeleSim.HasBeenDestroyed;
-                return "cloudedborn: venuetele-poll lot=0x" + sVnTeleLot.LotId.ToString("X16") + " listed-after=" + (CbIndex(sVnTeleLot.LotId) >= 0)
+                string r = "cloudedborn: venuetele-poll lot=0x" + sVnTeleLot.LotId.ToString("X16") + " listed-after=" + (CbIndex(sVnTeleLot.LotId) >= 0)
                     + " sim-on-lot=" + (alive && sVnTeleSim.LotCurrent == sVnTeleLot) + " sim-alive=" + alive + " missed=" + sVnMissed;
+                if (sVnPollLines++ < 20) CbDiag(r);   // the queue's log require reads it (the step answer is not in ts3native.log)
+                return r;
             }
             if (!VnOn() || CbCount() <= 0) return "cloudedborn: venuetele off";
             Lot lot = null;
@@ -210,7 +213,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
-                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii, ii.InstanceActor); } catch (Exception) { }
+                try { InteractionInstance ii = (InteractionInstance)(object)this; Lot vl = VnLotOf(ii.Target); VnCost(1); if (FpoGate(vl, ii.InstanceActor as Sim, true)) return false; FpoDirtyRun(vl, ii.InstanceActor as Sim); RcSliceFlushLot(vl, "run"); if (!TgTripStart(ii, vl)) return false; if (!SpiRunHook(ii, vl)) return false; VnDestOf(vl, "run ", ii, ii.InstanceActor); } catch (Exception) { }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives InteractionInstance.RunInteractionWithoutCleanup()
@@ -220,7 +223,7 @@ namespace Ts3Fixes
         {
             public bool InsertHook(InteractionInstance entry, int index)
             {
-                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry, entry.InstanceActor); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
+                try { if (entry != null) { Lot vl = VnLotOf(entry.Target); VnCost(1); if (FpoGate(vl, entry.InstanceActor as Sim, false)) return false; RcSliceFlushLot(vl, "queue"); if (SpiQueueHook(entry, vl)) return false; if (!TgFarCandidate(entry.InstanceActor as Sim, vl)) VnDestOf(vl, "queue ", entry, entry.InstanceActor); } } catch (Exception) { }   // docs/370 §136: the far arm takes it at H1
                 return InsertOrig(entry, index);
             }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction
@@ -254,11 +257,14 @@ namespace Ts3Fixes
                 {
                     if (lot != null && VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0)
                     {
-                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed" + (sVnTeleArm ? "-tele" : "") + " lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
+                        // "-load": a Sim placed while the world loads (before EA's world start, docs/370 §146: residents on their born
+                        // homes, a load path no H1-H6 hook can see); the natural-flow forbid stays on play-time misses only
+                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed" + (sVnTeleArm ? "-tele" : !sCbWorldStarted ? "-load" : "") + " lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
                         VnDest(lot, "arrival");
                     }
                 }
                 catch (Exception) { }
+                try { FpoDirtyArrive((Sim)(object)this, lot); } catch (Exception) { }   // docs/399 S5
                 try { CaArrive((Sim)(object)this, lot, sVnTeleArm || sCaArm ? "harness" : "arrival"); } catch (Exception) { }   // docs/391 MP-1 cloudedarrive: every clouded state, lever or not
                 SetLotOrig(lot);
             }

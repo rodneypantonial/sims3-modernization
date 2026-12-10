@@ -45,9 +45,13 @@ namespace Ts3Fixes
         //                wait for the texter; given up = the mod's body is skipped (EA's steps were never reached either).
         //   CasAdd / CasRow: casrowleak on a mod's static copy of CASClothingCategory.AddGridItem and its own row filler
         //                (NRaas MasterController): the empty row it neither adds nor disposes is disposed, as on EA's.
+        //   RecoverAllowed: unloaddesim (docs/386 G2, rerun-open-1209) before NRaas Common's RecoverMissingSimTask.Allowed copy in
+        //                Overwatch (RecoverMissingSims alarm, InstantationCheck) and ErrorTrap (CheckRecovery 1 sim-minute after a
+        //                load): a de-instantiated NPC whose home is clouded (or far-held) is not rebuilt on its terrain-only home
+        //                (UnloadDesimCore.RecoverRefused); household / selected / unknown scope: the mod's own answer.
         public const int Cleanup = 0, SurveyLot = 1, PortalStart = 2, HarvestCopy = 3, WishCopy = 4, OccultAdd = 5, OccultRemove = 6, BoatRun = 7, BirthHave = 8, BirthCleanup = 9,
-            VisitRun = 10, ElevReset = 11, BreakRun = 12, BreakCleanup = 13, QuitGuard = 14, RouteOpts = 15, WooHootyWait = 16, CasAdd = 17, CasRow = 18;
-        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24, 1, 2, 2, 4, 1, 3, 3, 1, 1, 1, 1, 1 };  // hook classes per kind in CompatResolve.cs (VisitRun: report only)
+            VisitRun = 10, ElevReset = 11, BreakRun = 12, BreakCleanup = 13, QuitGuard = 14, RouteOpts = 15, WooHootyWait = 16, CasAdd = 17, CasRow = 18, RecoverAllowed = 19;
+        public static readonly int[] Slots = { 12, 1, 1, 2, 1, 24, 24, 1, 2, 2, 4, 1, 3, 3, 1, 1, 1, 1, 1, 2 };  // hook classes per kind in CompatResolve.cs (VisitRun: report only)
 
         public sealed class Target
         {
@@ -134,6 +138,8 @@ namespace Ts3Fixes
             new Target(OccultRemove, "doorgen", "NRaasTagger", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasTagger"),
             new Target(OccultRemove, "doorgen", "NRaasTraveler", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasTraveler"),
             new Target(OccultRemove, "doorgen", "NRaasWoohooer", "NRaas.CommonSpace.Helpers.OccultTypeHelper", "Remove", "NRaasWoohooer"),
+            new Target(RecoverAllowed, "unloaddesim", "NRaasOverwatch", "NRaas.CommonSpace.Tasks.RecoverMissingSimTask", "Allowed", "NRaas Overwatch"),
+            new Target(RecoverAllowed, "unloaddesim", "NRaasErrorTrap", "NRaas.CommonSpace.Tasks.RecoverMissingSimTask", "Allowed", "NRaas ErrorTrap"),
         };
 
         // Hook slot of table entry i: its index among the entries of its kind; -1 when the kind has no slot left.

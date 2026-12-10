@@ -36,7 +36,7 @@ const shape: [string, boolean][] = [
   ...sites.map(([f, w]) => [`gate at ${f} ${w}`, rd(f).includes(`TgRefuse(`) && new RegExp(`TgRefuse\\([^;]*${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(rd(f))] as [string, boolean]),
   ['unseen traffic legs gated', /if \(TgCarRefuse\(spot\)\) return 0;/.test(rd('UnseenTraffic.cs'))],
   ['PlaceSim backstop (must 0)', /string what\)\s*\{\s*TgBackstop\(sim, pos, what\);/.test(fx)],
-  ['one state helper: unloading, loading, clouded', /TpGateCore\.State\(RcSlicing\(id\) \|\| \(sRcJob != null && sRcClearLot == id\), SpiLoading\(id\), CbIndex\(id\) >= 0 \|\| RcIsOut\(id\)\)/.test(tg)],
+  ['one state helper: unloading, loading, clouded', /TpGateCore\.State\(RcSlicing\(id\) \|\| FpoFrozen\(id\) \|\| \(sRcJob != null && sRcClearLot == id\), SpiLoading\(id\), CbIndex\(id\) >= 0 \|\| RcIsOut\(id\)\)/.test(tg)],
   ['re-cloud route side marks its lot', /sRcClearLot = lot\.LotId;/.test(rd('CloudedRecloud.cs'))],
   ['hold only in a yielding context', /!Simulator\.CheckYieldingContext\(false\)\) return st;/.test(tg)],
   ['hold counts unpaused time only', /GameSpeed\.Pause\) waited \+=/.test(tg)],

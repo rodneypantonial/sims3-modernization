@@ -120,7 +120,7 @@ namespace Ts3Fixes
             int n = 0, m = 0, kept = 0, keptHh = 0, nat0 = CloudedIc.LotCount(lo, hi);
             bool hh = false;
             List<ObjectSpawner> sps = new List<ObjectSpawner>();
-            List<GameObject> gone = new List<GameObject>();   // docs/370 §182: every spawn destroyed here, to leave its spawner's set
+            List<GameObject> gone = new List<GameObject>();   // docs/370 §186: every spawn destroyed here, to leave its spawner's set
             try
             {
                 if (sSgSet == null) sSgSet = typeof(ObjectSpawner).GetField("mObjectSet", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -197,7 +197,7 @@ namespace Ts3Fixes
         static MethodInfo sSgRemoveFromSpawner;
         delegate void SgRemoveFn(GameObject g, bool updateSpawnAlarms);   // bound, not Invoke: RemoveObjectFromSpawner is swapped (SpawnFixHook)
 
-        // docs/370 §182: a destroyed spawn leaves its spawner's set at once, through EA's own RemoveObjectFromSpawner (what ObjectDisposed
+        // docs/370 §186: a destroyed spawn leaves its spawner's set at once, through EA's own RemoveObjectFromSpawner (what ObjectDisposed
         // would call later). Destroy only queues the dispose [inferred: ClearSpawnedObjects destroys while enumerating that set], so the
         // re-cloud's page write and its Dangling walk still saw the dead spawn. Only objects SgClear destroyed (every one passed the
         // household / selected-Sim / in-use test above); an entry already gone is a no-op in EA's method.
@@ -243,7 +243,7 @@ namespace Ts3Fixes
                 GameObject g = retObj as GameObject;
                 if (g == null || g.HasBeenDestroyed || SgExcluded(g)) return;
                 ulong lot = SgLotAt(g.Position);
-                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot))) return;
+                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot))) return;
                 g.Destroy();
                 retObj = null;
                 SgBlockedAdd(lot, 0);
@@ -264,7 +264,7 @@ namespace Ts3Fixes
             try
             {
                 ulong lot = SgLotAt(sp.Position);
-                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot))) return false;
+                if (!CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot))) return false;
                 SgBlockedAdd(lot, 0);
                 return true;
             }
@@ -314,7 +314,7 @@ namespace Ts3Fixes
                         if (madeOnly && sSgMade.Count < kSgPendingMax) sSgMade[o.ObjectId] = true;
                         ulong lot = SgLotAt(o.Position);
                         bool hh;
-                        if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot)) && SgOneShotClearable(o, LotManager.GetLot(lot), out hh))
+                        if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot)) && SgOneShotClearable(o, LotManager.GetLot(lot), out hh))
                         {
                             SgDestroy(o);
                             SgBlockedAdd(lot, 1);

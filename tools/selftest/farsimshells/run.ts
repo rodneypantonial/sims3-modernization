@@ -83,7 +83,8 @@ const SHAPES: Shape[] = [
   ['portal: re-cloud rows not replayed', 'CloudedTimePortal.cs', 'if (!CloudedTimePortalCore.Replay(CloudedCore.TimePortalLift, (flags & CloudedCore.kFlagPaged) != 0)) return;', ['(flags & CloudedCore.kFlagPaged) != 0)) return;', 'false)) return;']],
   ['holder: never the active household lot', 'CloudedHolderCheck.cs', 'lot != null && lot == Household.ActiveHouseholdLot)) continue;', ['lot != null && lot == Household.ActiveHouseholdLot)) continue;', 'false)) continue;']],
   ['sweep: party page-in only for a born home', 'CloudedSpawnerSweep.cs', 'home != null && CbIndex(home.LotId) >= 0)) return;', ['home != null && CbIndex(home.LotId) >= 0)) return;', 'home != null)) return;']],
-  ['sweep: meteor draws loaded lots', 'CloudedSpawnerSweep.cs', 'delegate(Lot l) { return CloudedSpawnerSweepCore.MeteorLot(CbIndex(l.LotId) >= 0); }', ['MeteorLot(CbIndex(l.LotId) >= 0)', 'MeteorLot(false)']],
+  ['sweep: wildflower spring survives the drain end', 'CloudedSpawnerSweep.cs', 'WfSameSpring(ReferenceEquals(cur, spring), sWfLots != null && cur == null, started && isSpring && SeasonsManager.StartTime.Ticks == start);', ['sWfLots != null && cur == null, started', 'false, started']],
+  ['sweep: meteor draws loaded lots','CloudedSpawnerSweep.cs', 'delegate(Lot l) { return CloudedSpawnerSweepCore.MeteorLot(CbIndex(l.LotId) >= 0); }', ['MeteorLot(CbIndex(l.LotId) >= 0)', 'MeteorLot(false)']],
 ];
 const src: Record<string, string> = {};
 let shapeKilled = 0;
@@ -302,6 +303,10 @@ const MUTS: [string, string, string, string, string][] = [
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'wf place: season', 'return spring && sameList && canSpawn; }', 'return sameList && canSpawn; }'],
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'wf place: list', 'return spring && sameList && canSpawn; }', 'return spring && canSpawn; }'],
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'wf place: spawn', 'return spring && sameList && canSpawn; }', 'return spring && sameList; }'],
+  ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'wf spring: list only', 'return sameList || (listGone && sameStart); }', 'return sameList; }'],
+  ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'wf spring: start ignored', 'return sameList || (listGone && sameStart); }', 'return sameList || listGone; }'],
+  ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'wf spring: list gone ignored', 'return sameList || (listGone && sameStart); }', 'return sameList || sameStart; }'],
+  ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'wf spring: list ignored', 'return sameList || (listGone && sameStart); }', 'return listGone && sameStart; }'],
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'stock: any parent', 'return onPedestal && on; }', 'return on; }'],
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'stock: off', 'return onPedestal && on; }', 'return onPedestal; }'],
   ['SWEEP', 'CloudedSpawnerSweepCore.cs', 'party: loaded home paged', 'return hasHome && on && homeBorn; }', 'return hasHome && on; }'],

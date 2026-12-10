@@ -33,37 +33,60 @@ namespace Ts3Fixes
         static readonly List<Vector3> sHpBlind = new List<Vector3>();   // household Sims routing whose route could not be read
         static readonly Dictionary<ulong, bool> sHpLogged = new Dictionary<ulong, bool>();   // bounded by the world's lots
         static Vector3 sHpEye;
+        static int sHpScanNo;
+        static readonly Dictionary<ulong, int> sHpQuiet = new Dictionary<ulong, int>();   // lot -> last scan that found it cloudable before HpMust; bounded by the world's lots
 
         // once per scan: the household routes and the camera eye
         static void HpScanBegin(Sim[] sims)
         {
-            sHpSegs.Clear(); sHpBlind.Clear();
+            sHpSegs.Clear(); sHpBlind.Clear(); sHpScanNo++;
             if (!HpOn()) return;
             HpNpcCars(sims);
             try { sHpEye = CameraController.GetPosition(); } catch (Exception) { sHpEye = CameraController.GetTarget(); }
             foreach (Sim s in sims)
             {
                 if (s == null || !IsPlayerSim(s)) continue;
+                Vector3 at = new Vector3(); bool haveAt = false;
                 try
                 {
-                    if (s.HasBeenDestroyed || s.SimRoutingComponent == null || !s.SimRoutingComponent.IsRouting) continue;
-                    Route r = s.SimRoutingComponent.GetCurrentRoute();
-                    uint n = r == null ? 0 : r.GetNumSegments();
-                    if (n == 0) { sHpBlind.Add(s.Position); continue; }
-                    for (uint i = 0; i < n; i++)
-                    {
-                        Vector3 a, b;
-                        if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) { sHpBlind.Add(s.Position); break; }
-                        HpSeg g = new HpSeg(); g.Ax = a.x; g.Az = a.z; g.Bx = b.x; g.Bz = b.z; g.Who = s.FullName; sHpSegs.Add(g);
-                    }
+                    if (s.HasBeenDestroyed) continue;
+                    at = s.Position; haveAt = true;
+                    Route sr = null, vr = null;
+                    bool simRouting = s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting;
+                    if (simRouting) sr = s.SimRoutingComponent.GetCurrentRoute();
+                    // hhplan-1209: a Sim seated in a car, taxi, carpool or boat is carried by the vehicle's route, not its own
+                    Vehicle v = s.Parent as Vehicle;
+                    bool vehRouting = false;
+                    if (v != null) { at = v.Position; vehRouting = v.RoutingComponent != null && v.RoutingComponent.IsRouting; if (vehRouting) vr = v.RoutingComponent.GetCurrentRoute(); }
+                    int plan = CloudedHouseholdCore.RoutePlan(simRouting, HpSegCount(sr), v != null, vehRouting, HpSegCount(vr));
+                    bool blind = (plan & CloudedHouseholdCore.kBlind) != 0;
+                    if ((plan & CloudedHouseholdCore.kReadSim) != 0 && !HpAddRoute(sr, s.FullName)) blind = true;
+                    if ((plan & CloudedHouseholdCore.kReadVehicle) != 0 && !HpAddRoute(vr, s.FullName + " in vehicle")) blind = true;
+                    if (blind) sHpBlind.Add(at);
                 }
-                catch (Exception) { try { sHpBlind.Add(s.Position); } catch (Exception) { } }
+                catch (Exception) { try { sHpBlind.Add(haveAt ? at : s.Position); } catch (Exception) { } }
             }
+        }
+
+        static int HpSegCount(Route r) { try { return r == null ? 0 : (int)r.GetNumSegments(); } catch (Exception) { return 0; } }
+
+        // every segment of the route into sHpSegs; false = a segment could not be read (the caller holds the lots near the Sim)
+        static bool HpAddRoute(Route r, string who)
+        {
+            uint n = r.GetNumSegments();
+            for (uint i = 0; i < n; i++)
+            {
+                Vector3 a, b;
+                if (!r.GetSegmentStartPoint(i, out a) || !r.GetSegmentEndPoint(i, out b)) return false;
+                HpSeg g = new HpSeg(); g.Ax = a.x; g.Az = a.z; g.Bx = b.x; g.Bz = b.z; g.Who = who; sHpSegs.Add(g);
+            }
+            return true;
         }
 
         // a clouded lot the scan found cloudable: kSimRefers when a household route crosses it, kCameraNear when the eye is near
         static int HpMust(Lot lot, ulong id)
         {
+            sHpQuiet[id] = sHpScanNo;   // harness pick (hhplan-1209): no other rule holds this lot at this scan
             if (!HpOn()) return CloudedCore.kCloudable;
             float x0, z0, x1, z1;
             string why = null;
@@ -245,6 +268,19 @@ namespace Ts3Fixes
 
         static bool HpClouded(ulong id) { return CbIndex(id) >= 0 || RcIsOut(id) || RcSlicing(id) || SpiLoading(id); }   // docs/384 §2.1: a Loading lot too   // §114: a lot mid-drop is clouding
 
+        // harness (hhplan-1209): the last live scan found this clouded lot cloudable before HpMust, and it is fully out
+        static bool HpQuietNow(ulong id) { int n; return sHpQuiet.TryGetValue(id, out n) && n == sHpScanNo && !RcSlicing(id) && !SpiLoading(id); }
+
+        // harness re-cloud pick "recloud-kind:far" (hhplan-1209): no household, no rabbit hole, every household-scope Sim and the
+        // camera target farther than kCldFarM + 60 m, so the hhroute / hhcam steps find a lot no must-load holds
+        static bool HpFarLot(Lot lot)
+        {
+            if (lot.Household != null || lot.GetObjects<RabbitHole>().Length > 0) return false;
+            if (CldDist(CameraController.GetTarget(), lot) < kCldFarM + 60f) return false;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && IsPlayerSim(s) && CldDist(s.Position, lot) < kCldFarM + 60f) return false;
+            return true;
+        }
+
         // ---- harness (queue clouded-hhplan-1205): reflect_call Ts3Fixes.Fixes.HouseholdPlanCheck(op) ----
         static ulong sHpRouteLot, sHpCamLot;
         public static string HouseholdPlanCheck(string op)
@@ -264,32 +300,66 @@ namespace Ts3Fixes
                     case "hhcam":
                     {
                         if (sel == null) return "clouded-household: " + a[0] + " no selected Sim";
-                        Lot pick = null; float best = float.MaxValue;
+                        // hhplan-1209: only a lot the last live scan found cloudable with no other rule holding it (sHpQuiet) and
+                        // fully out (not slicing, not loading). 1208 sv-clouded-hhplan: the route lot was mid page-in (a festival
+                        // pin after the re-cloud flush) and the camera lot an NPC home an NPC was heading to, so neither page-in was ours
+                        Lot pick = null; float best = float.MaxValue; int far = 0;
                         foreach (Lot l in LotManager.AllLots)
                         {
                             if (l == null || l.IsWorldLot || !HpClouded(l.LotId) || l.LotId == sHpRouteLot || l.LotId == sHpCamLot) continue;
                             float d = CldDist(sel.Position, l);
-                            if (d > kCldFarM + 20f && d < best) { best = d; pick = l; }
+                            if (d <= kCldFarM + 20f) continue;
+                            far++;
+                            if (!HpQuietNow(l.LotId)) continue;
+                            if (d < best) { best = d; pick = l; }
                         }
-                        if (pick == null) return "clouded-household: " + a[0] + " no far clouded lot";
-                        Vector3 c = pick.GetCenterPosition();
+                        if (pick == null) return "clouded-household: " + a[0] + " no quiet far clouded lot (far " + far + ")";
+                        float x0, z0, x1, z1;
+                        if (!HpBox(pick, out x0, out z0, out x1, out z1)) return "clouded-household: " + a[0] + " lot box unreadable";
+                        Vector3 sp = sel.Position;
                         if (a[0] == "hhcam")
                         {
+                            float ex, ez, tx, tz;   // eye 200 m from the lot (< kCldFarM), target 60 m further (> kCldFarM): only the eye rule pages it
+                            if (!CloudedHouseholdCore.CamPlace(sp.x, sp.z, x0, z0, x1, z1, kCldFarM - 50f, 60f, out ex, out ez, out tx, out tz)) return "clouded-household: hhcam no camera place";
                             sHpCamLot = pick.LotId;
-                            CameraController.SetPositionAndTarget(c + new Vector3(0f, 40f, 0f), c + new Vector3(400f, 0f, 0f));
+                            float ty = World.GetTerrainHeight(tx, tz);
+                            CameraController.SetPositionAndTarget(new Vector3(ex, Math.Max(World.GetTerrainHeight(ex, ez), ty) + 30f, ez), new Vector3(tx, ty, tz));
                             return "clouded-household: hhcam lot=0x" + pick.LotId.ToString("X16") + " dist=" + (int)best;
                         }
+                        // a straight walk through the lot to land past its far side: on the world lot, not the sea, terrain height
+                        // (1208 and every earlier hhplan run: the mirrored goal kept a mirrored height, so EA's plan failed with
+                        // FailedBecauseNoPathToDestination and the Sim never routed)
+                        Vector3 p = new Vector3(); bool found = false; int tried = 0;
+                        for (int k = 0; k < CloudedHouseholdCore.kRouteGoals && !found; k++)
+                        {
+                            float gx, gz;
+                            if (!CloudedHouseholdCore.RouteGoal(k, sp.x, sp.z, x0, z0, x1, z1, out gx, out gz)) continue;
+                            tried++;
+                            if (!CloudedHouseholdCore.SegHitsBox(sp.x, sp.z, gx, gz, x0, z0, x1, z1, 0f)) continue;
+                            if ((TerrainType)World.GetTerrainType(gx, gz, 0) == TerrainType.WorldSea) continue;
+                            Lot at = LotManager.GetLotAtPoint(new Vector3(gx, 0f, gz));
+                            if (at != null && !at.IsWorldLot) continue;
+                            p = new Vector3(gx, World.GetTerrainHeight(gx, gz), gz); found = true;
+                        }
+                        if (!found) return "clouded-household: hhroute lot=0x" + pick.LotId.ToString("X16") + " no land goal past the lot (tried " + tried + ")";
                         sHpRouteLot = pick.LotId;
-                        Vector3 p = c + (c - sel.Position);   // mirrored past the lot centre: the straight route crosses the lot
                         Terrain.GoHere go = Terrain.GoHere.GetSingleton(sel, p).CreateInstance(Terrain.Singleton, sel, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true) as Terrain.GoHere;
                         if (go == null) return "clouded-household: hhroute no go-here";
                         go.SetDestination(p, Terrain.GoHere.DestinationType.OnTerrain);
-                        return "clouded-household: hhroute lot=0x" + pick.LotId.ToString("X16") + " dist=" + (int)best + " queued=" + (sel.InteractionQueue.Add(go) ? 1 : 0);
+                        return "clouded-household: hhroute lot=0x" + pick.LotId.ToString("X16") + " dist=" + (int)best + " queued=" + (sel.InteractionQueue.Add(go) ? 1 : 0)
+                            + " goal=" + (int)p.x + "," + (int)p.y + "," + (int)p.z;
                     }
-                    case "expect":   // expect route|cam: the picked lot is in (paged in) now
+                    case "expect":   // expect route|cam: the picked lot is in (paged in) now; the rest says why not (triage)
                     {
-                        ulong id = a.Length > 1 && a[1] == "cam" ? sHpCamLot : sHpRouteLot;
-                        return "clouded-household: expect " + (a.Length > 1 ? a[1] : "route") + " lot=0x" + id.ToString("X16") + " in=" + (id != 0 && !HpClouded(id) ? 1 : 0);
+                        bool cam = a.Length > 1 && a[1] == "cam";
+                        ulong id = cam ? sHpCamLot : sHpRouteLot;
+                        string s0 = "clouded-household: expect " + (a.Length > 1 ? a[1] : "route") + " lot=0x" + id.ToString("X16") + " in=" + (id != 0 && !HpClouded(id) ? 1 : 0);
+                        Lot el = id == 0 ? null : LotManager.GetLot(id);
+                        if (el == null) return s0;
+                        if (cam) return s0 + " eye=" + (int)CldDist(CameraController.GetPosition(), el) + " target=" + (int)CldDist(CameraController.GetTarget(), el);
+                        float bx0, bz0, bx1, bz1; int hits = 0;
+                        if (HpBox(el, out bx0, out bz0, out bx1, out bz1)) foreach (HpSeg g in sHpSegs) if (CloudedHouseholdCore.SegHitsBox(g.Ax, g.Az, g.Bx, g.Bz, bx0, bz0, bx1, bz1, 1f)) hits++;
+                        return s0 + " routing=" + (sel != null && sel.IsRouting ? 1 : 0) + " segs=" + sHpSegs.Count + " crossing=" + hits;
                     }
                     case "hhhome":   // the active home never clouds: a direct re-cloud attempt must refuse
                     {

@@ -130,7 +130,7 @@ namespace Ts3Fixes
         public class FoLotHook
         {
             public void ReactHook(float timePassed, bool simulateFullLot)
-            {
+            { if (FpoReactSkip((Lot)(object)this)) return;   // docs/399 S2: the frozen lot's broadcasters
                 if (sFoGen != FarSwGen()) FoRefresh();
                 if (!sFoHook) { ReactOrig(timePassed, simulateFullLot); return; }
                 Lot lot = (Lot)(object)this;

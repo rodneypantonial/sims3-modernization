@@ -18,6 +18,10 @@ namespace Ts3Fixes
         public static bool WfSkip(bool on, int listCount, bool headBorn, bool canSpawn) { return on && listCount > 0 && headBorn && canSpawn; }
         // S9 at page-in: the same spring is still on (EA's list unchanged) and EA would still spawn
         public static bool WfPlace(bool spring, bool sameList, bool canSpawn) { return spring && sameList && canSpawn; }
+        // the spring that drew the lot: EA's list unchanged, or the drain ended (ClearSpringSpawnAlarm nulls the list after the last
+        // pop, also when that pop was our skip) inside a season that started when the skip ran. A later spring builds a new list
+        // and starts at a later time, so neither branch holds for it.
+        public static bool WfSameSpring(bool sameList, bool listGone, bool sameStart) { return sameList || (listGone && sameStart); }
 
         // S21: pedestal stock is random content to the census
         public static bool Stock(bool onPedestal, bool on) { return onPedestal && on; }

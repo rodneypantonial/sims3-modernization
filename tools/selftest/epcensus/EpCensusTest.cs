@@ -48,7 +48,7 @@ static class EpCensusTest
         Check(made.Count == 2 && made[0] == 0xFFD200F622D36F60UL && made[1] == 0xFFD200F622D36F70UL, "B: made = new ids once, lot content left");
         Check(CloudedEpCensusCore.Made(after, before).Count == 0, "B: nothing made when the roll destroys");
 
-        // §168 B2: real fix2c lines. Copper Quarry replay spawn=22 made=0 (the new object not in the lot vector yet) and the
+        // §170 B2: real fix2c lines. Copper Quarry replay spawn=22 made=0 (the new object not in the lot vector yet) and the
         // EA TravelComplete DiveWellFragment on 0xF5900029235C4D10 (no replay line): each point's own treasure, kept by origin only
         string copper = "ts3fixes: cloudedborn: tomb treasure replay lot=0x6C11002A4B3CE350 chests=8 treasure=31 spawn=22 made=0";
         string dive = "ts3fixes: cloudedborn: objdiff lot=0xF5900029235C4D10 via=pagein basis=identity total=1 shown=1 missing=0[] extra=1[id=0xFFD200F623AF1250 class=DiveWellFragment key=0x319E4F1D-0x00000000-0x0000000000000000 name=x src=native+script parent=TableEndTomb:0x6C11002A6AD28960 slot=0xA820F8A6 lot=this level=-1] moved=0[] nativeonly=0[]";
@@ -68,26 +68,29 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.RemadeRelease(2, 2, 2) == 0, "195: no panel lost = a kept panel is an extra");
         Check(CloudedEpCensusCore.RemadeRelease(1, 3, 2) == 0, "195: lot has more than the mark = nothing lost");
         Check(CloudedEpCensusCore.RemadeRelease(2, 0, 0) == 0, "195: nothing kept");
-
-        // §168 3: mark N with a Sim's in-vector item vs a page-in without it (0xF5900029194B7BF0 shape): equal at both ends
+        // §170 3: mark N with a Sim's in-vector item vs a page-in without it (0xF5900029194B7BF0 shape): equal at both ends
         Check(CloudedEpCensusCore.LotCount(24, 2) == CloudedEpCensusCore.LotCount(22, 0), "3: Sim content out of the mark count");
         Check(CloudedEpCensusCore.LotCount(23, 1) == CloudedEpCensusCore.LotCount(24, 2), "3: Sim content out of both ends");
         Check(CloudedEpCensusCore.LotCount(23, 0) != CloudedEpCensusCore.LotCount(22, 0), "3: lot content still counts");
-        // §169: the unlisted, unparented Spirit of the fix2e Egypt lots (mark 93 / worth 5121, page-in 92 / 5096: unlisted=1[...Spirit v=25 parent=none])
+        // §171: the unlisted, unparented Spirit of the fix2e Egypt lots (mark 93 / worth 5121, page-in 92 / 5096: unlisted=1[...Spirit v=25 parent=none])
         Check(CloudedEpCensusCore.UnlistedSpiritOut(true, false), "169: unlisted unparented Spirit is no lot content");
         Check(!CloudedEpCensusCore.UnlistedSpiritOut(true, true), "169: a parented Spirit still counts");
         Check(!CloudedEpCensusCore.UnlistedSpiritOut(false, false), "169: another unlisted object still counts");
 
-        // §173: SU station pieces (0x29BC0050C0AD99A0: mark 9 / worth 2720, page-in 13 / 6720 with the 4 slot children of the pending station)
+        // §182: SU station pieces (0x29BC0050C0AD99A0: mark 9 / worth 2720, page-in 13 / 6720 with the 4 slot children of the pending station)
         Check(CloudedEpCensusCore.StationPieceOut(true, true, true), "173: a piece of a station marked assembly-pending is no lot content");
         Check(!CloudedEpCensusCore.StationPieceOut(true, true, false), "173: a piece of a station marked assembled still counts");
         Check(!CloudedEpCensusCore.StationPieceOut(false, true, true), "173: a non-piece child of the station still counts");
         Check(!CloudedEpCensusCore.StationPieceOut(true, false, true), "173: a piece not parented to a station still counts");
-        // §174: save-basis round trip, Egypt 0xF5900029D8C915A0 124/123 and China 0xADE500295BB04B30 62/61 (extra Spirit, parent none)
+        // §198: TB 0x6C11002FED8BD860 fire station, page-in 297/294: 3 FirefighterPoleRim made by the 3 poles' own OnStartup
+        Check(CloudedEpCensusCore.StartupChildOut(true, true), "198: an object made in its pole's own startup, pole alive, is the pole's");
+        Check(!CloudedEpCensusCore.StartupChildOut(false, true), "198: an untagged rim (unpaired) still counts");
+        Check(!CloudedEpCensusCore.StartupChildOut(true, false), "198: a tagged object whose pole is gone or not a pole still counts");
+        // §183: save-basis round trip, Egypt 0xF5900029D8C915A0 124/123 and China 0xADE500295BB04B30 62/61 (extra Spirit, parent none)
         Check(CloudedEpCensusCore.LooseSpiritOut(true, false), "174: a listed unparented Spirit is no lot content");
         Check(!CloudedEpCensusCore.LooseSpiritOut(true, true), "174: a parented Spirit still counts");
         Check(!CloudedEpCensusCore.LooseSpiritOut(false, false), "174: another unparented object still counts");
-        // §175: MF 0x5DE50049F4EC9F50 229/227, extra Nullx2 named DynamicSlot (key ...037F), hidden
+        // §184: MF 0x5DE50049F4EC9F50 229/227, extra Nullx2 named DynamicSlot (key ...037F), hidden
         Check(CloudedEpCensusCore.FootprintOut(true, true, true, false), "175: a hidden unparented DynamicSlot Null is no lot content");
         Check(!CloudedEpCensusCore.FootprintOut(false, true, true, false), "175: a non-Null with the key still counts");
         Check(!CloudedEpCensusCore.FootprintOut(true, false, true, false), "175: a prop Null (other key) still counts");
@@ -178,7 +181,7 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { bad2 }) == "len", "E: why len");
         Check(CloudedEpCensusCore.StationWhy(mk, mk, new List<CloudedEpCensusCore.Station> { sw(ST, true, 0), sw(ST, true, 4) }) == "pieces", "E: why pieces wins over pending");
 
-        // §184: pending at the mark (0 pieces), assembled now, the 4 pieces late (out of the now-ids and the lot piece count)
+        // §197: pending at the mark (0 pieces), assembled now, the 4 pieces late (out of the now-ids and the lot piece count)
         List<ulong> mkL = new List<ulong>(mk), nowL = new List<ulong>(mk);
         List<ulong> r5 = CloudedEpCensusCore.StationRemade(mkL, nowL, new List<CloudedEpCensusCore.Station> { st(true, new List<ulong>(), nu) }, 0, null, nu);
         Check(r5 != null && r5.Count == 0, "184: late pieces missing from the now-ids, none counted: accepted");

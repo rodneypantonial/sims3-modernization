@@ -60,6 +60,15 @@ static class RhQueryTest
         Check(!CloudedRhQueryCore.Away(CloudedRhQueryCore.kUnknown, "?") && !CloudedRhQueryCore.Away(CloudedRhQueryCore.kUnknown, null), "unreadable caller pages in");
         Check(!CloudedRhQueryCore.Away(CloudedRhQueryCore.kAll, "NRaas.X.Y"), "classified site keeps its class");
         Check(!CloudedRhQueryCore.Away(CloudedRhQueryCore.kUnknown, "ScriptCore.X.Y") && !CloudedRhQueryCore.Away(CloudedRhQueryCore.kUnknown, "System.X.Y"), "runtime frames are not mods");
+        // rerun-open-1209: exact not-there site (InitAmbientSounds) without kCloudedRhAway, household-on-out keeps the page-in
+        const string amb = "Sims3.Gameplay.Abstracts.RabbitHole.InitAmbientSounds";
+        Check(CloudedRhQueryCore.ExactNotThere(amb) && !CloudedRhQueryCore.ExactNotThere("Sims3.Gameplay.X.Y") && !CloudedRhQueryCore.ExactNotThere(null), "exact not-there site");
+        Check(CloudedRhQueryCore.NotThere(CloudedRhQueryCore.kAway, amb, false, false), "ambient: not there with away off");
+        Check(!CloudedRhQueryCore.NotThere(CloudedRhQueryCore.kAway, amb, true, true), "ambient: household on out lot pages in even with away on");
+        Check(!CloudedRhQueryCore.NotThere(CloudedRhQueryCore.kUnknown, amb, false, false), "ambient unregistered: pages in");
+        Check(!CloudedRhQueryCore.NotThere(CloudedRhQueryCore.kAway, "Sims3.Gameplay.X.Y", false, false), "other away site needs the switch");
+        Check(CloudedRhQueryCore.NotThere(CloudedRhQueryCore.kAway, "Sims3.Gameplay.X.Y", true, true), "other away site with switch (hh guard not read)");
+        Check(!CloudedRhQueryCore.NotThere(CloudedRhQueryCore.kUnknown, "Sims3.Gameplay.X.Y", true, false), "unregistered EA site pages in");
         Console.WriteLine(sFails == 0 ? "rhquery core: ok" : "rhquery core: " + sFails + " FAIL");
         return sFails == 0 ? 0 : 1;
     }

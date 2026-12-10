@@ -173,7 +173,7 @@ namespace Ts3Fixes
             CbLotState st = CbState(lot, id, null, carriedHidden);
             CbSpawnOut(st, spawned ?? CbSpawned());
             if (via != null && st.Fx + st.Spawn > 0) CbDiag(CloudedCore.LeftOutLine(id, via, st.Fx, st.Spawn));   // null = a repeated wait probe, not a check
-            // §168 diag: what the count holds beyond the listed ids and no-script keys (mark N vs page-in with equal hash), same line at both ends
+            // §170 diag: what the count holds beyond the listed ids and no-script keys (mark N vs page-in with equal hash), same line at both ends
             int residual = st.Count - st.Ids.Count - st.NoScript.Count;
             if (via != null && (residual != 0 || st.SimHeldVec > 0 || st.Unlisted.Count > 0 || st.Late > 0) && sCbPartsLines < 300)
             {

@@ -111,11 +111,11 @@ namespace Ts3Fixes
 
         static readonly Dictionary<ulong, bool> sSpDueLogged = new Dictionary<ulong, bool>();   // one line per born lot (bounded by the list)
 
-        // CbScan: live rule for a born lot (kCloudable = may stay out)
+        // CbScan: live rule for a born lot (kCloudable = may stay out); festival fact through FlDue (docs/370 sec. 164: window / kick with a page-out snapshot)
         static int CbSpecialMust(Lot lot, ulong id)
         {
             // §70.4: the key ask first, before EA's opportunities ask
-            int due = CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival,
+            int due = CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),
                 lot.IsDivingLot, lot.CommercialLotSubType == CommercialLotSubType.kBeach, CbSpecialLift(), CbAnyLifeguard);
             if (due == CloudedSpecialCore.kStay) return CloudedCore.kCloudable;
             if (!sSpDueLogged.ContainsKey(id)) { sSpDueLogged[id] = true; CbDiag("cloudedborn: special due lot=0x" + id.ToString("X16") + " kind=" + CloudedSpecialCore.DueName(due)); }
@@ -134,7 +134,8 @@ namespace Ts3Fixes
         {
             ulong id = lot.LotId;
             CbReplayStep(id, "special state", ref fail, delegate { CbSpecialState(lot, "pagein"); });
-            CbReplayStep(id, "seasonal marker", ref fail, delegate { foreach (SeasonalLotMarker m in lot.GetObjects<SeasonalLotMarker>()) if (m != null) m.UpdateSeason(false); });
+            CbReplayStep(id, "seasonal marker", ref fail, delegate { SmMarkerReplay(lot); });   // UpdateSeason; docs/370 §161 M2/M5 missed kick first (switch)
+            CbReplayStep(id, "festival lights", ref fail, delegate { CbFestivalLights(lot); });   // docs/clouded-mutations-seasons M3
             CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });
             CbReplayStep(id, "tomb treasure", ref fail, delegate { CbTreasureReplay(lot, flags); });
         }
@@ -167,7 +168,7 @@ namespace Ts3Fixes
             bool lifted = (CloudedCore.SpecialLift & CloudedCore.kSpTreasure) != 0;
             if (!CloudedEpCensusCore.TreasureRollDue(sSpTravelDone, lifted, rowFlags))
             {
-                // §168: why no roll here (EA's TravelComplete rolls a lot paged in before it; the check keeps that roll)
+                // §180: why no roll here (EA's TravelComplete rolls a lot paged in before it; the check keeps that roll)
                 if (lot.GetObjects<TreasureSpawnPoint>().Length > 0)
                     CbDiag("cloudedborn: tomb treasure skip lot=0x" + lot.LotId.ToString("X16") + " travel=" + (sSpTravelDone ? 1 : 0) + " lift=" + (lifted ? 1 : 0) + " paged=" + ((rowFlags & CloudedEpCensusCore.kRowPaged) != 0 ? 1 : 0));
                 return;
@@ -184,14 +185,14 @@ namespace Ts3Fixes
                 finally { RelicStatTracking.sCollectableRelicWeightCache.Clear(); RelicStatTracking.sCollectableRelicWeightCache = null; }
             }
             // §165 B: what the roll made is EA's TravelComplete roll, not lot-file content: kept beside the layer like a script spawn.
-            // §168: a spawn point's roll is read from the point itself (the new object is not in the lot vector yet: made=0 spawn=22);
+            // §180: a spawn point's roll is read from the point itself (the new object is not in the lot vector yet: made=0 spawn=22);
             // the id diff stays for chests and treasure components
             int made = CbTreasureKeepPoints(sp, lot.LotId, rowFlags, false) + CbTreasureKeepChests(lot.GetObjects<TreasureChest>(), lot.LotId, rowFlags, false);
             foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null && CbKeepLate(g, lot.LotId, false, true)) made++; }
             if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points + " made=" + made);
         }
 
-        // §168: each spawn point's treasure kept by origin (CloudedEpCensusCore.TreasureKeep); returns how many were newly kept
+        // §180: each spawn point's treasure kept by origin (CloudedEpCensusCore.TreasureKeep); returns how many were newly kept
         static int CbTreasureKeepPoints(TreasureSpawnPoint[] sp, ulong lotId, uint rowFlags, bool atCheck)
         {
             int n = 0;
@@ -206,7 +207,7 @@ namespace Ts3Fixes
             }
             return n;
         }
-        // §169: a chest's keystone panel made by the roll (ResetTreasureChestSettings destroys the old one and parents a new
+        // §171: a chest's keystone panel made by the roll (ResetTreasureChestSettings destroys the old one and parents a new
         // TreasureChestKeystonePanel to slot 0; not in the lot vector yet, so the id diff misses it: 6C11 Egypt 231/230) is kept by the same rule
         static int CbTreasureKeepChests(TreasureChest[] cs, ulong lotId, uint rowFlags, bool atCheck)
         {
@@ -223,7 +224,7 @@ namespace Ts3Fixes
             return n;
         }
         static readonly FieldInfo sSpTreasureF = typeof(TreasureSpawnPoint).GetField("mSpawnedTreasure", BindingFlags.Instance | BindingFlags.NonPublic);
-        // §168, at the lot's check (CbFinish, born rows): EA's own TravelComplete roll on a lot paged in before it (no replay line,
+        // §180, at the lot's check (CbFinish, born rows): EA's own TravelComplete roll on a lot paged in before it (no replay line,
         // 0xF5900029235C4D10 DiveWellFragment) is kept by the same rule as our replay's
         static void CbTreasureCheck(Lot lot, ulong id)
         {
@@ -232,7 +233,7 @@ namespace Ts3Fixes
             if (sp.Length == 0 && cs.Length == 0) return;
             if (sSpTreasureF == null) { CbDiag("cloudedborn: tomb treasure replay missing TreasureSpawnPoint.mSpawnedTreasure"); return; }
             uint rowFlags = CloudedIc.Expect(Lo(id), Hi(id), 3);
-            int n = CbTreasureKeepPoints(sp, id, rowFlags, true) + CbTreasureKeepChests(cs, id, rowFlags, true);   // §169: chest panels too
+            int n = CbTreasureKeepPoints(sp, id, rowFlags, true) + CbTreasureKeepChests(cs, id, rowFlags, true);   // §171: chest panels too
             try { CbPairRemade(lot, id); } catch (Exception x) { DiagLine("cloudedborn: remade-pair lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §195
             if (n > 0) CbDiag("cloudedborn: tomb treasure check lot=0x" + id.ToString("X16") + " points=" + sp.Length + " chests=" + cs.Length + " kept=" + n + " travel=" + (sSpTravelDone ? 1 : 0));
         }

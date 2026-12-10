@@ -234,6 +234,15 @@ namespace Ts3Fixes
             return left > 0 ? left : 0;
         }
 
+        // harness deadrel census: ghost alarms that went missing against the reference. A held urn (paged out, born-parked or
+        // born-script held) keeps its alarm as HadAlarm and gets it back at page-in (UrnAlarmAtIn), so it counts as present
+        // (1209: SV/BP cemetery re-cloud read "ghost-lost 1" for the urn it had just held). reference < 0 (none yet) gives 0.
+        public static int GhostLost(int reference, int liveAlarms, int heldAlarms)
+        {
+            int lost = reference - liveAlarms - heldAlarms;
+            return lost > 0 ? lost : 0;
+        }
+
         // A dead description in an urn is of known, non-player scope only when it has no household and no live Sim; any other
         // shape falls back to the player check (unknown = household).
         public static bool DeadDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)
@@ -407,9 +416,30 @@ namespace Ts3Fixes
         // the new-game flag for EpVenueExempt: the one recorded at B4. EA's PlayFlowState.Shutdown sets GameStates.IsNewGame false
         // before the end-of-run ids op, so the live flag is false there on every new game (1208l RV / BB: never exempted).
         public static bool EpVenueNewGame(bool atB4, bool live) { return atB4; }
+        // A type EA never counts as present (alwaysMissing: parks, CbEpVenues sEpAlwaysMissing) is re-placed on its target even when
+        // the lot already has that type (l3 1208n: SV Central Park gone 129 new 669, BP Bridgeport Acres gone 39 new 577, both
+        // kBigPark before and after): exempt then only when no reference id survived (allGone, EA's bulldoze), so a same-type lot
+        // that kept any object stays a real difference.
         public static bool EpVenueExempt(bool target, bool newGame, bool commercialBefore, int subBefore, bool commercialNow, int subNow, int[] venueSubs)
         {
-            return target && newGame && commercialNow && venueSubs != null && Array.IndexOf(venueSubs, subNow) >= 0 && !(commercialBefore && subBefore == subNow);
+            return EpVenueExempt(target, newGame, commercialBefore, subBefore, commercialNow, subNow, venueSubs, null, false);
+        }
+        public static bool EpVenueExempt(bool target, bool newGame, bool commercialBefore, int subBefore, bool commercialNow, int subNow, int[] venueSubs,
+            int[] alwaysMissing, bool allGone)
+        {
+            if (!target || !newGame || !commercialNow || venueSubs == null || Array.IndexOf(venueSubs, subNow) < 0) return false;
+            if (!(commercialBefore && subBefore == subNow)) return true;
+            return allGone && alwaysMissing != null && Array.IndexOf(alwaysMissing, subNow) >= 0;
+        }
+        // true when no id of want is in now (a full rebuild); false for an empty want (nothing to judge)
+        public static bool AllGone(List<ulong> want, List<ulong> now)
+        {
+            if (want == null || want.Count == 0) return false;
+            if (now == null) return true;
+            Dictionary<ulong, bool> s = new Dictionary<ulong, bool>();
+            foreach (ulong v in now) s[v] = true;
+            foreach (ulong v in want) if (s.ContainsKey(v)) return false;
+            return true;
         }
         // reference walk: a game object is on the lot (a holder hit) unless a Sim, gone, elsewhere, or a Lot read by an NPC
         // (a household / unknown-scope description pointing at the lot still holds it: household untouched)

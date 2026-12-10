@@ -9976,6 +9976,98 @@ static void TestBnmShare() {
     }
 }
 
+// [RouteSnap] SkipDeadCuts (docs/66 §8.2): with no image reader SpStart takes no +0x918 hold and builds no version, but the
+// dirty set, key records, world / epoch move, door tables and g_spKeysDirty end exactly as after a real cut; a reader turning
+// on gets a full build, equal to live
+static LONG g_tsAcqN;
+static LONG __fastcall TsAcqCount(void* l, void* e, const DWORD* t) { g_tsAcqN++; return SfAcq(l, e, t); }
+static SpKeyBox g_tsKeys[2][2][kSpKeys];
+static void TestSnapSkipDead() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG skip0 = g_spSkipDead, mode0 = k.spMode, p40 = k.snP4Mode;
+    struct Obs { LONG epochD, epochsD, invD, keysDirty, valid[2][3], cutsD, skippedD, acq; DWORD flags[2]; };
+    auto run = [&](LONG skip) {
+        Obs o;
+        memset(&o, 0, sizeof(o));
+        SfSetup(11);
+        g_spLot = &kSpLotNone, g_spAuditEvery = 0, k.spMode = 0, k.snP4Mode = 0, g_spSkipDead = skip;
+        g_spAcq = TsAcqCount, g_tsAcqN = 0;
+        g_spDoorN = 0;
+        auto doors = [&] { for (u64 l = 1; l <= 3; l++) { SpDoorLot* d = SpDoorLotFor(l, true); d->n = 0, d->valid = 1, d->epoch = g_spEpoch; } };
+        doors();
+        const LONG e0 = g_spEpoch, n0 = k.spEpochs, i0 = k.spDoor[3], c0 = k.spCuts, s0 = g_spSkipped;
+        g_spKeysDirty = 0;
+        SpStart();  // a new routing world: epoch move in both arms
+        doors();
+        g_spKeysDirty = 0;
+        for (int i = 0; i < 30; i++) { SfStep(); if (i % 3 == 0) SpStart(); }  // ordinary marks: no epoch, key records kept
+        o.flags[0] = g_spD.flags;
+        memcpy(g_tsKeys[skip][0], g_spKeys, sizeof(g_spKeys));
+        for (int l = 0; l < 3; l++) o.valid[0][l] = SpDoorLotFor(l + 1, false)->valid;
+        SpLockD();
+        g_spD.flags |= SPD_EPOCH;  // a world event 7 seen between cuts (SpNote's own door invalidation is not this test)
+        SpUnlockD();
+        SfStep();
+        SpStart();
+        o.flags[1] = g_spD.flags;
+        memcpy(g_tsKeys[skip][1], g_spKeys, sizeof(g_spKeys));
+        for (int l = 0; l < 3; l++) o.valid[1][l] = SpDoorLotFor(l + 1, false)->valid;
+        o.epochD = g_spEpoch - e0, o.epochsD = k.spEpochs - n0, o.invD = k.spDoor[3] - i0, o.keysDirty = g_spKeysDirty;
+        o.cutsD = k.spCuts - c0, o.skippedD = g_spSkipped - s0, o.acq = g_tsAcqN;
+        return o;
+    };
+    const Obs off = run(0);
+    SfTeardown();
+    const Obs on = run(1);
+    // invariants equal with skip on and off
+    assert(off.epochD == 2 && on.epochD == 2 && off.epochsD == on.epochsD && off.invD == on.invD && off.invD == 6);
+    assert(off.keysDirty == 1 && on.keysDirty == 1 && off.flags[0] == on.flags[0] && !off.flags[1] && !on.flags[1]);
+    assert(!memcmp(off.valid, on.valid, sizeof(on.valid)) && !on.valid[1][0] && !on.valid[1][2]);
+    assert(!memcmp(g_tsKeys[0][0], g_tsKeys[1][0], sizeof(g_spKeys)) && !memcmp(g_tsKeys[0][1], g_tsKeys[1][1], sizeof(g_spKeys)));
+    // off builds 12 versions under the lock; on builds none, takes no lock, keeps no version
+    assert(off.cutsD == 12 && off.acq == 12 && on.cutsD == 0 && on.skippedD == 12 && on.acq == 0 && !g_spCur);
+    // each reader alone turns the build back on; the first cut after skips is a full build equal to live
+    assert(!SpHasReader());
+    k.spMode = 1; assert(SpHasReader()); k.spMode = 0;
+    k.snP4Mode = 2; assert(SpHasReader()); k.snP4Mode = 0;
+    g_spLot = &kSpLotCopyRef; assert(SpHasReader());
+    const LONG fb0 = k.spFullBuilds, m0 = SfMisSum();
+    SfStep();
+    SpStart();
+    assert(g_spCur && k.spFullBuilds == fb0 + 1);
+    SpAudit(g_spCur, g_sf.world);  // fills the lazy tiles, then every image against live
+    assert(SfMisSum() == m0);
+    g_spLot = &kSpLotNone, g_spAuditEvery = 1;
+    const LONG c1 = k.spCuts, a1 = k.spAudits[SP_R];
+    SfStep();
+    SpStart();  // the audit is a reader: incremental cut and its audit
+    assert(k.spCuts == c1 + 1 && k.spFullBuilds == fb0 + 1 && k.spAudits[SP_R] == a1 + 1 && SfMisSum() == m0);
+    // reader off again: the version and its images are freed at the next START
+    g_spAuditEvery = 0;
+    const LONG v0 = k.spVersionsLive, f0 = g_spSkipFreed, kb0 = k.spKB;
+    SpStart();
+    assert(!g_spCur && k.spVersionsLive == v0 - 1 && g_spSkipFreed == f0 + 1 && k.spKB < kb0 && !g_spB.p && !g_spBnmRaw.p);
+    // SkipDeadCuts=0: the old path (a version built with no reader)
+    g_spSkipDead = 0;
+    SpStart();
+    assert(g_spCur && k.spCuts == c1 + 2);
+    {  // the ini default (ApplySnapImages): no key = on; 0 = off; any other value = on
+        wchar_t tmp[MAX_PATH], ini[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp), GetTempFileNameW(tmp, L"sds", 0, ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        WritePrivateProfileStringW(L"RouteSnap", L"Mode", L"0", ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        WritePrivateProfileStringW(L"RouteSnap", L"SkipDeadCuts", L"0", ini);
+        assert(SpSkipDeadIni(ini) == 0);
+        WritePrivateProfileStringW(L"RouteSnap", L"SkipDeadCuts", L"1", ini);
+        assert(SpSkipDeadIni(ini) == 1);
+        DeleteFileW(ini);
+    }
+    g_spAcq = SfAcq;
+    SfTeardown();
+    g_spSkipDead = skip0, k.spMode = mode0, k.snP4Mode = p40, g_spDoorN = 0;
+}
+
 static void TestSnapImages() {
     Ts3nCounters& k = ts3native_counters;
     static DWORD simTid;
@@ -10045,6 +10137,7 @@ static void TestSnapImages() {
     g_async.state = st;
     assert(k.spCutSkip[0] == 1 && k.spCuts == c0 + 1 && *(LONG*)(g_sf.world + 0x918 + 0x20) == 0);
     SfTeardown();
+    TestSnapSkipDead();
     // door channel (GetOption2, optHi = 0x84000000 | code << 16): lot 0x300000123, two doors, the second with an owner list
     auto msg = [](DWORD code, DWORD v) { return SpDoorMsg(v, 0x84000000 | code << 16); };
     g_spEpoch = 5;
@@ -14992,6 +15085,7 @@ static void TestCombasePattern() {
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);  // a crash keeps what was printed
     if (argc > 1 && !strcmp(argv[1], "--jitnorm")) return JnCli(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
     if (argc > 1 && !strcmp(argv[1], "--clouded")) return TestClouded(), 0;  // docs/370 P2: the clouded checks alone (no timing asserts)  // docs/537 §34: the CoreModMatch rows (tools/jit-hot.ts)
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG {
         char at[160];
@@ -15011,6 +15105,7 @@ int main(int argc, char** argv) {
     assert(UdKeyLen("01234567890123456789: longwordpastthekeylength") == kUdKeyLen);   // never past the key buffer
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
+    if (argc > 1 && !strcmp(argv[1], "--snapskip")) return QueryPerformanceFrequency(&g_qpf), TestSnapSkipDead(), 0;  // docs/94 §25 alone (mutation runs)
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     // 16-aligned: never across a page boundary (Readable takes one region; the pages of .data split by write history)
     alignas(16) static u8 buf[16] = {0x3D, 0x00, 0x08, 0x00, 0x00, 0x76, 0x2C, 0xB8, 0x00, 0x08, 0x00, 0x00, 0x50};

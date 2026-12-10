@@ -44,12 +44,21 @@ const shape: [string, boolean][] = [
   ['joins capped in ETA order', /PreloadCore\.Admit\(etas, sPlLots\.Count, cap\)/.test(pr)],
   ['requests go through the seam', /if \(!PsRequest\(ids\[k\], "preload", etas\[k\]\)\) continue;/.test(pr)],
   ['world change resets the ring', /if \(sPlEpoch != sCbEpoch\)/.test(pr)],
-  ['re-cloud refuses ring members', /if \(PlHeld\(id\)\) return "recloud: REFUSED/.test(rcl)],
+  ['re-cloud refuses ring members', /if \(PlHeld\(id\)\) \{ ans\[0\] = "recloud: REFUSED/.test(rcl)],
   ['seam: one page-in per frame within the slack bank or its fill floor', /CloudedCore\.SlackGo\(ref sPsBank, ref sPsLastUs, tickMs,/.test(ps) && /CbPageIn\(best\.Id, best\.Reason\);/.test(ps)],
   ['seam: requests in by another path dropped', /sPsQueue\.RemoveAll\(x => CbIndex\(x\.Id\) < 0\);/.test(ps)],
   ['log lines', ['clouded-preload: start lot=0x', 'clouded-preload: done lot=0x', 'clouded-preload: cancel lot=0x', 'clouded-preload: release lot=0x'].every(t => pr.includes(t))],
   ['native cap op before the mode gate', /static u8 CpOp\(DWORD lo\) \{\r?\n\s*if \(lo >= 0x20100 && lo <= 0x20108\)/.test(cpn)],
-  ['native cap read with Compaction off', /GetPrivateProfileStringW\(L"Clouded", L"Level", L"normal"/.test(cpn) && cpn.indexOf('L"Level"') < cpn.indexOf('if (!g_cpMode) return;\r\n    if (!g_udOn')],
+  ['native cap read with Compaction off', /GetPrivateProfileStringW\(L"Clouded", L"Level", L"normal"/.test(cpn) && cpn.indexOf('L"Level"') < cpn.search(/if \(!g_cpMode\) return;\r?\n    if \(!g_udOn/)],
+  // rerun-tail 1209: the harness walk plans before it queues, over every armed lot; walk-poll answers for the walked lot only
+  ['walk: candidates from the core, every armed lot', /PreloadCore\.WalkTargets\(kCldFarM\)/.test(pr) && /foreach \(ulong cand in sPlTest\)/.test(pr)],
+  ['walk: point kept only in band and when a route plan from the selected Sim succeeds', /if \(!PreloadCore\.WalkInBand\(CldDist\(p, l\), kCldFarM\)\) continue;/.test(pr) && /Route r = sel\.CreateRoute\(\); ok = r != null && r\.PlanToPoint\(p\)\.Succeeded\(\);/.test(pr)],
+  ['walk: plans bounded', /if \(tries >= PreloadCore\.kWalkMaxTries\) break;/.test(pr)],
+  ['walk answer ends planned= tries=', /\+ " planned=" \+ planned \+ " tries=" \+ tries;/.test(pr)],
+  ['walk marks the done counter and the lot', /sPlWalkLot = id; sPlWalkDoneMark = PatchCounters\(\)\[kPlDone\]; sPlWalkLotDone = 0;/.test(pr)],
+  ['per-lot done counted in PlDone', /PatchCounters\(\)\[kPlDone\]\+\+;\r?\n\s*if \(p\.Id == sPlWalkLot\) sPlWalkLotDone\+\+;/.test(pr)],
+  ['walk-poll op', /if \(op == "walk-poll"\) return PlWalkPoll\(\);/.test(pr) && /" lot-done=" \+ sPlWalkLotDone \+ " done-moved=" \+ \(PatchCounters\(\)\[kPlDone\] != sPlWalkDoneMark\)/.test(pr)],
+  ['world change forgets the walk', /sPlCapLogged = -1; sPlWalkLot = 0; \}/.test(pr)],
   ['ini documents Level / PreloadCap', /\r?\nLevel=normal\r?\nPreloadCap=0\r?\n/.test(ini)],
 ];
 let bad = 0;
@@ -64,6 +73,16 @@ if (process.argv.includes('--mutate')) {
     ['eta order', 'int c = etas[a].CompareTo(etas[b]);', 'int c = 0;'],
     ['camera margin', '+ (camera ? kCamExtraM : 0f)', ''],
     ['no answer default', '(bits & 0x100) == 0 ? kDefaultCap', '(bits & 0x100) == 0 ? 0'],
+    ['walk band near edge', 'd > farM + kWalkEdgeM &&', 'd >= farM &&'],
+    ['walk band ring edge', 'd < InM(farM, false) - kWalkEdgeM', 'd < InM(farM, false)'],
+    ['walk offset out of band', '{ 30f, 15f, 45f }', '{ 30f, 15f, 55f }'],
+    ['walk bearings', '{ 0f, 15f, -15f, 30f, -30f, 45f, -45f }', '{ 0f, 15f, 30f, 45f }'],
+    ['walk order', 'l.Add(new float[] { a, farM + o });', 'l.Insert(0, new float[] { a, farM + o });'],
+    ['walk distance order', '{ 30f, 15f, 45f }', '{ 15f, 30f, 45f }'],
+    ['rotate sign', 'rz = (float)(x * s + z * c)', 'rz = (float)(-x * s + z * c)'],
+    ['ray from the Sim end', 'float t = len;', 'float t = 0f;'],
+    ['ray none', 'return t > 0f ? t : -1f;', 'return t;'],
+    ['ray stop test', 'distAt(t) > target', 'distAt(t) >= target + kWalkStepM'],
   ];
   let survived = 0;
   muts.forEach(([n, a, b], i) => {

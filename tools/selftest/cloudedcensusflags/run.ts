@@ -94,7 +94,7 @@ const SHAPES: Shape[] = [
   ['special: keyed / treasure only on a tomb lot', 'CloudedSpecial.cs', 'bool keyed = tombLot && sSpKeyed.ContainsKey(g.ObjectId);', ['bool keyed = tombLot && ', 'bool keyed = ']],
   ['special: keys fit', 'CloudedSpecial.cs', 'if (!CloudedSpecialCore.KeysFit(sSpKeyTotal, keys)) return "adventure key";', ['if (!CloudedSpecialCore.KeysFit(sSpKeyTotal, keys)) return "adventure key";', '']],
   ['special: cave links', 'CloudedSpecial.cs', 'CloudedSpecialCore.LinkNamed(sSpCaveLink == null, sSpCaveLink == null ? null : sSpCaveLink.GetValue(c) as string)', ['LinkNamed(sSpCaveLink == null,', 'LinkNamed(false,']],
-  ['special: live rule', 'CloudedSpecial.cs', 'int due = CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival,\r\n                lot.IsDivingLot, lot.CommercialLotSubType == CommercialLotSubType.kBeach, CbSpecialLift(), CbAnyLifeguard);', ['lot.IsDivingLot, lot.CommercialLotSubType == CommercialLotSubType.kBeach,', 'false, lot.CommercialLotSubType == CommercialLotSubType.kBeach,']],
+  ['special: live rule', 'CloudedSpecial.cs', 'int due = CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),\r\n                lot.IsDivingLot, lot.CommercialLotSubType == CommercialLotSubType.kBeach, CbSpecialLift(), CbAnyLifeguard);', ['lot.IsDivingLot, lot.CommercialLotSubType == CommercialLotSubType.kBeach,', 'false, lot.CommercialLotSubType == CommercialLotSubType.kBeach,']],
   ['special: stay = cloudable, due = pinned', 'CloudedSpecial.cs', 'if (due == CloudedSpecialCore.kStay) return CloudedCore.kCloudable;', ['if (due == CloudedSpecialCore.kStay)', 'if (due != CloudedSpecialCore.kStay)']],
   ['special: lifeguard of any household', 'CloudedSpecial.cs', 'if (h != null) foreach (SimDescription d in h.AllSimDescriptions) if (d != null && d.Occupation is Lifeguard) return true;', ['d.Occupation is Lifeguard) return true;', 'false) return true;']],
   ['special: records compare by ObjectGuid ==', 'CloudedSpecial.cs', 'sSpEq = delegate(ObjectGuid a, ObjectGuid b) { return a == b; };', ['{ return a == b; }', '{ return true; }']],
@@ -122,9 +122,10 @@ const SHAPES: Shape[] = [
 ];
 const src: Record<string, string> = {};
 let shapeKilled = 0;
+const lf = (x: string) => x.split('\r\n').join('\n');   // CRLF and LF trees both: the anchors are written CRLF
 for (const [name, file, need0, [a0, b0]] of SHAPES) {
   const need = lf(need0), a = lf(a0), b = lf(b0);
-  const s = src[file] ??= rd(file);
+  const s = src[file] ??= lf(rd(file));
   const ok = (t: string) => t.includes(need);
   if (!ok(s)) { fail(`shape: ${name}`); continue; }
   if (!s.includes(a)) { fail(`shape mutation anchor missing: ${name}`); continue; }

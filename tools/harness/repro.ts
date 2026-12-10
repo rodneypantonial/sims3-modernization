@@ -225,7 +225,9 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
   const mm = onPoll ? null : mustMatchFail(s, res);
-  if (mm) await bad(s, stepNo, 'FAIL: ' + mm);
+  // "preNeed": "<need>" (precheck.ts, docs/400): this mustMatch states a fact about the world, not the fix under test (the picked lot is still
+  // clouded): a miss is "FAIL: HOLLOW-PRE <need>: ..." (hollow, harness), never a clouding FAIL
+  if (mm) await bad(s, stepNo, 'FAIL: ' + (s.preNeed ? `HOLLOW-PRE ${s.preNeed}: ` : '') + mm);
   if (res.ok) prev = res.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the

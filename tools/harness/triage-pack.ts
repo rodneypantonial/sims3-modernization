@@ -16,10 +16,11 @@ import { classifyRun, gitInBuild, loadCatalog, report, resolveInput, roots, runs
 import { loadKnown, matchKnown, parseScriptError } from './known-script-errors.ts';
 import { IDENT } from './clouded-objdiff.ts';
 import { productNames } from '../product-names.ts';
+import { isPre } from './precheck.ts';
 import { QUEUE_DIR } from './hold.ts';
 
 const REPO = resolve(import.meta.dirname, '..', '..');
-const PENDING = join(REPO, 'docs', 'data', 'triage-pending-fixes.json');
+const PENDING = process.env.TS3_TRIAGE_PENDING || join(REPO, 'docs', 'data', 'triage-pending-fixes.json');   // env: self-check fixtures
 const LEDGER = join(REPO, 'docs', 'data', 'fix-ledger.jsonl');
 const MAX = 8192;
 
@@ -70,8 +71,10 @@ export function packOf(run: Run, cat: Cause[], pending: Pending[], inBuild: InBu
   let qjob: any; try { qjob = existsSync(queueFile) ? JSON.parse(readFileSync(queueFile, 'utf8')).jobs?.find((j: any) => j.id === run.job) : undefined; } catch { /* no queue file */ }
   const rb = readback(row, qjob);
   const unknown = rep.unknown, ids = new Set(r.hits.map(h => h.cause?.id).filter(Boolean) as string[]);
-  const cls = unknown ? 'UNKNOWN' : !rb.ok ? 'variant-collapse' : [...ids].some(i => i.startsWith('pending:')) ? 'covered-pending' : r.hits.some(h => h.status === 'KNOWN') ? 'known' : 'expected';
-  const needsAgent = unknown || !rb.ok;
+  // docs/400: the world could not test the job (precheck.ts HOLLOW-PRE): hollow/harness, never an agent, ahead of every other class
+  const pre = isPre(row.verdict);
+  const cls = pre ? 'hollow-pre' : unknown ? 'UNKNOWN' : !rb.ok ? 'variant-collapse' : [...ids].some(i => i.startsWith('pending:')) ? 'covered-pending' : r.hits.some(h => h.status === 'KNOWN') ? 'known' : 'expected';
+  const needsAgent = !pre && (unknown || !rb.ok);
   const [classBlock, ...detail] = rep.text.split('\n\n');
   const L: string[] = [`# pack ${run.queue} ${run.job}`, `class: ${cls}${needsAgent ? ' (AGENT NEEDED)' : ' (no agent needed)'}`,
     `time ${run.time} -> ${row.end ?? '?'} (${row.minutes ?? '?'} min) exit ${row.exitCode ?? '?'} build ${run.build} ver ${row.buildCheck?.logVersion ?? '?'} repro ${row.run?.repro ?? '-'} noise ${row.noise ?? '-'}${row.crashed ? ' CRASHED' : ''}${row.timedOut ? ' TIMEDOUT' : ''}`,
@@ -124,7 +127,7 @@ export const summaryLine = (p: Pack) => `${p.job} ${p.cls} ${Buffer.byteLength(p
 const REAL_VERDICT = 'FAIL: repro step reflect_call answer does not match /clouded-ids: deadrel dead [1-9][0-9]* new [0-9]+ equal [0-9]+ differs 0 disposed 0 lost 0 urns [0-9]+ ghost [0-9]+ ghost-lost 0 /: clouded-ids: deadrel dead 5 new 0 equal 5 differs 0 disposed 0 lost 0 urns 4 ghost 4 ghost-lost 1 hash 6F9C6401';
 const REAL_BC = { asiSha: '4f5c9cd76c8612115337dfee5192bdb97107303626af37aec5b668444dde7980', asiDb: ['ts3native.asi.clouded-cost-1208o'], version: '0.36.323-csl1209', fixesDb: ['ts3fixes.package.clouded-cost-1208o'], fixesExpected: 'game-copy/ts3fixes.package.clouded-cost-1208o', fixesTuning: 'aa', fixesExpectedTuning: 'aa', logVersion: '0.36.323-csl1209' };
 function selfCheck() {
-  const never: InBuild = () => false, cat = loadCatalog();
+  const never: InBuild = () => false, cat = loadCatalog().filter(c => c.id !== 'ghost-lost-deadrel');   // the fixture is a ghost-lost line: keep it unexplained here
   const pend = JSON.parse(readFileSync(PENDING, 'utf8')).pending as any[];
   for (const p of pend) { assert.ok(p.cases?.match?.length && p.branch && p.tip, `pending ${p.id}: needs branch, tip, a real line`); for (const l of p.cases.match) assert.match(l, new RegExp(p.match)); for (const l of p.cases.noMatch ?? []) assert.doesNotMatch(l, new RegExp(p.match)); }
   const row = { time: '2026-12-09T06:13:47.256Z', end: '2026-12-09T06:13:55Z', queue: 'q', job: 'j', build: 'abc', asi: 'game-copy/ts3native.asi.clouded-cost-1208o', buildCheck: REAL_BC, exitCode: 1, verdict: [REAL_VERDICT, 'PASS: x'], scriptErrors: [], ini: { 'Clouded.Born': 1 }, run: { repro: 'clouded-ids-bp' } };
@@ -141,14 +144,18 @@ function selfCheck() {
   p = packOf(run, cat, [pc], () => true, []); assert.equal(p.cls, 'UNKNOWN', 'tip already in the build = regression, agent');
   p = packOf({ ...run, row: { ...row, asi: 'game-copy/ts3native.asi.zzz' } }, cat, [pc], never, []); assert.equal(p.cls, 'variant-collapse'); assert.ok(p.needsAgent);
   assert.equal(packOf(run, cat, [{ ...pc, match: 'nothing' }], never, []).cls, 'UNKNOWN', 'mutation: pending regex that does not match');
+  // docs/400: a pre-check abort is hollow-pre, no agent, even with an unexplained check or a read-back problem next to it
+  p = packOf({ ...run, row: { ...row, verdict: ['FAIL: HOLLOW-PRE deferrableHomes>=1: got 0 (cloudedsaveload: mark source=save lots=0 vacant=0); child stopped'] } }, cat, [], never, []);
+  assert.equal(p.cls, 'hollow-pre'); assert.ok(!p.needsAgent); assert.match(p.text, /class: hollow-pre [(]no agent needed[)]/);
   // size cap
   const big = { ...run, checks: Array.from({ length: 60 }, (_, i) => `FAIL: forbidden log lines: log /x${i} ${'y'.repeat(150)}/ 1 lines (want <= 0)`), row: { ...row, verdict: [REAL_VERDICT] } };
   assert.ok(Buffer.byteLength(packOf(big, cat, [], never, []).text) <= MAX);
   // end to end on a temp queue dir: exit codes, file name, summary line
   const t = mkdtempSync(join(tmpdir(), 'triage-pack-'));
   try {
+    writeFileSync(join(t, 'cat.json'), JSON.stringify({ causes: cat })); writeFileSync(join(t, 'pend.json'), JSON.stringify({ pending: [] }));   // the fixture line stays unexplained
     writeFileSync(join(t, 'qa-2026-12-09.jsonl'), JSON.stringify({ ...row, queue: 'qa', nativeLog: join(t, 'x-ts3native.log') }) + '\n');
-    const go = (...a: string[]) => { try { return { code: 0, out: execFileSync(process.execPath, [import.meta.filename, ...a], { stdio: 'pipe', encoding: 'utf8', windowsHide: true, timeout: 60000 }) }; } catch (e: any) { return { code: e.status as number, out: String(e.stdout) }; } };
+    const go = (...a: string[]) => { try { return { code: 0, out: execFileSync(process.execPath, [import.meta.filename, ...a], { stdio: 'pipe', encoding: 'utf8', windowsHide: true, timeout: 60000, env: { ...process.env, TS3_TRIAGE_CATALOG: join(t, 'cat.json'), TS3_TRIAGE_PENDING: join(t, 'pend.json') } }) }; } catch (e: any) { return { code: e.status as number, out: String(e.stdout) }; } };
     const r = go(join(t, 'qa-2026-12-09.jsonl')); assert.equal(r.code, 2); assert.match(r.out, /^j UNKNOWN \d+ B .*triage-pack-qa-2026-12-09-j-0613\.md/m);
     const f = readdirSync(t).find(x => x.endsWith('.md'))!; assert.match(readFileSync(join(t, f), 'utf8'), /^# pack qa j\nclass: UNKNOWN/);
     assert.equal(go(join(t, 'nonexistent.jsonl')).code, 1);

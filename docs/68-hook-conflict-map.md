@@ -677,3 +677,5 @@ checked) points at a thunk that logs and jumps to `0x0094F10C`. No other module 
 Page-in cost timers (docs/384 §7.1, `[Clouded] PageInCost=1`, default 0, needs Born=1): no code patch. For one page-in the script
 context (vtable `0x01043F8C`) points at a private copy of its vtable whose slots +8 (`0x00950240`) and +0xC (`0x0094FB60`) are
 timed thunks that call EA's functions; EA's vtable is restored before the context is destroyed and never written. No Apex row.
+
+Houseboat visual (docs/394 §14, `[Clouded] HouseboatVisual`, default 0, needs Born=1): call-site patch at `0x00AEA20F` (renderer update -> `LotRenderer_HouseboatAttachment 0x00AE3CD0`; EA's call runs first). Calls EA scene-graph functions (`0x6FAA90`, `0x6E84B0`, `0x6E4920`, `0xA443D0`), patches none of them. Apex hooks none of these sites (docs/394 §2.4).

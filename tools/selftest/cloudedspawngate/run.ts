@@ -55,7 +55,7 @@ if (!gate.includes('SgExcluded(g)) return;')) fail('the gate must leave class C 
 if (!gate.includes('CloudedSpawnGateCore.OneShotClearable(g.InInventory, g.Parent != null, g is Weeds, g.InUse, hh)')) fail('class B must keep inventory / held / InUse / household-referenced objects');
 if (!gate.includes('!CloudedSpawnGateCore.OneShotPick(SgOneShot(g, out madeOnly), madeOnly, sSgMade.ContainsKey(g.ObjectId))) continue;')) fail('TrashPile / HayPile cleared only when made this session');
 if (!gate.includes('lot.FireManager.EmergencyFireSituation != FireManager.FireSituationTypes.None) return false;')) fail('rubble of a live fire emergency stays (class C)');
-if (!gate.includes('if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpClouded(lot)) && SgOneShotClearable(')) fail('class B block: clouded lot, not during a page-in, same skips');
+if (!gate.includes('if (CloudedSpawnGateCore.Blocks(sCdOwn > 0, lot, sCdOwn == 0 && lot != 0 && HpCloudedNpc(lot)) && SgOneShotClearable(')) fail('class B block: clouded lot, not during a page-in, same skips');
 const cc = src('CloudedCreate.cs');
 if ((cc.match(/SgSaw\(g\);\s*CdSaw\(g\);/g) ?? []).length !== 2) fail('CdHooks: SgSaw before CdSaw on both swaps');
 if (!cc.includes('if (!Instantiator.kCloudedCreateDetect && !Instantiator.kCloudedSpawnGate) return;')) fail('the create swap must install for the spawn gate too');
@@ -84,7 +84,7 @@ if (existsSync(q)) {
   const hook = between(src('SpawnFix.cs'), 'public void TrySpawnHook()', 'TrySpawnOrig();');
   if (!/^public void TrySpawnHook\(\)\s*\{\s*if \(SgPreBlock\(/.test(hook)) fail('TrySpawnHook must call SgPreBlock first, before any EA create');
   const pre = between(gate, 'static bool SgPreBlock(', 'static void SgBlockedAdd(');
-  if (!pre.includes('sCdOwn > 0') || !pre.includes('!SgOn()') || !pre.includes('HpClouded(lot)') || !pre.includes('SgBlockedAdd(lot, 0)')) fail('SgPreBlock: page-in owns (sCdOwn), switch, clouded lot only, counted as blocked');
+  if (!pre.includes('sCdOwn > 0') || !pre.includes('!SgOn()') || !pre.includes('HpCloudedNpc(lot)') || !pre.includes('SgBlockedAdd(lot, 0)')) fail('SgPreBlock: page-in owns (sCdOwn), switch, clouded lot only, counted as blocked');
   const chk = src('CloudedSpawnGateCheck.cs');
   if (!chk.includes('sSgBlockWorldDelta == 0 ? "ok" : "FAIL"') || !chk.includes('case "held":')) fail('block check must FAIL on a world-delta != 0; held check must exist');
   const reBlock = /^cloudedborn: spawngate check block ok lot=0x[0-9A-F]{16} blocked-delta=[1-9][0-9]* world-delta=0 spawner=\w+$/;

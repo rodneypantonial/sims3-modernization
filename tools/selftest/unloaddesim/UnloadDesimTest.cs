@@ -62,20 +62,65 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kDoneGone, UnloadDesimCore.WalkStep(100, false, false, false, false), "already gone");
 
         // docs/385 far hand-off: scope first, never both, exclusions, T4 age / career, seen -> stub
-        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, false, 0, true, true, false), "household / selected / unknown scope never taken");
-        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, true, 3, false, false, true), "scope wins over every other reason");
-        Eq(UnloadDesimCore.kRefBoth, UnloadDesimCore.TakeRule(true, true, 0, true, true, false), "stub owns it: never both");
-        Eq(UnloadDesimCore.kRefExcl, UnloadDesimCore.TakeRule(true, false, 8, true, true, false), "far exclusion (pregnant): stub");
-        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, false, true, false), "elder / teen: stub");
-        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, true, false, false), "Medical / LawEnforcement: stub");
-        Eq(UnloadDesimCore.kRefSeen, UnloadDesimCore.TakeRule(true, false, 0, true, true, true), "seen: stub walks it off");
-        Eq(UnloadDesimCore.kTakeOk, UnloadDesimCore.TakeRule(true, false, 0, true, true, false), "unseen eligible NPC: far takes it");
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, false, 0, true, true, false, false), "household / selected / unknown scope never taken");
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, true, 3, false, false, true, false), "scope wins over every other reason");
+        Eq(UnloadDesimCore.kRefBoth, UnloadDesimCore.TakeRule(true, true, 0, true, true, false, false), "stub owns it: never both");
+        Eq(UnloadDesimCore.kRefExcl, UnloadDesimCore.TakeRule(true, false, 8, true, true, false, false), "far exclusion (pregnant): stub");
+        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, false, true, false, false), "elder / teen: stub");
+        Eq(UnloadDesimCore.kRefAgeCareer, UnloadDesimCore.TakeRule(true, false, 0, true, false, false, false), "Medical / LawEnforcement: stub");
+        Eq(UnloadDesimCore.kRefSeen, UnloadDesimCore.TakeRule(true, false, 0, true, true, true, false), "seen: stub walks it off");
+        Eq(UnloadDesimCore.kTakeOk, UnloadDesimCore.TakeRule(true, false, 0, true, true, false, false), "unseen eligible NPC: far takes it");
+        // 1208n loop: an unseen NPC inside R_far + gap is FS-16's at once again (MustWake KNear) -> the stub takes it
+        Eq(UnloadDesimCore.kRefSeen, UnloadDesimCore.TakeRule(true, false, 0, true, true, false, true), "unseen but near (inside R_far + gap): stub");
+        Eq(UnloadDesimCore.kRefScope, UnloadDesimCore.TakeRule(false, false, 0, true, true, false, true), "near never lifts scope");
+        Eq(UnloadDesimCore.kRefExcl, UnloadDesimCore.TakeRule(true, false, 8, true, true, false, true), "near after the exclusions");
+        Eq(true, UnloadDesimCore.HoldStays(50001, 45000, 5000), "hold stays past R_far + gap");
+        Eq(false, UnloadDesimCore.HoldStays(50000, 45000, 5000), "exactly R_far + gap: near");
+        Eq(false, UnloadDesimCore.HoldStays(45000, 45000, 5000), "at R_far (MustWake wakes): near");
+        Eq(false, UnloadDesimCore.HoldStays(47000, 45000, 5000), "inside the gap: near");
         Eq(UnloadDesimCore.kPendWait, UnloadDesimCore.PendStep(1, true), "fading: wait");
         Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(0.5, false), "gone: held far");
         Eq(UnloadDesimCore.kPendHeld, UnloadDesimCore.PendStep(9, false), "gone late: still held far");
         Eq(UnloadDesimCore.kPendStub, UnloadDesimCore.PendStep(3, true), "take window over: stub");
+        // docs/370 §42.4 reinstate at load
+        Eq(UnloadDesimCore.kRsYes, UnloadDesimCore.Reinstate(false, false, false, false, false, false), "NPC resident, loaded home, no Sim: reinstate");
+        Eq(UnloadDesimCore.kRsHasSim, UnloadDesimCore.Reinstate(true, true, true, true, true, true), "has a Sim: nothing to do");
+        Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, false, false, false, false), "household / selected / unknown scope: EA's");
+        Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, true, true, true, true), "scope wins over every other reason");
+        Eq(UnloadDesimCore.kRsClouded, UnloadDesimCore.Reinstate(false, false, true, false, false, false), "clouded home: stays de-simmed");
+        Eq(UnloadDesimCore.kRsAway, UnloadDesimCore.Reinstate(false, false, false, true, false, false), "away (boarding school / vacation / passport / placeholder)");
+        Eq(UnloadDesimCore.kRsDead, UnloadDesimCore.Reinstate(false, false, false, false, true, false), "dead or invalid");
+        Eq(UnloadDesimCore.kRsOdd, UnloadDesimCore.Reinstate(false, false, false, false, false, true), "role / genie / imaginary friend");
+        Eq("clouded", UnloadDesimCore.RsName(UnloadDesimCore.kRsClouded), "reinstate reason name");
+        Eq(true, UnloadDesimCore.ArmOn(true, false, false), "arm: save load in the home world (travel return included)");
+        Eq(false, UnloadDesimCore.ArmOn(false, false, false), "arm: stub off");
+        Eq(false, UnloadDesimCore.ArmOn(true, true, false), "arm: new game has no de-sims");
+        Eq(false, UnloadDesimCore.ArmOn(true, false, true), "arm: never in a vacation / university / future world");
+        Eq(UnloadDesimCore.kRtDone, UnloadDesimCore.AfterTry(true, 1), "made at the pass: done");
+        Eq(UnloadDesimCore.kRtRetry, UnloadDesimCore.AfterTry(false, 1), "failed at the pass: retry next frame");
+        Eq(UnloadDesimCore.kRtGiveUp, UnloadDesimCore.AfterTry(false, 2), "failed at the retry: give up (bounded)");
+        Eq(UnloadDesimCore.kRtDone, UnloadDesimCore.AfterTry(true, 2), "made at the retry: done");
+        Eq(" failed (retry next frame)", UnloadDesimCore.TryTail(UnloadDesimCore.kRtRetry), "retry tail");
+        Eq(" failed (after retry)", UnloadDesimCore.TryTail(UnloadDesimCore.kRtGiveUp), "give-up tail");
+        Eq("", UnloadDesimCore.TryTail(UnloadDesimCore.kRtDone), "done tail");
+        Eq("rs 9", UnloadDesimCore.RsName(9), "reinstate unknown name");
         Eq(2, UnloadDesimCore.ReasonCode("recloud"), "reason code recloud");
         Eq(0, UnloadDesimCore.ReasonCode("x"), "unknown reason 0");
+
+        // rerun-open-1209: NRaas RecoverMissingSimTask.Allowed refused only for a de-simmed NPC whose home is clouded or far-held
+        Eq(true, UnloadDesimCore.RecoverRefused(true, false, false, true, false), "recover: clouded home refused");
+        Eq(true, UnloadDesimCore.RecoverRefused(true, false, false, false, true), "recover: far-held refused");
+        Eq(false, UnloadDesimCore.RecoverRefused(true, false, false, false, false), "recover: loaded home, NRaas decides");
+        Eq(false, UnloadDesimCore.RecoverRefused(false, false, false, true, true), "recover: stub off, NRaas decides");
+        Eq(false, UnloadDesimCore.RecoverRefused(true, true, false, true, true), "recover: has a Sim, NRaas decides");
+        Eq(false, UnloadDesimCore.RecoverRefused(true, false, true, true, true), "recover: household / unknown scope, NRaas decides");
+        // desimhome forcing: re-cloud a gone NPC's loaded home
+        Eq(UnloadDesimCore.kHfYes, UnloadDesimCore.HomeForce(false, false, true, false, false), "homeforce: yes");
+        Eq(UnloadDesimCore.kHfHasSim, UnloadDesimCore.HomeForce(true, true, false, true, true), "homeforce: has Sim first");
+        Eq(UnloadDesimCore.kHfScope, UnloadDesimCore.HomeForce(false, true, true, false, false), "homeforce: scope");
+        Eq(UnloadDesimCore.kHfNoHome, UnloadDesimCore.HomeForce(false, false, false, false, false), "homeforce: no home");
+        Eq(UnloadDesimCore.kHfOut, UnloadDesimCore.HomeForce(false, false, true, true, false), "homeforce: home already out");
+        Eq(UnloadDesimCore.kHfTried, UnloadDesimCore.HomeForce(false, false, true, false, true), "homeforce: tried once");
 
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;

@@ -2,6 +2,54 @@
   "_doc": "Fixes on branches that are not in the running chain's build yet (docs/378 section 6). triage-pack.ts treats each entry as a known cause fixed in `tip`: a failing check or lot that matches is 'covered-pending' (no agent) until `tip` is in the job's build, then it is UNKNOWN (regression). The merger updates this list at every fold: add on a fix push, delete when the tip is in the pinned build. Entry: id, branch, tip (commit), on ('verdict' = regex on the check text, 'lot' = on the lot log lines), match (regex), optional when (regex on all run facts), note, cases.match (real lines, required), cases.noMatch.",
   "pending": [
     {
+      "id": "treedrop-hidden-id-double-subtract",
+      "branch": "bugfix/clouded-bp-treedrop-1209",
+      "tip": "ab2a8a518",
+      "on": "verdict",
+      "match": "roundtrip listed [0-9]+ equal [0-9]+ differs [1-9][0-9]* .*0xF5900032D8AD2250 save objects 15/14",
+      "note": "1208q fold: BP Civic Plaza 0xF5900032D8AD2250 page-in 14/15 and round trip 15/14: a hidden id subtracted twice in CbStateMk (docs/370 s104.10, ledger 752)",
+      "cases": {
+        "match": [
+          "SOFT FAIL step 30 reflect_call: FAIL: repro step reflect_call answer does not match /cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0/: cloudedborn: roundtrip listed 66 equal 64 differs 2 pending 0 ruled 0 via save 66 pagein 0 row 0 [0xF5900032D8AD2250 save objects 15/14 census 6a3c76f8/6a3c76f8 inv 0/0; 0x6C1100342B1C14A0 save objects 110/112 census e3877784/eec9688b inv 0/0]"
+        ],
+        "noMatch": [
+          "SOFT FAIL step 28 reflect_call: FAIL: repro step reflect_call answer does not match /cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0/: cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0"
+        ]
+      }
+    },
+    {
+      "id": "treededupe-ids-add-4e60",
+      "branch": "merge/clouded-cost-1208q",
+      "tip": "b50ca6ad7",
+      "on": "verdict",
+      "match": "forbidden log lines: log /\\^ts3fixes: cloudedborn: differs lot=/ [1-9]",
+      "note": "1208q fold: bp-treededupe-b cloudedborn differs lot= lines: CbPageInTreeMerged missed st.Ids.Add(merged[t]) so CbLeftDuringWait re-added the twin id (CloudedBorn.cs, treededupe verified)",
+      "cases": {
+        "match": [
+          "FAIL: forbidden log lines: log /^ts3fixes: cloudedborn: differs lot=/ 2 lines (want <= 0); log /^SKIP treedrop: / 2 lines (want <= 0)"
+        ],
+        "noMatch": [
+          "FAIL: forbidden log lines: log /^SKIP treedrop: / 2 lines (want <= 0)"
+        ]
+      }
+    },
+    {
+      "id": "l3-pick-refused-regex",
+      "branch": "merge/clouded-cost-1208q",
+      "tip": "b50ca6ad7",
+      "on": "verdict",
+      "match": "recloud: \\(recloud out lot=\\|REFUSED\\|\\.\\*pinned: rabbit hole\\)\"\\}\\] not met in [0-9]+ s: \"recloud: recloud refused lot=",
+      "note": "1208q fold: l3 harness: the pick is a permanently refused lot (a Sim refers to the lot) and the until regex wanted REFUSED, the log says refused (queue fix + recloud-kind pick prefers a lot only)",
+      "cases": {
+        "match": [
+          "SOFT FAIL step 17 reflect_call: FAIL: reflect_call until [{\"path\":\"\",\"matches\":\"recloud: (recloud out lot=|REFUSED|.*pinned: rabbit hole)\"}] not met in 120 s: \"recloud: recloud refused lot=0x7D6F0014C9E07310: a Sim refers to the lot\""
+        ],
+        "noMatch": [
+          "SOFT FAIL step 17 reflect_call: FAIL: reflect_call until [{\"path\":\"\",\"matches\":\"recloud: (recloud out lot=|REFUSED)\"}] not met in 120 s: \"recloud: in asked 1 started 0 pending 1\""
+        ]
+      }
+    },
+    {
       "id": "ea-fix2c-spirit-jig",
       "branch": "bugfix/ea-ep-census-1209",
       "tip": "e4b383a82",

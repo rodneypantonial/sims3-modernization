@@ -355,11 +355,24 @@ namespace Ts3Fixes
                 else { differs++; CbDiag("clouded-ids: deadrel differs desc=0x" + e.Key.ToString("X16")); }
             }
             foreach (ulong id in sCiRelRef.Keys) if ((only == 0 || id == only) && !dead.ContainsKey(id)) lost++;
+            // held urns (re-cloud page-out, born-parked, born-script held) keep their ghost alarm for the page-in: present, not lost
+            int heldUrns, heldAlarms = CiHeldUrnAlarms(out heldUrns);
+            urns += heldUrns; ghosts += heldAlarms;
             if (sCiGhostRef < 0 && only == 0) sCiGhostRef = ghosts;
             string res = "clouded-ids: deadrel dead " + (only != 0 ? (dead.ContainsKey(only) ? 1 : 0) : dead.Count) + " new " + fresh + " equal " + equal + " differs " + differs
-                + " disposed " + disposed + " lost " + lost + " urns " + urns + " ghost " + ghosts + " ghost-lost " + Math.Max(0, sCiGhostRef - ghosts) + " hash " + all.ToString("X8");
+                + " disposed " + disposed + " lost " + lost + " urns " + urns + " ghost " + ghosts + " ghost-lost " + CloudedIdentityCore.GhostLost(sCiGhostRef, ghosts - heldAlarms, heldAlarms) + " hash " + all.ToString("X8");
             DiagLine(res);
             return res;
+        }
+
+        // urns held off the world with their dead Sim and ghost alarm (restored at page-in / bind): count, alarms
+        static int CiHeldUrnAlarms(out int urns)
+        {
+            int alarms = 0; urns = 0;
+            foreach (List<CiUrn> l in sCiUrns.Values) foreach (CiUrn e in l) { urns++; if (e.HadAlarm) alarms++; }
+            foreach (BuPark p in sBuParked.Values) if (p.Desc != null) { urns++; if (p.HadAlarm) alarms++; }
+            urns += sBsServed.Count;
+            return alarms + BsHeldUrnAlarms();
         }
 
         static List<string> CiRelLines(SimDescription d)
@@ -396,6 +409,8 @@ namespace Ts3Fixes
             ok &= Patch(typeof(SimDescription), "DoesUrnstoneExistForSimDescriptionId", new Type[] { typeof(ulong) }, typeof(CiFindHook), "UrnExistsHook", "UrnExistsOrig");   // §135
             ok &= Patch(typeof(Genealogy), "PurgeDistantGenealogyRelations", new Type[] { typeof(List<Pair<Genealogy, int>>) }, typeof(CiFindHook), "PurgeHook", "PurgeOrig");
             TunedLog("kCloudedStableIds", ok, "SimDescription.Find / urnstone lookups / Genealogy.PurgeDistantGenealogyRelations");
+            if (Instantiator.kCloudedBornUrns)   // world-builder grave claims for the mark (CloudedBornUrn.cs BuWbClaims)
+                TunedLog("kCloudedBornUrns", Patch(typeof(Urnstone), "HandleWorldBuilderDeaths", Type.EmptyTypes, typeof(BuWbHook), "Hook", "Orig"), "Urnstone.HandleWorldBuilderDeaths");
         }
 
         static readonly FieldInfo sCiDeadLinks = typeof(SimDescription).GetField("kPreservedGenealogyLinksForDeadSims", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);

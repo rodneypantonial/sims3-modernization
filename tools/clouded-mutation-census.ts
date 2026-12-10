@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type Site = { cls: string; file: string; line: number; method: string; mgr: 'own' | 'global' | 'other'; type: string; cb: string };
+export type Site = { cls: string; file: string; line: number; method: string; mgr: 'own' | 'global' | 'other'; type: string; cb: string; owner: string };
 
 const kStartup = /^(OnStartup|OnLoad|ImportContent|OnPostLoad|PostLoad|OnLoadFixup|OnWorldLoadFinished|OnPostWorldLoad|PersistPostLoad)$/;
 
@@ -49,11 +49,29 @@ export function scanText(text: string, cls: string, file: string): Site[] {
       const t = /AlarmType\.(\w+)/.exec(l);
       const cbRaw = (a[2] ?? '?').replace(/^new AlarmTimerCallback\((.*)\)$/, '$1');
       const cb = /^[\w.]+$/.test(cbRaw) ? cbRaw.replace(/^(this|base)\./, '') : /=>|delegate/.test(cbRaw) ? '<lambda>' : '?';
-      sites.push({ cls, file, line: i + 1, method, mgr, type: t ? t[1] : '?', cb });
+      // owner: GameObject.AddAlarm* on X puts it on X's lot manager with owner X (Global when X is a Sim) [verified GameObject.AddAlarm];
+      // an AlarmManager's AddAlarm* takes the owner as its last argument
+      const owner = mgr === 'own' ? 'this' : /AlarmManager(\.Global)?\.$/.test(pre) || pre === 'AlarmManager.' ? (a.length >= 6 ? a[a.length - 1] : '?') : pre.replace(/\.$/, '');
+      sites.push({ cls, file, line: i + 1, method, mgr, type: t ? t[1] : '?', cb, owner });
     }
   }
   return sites;
 }
+
+// owner scope of a call site, by the owner expression [inferred from the names; the runtime counters are the proof]: Sims,
+// households and situations are never paged (their alarms survive a re-cloud); a lot is never paged; anything else is an object
+const kSimOwner = /^(Actor|actor|sim|Sim|mSim|Child|child|mActor|MyGhost|Bonehilda|Parent\.Bonehilda|Parent\.Worker|mHousehold|Household)$/;
+export function ownerKind(o: string): 'object' | 'sim' | 'situation' | 'lot' | 'none' | '?' {
+  if (o === 'null') return 'none';
+  if (o === '?' || o === '') return '?';
+  if (kSimOwner.test(o)) return 'sim';
+  if (/^(parent|s|this\.Parent|Parent)$/.test(o)) return 'situation';
+  if (/^(lotHome|lot|Lot|LotCurrent)$/.test(o)) return 'lot';
+  return 'object';
+}
+// a callback on another field (x.Method): an object field is remapped by id; a helper class (closure, functor, instanceData) is
+// cloned with its object fields remapped, and refused at runtime when it holds a Sim or an interaction (Sim-target exemption)
+const kObjCb = /^(Target|Target\.\w+|mJig|mSetdownJig|mEmergencyJig|mFishTank|showStage|urnstone|bonehildaCoffin|mFlyJig)\.\w+$/;
 
 // what a born lot and a re-clouded lot get at page-in for one site
 export function classify(s: Site, allow: Set<string>): { born: string; rcNow: string; rcCarry: string } {
@@ -62,11 +80,18 @@ export function classify(s: Site, allow: Set<string>): { born: string; rcNow: st
   const passive = startup || s.method === 'OnCreation';
   const born = !passive ? 'n/a (needs a Sim)' : allow.has(key) ? 'replayed' : s.mgr === 'own' ? 'once if local (AlarmPark)' : 'restarts at page-in';
   let rcNow: string, rcCarry: string;
+  const ok = ownerKind(s.owner);
+  const helperCb = s.cb.includes('.') && !kObjCb.test(s.cb);
+  const dor = s.type === 'DeleteOnReset';
   if (s.type === 'NeverPersisted') { rcNow = rcCarry = 'n/a (save drops it too)'; }
   else if (startup) { rcNow = rcCarry = 're-armed by startup'; }
-  else if (s.mgr === 'own') { rcNow = 'LOST'; rcCarry = 'carried'; }
-  else if (s.mgr === 'global') { rcNow = 'dropped at fire (owner gone)'; rcCarry = 'GAP (global)'; }
-  else { rcNow = rcCarry = 'other manager'; }
+  else if (ok === 'sim' || ok === 'situation' || ok === 'lot') { rcNow = rcCarry = 'not lost (owner never paged)'; }
+  else if (ok === '?') { rcNow = 'unknown owner'; rcCarry = 'open (owner unknown)'; }
+  else {
+    // an object owner (or none on Global): own / other land on the owner's lot manager, cleared by Dispose; Global keeps a dead timer
+    rcNow = s.mgr === 'global' ? 'dropped at fire (owner gone)' : 'LOST';
+    rcCarry = helperCb ? 'carried (all) unless the helper holds a Sim' : s.mgr === 'global' || dor || ok === 'none' ? 'carried (all)' : 'carried';
+  }
   return { born, rcNow, rcCarry };
 }
 
@@ -104,12 +129,13 @@ function run(decomp: string, csv: string | null, top: number) {
   console.log(`born: ${tally(s => classify(s, allow).born)}`);
   console.log(`recloud-now: ${tally(s => classify(s, allow).rcNow)}`);
   console.log(`recloud-carry: ${tally(s => classify(s, allow).rcCarry)}`);
+  console.log(`recloud-carry global+other (not NeverPersisted): ${tally(s => s.mgr === 'own' || s.type === 'NeverPersisted' ? '' : s.mgr + ':' + classify(s, allow).rcCarry).replace(/(^| )=\d+/, '')}`);
   const lost = sites.filter(s => classify(s, allow).rcNow === 'LOST');
   const byCls = new Map<string, number>(); for (const s of lost) byCls.set(s.cls, (byCls.get(s.cls) ?? 0) + 1);
   console.log(`lost-on-recloud classes=${byCls.size} top: ` + [...byCls].sort((a, b) => b[1] - a[1]).slice(0, top).map(([a, b]) => `${a}:${b}`).join(' '));
   console.log(`lost-passive (OnCreation): ` + lost.filter(s => s.method === 'OnCreation').map(s => s.cls + '.' + s.cb).join(' '));
   if (csv) {
-    writeFileSync(csv, 'class,method,mgr,type,callback,born,recloud_now,recloud_carry,file,line\n' + sites.map(s => { const c = classify(s, allow); return [s.cls, s.method, s.mgr, s.type, s.cb, c.born, c.rcNow, c.rcCarry, s.file, s.line].join(','); }).join('\n') + '\n');
+    writeFileSync(csv, 'class,method,mgr,type,callback,owner,born,recloud_now,recloud_carry,file,line\n' + sites.map(s => { const c = classify(s, allow); return [s.cls, s.method, s.mgr, s.type, s.cb, s.owner.replace(/,/g, ';'), c.born, c.rcNow, c.rcCarry, s.file, s.line].join(','); }).join('\n') + '\n');
     console.log(`csv: ${csv}`);
   }
 }
@@ -151,7 +177,14 @@ function selfCheck(): number {
   ok(c1.rcNow === 're-armed by startup' && c1.born === 'once if local (AlarmPark)', 'startup alarm re-armed');
   ok(c2.rcNow.startsWith('n/a'), 'never-persisted not counted');
   ok(c3.born.startsWith('n/a') && c3.rcNow === 'LOST', 'interaction alarm: born n/a, lost on re-cloud');
-  ok(c4.rcCarry === 'GAP (global)', 'global alarm stays a gap');
+  ok(c4.rcCarry === 'carried (all)' && c4.rcNow === 'dropped at fire (owner gone)', 'global object alarm: carried under kCloudedAlarmCarryAll');
+  ok(s[5].owner === 'sim' && classify(s[5], allow).rcCarry === 'not lost (owner never paged)', 'Sim-owned alarm on another manager: never paged');
+  ok(classify(s[3], allow).rcCarry === 'carried (all)', 'own DeleteOnReset: carried under kCloudedAlarmCarryAll');
+  const t = scanText('\tpublic void Run()\n\t{\n\t\tTarget.AddAlarm(1f, TimeUnit.Hours, Target.Spoil, "x", AlarmType.AlwaysPersisted);\n\t\tActor.AddAlarm(1f, TimeUnit.Hours, Done, "y", AlarmType.AlwaysPersisted);\n\t\tAlarmManager.Global.AddAlarm(1f, TimeUnit.Hours, Fade, "f", AlarmType.AlwaysPersisted, null);\n\t\tTarget.AddAlarm(1f, TimeUnit.Hours, instanceData.Cb, "z", AlarmType.DeleteOnReset);\n\t}', 'Box', 'x/Box.cs');
+  ok(t[0].owner === 'Target' && classify(t[0], allow).rcCarry === 'carried', 'object owner via X.AddAlarm: carried by the lot capture');
+  ok(classify(t[1], allow).rcCarry.startsWith('not lost'), 'Actor owner: Global, Sim scope');
+  ok(t[2].owner === 'null' && classify(t[2], allow).rcCarry === 'carried (all)', 'owner-less Global: carried by its anchor');
+  ok(classify(t[3], allow).rcCarry === 'carried (all) unless the helper holds a Sim', 'helper callback target: runtime field check');
   console.log(fail === 0 ? 'clouded-mutation-census self-check: PASS' : `clouded-mutation-census self-check: ${fail} FAIL`);
   return fail;
 }

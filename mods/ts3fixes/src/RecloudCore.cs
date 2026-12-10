@@ -121,7 +121,7 @@ namespace Ts3Fixes
             return f != null ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : v.ToString();
         }
 
-        // docs/370 §182: fields EA re-rolls at every import (not exported, so a vanilla save and load changes them too): the compare skips them.
+        // docs/370 §186: fields EA re-rolls at every import (not exported, so a vanilla save and load changes them too): the compare skips them.
         // AncientCoinPile.mCointCount: ImportContent sets the size, whose setter rolls Random.Next again [verified, decompile]
         public static bool RerolledAtImport(string key) { return key != null && key.EndsWith(":AncientCoinPile.mCointCount", StringComparison.Ordinal); }
 
@@ -494,6 +494,92 @@ namespace Ts3Fixes
         // and alone took 15-19 ms a step, so the budget was gone before the first Destroy and the drop stalled at 1/190 for 7978 steps
         // (preload-ring-sv-1207 c1207r2f rerun).
         public static bool SliceMore(long usedUs, long budgetUs, int doneThisTick) { return doneThisTick == 0 || usedUs < budgetUs; }
+
+        // triage 1209 (Steam 23:10, spawngate max-tick-ms 173.8, inferred RcSliceEnd): the static-holder scan after a sliced drop resumes
+        // across sim steps. Fields [next, total) are visited in order until the budget is used, at least one per call (progress).
+        // Same visits in the same order as one call with an endless budget (the scan has no state across fields: its result is ignored).
+        public delegate long NowUs();
+        public delegate void VisitIndex(int i);
+        public static int ScanSlice(int total, int next, long budgetUs, NowUs nowUs, VisitIndex visit)
+        {
+            long t0 = nowUs();
+            while (next < total)
+            {
+                visit(next); next++;
+                if (next < total && nowUs() - t0 >= budgetUs) break;
+            }
+            return next;
+        }
+
+        // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
+        public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
+        {
+            System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
+            return "recloud: sliced-end lot=0x" + lot.ToString("X16") + " ring-ms=" + ringMs.ToString("F1", ci) + " dropborn-ms=" + bornMs.ToString("F1", ci)
+                + " static-ms=" + staticMs.ToString("F1", ci) + " static=" + (deferred ? "deferred" : "sync") + " tokscan-ms=" + tokMs.ToString("F1", ci)
+                + " rest-ms=" + restMs.ToString("F1", ci) + " total-ms=" + (ringMs + bornMs + staticMs + tokMs + restMs).ToString("F1", ci);
+        }
+
+        // the deferred static scan's own line when it ends
+        public static string StaticScanLine(ulong lot, int fields, int ticks, double totalMs, double busyMs, double maxTickMs, int dangling)
+        {
+            System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.InvariantCulture;
+            return "clouded-ids: static scan lot=0x" + lot.ToString("X16") + " fields=" + fields + " ticks=" + ticks + " total-ms=" + totalMs.ToString("F1", ci)
+                + " busy-ms=" + busyMs.ToString("F1", ci) + " max-tick-ms=" + maxTickMs.ToString("F1", ci) + " dangling=" + dangling + " budget-ms=" + (kSliceBudgetUs / 1000);
+        }
+
+        // l3 (1209): the kind of a token the page-in could not resolve
+        public static string TokKindName(int kind)
+        {
+            switch (kind)
+            {
+                case kTokObject: return "object";
+                case kTokStatic: return "static";
+                case kTokStaticKey: return "static-key";
+                case kTokDescription: return "description";
+                case kTokHousehold: return "household";
+                case kTokSim: return "sim";
+                case kTokLot: return "lot";
+                case kTokStaticPath: return "static-path";
+            }
+            return "kind" + kind;
+        }
+
+        // one unresolved token: kind, id, the class where a census still names it (id:class line of a lot that is out or born)
+        public static string UnresolvedLine(ulong lot, int idx, int kind, ulong id, string type, string field, string key, string census)
+        {
+            return "recloud: unresolved lot=0x" + lot.ToString("X16") + " #" + idx + " kind=" + TokKindName(kind) + " id=0x" + id.ToString("X16")
+                + (string.IsNullOrEmpty(type) ? "" : " type=" + type + "." + field + (string.IsNullOrEmpty(key) ? "" : ":" + key)) + " census=" + (census ?? "none");
+        }
+
+        public static string UnresolvedKinds(int[] perKind)
+        {
+            string r = "";
+            for (int k = 0; k < perKind.Length; k++) if (perKind[k] != 0) r += (r.Length == 0 ? "" : ",") + TokKindName(k) + ":" + perKind[k];
+            return r.Length == 0 ? "none" : r;
+        }
+
+        // careers compare (1209): an NPC's random pick that two games legitimately do not repeat (EA's world setup rolls it): a school
+        // level (same school other level, or none -> a school) and a performance career from none. Household, selected and unknown
+        // scope never (household = true). Each part is the RhOcc text "Guid:level@owner" or "-".
+        public static bool RandomCareerPick(bool household, string wasJob, string wasSchool, string nowJob, string nowSchool)
+        {
+            if (household || wasJob == null || wasSchool == null || nowJob == null || nowSchool == null) return false;
+            if (wasJob == nowJob && wasSchool != nowSchool) return wasSchool == "-" || SameGuid(wasSchool, nowSchool);   // a school level
+            return wasSchool == nowSchool && wasJob == "-" && IsPerformance(nowJob);
+        }
+        static bool SameGuid(string a, string b)
+        {
+            int i = a.IndexOf(':'), j = b.IndexOf(':');
+            return i > 0 && j > 0 && i == j && string.CompareOrdinal(a, 0, b, 0, i) == 0;
+        }
+        public static bool IsPerformance(string occ)
+        {
+            int i = occ == null ? -1 : occ.IndexOf(':');
+            if (i <= 0) return false;
+            string g = occ.Substring(0, i);
+            return g == "Singer" || g == "Magician";   // verified EA random (decompile); Acrobat/Dancer/Comedian removed, no EA random pick found
+        }
         // docs/384 §4.1 (r2j): the absorb walks an index of the outside objects still alive, built once per lot drop; a dead one moves
         // to the baseline and leaves the index (swap-remove), so no object is tested again once dead and the dictionary is never rebuilt.
         // Same set as the full pass over the token map while that map is unchanged (the caller rebuilds the index when it is not).
@@ -575,6 +661,16 @@ namespace Ts3Fixes
             }
             return true;
         }
+        // harness op recloud-age:<hours> (docs/370 §54.3 repro): a re-clouded lot still out counts as out <hours> longer, so its page-in
+        // catch-up replays the spawner / plant alarms a short repro never reaches (spawngate-repro-sv-1207: dt=1.0h, mechanisms=none).
+        // Out clock unset (0) or hours outside (0, kAgeMaxH]: unchanged; never before tick 1.
+        public const double kAgeMaxH = 240;
+        public static long AgedOutT(long outT, double hours, long ticksPerHour)
+        {
+            if (outT <= 0 || !(hours > 0) || hours > kAgeMaxH || ticksPerHour <= 0) return outT;
+            long back = (long)(hours * ticksPerHour);
+            return outT - back >= 1 ? outT - back : 1;
+        }
         // an outside object the drop is charged with that no record explains (ring intact): the destroy-ring line's unexplained count
         public static bool RingUnexplained(bool ours, bool baseline, bool ringLost, bool game) { return OutByDrop(ours, baseline, ringLost, game) && !ours && !ringLost; }   // OutByDrop without ours already needs !baseline
 
@@ -641,6 +737,13 @@ namespace Ts3Fixes
             return reach ? kRtFade : kRtClear;
         }
         public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
+
+        // rerun-open-1209: a picking op keeps its first pick across "in flight" retries (the Sims it faded leave, then that lot goes
+        // out); a re-pick faded the next home's Sims and left the first loaded. Explicit lists ("recloud:<ids>") and units pick nothing.
+        public static bool PickKept(string op)
+        {
+            return op == "recloud" || op == "recloud-npc" || (op != null && op.StartsWith("recloud-kind:"));
+        }
 
         // docs/376 §11.10: an object in the native lot vector with no script proxy. A pre-init proxy = script init still pending
         // (its script state is not readable yet): refused, the lot stays. No proxy at all = native-only: no script alarm, listener

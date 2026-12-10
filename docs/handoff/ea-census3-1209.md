@@ -1,6 +1,6 @@
 # EP census fix2g handoff (2026-12-09)
 
-Branches: EA `bugfix/ea-ep-census3-1209` (off `bugfix/ea-ep-census2-1209` 1dadd842d), Steam `bugfix/clouded-ep-census3-1209` (off dev `bugfix/clouded-ep-census2-1209` 5c6d4eb43, 1208p merged). Docs: docs/370 §173-175, docs/51 §955 (reserved, `ledger-955`).
+Branches: EA `bugfix/ea-ep-census3-1209` (off `bugfix/ea-ep-census2-1209` 1dadd842d), Steam `bugfix/clouded-ep-census3-1209` (off dev `bugfix/clouded-ep-census2-1209` 5c6d4eb43, 1208p merged). Docs: docs/370 §182-184, docs/51 §955 (reserved, `ledger-955`).
 
 ## Done
 - Rules (census only, no switch, no Sim touched): `StationPieceOut` (SU station pieces made after a pending mark), `LooseSpiritOut` (Egypt + China save-basis roundtrip extra Spirit; the China barn +37 was this Spirit), `FootprintOut` (MF two hidden DynamicSlot Null footprints, creator inferred). Shell `CbLateObj` in `CloudedEpCensus.cs`, wired through `CbRandomObj`; `parts ... late=<n>` diag.

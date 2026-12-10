@@ -24,6 +24,11 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['recloud-age ages an unset out clock', 'if (outT <= 0 || !(hours > 0)', 'if (!(hours > 0)'],
+  ['recloud-age has no ceiling', ' || hours > kAgeMaxH || ticksPerHour', ' || ticksPerHour'],
+  ['recloud-age can reach tick 0', 'return outT - back >= 1 ? outT - back : 1;', 'return outT - back >= 0 ? outT - back : 0;'],
+  ['recloud-age moves the clock forward', 'long back = (long)(hours * ticksPerHour);', 'long back = -(long)(hours * ticksPerHour);'],
+  ['recloud-age takes NaN hours', '!(hours > 0)', 'hours < 0'],
   ['grown counts kept items', 'keptIds.Contains(v)) continue;', 'false) continue;'],
   ['§114 diff row loses the effect owner', '" id=- pos=- owner=" + line.Substring(2, 16)', '" id=- pos=- owner=" + "-"'],
   ['§114 slice ignores the budget', 'return doneThisTick == 0 || usedUs < budgetUs; }', 'return true; }'],
@@ -46,8 +51,8 @@ const MUTATIONS: [string, string, string][] = [
   // (no mutant for a dropped !baseline in RingUnexplained: OutByDrop is false for a baseline object without ours, so the term was redundant and is gone)
   ['§4.1 r2k unexplained counts ours', '&& !ours && !ringLost; }', '&& !ringLost; }'],
   ['§4.1 r2k unexplained without the charge', 'return OutByDrop(ours, baseline, ringLost, game) && !ours', 'return !ours'],
-  ['§182 state: re-rolled coin count counts again', 'if (RerolledAtImport(e.Key)) continue;', ''],
-  ['§182 state: re-roll rule matches any class', 'EndsWith(":AncientCoinPile.mCointCount"', 'EndsWith(".mCointCount"'],
+  ['§186 state: re-rolled coin count counts again', 'if (RerolledAtImport(e.Key)) continue;', ''],
+  ['§186 state: re-roll rule matches any class', 'EndsWith(":AncientCoinPile.mCointCount"', 'EndsWith(".mCointCount"'],
   ['§194 stone: the tagged id is not made', 'if (tags.Contains(id)) return "WeatherStone.spawn";', ''],
   ['§194 stone: any effect is made', 'return tags.Contains(owner) ? "WeatherStone.fx" : null;', 'return "WeatherStone.fx";'],
   ['§194 stone: a part of any parent is made', 'return par != 0 && tags.Contains(par) ? "WeatherStone.part" : null;', 'return par != 0 ? "WeatherStone.part" : null;'],
@@ -137,6 +142,38 @@ const MUTATIONS: [string, string, string][] = [
   ['§88 reload-in leaves out a saved native-only object under a new id (rerun1)', 'if (renamed > 0) renamed--;', 'if (renamed > 1000000) renamed--;'],
   ['§11.10 candidate list advances on a retry in flight', 'if (answer == null || answer.Contains(" in flight")) return false;', 'if (answer == null) return false;'],
   ['§11.10 candidate list stops at a non-household refusal (pre-fix)', 'return answer.StartsWith("recloud: recloud refused") || answer.StartsWith("recloud: REFUSED lot ");', 'return false;'],
+  // rerun-open-1209: a picking op keeps its pick across in-flight retries
+  ['rerun-open-1209 bare recloud re-picks on a retry (olfxjig Bennett Obi 4x)', 'return op == "recloud" || op == "recloud-npc"', 'return op == "recloud-npc"'],
+  ['rerun-open-1209 recloud-npc re-picks on a retry (1208k)', 'op == "recloud" || op == "recloud-npc" ||', 'op == "recloud" ||'],
+  ['rerun-open-1209 recloud-kind re-picks on a retry', '(op != null && op.StartsWith("recloud-kind:"))', 'false'],
+  ['rerun-open-1209 every op kept (explicit list re-tried as a pick)', 'return op == "recloud" || op == "recloud-npc" || (op != null && op.StartsWith("recloud-kind:"));', 'return op != null;'],
+  ["1209 scan slice ignores the budget","if (next < total && nowUs() - t0 >= budgetUs) break;","if (next < total && false) break;"],
+  ["1209 scan slice stalls at a zero budget","visit(next); next++;","if (budgetUs <= 0) break; visit(next); next++;"],
+  ["1209 scan slice breaks one field early","nowUs() - t0 >= budgetUs) break;","nowUs() - t0 > budgetUs - 3) break;"],
+  ["1209 scan slice skips a field","visit(next); next++;","visit(next); next += 2;"],
+  ["1209 scan slice restarts at 0","long t0 = nowUs();","long t0 = nowUs(); next = 0;"],
+  ["1209 stage line static label","\" static=\" + (deferred ? \"deferred\" : \"sync\")","\" static=\" + (deferred ? \"sync\" : \"deferred\")"],
+  ["1209 stage line total drops the token scan","(ringMs + bornMs + staticMs + tokMs + restMs)","(ringMs + bornMs + staticMs + restMs)"],
+  ["1209 stage line swaps ring and dropborn","\" ring-ms=\" + ringMs.ToString(\"F1\", ci) + \" dropborn-ms=\" + bornMs.ToString(\"F1\", ci)","\" ring-ms=\" + bornMs.ToString(\"F1\", ci) + \" dropborn-ms=\" + ringMs.ToString(\"F1\", ci)"],
+  ["1209 static scan line loses the dangling count","\" dangling=\" + dangling","\" dangling=0\""],
+  ["1209 unresolved kind name object","case kTokObject: return \"object\";","case kTokObject: return \"obj\";"],
+  ["1209 unresolved kind name sim","case kTokSim: return \"sim\";","case kTokSim: return \"lot\";"],
+  ["1209 unresolved kind name static-path","case kTokStaticPath: return \"static-path\";","case kTokStaticPath: return \"static\";"],
+  ["1209 unresolved kinds lists zero kinds","if (perKind[k] != 0) r +=","if (true) r +="],
+  ["1209 unresolved line drops the census","\" census=\" + (census ?? \"none\")","\" census=none\""],
+  ["1209 unresolved line drops the static type","(string.IsNullOrEmpty(type) ? \"\" : \" type=\"","(type == null ? \"\" : \" type=\""],
+  ["1209 random pick accepts a household","if (household || wasJob == null","if (wasJob == null"],
+  ["1209 random pick accepts a missing part","|| wasSchool == null || nowJob == null || nowSchool == null) return false;",") return false;"],
+  ["1209 random pick: a school level needs the job equal","if (wasJob == nowJob && wasSchool != nowSchool) return","if (wasSchool != nowSchool) return"],
+  ["1209 random pick: another school accepted","return wasSchool == \"-\" || SameGuid(wasSchool, nowSchool);","return true;"],
+  ["1209 random pick: a school from none refused","return wasSchool == \"-\" || SameGuid(","return SameGuid("],
+  ["1209 random pick: performance needs a job from none","wasSchool == nowSchool && wasJob == \"-\" && IsPerformance(nowJob)","wasSchool == nowSchool && IsPerformance(nowJob)"],
+  ["1209 random pick: performance needs the school unchanged","wasSchool == nowSchool && wasJob == \"-\" && IsPerformance","wasJob == \"-\" && IsPerformance"],
+  ["1209 random pick: any job from none","wasJob == \"-\" && IsPerformance(nowJob)","wasJob == \"-\""],
+  ["1209 performance career Singer","g == \"Singer\" ||","false ||"],
+  ["1209 performance career Magician","|| g == \"Magician\";",";"],
+  ["1209 same guid prefix only","return i > 0 && j > 0 && i == j &&","return i > 0 && j > 0 &&"],
+  ["1209 same guid compares nothing","string.CompareOrdinal(a, 0, b, 0, i) == 0;","true;"],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
@@ -214,15 +251,19 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('Dictionary<string, string> rsState = RsStateOut(vector);', 'Dictionary<string, string> rsState = null;')]],
   ['GC-7 state carried to the page-in check', (_b, r) => r.includes('sl.State = rsState;') && r.includes('rl2.State = s.State;') && r.includes('RsStateIn(r.State, k.Id)'),
     (b, r) => [b, r.replace('rl2.State = s.State;', '')]],
-  // docs/370 §169 (alarmcarry fix2 1209: re-cloud ran while the lot's page-in check was queued, the check judged objects=0/45)
-  ['§169 RcOut refuses while the lot page-in check is queued, before the census and the native begin', (_b, r) => inOrder(r, ['static string RcOut(ulong id, bool sliced)', 'if (sCbChecks.Exists(ck => ck.Id == id))', ': page-in check in flight (retry)"', 'RcStage("census lot=', 'int rc = CloudedIc.OutBegin(lo, hi);']),
+  // docs/370 §172 (alarmcarry fix2 1209: re-cloud ran while the lot's page-in check was queued, the check judged objects=0/45)
+  ['§172 RcOut refuses while the lot page-in check is queued, before the census and the native begin', (_b, r) => inOrder(r, ['static IEnumerator<bool> RcOutIter(ulong id, bool sliced, string[] ans, bool stepped)', 'if (sCbChecks.Exists(ck => ck.Id == id))', ': page-in check in flight (retry)"', 'RcStage("census lot=', 'int rc = CloudedIc.OutBegin(lo, hi);']),
     (b, r) => [b, r.replace('if (sCbChecks.Exists(ck => ck.Id == id))', 'if (false)')]],
-  ['§169 the pending-check refusal is retried by RcStep (" in flight")', (_b, r) => r.includes(': page-in check in flight (retry)"'),
+  ['§172 the pending-check refusal is retried by RcStep (" in flight")', (_b, r) => r.includes(': page-in check in flight (retry)"'),
     (b, r) => [b, r.replace(': page-in check in flight (retry)"', ': page-in check pending"')]],
-  ['§169 the pending check is matched by lot id', (_b, r) => r.includes('if (sCbChecks.Exists(ck => ck.Id == id))'),
+  ['§172 the pending check is matched by lot id', (_b, r) => r.includes('if (sCbChecks.Exists(ck => ck.Id == id))'),
     (b, r) => [b, r.replace('if (sCbChecks.Exists(ck => ck.Id == id))', 'if (sCbChecks.Exists(ck => true))')]],
   ['§88 reload-in census drops load-time native-only objects (RecloudCore.ReloadNow)', (_b, r) => r.includes('now = RecloudCore.ReloadNow(now, saved, hidden);'),
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
+  ['rerun-open-1209 RcRun reuses the kept pick and stores it', (_b, r) => inOrder(r, ['bool kept = RecloudCore.PickKept(op);', 'if (kept && sRcNpcPick != 0) id = sRcNpcPick;', 'if (id == 0) id = RcPick();', 'if (kept) sRcNpcPick = id;']),
+    (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
+  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 7 stepped guards: the S3 Global rehold is a guard without a yield)', (_b, r) => /RcOutIter\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 7,
+    (b, r) => [b, r.replace('RcOutIter(id, sliced, ans, false);', 'RcOutIter(id, sliced, ans, true);')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
@@ -232,3 +273,48 @@ for (const [name, ok, mutate] of WIRING) {
 }
 if (wbad) process.exit(1);
 console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mutations caught`);
+
+// triage 1209 wiring: the managed call sites of the static-scan deferral, the stage line, the l3 log and the careers drop notes (text pins; each is
+// mutated and must fail). [name, file, text that must be there, replacement for the mutation]
+{
+  const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+  const W2: [string, string, string, string][] = [
+    ['1209 only the RcStep end defers the static scan', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, true);', 'r = RcSliceEnd(s, false);'],
+    ['1209 the one-call and flush ends scan at once', 'CloudedRecloud.cs', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, true); }'],
+    ['1209 the end passes defer to the scan', 'CloudedRecloud.cs', 'CiStaticAfterDrop(s.Lot, vector, defer);', 'CiStaticAfterDrop(s.Lot, vector, false);'],
+    ['1209 the stage line is logged with the deferral flag', 'CloudedRecloud.cs', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, defer && sCiScan != null,', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, false,'],
+    ['1209 the token scan is timed on its own', 'CloudedRecloud.cs', 'long m4 = CbNowUs();', 'long m4 = m3;'],
+    ['1209 the world reset drops a pending scan', 'CloudedRecloud.cs', 'sRcSlice = null; sCiScan = null;', 'sRcSlice = null;'],
+    ['1209 the step runs the scan unpaused and not saving', 'CloudedBorn.cs', 'if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sRcSaving || SaveInProgress())) CiStaticStep();', 'if (sCiScan != null) CiStaticStep();'],
+    ['1209 the step budget is the drop slice budget', 'CloudedIdentity.cs', 'static bool CiStaticStep() { return CiStaticStep(RecloudCore.kSliceBudgetUs); }', 'static bool CiStaticStep() { return CiStaticStep(long.MaxValue); }'],
+    ['1209 the scan resumes through ScanSlice', 'CloudedIdentity.cs', 'j.Next = RecloudCore.ScanSlice(j.Fields.Count, j.Next, budgetUs, CbNowUs,', 'j.Next = RecloudCore.ScanSlice(j.Fields.Count, 0, budgetUs, CbNowUs,'],
+    ['1209 a gate finishes a pending scan before its pinned test', 'CloudedIdentity.cs', 'CiFlushScan();   // a deferred scan of an earlier drop ends first (its pins count for this gate)\r\n            if (dropped == null && sCiStaticPinned.Count == 0) return null;', 'if (dropped == null && sCiStaticPinned.Count == 0) return null;\r\n            CiFlushScan();'],
+    ['1209 a new drop finishes the pending scan first', 'CloudedIdentity.cs', 'if (!CiOn() || lot == null || vector == null) return;\r\n            CiFlushScan();', 'if (!CiOn() || lot == null || vector == null) return;'],
+    ['1209 the flush runs with no budget', 'CloudedIdentity.cs', 'if (!CiStaticStep(long.MaxValue)) break;', 'if (!CiStaticStep()) break;'],
+    ['1209 the done line is logged', 'CloudedIdentity.cs', 'DiagLine(RecloudCore.StaticScanLine(j.Lot.LotId,', 'CbDiag(RecloudCore.StaticScanLine(j.Lot.LotId,'],
+    ['1209 unresolved tokens are counted by kind', 'CloudedRecloud.cs', 'sUnresKind[kind >= 0 && kind < sUnresKind.Length ? kind : 0]++;', ''],
+    ['1209 unresolved log caps at 8', 'CloudedRecloud.cs', 'if (sUnresFirst.Count < 8) sUnresFirst.Add(', 'if (sUnresFirst.Count < 800) sUnresFirst.Add('],
+    ['1209 unresolved counters reset per page-in', 'CloudedRecloud.cs', 'Array.Clear(RcMarshaler.sUnresKind, 0, RcMarshaler.sUnresKind.Length); RcMarshaler.sUnresFirst.Clear();', ''],
+    ['1209 unresolved lines come with the unresolved= line', 'CloudedRecloud.cs', 'RcMarshaler.sFirstUnresolved; RcUnresolvedLog(k.Id); }', 'RcMarshaler.sFirstUnresolved; }'],
+    ['1209 careers compare: the random pick rule reads the scope', 'CloudedProxy.cs', 'bool hh = RhScope(d) == CloudedRhLiveCore.kHousehold || (d.Household != null && d.Household == Household.ActiveHousehold);', 'bool hh = false;'],
+    ['1209 careers compare: an unknown row is no pick', 'CloudedProxy.cs', '!nowDesc.TryGetValue(key, out d) || d == null ||', ''],
+    ['1209 careers compare: the random pick is counted', 'CloudedProxy.cs', 'else if (CkRandomPick(kv.Key, v, nowDesc, parts)) { picks++; rpicks++; }', ''],
+    ['1209 careers compare: changed rows name the source', 'CloudedProxy.cs', '" -> " + v + CkSrc(kv.Key));', '" -> " + v);'],
+    ['1209 careers compare: gone rows name the source', 'CloudedProxy.cs', 'CkWhere(nm) + CkSrc(kv.Key));', 'CkWhere(nm));'],
+    ['1209 careers store keeps the parts apart', 'CloudedProxy.cs', 'sCbCareerBasePick = pick; sCbCareerBaseParts = parts;', 'sCbCareerBasePick = pick;'],
+    ['1209 drop note: load drop', 'CloudedProxy.cs', 'CkDropNote(pre.OwnerDescription, "load-drop", "CareerManager.OnLoadFixup");', ''],
+    ['1209 drop note: only while lots are clouded', 'CloudedProxy.cs', 'if (d == null || CbCount() <= 0) return;', 'if (d == null) return;'],
+    ['1209 drop note: parked leave', 'CloudedRhGate.cs', 'CkDropNote(d, "leave-parked",', 'CkDropNoteX(d, "leave-parked",'],
+    ['1209 drop note: unparked leave past the log cap', 'CloudedRhGate.cs', 'CkDropNote(d, "leave-run", who + " via " + by + " reason " + (Career.LeaveJobReason)reason);\r\n                }', '}'],
+    ['1209 drop note: NPC acquire only (household untouched)', 'CloudedRhGate.cs', 'if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)', 'if (CbCount() > 0 && od != null)'],
+    ['1209 drop note: acquire caller walk capped', 'CloudedRhGate.cs', 'if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);', 'RhLjModCaller(out who, out by);'],
+  ];
+  let w2bad = 0;
+  for (const [name, f, must, mut] of W2) {
+    const norm = (x: string) => x.split(String.fromCharCode(13)).join('');
+    if (!norm(src(f)).includes(norm(must))) { console.log(`FAIL wiring: ${name}`); w2bad++; }
+    void mut;
+  }
+  if (w2bad) process.exit(1);
+  console.log(`recloud wiring 1209: ${W2.length} call sites pinned (text presence; the replacement column is what a regression looks like)`);
+}

@@ -661,7 +661,7 @@ namespace Ts3Fixes
             {
                 if (o == null || o.HasBeenDestroyed) continue;
                 if (o.LotCurrent != lot && !((o.LotCurrent == null || o.LotCurrent.IsWorldLot) && LotManager.GetLotAtPoint(o.Position) == lot)) continue;
-                sCbWbdOurs.Remove(o.ObjectId); sCbWbdForeign[o.ObjectId] = true; sCbWbdKept[o.ObjectId] = true; kept++;   // §157: never a late kill
+                sCbWbdOurs.Remove(o.ObjectId); sCbWbdForeign[o.ObjectId] = true; sCbWbdKept[o.ObjectId] = true; kept++;   // §168: never a late kill
             }
             if (kept > 0) DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " wbd re-cloud page kept=" + kept);
         }

@@ -1,7 +1,7 @@
 {
   "note": "clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f (set clouded-cost-1208, ts3native 0.36.319-b3r1f1208; pins mapped variant by variant). r1f copy (docs/370 §145: kCloudedBornIdentity on, identity objdiff names every differing entry; replaces the r1e extra diag); settings read-back requires kCloudedBornIdentity. r1d copy (docs/370 §143 r1c triage: disagree listed not forbidden, obsolete arch-twins wbd require dropped). docs/370 sec. 56 (kCloudedRabbitHoleDeferredQuery): rabbit-hole query page-ins with vs without the deferred query, SV + BP, ~2 sim-days each; correctness gates of clouded-rhlive-1205 kept (careers equal, household untouched, scriptErrorsMax 0). NOT ARMED. docs/370 sec. 55 rabbit-hole lots clouded in live mode (kCloudedRabbitHoleLive on top of the reader proxy + hold, branch gaps/rh-live-1205), NOT ARMED, correctness only. SV + BP. Build ts3fixes.clouded-rhlive-1205 (born + vacant + desim + ownables + proxy + hold + rhlive ON); native native.clouded-proxy-1205. Game 1 = vanilla control (every lot loaded, careers-base). Game 2: background fill held, rabbit-hole rows stay out after live start (rhlive), jobs equal the control, household go-to-work / school, job list (rhjoblist) and rabbit-hole query (rhquery) page in first, re-cloud answer (rhrecloud: household job lot refused; re-cloud itself needs gaps/f2-recloud-desim-1205), ~2 sim-days at speed, jobs still equal. , correctness only. SV + BP. Builds ts3fixes.clouded-proxy-1205 (--on kCloudedBorn,kCloudedVacant,kCloudedDesimStub,kCloudedOwnables,kCloudedReaderProxy,kCloudedRabbitHoleHold; the rabbit-hole hold is ON for this test only, it ships off pending Rodney) + native.clouded-proxy-1205 (CL_PROXY_REC row bits). Game 1 (first visit, every lot loaded) stores every Sim's job/school/level/bound rabbit hole (careers-base = the vanilla control); game 2 (born) compares after the held jobs are rebound (careers equal, differs 0, held 0), sends household Sims to work (their rabbit hole is born on BP), visits a staffed role-giver venue (BP art gallery, born under the proxy), then the round trip. NPC car on a born home: natural (any resident instantiation logs why=proxy home), soft.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208l",
+  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208t",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -43,22 +43,6 @@
       ],
       "noMatch": [
         "clouded: born list lw/clouded/skip/x.txt lots=0 (no list file)"
-      ]
-    },
-    "clouded: born manifest-written lots=[1-9]": {
-      "match": [
-        "clouded: born manifest-written lots=5 result=0 clock=00000000000a"
-      ],
-      "noMatch": [
-        "clouded: born manifest-fail lots=-1 result=0 clock=0"
-      ]
-    },
-    "clouded: born manifest-read lots=": {
-      "match": [
-        "clouded: born manifest-read lots=4 of 4 (not empty 0, not found 0) x"
-      ],
-      "noMatch": [
-        "clouded: born manifest-written lots=4"
       ]
     },
     "cloudedborn: npcpick lot ": {
@@ -484,8 +468,9 @@
         "cloudedborn: careers REFUSED no baseline"
       ]
     },
-    "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0$": {
+    "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0( regen [0-9]+ picks [0-9]+)?$": {
       "match": [
+        "cloudedborn: careers equal 98 differs 0 missing 0 jobs 62 held 0 regen 2 picks 8",
         "[t] cloudedborn: careers equal 120 differs 0 missing 0 jobs 40 held 0"
       ],
       "noMatch": [
@@ -674,9 +659,9 @@
     {
       "id": "sv-clouded-rhquery-on",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, ON arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -699,8 +684,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -727,7 +710,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "cloudedborn: careers stored [1-9]": 1,
-        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0$": 1,
+        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0( regen [0-9]+ picks [0-9]+)?$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
         "cloudedborn: rhquery records [1-9]": 1,
@@ -773,9 +756,9 @@
     {
       "id": "sv-clouded-rhquery-off",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, OFF arm (SV): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on SV",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t-rhqoff",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -798,8 +781,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -826,7 +807,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "cloudedborn: careers stored [1-9]": 1,
-        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0$": 1,
+        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0( regen [0-9]+ picks [0-9]+)?$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1
       },
@@ -870,9 +851,9 @@
     {
       "id": "bp-clouded-rhquery-on",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, ON arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP sec. 56.4 (2026-12-05 rebuild): pick-one sites padded (class pad / paddraw), route stations (class station), site lookup cost (lookups n/us) in rhqstats.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -895,8 +876,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -923,7 +902,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "cloudedborn: careers stored [1-9]": 1,
-        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0$": 1,
+        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0( regen [0-9]+ picks [0-9]+)?$": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots [1-9]": 1,
         "^ts3fixes: cloudedborn: proxy lot=0x[0-9A-F]{16} objects=\\d+ record=0x[0-9A-F]{8} pins=": 1,
         "cloudedborn: rabbit-hole rebind jobs=[1-9][0-9]* bound=[1-9][0-9]* dropped=0$": 1,
@@ -973,9 +952,9 @@
     {
       "id": "bp-clouded-rhquery-off",
       "note": "[clouded-cost-1208 copy of clouded-rhquery-1205-clouded-1207r1f] docs/370 sec. 56 deferred rabbit-hole query, OFF arm (BP): count query page-ins (rhqstats) over ~2 sim-days; careers equal + household checks as clouded-rhlive-1205. docs/370 sec. 52 reader proxy on BP",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208l",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208l",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208l",
+      "asi": "game-copy/ts3native.asi.clouded-cost-1208t",
+      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208t",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208t-rhqoff",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -998,8 +977,6 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,
         "clouded: born list .* lots=[1-9]": 1,
-        "clouded: born manifest-written lots=[1-9]": 1,
-        "clouded: born manifest-read lots=": 1,
         "cloudedborn: npcpick lot ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "clouded: born pagein-native lot=0x[0-9A-F]{16} rc=(0|-21) .* left=[1-9]": 1,
@@ -1026,7 +1003,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots \\d+ vacant-later \\S+ no-count \\d+ ensure-only \\d+ refused: ": 1,
         "cloudedborn: careers stored [1-9]": 1,
-        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0$": 1,
+        "cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0( regen [0-9]+ picks [0-9]+)?$": 1,
         "^ts3fixes: cloudedborn: mark world \\S+ lots \\d+ keep-lots \\d+ proxy-lots [1-9]": 1,
         "^ts3fixes: cloudedborn: proxy lot=0x[0-9A-F]{16} objects=\\d+ record=0x[0-9A-F]{8} pins=": 1,
         "cloudedborn: rabbit-hole rebind jobs=[1-9][0-9]* bound=[1-9][0-9]* dropped=0$": 1,

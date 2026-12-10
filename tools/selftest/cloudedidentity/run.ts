@@ -27,8 +27,11 @@ const need: [string, string, string][] = [
   [born, 'CiMark(lot.LotId, st.Ids);', 'ids recorded at the mark'],
   [glue, 'else if (when == "op" && CiOpChurn(id, want, ids, classes, d)) sCiEqual++;', 'only the harness op tolerates live play; page-in and round trip stay exact'],
   [glue, 'else if (when == "op" && CiEpExempt(id, want, ids)) sCiEqual++;', 'ep-venue exempt only in the harness op'],
-  [born, 'if (targets != null && why == "ep venue placement") CiEpTargets(targets, types, GameStates.IsNewGame);', 'ep-venue targets from B4 placement only'],
+  [born, 'if (targets != null && why == "ep venue placement") CiEpTargets(targets, types, GameStates.IsNewGame, sEpAlwaysMissing);', 'ep-venue targets from B4 placement only'],
+  [born, 'TpWorldQuit(); CiEpReset();', 'ep-venue targets dropped at world quit (no stale targets on the next load)'],
+  [glue, 'sCiVehBase = -1; CiEpReset(); }', 'ep-venue targets dropped at the mark too'],
   [glue, 'CloudedIdentityCore.EpVenueNewGame(sCiEpNew, Sims3.Gameplay.GameStates.IsNewGame)', 'ep-venue new game = the B4 flag (EA clears IsNewGame before the op)'],
+  [glue, 'sCiEpSubs, sCiEpAlways, CloudedIdentityCore.AllGone(want, ids))) return false;', 'ep-venue same-type rebuild needs every id gone'],
   [born, 'if (CloudedCore.EpMarkKeep(epKeep, lot.LotId)) { epKept++;', 'new-game B4 targets stay loaded at the mark'],
   [hb, 'CiMark(id, r.St.Ids);', 'houseboat unit ids recorded at the mark'],
   [born, 'CiPageIn(lot, id, st.Ids, st.Classes, "pagein");', 'ids checked at page-in'],
@@ -90,7 +93,12 @@ let bad = 0;
 need.push([src('CloudedIdentityUrn.cs'), 'UdOn(), CiRelPlayer(d));', '§135 re-cloud urn passes the player relation'],
   [bu, 'UdOn(), CiRelPlayer(d));', '§135 born urn passes the player relation'],
   [src('CloudedIdentityUrn.cs'), '"DoesUrnstoneExistForSimDescriptionId", new Type[] { typeof(ulong) }, typeof(CiFindHook), "UrnExistsHook", "UrnExistsOrig"', '§135 urn-exists served from the held set'],
-  [src('CloudedIdentityUrn.cs'), 'if (active ? CiPlayer(o) : o.Household != null || o.CreatedSim != null) return true;', '§135 unknown active household counts any housed Sim']);
+  [src('CloudedIdentityUrn.cs'), 'if (active ? CiPlayer(o) : o.Household != null || o.CreatedSim != null) return true;', '§135 unknown active household counts any housed Sim'],
+  [src('CloudedIdentityUrn.cs'), 'int heldUrns, heldAlarms = CiHeldUrnAlarms(out heldUrns);', 'deadrel counts held urns + their ghost alarms (1209 ghost-lost)'],
+  [src('CloudedIdentityUrn.cs'), 'CloudedIdentityCore.GhostLost(sCiGhostRef, ghosts - heldAlarms, heldAlarms)', 'deadrel ghost-lost through the tested core'],
+  [src('CloudedIdentityUrn.cs'), 'foreach (List<CiUrn> l in sCiUrns.Values) foreach (CiUrn e in l) { urns++; if (e.HadAlarm) alarms++; }', 're-cloud-held urn alarms counted'],
+  [src('CloudedIdentityUrn.cs'), 'return alarms + BsHeldUrnAlarms();', 'born-script held urn alarms counted'],
+  [bu, 'alarms += CiHeldUrnAlarms(out heldUrns);', 'born urns op counts the same held alarms']);
 // docs/389 S3 (r1f): per-type caches and sets, same answers
 const cen = src('CloudedCensus.cs');
 need.push(
@@ -171,7 +179,15 @@ const mutants: [string, string, string][] = [
   ['§135 player relation ignored', 'if (relPlayer) return', 'if (false) return'],
   ['S3 object fields skipped', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return ft == typeof(object) || typeof(Delegate).IsAssignableFrom(ft) ||'],
   ['S3 collections skipped', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return typeof(System.Collections.IEnumerable).IsAssignableFrom(ft) || typeof(Delegate).IsAssignableFrom(ft) ||'],
+  ['ep venue same type always exempt', 'if (!(commercialBefore && subBefore == subNow)) return true;', 'return true;'],
+  ['ep venue same type ignores bulldoze', 'return allGone && alwaysMissing != null', 'return alwaysMissing != null'],
+  ['ep venue same type ignores always-missing', '&& Array.IndexOf(alwaysMissing, subNow) >= 0;', ';'],
+  ['ep venue new game ignored', 'if (!target || !newGame || !commercialNow', 'if (!target || !commercialNow'],
+  ['AllGone kept id ignored', 'foreach (ulong v in want) if (s.ContainsKey(v)) return false;', ''],
+  ['AllGone empty want exempt', 'if (want == null || want.Count == 0) return false;', 'if (want == null) return false;'],
   ['S3 delegate fields walked', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return false &&'],
+  ['deadrel held alarms ignored', 'int lost = reference - liveAlarms - heldAlarms;', 'int lost = reference - liveAlarms;'],
+  ['deadrel lost goes negative', 'return lost > 0 ? lost : 0;', 'return lost;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

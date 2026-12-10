@@ -7,7 +7,7 @@ namespace Ts3Fixes
     // tools/selftest/cloudedalarmcarry.
     public static class CloudedAlarmCarryCore
     {
-        public const int kAlwaysPersisted = 0;   // AlarmType order [verified]: AlwaysPersisted, DeleteOnReset, NeverPersisted
+        public const int kAlwaysPersisted = 0, kDeleteOnReset = 1, kNeverPersisted = 2;   // AlarmType order [verified]
 
         // capture at page-out: only what a save + load keeps and a re-cloud cannot rebuild (a yielding alarm needs its Sim's task;
         // DeleteOnReset alarms belong to interactions the drop ends, NeverPersisted ones the object re-arms itself at startup)
@@ -16,12 +16,51 @@ namespace Ts3Fixes
             return on && !cleared && ownerPaged && !ownerSim && alarmType == kAlwaysPersisted && !yieldRequired;
         }
 
+        // kCloudedAlarmCarryAll (§4.2): everything a save keeps (Timer.Persisted = AlwaysPersisted or DeleteOnReset [verified]) on the
+        // lot manager AND AlarmManager.Global. "Mine" = the timer belongs to the paged set: its owner is a paged non-Sim object, or it has
+        // no owner and its callback's anchor (target object, a component's owner, a closure's object) is a paged non-Sim object.
+        public static bool Mine(bool ownerNull, bool ownerPaged, bool ownerSim, bool anchorPaged, bool anchorSim)
+        {
+            return ownerNull ? anchorPaged && !anchorSim : ownerPaged && !ownerSim;
+        }
+
+        public static bool CaptureAll(bool on, bool cleared, bool mine, int alarmType, bool yieldRequired)
+        {
+            return on && !cleared && mine && alarmType >= kAlwaysPersisted && alarmType < kNeverPersisted && !yieldRequired;
+        }
+
+        // GameObject.Dispose clears only the owner's own lot manager by owner [verified]; a Global or owner-less timer stays with a dead
+        // target and EA drops it at its fire (a static callback would still fire): remove it at capture so it can never fire beside the
+        // restored one.
+        public static bool RemoveStale(bool global, bool ownerNull) { return global || ownerNull; }
+
+        // closure / helper targets (a compiler-generated display class or a functor class): every field is copied, an object field is remapped by id at page-in,
+        // a Sim or any other reference (an interaction, another closure) refuses the whole alarm (counted target-skip)
+        public const int kFieldCopy = 0, kFieldRemap = 1, kFieldReject = 2;
+        public static int ClosureField(bool isNull, bool isValueOrString, bool isGameObject, bool isSim)
+        {
+            if (isNull || isValueOrString) return kFieldCopy;
+            if (isGameObject && !isSim) return kFieldRemap;
+            return kFieldReject;
+        }
+
         // callback target kinds: the owner itself / a static callback, another object (paged or outside, found by id), anything else
-        public const int kTargetOwner = 0, kTargetObject = 1, kTargetOther = -1;
+        public const int kTargetOwner = 0, kTargetObject = 1, kTargetClosure = 2, kTargetComponent = 3, kTargetOther = -1;
         public static int Target(bool isNull, bool isOwner, bool isGameObject, bool isSim)
         {
             if (isNull || isOwner) return kTargetOwner;
             if (isGameObject && !isSim) return kTargetObject;
+            return kTargetOther;
+        }
+
+        // the wide kinds: an ObjectComponent of a non-Sim object (found again by type on the new object), a closure whose fields all copy
+        // or remap; the base kinds otherwise
+        public static int TargetAll(bool isNull, bool isOwner, bool isGameObject, bool isSim, bool componentOfObject, bool closureOk)
+        {
+            int k = Target(isNull, isOwner, isGameObject, isSim);
+            if (k != kTargetOther || isGameObject) return k;
+            if (componentOfObject) return kTargetComponent;
+            if (closureOk) return kTargetClosure;
             return kTargetOther;
         }
 

@@ -92,6 +92,7 @@ namespace Ts3Fixes
             sSpiFlight = 0; sSpiFlightWant = null; sSpiFlightRec = null; sSpiPre = null; sSpiPausedNextUs = 0;
             sSpiFloorLastUs = 0; sSpiFloorWholeLogUs = 0; sSpiFloorWholeN = 0;
             RsReset();   // docs/370 §155
+            RcFillReset();
         }
 
         // ---- docs/384 §13.2 paused page-in (Rodney 12-07: load during a pause, show at unpause) ----
@@ -350,7 +351,7 @@ namespace Ts3Fixes
                 f.Path = "sliced";
                 if (w.Floor != null && floorNo == null) Cx(w.Floor).FloorSliced++;   // docs/370 §154: the cost line's floor-sliced=
                 if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
-                try { sCbWbdPreAt[id] = CbWbdIds(); } catch (Exception) { sCbWbdPreAt.Remove(id); }   // docs/370 §157: origin record
+                try { sCbWbdPreAt[id] = CbWbdIds(); } catch (Exception) { sCbWbdPreAt.Remove(id); }   // docs/370 §168: origin record
                 RcBeforePageIn(id);
                 sSpiFlight = id; sSpiFlightWant = w; sSpiFlightRec = f; sSpiPre = pre;
                 double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)

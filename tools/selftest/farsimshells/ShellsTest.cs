@@ -335,6 +335,11 @@ static class ShellsTest
         Eq(false, CloudedSpawnerSweepCore.WfPlace(false, true, true), "wf: spring over");
         Eq(false, CloudedSpawnerSweepCore.WfPlace(true, false, true), "wf: new spring list");
         Eq(false, CloudedSpawnerSweepCore.WfPlace(true, true, false), "wf: cannot spawn");
+        Eq(true, CloudedSpawnerSweepCore.WfSameSpring(true, false, false), "wf spring: same list");
+        Eq(true, CloudedSpawnerSweepCore.WfSameSpring(false, true, true), "wf spring: drain ended by our last pop, same start");
+        Eq(false, CloudedSpawnerSweepCore.WfSameSpring(false, true, false), "wf spring: drain ended, later spring");
+        Eq(false, CloudedSpawnerSweepCore.WfSameSpring(false, false, true), "wf spring: a new list");
+        Eq(false, CloudedSpawnerSweepCore.WfSameSpring(false, false, false), "wf spring: new list, new start");
         Eq(true, CloudedSpawnerSweepCore.Stock(true, true), "stock");
         Eq(false, CloudedSpawnerSweepCore.Stock(false, true), "stock: not on a pedestal");
         Eq(false, CloudedSpawnerSweepCore.Stock(true, false), "stock: off");

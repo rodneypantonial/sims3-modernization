@@ -247,7 +247,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnseenFallbackTeleport value="True" />
     <kUnseenFallbackGhost value="True" />
     <kUnseenFallbackNoSync value="True" />
-    <kUnseenHouseboatView value="False" />
+    <kUnseenHouseboatView value="True" />
     <kUnseenGhostMediumM value="200" />
     <kUnseenGhostGoalM value="120" />
     <kUnseenFallbackSites value="False" />
@@ -291,6 +291,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedWorldTypes value="True" />
     <kCloudedTimeStatue value="True" />
     <kCloudedAlarmCarry value="True" />
+    <kCloudedAlarmCarryAll value="True" />
+    <kCloudedMasterPush value="True" />
+    <kSpeakerReloadFix value="True" />
     <kCloudedCatchUp value="True" />
     <kCloudedRecloud value="True" />
     <kCloudedRecloudState value="True" />
@@ -299,6 +302,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedGenericClass value="True" />
     <kCloudedHorseJump value="True" />
     <kCloudedSpawners value="True" />
+    <kCloudedSeasonReplay value="True" />
+    <kCloudedFestivalLots value="True" />
     <kCloudedWeatherStone value="True" />
     <kCloudedShellRecord value="True" />
     <kCloudedSmallReplays value="True" />
@@ -321,6 +326,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecordSkip value="False" />
     <kCloudedStableIds value="True" />
     <kCloudedPinUnderRe value="False" />
+    <kCloudedSecondMark value="True" />
     <kCloudedSpawnGate value="True" />
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
@@ -348,6 +354,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBornUrns value="True" />
     <kCloudedBornScriptState value="True" />
     <kCloudedSaveLoad value="True" />
+    <kCloudedFrozenPageOut value="True" />
     <kCloudedCensus value="True" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
