@@ -190187,6 +190187,7 @@
           ]
         },
         "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
+        "preNeed": "targetLotClouded",
         "note": "page the picked lot in (why=catchup): census check, day replay, then the catch-up of its own alarms"
       },
       {
@@ -190533,6 +190534,7 @@
           ]
         },
         "mustMatch": "clouded-catchup: page lot=0x[0-9A-F]{16} born=True",
+        "preNeed": "targetLotClouded",
         "note": "page the picked lot in (why=catchup): census check, day replay, then the catch-up of its own alarms"
       },
       {

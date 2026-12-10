@@ -334,6 +334,7 @@
   "jobs": [
     {
       "id": "st-clouded-alarmcarry-1209-ea",
+      "needs": ["targetLotClouded"],
       "note": "Sunlit Tides store world, as sv-clouded-alarmcarry-1209. Correctness only (docs/clouded-mutations-objtime.md §4): re-cloud alarm carry. BP 10 min is not applicable (a scripted round trip, ~20 min). scriptErrorsMax 0; switch read-back via settings-on lines; household untouched: the picked lot has no household (catchuppick), the carry refuses the active household lot and unknown scope. NOT ARMED: do not chain while exact page-in/out tests run.",
       "asi": "game-copy/ts3native.asi.clouded-1208l-ea169-sp",
       "iniBase": "game-copy/ts3native.ini.clouded-1208l-ea169-sp",

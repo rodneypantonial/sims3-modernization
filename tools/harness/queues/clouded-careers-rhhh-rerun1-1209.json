@@ -615,6 +615,7 @@
   "jobs": [
     {
       "id": "sv-clouded-proxy",
+      "needs": ["wbData"],
       "note": "[clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208] docs/370 sec. 52 reader proxy on SV",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
@@ -702,6 +703,7 @@
     },
     {
       "id": "bp-clouded-proxy",
+      "needs": ["wbData"],
       "note": "[clouded-cost-1208 copy of clouded-proxy-1205-rerun1-1208] docs/370 sec. 52 reader proxy on BP",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",
@@ -793,6 +795,7 @@
     },
     {
       "id": "sv-clouded-rhhh",
+      "needs": ["wbData"],
       "note": "[clouded-cost-1208 copy of clouded-rhhh-rerun1-1208] docs/370 sec. 56 household job lots clouded (sv)",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208o",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208o",

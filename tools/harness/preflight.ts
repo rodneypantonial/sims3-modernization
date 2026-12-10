@@ -28,6 +28,7 @@ import { s3saImages } from '../extract-assemblies.ts';
 import { agentDbProblem, loadDb, packageTuning, type Build } from '../builds.ts';
 import { rewindExeState } from './queue-rewind.ts';
 import { EXE as REWIND_EXE } from './rewind-smoke.ts';
+import { offlineFails } from './precheck.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 export type Level = 'OK' | 'WARN' | 'FAIL';
@@ -250,6 +251,8 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     const gone: string[] = [...(top.preflightGone ?? []), ...(j.preflightGone ?? [])];
     // a2. every pinned file reachable from the queue's cwd (or, for game-copy/, from the main checkout: queue.ts relinks the junction at start)
     for (const k of PIN_PATH_KEYS) { const v = j[k] ?? (k === 'agentPackage' ? top.agentPackage : undefined); if (typeof v === 'string' && v && !(k === 'asi' && (v === 'tested' || (v === 'none' && (j.ourMods === false || top.vanilla === true)))) && !existsSync(pathIn(root, v))) add('FAIL', `pin: ${k} ${v} not reachable from ${root}`); }
+    // a2b. docs/400 needs: a world fact the repo already knows refutes the job (WARN: queue.ts runs the job as N/A HOLLOW-PRE, the queue goes on)
+    try { for (const f of offlineFails(j)) add('WARN', f); } catch (e) { add('WARN', `needs: ${(e as Error).message}`); }
     // a3. agentPackage against builds.json: the same refusal queue.ts's installAgent makes at the job (2026-12-06: dry-run passed, the job refused)
     { const ap = j.agentPackage ?? top.agentPackage;
       if (typeof ap === 'string' && ap && existsSync(pathIn(root, ap))) { const dbp = agentDbProblem(o.db ?? loadDb(), ap, createHash('sha256').update(readFileSync(pathIn(root, ap))).digest('hex')); if (dbp.refuse) add('FAIL', `pin: agentPackage ${ap} ${dbp.text}`); } }

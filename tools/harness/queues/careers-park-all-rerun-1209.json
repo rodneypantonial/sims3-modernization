@@ -1136,6 +1136,7 @@
  "jobs": [
   {
    "id": "sv-careers-park-all",
+   "needs": ["wbData"],
    "note": "docs/370 sec. 159 park-all careers + occupation gate (correctness, BP 10 min not needed: SV world run); RUN AFTER the clouded-cost-1208 chain",
    "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
    "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
@@ -1239,6 +1240,7 @@
   },
   {
    "id": "bp-careers-park-all",
+   "needs": ["wbData"],
    "note": "docs/370 sec. 159 transfer case on Bridgeport (careers with more than one building) + BP 10 min ultra; correctness; RUN AFTER the clouded-cost-1208 chain",
    "asi": "game-copy/ts3native.asi.clouded-cost-1208s",
    "iniBase": "game-copy/ts3native.ini.clouded-cost-1208s",
