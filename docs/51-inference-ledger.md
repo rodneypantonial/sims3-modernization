@@ -9356,3 +9356,12 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] the kids are destroyed inside the owner's `Dispose` frame (the stack check relies on it; a JIT-inlined Dispose frame would only keep the FAIL). Check: counters 6174 / 6175 > 0 and `frozen-check ... ok` on the Community Gardens lot at the next run.
 - [inferred] slotted children and natively destroyed objects are not seen by the managed Destroy hook and are unchanged by this fix.
 
+
+## 782. Native event re-entry audit: our heavy work inside EA native events (2026-12-10, docs/405, static only)
+
+- [verified, decompile] `LotManager.OnWorldEvent` is the one handler of `OnLotAdded`, `OnLotRemoved`, `OnObjectLotUpdate`, `OnObjectPendingDestruction`, `OnObjectVideoStopped`, `OnObjectSoundMaterialUpdated` (LotManager.cs 811-818); `DispatchMessage` (2462) runs lot add / remove / update in place, only display-level messages go to a `OneShotFunctionTask`.
+- [verified, managed call graph + decompile] inside `OnObjectLotUpdate` (0x11) these hooks reach `CbPageIn`: `UdHooks.GoHomeHook` and `AlLeaveHook.LeaveHook` (via `Sim.RoomChanged` -> `VisitSituation.OnSimLeavingLot`), `RhHhSimHook.WorklotHook` and `RhHhLocHook.LocHook` (via `Sim.LotChanged`, Sim.cs 53989/54001), `CbAdvKeyHooks.CleanupHook` (via `Lot.TryFailLocationOpportunity`, Sim.cs 53781); H8 `VnSim.SetLotHook` is fixed by `kCloudedArrivalDefer`.
+- [inferred] those gates pass in normal play (visitor leaving with a clouded home; household Sim with a parked job lot changing lot), so they are the same crash class as §780. Check: repro with a visitor walking off a lot whose home is clouded on a build without a native-event gate.
+- [inferred] `OnObjectPendingDestruction` (PlumbBob / PaperBoy handlers), `OnLotAdded` / object creation inside EA lot load, route callbacks (LearnToDrive) and SACS synchronous events (singer level-up) reach `CbPageIn` only in rare chains; their native firing context is not re-read (only 0x11 is verified, §780).
+- [inferred] ts3native enters Mono only at script tick seams, the JIT host and the routing worker's planner calls, never inside a world event dispatch (source comments, docs/18; not re-read in the disassembly).
+- Recommendation (not built): one native-event depth counter (swap on `LotManager.OnWorldEvent`) and a gate at the top of `CbPageIn` that defers through the existing `sCbAfterFlush` queue (`CbAfterFlushStep` in `CbStep`), plus the same check before `RcSliceFlush` / `FpoBegin` callers outside `CbPageIn`.
