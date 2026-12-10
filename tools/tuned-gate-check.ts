@@ -21,6 +21,9 @@ const DEFERRED_ROOTS = new Set(['ApplyTuned']);  // runs once the tuning is set
 // known gates kept on purpose: method -> reason (a hit listed here prints as "allowed" and does not fail)
 export const ALLOW: Record<string, string> = {
   ApplySwapInvokeDiag: 'pre-existing: the diag kit file (AdaptWantsSwapInvokeDiag) arms it at Apply time; the kSwapInvokeDiag package tuning alone never does (lead, not fixed here)',
+  ApplyCloudedIdentity: 'found by the tuned-gate-check import (#961), not by us: clouded install gated on kCloudedStableIds outside ApplyTuned (lead for the clouded owners, not fixed here)',
+  ApplyCloudedRabbitHoleHousehold: 'found by the tuned-gate-check import (#961): clouded install gated on kCloudedRabbitHoleHousehold outside ApplyTuned (lead for the clouded owners, not fixed here)',
+  ApplyCloudedRabbitHoleLive: 'found by the tuned-gate-check import (#961): clouded install gated on kCloudedMapTags outside ApplyTuned (lead for the clouded owners, not fixed here)',
 };
 const KEYWORDS = new Set(['if', 'for', 'foreach', 'while', 'switch', 'catch', 'using', 'lock', 'fixed', 'return', 'new', 'typeof', 'sizeof',
   'nameof', 'base', 'this', 'delegate', 'default', 'checked', 'unchecked', 'else', 'do', 'try', 'finally', 'throw', 'get', 'set', 'when']);
