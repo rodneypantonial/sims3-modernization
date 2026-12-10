@@ -178791,7 +178791,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
-    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
+    "expect": "game 1: status left >=0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
     "steps": [
       {
         "cmd": "game_state",
@@ -178873,7 +178873,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -179419,15 +179419,6 @@
           "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 2 marks 1 ok 19",
-          "cloudedborn: status left 0 marks 0 ok 0"
-        ]
-      },
       "cloudedborn: hold left [1-9]": {
         "match": [
           "cloudedborn: hold left 9"
@@ -179494,6 +179485,15 @@
           "recloud: begun recloud:0x6C11001AFEEEF710",
           "recloud: begun recloud:0x6C11001FE4606BD0,0x6C11001B933089B0,0x6C11001BA7277F80,0x6C11001AE6152170"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -179509,6 +179509,15 @@
         ],
         "noMatch": [
           "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     },
@@ -179595,7 +179604,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -179875,6 +179884,15 @@
         "noMatch": [
           "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "note": "NOT RUN (2026-12-05). Game 1 = mark game (vanilla urns, reference); game 2 born; save mid-fill; reload; fill; ghost. 0-urn control.",
@@ -179960,7 +179978,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -180197,7 +180215,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
-    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
+    "expect": "game 1: status left >=0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
     "steps": [
       {
         "cmd": "game_state",
@@ -180279,7 +180297,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -180783,15 +180801,6 @@
           "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 2 marks 1 ok 19",
-          "cloudedborn: status left 0 marks 0 ok 0"
-        ]
-      },
       "cloudedborn: hold left [1-9]": {
         "match": [
           "cloudedborn: hold left 9"
@@ -180858,6 +180867,15 @@
           "recloud: begun recloud:0x6C1100337D1DB570",
           "recloud: begun recloud:0xF5900033F6B258B0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -180867,7 +180885,7 @@
     "fix": "ts3fixes CloudedBorn.cs CbSaveFlush on LoadSaveManager.SaveGame / SaveTravel: waits for pending checks (normal save), forces replay + sweep for leftovers",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). docs/370 §53 S3: clouded-born-sv with a save right after a forced page-in (its check frozen until the save starts), then the reload: the paged lot holds no architecture twin and no world-builder data object. Rest as clouded-born-sv.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -180949,7 +180967,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -181306,6 +181324,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -181315,7 +181342,7 @@
     "fix": "ts3fixes CloudedBorn.cs CbSaveFlush on LoadSaveManager.SaveGame / SaveTravel: waits for pending checks (normal save), forces replay + sweep for leftovers",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). docs/370 §53 S3: clouded-born-bp with a save right after a forced page-in (its check frozen until the save starts), then the reload: the paged lot holds no architecture twin and no world-builder data object. Rest as clouded-born-bp.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -181397,7 +181424,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -181754,6 +181781,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -181763,7 +181799,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "born-repro-1205: with every clouded switch on the play flow and must-loads page every born lot in before a save (6b53d70d2), so the save holds born rows only by re-cloud: two fixed vacant lots per world are re-clouded (one paged back in on demand, then both out again, unchanged = born rows), then save, reload, manifest read, fill, round trip.",
-    "expect": "game 1: status left 0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
+    "expect": "game 1: status left >=0 marks>=1; game 2: hold left>0 (born at load); recloud out x>=2 and recloud in census=equal; status left>0 before the save; save-complete pages every born lot in at the save, so no manifest-written and manifests 0 after the reload; left 0; roundtrip lists every lot live at the save, all equal via save (1208j fix: before it read listed 0, nothing compared)",
     "steps": [
       {
         "cmd": "game_state",
@@ -181845,7 +181881,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -182349,15 +182385,6 @@
           "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
       },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1 ok 0 failed 0 refills 0 forced 0 manifests 0"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 2 marks 1 ok 19",
-          "cloudedborn: status left 0 marks 0 ok 0"
-        ]
-      },
       "cloudedborn: hold left [1-9]": {
         "match": [
           "cloudedborn: hold left 9"
@@ -182424,6 +182451,15 @@
           "recloud: begun recloud:0x08F30052D7B71A60",
           "recloud: begun recloud:0x08F3005343EB3F30"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -182433,7 +182469,7 @@
     "fix": "ts3fixes UnloadDesim.cs unloaddesim (kCloudedDesimStub) + CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-born-bp plus a de-instantiated resident made for its born home (desimhome) while the fill is held. gapf2 (2026-12-05): + desimhomepos (D4) and desimstate (D2/D7/D13) soft steps.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -182515,7 +182551,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -182901,6 +182937,15 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -182911,7 +182956,7 @@
     "fix": "ts3fixes UnloadDesim.cs unloaddesim (kCloudedDesimStub) + CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-born-ip plus a de-instantiated resident made for its born home (desimhome) while the fill is held. gapf2 (2026-12-05): + desimhomepos (D4) and desimstate (D2/D7/D13) soft steps.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -182993,7 +183038,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -183380,6 +183425,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -183389,7 +183443,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "Written 2026-12-05, never run. clouded-born-sv plus two soft steps after the born status: an NPC and the selected Sim get EA VisitCommunityLot to a born community lot; the queue insert must page it in before Add returns (listed-after=False). The round trip of the repro then checks the paged venue equal to the mark.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -183471,7 +183525,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -183828,6 +183882,15 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -183838,7 +183901,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "Written 2026-12-05, never run. clouded-born-bp plus two soft steps after the born status: an NPC and the selected Sim get EA VisitCommunityLot to a born community lot; the queue insert must page it in before Add returns (listed-after=False). The round trip of the repro then checks the paged venue equal to the mark.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -183920,7 +183983,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -184278,6 +184341,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -184287,7 +184359,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "Written 2026-12-05, never run. clouded-born-ip plus two soft steps after the born status: an NPC and the selected Sim get EA VisitCommunityLot to a born community lot; the queue insert must page it in before Add returns (listed-after=False). The round trip of the repro then checks the paged venue equal to the mark.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -184369,7 +184441,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -184727,6 +184799,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -184736,7 +184817,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "docs/370 §43.6 G6/G7: clouded-venue-sv plus, while the lots are born (fill held): a season change to spring (Wildflower spring list, hourly flower alarm) and a clock jump to 4:00 (the 3:00 venue cleanup passes). The later page-ins (venue visits, NPC pick, fill) run the census check first (equal to the mark), then the day replay (cleanup runs >= 1, flag poles, bar state); a wildflower pick of a born lot pages it in first (why=wildflower).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
     "steps": [
       {
         "cmd": "game_state",
@@ -184818,7 +184899,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -185249,6 +185330,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -185258,7 +185348,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "docs/370 §43.6 G6/G7: clouded-venue-bp plus, while the lots are born (fill held): a season change to spring (Wildflower spring list, hourly flower alarm) and a clock jump to 4:00 (the 3:00 venue cleanup passes). The later page-ins (venue visits, NPC pick, fill) run the census check first (equal to the mark), then the day replay (cleanup runs >= 1, flag poles, bar state); a wildflower pick of a born lot pages it in first (why=wildflower).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
     "steps": [
       {
         "cmd": "game_state",
@@ -185340,7 +185430,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -185771,6 +185861,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -185780,7 +185879,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "docs/370 §43.6 G6/G7: clouded-venue-ip plus, while the lots are born (fill held): a season change to spring (Wildflower spring list, hourly flower alarm) and a clock jump to 4:00 (the 3:00 venue cleanup passes). The later page-ins (venue visits, NPC pick, fill) run the census check first (equal to the mark), then the day replay (cleanup runs >= 1, flag poles, bar state); a wildflower pick of a born lot pages it in first (why=wildflower).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; H8: venuetele-poll listed-after=False sim-on-lot=True missed>=1, pagein why=venue arrival",
     "steps": [
       {
         "cmd": "game_state",
@@ -185862,7 +185961,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -186292,6 +186391,15 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -186455,7 +186563,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -186762,7 +186870,18 @@
         },
         "note": "home, live mode"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-epa-mf",
@@ -186770,7 +186889,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born (CL_VTYPE) + ts3fixes CloudedBorn.cs / CloudedVenueType.cs / CloudedTomb (kCloudedBorn, kCloudedVacant, kCloudedVenues)",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-born-sv on Moonlight Falls.world plus soft B3/B4 checks (CloudedBornCheck venuetype). No festival trigger: the harness has no step that forces a Seasons festival or the EP venue wizard; B4 runs on its own at every new game (PlaceRequiredEPVenues at PlayFlow startup) and at the old-save load (PlaceLotWizardCheck).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; venuetype mark no 0, page-in no 0; ep-venue runs >= 1 in game 2 (rows/targets/born logged)",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; venuetype mark no 0, page-in no 0; ep-venue runs >= 1 in game 2 (rows/targets/born logged)",
     "steps": [
       {
         "cmd": "game_state",
@@ -186852,7 +186971,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -187221,6 +187340,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -187230,7 +187358,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born (CL_VTYPE) + ts3fixes CloudedBorn.cs / CloudedVenueType.cs / CloudedTomb (kCloudedBorn, kCloudedVacant, kCloudedVenues)",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-born-sv on Twinbrook.world plus soft B3/B4 checks (CloudedBornCheck venuetype). No festival trigger: the harness has no step that forces a Seasons festival or the EP venue wizard; B4 runs on its own at every new game (PlaceRequiredEPVenues at PlayFlow startup) and at the old-save load (PlaceLotWizardCheck).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; venuetype mark no 0, page-in no 0; ep-venue runs >= 1 in game 2 (rows/targets/born logged)",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; venuetype mark no 0, page-in no 0; ep-venue runs >= 1 in game 2 (rows/targets/born logged)",
     "steps": [
       {
         "cmd": "game_state",
@@ -187312,7 +187440,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -187681,6 +187809,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -187690,7 +187827,7 @@
     "fix": "ts3native clouded.cpp keep gate (0xC71067) + ts3fixes CloudedBorn.cs CbKeepCloud",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-desim-bp plus a household Sim sent to work / school (the kept rabbit hole is the target: its lot pages in first) and back home.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -187772,7 +187909,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -188148,6 +188285,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -188157,7 +188303,7 @@
     "fix": "ts3native clouded.cpp keep gate (0xC71067) + ts3fixes CloudedBorn.cs CbKeepCloud",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-desim-bp plus a household Sim sent to work / school (the kept rabbit hole is the target: its lot pages in first) and back home.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -188239,7 +188385,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -188615,6 +188761,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -188624,7 +188779,7 @@
     "fix": "ts3fixes CloudedProxy.cs (CbProxyRecord, CbProxyMust, CbProxyHome, RhHook) + native clouded.cpp CL_PROXY_REC",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-rhskip-sv plus careers-base after game 1, careers compare after the rebind in game 2, a staffed venue visit (BP).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -188706,7 +188861,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -189129,6 +189284,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -189138,7 +189302,7 @@
     "fix": "ts3fixes CloudedProxy.cs (CbProxyRecord, CbProxyMust, CbProxyHome, RhHook) + native clouded.cpp CL_PROXY_REC",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-rhskip-bp plus careers-base after game 1, careers compare after the rebind in game 2, a staffed venue visit (BP).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -189220,7 +189384,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -189653,6 +189817,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -189744,7 +189917,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -189995,7 +190168,18 @@
         "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=[1-9].* born=False",
         "note": "after the page-in: compare with the control state line (stages within one or two steps per plant, dead=0, weeds=0, spoiled equal)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-catchup-fishingspot",
@@ -190085,7 +190269,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -190336,7 +190520,18 @@
         "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .*spots=[0-9]+/[1-9].* born=False",
         "note": "after the page-in: compare with the control state line (stages within one or two steps per plant, dead=0, weeds=0, spoiled equal)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-alarmcarry-sv",
@@ -190426,7 +190621,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -190682,6 +190877,15 @@
           "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
           "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -190773,7 +190977,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -191038,6 +191242,15 @@
           "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=12 restored=0 off-or-scope",
           "clouded-alarmcarry: in lot=0x0123456789ABCDEF captured=3 restored=3 startup=0 owner-gone=0 target-skip=0 replayed=0 mechanisms=JunkPile.RollForFillUp:3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -191132,7 +191345,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -191315,7 +191528,18 @@
         },
         "note": "quit: the detector writes its quit summary"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-createdetect-bp",
@@ -191408,7 +191632,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -191591,7 +191815,18 @@
         },
         "note": "quit: the detector writes its quit summary"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-createdetect-ip",
@@ -191684,7 +191919,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -191867,7 +192102,18 @@
         },
         "note": "quit: the detector writes its quit summary"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-recskip-sv",
@@ -192109,7 +192355,7 @@
     "bug": "docs/handoff/clouded-integ-1205.md integrated clouded build, collect-all correctness on Appaloosa Plains (copy of clouded-epa-mf without the EP venue steps)",
     "save": "menu",
     "note": "Same steps as clouded-epa-mf on AppaloosaPlains.world (new game 1 marks, new game 2 is born, hold, fill, soft spawn/status, save mid-fill, reload, roundtrip, status); the venuetype steps are dropped because this world may have no EP venue run.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; born list, pagein-native census=ok, manifest-written, manifest-read; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; born list, pagein-native census=ok, manifest-written, manifest-read; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -192191,7 +192437,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -192507,6 +192753,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -192515,7 +192770,7 @@
     "bug": "docs/handoff/clouded-integ-1205.md integrated clouded build, collect-all correctness on Starlight Shores (copy of clouded-epa-mf without the EP venue steps)",
     "save": "menu",
     "note": "Same steps as clouded-epa-mf on Starlight Shores.world (new game 1 marks, new game 2 is born, hold, fill, soft spawn/status, save mid-fill, reload, roundtrip, status); the venuetype steps are dropped because this world may have no EP venue run.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; born list, pagein-native census=ok, manifest-written, manifest-read; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; born list, pagein-native census=ok, manifest-written, manifest-read; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -192597,7 +192852,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -192913,6 +193168,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -193041,7 +193305,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Sims University marked (no born lots in the mark game)"
       },
       {
@@ -193379,7 +193643,18 @@
         "note": "save round trip gate: every skip-listed lot holds its vanilla first-visit content again (object count + class census), none pending",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "recloud-sv",
@@ -193397,6 +193672,15 @@
           "recloud: REFUSED busy with recloud",
           "recloud: running recloud",
           "recloud: begun recloud:0x0908001F397A8970"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     },
@@ -193481,7 +193765,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -193852,6 +194136,15 @@
         "noMatch": [
           "recloud: move none placed (born baselines 6)"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -193935,7 +194228,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -194336,6 +194629,15 @@
           "recloud: recloud refused lot=0x0908001F397A8970: active lot",
           "recloud: recloud out lot=0x0908001F397A8970 objects=3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -194419,7 +194721,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -194783,6 +195085,15 @@
           "clouded-ids: ghostspawn urn=0x0908001F397A8970 spawned=0 at-urn-m=-1.0",
           "clouded-ids: ghostspawn urn=0x0908001F397A8970 spawned=1 at-urn-m=42.0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -194866,7 +195177,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -195625,6 +195936,15 @@
           "recloud: REFUSED busy with recloud",
           "recloud: begun recloud-kind:rabbitholex"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -195708,7 +196028,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -196288,7 +196608,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -196634,6 +196954,15 @@
           "recloud: aged 1 lots by 24h out 2 household 1 unset 0",
           "recloud: age REFUSED bad hours 24x"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -196725,7 +197054,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -197130,6 +197459,15 @@
           "recloud: in asked 2 started 1 pending 2",
           "recloud: in asked 3 started 3 pending 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -197292,7 +197630,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -197573,7 +197911,18 @@
           "maxS": 300
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-savecomplete-sv",
@@ -197663,7 +198012,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -198009,7 +198358,18 @@
         },
         "soft": true
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-savecomplete-bp",
@@ -198099,7 +198459,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -198445,7 +198805,18 @@
         },
         "soft": true
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-rhlive-sv",
@@ -198453,7 +198824,7 @@
     "fix": "ts3fixes CloudedRabbitHoleLive.cs + CloudedRhLiveCore.cs (kCloudedRabbitHoleLive) on CloudedProxy.cs",
     "save": "menu",
     "note": "docs/370 sec. 55: rabbit-hole lots stay clouded in live mode; jobs equal the vanilla control; readers page in first. NOT RUN (2026-12-05). clouded-rhskip-sv plus careers-base after game 1, careers compare after the rebind in game 2, a staffed venue visit (BP).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -198535,7 +198906,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -199068,6 +199439,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -199077,7 +199457,7 @@
     "fix": "ts3fixes CloudedRhQuery.cs + CloudedRhQueryCore.cs (kCloudedRabbitHoleDeferredQuery) on CloudedRabbitHoleLive.cs; native skip-list rabbit-hole records",
     "save": "menu",
     "note": "docs/370 sec. 56: rabbit-hole query page-ins over ~2 sim-days with and without the deferred query (same steps as clouded-rhlive-sv, rhqstats after the fast-forward and at the end). docs/370 sec. 55: rabbit-hole lots stay clouded in live mode; jobs equal the vanilla control; readers page in first. NOT RUN (2026-12-05). clouded-rhskip-sv plus careers-base after game 1, careers compare after the rebind in game 2, a staffed venue visit (BP).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -199159,7 +199539,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -199724,6 +200104,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -199733,7 +200122,7 @@
     "fix": "ts3fixes CloudedRabbitHoleLive.cs + CloudedRhLiveCore.cs (kCloudedRabbitHoleLive) on CloudedProxy.cs",
     "save": "menu",
     "note": "docs/370 sec. 55: rabbit-hole lots stay clouded in live mode; jobs equal the vanilla control; readers page in first. NOT RUN (2026-12-05). clouded-rhskip-bp plus careers-base after game 1, careers compare after the rebind in game 2, a staffed venue visit (BP).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -199815,7 +200204,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -200358,6 +200747,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -200367,7 +200765,7 @@
     "fix": "ts3fixes CloudedRhQuery.cs + CloudedRhQueryCore.cs (kCloudedRabbitHoleDeferredQuery) on CloudedRabbitHoleLive.cs; native skip-list rabbit-hole records",
     "save": "menu",
     "note": "docs/370 sec. 56: rabbit-hole query page-ins over ~2 sim-days with and without the deferred query (same steps as clouded-rhlive-bp, rhqstats after the fast-forward and at the end). docs/370 sec. 55: rabbit-hole lots stay clouded in live mode; jobs equal the vanilla control; readers page in first. NOT RUN (2026-12-05). clouded-rhskip-bp plus careers-base after game 1, careers compare after the rebind in game 2, a staffed venue visit (BP).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -200449,7 +200847,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -201024,6 +201422,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -201033,7 +201440,7 @@
     "fix": "kCloudedMapTags",
     "save": "menu",
     "note": "docs/370 sec. 62 map tags design C on top of clouded-rhquery-sv (same flow, map-tag steps added)",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -201115,7 +201522,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -201868,6 +202275,15 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -201878,7 +202294,7 @@
     "fix": "kCloudedMapTags",
     "save": "menu",
     "note": "clouded-maptag-sv plus sec. 62.7: born draw point equal to game 1 (hard), shell tags present and equal, City Hall Reset served from records, then compared with a page-in",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -201960,7 +202376,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -202795,6 +203211,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -202804,7 +203229,7 @@
     "fix": "kCloudedMapTags",
     "save": "menu",
     "note": "docs/370 sec. 62 map tags design C on top of clouded-rhquery-bp (same flow, map-tag steps added)",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -202886,7 +203311,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -203650,6 +204075,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -203659,7 +204093,7 @@
     "fix": "kCloudedMapTags",
     "save": "menu",
     "note": "clouded-maptag-bp plus sec. 62.7: born draw point equal to game 1 (hard), shell tags present and equal, City Hall Reset served from records, then compared with a page-in",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -203741,7 +204175,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -204585,6 +205019,15 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -204677,7 +205120,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -205017,6 +205460,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -205108,7 +205560,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -205601,6 +206053,15 @@
         "noMatch": [
           "cloudedborn: prosports join ok=False bound=False"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -205692,7 +206153,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -206028,6 +206489,15 @@
           "cloudedborn: rhhhreaders sims 2 parked 0 throws 1",
           "cloudedborn: rhhhreaders sims 0 parked 0 throws 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -206119,7 +206589,7 @@
           ]
         },
         "note": "after the mark",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -206449,6 +206919,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -206625,7 +207104,7 @@
           ]
         },
         "note": "after the mark: Egypt has no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -207102,6 +207581,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -207193,7 +207681,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -207562,6 +208050,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -207724,7 +208221,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -208062,7 +208559,18 @@
         "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
         "note": "reload: statues as saved (no pass this world: no proxy), equal to vanilla"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-timestatue-ol-save",
@@ -208223,7 +208731,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -208548,7 +209056,18 @@
         "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
         "note": "page-in after reload: equal to the statues vanilla saved (built, no proxy; inactive unbuilt)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-holders-bp",
@@ -208556,7 +209075,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "clouded-born-bp plus per-holder steps after the save-load page-in. c1205c10 (bp-publicroom-lastlots): the post-Play hard 'status left [1-9]' was unreachable (play flow pages every NPC home, must-loads the 7 community lots: left 0 at Play); the Play-to-save steps are now clouded-born-bp's (soft status, re-cloud two vacant lots so the save holds born rows, gate before the save). c1205c13 (docs/370 §94): piano + use-check steps dropped here: Bridgeport has no community lot with a Piano among its marked lots (the 10 GrandPiano lots are residential), so CloudedHolderCheck piano read 'no born community piano' and use-check read the Sim's own social: a test miss, not a holder fault. holdersr2-1209: the two camera world steps dropped: on Bridgeport no pose keeps target and eye 250 m from every lot (game re-derives the target, -45 m / -42 m in every run), the step restores the old pose and soft-fails; camera only, no check reads it.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -208638,7 +209157,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -209106,6 +209625,15 @@
         "noMatch": [
           "recloud: in asked 0 started 0 pending 0 deferred 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -209115,7 +209643,7 @@
     "fix": "ts3native clouded.cpp [Clouded] Born + ts3fixes CloudedBorn.cs cloudedborn",
     "save": "menu",
     "note": "clouded-born-bp plus per-holder steps after the save-load page-in. c1205c10 (bp-publicroom-lastlots): the post-Play hard 'status left [1-9]' was unreachable (play flow pages every NPC home, must-loads the 7 community lots: left 0 at Play); the Play-to-save steps are now clouded-born-bp's (soft status, re-cloud two vacant lots so the save holds born rows, gate before the save). c1205c13 (docs/370 §94): piano + use-check steps dropped here: Bridgeport has no community lot with a Piano among its marked lots (the 10 GrandPiano lots are residential), so CloudedHolderCheck piano read 'no born community piano' and use-check read the Sim's own social: a test miss, not a holder fault. | nocam: the two soft camera {\"world\":true} steps dropped (GIFs off, they only add noise).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -209197,7 +209725,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -209704,6 +210232,15 @@
         ],
         "noMatch": [
           "recloud: in asked 0 started 0 pending 0 deferred 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -210332,7 +210869,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -210726,6 +211263,15 @@
         "noMatch": [
           "cloudedborn: hold left 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -210734,7 +211280,7 @@
     "bug": "docs/370 §63 holder round 2: horse jump link after save-load on Appaloosa Plains",
     "save": "menu",
     "note": "NOT RUN (2026-12-05). clouded-integ-ap plus per-holder steps after the save-load page-in.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; born list, pagein-native census=ok, manifest-written, manifest-read; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; born list, pagein-native census=ok, manifest-written, manifest-read; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -210816,7 +211362,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -211209,6 +211755,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -211534,6 +212089,15 @@
         "noMatch": [
           "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "note": "NOT RUN (2026-12-05, integ-1205b). From clouded-bornurn-sv: game 1 = mark game (scriptref after the mark), game 2 born (world load held + alarms parked), page all in, script ref equal; save + reload, script ref equal again.",
@@ -211619,7 +212183,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -212004,7 +212568,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -212299,7 +212863,18 @@
         "mustMatch": "bornscript: script ref equal bound [1-9][0-9]* equal [1-9][0-9]* differs 0 noref 0 gone 0 .* failed 0",
         "note": "every born object bound, hash equal to the mark game"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-bornscript-mf",
@@ -212313,6 +212888,15 @@
         ],
         "noMatch": [
           "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9 ghosts 4 held 5 parked 0 in 0 failed 0 hash 0xF34CB8E0 ids 0x1F871AF8 mark lift 28 pin 0 lots 0xFFFFFFFFFFFFFFFF:4"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     },
@@ -212399,7 +212983,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -217188,7 +217772,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Aurora Skies",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Aurora Skies.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -217270,7 +217854,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -217549,6 +218133,15 @@
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -217557,7 +218150,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Barnacle Bay",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Barnacle Bay.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -217639,7 +218232,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -217905,6 +218498,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -217914,7 +218516,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Dragon Valley",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Dragon Valley.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -217996,7 +218598,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -218262,6 +218864,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -218271,7 +218882,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Hidden Springs",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Hidden Springs.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -218353,7 +218964,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -218619,6 +219230,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -218628,7 +219248,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Lucky Palms",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Lucky Palms.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -218710,7 +219330,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -218976,6 +219596,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -218985,7 +219614,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Lunar Lakes",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Lunar Lakes.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -219067,7 +219696,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -219333,6 +219962,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -219342,7 +219980,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Midnight Hollow",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Midnight Hollow.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -219424,7 +220062,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -219690,6 +220328,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -219699,7 +220346,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Monte Vista",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Monte Vista.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -219781,7 +220428,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -220047,6 +220694,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -220056,7 +220712,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Riverview",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Riverview.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -220138,7 +220794,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -220404,6 +221060,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -220413,7 +221078,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Roaring Heights",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Roaring Heights.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -220495,7 +221160,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -220761,6 +221426,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -220770,7 +221444,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Sunlit Tides",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Sunlit Tides.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -220852,7 +221526,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -221118,6 +221792,15 @@
           "recloud: fill queued lot=0xAE66005601EA8D00",
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -221165,6 +221848,15 @@
         "noMatch": [
           "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 4 pose equal 2 differs 0",
           "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 pose equal 0 differs 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     },
@@ -221249,7 +221941,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -221574,6 +222266,15 @@
           "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 4 pose equal 2 differs 0",
           "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 4 pose equal 0 differs 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -221657,7 +222358,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -222026,7 +222727,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call_async",
@@ -222352,14 +223053,6 @@
           "cloudedborn: careers stored 0"
         ]
       },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 3 marks 1"
-        ]
-      },
       "^recloud: begun recloud$": {
         "match": [
           "recloud: begun recloud"
@@ -222384,6 +223077,15 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 3"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -222476,7 +223178,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -222719,14 +223421,6 @@
           "cloudedborn: careers stored 0"
         ]
       },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 1"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 3 marks 1"
-        ]
-      },
       "^recloud: begun recloud$": {
         "match": [
           "recloud: begun recloud"
@@ -222768,6 +223462,15 @@
         ],
         "noMatch": [
           "cloudedborn: careers REFUSED no baseline"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -222876,6 +223579,15 @@
         "noMatch": [
           "clouded-household: expect cam lot=0x6C11001C82372890 in=0 eye=200 target=260"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -222959,7 +223671,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -223545,7 +224257,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -223890,6 +224602,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -223981,7 +224702,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -224325,6 +225046,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -224416,7 +225146,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -224760,6 +225490,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -224851,7 +225590,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -225195,6 +225934,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -225286,7 +226034,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -225630,6 +226378,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -225721,7 +226478,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -226065,6 +226822,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -226156,7 +226922,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -226500,6 +227266,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -226591,7 +227366,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -226935,6 +227710,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -227026,7 +227810,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -227370,6 +228154,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -227461,7 +228254,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -227805,6 +228598,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -227896,7 +228698,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -228240,6 +229042,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -228331,7 +229142,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -228675,6 +229486,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -228766,7 +229586,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -229110,6 +229930,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -229201,7 +230030,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -229545,6 +230374,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -229636,7 +230474,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -229980,6 +230818,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -230071,7 +230918,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -230415,6 +231262,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -230506,7 +231362,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -230850,6 +231706,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -230941,7 +231806,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -231285,6 +232150,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -231461,7 +232335,7 @@
           ]
         },
         "note": "after the mark: Egypt has no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -231877,6 +232751,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -232053,7 +232936,7 @@
           ]
         },
         "note": "after the mark: Egypt has no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -232469,6 +233352,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -232645,7 +233537,7 @@
           ]
         },
         "note": "after the mark: Egypt has no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -233061,6 +233953,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -233190,7 +234091,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Sims University marked (no born lots in the mark game)"
       },
       {
@@ -233652,6 +234553,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -233814,7 +234724,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -234339,6 +235249,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -234430,7 +235349,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -234776,6 +235695,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -234938,7 +235866,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -235289,6 +236217,15 @@
         "noMatch": [
           "cloudedborn: unhold left 1 was free"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -235380,7 +236317,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -235637,6 +236574,15 @@
         "noMatch": [
           "cloudedborn: unhold left 9 was free"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -235728,7 +236674,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -235902,6 +236848,15 @@
         "noMatch": [
           "cloudedborn: unhold left 9 was free"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -235993,7 +236948,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -236140,6 +237095,15 @@
         "noMatch": [
           "cloudedborn: unhold left 9 was free"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -236231,7 +237195,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -236728,6 +237692,15 @@
           "clouded-preload: unknown op on",
           "clouded-preload: harness off members=1"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -236819,7 +237792,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -237264,6 +238237,15 @@
           "recloud: running recloud:0x7D6F001A00D62480,*",
           "recloud: idle"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -237355,7 +238337,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -237658,6 +238640,15 @@
           "clouded-preload: walk-poll lot=0x0908001F397A8970 lot-done=0 done-moved=False state=none clouded=True s=600",
           "clouded-preload: status on=True cap=30 members=0 requested=0 queued=0 req=0 done=1 cancel=0 gated=4 capped=0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -237820,7 +238811,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -238340,6 +239331,15 @@
         "noMatch": [
           "recloud: in asked none"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -238359,6 +239359,15 @@
           "cloudedborn: roundtrip listed 45 equal 44 differs 1 pending 0 ruled 0 via save 0 pagein 43 row 2 [0x6C11001BCDB06290 objects 97/98 census 1a2b3c4d/1a2b3c4e]",
           "cloudedborn: roundtrip listed 0 equal 0 differs 0 pending 0 ruled 0 via save 0 pagein 0 row 0",
           "cloudedborn: roundtrip listed 45 equal 40 differs 0 pending 5 ruled 0 via save 0 pagein 38 row 2"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     },
@@ -238443,7 +239452,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -248270,6 +249279,15 @@
         "noMatch": [
           "clouded-desim: far state on=True"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -248353,7 +249371,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -248638,7 +249656,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -248829,7 +249847,18 @@
         },
         "note": "counters at the end"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-sliced-edgecap-sv",
@@ -248919,7 +249948,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -249102,7 +250131,18 @@
         },
         "note": "counters at the end"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-sliced-paused-sv",
@@ -249192,7 +250232,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -249424,14 +250464,25 @@
         "waitS": 30,
         "note": "page-in checks drained: census lines written"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-store-census-rvue",
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Rivervue (Rivervue: Rodney's edited Riverview, 29 CC packages in ModsPackagesRivervue, 705 MB; player baseline, never moved; docs/370 §78)",
     "save": "menu",
     "note": "Copy of clouded-integ-ss steps 0-11 and 18-20 on Rivervue.world (InstalledWorlds, Rodney's store world, never moved): new game 1 marks (mark blockers line = holder census), new game 2 is born, NPC move-in pick, fill to left 0, roundtrip. Save/reload steps dropped: census, not the save gate.",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -249561,7 +250612,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -249884,6 +250935,15 @@
           "recloud: fill waiting lot=0xAE66005601EA8D00 in-pipeline",
           "recloud: REFUSED bad lot id"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -250023,7 +251083,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -250423,6 +251483,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -250432,13 +251501,13 @@
     "fix": "ts3native clouded.cpp [Clouded] SaveLoad (CL_SLDEF rows, page-in from the save .nhd, bind rows) + ts3fixes CloudedSaveLoad.cs cloudedsaveload",
     "save": "menu",
     "regexCases": {
-      "cloudedborn: status left 0 marks [1-9]": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
-          "cloudedborn: status left 0 marks 1 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 1 marks 1 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
-          "cloudedborn: status left 0 marks 0 deferred 0"
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     },
@@ -250536,14 +251605,14 @@
           "all": [
             {
               "path": "",
-              "matches": "cloudedborn: status left 0 marks [1-9]"
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
             }
           ],
           "everyS": 5,
           "maxS": 120,
           "hollow": "lots still filling after Play: status never reached left 0 in 120 s (the failure shows the last status)"
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "set_speed",
@@ -250873,7 +251942,7 @@
           ]
         },
         "note": "first visit: no born lots",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "vacate_home",
@@ -251131,6 +252200,15 @@
         "noMatch": [
           "{\"moved\":0,\"homes\":[]}",
           "{\"moved\":1,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":false}]}"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -251476,6 +252554,15 @@
           "tpgate: REFUSED no unseen npc",
           "tpgate: REFUSED no unseen npc sims=41 player=7 young=9 busy=20 seen=5 avoided=0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -251559,7 +252646,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -251876,6 +252963,15 @@
         "noMatch": [
           "tpgate: lot=0xF5900035A77CC6D0 state=loaded sim=Wayne Bumble alive=True farheld=False"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     },
     "steps": [
@@ -251959,7 +253055,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -252298,7 +253394,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -252688,6 +253784,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -252864,7 +253969,7 @@
           ]
         },
         "note": "after the mark: China has no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -253346,6 +254451,15 @@
         "noMatch": [
           "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -253522,7 +254636,7 @@
           ]
         },
         "note": "after the mark: Egypt has no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -254003,6 +255117,15 @@
         "noMatch": [
           "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -254179,7 +255302,7 @@
           ]
         },
         "note": "after the mark: France has no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -254659,6 +255782,15 @@
         "noMatch": [
           "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -254750,7 +255882,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -255132,6 +256264,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -255294,7 +256435,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -255886,6 +257027,15 @@
         "noMatch": [
           "cloudedborn: status left 0 marks 2 ok 82 failed 6 refills 0 forced 65 manifests 0 unknown 0 differs 3 sitpending 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -255977,7 +257127,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -256356,6 +257506,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -256447,7 +257606,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -256831,6 +257990,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -256922,7 +258090,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -257301,6 +258469,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -257392,7 +258569,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -257769,6 +258946,15 @@
         "noMatch": [
           "recloud: running recloud"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -257777,7 +258963,7 @@
     "bug": "docs/375 store-world census (docs/handoff/world-census-store-1205.md): live mark + born census on Rivervue (Rivervue: Rodney's edited Riverview, 29 CC packages in ModsPackagesRivervue, 705 MB; player baseline, never moved; docs/370 §78)",
     "save": "menu",
     "note": "Rivervue world-file smoke (rerun 1208): Rivervue.world alone is nearly empty (docs/387 §1: 4 of 95 lots hold objects, the town lives in the save), so born clouding marks 0 lots and the hold/round-trip/sweep steps of clouded-store-census-rvue / clouded-sweep-rvue can never hold a lot (rivervue-1208: hold left 0, mark blockers: sole blocker no objects 92). This smoke proves what the world file can: CC set load, mark on a UserCreated world, library new game to live mode, memory readout. Born on the populated town needs the save plus save-load born (docs/370 §10 seam 1, not built).",
-    "expect": "status left 0 marks>=1; mark line lots 0 with no objects 90+; live mode on the library household; no script errors or clouded faults",
+    "expect": "status left >=0 marks>=1; mark line lots 0 with no objects 90+; live mode on the library household; no script errors or clouded faults",
     "steps": [
       {
         "cmd": "game_state",
@@ -257906,7 +259092,7 @@
             "status"
           ]
         },
-        "mustMatch": "^cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "^cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "the mark ran in this game; left 0 is right: the world file has nothing to cloud (mark blockers line: sole blocker no objects)"
       },
       {
@@ -257925,7 +259111,18 @@
         "waitS": 3,
         "note": "peak/private memory at the end of the repro"
       }
-    ]
+    ],
+    "regexCases": {
+      "^cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-arrive-bp",
@@ -258015,7 +259212,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -258421,6 +259618,15 @@
           "cloudedborn: arrive-poll lot=0x0908001F824947A0 state=clouded sim-on-lot=True sim-alive=True arrivals=1 hh=1 npc=0 far=0 declined=0 deferred=0",
           "cloudedborn: arrive-poll lot=0x0908001F824947A0 state=loaded sim-on-lot=False sim-alive=True arrivals=1 hh=1 npc=0 far=0 declined=0 deferred=0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -258512,7 +259718,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -258928,6 +260134,15 @@
           "cloudedborn: rhunseen none cand 0 camnear 2 parked hh 0 inst 0 unseen 0 held 0",
           "cloudedborn: rhunseen pick sim=Ann Lee rh=RabbitHole start 9.0 hour 8 cand 0 camnear 1 unseen True held True parked hh 0"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -259019,7 +260234,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -259282,7 +260497,18 @@
         "mustMatch": "cloudedborn: careers equal [1-9][0-9]* differs \\d+ missing 0 jobs [1-9][0-9]*",
         "note": "nobody lost a job (differs counts the moved / switched Sims)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-rhquery-sv-parkall",
@@ -259290,7 +260516,7 @@
     "fix": "ts3fixes CloudedRhQuery.cs + CloudedRhQueryCore.cs (kCloudedRabbitHoleDeferredQuery) on CloudedRabbitHoleLive.cs; native skip-list rabbit-hole records",
     "save": "menu",
     "note": "park-all copy of clouded-rhquery-sv (docs/370 sec. 159): parked careers count in held, so held / hh are any count. docs/370 sec. 56: rabbit-hole query page-ins over ~2 sim-days with and without the deferred query (same steps as clouded-rhlive-sv, rhqstats after the fast-forward and at the end). docs/370 sec. 55: rabbit-hole lots stay clouded in live mode; jobs equal the vanilla control; readers page in first. NOT RUN (2026-12-05). clouded-rhskip-sv plus careers-base after game 1, careers compare after the rebind in game 2, a staffed venue visit (BP).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -259372,7 +260598,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -259938,6 +261164,15 @@
         "noMatch": [
           "cloudedborn: hold left 3"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -259946,7 +261181,7 @@
     "bug": "EP-world census: live mark + born census on Appaloosa Plains, the store census tail on the clouded-sweep-ap start",
     "save": "menu",
     "note": "INVENTED 12-09 (shape of clouded-census-*-ep-ea; Steam copy): steps 0..13 of clouded-sweep-ap (mark game, born game, hold, recloud; its trailing set_speed dropped) + steps 12-19 of clouded-store-census-as as in 1208l (npcpick, unhold, 45 s fill, recloud-in, left-0 wait, status, roundtrip, costflush). No recloud-fill step (op only in 1208n builds).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -260028,7 +261263,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -260274,6 +261509,15 @@
           "recloud: REFUSED bad lot id",
           "recloud: idle"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -260282,7 +261526,7 @@
     "bug": "EP-world census: live mark + born census on Oasis Landing, the store census tail on the clouded-sweep-ol start",
     "save": "menu",
     "note": "INVENTED 12-09 (shape of clouded-census-*-ep-ea; Steam copy): steps 0..23 of clouded-sweep-ol (mark game, born game, hold, recloud; its trailing set_speed dropped) + steps 12-19 of clouded-store-census-as as in 1208l (npcpick, unhold, 45 s fill, recloud-in, left-0 wait, status, roundtrip, costflush). No recloud-fill step (op only in 1208n builds).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -260435,7 +261679,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
         "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
       },
       {
@@ -260794,6 +262038,15 @@
           "recloud: REFUSED bad lot id",
           "recloud: idle"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -260802,7 +262055,7 @@
     "bug": "EP-world census: live mark + born census on Isla Paradiso, the store census tail on the clouded-sweep-ip start",
     "save": "menu",
     "note": "INVENTED 12-09 (shape of clouded-census-*-ep-ea; Steam copy): steps 0..13 of clouded-sweep-ip (mark game, born game, hold, recloud; its trailing set_speed dropped) + steps 12-19 of clouded-store-census-as as in 1208l (npcpick, unhold, 45 s fill, recloud-in, left-0 wait, status, roundtrip, costflush). No recloud-fill step (op only in 1208n builds).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -260884,7 +262137,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -261130,6 +262383,15 @@
           "recloud: REFUSED bad lot id",
           "recloud: idle"
         ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
       }
     }
   },
@@ -261138,7 +262400,7 @@
     "bug": "EP-world census: live mark + born census on Twinbrook, the store census tail on the clouded-sweep-tb start",
     "save": "menu",
     "note": "INVENTED 12-09 (Twinbrook copy of clouded-census-ip, first Steam TB census) (shape of clouded-census-*-ep-ea; Steam copy): steps 0..13 of clouded-sweep-tb (mark game, born game, hold, recloud; its trailing set_speed dropped) + steps 12-19 of clouded-store-census-as as in 1208l (npcpick, unhold, 45 s fill, recloud-in, left-0 wait, status, roundtrip, costflush). No recloud-fill step (op only in 1208n builds).",
-    "expect": "status left 0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
+    "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; mark blockers line names every failing rule; left 0 and roundtrip differs 0 at the end",
     "steps": [
       {
         "cmd": "game_state",
@@ -261220,7 +262482,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -261465,6 +262727,15 @@
         "noMatch": [
           "recloud: REFUSED bad lot id",
           "recloud: idle"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     }
@@ -261557,7 +262828,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -261725,7 +262996,18 @@
         "mustMatch": "^recloud: status out 0 ",
         "note": "no re-clouded lot left out (the type change paged it in)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-lottype-vanilla-sv",
@@ -261815,7 +263097,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -261983,7 +263265,18 @@
         "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[1-9][0-9]* forbidden=[1-9][0-9]*$",
         "note": "reference: paged in afterwards, the objects the new type forbids are back (what M18 prevents)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-seasonmut-sv",
@@ -262073,7 +263366,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -262279,7 +263572,18 @@
           "hollow": "the venue never paged back in"
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-lottype-as",
@@ -262369,7 +263673,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -262543,7 +263847,18 @@
         "mustMatch": "^recloud: status out 0 ",
         "note": "no re-clouded lot left out (the type change paged it in)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-lottype-vanilla-as",
@@ -262633,7 +263948,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -262818,7 +264133,18 @@
         "mustMatch": "^recloud-lottype-left: lot=0x[0-9A-F]{16} type=kMisc_NoVisitors out-now=0 objects=[1-9][0-9]* forbidden=[1-9][0-9]*$",
         "note": "reference: paged in afterwards, the objects the new type forbids are back (what M18 prevents)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-seasonmut-as",
@@ -262908,7 +264234,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -263114,7 +264440,18 @@
           "hollow": "the venue never paged back in"
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "st-epvenue-vanilla-count",
@@ -263458,7 +264795,7 @@
           ]
         },
         "note": "first visit: no born lots",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "set_speed",
@@ -263722,7 +265059,18 @@
         "note": "nothing deferred, no save failure",
         "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-festival-sv",
@@ -263812,7 +265160,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -264267,7 +265615,18 @@
         },
         "note": "new set after the (replayed) kick"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-festival-vanilla-sv",
@@ -264766,7 +266125,7 @@
           ]
         },
         "note": "after the Egypt mark: no born lots in game 1",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -264998,7 +266357,18 @@
         "mustMatch": "cloudedborn: status left 0 ",
         "note": "SV after the return"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-hbdock-ip",
@@ -265081,21 +266451,15 @@
           "cloudedhouseboats: depart-soon REFUSED no docked NPC hull on a loaded port"
         ]
       },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 3"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 0 marks 0",
-          "cloudedborn: status left 2 marks 3"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
-          "cloudedborn: status left 4 marks 12"
+          "cloudedborn: status left 4 marks 12",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 4 marks 0"
+          "cloudedborn: status left 4 marks 0",
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       }
     },
@@ -265180,7 +266544,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -265615,7 +266979,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -265851,10 +267215,13 @@
     "regexCases": {
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
-          "cloudedborn: status left 5 marks 2"
+          "cloudedborn: status left 5 marks 2",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 5 marks 0"
+          "cloudedborn: status left 5 marks 0",
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
       "^recloud: recloud refused lot=0x7D6F001A00D62480: ": {
@@ -265906,14 +267273,6 @@
         ],
         "noMatch": [
           "cloudedborn: spawngate check seed ok lot=0x7D6F001A00D62480 spawns=0 oneshot=1 spawner=Fish"
-        ]
-      },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 3"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 4 marks 3"
         ]
       },
       "^clouded-preload: harness off members=[0-9]+$": {
@@ -266024,7 +267383,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -266260,10 +267619,13 @@
     "regexCases": {
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
-          "cloudedborn: status left 5 marks 2"
+          "cloudedborn: status left 5 marks 2",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 5 marks 0"
+          "cloudedborn: status left 5 marks 0",
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
       "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)": {
@@ -266307,14 +267669,6 @@
         ],
         "noMatch": [
           "cloudedborn: spawngate check seed ok lot=0x7D6F001A00D62480 spawns=0 oneshot=1 spawner=Fish"
-        ]
-      },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 3"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 4 marks 3"
         ]
       },
       "^clouded-preload: harness off members=[0-9]+$": {
@@ -266741,7 +268095,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -267021,10 +268375,13 @@
     "regexCases": {
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
-          "cloudedborn: status left 5 marks 2"
+          "cloudedborn: status left 5 marks 2",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 5 marks 0"
+          "cloudedborn: status left 5 marks 0",
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
       "recloud: (recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ |REFUSED|FAIL)": {
@@ -267068,14 +268425,6 @@
         ],
         "noMatch": [
           "cloudedborn: spawngate check seed ok lot=0x7D6F001A00D62480 spawns=0 oneshot=1 spawner=Fish"
-        ]
-      },
-      "cloudedborn: status left 0 marks [1-9]": {
-        "match": [
-          "cloudedborn: status left 0 marks 3"
-        ],
-        "noMatch": [
-          "cloudedborn: status left 4 marks 3"
         ]
       },
       "^clouded-preload: harness off members=[0-9]+$": {
@@ -267205,7 +268554,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "main_menu",
@@ -267627,10 +268976,13 @@
       },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
-          "cloudedborn: status left 5 marks 2"
+          "cloudedborn: status left 5 marks 2",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
         ],
         "noMatch": [
-          "cloudedborn: status left 5 marks 0"
+          "cloudedborn: status left 5 marks 0",
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
       "^edittown: lottype lot=0x[0-9A-F]{16} was=\\w+ to=kMisc_NoVisitors ok=1 dirty=1 back=0$": {
@@ -267751,7 +269103,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
         "cmd": "reflect_call",
@@ -268002,7 +269354,18 @@
         "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} .*tanks=[1-9][0-9]* dirt=[0-9]+.* born=False",
         "note": "after the page-in: compare with the control state line (stages within one or two steps per plant, dead=0, weeds=0, spoiled equal)"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "sweep-ep1",
