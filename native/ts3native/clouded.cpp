@@ -127,6 +127,7 @@ static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot"
                                        "source not a .world file (a save load: script state binds by save index, V-660-5)"};
 static DWORD g_clSrcVt;  // vtable of the last refusal-5 source (log only)
 static wchar_t g_clRoot[MAX_PATH];  // ...\The Sims 3\ts3native\lw\clouded\ (trailing backslash)
+#include "clouded-lotquery.inl"  // docs/1008: ts3native_lot_clouded / ts3native_lot_pagein_request (Apex lot streaming)
 
 // ---- pure helpers (selftest: clouded-test.h) ----
 
@@ -793,6 +794,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
         if (!ClStat(src, &g_clSrcSize, &g_clSrcTime)) g_clSrcSize = g_clSrcTime = 0;
     }
     g_clSet[g_clSetN++] = g_clSkip[ClFind(g_clSkip, g_clSkipN, id)];
+    ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(&ts3native_clouded.skipped);
     if ((g_clSet[g_clSetN - 1].flags & CL_KEEPS) && g_clKeepOn && ClCloudCount(id) > 0) {  // §56: kept objects load, the rest clouds
         g_clGate = 1, g_clGateLot = id;
@@ -1084,7 +1086,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         return now;
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
-    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN];
+    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
     Log("clouded: born pagein-native lot=0x%016I64X rc=%d objects=%d vanilla=%lu census=%s%s defer=0x%X left=%d", id, rc, now, vanilla, censusOk ? "ok" : "differs",
@@ -1264,6 +1266,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
     ClLot& row = g_clSet[g_clSetN++];
     row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED, row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
@@ -1437,6 +1440,7 @@ static int ClOpenImpl() {
         else if (c > 0) notEmpty++;
         else gone++;
     }
+    ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(&ts3native_clouded.manifestsRead);
     Log("clouded: born manifest-read lots=%d of %d (not empty %d, not found %d)%s%s %S", g_clSetN, k, notEmpty, gone, exact ? "" : " nearest earlier",
         plan == 1 ? " world file changed: refill from the current file" : "", ClRel(f));
@@ -1447,6 +1451,9 @@ static int ClQuitImpl() {
     if (g_clOut.pkg) ClOutAbortImpl();
     const int n = g_clSetN;
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0;
+    ClLqPub(g_clSet, 0), ClLqClear();
+    if (g_clLqStat[0] || g_clLqStat[1] || g_clLqStat[3])
+        Log("clouded: lot query queries=%ld requests queued=%ld again=%ld full=%ld taken=%ld", g_clLqStat[0], g_clLqStat[1], g_clLqStat[2], g_clLqStat[3], g_clLqStat[4]);
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
@@ -1861,6 +1868,7 @@ static void ClRegisterIcs() {
         {"Ts3Fixes.CloudedNative::LotCount", (const void*)ClIcLotCount}, {"Ts3Fixes.CloudedNative::Log", (const void*)ClIcLog},
         {"Ts3Fixes.CloudedNative::ListRow", (const void*)ClIcListRow}, {"Ts3Fixes.CloudedNative::MarkExt", (const void*)ClIcMarkExt},
         {"Ts3Fixes.CloudedNative::Seen", (const void*)ClIcSeen}, {"Ts3Fixes.CloudedNative::LodDist", (const void*)ClIcLodDist},
+        {"Ts3Fixes.CloudedNative::TakeRequest", (const void*)ClIcTakeRequest},
         {"Ts3Fixes.RecSkipNative::Pick", (const void*)RkIcPick},       {"Ts3Fixes.RecSkipNative::PageIn", (const void*)RkIcPageIn},
         {"Ts3Fixes.RecSkipNative::Out", (const void*)RkIcOut},         {"Ts3Fixes.RecSkipNative::Stat", (const void*)RkIcStat},
         {"Ts3Fixes.CloudedNative::OutBegin", (const void*)ClIcOutBegin}, {"Ts3Fixes.CloudedNative::OutWrite", (const void*)ClIcOutWrite},
@@ -1899,6 +1907,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepScriptState", 0, ini))
         g_clBsOn = PatchCalls("clouded: born script state (KeepScriptState=1, queue call 0x9503F3 -> 0x94FCE0)", kClBsSites, 1) ? 1 : -1;
     ts3native_clouded.enabled = g_clLive ? 1 : 0;
+    g_clLqReqOn = g_clLive && GetPrivateProfileIntW(L"Clouded", L"PageInRequests", 0, ini) == 1;  // docs/1008: default 0
+    if (g_clLive) Log("OK   clouded: lot query exports version %d PageInRequests=%d", CL_LQ_VERSION, g_clLqReqOn);
     Log("%s clouded: born version %d Born=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clVerbose, g_clKeepOn ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;
@@ -1906,6 +1916,10 @@ static bool ApplyClouded(const wchar_t* ini) {
 #else   // EA 1.69 / retail: no table rows for these addresses
 struct Ts3nClouded { LONG version, abi, enabled; void *a, *b, *c; LONG n[8]; };
 extern "C" __declspec(dllexport) Ts3nClouded ts3native_clouded = {1, 1, 0, NULL, NULL, NULL, {}};
+// docs/1008: same exports, always "unknown / off" (callers keep their own behaviour)
+extern "C" __declspec(dllexport) int __cdecl ts3native_lot_query_version() { return 1; }
+extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __int64) { return -1; }
+extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
 static void ClSavePost(DWORD) {}
 static u8 ClReadyMsg() { return 0; }

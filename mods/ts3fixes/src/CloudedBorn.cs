@@ -32,6 +32,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern void Log(string line);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Seen(string line);   // docs/370 §49: lw/clouded/clouded-create-seen.txt, deduplicated (0 added, 1 had it)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LodDist();   // docs/1007: WorldManager+0xDC, whole metres, 0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong TakeRequest();   // docs/1008: next page-in request of another module, 0 = none
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
         // re-cloud (docs/370 §75, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
         // (0 ok, -20 cycle not ended, -99 fault), abort, lot vector object by index, imposter byte (0 save, 1 restore),
@@ -1000,9 +1001,22 @@ namespace Ts3Fixes
         }
 
         // the live must-load scan (once a second): lots whose live facts are not cloudable go to sCbMust
+        // docs/1008: page-in requests of another module ([Clouded] PageInRequests, Apex lot streaming), drained once per scan;
+        // a requested lot counts as camera-near this scan, so Decide's gates and the normal page-in decide. Older ts3native: none.
+        static Dictionary<ulong, bool> sCbReq = new Dictionary<ulong, bool>();
+        static bool sCbNoReq;
+        static void CbDrainRequests()
+        {
+            sCbReq.Clear();
+            if (sCbNoReq) return;
+            try { for (int i = 0; i < 64; i++) { ulong r = CloudedNative.TakeRequest(); if (r == 0) break; sCbReq[r] = true; } }
+            catch (Exception) { sCbNoReq = true; }
+        }
+
         static void CbScan()
         {
             sCbMust.Clear();
+            CbDrainRequests();
             CbCountPendingSituations();
             Household hh = Household.ActiveHousehold;
             Lot active = LotManager.ActiveLot;
@@ -1022,6 +1036,7 @@ namespace Ts3Fixes
                 {
                     if (lot == null) continue;   // gone from the world: nothing to fill (native logs it)
                     CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, CloudedWorldTypes.FutureRefuses(future, CwtOn(), sCwtHooked, lot.IsResidentialLot, CwtLivePickServed(lot.LotId)));
+                    if (sCbReq.ContainsKey(id)) f.CameraNear = CloudedCore.kYes;   // docs/1008: requested by another module
                     if (f.HouseholdKnown == CloudedCore.kYes) CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     // the lot's contents were judged by the mark; live, only who is near it or needs it can change the answer
                     f.Objects = (int)CloudedNative.Expect(Lo(id), Hi(id), 0); f.ObjectsScanned = CloudedCore.kYes; f.PinnedObject = null;

@@ -348,6 +348,42 @@ static void TestClouded() {
         *d = 10000.f;  assert(ClLodDistAt(at) == 10000);
         *(DWORD*)d = 0x7FC00000;  assert(ClLodDistAt(at) == 0);  // NaN
     }
+    {  // docs/1008 lot query: snapshot answers, unknown before a publish and while one is in flight, request queue, export gates
+        const bool live0 = g_clLive;
+        const int on0 = g_clLqReqOn;
+        g_clLqN = -1, ClLqClear();  // earlier checks published (quit, manifest read)
+        assert(ClLqFind(5) == -1);  // never published
+        static ClLot ql[3];
+        ql[0].id = 5, ql[1].id = 0x1234567800000009ull, ql[2].id = 7;
+        ClLqPub(ql, 2);
+        assert(ClLqFind(5) == 1 && ClLqFind(0x1234567800000009ull) == 1 && ClLqFind(9) == 0 && ClLqFind(7) == 0 && ClLqFind(0) == -1);
+        assert(ClLqFind(0x1234567900000009ull) == 0);  // high word compared too
+        InterlockedIncrement(&g_clLqSeq);  // a publish in flight
+        assert(ClLqFind(5) == -1);
+        InterlockedIncrement(&g_clLqSeq);
+        g_clLive = false;
+        assert(ts3native_lot_clouded(5) == -1 && ts3native_lot_pagein_request(5) == -1);
+        g_clLive = true, g_clLqReqOn = 0;
+        assert(ts3native_lot_clouded(5) == 1 && ts3native_lot_clouded(7) == 0 && ts3native_lot_pagein_request(5) == -1 && ClIcTakeRequest() == 0);
+        g_clLqReqOn = 1;
+        assert(ts3native_lot_pagein_request(7) == 0 && ts3native_lot_pagein_request(0) == -1);  // not clouded / unknown: nothing queued
+        assert(ts3native_lot_pagein_request(5) == 1 && ts3native_lot_pagein_request(5) == 2);
+        assert(ClIcTakeRequest() == 5 && ClIcTakeRequest() == 0);
+        ClLqPush(6), g_clLqReqOn = 0;
+        assert(ClIcTakeRequest() == 0);  // requests off: the queue is not handed out
+        g_clLqReqOn = 1;
+        assert(ClIcTakeRequest() == 6);
+        for (int i = 0; i < CL_LQ_REQ; i++) assert(ClLqPush(100 + i) == 1);
+        assert(ClLqPush(999) == -2);
+        int taken = 0;
+        while (ClLqTake()) taken++;
+        assert(taken == CL_LQ_REQ);
+        ClLqPush(1), ClLqClear();
+        assert(ClLqTake() == 0);
+        ClLqPub(ql, 0);
+        assert(ClLqFind(5) == 0 && ts3native_lot_query_version() == CL_LQ_VERSION);
+        g_clLive = live0, g_clLqReqOn = on0, g_clLqN = -1;
+    }
     printf("clouded: PASS\n");
 #endif
 }
