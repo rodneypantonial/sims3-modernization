@@ -63,7 +63,8 @@ const shape: [string, boolean][] = [
     const keys = ['"unloaddesimfar"', '"unloaddesim"', '"cloudedborn"', '"farsimt3"', '"farsimshadow"', '"farsimt4"', '"farhold"', '"farsimoneinst"', '"farsimnraas") || FsnSp() < 0', 'FxSurface(OnSimThread())', 'sFs == null', 'sFs.StoodDown'];
     let at = -1; return keys.every((k, i) => { const p = g.indexOf(k); const ok = p > at && g.includes('? ' + (i + 1)); at = p; return ok; }); })()],
   ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down" \}/.test(ft)],
-  ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && /"clouded-desim: far gate "/.test(ft)],
+  ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && / CbLogBoth\("clouded-desim: far gate "/.test(ft)],   // ShortcutLog alone never reaches ts3native.log
+  ['harness: trip picks a venue that is open now', /if \(l\.IsCommunityLot && VisitCommunityLot\.SharedVisitVenueTests\(sTgSim, l, ref why\)\) return l;/.test(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedTeleportGate.cs'), 'utf8'))],
   ['gate: farstate names the gate and save keep', /" gate=" \+ sUhGateName\[g\] \+ " save-keep=" \+ ShortcutOn\("unloaddesimfarsave"\)/.test(ft)],
   // docs/410 S2 save keep
   ['save keep: only on the save / travel path with the switch on, clouding takes only', /sFt4\.Flush\(sFt4Ops, save, savePath && ShortcutOn\("unloaddesimfarsave"\) \? sUhNoPh : null\)/.test(t4)],

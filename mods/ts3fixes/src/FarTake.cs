@@ -61,7 +61,7 @@ namespace Ts3Fixes
             {
                 sUhGateLast = g;
                 PatchCounters()[kUhGate] = g;
-                if (sUhGateLines++ < 20) ShortcutLog("clouded-desim: far gate " + (g == 0 ? "open" : "closed (first missing " + sUhGateName[g] + ")"));
+                if (sUhGateLines++ < 20) CbLogBoth("clouded-desim: far gate " + (g == 0 ? "open" : "closed (first missing " + sUhGateName[g] + ")"));
             }
             return g;
         }
