@@ -20,7 +20,7 @@ namespace Ts3Fixes
         static bool CarryExempt(Lot lot)
         {
             if (lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold) return true;
-            try { foreach (Sim s in lot.GetObjects<Sim>()) if (s == null || PlayerSims.HouseholdExempt(s)) return true; }
+            try { foreach (Sim s in lot.GetObjects<Sim>()) if (s == null || HouseholdExempt(s)) return true; }
             catch (Exception) { return true; }
             return false;
         }

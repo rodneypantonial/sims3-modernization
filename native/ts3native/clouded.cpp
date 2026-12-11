@@ -2936,7 +2936,7 @@ static int ClCarryStage(ClU64 id, ClU64 t0) {
     const int k = ClFind(g_clDefList, g_clDefListN, id), s = ClFind(g_clSet, g_clSetN, id);
     if (k < 0 || s < 0 || !(g_clSet[s].defer & CL_SLDEF)) return -4;
     g_clStage[g_clStageN] = g_clDefList[k];
-    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].t0 = t0;
+    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
     return ++g_clStageN;
 }
 // save-load defer ICs: op 0 begin staging (source of lot id), 1 add row, 4 add a vacant-home row, 2 drop the staging, 3 arm (lo 1) / disarm the deferral,

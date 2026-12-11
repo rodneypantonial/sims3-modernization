@@ -125,6 +125,7 @@ namespace Ts3Fixes
         public static int DeferCount() { return Fixes.CbLive() ? CloudedNative.DeferCount() : 0; }
         public static int Bound(int i) { return Fixes.CbLive() ? CloudedNative.Bound(i) : -1; }
         public static uint DeferRow(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.DeferRow(lo, hi, what) : ~0u; }
+        public static int Carry(int op, uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.Carry(op, lo, hi) : -1; }   // docs/1001, ic >= 14
         public static int DeferLoadNow() { return Fixes.CbLive() ? CloudedNative.DeferLoadNow() : -1; }
         public static uint Census(int op, uint lo, uint hi, uint count, uint census) { return Fixes.CbLive() ? CloudedNative.Census(op, lo, hi, count, census) : 0; }
         public static int OutBegin(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.OutBegin(lo, hi) : -1; }
