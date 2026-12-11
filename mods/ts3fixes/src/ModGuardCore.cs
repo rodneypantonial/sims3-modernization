@@ -6,7 +6,7 @@ namespace Ts3Fixes
     // docs/402 frozen-lot mod guard, the pure half (compiles alone in tools/selftest/modguard). No game types.
     //   M  (kCloudedModGuardLog, default on): why a frozen page-out took path=dirty, with the census added ids split by creator
     //      (mod / ea / unknown, from the createdetect creator) and the census-moved refusals of the lot. Log only.
-    //   G1 (kCloudedModGuardG1, default off): a placement, slot parenting, lot-object inventory change, move-in / move-out or
+    //   G1 (kCloudedModGuardG1, default ON from fold 1208z): a placement, slot parenting, lot-object inventory change, move-in / move-out or
     //      lot type change aimed at the frozen lot cancels the freeze in F, or finishes the drop and pages the lot in (D-flush)
     //      in D, then the call runs vanilla on the live lot. No refusal.
     //   G2 (kCloudedModGuardG2, default off): a destroy of a lot object in D runs vanilla and leaves a tombstone: the id is

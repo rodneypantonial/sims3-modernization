@@ -13,7 +13,7 @@ namespace Ts3Fixes
     // docs/402 frozen-lot mod guard (rules and truth table: ModGuardCore.cs). Memory only, never saved.
     // M  kCloudedModGuardLog (default on, log only): one `recloud: frozen dirty-why` line per frozen page-out that reaches the path
     //    decision; creators come from createdetect's CdSaw (no extra stack walk). Counters 6178-6183.
-    // G1 kCloudedModGuardG1 (default off): hooks ScriptCore.Objects.SetPosition / SetTransform (E2), GameObject.ParentToSlot (both
+    // G1 kCloudedModGuardG1 (default ON from fold 1208z): hooks ScriptCore.Objects.SetPosition / SetTransform (E2), GameObject.ParentToSlot (both
     //    terminal overloads) / UnParent() (E3), Inventory.TryToAdd(obj, testPurge) / TryToMove / RemoveInternal(5 args) for a lot
     //    object's inventory (E6), plus guard calls in CbLotHook MoveIn / MoveOut (E10) and the S6 lot type / bulldoze hooks (E11).
     // G2 kCloudedModGuardG2 (default off): the DrPlDestroyHook guard (E5) and the tombstone replay after page-in. Counters 6184-6189.
