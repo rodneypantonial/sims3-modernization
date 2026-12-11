@@ -533,9 +533,9 @@
     {
       "id": "ip-hbsail-live-h0",
       "note": "docs/394 §15 sailing from a live unit (NOT RUN): Isla Paradiso first visit; RecloudKeep=1 + KeepObjects=1, kCloudedHbSailLive on. Only after clouded-hbdock-live-1211 is PASS.",
-      "asi": "game-copy/ts3native.asi.clouded-hbsail-live-1211",
+      "asi": "game-copy/ts3native.asi.clouded-hbsail-live-1211m",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-hbsail-live-1211-on",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-hbsail-live-1211m-on",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -634,9 +634,9 @@
     {
       "id": "ip-hbsail-live-save",
       "note": "docs/394 §15 (NOT RUN): save mid-trip, reload, hull and deck-lot pairing still 10/10.",
-      "asi": "game-copy/ts3native.asi.clouded-hbsail-live-1211",
+      "asi": "game-copy/ts3native.asi.clouded-hbsail-live-1211m",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-hbsail-live-1211-on",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-hbsail-live-1211m-on",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

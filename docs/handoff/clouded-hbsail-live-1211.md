@@ -16,3 +16,5 @@ probe-out/queue/backlog/29-hb-sailing-live.sh.hold (refuses unless the 27 verdic
 tools/selftest/cloudedhouseboats/run.ts, docs/394 §15.7 with pre-mortem, PLAN.
 Left: (a) wait for 27 PASS, drop .hold; (b) static review entry in docs/394, full selftest-all and gate-check on the head. Nothing live was run.
 The old step list is in git history (eeab1166a).
+
+- 2026-12-12 gate: merged houseboat-live (6f4b2090e) and merge/1208z-1211; rebuilt as `clouded-hbsail-live-1211m` (asi, ts3fixes, -on; registered in builds.json), queue repinned, dry-run green. Backlog script 29 must use SET=clouded-hbsail-live-1211m.
