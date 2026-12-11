@@ -124,10 +124,10 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kHfOut, UnloadDesimCore.HomeForce(false, false, true, true, false), "homeforce: home already out");
         Eq(UnloadDesimCore.kHfTried, UnloadDesimCore.HomeForce(false, false, true, false, true), "homeforce: tried once");
 
-        // pre-save make (docs/handoff/desimsave-1211.md): 1 far, 2 stub-faded, 3 household, 4 both lists, 5 cannot be made
+        // pre-save make (docs/handoff/desimsave-1211.md): 1 far, 2 stub-faded, 3 household, 4 both lists, 5 both lists and cannot be made
         System.Collections.Generic.Dictionary<ulong, bool> has = new System.Collections.Generic.Dictionary<ulong, bool>();
         List<ulong> tried = new List<ulong>(); int tries5 = 0;
-        UnloadDesimCore.SaveCount n = UnloadDesimCore.SaveMake(new ulong[] { 1, 3, 4 }, new ulong[] { 2, 4, 5 },
+        UnloadDesimCore.SaveCount n = UnloadDesimCore.SaveMake(new ulong[] { 1, 3, 4, 5 }, new ulong[] { 2, 4, 5 },
             delegate (ulong id) { return UnloadDesimCore.SaveDecide(has.ContainsKey(id), id == 3, false, false, false); },
             delegate (ulong id, int t) { tried.Add(id); if (id == 5) { tries5++; return false; } if (id == 2 && t == 1) return false; has[id] = true; return true; });
         Eq(4, n.Held, "save: held (4 once, household not)"); Eq(3, n.Made, "save: made"); Eq(1, n.Refused, "save: refused"); Eq(1, n.Left, "save: read back");
