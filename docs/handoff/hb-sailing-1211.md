@@ -54,3 +54,37 @@ in near the camera) is the fallback if H0 fails. **Recommend B, then C2, then A.
    then no chain/game job), armed detached.
 If main picks §2.4 instead: T1 path recorder, T3 per-frame driver, T4, T5 + I-749-12, T6, T8, Q5 alarm (docs/394 §11), `HbSailCore`
 already has the path/ETA rules.
+
+## Session 2 (12-11, Rodney picked B + double-book switch covers EA's player Move to Port, default ON): design pinned, NO code yet
+Stopped at the context cap before writing code. Everything below is read [verified, decompiled / source] unless marked.
+- **Do not merge `dev/feature/clouded-pins-keep-1211`** (124 commits apart, conflicts). Keep kind 4 is absent here: H0 and the
+  sail queue pick a LIVE unoccupied destination port (`Helm.GetRandomValidPortForHousehold` lists live gangways only).
+- **Hull keep row (no new keep infra):** `HbBuildUnits` (CloudedHouseboats.cs:87-89): for an NPC-owned hull (owner != null, not
+  household, `HbSailCore.Gate` ok) record unit -> {hull, gangway}. `HbMarkUnits` (:284-301): for the port row of such a unit OR
+  `CloudedCore.kFlagKeeps` into the Mark(1) flags, then `CloudedIc.Mark(6, lot, obj)` for every dock object except hull, gangway
+  and their children (same as CloudedBorn.cs:582-587), and SKIP the Mark(10) visual capture (hull is live). Vacant boats stay whole.
+- **Hooks (Patch(type, name, hookType, "XHook", "XOrig"), instance pattern `(Houseboat)(object)this`, CloudedBorn.cs:2584):**
+  `Houseboat.SetPortGangway` double-book guard (all callers incl. EA MoveToPort.Run Helm.cs:543-547; refuse only when another live
+  hull's own `GetPortGangway()==g`, pass that id as gangwayHull to `MayClaimGangway`, else stale back-refs block legit moves;
+  refused = hull keeps its old port, EA's ReturnToPort continuation sails home); `Houseboat.NpcMovePortCallback` (private) stand-in:
+  call Orig (re-arms, returns: no crew on a born deck), then if deck born (`CbIndex(hbLotId)>=0`) mirror EA (:2168-2203): roll
+  `HbSailCore.Fires`, dest `Helm.GetRandomValidPortForHousehold`, else at sea -> own port; `Houseboat.Dispose` (:1388, deletes the
+  lot) -> `HbPageUnit(lotId, HbUnitBorn(lotId), "hbsail hull dispose")` first. Install from Fixes.cs:571 next to ApplyCloudedBorn.
+- **Trip task:** `Simulator.AddObject(new LoopTask(...))` (PlayTrace.cs:27): Docked -> `LeavePort(null)`, `SetPortGangway(dest)`,
+  `ReturnToPort(null)` (driverless, Houseboat.cs:1663). Snap = `CancelAutopilot()`, `CurrentRoute.Stop(StopMode.kStop_Soft)`,
+  `SetPosition/SetForward(g.GetPositionOfSlot/GetForwardOfSlot(HouseboatUtils.GetInfo(Size).DockingSlot))`, `SetDocked()`
+  (Gangway.cs:178-185). Save hook: `CslBeforeSave` (CloudedSaveLoad.cs:277), call first; a save cannot advance sim time, so
+  save = snap (decision for Rodney); household target / helm hand-off = wait <= 30 sim-min, then snap.
+- **Helm hand-off:** EA helm sail entries `Helm.MoveToPort.Definition` (public), `ReturnToPort` / `GoCruising` Definitions are
+  PRIVATE: match by `GetType().FullName` from `helm.GetAllInteractionsForActor`. Test/push pattern BathroomWait.cs:187-192.
+  Proxy `Houseboat.HouseboatProxy` lists `GetPreferredHelm(actor, houseboatLot)` (Helm.cs:392-401). Labels English-only (shortcut).
+- **Native H0 probe:** add Mark op 14 before `if (!g_clMarkFor[0])` (clouded.cpp:2224), body in clouded-hbvis.inl: bits 1 renderer
+  (`ClFindLot(lot)+0x364`), 2 byte +0x3D5, 4 +0x2A8/+0x2AC == hull, 8 link +0x2A4, 16 link +0x80 translation (floats 12-14) ==
+  hull scene obj (`CL_HBV_SOM_FIND`) within 0.05 [layout inferred], 32 hull scene obj found; `__try` -> -9. Bump `CL_IC_VERSION`
+  12 -> 13 (clouded.cpp:75), version "0.36.342-hbs1211"; native v236 counter slots unused unless H0 fails.
+- Tunables: Instantiator.cs ~614 + tools/setup/build-fixes.ts:334 (`kCloudedHbSail`, `kHbDockDoubleBookFix`, both True per
+  Rodney 12-10 clouding-all-on and 12-11 Q3). Langversion 5 (no `?.`, no `$""`).
+- Queue template: tools/harness/queues/clouded-hbdock-ip-1209-1208y.json + repros.json id `clouded-hbdock-ip` (index 1467);
+  hold the fill with `CloudedBornCheck("hold")` right after Play of game 2 so units stay born. Counters 6251-6264 plan: trips,
+  refused, arrived, failed, save snaps, hh waits, hh snaps, rolls fired, double-book refusals, dispose page-ins, hand-offs pushed,
+  hand-offs dropped, H0 probes, sail units kept.
