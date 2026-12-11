@@ -289184,39 +289184,6 @@
           "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 2 fail 1 pending 0",
           "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 0 fail 0 pending 3"
         ]
-      },
-      "^ts3fixes: cloudedresort: catch-up lot=0x[0-9A-F]{16} missed=1 closed=False rating-before=\\S+ rating=\\S+ same=": {
-        "match": [
-          "ts3fixes: cloudedresort: catch-up lot=0x0908001F397A8970 missed=1 closed=False rating-before=3 rating=3 same=True"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedresort: catch-up lot=0x0908001F397A8970 missed=2 closed=True rating-before=3 rating=0 same=False"
-        ]
-      },
-      "^cloudedresort: own lot=0x[0-9A-F]{16} fact=keep skip=False mark yes 0 kept 1$": {
-        "match": [
-          "cloudedresort: own lot=0x0908001F397A8970 fact=keep skip=False mark yes 0 kept 1"
-        ],
-        "noMatch": [
-          "cloudedresort: own lot=0x0908001F397A8970 fact=born skip=True mark yes 1 kept 0"
-        ]
-      },
-      "^cloudedresort: on=True mark yes 0 kept 1 skipped 0 caught-up 0 fail 0 pending 0$": {
-        "match": [
-          "cloudedresort: on=True mark yes 0 kept 1 skipped 0 caught-up 0 fail 0 pending 0"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 1 skipped 1 caught-up 0 fail 0 pending 1"
-        ]
-      },
-      "^cloudedborn: venuetype mark yes [1-9][0-9]* no 0 page-in yes [1-9][0-9]* no 0 ": {
-        "match": [
-          "cloudedborn: venuetype mark yes 26 no 0 page-in yes 11 no 0 ep-venue runs 0 born 0 left 0"
-        ],
-        "noMatch": [
-          "cloudedborn: venuetype mark yes 26 no 1 page-in yes 11 no 0 ep-venue runs 0 born 0 left 0",
-          "cloudedborn: venuetype mark yes 26 no 0 page-in yes 0 no 0 ep-venue runs 0 born 0 left 0"
-        ]
       }
     },
     "steps": [
@@ -289448,39 +289415,6 @@
     "note": "Written 2026-12-11. IP game 1 (test world, never saved): resort-own adds a Venue property to the first resort for the active household; the mark fact must be keep, the skip predicate false, then EA DailyUpdate runs as vanilla (skipped 0).",
     "expect": "own fact=keep skip=False mark yes 0 kept 1; resort-daily skipped 0",
     "regexCases": {
-      "^cloudedresort: on=True mark yes [1-9][0-9]* kept [0-9]+ ": {
-        "match": [
-          "cloudedresort: on=True mark yes 3 kept 0 skipped 0 caught-up 0 fail 0 pending 0"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 3 skipped 0 caught-up 0 fail 0 pending 0"
-        ]
-      },
-      "^cloudedresort: on=True .* skipped [1-9][0-9]* caught-up 0 fail 0 pending [1-9]": {
-        "match": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 0 fail 0 pending 3"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 0 caught-up 0 fail 0 pending 0"
-        ]
-      },
-      "^cloudedresort: on=True .* skipped [1-9][0-9]* caught-up [1-9][0-9]* fail 0 pending 0$": {
-        "match": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 3 fail 0 pending 0"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 2 fail 1 pending 0",
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 0 fail 0 pending 3"
-        ]
-      },
-      "^ts3fixes: cloudedresort: catch-up lot=0x[0-9A-F]{16} missed=1 closed=False rating-before=\\S+ rating=\\S+ same=": {
-        "match": [
-          "ts3fixes: cloudedresort: catch-up lot=0x0908001F397A8970 missed=1 closed=False rating-before=3 rating=3 same=True"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedresort: catch-up lot=0x0908001F397A8970 missed=2 closed=True rating-before=3 rating=0 same=False"
-        ]
-      },
       "^cloudedresort: own lot=0x[0-9A-F]{16} fact=keep skip=False mark yes 0 kept 1$": {
         "match": [
           "cloudedresort: own lot=0x0908001F397A8970 fact=keep skip=False mark yes 0 kept 1"
@@ -289495,15 +289429,6 @@
         ],
         "noMatch": [
           "cloudedresort: on=True mark yes 0 kept 1 skipped 1 caught-up 0 fail 0 pending 1"
-        ]
-      },
-      "^cloudedborn: venuetype mark yes [1-9][0-9]* no 0 page-in yes [1-9][0-9]* no 0 ": {
-        "match": [
-          "cloudedborn: venuetype mark yes 26 no 0 page-in yes 11 no 0 ep-venue runs 0 born 0 left 0"
-        ],
-        "noMatch": [
-          "cloudedborn: venuetype mark yes 26 no 1 page-in yes 11 no 0 ep-venue runs 0 born 0 left 0",
-          "cloudedborn: venuetype mark yes 26 no 0 page-in yes 0 no 0 ep-venue runs 0 born 0 left 0"
         ]
       }
     },
@@ -289617,55 +289542,6 @@
     "note": "Written 2026-12-11. clouded-venue-sv plus a venuetype read at the end: mark no 0, page-in yes>=1 no 0 (mismatch 0).",
     "expect": "status left >=0 marks>=1 after game 1; left>0 after game 2; native lines born list lots=N, pagein-native census=ok, manifest-written, manifest-read; left 0 at the end; venuetype mark no 0 page-in no 0",
     "regexCases": {
-      "^cloudedresort: on=True mark yes [1-9][0-9]* kept [0-9]+ ": {
-        "match": [
-          "cloudedresort: on=True mark yes 3 kept 0 skipped 0 caught-up 0 fail 0 pending 0"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 3 skipped 0 caught-up 0 fail 0 pending 0"
-        ]
-      },
-      "^cloudedresort: on=True .* skipped [1-9][0-9]* caught-up 0 fail 0 pending [1-9]": {
-        "match": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 0 fail 0 pending 3"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 0 caught-up 0 fail 0 pending 0"
-        ]
-      },
-      "^cloudedresort: on=True .* skipped [1-9][0-9]* caught-up [1-9][0-9]* fail 0 pending 0$": {
-        "match": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 3 fail 0 pending 0"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 2 fail 1 pending 0",
-          "cloudedresort: on=True mark yes 0 kept 0 skipped 3 caught-up 0 fail 0 pending 3"
-        ]
-      },
-      "^ts3fixes: cloudedresort: catch-up lot=0x[0-9A-F]{16} missed=1 closed=False rating-before=\\S+ rating=\\S+ same=": {
-        "match": [
-          "ts3fixes: cloudedresort: catch-up lot=0x0908001F397A8970 missed=1 closed=False rating-before=3 rating=3 same=True"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedresort: catch-up lot=0x0908001F397A8970 missed=2 closed=True rating-before=3 rating=0 same=False"
-        ]
-      },
-      "^cloudedresort: own lot=0x[0-9A-F]{16} fact=keep skip=False mark yes 0 kept 1$": {
-        "match": [
-          "cloudedresort: own lot=0x0908001F397A8970 fact=keep skip=False mark yes 0 kept 1"
-        ],
-        "noMatch": [
-          "cloudedresort: own lot=0x0908001F397A8970 fact=born skip=True mark yes 1 kept 0"
-        ]
-      },
-      "^cloudedresort: on=True mark yes 0 kept 1 skipped 0 caught-up 0 fail 0 pending 0$": {
-        "match": [
-          "cloudedresort: on=True mark yes 0 kept 1 skipped 0 caught-up 0 fail 0 pending 0"
-        ],
-        "noMatch": [
-          "cloudedresort: on=True mark yes 0 kept 1 skipped 1 caught-up 0 fail 0 pending 1"
-        ]
-      },
       "^cloudedborn: venuetype mark yes [1-9][0-9]* no 0 page-in yes [1-9][0-9]* no 0 ": {
         "match": [
           "cloudedborn: venuetype mark yes 26 no 0 page-in yes 11 no 0 ep-venue runs 0 born 0 left 0"

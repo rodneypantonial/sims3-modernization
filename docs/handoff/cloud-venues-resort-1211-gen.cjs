@@ -18,7 +18,8 @@ const RCASES = {
   '^cloudedresort: on=True mark yes 0 kept 1 skipped 0 caught-up 0 fail 0 pending 0$': { match: ['cloudedresort: on=True mark yes 0 kept 1 skipped 0 caught-up 0 fail 0 pending 0'], noMatch: ['cloudedresort: on=True mark yes 0 kept 1 skipped 1 caught-up 0 fail 0 pending 1'] },
   '^cloudedborn: venuetype mark yes [1-9][0-9]* no 0 page-in yes [1-9][0-9]* no 0 ': { match: ['cloudedborn: venuetype mark yes 26 no 0 page-in yes 11 no 0 ep-venue runs 0 born 0 left 0'], noMatch: ['cloudedborn: venuetype mark yes 26 no 1 page-in yes 11 no 0 ep-venue runs 0 born 0 left 0', 'cloudedborn: venuetype mark yes 26 no 0 page-in yes 0 no 0 ep-venue runs 0 born 0 left 0'] },
 };
-const upsert = r => { const i = R.findIndex(y => y.id === r.id); if (i >= 0) R[i] = r; else R.push(r); };
+const own = r => { const ms = new Set(r.steps.map(x => x.mustMatch).filter(Boolean)); r.regexCases = Object.fromEntries(Object.entries(r.regexCases).filter(([k]) => ms.has(k) || Object.keys(RCASES).indexOf(k) < 0)); return r; };   // fixes-require: a case belongs to a mustMatch of its own steps
+const upsert = r0 => { const r = own(r0); const i = R.findIndex(y => y.id === r.id); if (i >= 0) R[i] = r; else R.push(r); };
 // IP: game 1 marks the quiet resorts, game 2 holds the fill, the resort's DailyUpdate runs while out (skipped), unhold + fill pages it in (catch-up once)
 const ipHead = ip.steps.slice(0, 9);   // accept dialogs .. status in game 2 (hold + Play)
 upsert({ id: 'clouded-resort-ip', bug: 'docs/415 §2: a born resort never runs DoUpdate on 0 objects (GetMaxOccupancy 0 closes it, UpdateRating on 0 objects)', fix: 'ts3fixes CloudedResort.cs kCloudedResorts', save: 'menu',
