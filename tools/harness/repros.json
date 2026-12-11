@@ -272704,6 +272704,34 @@
         "mustMatch": "clouded-savecomplete: go queued"
       },
       {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-status"
+          ]
+        },
+        "note": "docs/370 §219.4: the re-cloud queue drains before the quit, else the world quit cancels it (why=quit) and the clouded-savecomplete summary line never prints",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "savecomplete-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " queued=0 running=0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
