@@ -9454,6 +9454,35 @@ with `KeepObjects=1` and the 0xC71067 keep gate patched). ic version 12, new cal
   Expect on the Temple: `recloud fx-reslot ... reslotted=6` (or no line when the doors had no effect up) and `census=equal`.
 - **Merge into `feature/clouded-pins-recloud-1211`.** See PLAN.md entry for the conflict check.
 
+### 217.7 Empty-port gangway re-cloud: an empty port is no houseboat unit, and only a boat heading there blocks it (2026-12-11, `bugfix/ip-gangway-repro-1211`, built, selftest ok, NOT RUN)
+
+- **r1 (14b804865).** The unit refusal in `RcUnitRefusal` (`lot.IsPortLot()` with no hull) refused every port lot, so the IP keep row for an
+  empty port (kind 4) never re-clouded. Now `CloudedHouseboatsCore.EmptyPort(gangwayKept, hull, twoHulls, boatUnderway, householdSails,
+  portHousehold)` passes only a port whose gangway is in the keep set, with no hull bound or claiming it, one claim at most, no boat heading
+  there, no household sails (`HbHouseholdSails`: unknown household, houseboat home, a household Sim or the selected Sim on a houseboat lot)
+  and not the dock's household (`HbPortHousehold`, unknown active household counts). A read that throws reaches the caller's catch (refused).
+- **r2 (this change): "underway" narrowed.** r1 refused every empty port while any boat was driven, in use or had a helm interaction queued.
+  Now `HbPortHeading` reads the queued port moves of all Sims: `Helm.MoveToPort.Definition.DestinationPort` (public field) or the target
+  lot of `Helm.MoveToPortLotProxy`. `CloudedHouseboatsCore.PortHeading(queueUnreadable, destUnknown, destIsThisPort, movingUnbound)` blocks
+  only on: the queues unreadable, a queued port move naming no lot (key 0), a move to this very lot, or a hull driven / in use with no port
+  bound. A hull bound to this port (docked, leaving, returning, cruising) is the existing `hull` input, so every port a moving boat is bound
+  to or leaves from stays refused. A boat bound elsewhere no longer blocks this port.
+- **Why safe [verified, decompiled 1.67: `Helm.cs` MoveToPort, `Houseboat.cs` SetPortGangway].** `MoveToPort.Run` writes the destination
+  gangway with `SetPortGangway` before the hull sails and the hull-to-port hook (§217.3) pages that lot in first; the only window is the queued
+  move before `Run`, which `HbPortHeading` reads from the queue (a running interaction is still in `InteractionList`). `ReturnToPort` always goes
+  to the bound port. A non-selectable actor with a null destination does nothing in `Run` (`lot?.GetGangway()` null), and still counts as unknown here.
+- **Household.** Same gates as r1; the heading read adds none that skip a household Sim, it only keeps ports whole. Unknown scope blocks.
+- **Selftest.** `tools/selftest/cloudedhouseboats` 36/36 mutants (r2: 4 new, one per `PortHeading` input), 48/48 branches, glue shape 49,
+  `householdexempt` (EmptyPort site pinned once). Recorded with `gate-check.ts --record-mutation` (killed 36, survived 0).
+- **Static review.** `HbEmptyPort` against this section: gangway kept (`kept.ContainsKey`), hull bound / claimed (`g.GetHouseboat()`, `GetPortGangway() == g`), two claims,
+  household gates, heading read; the old driver / in-use / helm-queued scan of hulls bound elsewhere is gone on purpose, the bound-port claim covers its own port. `HbHelmQueued` is
+  untouched (units, `HbDepartSoon`).
+- **Pre-mortem.** (1) A boat bound elsewhere starts a port move to this port between the read and the re-cloud: the hull-to-port hook pages the lot in at
+  `SetPortGangway`, the gangway is a live keep row, same as a port clouded for any reason. (2) `InteractionDefinition` of a queued instance is not a `MoveToPort.Definition`
+  (an EA subclass or a mod proxy): it would not count; the proxy type EA uses is covered, a mod's own port move is covered only by the hook. (3) `Queries.GetObjects<Sim>`
+  skips a Sim off the lot map: its queue is unread, again only the hook covers it. All three fall back on the §217.3 trigger.
+- **Open.** In-game proof: queue `ea-ip-gangway-r2-1211` (repro `clouded-recloudkeep-ip-land`).
+
 ### 217.9 Not built yet
 
 Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other

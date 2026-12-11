@@ -117,6 +117,11 @@ static class CloudedHouseboatsTest
         Check(!CloudedHouseboatsCore.EmptyPort(false, false, false, false, false, false), "gangway not kept: refused");
         for (int i = 0; i < 5; i++)
             Check(!CloudedHouseboatsCore.EmptyPort(true, i == 0, i == 1, i == 2, i == 3, i == 4), "empty port input " + i + " refuses");
+        // docs/370 §217.7 r2 PortHeading(queueUnreadable, destUnknown, destIsThisPort, movingUnbound): a boat elsewhere does not block
+        Check(!CloudedHouseboatsCore.PortHeading(false, false, false, false), "no boat heading here: port may re-cloud");
+        for (int i = 0; i < 4; i++)
+            Check(CloudedHouseboatsCore.PortHeading(i == 0, i == 1, i == 2, i == 3), "heading input " + i + " blocks");
+        Console.WriteLine(fails == 0 ? "cloudedhouseboats ok" : fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
 }

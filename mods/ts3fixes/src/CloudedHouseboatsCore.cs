@@ -45,8 +45,15 @@ namespace Ts3Fixes
             // no live hull claims it: the back-reference only when its hull names no other port (fallback, the pre-394 rule)
             return backRefLive && !backRefClaimsOther ? kPairBackRef : kPairNone;
         }
+        // docs/370 §217.7 r2: a moving boat matters to a port only when it is heading here (a queued MoveToPort names this lot) or when
+        // that cannot be read (queue unreadable, a queued port move without a named lot, a hull driven or in use with no port bound).
+        // A hull bound to this port is the separate hull input of EmptyPort.
+        public static bool PortHeading(bool queueUnreadable, bool destUnknown, bool destIsThisPort, bool movingUnbound)
+        {
+            return queueUnreadable || destUnknown || destIsThisPort || movingUnbound;
+        }
         // docs/370 §217.7: an empty port re-clouds as a keep row (its gangway stays live, so no unit word is lost). Never with a boat
-        // bound, two claims, any boat underway (it may be heading here), a household claim, or the gangway outside the keep set
+        // bound, two claims, a boat heading here or of unknown destination (PortHeading), a household claim, or the gangway outside the keep set
         public static bool EmptyPort(bool gangwayKept, bool hull, bool twoHulls, bool boatUnderway, bool householdSails, bool portHousehold)
         {
             return gangwayKept && !hull && !twoHulls && !boatUnderway && !householdSails && !portHousehold;
