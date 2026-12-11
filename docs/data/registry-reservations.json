@@ -13636,12 +13636,12 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
-      "id": "fixes-6224",
+      "id": "fixes-6490",
       "kind": "fixes",
-      "from": 6224,
-      "to": 6231,
+      "from": 6490,
+      "to": 6497,
       "by": "far-rh-l1-1210",
-      "what": "far-rh L1 strip/rearm (FarCareerL1.cs): stripped, gameday rearmed, demotion rearmed, gotowork rearmed, carpool, doubles, must0, errors",
+      "what": "far-rh L1 strip/rearm (FarCareerL1.cs) counters (was 6224-6231, moved at the v0.3.4 merge-back)",
       "at": "2026-12-10T09:13:38.906Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
