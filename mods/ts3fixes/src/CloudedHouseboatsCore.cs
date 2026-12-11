@@ -45,6 +45,12 @@ namespace Ts3Fixes
             // no live hull claims it: the back-reference only when its hull names no other port (fallback, the pre-394 rule)
             return backRefLive && !backRefClaimsOther ? kPairBackRef : kPairNone;
         }
+        // docs/370 §217.7: an empty port re-clouds as a keep row (its gangway stays live, so no unit word is lost). Never with a boat
+        // bound, two claims, any boat underway (it may be heading here), a household claim, or the gangway outside the keep set
+        public static bool EmptyPort(bool gangwayKept, bool hull, bool twoHulls, bool boatUnderway, bool householdSails, bool portHousehold)
+        {
+            return gangwayKept && !hull && !twoHulls && !boatUnderway && !householdSails && !portHousehold;
+        }
         public static string Why(int w) { return w >= 0 && w < sWhy.Length ? sWhy[w] : "why " + w; }
 
         // the houseboat lot's household is the player's: no active household (unknown scope), the active one, or an IsActive one

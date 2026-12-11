@@ -268,6 +268,24 @@ namespace Ts3Fixes
             return p == CloudedHouseboatsCore.kPairBackRef ? back : claim;
         }
 
+        // docs/370 §217.7: CloudedHouseboatsCore.EmptyPort on the live world; a read that throws reaches the caller's catch (unit: refused).
+        // The hull list is read whatever kCloudedHouseboats says, so a hull that claims this port always counts.
+        static bool HbEmptyPort(Lot dock, Dictionary<ulong, bool> kept)
+        {
+            Gangway g = dock.GetGangway();
+            if (g == null || kept == null) return false;
+            Dictionary<ObjectGuid, bool> helmQ = HbHelmQueued();   // null = unreadable: counts as underway
+            bool underway = helmQ == null || g.InUse, hull = g.GetHouseboat() != null;
+            int claims = 0;
+            foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
+            {
+                if (h == null || h.HasBeenDestroyed) continue;
+                if (h.GetPortGangway() == g) { hull = true; claims++; }
+                if (h.GetDriver() != null || h.InUse || helmQ == null || helmQ.ContainsKey(h.ObjectId)) underway = true;
+            }
+            return CloudedHouseboatsCore.EmptyPort(kept.ContainsKey(g.ObjectId.Value), hull, claims > 1, underway, HbHouseholdSails(), HbPortHousehold(dock));
+        }
+
         static int HbUnitAtMark(ulong id) { int u; return sHbUnit.TryGetValue(id, out u) ? u : 0; }
 
         // a unit member's decision, as a static lot's (docs/370 §174): the houseboat-lot rule is the unit's (lifted); NPC homes as
