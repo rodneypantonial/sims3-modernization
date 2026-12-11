@@ -26,6 +26,7 @@ function checks(f: F): [string, boolean][] {
     ['managed: hidden originals filtered after the page-in', f.born.indexOf('Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;') > f.born.indexOf('int rc = CloudedIc.PageIn(Lo(id), Hi(id));')],
     ['managed: idledger cost line', f.born.includes('CbDiag("idledger: lot=0x" + id.ToString("X16") + " n=" + n + " us=" + (CbNowUs() - t0));')],
     ['managed: §211 collision twins skip keep rows', f.born.includes('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);')],
+    ['managed: sliced keep page-in reads the live ids (§219.4)', f.born.includes('else if (spi && (k.Flags & CloudedCore.kFlagKeeps) != 0 && (rc == 0 || rc == -21))') && f.born.includes('foreach (ulong v in CbKeepLiveRead(id).Keys) lw.Set(v, CloudedCore.kRoleW);')],
     ['retired: §213/§214/§209 mark stores gone', !/sCbWbdSnap|CbWbdSnapTake|KeepCloudWbd|sCbMarkKeepNat|KeepRowOriginal/.test(f.born + f.core)],
   ];
 }
@@ -41,6 +42,7 @@ const mutants: [string, (f: F) => F][] = [
   ['hidden filter before the page-in', f => ({ ...f, born: f.born.replace('Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;', '').replace('int rc = CloudedIc.PageIn(Lo(id), Hi(id));', 'Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;\n            int rc = CloudedIc.PageIn(Lo(id), Hi(id));') })],
   ['§219 cloud-list exemption back (France doors collide)', f => ({ ...f, nat: f.nat.replace('(live ? 2 : 0)', '(clouds || !live ? 0 : 2)').replace('g_clGate == 2 && RkLive(svc, id);', 'g_clGate == 2 && !clouds && RkLive(svc, id);') })],
   ['collision twins back on keep rows', f => ({ ...f, born: f.born.replace('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins', 'CiDropCollisionTwins') })],
+  ['sliced keep page-in without the live read (China Shang Simla Market tomb made=0)', f => ({ ...f, born: f.born.replace('else if (spi && (k.Flags & CloudedCore.kFlagKeeps) != 0 && (rc == 0 || rc == -21))', 'else if (false)') })],
   ['§214 snapshot back', f => ({ ...f, born: f.born + '\nstatic void CbWbdSnapTake() {}' })],
 ];
 for (const [name, m] of mutants) {

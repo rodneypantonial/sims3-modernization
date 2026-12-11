@@ -556,7 +556,7 @@
   "jobs": [
     {
       "id": "china-identity-keep-roundtrip-ea169",
-      "note": "Rerun 1 of china-identity-keep-roundtrip-ea169 (FAIL 12-11 04:00, docs/370 §219.4). Repro clouded-integ-china now waits for the savecomplete re-cloud drain before the quit (04:00 run: recloud frozen cancel why=quit, no clouded-savecomplete summary). stone-paired require dropped: §219 keeps the marked WeatherStone by live id (roundtrip ledger gone 0), so StonePair has no missing stone to pair. Tomb treasure forbid kept: the sliced keep page-in skips CbKeepLiveRead (§219.4 code bug, open), so it is expected to FAIL again until that fix lands. Set clouded-identity-keep-1211r1-ea169 (ts3native 0.36.337-idkeep1211r1). NOT ARMED.",
+      "note": "Rerun 1 of china-identity-keep-roundtrip-ea169 (FAIL 12-11 04:00, docs/370 §219.4). Repro clouded-integ-china now waits for the savecomplete re-cloud drain before the quit (04:00 run: recloud frozen cancel why=quit, no clouded-savecomplete summary). stone-paired require dropped: §219 keeps the marked WeatherStone by live id (roundtrip ledger gone 0), so StonePair has no missing stone to pair. Tomb treasure forbid kept: the sliced keep page-in skips CbKeepLiveRead (§219.4 code bug, fixed in the r1 set: §219.5). Set clouded-identity-keep-1211r1-ea169 (ts3native 0.36.337-idkeep1211r1). NOT ARMED.",
       "asi": "game-copy/ts3native.asi.clouded-identity-keep-1211r1-ea169",
       "iniBase": "game-copy/ts3native.ini.clouded-identity-keep-1211r1-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-identity-keep-1211r1-ea169",

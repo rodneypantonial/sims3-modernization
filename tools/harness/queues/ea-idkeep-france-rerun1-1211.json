@@ -1,5 +1,5 @@
 {
-  "note": "Rerun 1 (12-11) of france-identity-keep-roundtrip-ea169 after docs/370 §219.3. Build set clouded-identity-keep-1211r1-ea169 pending. NOT ARMED.",
+  "note": "Rerun 1 (12-11) of france-identity-keep-roundtrip-ea169 after docs/370 §219.3. Build set clouded-identity-keep-1211r1-ea169 built. NOT ARMED.",
   "stopQueueOnFail": false,
   "repin": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-identity-keep-1211-ea169",
@@ -574,7 +574,7 @@
   "jobs": [
     {
       "id": "france-identity-keep-roundtrip-ea169",
-      "note": "Rerun 1 of france-identity-keep-roundtrip-ea169 (FAIL 12-11 03:48: doors on the cloud list with live ids took the collision remap). §219.3: a live cloud-list id twins too, so no collision line and no kept-settle twins on 0xB128002B8215A170. Set clouded-identity-keep-1211r1-ea169 (ts3native 0.36.337-idkeep1211r1), BUILD PENDING. NOT ARMED.",
+      "note": "Rerun 1 of france-identity-keep-roundtrip-ea169 (FAIL 12-11 03:48: doors on the cloud list with live ids took the collision remap). §219.3: a live cloud-list id twins too, so no collision line and no kept-settle twins on 0xB128002B8215A170. Set clouded-identity-keep-1211r1-ea169 (ts3native 0.36.337-idkeep1211r1; §219.4 sliced live read in), built. NOT ARMED.",
       "asi": "game-copy/ts3native.asi.clouded-identity-keep-1211r1-ea169",
       "iniBase": "game-copy/ts3native.ini.clouded-identity-keep-1211r1-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-identity-keep-1211r1-ea169",
