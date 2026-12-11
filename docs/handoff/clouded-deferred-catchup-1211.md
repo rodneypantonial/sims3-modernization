@@ -30,3 +30,12 @@ Branch `feature/clouded-deferred-catchup-1211` (dev remote). Analysis (answers a
    ([inferred] spoil/honey/nectar same Simulate rule), docs/370 §10.2 note, PLAN.md, fix-ledger, index line.
 4. `node tools/selftest-all.ts --changed`, then `gate-check.ts --branch feature/clouded-deferred-catchup-1211 --json`
    (record mutation: `--record-mutation tools/selftest/csldeferredcatchup/run.ts --killed 9`).
+
+## Status 2026-12-11 (third agent, stopped at ~176k)
+Done: re-park after the save write (CslAlarmRepark in the barrier finally; selftest 12/12 mutants), repro extended (24 h after the save), ts3fixes
+rebuilt and registered (`builds.ts check` OK), queue `clouded-deferred-catchup-1211` dry-run green (not armed), docs/418-clouded-deferred-catchup.md
+(fold into docs/418-save-without-pagein.md §4.1 at merge), ledger 828, PLAN, fix-ledger, index. Master merged twice (rerere off for the 2nd;
+queue.ts redone three-way; repros.json union, duplicate memload-bp removed).
+Left: (1) `node tools/selftest-all.ts --changed > ../sa-cdc.log` (was waiting on the selftest lock; the farobj PURE VIOLATION is fixed on master, merged);
+(2) `node tools/harness/gate-check.ts --record-mutation tools/selftest/csldeferredcatchup/run.ts --killed 12` then `gate-check.ts --branch feature/clouded-deferred-catchup-1211 --json`;
+(3) commit and push (token push command in the task). The ts3fixes build was made at the pre-merge head; the src of this lane did not change since.
