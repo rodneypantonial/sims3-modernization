@@ -43,3 +43,27 @@ static int ClCarryPatch(u8* rec, DWORD size, const ClCarryTab* t, int newGroup, 
 
 // defer row t0 column (docs/1001 §3): a carried lot keeps the clock its state froze at; 0 = none (the load's save clock)
 static ClU64 ClCarryRowT0(bool carried, ClU64 lotT0) { return carried ? lotT0 : 0; }
+
+// [Clouded] CarrySave (needs SaveLoad). The save-time writer (thunk at the lot slot +0x28 call 0xAB4A06 in 0xAB49C0, docs/1001 §7)
+// and the per-lot patch table are not built yet: ready (op 0) answers 0, so every deferred lot falls back to today's page-in.
+static int g_clCarryOn;
+enum { CL_CARRY_MARKS = CL_MAX };
+static ClU64 g_clCarryMark[CL_CARRY_MARKS];
+static int g_clCarryMarkN;
+static int ClCarryTabReady(ClU64 id) { (void)id; return 0; }  // shortcut: no table builder yet (docs/1001 §7 handoff), every lot pages in; upgrade with the 0xAB4A06 writer
+static int ClCarryStacks(ClU64 id) { (void)id; return 0; }   // from the table builder (stack index != -1 in the record)
+static int ClCarryImpl(int op, ClU64 id) {
+    if (!g_clCarryOn || !g_clSaveLoad) return -1;
+    switch (op) {
+    case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryTabReady(id) : 0;
+    case 1: return ClCarryStacks(id);
+    case 2:
+        for (int i = 0; i < g_clCarryMarkN; i++) if (g_clCarryMark[i] == id) return 1;
+        if (g_clCarryMarkN >= CL_CARRY_MARKS) return -2;
+        g_clCarryMark[g_clCarryMarkN++] = id;
+        return 1;
+    case 3: g_clCarryMarkN = 0; return 0;
+    }
+    return -1;
+}
+static int __cdecl ClIcCarry(int op, DWORD lo, DWORD hi) { return ClCarryImpl(op, lo | (ClU64)hi << 32); }

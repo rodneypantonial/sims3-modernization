@@ -59,7 +59,10 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferMatch(uint gLo, uint gHi, uint tLo, uint tHi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferCount();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Bound(int i);   // save index bound by the last page-in; i < 0 = count
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint DeferRow(uint lo, uint hi, int what);   // defer list row of the load (0 count, 1 census); ~0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint DeferRow(uint lo, uint hi, int what);   // defer list row of the load (0 count, 1 census, ic >= 14: 2/3 t0 lo/hi); ~0 = none
+        // docs/1001 (ic version >= 14): [Clouded] CarrySave. op 0 ready (record + patch table, switch on), 1 a held task stack, 2 mark
+        // carried for this save, 3 clear every mark; < 0 off
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Carry(int op, uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferLoadNow();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Census(int op, uint lo, uint hi, uint count, uint census);   // 0 begin, 1 add, 2 write, 3 read (count 0 = count, else census)
         // docs/384 §12 (P2, ic version >= 5 only: 3 = M0 PageInCost, 4 = TreeMerge): native page-in of one lot in slices. budgetUs > 0 = one slice,
@@ -493,6 +496,7 @@ namespace Ts3Fixes
             CxReset();   // docs/389 S2
             CxJobsReset();   // docs/370 §54.10: open catch-up runs end with their world
             CslAlarmReset();   // docs/418 §4.1: parked held-object alarms end with their world
+            CarryReset();   // docs/1001
             CaReset();   // docs/391 MP-1
             StoneReset();   // docs/924 §4 stone pin
             if (!CbLive()) return;

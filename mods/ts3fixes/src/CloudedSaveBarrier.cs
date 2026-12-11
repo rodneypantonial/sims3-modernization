@@ -129,6 +129,8 @@ namespace Ts3Fixes
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
+                if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
+                CarryReset();   // docs/1001: carry marks live for one save
             }
             return r;
         }
@@ -153,7 +155,8 @@ namespace Ts3Fixes
 
         static void SbNotSettled(int passes)
         {
-            int left = CslDeferCount();
+            int left = Math.Max(0, CslDeferCount() - sCarry.Count);   // docs/1001: carried lots stay out on purpose
+            CarryRefuseCheck();
             string l = "save-barrier: not settled passes=" + passes + " left=checks:" + sCbChecks.Count + ",deferred:" + left + ",catchup:" + sCxJobs.Count
                 + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (written as is; a save is never blocked)";
             if (left > 0) PatchCounters()[6077]++;   // deferred lots left at a save (was CslBeforeSave's error)

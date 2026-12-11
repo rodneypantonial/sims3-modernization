@@ -72,8 +72,9 @@ typedef void* ClP;
 // 12 = RcKeep, docs/370 §217.6; 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
 // 12 = Mark ops 12 / 13 (kept identity query / live kept count, docs/370 §56.5, bugfix/keep-rabbit-hole-1210), and RcKeep with them from merge 1208z; 11 = Prefetch, docs/395
+// 14 = DeferRow what 2/3 (a carried row's t0) + DeferStage op 5 + Carry (docs/1001, feature/clouded-carry-save-1211)
 // 13 = Mark op 14 (houseboat sailing H0 probe, read-only, docs/394 §15, feature/clouded-hb-sailing-1211)
-static const int CL_VERSION = 1, CL_IC_VERSION = 13, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 14, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -3105,6 +3106,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PageInCost", (const void*)ClIcPageInCost},
         {"Ts3Fixes.CloudedNative::DeferStage", (const void*)ClIcDeferStage}, {"Ts3Fixes.CloudedNative::DeferMatch", (const void*)ClIcDeferMatch},  // docs/370 §10.1
         {"Ts3Fixes.CloudedNative::DeferCount", (const void*)ClIcDeferCount}, {"Ts3Fixes.CloudedNative::Bound", (const void*)ClIcBound},
+        {"Ts3Fixes.CloudedNative::Carry", (const void*)ClIcCarry},  // docs/1001
         {"Ts3Fixes.CloudedNative::DeferRow", (const void*)ClIcDeferRow},     {"Ts3Fixes.CloudedNative::DeferLoadNow", (const void*)ClIcDeferLoadNow},
         {"Ts3Fixes.CloudedNative::Census", (const void*)ClIcCensus},
         {"Ts3Fixes.CloudedNative::PageInSlice", (const void*)ClIcPageInSlice}, {"Ts3Fixes.CloudedNative::PageInSliced", (const void*)ClIcPageInSliced},  // docs/384 §12.1 / §13
@@ -3205,6 +3207,8 @@ static bool ApplyClouded(const wchar_t* ini) {
         if (sw) g_clSaveLoad = 0;
         Log("%s clouded: saveload source recorder (DBPF vtable 0x00FB2600 slot +0x18 -> .nhd open): %s", sw ? "SKIP" : "OK  ", sw ? sw : "read back ok");
     }
+    g_clCarryOn = g_clSaveLoad && GetPrivateProfileIntW(L"Clouded", L"CarrySave", 0, ini) == 1 ? 1 : 0;  // docs/1001, needs SaveLoad; default 0 (shipped ini 1)
+    Log("%s clouded: carry-save CarrySave=%d (writer not built: every deferred lot pages in at a save)", g_clCarryOn ? "OK  " : "SKIP", g_clCarryOn);
     Log("%s clouded: born version %d Born=%d SaveLoad=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clSaveLoad, g_clVerbose, g_clKeepOn ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;
