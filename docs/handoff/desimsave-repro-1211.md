@@ -8,3 +8,11 @@ Live tests for the release blocker in `desimsave-1211.md`. Nothing ran in the ga
 - npc_ledger: hard = existence, household, home, job, age, relationships, resident count; needs are reported only. The travel check skips age_days (game days pass).
 - load_save: an agent that answers from outside a world for 60 s in a row, or a dialog up for 60 s, fails the wait. [inferred] that the agent never answers for 60 s in a row during a healthy load (save-reload.ts relies on the same).
 - 26 npc-ledger and 4 repro-loop mutants killed.
+
+## Next agent (nothing of this is started)
+Baseline armed as backlog `25-desimsave-baseline.sh`. The fix build exists: `ts3fixes.package.desimsave-1211` f7be8cd4603c (a445f804e, bugfix/desimsave-1211), file in game-copy; copy its builds.json entry to this branch.
+1. FIRST fix job, mid-fade: hold NPCs, then save with an NPC fading out, without waiting for the fade (UdFade in UnloadDesim.cs and FarTake.cs:111-115 fade with `FadeOut(false, true)`; EA disposes one tick late). Find or build a trigger (agent op, test only), save in the same step, fresh start + load: the NPC exists, no "Save not written" dialog. Settles I-836-1/2 (docs/51). The save must not be paused if that stops the fade.
+2. Cost job: at least 20 held NPCs, one save; read back the `desimsave:` line's `made` and `ms=` (stage 0 of the direct-save design). Rounds of farnpc + recloud-npc hold about one NPC each, so 20 needs another way to hold many.
+3. fix jobs logRequire `desimsave: held [1-9].* made [1-9].* refused 0 simless-by-us 0 kind=save` (travel: `kind=travel save`) and, after the load, `desimsave: load census simless-by-us 0`; logForbid `desimsave: save REFUSED` and `TRAVEL save written with`. The kept-hold lines of 1208z (`kept held through the save flush`, farstate `kept=[1-9]`: repro step 20 of make and step 26 of travel) may not hold on the fix build, which makes the NPCs before the save: check before the run, and split the fix make repro from the base one.
+4. Take `gateBranch` out of desimsave-fix-1211.json (test build, coordinator), dry-run.
+5. Arm it: the watchdog only starts `<digits>-<name>.sh` (idle-watchdog.ts backlog()), so `25b-...` would never start: use `26-desimsave-fix.sh` with the sidecar `26-desimsave-fix.json` = `{"after": "chain desimsave-baseline-1211 END"}`.
