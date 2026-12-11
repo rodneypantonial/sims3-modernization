@@ -9950,3 +9950,5 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - I-840-1 [inferred] The "TipJar"/"tipJar" OBJD script class is `BandInstrument.TipJar`; the "GuitarCase" class is not read. Test: findclass on a busking lot.
 - I-840-2 [inferred] Tip containers are not buy-mode objects, so a class-based fallback cannot drop a player-placed object. Test: buy catalog search.
 - I-840-3 [inferred] An interaction cut by reset or a save/load leaves `mTipJar` and its jar alive (orphan jar in the save). Test: save mid-busk, reload, findclass TipJar.
+- I-840-4 [inferred] While a Sim busks, its `CurrentInteraction` is the play-for-tips interaction (BandInstrument / Violin / DJTurntable target, or PerformerPerformForTips), so `CbTipPlayers` finds the jar. Test: a busker census line (`simheld` holds the jar class) during a busk.
+- I-840-5 [inferred] `PerformerPerformForTips.mBoomBox` (an IPerformanceTips, created and destroyed with the jar) is a tip container of the same kind. Test: findclass on a performer's lot mid-show.

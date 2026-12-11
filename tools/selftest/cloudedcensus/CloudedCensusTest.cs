@@ -1768,6 +1768,23 @@ static class CloudedCensusTest
             Check(CloudedCore.HeldKind(true, true, false) == CloudedCore.kHeldSim, "held kind: a Sim's inventory phone is Sim content (native keeps it, script hides it)");
             Check(CloudedCore.HeldKind(false, false, true) == CloudedCore.kHeldSim, "held kind: a phone in a Sim's hand is Sim content");
             Check(CloudedCore.HeldKind(true, false, true) == CloudedCore.kHeldSim, "held kind: carried wins over a container");
+            // docs/370 §220.6: busker tip jars
+            {
+                List<CloudedCore.TipPlayer> tp = new List<CloudedCore.TipPlayer>();
+                CloudedCore.TipPlayer a = new CloudedCore.TipPlayer(); a.Jar = 0x77; a.OnLot = true; a.Exempt = false; tp.Add(a);
+                Check(CloudedCore.TipJarHeld(0x77, tp), "tip jar: an NPC on the lot plays for this jar: Sim-held");
+                Check(!CloudedCore.TipJarHeld(0x78, tp), "tip jar: another jar (no instrument points to it) stays lot content");
+                Check(!CloudedCore.TipJarHeld(0, tp), "tip jar: id 0 never matches");
+                Check(!CloudedCore.TipJarHeld(0x77, null), "tip jar: no tip players (diag callers) = today's rule");
+                List<CloudedCore.TipPlayer> gone = new List<CloudedCore.TipPlayer>();
+                CloudedCore.TipPlayer b = a; b.OnLot = false; gone.Add(b);
+                Check(!CloudedCore.TipJarHeld(0x77, gone), "tip jar: its Sim left the lot: the jar stays counted");
+                List<CloudedCore.TipPlayer> hh = new List<CloudedCore.TipPlayer>();
+                CloudedCore.TipPlayer c = a; c.Exempt = true; hh.Add(c);
+                Check(!CloudedCore.TipJarHeld(0x77, hh), "tip jar: a household / selected / unknown-scope busker's jar keeps today's rule");
+                hh.Add(a);
+                Check(CloudedCore.TipJarHeld(0x77, hh), "tip jar: any matching NPC row decides");
+            }
             // docs/370 §86 EA's CleanupObjectsNotOnLot per paged-in object (c1205c8 0x6C11001B51A4D8B0: 32 world-file toys)
             Check(CloudedCore.OowCleanup(false, false, false, false, true, true, false, false, false, false, false, false) == CloudedCore.kOowDestroy, "oow: a loose out-of-world toy is destroyed");
             Check(CloudedCore.OowCleanup(false, false, false, false, true, false, false, false, false, false, false, false) == CloudedCore.kOowKeep, "oow: an out-of-world object without the interface stays");

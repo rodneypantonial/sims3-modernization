@@ -281933,11 +281933,11 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "catchuppick"
+            "catchuppick-nospawner"
           ]
         },
         "mustMatch": "clouded-catchup: pick lot=0x[0-9A-F]{16}",
-        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot holding a fishingspot alarm"
+        "note": "game 1 (the mark, every lot loaded = vanilla control): the lowest marked non-household lot with plants and no Spirit spawner (docs/370 §220.6: a spawner Spirit paged the r3 pick in before step 36)"
       },
       {
         "cmd": "test_env",
