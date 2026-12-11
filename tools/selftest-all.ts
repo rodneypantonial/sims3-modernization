@@ -8,9 +8,11 @@
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
 //   node tools/selftest-all.ts --changed --base <ref>  only the core set + self-checks whose script or sources/targets changed vs <ref> (default master); full run stays the default for merges/folds
 //   --no-lock                                   do not take the machine-wide lock (CI); --lock-timeout <min>  wait for it at most N min (default 60)
-// Only TIMING self-checks take the machine-wide lock (tools/selftest-lock.ts), so parallel lanes queue instead of flaking each other's timing;
-// PURE ones (listed in tools/selftest-pure.txt, verified: static clock-API scan + runtime trap tools/selftest-clock-trap.mjs, a violation is RED)
-// run first, without the lock, cores/2 in parallel at BelowNormal priority. Unlisted = TIMING. each run
+// Classes in tools/selftest-pure.txt (tools/selftest-lock.ts): PURE (no clock; verified by a static clock-API scan + runtime trap
+// tools/selftest-clock-trap.mjs, a violation is RED) run first, no lock, cores/2 in parallel at BelowNormal priority. SLOW (the clock only
+// feeds timeouts, or just slow; static scan verifies, a violation runs as TIMING) run without the lock, cores/4 per machine via a slot
+// semaphore. TIMING (PASS depends on measured time) take the machine-wide exclusive lock for ONE check at a time (FIFO tickets), so
+// parallel runs interleave instead of one holding it for an hour. Unlisted = TIMING. Each run
 // writes a result stamp <main checkout>/probe-out/selftest/<sha>.json.
 // Compile check, no script code runs: .js/.mjs/.cjs = `node --check <file>`. .ts/.mts/.cts = node:module
 // stripTypeScriptTypes (full TS parse; rejects syntax Node cannot strip, such as enum) then `node --check` on the stripped
@@ -27,7 +29,7 @@ import { availableParallelism, constants as osc, setPriority, tmpdir } from 'nod
 import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { changedFiles, loadPure, pureViolations, runPhases, selectChanged, sharedDir, writeStamp } from './selftest-lock.ts';
+import { changedFiles, classOf, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
@@ -432,11 +434,6 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
   });
 }
 
-async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length); let i = 0;
-  await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
-  return out;
-}
 
 let TMP = '';
 const strip = (src: string) => stripTypeScriptTypes(src, { mode: 'strip' });
@@ -475,7 +472,8 @@ function selfCheck() {
   const all = [...Object.keys(ARGS), ...Object.keys(LOCAL_ONLY), ...Object.keys(NO_SELF_CHECK), ...Object.keys(TIMEOUT_S)];
   // internal tools stay out of the public repo (.gitattributes export-ignore), so their entries may be missing there
   for (const k of all) ok(existsSync(join(ROOT, k)) || INTERNAL.some(p => k.startsWith(p)), `listed file exists: ${k}`);
-  for (const k of loadPure(PURE_FILE)) { ok(existsSync(join(ROOT, k)), `pure-listed file exists: ${k}`); ok(!TIMEOUT_S[k], `pure-listed script has a TIMEOUT_S entry (heavy = TIMING): ${k}`); }
+  for (const k of loadClasses(PURE_FILE).keys()) ok(existsSync(join(ROOT, k)), `class-listed file exists: ${k}`);
+  for (const k of loadPure(PURE_FILE)) { ok(!TIMEOUT_S[k], `pure-listed script has a TIMEOUT_S entry (heavy = TIMING): ${k}`); }
   for (const k of Object.keys(ARGS)) ok(!NO_SELF_CHECK[k], `in ARGS and NO_SELF_CHECK: ${k}`);
   console.log('selftest-all self-check ok');
 }
@@ -552,10 +550,17 @@ async function main() {
     return;
   }
 
-  // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING)
-  const pureList = loadPure(PURE_FILE), violated = new Map<string, string[]>();
-  for (const f of sel) if (pureList.has(f)) { const v = pureViolations(ROOT, f); if (v.length) violated.set(f, v); }
-  const isPure = (f: string) => pureList.has(f) && !TIMEOUT_S[f] && !violated.has(f) && !values['no-pure'];
+  // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING);
+  // SLOW = listed + verified by the static scan with the timeout-only rule (a violation only costs speed: it runs as TIMING)
+  const classes = loadClasses(PURE_FILE), violated = new Map<string, string[]>(), slowBad = new Map<string, string[]>();
+  for (const f of sel) {
+    const c = classes.get(f);
+    if (c === 'PURE') { const v = pureViolations(ROOT, f); if (v.length) violated.set(f, v); }
+    if (c === 'SLOW') { const v = slowViolations(ROOT, f); if (v.length) slowBad.set(f, v); }
+  }
+  const cls = (f: string) => values['no-pure'] ? 'TIMING' : classOf(f, classes, { heavy: !!TIMEOUT_S[f], pureBad: violated.has(f), slowBad: slowBad.has(f) });
+  const isPure = (f: string) => cls(f) === 'PURE';
+  for (const [f, v] of slowBad) console.log(`  SLOW claim not verified, runs as TIMING: ${f} (mark a timeout-only line '// selftest-slow-ok: <why>', or list it TIMING)\n${v.slice(0, 3).map(x => '      ' + x).join('\n')}`);
   let clockUse = violated.size;
   for (const [f, v] of violated) console.log(`  PURE VIOLATION ${f}: marked pure but uses the clock (add '// selftest-pure-ok: <reason>' on the line, or remove it from tools/selftest-pure.txt)\n${v.slice(0, 5).map(x => '      ' + x).join('\n')}`);
   const t1 = Date.now();
@@ -578,7 +583,7 @@ async function main() {
     if (skip) { counts.SKIP++; console.log(`  SKIP    ${f} (${skip})`); return; }
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
     const pure = isPure(f);
-    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure, trap: pure });
+    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure || (cls(f) === 'SLOW' && !TIMEOUT_S[f]), trap: pure });
     const clock = pure ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
     if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
     // console.assert only prints: count its message as a failure
@@ -589,16 +594,14 @@ async function main() {
   };
   const heavy = (f: string) => !!TIMEOUT_S[f];
   const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 };
-  let release = () => {};
+  for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { releaseAll(); process.exit(130); });
+  process.on('exit', releaseAll);
   const tPure = Date.now(); let pureS = 0;
-  await runPhases({ files: checks, isPure, lock: lockOpts, noLock: !!values['no-lock'],
-    runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); },
-    onLock: r => { release = r; for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { release(); process.exit(130); }); process.on('exit', () => release()); },
-    // the rewind toy selftest has wall-clock asserts (settle/gone/steady ms): 62 s instead of ~35 s and a FAIL beside 4 csc builds
-    // (2026-12-06), so it runs alone first in the timing phase, before the lanes start
-    runTiming: async fs => { const EXCLUSIVE = ['tools/harness/rewind-smoke.ts']; await pool(fs.filter(f => EXCLUSIVE.includes(f)), 1, check); fs = fs.filter(f => !EXCLUSIVE.includes(f)); await Promise.all([pool(fs.filter(heavy), 1, check), pool(fs.filter(f => !heavy(f)), 3, check)]); } });
-  const nPure = checks.filter(isPure).length;
-  console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${checks.length - nPure} TIMING (lock)`);
+  const slowN = Math.max(1, Math.floor(availableParallelism() / 4));
+  await runPhases({ files: checks, classOf: cls, check, heavy, lock: lockOpts, slowN, noLock: !!values['no-lock'],
+    runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); } });
+  const nPure = checks.filter(isPure).length, nSlow = checks.filter(f => cls(f) === 'SLOW').length;
+  console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${nSlow} SLOW (${slowN} slots per machine), ${checks.length - nPure - nSlow} TIMING (exclusive lock per check)`);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
   for (const l of notPass.sort()) console.log(`  NOT PASS ${l}`);
@@ -607,9 +610,9 @@ async function main() {
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   try {
     const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
-    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, timingN: checks.length - nPure, at: new Date().toISOString(), selected: sel.length });
+    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
-  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, timing: checks.length - nPure });
+  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, slow: nSlow, timing: checks.length - nPure - nSlow });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length || clockUse) process.exit(1);
 }
 
