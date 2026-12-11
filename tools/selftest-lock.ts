@@ -127,8 +127,30 @@ export function selectChanged(files: string[], changed: string[], src: (f: strin
   return [...out].sort();
 }
 
-export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only'; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number; pureViolations?: number; pureN?: number; slowN?: number; timingN?: number };
+export type Stamp = { sha: string; branch: string; worktree: string; mode: 'full' | 'changed' | 'only'; base?: string; dirty: boolean; ci: boolean; pass: number; fail: number; timeout: number; skip: number; failed: string[]; durationS: number; at: string; selected: number; pureViolations?: number; pureN?: number; slowN?: number; timingN?: number; timing?: 'run' | 'deferred'; deferred?: string[] };
 export function writeStamp(dir: string, s: Stamp) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `${s.sha}.json`), JSON.stringify(s, null, 1)); }
+
+// ---- TIMING deferral (2026-12-12, Rodney): lane stamps skip TIMING checks; a full stamp (TIMING run) is still required for folds /
+// merges to master, release gates and before any timing queue. A deferred stamp has timing: 'deferred' and the deferred list.
+export const TIMING_CMD = 'node tools/selftest-all.ts --timing';
+// branches whose stamp must include TIMING: master/main, release/*, fold*, merge*, a detached HEAD; every other branch is a lane
+export const needsFullTiming = (branch: string) => /^(master|main|HEAD|release\/.+|(fold|merge)([-/].*)?)$/.test(branch);
+// true = this run skips TIMING: --timing forces them, --defer-timing skips them, else a lane branch skips them
+export const deferTiming = (branch: string, o: { timing?: boolean; defer?: boolean }) => !o.timing && (!!o.defer || !needsFullTiming(branch));
+// the problem a stamp has for a gate that needs the full set ('' = none)
+export const timingDeferredProblem = (s: { timing?: string; deferred?: string[] } | undefined) =>
+  s?.timing === 'deferred' ? `selftest stamp has TIMING deferred (${s.deferred?.length ?? '?'} checks): run ${TIMING_CMD} on this tree first` : '';
+// the tree of a working copy (HEAD + index + untracked, via a temp index) and the main checkout: stamps live at <main>/probe-out/selftest/<tree>.json
+export function workTree(root: string): { tree: string; main: string } {
+  const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
+  const idx = join(tmpdir(), `selftest-idx-${process.pid}-${Math.random().toString(36).slice(2)}`);
+  try { g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx }); return { tree: g(['write-tree'], { GIT_INDEX_FILE: idx }), main: dirname(resolve(root, g(['rev-parse', '--git-common-dir']))) }; }
+  finally { rmSync(idx, { force: true }); }
+}
+export function treeStamp(root: string): { tree: string; stamp?: { timing?: string; deferred?: string[] } } {
+  const { tree, main } = workTree(root);
+  try { return { tree, stamp: JSON.parse(readFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), 'utf8')) }; } catch { return { tree }; }
+}
 
 // ---- TIMING / PURE classification (2026-12-11) ----
 // Only TIMING self-checks take the machine-wide lock. A script is PURE only when listed in tools/selftest-pure.txt AND verified:
@@ -176,9 +198,15 @@ export const slowViolations = (root: string, f: string) => pureSources(root, f, 
 export type Cls = 'PURE' | 'SLOW' | 'TIMING';
 export function loadClasses(file: string): Map<string, Cls> {
   const m = new Map<string, Cls>();
-  try { for (const l of readFileSync(file, 'utf8').split(/\r?\n/)) { const [p, c] = l.trim().split(/\s+/); if (p && !p.startsWith('#')) m.set(p, c === 'SLOW' || c === 'TIMING' ? c : 'PURE'); } } catch { /* none */ }
+  try { for (const l of readFileSync(file, 'utf8').split(/\r?\n/)) { const [p, c0] = l.trim().split(/\s+/), c = c0?.replace(/-TRAP$/, ''); if (p && !p.startsWith('#')) m.set(p, c === 'SLOW' || c === 'TIMING' ? c : 'PURE'); } } catch { /* none */ }
   return m;
 }
+// `<path> PURE-TRAP|SLOW-TRAP` (2026-12-12): the runtime clock trap is the proof (it ran clean on the self-check path, node children
+// included); the static scan then covers only the .cs sources the trap cannot see, and the check runs under the trap (a hit is RED)
+export function loadTrapOnly(file: string): Set<string> {
+  try { return new Set(readFileSync(file, 'utf8').split(/\r?\n/).map(l => l.trim().split(/\s+/)).filter(([p, c]) => p && !p.startsWith('#') && /-TRAP$/.test(c ?? '')).map(([p]) => p)); } catch { return new Set(); }
+}
+export const trapOnlyViolations = (v: string[]) => v.filter(x => /\.cs:\d+ /.test(x));
 export const loadPure = (file: string): Set<string> => new Set([...loadClasses(file)].filter(([, c]) => c === 'PURE').map(([p]) => p));
 // The class a check runs as: its listed class when verified, else TIMING (a heavy TIMEOUT_S script is never PURE).
 export function classOf(f: string, classes: Map<string, Cls>, o: { heavy?: boolean; pureBad?: boolean; slowBad?: boolean }): Cls {
@@ -188,14 +216,15 @@ export function classOf(f: string, classes: Map<string, Cls>, o: { heavy?: boole
   return 'TIMING';
 }
 
-// sources a PURE claim covers: the script, or for tools/selftest/<n>/run.ts its whole dir, plus every .cs/.ts path the text names that exists
+// sources a PURE claim covers: the script, or for tools/selftest/<n>/run.ts its whole dir, plus every .cs path the text names that exists
 // deep (SLOW claims): also the relative .ts imports of every file found, one level
 export function pureSources(root: string, f: string, deep = false): { file: string; text: string }[] {
   const rd = (p: string) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return undefined; } };
   const m = /^(tools\/selftest\/[^/]+)\/run\.ts$/.exec(f), seen = new Map<string, string>();
   const add = (p: string) => { const t = seen.has(p) ? undefined : rd(p); if (t !== undefined) seen.set(p, t); };
   if (m) { try { for (const n of readdirSync(join(root, m[1]))) add(`${m[1]}/${n}`); } catch { /* none */ } } else add(f);
-  for (const t of [...seen.values()]) for (const r of t.matchAll(/[\w./-]+\.(?:cs|ts)\b/g)) if (/^(native|mods|tools)\//.test(r[0])) add(r[0]);
+  // PURE (deep = false) names only .cs: a named .ts runs in node, in process or as a child, and the runtime trap reaches both (NODE_OPTIONS)
+  for (const t of [...seen.values()]) for (const r of t.matchAll(deep ? /[\w./-]+\.(?:cs|ts)\b/g : /[\w./-]+\.cs\b/g)) if (/^(native|mods|tools)\//.test(r[0])) add(r[0]);
   if (deep) for (const [p, t] of [...seen]) for (const r of t.matchAll(/from\s+['"](\.\.?\/[^'"]+\.ts)['"]/g)) add(join(dirname(p), r[1]).replaceAll('\\', '/'));
   return [...seen].map(([file, text]) => ({ file, text }));
 }
@@ -329,13 +358,27 @@ function selfCheck() {
     armMaxHours('selftest-all', 3, { ms: 20, exit: c => { code = c; }, log: l => got.push(l) });
     await sleep(120);
     ok(code === 3 && /^TIMEOUT: selftest-all ran longer than --max-hours 3 /.test(got[0] ?? ''), `max-hours fires: ${got}`);
+    // TIMING deferral: lanes defer, master/main/release/fold/merge/detached run them; --timing wins over --defer-timing
+    for (const b of ['master', 'main', 'HEAD', 'release/1.2', 'fold', 'fold/by-world-1212', 'merge-1212']) ok(needsFullTiming(b) && !deferTiming(b, {}), `full branch ${b}`);
+    for (const b of ['bugfix/selftest-timing-reclass-1212', 'feature/x-1212', 'masterx', 'folder/x', 'my-release/x']) ok(!needsFullTiming(b) && deferTiming(b, {}), `lane branch ${b}`);
+    ok(deferTiming('master', { defer: true }) && !deferTiming('feature/x', { timing: true }) && !deferTiming('feature/x', { timing: true, defer: true }), 'defer flags');
+    ok(timingDeferredProblem({ timing: 'deferred', deferred: ['a', 'b'] }).includes('(2 checks)') && timingDeferredProblem({ timing: 'deferred' }).includes(TIMING_CMD), 'deferred stamp named');
+    ok(timingDeferredProblem({ timing: 'run' }) === '' && timingDeferredProblem({}) === '' && timingDeferredProblem(undefined) === '', 'full / old / no stamp: no deferral problem');
+    // PURE static scan names .cs only (a named .ts runs under the runtime trap); the SLOW (deep) scan still names .ts
+    mkdirSync(join(tmp2, 'tools'), { recursive: true });
+    writeFileSync(join(tmp2, 'tools', 'p.ts'), "spawn('tools/q.ts'); read('tools/r.cs');\n"); writeFileSync(join(tmp2, 'tools', 'q.ts'), 'Date.now();\n'); writeFileSync(join(tmp2, 'tools', 'r.cs'), 'x\n');
+    const names = (deep: boolean) => pureSources(tmp2, 'tools/p.ts', deep).map(x => x.file).sort().join();
+    ok(names(false) === 'tools/p.ts,tools/r.cs' && names(true) === 'tools/p.ts,tools/q.ts,tools/r.cs', `pure sources: ${names(false)} | ${names(true)}`);
     // classes: listed, bare = PURE, unlisted = TIMING, unverified claims = TIMING
-    writeFileSync(join(tmp2, 'cls.txt'), '# c\ntools/a.ts\ntools/b.ts SLOW\ntools/c.ts TIMING\ntools/d.ts PURE\n');
+    writeFileSync(join(tmp2, 'cls.txt'), '# c\ntools/a.ts\ntools/b.ts SLOW\ntools/c.ts TIMING\ntools/d.ts PURE\ntools/e.ts PURE-TRAP\ntools/f.ts SLOW-TRAP\n');
+    { const t = loadTrapOnly(join(tmp2, 'cls.txt')), c = loadClasses(join(tmp2, 'cls.txt'));
+      ok([...t].join() === 'tools/e.ts,tools/f.ts' && c.get('tools/e.ts') === 'PURE' && c.get('tools/f.ts') === 'SLOW', `-TRAP lines: ${[...t]}`);
+      ok(trapOnlyViolations(['tools/x.ts:3 Date.now', 'mods/a/B.cs:9 Stopwatch']).join() === 'mods/a/B.cs:9 Stopwatch', 'trap-only: .cs hits stay'); }
     const cm = loadClasses(join(tmp2, 'cls.txt'));
     ok(classOf('tools/a.ts', cm, {}) === 'PURE' && classOf('tools/b.ts', cm, {}) === 'SLOW' && classOf('tools/c.ts', cm, {}) === 'TIMING', 'listed classes');
     ok(classOf('tools/unlisted.ts', cm, {}) === 'TIMING', 'unclassified = TIMING');
     ok(classOf('tools/b.ts', cm, { slowBad: true }) === 'TIMING' && classOf('tools/a.ts', cm, { heavy: true }) === 'TIMING' && classOf('tools/d.ts', cm, { pureBad: true }) === 'TIMING', 'unverified claims = TIMING');
-    ok(loadPure(join(tmp2, 'cls.txt')).size === 2, 'loadPure: bare + PURE');
+    ok(loadPure(join(tmp2, 'cls.txt')).size === 3, 'loadPure: bare + PURE + PURE-TRAP');
     // the SLOW rule: timeout-only lines vs timing lines
     const T: [string, string, boolean][] = [
       ["execFileSync('git', a, { timeout: 5000 })", 'timeout option', true], ['if (Date.now() > deadline) throw x;', 'Date.now', true],
