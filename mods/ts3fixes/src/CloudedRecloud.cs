@@ -1308,7 +1308,7 @@ namespace Ts3Fixes
             if (rkKept != null)
             {
                 RcStage("keep-ids");   // §217.6: the drop ids and the kept count, before the cycle opens (native refuses them once open)
-                string kw = RkRegister(id, rkDrop, rkKept.Count);
+                string kw = RkRegister(id, rkDrop, rkKept.Count) ?? HsRegisterOmit(id, rkDrop);
                 if (kw != null) { CloudedIc.RcKeep(1, lo, hi, 0, 0); c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + kw; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
             }
             RcStage("begin");

@@ -51,6 +51,7 @@ namespace Ts3Fixes
             if (Instantiator.kCloudedHbSailLive) TunedLog("kCloudedHbSailLive", true, "unit re-cloud keeps the hull live");
             Patch(typeof(Houseboat), "NpcMovePortCallback", typeof(HsHullHook), "NpcMoveHook", "NpcMoveOrig");
             Patch(typeof(Houseboat), "Dispose", typeof(HsHullHook), "DisposeHook", "DisposeOrig");
+            Patch(typeof(Gangway), "Dispose", typeof(HsGangwayHook), "DisposeHook", "DisposeOrig");
             World.OnWorldLoadFinishedEventHandler -= HsWorldLoaded;
             World.OnWorldLoadFinishedEventHandler += HsWorldLoaded;
         }
@@ -177,6 +178,7 @@ namespace Ts3Fixes
                         + " h0=" + c[kHsH0] + " kept=" + c[kHsKept] + " running=" + sHsTrips.Count;
                 }
                 if (op == "h0") return HsH0Check();
+                if (op == "pairs") return HsPairs();
                 if (op == "sail")
                 {
                     if (!HsOn()) return "hbsail: sail REFUSED switch off";

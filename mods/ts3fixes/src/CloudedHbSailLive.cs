@@ -44,6 +44,23 @@ namespace Ts3Fixes
             return null;
         }
 
+        // after RkRegister, before the page-out opens: name every kept id to native so that no record of it is written; null = ok.
+        // A page-in of that page then creates no second hull or gangway, so EA's Dispose of one (it deletes the deck lot) cannot run
+        static string HsRegisterOmit(ulong port, List<ulong> drop)
+        {
+            HsKeep k;
+            if (!sHsKeepPort.TryGetValue(port, out k)) return null;
+            int bad = 0;
+            foreach (ulong o in drop) { GameObject g = RcObj(o); if (g is Houseboat || g is Gangway) bad++; }
+            uint lo = Lo(port), hi = Hi(port);
+            foreach (ulong o in k.Kept.Keys) CloudedIc.RcKeep(5, lo, hi, Lo(o), Hi(o));
+            // a hull that is not in the lot's vector (docs/370 §206) is neither written nor dropped: as safe as a kept one
+            int w = HbSailCore.PageOut(k.Kept.ContainsKey(k.Hull) || !drop.Contains(k.Hull), k.Kept.ContainsKey(k.Gangway), bad,
+                k.Kept.Count, CloudedIc.RcKeep(6, lo, hi, 0, 0));
+            HsLog("hbsail: page omit port=0x" + port.ToString("X16") + " kept=" + k.Kept.Count + " why=" + w);
+            return w == HbSailCore.kPageOk ? null : "sail page would hold a hull or gangway (" + w + ")";
+        }
+
         static List<ulong> HsLotKept(ulong port, HsKeep k)
         {
             List<ulong> r = new List<ulong>();
@@ -80,7 +97,7 @@ namespace Ts3Fixes
             return r;
         }
 
-        // the page's twin gangway clears the live hull's port when it is destroyed (EA Gangway.Dispose): put the port back
+        // a port cleared by anything during the page-in is put back (the page holds no twin gangway: HsRegisterOmit)
         static void HsFinish(ulong port, int rc)
         {
             HsKeep k;
@@ -93,20 +110,55 @@ namespace Ts3Fixes
             HsLog("hbsail: live port put back hull=0x" + k.Hull.ToString("X16") + " ok=" + (h.GetPortGangway() != null));
         }
 
-        // Houseboat.Dispose of a page-in's twin hull: it must not delete the real hull's deck lot or unpair its gangway
+        // second layer: Houseboat.Dispose of any hull whose deck lot another live hull names must not delete that lot or unpair its gangway
         static bool HsTwinHull(Houseboat me)
         {
             ulong id = me.ObjectId.Value, lot = RcHullLotId(me);
-            foreach (HsKeep k in sHsKeepPort.Values)
+            foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
             {
-                Houseboat h = k.Hull == id ? null : RcObj(k.Hull) as Houseboat;
-                if (h == null || lot == 0 || RcHullLotId(h) != lot) continue;
+                if (h == null || h.HasBeenDestroyed || !HbSailCore.TwinHull(lot, id, h.ObjectId.Value, RcHullLotId(h))) continue;
+                HsLog("hbsail: twin hull dispose kept deck lot=0x" + lot.ToString("X16"));
                 if (sRcHullLotField != null) sRcHullLotField.SetValue(me, 0UL);
                 FieldInfo f = typeof(Houseboat).GetField("mPortGangwayId", BindingFlags.NonPublic | BindingFlags.Instance);
                 if (f != null) f.SetValue(me, ObjectGuid.InvalidObjectGuid);
                 return true;
             }
             return false;
+        }
+
+        public class HsGangwayHook
+        {
+            public void DisposeHook()
+            {
+                Gangway me = (Gangway)(object)this;
+                try
+                {
+                    Houseboat h = me.GetHouseboat();
+                    Gangway p = h == null ? null : h.GetPortGangway();
+                    if (p != null && !HbSailCore.MayUnpair(p.ObjectId.Value, me.ObjectId.Value)) me.UnsetHouseboat();
+                }
+                catch (Exception x) { HsLog("hbsail: gangway dispose threw " + x.GetType().Name); }
+                DisposeOrig();
+            }
+            public void DisposeOrig() { }   // receives Gangway.Dispose's original body (clears the named hull's port)
+        }
+
+        // harness (HbSailCheck "pairs", read-only): every hull's deck lot and port, total and broken
+        static string HsPairs()
+        {
+            int n = 0, bad = 0; string all = "";
+            foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
+            {
+                if (h == null || h.HasBeenDestroyed) continue;
+                n++;
+                ulong lot = RcHullLotId(h);
+                Gangway g = h.GetPortGangway();
+                if (lot != 0 && LotManager.GetLot(lot) != null && g != null && g.GetHouseboat() == h) continue;
+                bad++; all += " [hull=0x" + h.ObjectId.Value.ToString("X16") + " lot=0x" + lot.ToString("X16") + " port=" + (g == null ? 0 : 1) + "]";
+            }
+            all = "hbsail: pairs hulls=" + n + " ok=" + (n - bad) + " bad=" + bad + all;
+            HsLog(all);
+            return all;
         }
 
         // HlStep: a sailed boat lies at another port; the deck's own lot is off the map, so the camera (or the household) at that port pages it in

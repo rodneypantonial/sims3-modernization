@@ -302,6 +302,18 @@ static void TestClouded() {
             assert(ClRckClear(L) == 2 && !ClRckHas(L) && ClRckKept(L) == -1 && ClRckHas(M) && ClRckCount(M) == 1);
             assert(ClRckOutOk(true, 2, 1) && !ClRckOutOk(false, 2, 1) && !ClRckOutOk(true, 0, 1) && !ClRckOutOk(true, 2, 0));
             g_clRckN = 0, g_clRckKeptN = 0;
+            // docs/394 §15: kept hull / gangway records never reach the page; the ids go with the row
+            g_clOmitN = 0;
+            g_clOmit[g_clOmitN].lot = L, g_clOmit[g_clOmitN].obj = 7, g_clOmitN++;
+            g_clOmit[g_clOmitN].lot = M, g_clOmit[g_clOmitN].obj = 8, g_clOmitN++;
+            assert(ClOmits(L, 7) && !ClOmits(L, 8) && !ClOmits(M, 7) && !ClOmits(0, 7) && ClOmitCount(L) == 1);
+            assert(ClOmitOk(0, false, 0, 0) && ClOmitOk(2, true, 2, 2) && ClOmitOk(2, true, 1, 1));
+            assert(!ClOmitOk(2, false, 2, 2) && !ClOmitOk(2, true, 2, 1) && !ClOmitOk(1, true, 0, 1));
+            assert(ClRckRecount(4, CL_PAGED | CL_KEEPS, 1) && !ClRckRecount(5, CL_PAGED | CL_KEEPS, 1) && !ClRckRecount(4, CL_PAGED, 1));
+            assert(!ClRckRecount(4, CL_KEEPS, 1) && !ClRckRecount(4, CL_PAGED | CL_KEEPS, -1));
+            ClRckClear(L);
+            assert(ClOmitCount(L) == 0 && ClOmitCount(M) == 1);
+            g_clOmitN = 0;
         }
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;

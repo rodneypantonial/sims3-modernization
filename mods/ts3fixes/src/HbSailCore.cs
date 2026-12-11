@@ -37,6 +37,23 @@ namespace Ts3Fixes
         // H0: the deck renderer is linked to the hull (1, 4, 8), the hull model is drawn (32), both transforms match (16), after a real move
         public static bool H0Follows(int bits, int movedMetres) { return bits > 0 && (bits & 61) == 61 && movedMetres >= 20; }
 
+        // ---- data-loss rules (docs/394 §15): EA's Houseboat.Dispose deletes the deck lot and Gangway.Dispose unpairs the boat ----
+        // the port page-out may run: hull and gangway kept, no boat object among the dropped ids, native leaves every kept id out of the page
+        public const int kPageOk = 0, kPageHull = 1, kPageGangway = 2, kPageDrop = 3, kPageOmit = 4;
+        public static int PageOut(bool hullKept, bool gangwayKept, int boatObjectsDropped, int kept, int nativeOmits)
+        {
+            if (!hullKept) return kPageHull;
+            if (!gangwayKept) return kPageGangway;
+            if (boatObjectsDropped != 0) return kPageDrop;
+            return nativeOmits == kept && kept > 0 ? kPageOk : kPageOmit;
+        }
+
+        // a destroyed hull keeps the deck lot alive when another live hull names the same lot (a twin, never the owner)
+        public static bool TwinHull(ulong lot, ulong me, ulong other, ulong otherLot) { return lot != 0 && other != me && otherLot == lot; }
+
+        // a destroyed gangway may clear the port of the hull it names only when that hull's port is this gangway
+        public static bool MayUnpair(ulong hullPort, ulong me) { return hullPort == me; }
+
         // ---- recorded paths (T1): data/hbsail-routes-<world>.txt, one line per (from port lot, to port lot, size class) ----
         // "p <fromLotHex> <toLotHex> <size> <dockX> <dockZ> <dockHeadingRad> <x> <z> <x> <z> ..." ; '#' lines are comments
         public sealed class Path
