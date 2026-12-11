@@ -153,6 +153,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/actdelay/run.ts': CSC,
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
+  'tools/selftest/cloudedworldtypes/run.ts': CSC,
+  'tools/selftest/cloudedtimestatue/run.ts': CSC,
   'tools/selftest/rhlive/run.ts': CSC,
   'tools/selftest/rhquery/run.ts': CSC,
   'tools/selftest/maptag/run.ts': CSC,
