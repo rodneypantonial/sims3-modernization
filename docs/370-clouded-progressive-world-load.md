@@ -9586,3 +9586,11 @@ One rule for twins on keep rows (`CL_KEEPS`, §56) in place of the §209 / §213
 - **`arch-twins` require: stale expectation** [verified, log + code]: every SV page-in logs `cloudedborn: pairing lot=.. path=defer defer=0x0` (10 lots, 0 `cloudedborn: arch lot=` lines), so `CbDropArchTwins` returns before the position path that writes `arch-twins` (§41.11: the native gates adopt the layer copy by id). Stairs/Pool lots (0x6C11001D9CE90DE0 `Stairs,Poolx3`, 0x0908002170D57180) read `objects=15 vanilla=15` / `106 vanilla=106 census=equal`. Require dropped; the `busy=[1-9]` forbid and the `path=defer` require stay.
 - **Forbids hit by info lines** [verified, log]: `^(SKIP|FAIL) (clouded|treedrop):` hit `SKIP clouded: houseboat visual HouseboatVisual=1 has unresolved address rows on this exe build (stays off)` (EA 1.69 exe, expected; now exempted by a lookahead), `^OK   pkglock: ` hit the mode line `OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0` that the TB job requires (dropped). No package-lock stall: reload took 22 s.
 - Replayed on this run's logs, the new regexes miss only the r1 version line. Rerun queue: `tools/harness/queues/ea-idkeep-sv-rerun1-1211.json` (set `clouded-identity-keep-1211r1-ea169`, dry-run 85 ok, NOT ARMED).
+
+## 220. 1208z run fixes (2026-12-12, `bugfix/clouded-1208z-fixes-1212` off dev `feature/far-clouding-1208z-1211` @c33a1bb4f, built, NOT RUN)
+
+Four findings of the 1208z chain (release blocker for 12-17). Repro queue `probe-out/queue/backlog/23-1208z-fixes.sh.hold` (not armed).
+
+### 220.2 WeatherStone counted as extra
+- c4de5b063 (§215) retired `CbKeepLate(WeatherStone.Instance)` in `CbStoneHook.SpawnHook` together with the stone patch stack, because the stone pin keeps the stone's lot whole. A stone EA spawns while a born check on its lot is still pending was then listed as an extra object [verified, code: `CbKeepLate` is the only path that records a late spawn on a pending lot].
+- Fix: the call is back right after `SpawnOrig`, before `StonePinLive`; the pin stays (both intents kept). No switch: it restores the pre-c4de5b063 behaviour.
