@@ -9686,3 +9686,16 @@ Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), 
 | I-803-4 | 410 §4.3 | `farsimnraas` matters only while NRaas StoryProgression is loaded, so the gate checks it only when `FsnSp() < 0` | FS-14 stand-down read in FarSimNraas.cs [verified, code]; the effect on installs without NRaas inferred | gate line on BP (no NRaas): `far gate open` with `farsimnraas` off | open | closed on farsimnraas | inferred |
 
 Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 6247 gate first-missing index, 6248 kept total; `unloaddesimfarsave` default ON, acts only with the gate open). Queues `clouded-far-gate-1208y`, `clouded-savematrix-1208y` (NOT RUN).
+
+## 811. Houseboat sailing lane: T0 and the live-hull hybrid (2026-12-11, docs/394 §15, static)
+- I-811-1 [inferred] Group `+0x268` / `+0x26C` need their own vtable `+0x10` (`0x6FAAD0`) call after a pose change; only `+0x264` is
+  refreshed by `0xA44305`. Test: IP run, deck parts other than the base model follow the pose.
+- I-811-2 [inferred] The hull model setter `0x6F51C0` skips while `+0x1F8 == +0x1FC` because meshes are not loaded yet. Test: read
+  `+0x80` back after the set in the IP run.
+- I-811-3 [inferred] A clouded houseboat lot keeps its renderer with `+0x3D5` and boat id `+0x2A8` set under `[Clouded] ImposterVeto`,
+  so EA's attach `0xAE3CD0` makes the stored imposter ride a live hull with no new code. Test: hybrid RUN FIRST job (hull kept live,
+  deck clouded, forced driverless sail, screenshot + `hbvis`/attach read-back).
+- I-811-4 [inferred] A driverless `LeavePort(null)` / `SetPortGangway` / `ReturnToPort(null)` sequence from a ts3fixes alarm docks a
+  live hull exactly as `MoveToPort.Run` does (decompiled null guards read; never run). Test: the same job, arrival `SetDocked` line.
+- I-811-5 [inferred] The docking heading after a placement is `GetForwardOfSlot(DockingSlot)` (the hull backs in, `RouteBackwards`).
+- I-811-6 [measure] Houseboat speed (walk-style enum only).
