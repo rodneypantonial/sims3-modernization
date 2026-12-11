@@ -9611,3 +9611,32 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
 - [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 960. Clouding pins: away-readers of the pinned classes (2026-12-11, docs/990, `docs/clouding-pins-re-1211`, static only)
+
+- [verified, decompiled 1.67] `Sim.GetOwnedAndUsableVehicle` falls back to the parked vehicles of `LotHome` from any lot (`GetMostExpensiveUsableParkedVehicle(LotHome)`); with nothing found an NPC gets `GetNpcVehicle()` in `Sim.GetVehicle`. A resident's car on a clouded home is replaced by a generic NPC car.
+- [inferred] A keep row of each vehicle + its holder (ParkingSpace / BikeRack / BroomStand) answers every away-reader as vanilla. Check: a keep-row resident leaving a venue drives the same car id as in a vanilla control.
+
+## 961. Change-port social reads every port while no household Sim is on a houseboat (2026-12-11, docs/990 §3.4)
+
+- [verified, decompiled 1.67] `SocialCallback.OnAskToChangePort` calls `Helm.GetRandomValidPortForHousehold(target.Household)`, which lists ports through `Lot.IsUnoccupiedPortLot` (live `Gangway`). The §44.2 / §172.2 port gate covers only a household on or living on a houseboat.
+- [inferred] With a clouded empty port the social can answer `AskToChangePortNoneAvailable` or pick another port. Check: forced repro (household Sim asks an NPC houseboat owner, one empty port clouded vs loaded).
+
+## 962. World-wide urnstone readers not served by the held set (2026-12-11, docs/990 §2)
+
+- [verified, grep] 18 `Queries.GetObjects<Urnstone/IUrnstone>()` world-wide sites, among them the resurrection / ghost pickers of PhilosopherStone, MagicWand, SpellBook, CrystalBall, BabyDragon, HauntedGnome and BuffHaunted.
+- [inferred] None of these is served by the §65.9 / §135 hooks (no clouded hook names them): a dead Sim whose urn is clouded is missing from these pickers. A keep row with the urn closes all 18. Check: Philosopher's Stone picker lists the same dead Sims with the cemetery born-keep vs vanilla.
+
+## 963. Named-warp targets are matched by name; closest-type wells are lot-local (2026-12-11, docs/990 §3.6)
+
+- [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` query every `DiveWell` / `IUnderwaterCaveDestination` in the world and keep those whose name equals the source's link name; `DiveWell.GetClosestWarpWell` reads only `LotCurrent`.
+- [inferred] Only lots holding a named target need the pin; sources and closest-type wells pin for nothing today. Check: census of targets vs all wells / caves per world.
+
+## 964. Role-giver world query and role drop (2026-12-11, docs/990 §3.2)
+
+- [verified, decompiled 1.67] `RoleManagerTask.FillRoleGiverObjects` reads `Queries.GetObjects<IRoleGiver>()`; `RoleManager.VerifyRoleGivingObjectRoles` removes a merchant role whose giver is null or destroyed.
+- [inferred] A kept giver (keep row) gets its role Sim as vanilla and the Sim's route pages the lot in before arrival (§56.4 K2 timing). Check: keep-tier role-giver job, role start time vs vanilla.
+
+## 965. One keep-row design for all away-read pins (2026-12-11, docs/990 §1)
+
+- [inferred, design] Every pinned class of docs/990 is read from away only through the object itself (type query or owner link), so a §56 keep row with the class's object set is exact for every EA path in docs/990 §2. Exceptions needing a trigger: a hull sent to a clouded port, a named-warp teleport. Check: keep-tier jobs per class (careers-settle-keep first).
