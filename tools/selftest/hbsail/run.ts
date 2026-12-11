@@ -41,6 +41,7 @@ for (const [from, to] of CORE_MUTANTS) {
 // glue the test cannot run: pinned text
 const src = (f: string) => read('mods', 'ts3fixes', 'src', f);
 const rc = src('CloudedRecloud.cs'), live = src('CloudedHbSailLive.cs'), hook = src('CloudedHbSail.cs'), nat = read('native', 'ts3native', 'clouded.cpp');
+const inst = src('Instantiator.cs'), bfx = read('tools', 'setup', 'build-fixes.ts');
 const NEEDLES: [string, string][] = [
   [rc, 'string kw = RkRegister(id, rkDrop, rkKept.Count) ?? HsRegisterOmit(id, rkDrop);\n                if (kw != null) { CloudedIc.RcKeep(1, lo, hi, 0, 0);'],
   [rc, 'RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why)'],
@@ -49,6 +50,8 @@ const NEEDLES: [string, string][] = [
   [live, 'foreach (ulong o in k.Kept.Keys) CloudedIc.RcKeep(5, lo, hi, Lo(o), Hi(o));'],
   [live, 'if (p != null && !HbSailCore.MayUnpair(p.ObjectId.Value, me.ObjectId.Value)) me.UnsetHouseboat();'],
   [hook, 'Patch(typeof(Gangway), "Dispose", typeof(HsGangwayHook), "DisposeHook", "DisposeOrig");'],
+  [inst, 'public static bool kCloudedHbSailLive = false;'],  // new behaviour switch defaults OFF
+  [bfx, '<kCloudedHbSailLive value="False" />'],
   [nat, 'if (listed && (!keeps || !g_clOmitOn)) {'],
   [nat, 'return ClOutAbortImpl(), -27;'],
   [nat, 'g_clOmitted = 0, g_clOmitLot = listed ? id : 0;'],

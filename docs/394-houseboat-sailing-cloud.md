@@ -500,3 +500,9 @@ Pre-mortem:
 - The forced trip takes the first NPC hull with a clouded deck; with several out it may be another one than the h0 line names first
   (every kept hull is in the line, so a follow still shows).
 - A short hop between ports could end before the third h0 poll: fails as not following, read the positions before blaming the link.
+
+Static review (gate, 2026-12-12): diff `merge/1208z-1211...feature/clouded-hbsail-live-1211` read against §15 and §15.7. The new switch
+`kCloudedHbSailLive` is `false` in Instantiator.cs and `False` in the build-fixes tuning (both pinned by tools/selftest/hbsail). Household,
+selected-Sim and unknown-scope boats, ports and passengers are refused by RcUnitGate (the re-cloud) and HsStandIn (the trip); the live-feed
+port check reads `HbPortHousehold` and treats a read failure as household (CloudedHbSailLive.cs). `RecloudCore.WithoutIds` is the only new
+core logic: tested in tools/selftest/recloud (checks and 4 mutants, 162 of 162 caught, recorded with gate-check). No behaviour is on by default.
