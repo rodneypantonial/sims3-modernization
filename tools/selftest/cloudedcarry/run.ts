@@ -19,7 +19,7 @@ let bad = 0, killed = 0;
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 execFileSync(build('cloudedcarry-test.exe', core), [], { stdio: 'inherit' });
 
-const text = readFileSync(core, 'utf8');
+const text = readFileSync(core, 'utf8').replace(/\r\n/g, '\n');
 const mutants: [string, string, string][] = [
   ['Why order: travel before exempt', 'if (exempt) return kWhyExempt;\n            if (travel) return kWhyTravel;', 'if (travel) return kWhyTravel;\n            if (exempt) return kWhyExempt;'],
   ['Why: exempt ignored', 'if (exempt) return kWhyExempt;', ''],
@@ -30,16 +30,27 @@ const mutants: [string, string, string][] = [
   ['LotT0 > 0 to >= 0', 'rowT0 > 0 &&', 'rowT0 >= 0 &&'],
   ['RowT0 ignores carried', 'return carried && lotT0 > 0', 'return lotT0 > 0'],
   ['Days off by one day', '/ (24 * tph)', '/ (24 * tph) + 1'],
-  ['MapOk: group unchecked', 'if (g < 0 || !heldGroup(g)) return false;', ''],
-  ['MapOk: held unchecked', 'if (old >= 0 && !held(old)) return false;', ''],
-  ['MapOk: -1 refused', 'if (old >= 0 && !held(old))', 'if (!held(old))'],
-  ['MapOk: empty accepted', 'return i > 0;', 'return true;'],
+  ['Record: group unchecked', 'if (g < 0 || !heldGroup(g)) return kWhyNoMap;', ''],
+  ['Record: index below 0 accepted', 'old < 0 ? kNotHeld : held(old, out cls)', 'held(old < 0 ? 256 : old, out cls)'],
+  ['Record: not held accepted', 'if (kind == kNotHeld) return kWhyNoMap;', ''],
+  ['Record: empty accepted', 'return i > 0 ? 0 : kWhyNoMap;', 'return 0;'],
+  ['Record: no cap', 'return kWhyNoMap;\n        }\n\n        // may this', 'return 0;\n        }\n\n        // may this'],
+  ['Record: class unchecked', 'if (cls == null || Hash(cls) != at(kAtClass, i)) return kWhyClass;', ''],
+  ['Record: Sim carried', 'if (kind == kHeldSim) return kWhySims;', ''],
+  ['Record: sleeper carried', 'if (s == kAsleep) return kWhySleeper;', ''],
+  ['Record: missing entry used', 'if (s == kNoStack) return kWhyStack;', ''],
+  ['Sleep: end off by one', 's >= entries.Length', 's > entries.Length'],
+  ['Why: record reason ignored', 'return record;', 'return 0;'],
+  ['AwakeOk: dead used', 'return !dead && ', 'return '],
+  ['AwakeOk: Sim used', '!dead && !sim && ', '!dead && '],
+  ['AwakeOk: no task used', 'taskRead && !asleep', '!asleep'],
+  ['AwakeOk: asleep used', 'taskRead && !asleep', 'taskRead'],
+  ['mismatch not refused', 'return version >= kIcVersion;', 'return version >= 14;'],
   ['Near: y ignored', 'dx * dx + dy * dy + dz * dz', 'dx * dx + dz * dz'],
   ['Near: <= to <', '<= tol * tol', '< tol * tol'],
   ['Near: tol sign unchecked', 'return tol >= 0 && ', 'return '],
   ['RowT0Bad: > to >=', 'row > loadClock; }', 'row >= loadClock; }'],
   ['RowT0Bad: unknown clock unchecked', 'return loadClock >= 0 && row', 'return row'],
-  ['MapOk: no cap', 'return false;\n        }\n\n        public static string Name', 'return true;\n        }\n\n        public static string Name'],
 ];
 mutants.forEach(([name, from, to], i) => {
   if (!text.includes(from)) { fail(`mutant anchor missing: ${name}`); return; }
@@ -57,6 +68,21 @@ if (!c.includes('Household.ActiveHousehold == null || lot.Household == Household
 if (!c.includes('HouseholdExempt(s)) return true;')) fail('CarryExempt must use the shared HouseholdExempt predicate');
 if (!c.includes('catch (Exception) { return true; }')) fail('CarryExempt must fail closed');
 // re-emit (docs/1001 §7 item 2): the map is checked before the pick, the emitter mirrors SaveObjectGroup (event, PreSave, AddObject)
-if (!c.includes('CloudedIc.Carry(0, Lo(id), Hi(id)) > 0 && CarryMapOk()')) fail('CarryPick must check the old -> held map before the pick');
+const shape: [string, string][] = [
+  ['bool exempt = on && CarryExempt(lot);', 'the household exemption must be asked before the pick'],
+  ['bool go = on && !exempt && !travel;', 'an exempt lot must not reach native'],
+  ['int record = cache ? CarryRecord() : 0;', 'the record must be checked before the pick'],
+  ['CarryFindAwake() == 0) record = CloudedCarryCore.kWhyNoAwake;', 'a missing shared entry must refuse before the pick'],
+  ['catch (Exception x) { why = CloudedCarryCore.kWhyError;', 'an error at the pick must page the lot in'],
+  ['Carry(2, Lo(id), Hi(id)) <= 0) why = CloudedCarryCore.kWhyMark;', 'a mark native refuses must page the lot in'],
+  ['GetMethod("CarryEmit15"', 'the emitter name is the handshake with native ic 15'],
+  ['CloudedCarryCore.IcOk(CloudedIc.Version())', 'CarryOn must refuse an older native'],
+];
+for (const [s, why] of shape) {
+  if (c.split(s).length !== 2) fail(why);
+}
+const on = (s: string) => shape.every(([x]) => s.split(x).length === 2);
+// source mutants: the shape check must see each one go
+for (const [s] of shape) if (on(c.replace(s, ''))) fail('source mutant survived: ' + s); else { killed++; console.log('mutant killed: source ' + s); }
 if (!c.includes('w.AddGroup(g);') || !c.includes('sCarryPreSave.Invoke(g, null);')) fail('CarryEmit must save the group as SaveObjectGroup does');
 process.exit(bad ? 1 : 0);

@@ -298855,6 +298855,18 @@
       },
       {
         "cmd": "reflect_call",
+        "timeoutS": 600,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-held"
+          ]
+        },
+        "mustMatch": "^clouded-carry: held lots=[1-9][0-9]* objects=[1-9][0-9]* lost=0 reset=0 bad=0$",
+        "note": "every lot the loaded save carried pages in: no held object lost, none that EA would reset (docs/1001 section 5)"
+      },
+      {
+        "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
@@ -299287,6 +299299,18 @@
           "speed": "pause"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "timeoutS": 600,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-held"
+          ]
+        },
+        "mustMatch": "^clouded-carry: held lots=[1-9][0-9]* objects=[1-9][0-9]* lost=0 reset=0 bad=0$",
+        "note": "every lot the loaded save carried pages in: no held object lost, none that EA would reset (docs/1001 section 5)"
       },
       {
         "cmd": "reflect_call",
@@ -300167,6 +300191,18 @@
           ]
         },
         "mustMatch": "cloudedborn: status left \\d+ .* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "timeoutS": 600,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-held"
+          ]
+        },
+        "mustMatch": "^clouded-carry: held lots=[1-9][0-9]* objects=[1-9][0-9]* lost=0 reset=0 bad=0$",
+        "note": "every lot the loaded save carried pages in: no held object lost, none that EA would reset (docs/1001 section 5)"
       },
       {
         "cmd": "reflect_call",

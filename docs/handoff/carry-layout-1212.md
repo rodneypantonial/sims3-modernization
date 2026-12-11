@@ -50,3 +50,20 @@ then count x i32; -1 = not sleeping; 5 bytes of tag + class first [inferred]). M
 As the task: asi, ini, ts3fixes, ts3agent from one tree, register, `builds.ts check`, repin the 5 `clouded-carrysave-*-1211.json` + dry-run.
 Carried 0 and reset/lost object must FAIL. docs/51 V-827-11 / V-827-12 are named in the code but NOT yet written; docs/1001 §5 and §7 still
 describe the old layout; V-827-5's "exactly one", I-827-2 and I-827-3 are refuted.
+
+## Step 3: A DONE (2026-12-12, third agent, stopped at the context cap). START HERE; do not read the rest
+- Managed done: `CloudedCarryCore.Record` / `AwakeOk` / `IcOk`, selftest `tools/selftest/cloudedcarry/run.ts` PASS, mutants 30/30 + 8/8 source.
+- Native safety written, **selftest NOT yet seen to pass**: the emitter is now named `CarryEmit15` (an older ts3fixes gets 0 from op 6, so op 0 is
+  never ready and every lot pages in); op 2 refuses an unprepared lot (-3); one failed carried write sets `g_clCarryBroken`, so the next save
+  pages every lot in. A failure after the pick still fails that one save, on purpose: the live lot is empty and EA would write it empty.
+- Version `0.36.343-carry1212`. dev b8fab5435 (check-log-paths, log-sinks) is in; both checks ok. 0d1ca2d96 was already in.
+- Queues and repros edited (pins `.clouded-carry-save-1212`, new op `carry-held` in a and c: lost=0 reset=0); d also needs `saved lots=[1-9]`.
+
+Left, in order:
+1. `build/native.log`: the native build and selftest started 2026-12-12 in the background. Rerun `build.cmd <absolute build\native>` if it did not end in "built".
+2. Native mutants to record (`gate-check.ts --record-mutation native/ts3native/clouded-carry.inl`): emitter name "CarryEmit" accepted; `g_clCarryBroken`
+   dropped in ClCarryPrepare; op 2 without ClCarryGet; `prepared &&` dropped. Managed: CloudedCarryCore.cs 30/30, CloudedCarry.cs 8/8.
+3. Commit, then build ts3fixes (`tools/setup/build-fixes.ts`) and ts3agent (`tools/harness/build-agent.ts`) from that commit. Copy asi, ini, ts3fixes and
+   ts3agent to `game-copy/<file>.clouded-carry-save-1212` (game-copy is a junction here), register them, `node tools/builds.ts check`.
+4. Dry-run the 5 `clouded-carrysave-*-1211.json` queues. Queue d has no carry-held step, because its travel save needs lots that are still out.
+5. Remove the junction with `cleanup.ts` / `worktree-clean.ts` only. docs/51 V-827-11 / V-827-12 and docs/1001 §5 / §7 are still to be written.

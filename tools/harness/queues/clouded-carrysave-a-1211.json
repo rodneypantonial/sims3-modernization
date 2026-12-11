@@ -1,10 +1,10 @@
 {
   "name": "clouded-carrysave-a-1211",
-  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1211, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1211d); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (a) round trip + census. 2026-12-11: save-complete skips carried lots (docs/1005 section 1); a carried lot that pages in during a save fails the job.",
-  "gateBranch": "feature/clouded-carry-save-1211",
+  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1212, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1212); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (a) round trip + census. 2026-12-11: save-complete skips carried lots (docs/1005 section 1); a carried lot that pages in during a save fails the job.",
+  "gateBranch": "bugfix/carry-layout-1212",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1211d",
+  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1212",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -420,13 +420,13 @@
         "carrydiff CloudedCS-a1 lots=3 rec=3/3 keys=3/3 lotdata=3/3 patched=41: lot=0x1 keys: differ"
       ]
     },
-    "^ts3native 0.36.343-cc1208z ": {
+    "^ts3native 0.36.343-carry1212 ": {
       "match": [
-        "ts3native 0.36.343-cc1208z loaded"
+        "ts3native 0.36.343-carry1212 loaded"
       ],
       "noMatch": [
         "ts3native 0.36.342-cc1208y loaded",
-        "ts3native 0.36.343-cc1208zz loaded"
+        "ts3native 0.36.343-carry1212z loaded"
       ]
     },
     "(?=.*\"cloudedcarry_carried\":[1-9])(?=.*\"cloudedcarry_refused\":0[,}])": {
@@ -454,15 +454,26 @@
         "cloudedborn: saveload-roundtrip listed 12 equal 11 differs 1 pending 0",
         "cloudedborn: saveload-roundtrip listed 12 equal 0 differs 0 pending 12"
       ]
+    },
+    "^clouded-carry: held lots=[1-9][0-9]* objects=[1-9][0-9]* lost=0 reset=0 bad=0$": {
+      "match": [
+        "clouded-carry: held lots=12 objects=3456 lost=0 reset=0 bad=0"
+      ],
+      "noMatch": [
+        "clouded-carry: held lots=0 objects=0 lost=0 reset=0 bad=0",
+        "clouded-carry: held lots=12 objects=3456 lost=1 reset=0 bad=0",
+        "clouded-carry: held lots=12 objects=3456 lost=0 reset=2 bad=0",
+        "clouded-carry: held unavailable"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-carrysave-roundtrip",
       "note": "[carrysave-a] Bridgeport: carry save -> reload -> pageone equal -> save -> round trip differs 0. Pass = carry ready + carry write OK + saved lots>0, counter-6287 twin (refuse) absent, roundtrip equal, household deferred 0.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1211d",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211d",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211d",
+      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -487,7 +498,7 @@
         "repro": "clouded-carrysave-a-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.343-cc1208z ": 1,
+        "^ts3native 0.36.343-carry1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -548,9 +559,9 @@
     {
       "id": "sv-carrysave-roundtrip",
       "note": "[carrysave-a] Bridgeport: carry save -> reload -> pageone equal -> save -> round trip differs 0. Pass = carry ready + carry write OK + saved lots>0, counter-6287 twin (refuse) absent, roundtrip equal, household deferred 0.",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1211d",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211d",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211d",
+      "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -575,7 +586,7 @@
         "repro": "clouded-carrysave-a-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.343-cc1208z ": 1,
+        "^ts3native 0.36.343-carry1212 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,

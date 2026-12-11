@@ -190,8 +190,8 @@ static inline int ClCarryKeys(const u8* r, DWORD size, DWORD* keys, int cap, u8*
 // 2 = EA's own write AND the save marked failed (ctx+0x14 = 0): a carried lot that cannot be written after the pick (the live lot
 // is empty, EA's write would drop its objects: never a silent empty lot, docs/1001 §5).
 static int ClCarryWritePlan(bool marked, bool prepared, bool emitOk, int patchRc) {
-    if (!marked || !prepared) return 1;
-    return emitOk && patchRc == 0 ? 0 : 2;
+    if (!marked) return 1;
+    return prepared && emitOk && patchRc == 0 ? 0 : 2;
 }
 #ifndef CL_CARRY_PURE  // carry-records.cpp (tools/carry-records.ts) compiles only the pure part above
 // MonoMethod name (Mono 2.x layout: u16 flags, u16 iflags, u32 token, klass, signature, name at +0x10) equals want
@@ -207,7 +207,11 @@ static bool ClCarryMethodIs(DWORD m, const char* want) {
 // at 0xAB4A06 (EA: `mov eax,[esi]; mov eax,[eax+0x28]` before `push ecx; push edx; push edi; mov ecx,esi; call eax`) becomes
 // `mov eax, ClCarryWrite`: for a marked lot it re-emits through managed (CarryEmit, op 8), patches, replays the keys and writes.
 static int g_clCarryOn, g_clCarryHook, g_clCarryArmed, g_clCarryFailTest;  // FailTest: [Clouded] CarryFailTest=1 (test only, default 0) fails every carried emit after the pick  // armed: [Clouded] CarrySaveArmed=1 (default 0 everywhere until the abort test passes)
-static DWORD g_clCarryEmit;  // MonoMethod* of Fixes.CarryEmit (op 6, name checked)
+// the managed emitter's name is the handshake: a ts3fixes older than CL_IC_VERSION 15 (method "CarryEmit": op 1 read as a flag, no shared
+// entry) gets no op 6, so op 0 is never ready and every lot pages in
+#define CL_CARRY_EMIT_NAME "CarryEmit15"
+static DWORD g_clCarryEmit;  // MonoMethod* of Fixes.CarryEmit15 (op 6, name checked)
+static int g_clCarryBroken;  // a carried write failed and failed its save: no more carry this session, so the next save pages every lot in
 enum { CL_CARRY_MARKS = CL_MAX, CL_CARRY_KEYS = 3 * CL_CARRY_MAXOBJ + 64 };  // keys: three per object plus the lot's own
 static ClU64 g_clCarryMark[CL_CARRY_MARKS];
 static int g_clCarryMarkN;
@@ -268,7 +272,7 @@ static ClCarryLot* ClCarryGet(ClU64 id) {
 // op 0: record, ids, patch table and key table of a deferred lot; 1 = ready (managed checks the map next), 0 = page in (logged)
 static int ClCarryPrepare(ClU64 id) {
     g_clCarryCur = NULL;
-    if (!g_clCarryArmed || !g_clCarryHook || !g_clCarryEmit) return 0;  // not armed: every deferred lot pages in (today's behaviour)
+    if (!g_clCarryArmed || !g_clCarryHook || !g_clCarryEmit || g_clCarryBroken) return 0;  // not armed: every deferred lot pages in (today's behaviour)
     ClCarryLot* c = ClCarryGet(id);
     if (c) return g_clCarryCur = c, 1;
     if (g_clCarryLotN >= CL_CARRY_MARKS) return 0;
@@ -320,7 +324,7 @@ static int ClCarrySetNew(ClCarryLot* c, DWORD i, int v) {
 }
 
 typedef DWORD(__cdecl* ClCarryInvokeFn)(DWORD method, DWORD obj, void** params, DWORD* exc);
-// Fixes.CarryEmit(lo, hi) through mono_runtime_invoke (sim thread, inside EA's save session): 1 = every index re-emitted
+// Fixes.CarryEmit15(lo, hi) through mono_runtime_invoke (sim thread, inside EA's save session): 1 = every index re-emitted
 static bool ClCarryEmitRun(ClU64 id) {
     int lo = (int)(DWORD)id, hi = (int)(DWORD)(id >> 32);
     void* args[2] = {&lo, &hi};
@@ -362,13 +366,13 @@ static void __fastcall ClCarryWrite(DWORD lot, DWORD, DWORD ctx, DWORD keytab, D
         } __except (EXCEPTION_EXECUTE_HANDLER) { keysOk = false, CL_RB(ctx + 0x14) = 0; }
         Log("%s clouded: carry write lot=0x%016I64X objects=%d keys=%d bytes=%lu%s", keysOk ? "OK  " : "FAIL", id, c->tab.n, c->nKeys, c->size,
             keysOk ? "" : " (key handles differ or a fault: save marked failed)");
-        if (!keysOk) CL_RB(ctx + 0x14) = 0;
+        if (!keysOk) CL_RB(ctx + 0x14) = 0, g_clCarryBroken = 1;
         return;
     }
     ((Orig)(uintptr_t)CL_RD(CL_RD(lot) + 0x28))(lot, 0, ctx, keytab, ioset);
     if (plan == 2) {
-        CL_RB(ctx + 0x14) = 0;
-        Log("FAIL clouded: carry write lot=0x%016I64X emit=%d patch=%d: EA wrote the live (empty) lot, save marked failed", id, emit ? 1 : 0, rc);
+        CL_RB(ctx + 0x14) = 0, g_clCarryBroken = 1;
+        Log("FAIL clouded: carry write lot=0x%016I64X emit=%d patch=%d: EA wrote the live (empty) lot, save marked failed, the next save pages every lot in", id, emit ? 1 : 0, rc);
     }
 }
 // the 5-byte site patch (B8 imm32); the call and the arg pushes stay EA's
@@ -396,12 +400,13 @@ static int ClCarryImpl(int op, ClU64 id) {
     case 1: return ClCarryStack(g_clCarryCur, (int)(DWORD)id);
     case 11: return ClCarryClass(g_clCarryCur, (int)(DWORD)id);
     case 2:
+        if (!ClCarryGet(id)) return -3;  // not prepared: never marked
         for (int i = 0; i < g_clCarryMarkN; i++) if (g_clCarryMark[i] == id) return 1;
         if (g_clCarryMarkN >= CL_CARRY_MARKS) return -2;
         g_clCarryMark[g_clCarryMarkN++] = id;
         return 1;
     case 3: g_clCarryMarkN = 0, ClCarryFree(); return 0;
-    case 6: g_clCarryEmit = ClCarryMethodIs((DWORD)id, "CarryEmit") ? (DWORD)id : 0; return g_clCarryEmit ? 1 : 0;
+    case 6: g_clCarryEmit = ClCarryMethodIs((DWORD)id, CL_CARRY_EMIT_NAME) ? (DWORD)id : 0; return g_clCarryEmit ? 1 : 0;
     case 7: return ClCarryOld(g_clCarryCur, (int)(DWORD)id, (id >> 32) != 0);
     case 8: return ClCarrySetNew(g_clCarryCur, (DWORD)id, (int)(DWORD)(id >> 32));
     case 9: { const ClCarryLot* c = ClCarryGet(id); return c ? (int)((c->size + 1023) / 1024) : 0; }

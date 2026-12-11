@@ -124,8 +124,8 @@ static void TestClCarryBuild() {
     q[8] = 0x1FFFF, assert(ClCarryRes(pk, 156, CL_T_OBJECTS, 0x31, outb, 16) == -3);   // RefPack flag on plain bytes
 }
 static void TestClCarryWriter() {
-    // the thunk's plan: not marked or not prepared = EA's write; a failure after the pick = EA's write and the save marked failed
-    assert(ClCarryWritePlan(false, true, true, 0) == 1 && ClCarryWritePlan(true, false, true, 0) == 1 && ClCarryWritePlan(true, true, true, 0) == 0);
+    // the thunk's plan: not marked = EA's write; a failure after the pick (or no record) = EA's write and the save marked failed
+    assert(ClCarryWritePlan(false, true, true, 0) == 1 && ClCarryWritePlan(true, false, true, 0) == 2 && ClCarryWritePlan(true, true, true, 0) == 0);
     assert(ClCarryWritePlan(true, true, false, 0) == 2 && ClCarryWritePlan(true, true, true, -5) == 2 && ClCarryWritePlan(false, false, false, -1) == 1);
     {   // ops 7 / 8 on a lot: old indexes, the group, the end mark; new indexes set by object or 0x7FFFFFFF (group), negatives refused
         ClCarryLot c;
@@ -150,8 +150,22 @@ static void TestClCarryWriter() {
         const int ar = g_clCarryArmed;
         g_clCarryOn = 1, g_clSaveLoad = 1, g_clCarryHook = 0, g_clCarryEmit = 1, g_clCarryArmed = 1;
         assert(ClCarryPrepare(0x55) == 0);
+        {   // a prepared lot is ready again, until one carried write has failed (g_clCarryBroken)
+            static ClCarryLot r;
+            const int rn = g_clCarryLotN;
+            ClCarryLot* r0 = g_clCarryLot[0];
+            r.id = 0x55, g_clCarryLot[0] = &r, g_clCarryLotN = 1, g_clCarryHook = 1, g_clCarryBroken = 0;
+            assert(ClCarryPrepare(0x55) == 1);
+            g_clCarryBroken = 1, assert(ClCarryPrepare(0x55) == 0);
+            g_clCarryBroken = 0, g_clCarryCur = NULL, g_clCarryLot[0] = r0, g_clCarryLotN = rn;
+        }
         g_clCarryHook = 1, g_clCarryEmit = 0, assert(ClCarryPrepare(0x55) == 0);
         g_clCarryEmit = 1, g_clCarryArmed = 0, assert(ClCarryPrepare(0x55) == 0 && g_clCarryCur == NULL);  // not armed: never ready
+        assert(ClCarryImpl(2, 0x55) == -3 && g_clCarryMarkN == 0);  // not prepared: never marked
+        static const char oldName[] = "CarryEmit", newName[] = "CarryEmit15";  // an older ts3fixes is refused before the pick
+        DWORD mm[5] = {0, 0, 0, 0, (DWORD)(uintptr_t)oldName};
+        assert(ClCarryImpl(6, (DWORD)(uintptr_t)mm) == 0 && g_clCarryEmit == 0);
+        mm[4] = (DWORD)(uintptr_t)newName, assert(ClCarryImpl(6, (DWORD)(uintptr_t)mm) == 1 && g_clCarryEmit);
         g_clCarryOn = on, g_clSaveLoad = sl, g_clCarryHook = hk, g_clCarryEmit = em, g_clCarryArmed = ar;
     }
 }
@@ -171,7 +185,8 @@ static void TestClCarryFail() {  // a post-pick failure: EA's own write runs onc
     g_clSet[0].id = id, g_clSetN = 1;
     ctx[0x14 / 4] = 1, g_clCarryFakeWrites = 0;
     ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);
-    assert(g_clCarryFakeWrites == 1 && (ctx[0x14 / 4] & 0xFF) == 0);
+    assert(g_clCarryFakeWrites == 1 && (ctx[0x14 / 4] & 0xFF) == 0 && g_clCarryBroken == 1);
+    g_clCarryBroken = 0;
     g_clCarryMarkN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // not marked: EA's write, flag kept
     assert(g_clCarryFakeWrites == 2 && (ctx[0x14 / 4] & 0xFF) == 1);
     g_clCarryMarkN = 1, g_clSetN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // marked but paged in since (docs/1005 section 1): EA's write, flag kept
