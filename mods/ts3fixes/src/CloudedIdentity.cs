@@ -586,20 +586,30 @@ namespace Ts3Fixes
         static readonly FieldInfo sCiCareerLoc = typeof(Career).GetField("mCareerLoc", BindingFlags.Instance | BindingFlags.NonPublic);
         const string kCiCareer = "Career.mCareerLoc";
 
-        // descriptor Career.mCareerLoc: every job / school whose building is on the lot. A player description or a live Sim holds
-        // the lot (refuse): household untouched, and a live Sim may read CareerLoc on any frame.
+        // descriptor Career.mCareerLoc: every job / school (current, retired, graduated) whose building is on the lot, a hidden combo
+        // piece by its visible combo building (docs/370 §220.1). A player description or a live Sim holds the lot (refuse): household
+        // untouched, and a live Sim may read CareerLoc on any frame.
+        static Career[] CiJobs(CareerManager cm)
+        {
+            return new Career[] { cm.Occupation as Career, cm.School, cm.RetiredCareer as Career, cm.GraduatedSchool };
+        }
+        static ulong CiLotId(GameObject g) { Lot l = g == null ? null : g.LotCurrent; return l == null ? 0 : l.LotId; }
         static string CiCareersOf(Lot lot, List<CloudedIdentityCore.Ref> refs, List<Career> careers)
         {
             if (sCiCareerLoc == null) return "Career.mCareerLoc field not found";
             foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
             {
                 if (d == null || d.CareerManager == null) continue;
-                foreach (Career c in new Career[] { d.CareerManager.Occupation as Career, d.CareerManager.School })
+                foreach (Career c in CiJobs(d.CareerManager))
                 {
-                    if (c == null || c.CareerLoc == null || c.CareerLoc.Owner == null || c.CareerLoc.Owner.LotCurrent != lot) continue;
+                    RabbitHole o = c == null || c.CareerLoc == null ? null : c.CareerLoc.Owner;
+                    if (o == null) continue;
+                    RabbitHole px = o.RabbitHoleProxy;
+                    ulong site = CloudedIdentityCore.CareerSite(lot.LotId, CiLotId(o), o.ObjectId.Value, CiLotId(px), px == null ? 0 : px.ObjectId.Value);
+                    if (site == 0) continue;
                     if (IsPlayerDesc(d)) return "household or unknown Sim works here";
                     if (d.CreatedSim != null) return "a live Sim works here";
-                    refs.Add(new CloudedIdentityCore.Ref(kCiCareer, d.SimDescriptionId, c.CareerLoc.Owner.ObjectId.Value));
+                    refs.Add(new CloudedIdentityCore.Ref(kCiCareer, d.SimDescriptionId, site));
                     careers.Add(c);
                 }
             }
@@ -620,6 +630,18 @@ namespace Ts3Fixes
             CbDiag("clouded-ids: reattached lot=0x" + lot.ToString("X16") + " refs=" + done + " dangling=" + dangling.Count + " left=" + refs.Count);
         }
 
+        // the building's location for this career; a combo building's own pieces (re-made with it) hold their careers (docs/370 §220.1)
+        static bool CiLoc(RabbitHole rh, ulong guid, out CareerLocation loc)
+        {
+            loc = null;
+            if (rh.CareerLocations != null && rh.CareerLocations.TryGetValue(guid, out loc)) return true;
+            ComboRabbitHole combo = rh as ComboRabbitHole;
+            if (combo != null && combo.ContainedRabbitholes != null)
+                foreach (RabbitHole p in combo.ContainedRabbitholes.Keys)
+                    if (p != null && p.CareerLocations != null && p.CareerLocations.TryGetValue(guid, out loc)) return true;
+            return false;
+        }
+
         // the same binding EA's Career.OnLoadFixup makes from mCareerLocOwnerGuid: the building's location for this career, worker added
         static bool CiAttach(CloudedIdentityCore.Ref r)
         {
@@ -628,11 +650,11 @@ namespace Ts3Fixes
             {
                 SimDescription d = SimDescription.Find(r.Holder);
                 RabbitHole rh = GameObject.GetObject<RabbitHole>(new ObjectGuid(r.Id));
-                if (d == null || d.CareerManager == null || rh == null || rh.CareerLocations == null) return false;
-                foreach (Career c in new Career[] { d.CareerManager.Occupation as Career, d.CareerManager.School })
+                if (d == null || d.CareerManager == null || rh == null) return false;
+                foreach (Career c in CiJobs(d.CareerManager))
                 {
                     CareerLocation loc;
-                    if (c == null || c.CareerLoc != null || !rh.CareerLocations.TryGetValue((ulong)c.Guid, out loc)) continue;
+                    if (c == null || c.CareerLoc != null || !CiLoc(rh, (ulong)c.Guid, out loc)) continue;
                     c.CareerLoc = loc;
                     if (!loc.Workers.Contains(d)) loc.Workers.Add(d);
                     return true;
