@@ -1050,17 +1050,6 @@
         "cloudedborn: rhhh wait unbound sim=Ann Bee"
       ]
     },
-    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": {
-      "match": [
-        "ts3fixes: settings on: kCloudedA, kCloudedHouseboats, kCloudedZ",
-        "ts3fixes: settings on: kCloudedHouseboats",
-        "ts3fixes: settings on: kCloudedBorn, kCloudedHouseboats, kCloudedVacant"
-      ],
-      "noMatch": [
-        "ts3fixes: settings on: kCloudedHouseboatsX, kCloudedZ",
-        "ts3fixes: settings on: kCloudedHouseboatsX"
-      ]
-    },
     "cloudedborn: rhleave (threw|step threw)": {
       "match": [
         "ts3fixes: cloudedborn: rhleave threw NullReferenceException leave job",
@@ -1157,12 +1146,12 @@
         "FAIL clouded: born keep objects (create"
       ]
     },
-    "^ts3native 0.36.338-cc1208x ": {
+    "^ts3native 0[.]36[.]341-cc1208y ": {
       "match": [
-        "ts3native 0.36.338-cc1208x (Steam 1.67)"
+        "ts3native 0.36.341-cc1208y 2026-12-11 10:00:00"
       ],
       "noMatch": [
-        "ts3native 0.36.334-cc1208u (Steam 1.67)"
+        "ts3native 0.36.340-cc1208x3 2026-12-10 22:45:42"
       ]
     },
     "cloudedborn: mark replays world-builder data unknown": {
@@ -1245,7 +1234,7 @@
         "repro": "careers-settle-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0[.]36[.]341-cc1208y ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1348,7 +1337,7 @@
         "repro": "careers-settle-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0[.]36[.]341-cc1208y ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1446,7 +1435,7 @@
         "repro": "careers-settle-saveload-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0[.]36[.]341-cc1208y ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
@@ -1525,7 +1514,7 @@
         "repro": "careers-settle-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0[.]36[.]341-cc1208y ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -1629,7 +1618,7 @@
         "repro": "careers-settle-bp"
       },
       "logRequire": {
-        "^ts3native 0.36.338-cc1208x ": 1,
+        "^ts3native 0[.]36[.]341-cc1208y ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,

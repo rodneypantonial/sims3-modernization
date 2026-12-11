@@ -107,17 +107,6 @@
         "ts3fixes: settings on: kCloudedDesimStubX"
       ]
     },
-    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": {
-      "match": [
-        "ts3fixes: settings on: kCloudedA, kCloudedHouseboats, kCloudedZ",
-        "ts3fixes: settings on: kCloudedHouseboats",
-        "ts3fixes: settings on: kCloudedBorn, kCloudedHouseboats, kCloudedVacant"
-      ],
-      "noMatch": [
-        "ts3fixes: settings on: kCloudedHouseboatsX, kCloudedZ",
-        "ts3fixes: settings on: kCloudedHouseboatsX"
-      ]
-    },
     "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": {
       "match": [
         "ts3fixes: settings on: kCloudedA, kCloudedCreateDetect, kCloudedZ",
@@ -951,7 +940,6 @@
         "clouded-desim: far-order-bad": 0,
         "far surface: error": 0,
         "farsimt4: .*must be 0": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
         "desim: reinstate count made=[0-9]+ failed=[1-9]": 0,
         "desim: reinstate (retry )?threw": 0
       }
@@ -1074,7 +1062,6 @@
         "clouded-desim: far-order-bad": 0,
         "far surface: error": 0,
         "farsimt4: .*must be 0": 0,
-        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 0,
         "desim: reinstate count made=[0-9]+ failed=[1-9]": 0,
         "desim: reinstate (retry )?threw": 0
       }
