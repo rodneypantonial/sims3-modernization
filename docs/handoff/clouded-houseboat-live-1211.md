@@ -22,3 +22,14 @@ Left, in order:
    hole, NPC home keep sets: CloudedSecondMark / CloudedRecloudKeep refuse without it) and live sailing. KeepObjects is its
    prerequisite. Should be set in the [Clouded] section of the packaged ts3native.ini (and each clouded queue's ini).
 6. NEXT LANE: sailing from a live unit (kept hull and gangway). Design: this file at ee69c3223, "Sailing from a live unit".
+
+## Update (after the cap, step 1-5 done)
+- ts3fixes compiles (merged dev 1208z f93838ff3). Build ts3fixes.package.clouded-houseboat-live-1211 registered.
+- cloudedhouseboats selftest 40/40 mutants (recorded), coverage 52/52. New pure rules: RearmMinutes (sail alarm), Fallback (GetProxyPreInit).
+- Sail alarm: HlNoteDeparture's due minute is kept in memory (sHlDue); once the port lot is back HlRearm puts the alarm back to the
+  remaining minutes (HlStep, retried every 5 steps, NPC boats only, never saved). Not run live: log line `live sail alarm kept`.
+- Queue clouded-hbdock-live-1211 (repro clouded-hbdock-live, appended to repros.json; the old clouded-hbdock-ip is unchanged). Dry-run clean.
+  Assumes the first family owns no boat. Backlog: probe-out/queue/backlog/27-hbdock-live.sh.hold (not in git).
+- game-copy/ts3native.ini.clouded-cost-1208z on disk (568ecb889fef) is not the builds.json hash (52f88ee22bfb): the 1208z agent changed it
+  after registering; the hold script skips that pin check.
+- Left: item 5 (shipped ini sets RecloudKeep/KeepObjects) and item 6 (sailing lane).

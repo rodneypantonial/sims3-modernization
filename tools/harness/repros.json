@@ -300646,5 +300646,475 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-hbdock-live",
+    "bug": "docs/370 §174: docked non-household houseboat units cloud and uncloud like a static lot: pairing, ports, departure gate, visual, save/load",
+    "fix": "ts3fixes CloudedHouseboats.cs / CloudedHouseboatsCore.cs / CloudedRecloudUnit.cs (kCloudedHouseboats) + ts3native [Clouded] HouseboatVisual (op 10 mark, op 11 live capture)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-11, feature/clouded-houseboat-live-1211). Live path: Isla Paradiso first visit, first family (owns no boat), the live feed takes a docked NPC unit out unasked, pairing, ports, page-in, in-differ 0, save/reload, departure gate. The sail alarm is kept across the early page-in (log: live sail alarm kept).",
+    "expect": "live feed port=... answer recloud unit out >=1; recloud unit out x>=1, hull detached, rebind id=same, recloud in census=equal; status in-differ 0; pairing bad=0; ports clouded=0; depart-soon refused or taken",
+    "regexCases": {
+      "^recloud: begun recloud-unit-npc$": {
+        "match": [
+          "recloud: begun recloud-unit-npc"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} ": {
+        "match": [
+          "recloud: recloud unit out unit=3 houseboat=0x0908001F397A8970 port=0x0908001F397A8A10 household=npc"
+        ],
+        "noMatch": [
+          "recloud: recloud unit refused port lot=0x0908001F397A8A10: household sails",
+          "recloud: running recloud-unit-npc"
+        ]
+      },
+      "recloud: in asked 2 started [12] ": {
+        "match": [
+          "recloud: in asked 2 started 1 pending 2",
+          "recloud: in asked 2 started 2 pending 2"
+        ],
+        "noMatch": [
+          "recloud: in asked 2 started 0 pending 2",
+          "recloud: in asked 1 started 1 pending 1"
+        ]
+      },
+      "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]": {
+        "match": [
+          "cloudedhouseboats: pairing hulls=12 ok=12 bad=0 alarm armed=10"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: pairing hulls=12 ok=11 bad=1 alarm armed=10 bad hulls 0x0908001F397A8970",
+          "cloudedhouseboats: pairing hulls=12 ok=12 bad=0 alarm armed=0"
+        ]
+      },
+      "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[0-9]+": {
+        "match": [
+          "cloudedhouseboats: pairing hulls=12 ok=12 bad=0 alarm armed=0"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: pairing hulls=0 ok=0 bad=0 alarm armed=0",
+          "cloudedhouseboats: pairing hulls=3 ok=2 bad=1 alarm armed=3"
+        ]
+      },
+      "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=0$": {
+        "match": [
+          "cloudedhouseboats: ports npc households=9 listed=40 clouded=0"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: ports npc households=9 listed=40 clouded=1",
+          "cloudedhouseboats: check ports threw NullReferenceException"
+        ]
+      },
+      "cloudedhouseboats: depart-soon hull=0x[0-9A-F]{16} port=0x[0-9A-F]{16} in 60 min; recloud: recloud unit refused port lot=0x[0-9A-F]{16}: departure due within the page-in lead$": {
+        "match": [
+          "cloudedhouseboats: depart-soon hull=0x0908001F397A8971 port=0x0908001F397A8A10 in 60 min; recloud: recloud unit refused port lot=0x0908001F397A8A10: departure due within the page-in lead"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: depart-soon hull=0x0908001F397A8971 port=0x0908001F397A8A10 in 60 min; recloud: begun recloud-unit:0x0908001F397A8A10",
+          "cloudedhouseboats: depart-soon REFUSED no docked NPC hull on a loaded port"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 4 marks 12",
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 4 marks 0",
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household": {
+        "match": [
+          "recloud: recloud unit refused port lot=0x0000000000000000: no docked unit with an NPC household (0x3A7A005540D45EF1 NPC household, but the played household reaches the lot)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x3A7A005540D45EF0: a household lives here",
+          "recloud: recloud unit refused port lot=0x3A7A005540D45EF1: household sails"
+        ]
+      },
+      "recloud: status out [0-9]+ reload equal [1-9][0-9]* differs 0 pending 0 damaged 0 counters outs [0-9]+ in-ok [0-9]+ in-differ 0 .* pose equal [1-9][0-9]* differs 0$": {
+        "match": [
+          "recloud: status out 1 reload equal 2 differs 0 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 0 refused 0 written 4 read 4 pose equal 2 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 1 reload equal 2 differs 0 pending 0 damaged 0 counters outs 2 in-ok 1 in-differ 1 refused 0 written 4 read 4 pose equal 2 differs 0"
+        ]
+      },
+      "recloud: status out [1-9]": {
+        "match": [
+          "recloud: status out 1 reload equal 0 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 0 differs 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "live path (docs/370 §174): the family is known, the feed takes a docked NPC unit out on its own (no recloud-unit op); poll until one is out",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: status out [1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1500
+        },
+        "hollow": "the live feed took no docked NPC houseboat unit in 1500 s (feed log lines say why: none docked, camera near, job busy)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "pairing"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
+        "note": "docs/370 §174: born game filled: every live hull paired (port gangway on its lot, back-ref, lot parented), NPC move alarms armed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "ports"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=0$",
+        "note": "no clouded port is listed (born units filled; baseline)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "naOn": {
+            "matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household",
+            "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"
+          },
+          "hollow": "no docked NPC houseboat unit re-clouded in 150 s (the answer names the refusal: household sails = the played family lives or stands on a houseboat)"
+        },
+        "note": "docs/370 §78.2: a docked unit whose houseboat lot has an NPC household (its Sims de-instantiated or walked off first, desim in flight retried): houseboat lot out, then port lot (hull + gangway), unit word on both page rows; household / unknown scope refuse"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "ports"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: ports npc households=[0-9]+ listed=[0-9]+ clouded=0$",
+        "note": "departure while clouded: no NPC houseboat household lists the clouded port (EA IsUnoccupiedPortLot needs a live gangway)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "recloud: in asked 2 started [12] ",
+        "note": "page the unit in: CbPageIn of a member pages both, port first (HbPageUnit), the hull re-parents its lot (recloud unit rebind)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "page-in check done (recloud in ... census=equal ... pose=equal: the move came back from the page)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "pairing"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[1-9]",
+        "note": "after the unit page-in: pairing equal, the paged-in hull re-armed its NPC move alarm (OnStartup)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-unit-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-unit-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 150,
+          "naOn": {
+            "matches": "recloud unit refused port lot=0x0{16}: no docked unit with an NPC household",
+            "why": "no docked houseboat unit with an NPC household that the played household does not reach (RcUnitPick)"
+          },
+          "hollow": "second unit re-cloud did not happen in 150 s"
+        },
+        "note": "out again, so the save pages the unit in (save page-in)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Recloud-hbnpc"
+        },
+        "waitS": 60,
+        "note": "the save pages the unit in before EA writes (recloud save page-in x2), the hull re-parents its lot"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Recloud-hbnpc.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the born rows fill after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "pairing"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: pairing hulls=[1-9][0-9]* ok=[0-9]+ bad=0 alarm armed=[0-9]+",
+        "note": "pairing after the save (the save paged the unit in) and the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "recloud: status out [0-9]+ reload equal [1-9][0-9]* differs 0 pending 0 damaged 0 counters outs [0-9]+ in-ok [0-9]+ in-differ 0 .* pose equal [1-9][0-9]* differs 0$",
+        "note": "after the reload both unit lots hold their classes, count and pose"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "depart-soon:60"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: depart-soon hull=0x[0-9A-F]{16} port=0x[0-9A-F]{16} in 60 min; recloud: recloud unit refused port lot=0x[0-9A-F]{16}: departure due within the page-in lead$",
+        "note": "departure gate: a boat whose NPC move alarm fires within the page-in lead never clouds"
+      }
+    ]
   }
 ]
