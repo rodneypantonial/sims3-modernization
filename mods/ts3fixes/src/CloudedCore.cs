@@ -1207,37 +1207,28 @@ namespace Ts3Fixes
         }
         public static string LagName(int lag) { return lag == kLagView ? "view" : lag == kLagDestroy ? "destroy" : lag == kLagHousehold ? "household" : "none"; }
 
-        // kept spawns of a class the layer also brought (lot classes after the page-in hold it more often than the kept list):
-        // a create-if-missing spawn the layer now duplicates; the page-in reads `differs` (fails closed)
-        public static int SpawnTwins(List<string> lotClasses, List<string> keptClasses)
-        {
-            Dictionary<string, int> lot = new Dictionary<string, int>(), kept = new Dictionary<string, int>();
-            foreach (string s in lotClasses) { int n; lot.TryGetValue(s, out n); lot[s] = n + 1; }
-            foreach (string s in keptClasses) { int n; kept.TryGetValue(s, out n); kept[s] = n + 1; }
-            int twins = 0;
-            foreach (KeyValuePair<string, int> e in kept) { int n; lot.TryGetValue(e.Key, out n); if (n > e.Value) twins++; }
-            return twins;
-        }
-
-        // docs/370 §192: a kept spawn made by the tomb-treasure replay has a known id. It is a twin only when another lot object
-        // (not itself, not another kept id) of the same class stands at the same spot (0.05, the §31 arch-twin rule): a duplicate
-        // placed over it. A coin pile of the layer elsewhere (the China roundtrip `kept-settle twins=1`) is not one. layerPos[i] is null
-        // for a layer object of another class (not read). Positions are x, y, z.
+        // docs/1000 §4 twin rule (docs/370 §219.2; replaces §17 SpawnTwins by class count and §192 ReplayTwins by class + spot): a
+        // kept spawn (ledger S row) is a twin only when a lot object that is no S row has the same resource key, the same level and
+        // the same spot (SameSpot, 0.05). Each lot object pairs once, in S order. A same-class object of the layer elsewhere (the
+        // China roundtrip coin pile) is no twin. pair[i] = the lot id S row i paired with, 0 none. Positions x, y, z; a null
+        // position never pairs.
         public static bool SameSpot(float[] a, float[] b)
         {
             return a != null && b != null && Math.Abs(a[0] - b[0]) <= 0.05f && Math.Abs(a[1] - b[1]) <= 0.05f && Math.Abs(a[2] - b[2]) <= 0.05f;
         }
-        public static int ReplayTwins(List<ulong> keptIds, List<string> keptCls, List<float[]> keptPos, List<ulong> layerIds, List<string> layerCls, List<float[]> layerPos)
+        public static int SpotTwins(ulong[] sIds, string[] sKey, int[] sLv, float[][] sPos, ulong[] lIds, string[] lKey, int[] lLv, float[][] lPos, ulong[] pair)
         {
-            Dictionary<ulong, bool> kept = new Dictionary<ulong, bool>();
-            foreach (ulong k in keptIds) kept[k] = true;
+            Dictionary<ulong, bool> s = new Dictionary<ulong, bool>(), used = new Dictionary<ulong, bool>();
+            foreach (ulong k in sIds) s[k] = true;
             int twins = 0;
-            for (int i = 0; i < keptIds.Count; i++)
+            for (int i = 0; i < sIds.Length; i++)
             {
-                bool twin = false;
-                for (int j = 0; j < layerIds.Count && !twin; j++)
-                    twin = !kept.ContainsKey(layerIds[j]) && layerCls[j] == keptCls[i] && SameSpot(keptPos[i], layerPos[j]);
-                if (twin) twins++;
+                pair[i] = 0;
+                for (int j = 0; j < lIds.Length; j++)
+                {
+                    if (s.ContainsKey(lIds[j]) || used.ContainsKey(lIds[j]) || lKey[j] != sKey[i] || lLv[j] != sLv[i] || !SameSpot(sPos[i], lPos[j])) continue;
+                    used[lIds[j]] = true; pair[i] = lIds[j]; twins++; break;
+                }
             }
             return twins;
         }

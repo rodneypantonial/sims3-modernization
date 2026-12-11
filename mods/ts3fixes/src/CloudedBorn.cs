@@ -964,7 +964,7 @@ namespace Ts3Fixes
             l.Under(carried);
             return l;
         }
-        static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCbReplayKept = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();   // §192: kept ids the tomb-treasure replay made (twins by id); cleared with sCbKept
+        static readonly Dictionary<ulong, Dictionary<ObjectGuid, bool>> sCbReplayKept = new Dictionary<ulong, Dictionary<ObjectGuid, bool>>();   // §192 / §195: kept ids the tomb-treasure replay made (CbPairRemade); cleared with sCbKept
         // architecture objects (Stairs, Pool) the lot load's build managers made on a born lot before its page-in (docs/370 §31):
         // lot content, not spawns; the layer's copy at the same spot is dropped after the page-in. Bounded by the born lots.
         static readonly Dictionary<ulong, List<ObjectGuid>> sCbArch = new Dictionary<ulong, List<ObjectGuid>>();
@@ -1176,7 +1176,8 @@ namespace Ts3Fixes
 
         // after a page-in: the kept spawns were placed on an empty lot, so one the layer now overlaps is moved to the nearest
         // spot EA's FindGoodLocation accepts (its SamePosition pass tests the current spot first, so a free one stays put); a
-        // spawn in use, slotted, a vehicle or no longer in the world is left. Returns the twins (SpawnTwins against the lot's classes).
+        // spawn in use, slotted, a vehicle or no longer in the world is left. Returns the twins (docs/1000 spot rule, CbSpotTwins).
+        // lotClasses: unused since §219.2; the call stays as the stone-pin lane's CbPageInStonePaired feeds it (merge by hand)
         static int CbSettleKept(Lot lot, ulong id, List<string> lotClasses, List<ulong> lotIds)
         {
             List<ObjectGuid> keep;
@@ -1196,43 +1197,39 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { stuck++; }
             }
-            // §192: a spawn the tomb-treasure replay made is judged by id and spot, the others by class as before
-            Dictionary<ObjectGuid, bool> rk; sCbReplayKept.TryGetValue(id, out rk);
-            List<GameObject> plain = new List<GameObject>(), replay = new List<GameObject>();
-            foreach (GameObject g in objs) (rk != null && rk.ContainsKey(g.ObjectId) ? replay : plain).Add(g);
-            List<string> keptClasses = CbClassesOf(plain), all = new List<string>(lotClasses);
-            all.AddRange(keptClasses);
-            int twins = lot != null ? CloudedCore.SpawnTwins(all, keptClasses) : 0;
-            if (lot != null && replay.Count > 0) twins += CbReplayTwins(replay, objs, lotIds, lotClasses);
+            int twins = lot != null ? CbSpotTwins(id, objs, lotIds) : 0;   // docs/1000 §4 one spot rule for every kept spawn (§17 class rule, §192 replay rule gone)
             sCbSumTwins += twins;
             if (moved + stuck + twins > 0)
                 CbDiag("cloudedborn: kept-settle lot=0x" + id.ToString("X16") + " moved=" + moved + " stuck=" + stuck + " twins=" + twins);
             return twins;
         }
 
-        // §192: replay-kept spawns that have a same-class lot object at their spot (CloudedCore.ReplayTwins); layer positions are read
-        // only for the lot objects of a kept class
-        static int CbReplayTwins(List<GameObject> replay, List<GameObject> allKept, List<ulong> lotIds, List<string> lotClasses)
+        // docs/1000 §4 twin rule on the kept spawns (S rows) against the lot (CloudedCore.SpotTwins); a lot object is read (key, level,
+        // spot) only when its key is a kept key. A pair is an alias in the ledger (the layer id -> the kept spawn), diag only: the
+        // check still reads differs (fails closed), nothing is destroyed here. Once per page-in, flat arrays.
+        static int CbSpotTwins(ulong id, List<GameObject> kept, List<ulong> lotIds)
         {
-            List<ulong> kIds = new List<ulong>(), lIds = new List<ulong>(allKept.Count + lotIds.Count);
-            List<string> kCls = new List<string>(), lCls = new List<string>();
-            List<float[]> kPos = new List<float[]>(), lPos = new List<float[]>();
+            int n = kept.Count;
+            if (n == 0) return 0;
+            ulong[] sI = new ulong[n]; string[] sK = new string[n]; int[] sL = new int[n]; float[][] sP = new float[n][];
             Dictionary<string, bool> want = new Dictionary<string, bool>();
-            foreach (GameObject g in replay) { kIds.Add(g.ObjectId.Value); string c = g.GetType().FullName; kCls.Add(c); want[c] = true; Vector3 p = g.Position; kPos.Add(new float[] { p.x, p.y, p.z }); }
-            foreach (GameObject g in allKept) if (!kIds.Contains(g.ObjectId.Value)) { lIds.Add(g.ObjectId.Value); lCls.Add(""); lPos.Add(null); }   // plain kept ones are not a layer object
-            for (int i = 0; i < lotIds.Count && i < lotClasses.Count; i++)
+            for (int i = 0; i < n; i++) { GameObject g = kept[i]; sI[i] = g.ObjectId.Value; sK[i] = CbKeyOf(sI[i]); sL[i] = g.Level; Vector3 p = g.Position; sP[i] = new float[] { p.x, p.y, p.z }; if (sK[i] != null) want[sK[i]] = true; }
+            int m = lotIds.Count;
+            ulong[] lI = lotIds.ToArray(); string[] lK = new string[m]; int[] lL = new int[m]; float[][] lP = new float[m][];
+            for (int j = 0; j < m; j++)
             {
-                float[] pos = null;
-                if (want.ContainsKey(lotClasses[i]))
-                {
-                    GameObject l = null;
-                    try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lotIds[i])); } catch (Exception) { }
-                    if (l != null && !l.HasBeenDestroyed) { Vector3 p = l.Position; pos = new float[] { p.x, p.y, p.z }; }
-                }
-                lIds.Add(lotIds[i]); lCls.Add(lotClasses[i]); lPos.Add(pos);
+                lK[j] = CbKeyOf(lI[j]);
+                if (lK[j] == null || !want.ContainsKey(lK[j])) continue;
+                GameObject l = null;
+                try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lI[j])); } catch (Exception) { }
+                if (l != null && !l.HasBeenDestroyed) { lL[j] = l.Level; Vector3 p = l.Position; lP[j] = new float[] { p.x, p.y, p.z }; }
             }
-            return CloudedCore.ReplayTwins(kIds, kCls, kPos, lIds, lCls, lPos);
+            ulong[] pair = new ulong[n];
+            int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);
+            if (twins > 0) { CloudedCore.IdLedger led = CbLedger(id); for (int i = 0; i < n; i++) if (pair[i] != 0) led.Alias[pair[i]] = sI[i]; }
+            return twins;
         }
+        static string CbKeyOf(ulong o) { try { return World.ObjectGetProductKey(new ObjectGuid(o)).ToString(); } catch (Exception) { return null; } }
 
         // docs/370 §31: for each architecture object that was on the born lot before its page-in (the build managers' own,
         // [inferred] the instance their records point to), the layer's copy of the same class at the same spot is destroyed, so the

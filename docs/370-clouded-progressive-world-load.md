@@ -9057,3 +9057,11 @@ One rule for twins on keep rows (`CL_KEEPS`, §56) in place of the §209 / §213
 - **Household**: unchanged (§219): born / re-clouded lots never hold a household; the ledger changes only what the check counts.
 - **Proof**: `cloudedcensus` (N-row cases incl. the §193 symptom with the retired rule as `OldCarry`, 4 ledger mutants in the core list, 4 carry-wiring mutants, a guard that `HiddenNow( / CarriedHidden( / HiddenLeft( / sCbSaveHidden / sCbHiddenIds` stay gone); `epcensus` and `cloudedmasterpush` anchors repinned.
 - **Not yet**: the per-save sidecar for the ledger (a reload in a new session still starts without carried rows: the check fails closed as before). Ledger docs/51 §819.
+
+### 219.2 One spot rule for kept-spawn twins (docs/1000 §4) (2026-12-11, built, NOT RUN)
+
+- **What**: `CbSettleKept` reads every kept spawn (S row) through `CbSpotTwins` -> `CloudedCore.SpotTwins`: a twin only when a lot object that is no S row has the same resource key (`World.ObjectGetProductKey`), the same level and the same spot (`SameSpot`, 0.05 m); each lot object pairs once. A pair is written as a ledger alias (layer id -> kept spawn), diag only: the page-in still reads `twins=N` and differs (fails closed); nothing is destroyed by this rule.
+- **Retired**: §17 `CloudedCore.SpawnTwins` (class count: any same-class layer object anywhere was a twin, the China roundtrip coin-pile false `twins=1`), §192 `ReplayTwins` + `CbReplayTwins` (same idea for replay spawns only, by class). The `twins=` value in `kept-settle` and the page-in line is now the spot rule's. `sCbReplayKept` stays (§195 `CbPairRemade` reads it).
+- **Cost**: once per page-in with kept spawns: one product-key read per lot object, a position / level read only for objects of a kept key.
+- **Proof**: `cloudedcensus`: key / level / spot / once cases, the §17 symptom against the retired class rule (`OldClassTwins`), 6 spot-rule mutants, 2 wiring mutants, a guard that `SpawnTwins(` / `ReplayTwins(` stay gone.
+- **Merge note**: `CbSettleKept`'s `lotClasses` argument is unused now; the stone-pin lane's `CbPageInStonePaired` builds it, so the call is left for the hand merge.

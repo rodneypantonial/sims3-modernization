@@ -7,6 +7,21 @@ static class CloudedCensusTest
 {
     static int sFails;
     static void Check(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
+    // docs/1000 spot rule over S ids 100.. and lot ids 7..
+    static int ST(string[] sk, int[] sl, float[][] sp, string[] lk, int[] ll, float[][] lp)
+    {
+        ulong[] si = new ulong[sk.Length], li = new ulong[lk.Length];
+        for (int i = 0; i < si.Length; i++) si[i] = 100 + (ulong)i;
+        for (int i = 0; i < li.Length; i++) li[i] = 7 + (ulong)i;
+        return CloudedCore.SpotTwins(si, sk, sl, sp, li, lk, ll, lp, new ulong[si.Length]);
+    }
+    // the retired §17 rule (SpawnTwins): kept classes the lot holds more often than the kept list
+    static int OldClassTwins(string[] lotWithKept, string[] kept)
+    {
+        int t = 0;
+        foreach (string k in new HashSet<string>(kept)) { int a = 0, b = 0; foreach (string x in lotWithKept) if (x == k) a++; foreach (string x in kept) if (x == k) b++; if (a > b) t++; }
+        return t;
+    }
     // docs/1000 N rows: the CbState loop's count of N rows still on the lot (listed = lot query lists it now, ruled = effect / Sim / spirit)
     static int NL(CloudedCore.IdLedger l, ulong[] vec, Dictionary<ulong, bool> listed, Dictionary<ulong, bool> ruled)
     {
@@ -1470,21 +1485,21 @@ static class CloudedCensusTest
         Check(!CloudedCore.SettleWait(CloudedCore.kSettleHouseholdMaxTries, CloudedCore.kLagHousehold), "household unknown: cap reached, counted (ceiling)");
         Check(!CloudedCore.SettleWait(-1, CloudedCore.kLagHousehold), "household unknown: odd tries counted");
         Check(CloudedCore.LagName(CloudedCore.kLagHousehold) == "household", "lag name household");
-        List<string> kept = new List<string> { "G.WeatherStone" };
-        Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
-        Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
-        Check(CloudedCore.SpawnTwins(new List<string> { "G.Chair" }, new List<string>()) == 0, "nothing kept: no twin");
-        // docs/370 §192: replay-kept spawns by id and spot (china roundtrip `kept-settle twins=1`: a kept coin pile and the lot's own piles)
+        // docs/1000 §4 twin rule (§219.2): S rows vs lot objects by key + level + spot, each once (replaces §17 SpawnTwins, §192 ReplayTwins)
         {
-            List<ulong> rki = new List<ulong> { 100 }; List<string> rkc = new List<string> { "G.AncientCoinPile" }; List<float[]> rkp = new List<float[]> { new float[] { 1f, 0f, 1f } };
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7, 8 }, new List<string> { "G.AncientCoinPile", "G.Chair" }, new List<float[]> { new float[] { 5f, 0f, 5f }, null }) == 0, "replay: the layer's own coin pile elsewhere is no twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1.04f, 0f, 0.96f } }) == 1, "replay: same class at the same spot is a twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1.2f, 0f, 1f } }) == 0, "replay: 0.2 away is not the same spot");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.HarvestMoneyBag" }, new List<float[]> { new float[] { 1f, 0f, 1f } }) == 0, "replay: another class at the spot is no twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 100 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1f, 0f, 1f } }) == 0, "replay: the kept object itself is no twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { null }) == 0, "replay: layer position unread is no twin");
-            List<ulong> k2 = new List<ulong> { 100, 101 }; List<string> c2 = new List<string> { "G.AncientCoinPile", "G.AncientCoinPile" }; List<float[]> p2 = new List<float[]> { new float[] { 1f, 0f, 1f }, new float[] { 1f, 0f, 1f } };
-            Check(CloudedCore.ReplayTwins(k2, c2, p2, new List<ulong> { 100, 101 }, c2, p2) == 0, "replay: two kept at one spot are not each other's twin");
+            float[] at = { 1f, 0f, 1f };
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin", "K.Chair" }, new[] { 0, 0 }, new[] { new float[] { 5f, 0f, 5f }, at }) == 0, "the layer's own coin pile elsewhere is no twin");
+            // symptom §17 (China roundtrip `kept-settle twins=1`): the old class count read a same-class layer object anywhere as a twin
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new[] { new float[] { 5f, 0f, 5f } }) == 0 && OldClassTwins(new[] { "K.Coin", "K.Coin" }, new[] { "K.Coin" }) == 1, "symptom §17: coin pile elsewhere, old class rule twin, new none");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new[] { new float[] { 1.04f, 0f, 0.96f } }) == 1, "same key at the same spot is a twin");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new[] { new float[] { 1.2f, 0f, 1f } }) == 0, "0.2 away is not the same spot");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Bag" }, new[] { 0 }, new[] { at }) == 0, "another key at the spot is no twin");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 1 }, new[] { at }) == 0, "another level at the spot is no twin");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new float[][] { null }) == 0, "layer position unread is no twin");
+            Check(ST(new[] { "K.Coin", "K.Coin" }, new[] { 0, 0 }, new[] { at, at }, new[] { "K.Coin" }, new[] { 0 }, new[] { at }) == 1, "one layer object pairs once (two kept at one spot: one twin)");
+            ulong[] sI = { 100, 101 }, pr = new ulong[2];
+            Check(CloudedCore.SpotTwins(sI, new[] { "K.Coin", "K.Coin" }, new[] { 0, 0 }, new[] { at, at }, sI, new[] { "K.Coin", "K.Coin" }, new[] { 0, 0 }, new[] { at, at }, pr) == 0, "two S rows at one spot are not each other's twin");
+            Check(CloudedCore.SpotTwins(new ulong[] { 100 }, new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new ulong[] { 7 }, new[] { "K.Coin" }, new[] { 0 }, new[] { at }, pr) == 1 && pr[0] == 7, "pair names the layer id (ledger alias)");
         }
         // class diff of a differing page-in (rerun8 -21: one Ingredient fewer)
         List<string> mk = new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond" };

@@ -116,16 +116,14 @@ console.log('hidden objects counted as they are now ok');
   console.log('§188/§193 ledger carry wired, ' + muts.length + ' mutants killed');
 }
 // retired count rules stay gone (docs/1000 §4 "Goes away")
-for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidden', 'sCbHiddenIds']) if ((born + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8')).includes(gone)) { console.log('FAIL retired rule back: ' + gone); process.exit(1); }
-// docs/370 §192: the replay's kept ids reach the twin check (three CbKeepLate callers of the tomb replay) and the settle splits them from the plain kept.
+for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidden', 'sCbHiddenIds', 'SpawnTwins(', 'ReplayTwins(']) if ((born + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8')).includes(gone)) { console.log('FAIL retired rule back: ' + gone); process.exit(1); }
+// docs/1000 §4 (§219.2): every kept spawn goes through the one spot rule (no class count, no replay-only path); a pair is a ledger alias.
 {
-  const sp = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSpecial.cs'), 'utf8');
-  const wiredOk = (b: string, c: string) => (c.match(/CbKeepLate\([a-z]+, [a-zA-Z.]+, (atCheck|false), true\)/g) ?? []).length === 3
-    && b.includes('rk[g.ObjectId] = true;') && b.includes('if (lot != null && replay.Count > 0) twins += CbReplayTwins(replay, objs, lotIds, lotClasses);')
-    && b.includes('CloudedCore.ReplayTwins(kIds, kCls, kPos, lIds, lCls, lPos)') && b.includes('sCbReplayKept.Clear();');
-  if (!wiredOk(born, sp)) { console.log('FAIL §192: replay-kept ids must reach the by-id twin check'); process.exit(1); }
-  if (wiredOk(born.replace('twins += CbReplayTwins(replay, objs, lotIds, lotClasses);', 'twins += 0;'), sp) || wiredOk(born, sp.replace('CbKeepLate(t, lotId, atCheck, true)', 'CbKeepLate(t, lotId, atCheck)'))) { console.log('FAIL §192 wiring mutant survived'); process.exit(1); }
-  console.log('§192 replay twins by id wired, 2 mutants killed');
+  const wiredOk = (b: string) => b.includes('int twins = lot != null ? CbSpotTwins(id, objs, lotIds) : 0;') && b.includes('int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);')
+    && b.includes('led.Alias[pair[i]] = sI[i];') && !b.includes('SpawnTwins(') && !b.includes('ReplayTwins(');
+  if (!wiredOk(born)) { console.log('FAIL §219.2: kept spawns must reach the one spot rule'); process.exit(1); }
+  if (wiredOk(born.replace('CbSpotTwins(id, objs, lotIds)', '0')) || wiredOk(born.replace('led.Alias[pair[i]] = sI[i];', ''))) { console.log('FAIL §219.2 wiring mutant survived'); process.exit(1); }
+  console.log('§219.2 spot twin rule wired, 2 mutants killed');
 }
 
 // docs/370 §43.4: an untagged non-residential lot gets its venue type from an object count at Lot.PostWorldLoad, so the mark
@@ -333,10 +331,12 @@ const mutants: [string, string, string][] = [
   ['household lag uncapped', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', 'if (lag == kLagHousehold) return true;'],
   ['household lag counted', 'if (lag == kLagHousehold) return tries < kSettleHouseholdMaxTries;', ''],
   ['settle odd tries wait', 'if (tries < 0) return false;', ''],
-  ['replay twin: any class at the spot (§192)', 'layerCls[j] == keptCls[i] && SameSpot(', 'SameSpot('],
-  ['replay twin: kept ids count as layer (§192)', 'twin = !kept.ContainsKey(layerIds[j]) && ', 'twin = '],
-  ['replay twin: spot not compared (class heuristic, §192)', ' && SameSpot(keptPos[i], layerPos[j]);', ';'],
-  ['replay twin: spot tolerance 5 m (§192)', 'Math.Abs(a[0] - b[0]) <= 0.05f', 'Math.Abs(a[0] - b[0]) <= 5f'],
+  ['spot twin: any key at the spot', 'lKey[j] != sKey[i] || ', ''],
+  ['spot twin: level not compared', 'lLv[j] != sLv[i] || ', ''],
+  ['spot twin: S rows count as lot objects', 'if (s.ContainsKey(lIds[j]) || used', 'if (used'],
+  ['spot twin: a lot object pairs twice', 'used.ContainsKey(lIds[j]) || ', ''],
+  ['spot twin: spot not compared', ' || !SameSpot(sPos[i], lPos[j])) continue;', ') continue;'],
+  ['spot twin: spot tolerance 5 m', 'Math.Abs(a[0] - b[0]) <= 0.05f', 'Math.Abs(a[0] - b[0]) <= 5f'],
   ['N rows left not subtracted (docs/1000, §188)', '- Math.Max(0, nLeft);', '- 0;'],
   ['N row listed again still subtracted', 'return isN && !listed && !ruledOut;', 'return isN && !ruledOut;'],
   ['N row ruled out still subtracted', 'return isN && !listed && !ruledOut;', 'return isN && !listed;'],
