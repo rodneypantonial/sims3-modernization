@@ -194,3 +194,20 @@ target at night); a work-from-home occupation counts free; the InWindow lead mar
 ### 6.1.1 Handoff (2026-12-11, context cap)
 Done: tasks 3-5 (T4 fix, G3 verdict, queues), committed. Left: `node tools/selftest-all.ts --changed` and the full run,
 then `node tools/harness/gate-check.ts --branch feature/world-liveness-g-1211 --json`; fix failing rows; push.
+
+### 6.1.2 Lane handoff (2026-12-11, lane owner at the context cap)
+
+Done (branch feature/world-liveness-g-1211 on dev, head 9aec7acd4 before this note): (1) branch pushed; (2) dev master
+1fe613189 merged (d1d289432: queue.ts toward master, repros.json merged by repro id, both sides kept); (3) T4 records with
+no far-model row idle from EA state (`LivenessCore.IdleEa` / `ShiftBusy`, mutants 39 killed / 3 equivalent); (4) G3 refusal
+falls back exactly to EA's path [verified], §6.1; (5) queues world-liveness-correct-1211 (new), world-liveness-abba-1211
+(ON adds the four G switches; OFF arm calibrates `kFarSimFloorCount` = round(0.9 x OFF `near` mean)),
+world-liveness-s4-1211 (needs the far-sim-takeover build for `unloaddesimfarblock`), all pinned to
+ts3fixes.package.liveness-g-1211 (sha256 9dda42ce...), dry-run preflight green, exit 2 only on "save Baseline-BP missing in
+Saves/"; none armed.
+Left (6): `node tools/selftest-all.ts --changed`, the full run, then `node tools/harness/gate-check.ts --branch
+feature/world-liveness-g-1211 --json`; fix failing rows (re-record LivenessCore mutation if the blob changed after CRLF:
+39 killed / 3 equivalent; LiveCensusCore 16 / 1 equivalent). A run of all three was started from the lane owner's
+session; its results were not read. Open: G3 wake not exercised (no NPC-party force step); FarTransit edge go-live not
+built; counters live in own arrays (maintainer counter blocks full, decision for Rodney); feature/world-liveness-1211
+(livecensus + queues) is merged into this branch, use this branch only.
