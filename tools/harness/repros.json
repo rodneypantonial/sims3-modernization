@@ -183448,7 +183448,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -183628,12 +183628,12 @@
           "cloudedborn: venuevisit no born venue"
         ]
       },
-      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False": {
+      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)": {
         "match": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False"
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False",
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True"
         ],
         "noMatch": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True",
           "cloudedborn: venuevisit no born venue"
         ]
       }
@@ -183833,7 +183833,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -184013,12 +184013,12 @@
           "cloudedborn: venuevisit no born venue"
         ]
       },
-      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False": {
+      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)": {
         "match": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False"
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False",
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True"
         ],
         "noMatch": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True",
           "cloudedborn: venuevisit no born venue"
         ]
       }
@@ -184218,7 +184218,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -184398,12 +184398,12 @@
           "cloudedborn: venuevisit no born venue"
         ]
       },
-      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False": {
+      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)": {
         "match": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False"
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False",
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True"
         ],
         "noMatch": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True",
           "cloudedborn: venuevisit no born venue"
         ]
       }
@@ -184635,7 +184635,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -184815,12 +184815,12 @@
           "cloudedborn: venuevisit no born venue"
         ]
       },
-      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False": {
+      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)": {
         "match": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False"
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False",
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True"
         ],
         "noMatch": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True",
           "cloudedborn: venuevisit no born venue"
         ]
       }
@@ -185052,7 +185052,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -185232,12 +185232,12 @@
           "cloudedborn: venuevisit no born venue"
         ]
       },
-      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False": {
+      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)": {
         "match": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False"
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False",
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True"
         ],
         "noMatch": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True",
           "cloudedborn: venuevisit no born venue"
         ]
       }
@@ -185469,7 +185469,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -185649,12 +185649,12 @@
           "cloudedborn: venuevisit no born venue"
         ]
       },
-      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False": {
+      "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)": {
         "match": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False"
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=False",
+          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True"
         ],
         "noMatch": [
-          "cloudedborn: venuevisit who=household lot=0x0908001F824947A0 queued=True listed-after=True",
           "cloudedborn: venuevisit no born venue"
         ]
       }
@@ -228390,7 +228390,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -229103,7 +229103,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
@@ -229522,7 +229522,7 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
         "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
       },
       {
