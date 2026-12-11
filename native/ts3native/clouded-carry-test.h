@@ -229,7 +229,9 @@ static void TestClCarry() {
         const int on = g_clCarryOn, sl = g_clSaveLoad;
         g_clCarryOn = 1, g_clSaveLoad = 0, assert(ClCarryImpl(3, 0) == -1);
         g_clCarryOn = 0, g_clSaveLoad = 1, assert(ClCarryImpl(3, 0) == -1);
-        g_clCarryOn = 1, assert(ClCarryImpl(2, 0x77) == 1 && ClCarryImpl(2, 0x77) == 1 && g_clCarryMarkN == 1 && ClCarryImpl(3, 0) == 0 && g_clCarryMarkN == 0);
+        g_clCarryOn = 1, assert(ClCarryImpl(2, 0x77) == -3);  // not prepared
+        g_clCarryLot[0] = (ClCarryLot*)calloc(1, sizeof(ClCarryLot)), g_clCarryLot[0]->id = 0x77, g_clCarryLotN = 1;  // op 3 frees it
+        assert(ClCarryImpl(2, 0x77) == 1 && ClCarryImpl(2, 0x77) == 1 && g_clCarryMarkN == 1 && ClCarryImpl(3, 0) == 0 && g_clCarryMarkN == 0);
         g_clCarryOn = on, g_clSaveLoad = sl;
     }
     {   // group index 0 is a valid new index
