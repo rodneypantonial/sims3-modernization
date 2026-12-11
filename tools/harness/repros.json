@@ -183994,8 +183994,8 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -184453,8 +184453,8 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -184912,8 +184912,8 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -185403,8 +185403,8 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -185935,8 +185935,8 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -186467,8 +186467,8 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -292246,9 +292246,72 @@
         "note": "DailyUpdate runs EA body for the owned resort"
       },
       {
+        "cmd": "save_game",
+        "args": {
+          "name": "ResortOwn-ip"
+        },
+        "waitS": 10,
+        "note": "1212 (hollow fix): save the owned resort (harness test save) so the reload reads the born list"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "ResortOwn-ip.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload: clouded: born list lots>0, the owned resort stays kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-own"
+          ]
+        },
+        "mustMatch": "^cloudedresort: own lot=0x[0-9A-F]{16} fact=keep skip=False ",
+        "note": "owned resort still kept after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "venuenpc"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "cloudedborn: venuevisit who=npc lot=0x[0-9A-F]{16} queued=True",
+        "note": "an NPC visit pages a born venue in (pagein-native + pagein census=equal lines the queue requires)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 45,
+        "note": "page-in checks run"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
-        "note": "quit without saving (the purchase is test-only)"
+        "note": "quit (the save is a harness test save)"
       }
     ]
   },
@@ -292497,8 +292560,8 @@
             "venuehh"
           ]
         },
-        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=False",
-        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2)"
+        "mustMatch": "cloudedborn: venuevisit who=household lot=0x[0-9A-F]{16} queued=True listed-after=(False|True)",
+        "note": "lever 1: household visit to a born venue pages it in at the queue insert (H2); 1212: the selected Sim takes the sliced page-in (travel window), so the row can still be listed when Add returns; the queue requires the pagein census=equal line"
       },
       {
         "soft": true,
@@ -293399,7 +293462,8 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RecloudKeep-sv.sims3"
+          "file": "RecloudKeep-sv.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {
@@ -293615,7 +293679,8 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RecloudKeep-tb.sims3"
+          "file": "RecloudKeep-tb.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {
@@ -293821,7 +293886,8 @@
       {
         "cmd": "load_save",
         "args": {
-          "file": "RecloudKeep-ip.sims3"
+          "file": "RecloudKeep-ip.sims3",
+          "reload": true
         },
         "waitS": 10,
         "until": {

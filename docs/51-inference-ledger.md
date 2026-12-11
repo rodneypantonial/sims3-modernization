@@ -9945,3 +9945,8 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - I-839-3 [inferred] After a page-in the combo's pieces are re-made with the combo, so `CiAttach` finds the career location through the building's `ContainedRabbitholes` (piece ids after a page-in not logged). Test: a re-cloud of a combo lot with an NPC career, career row equal.
 - I-839-4 [verified, decompiled `MovieSet.UpdateVisualState`] It destroys the object in containment slot 0xA820F8A6 and creates `movieSetPiece<theme>` there; the new piece is a kept spawn, left out of the count at the mark. A mark taken with the piece already off the slot records nothing (stays differs, fails closed). Test: Bridgeport Backlot census `objects=` equal in `bp-careers-settle-keep`.
 - Mutants: CloudedIdentityCore.cs 71/71 and CloudedCore.cs 190/190 killed, recorded with `gate-check.ts --record-mutation` (real selftest runs, 2026-12-12).
+
+## 840. Busker tip jars in the lot census (docs/370 §220.6, 2026-12-12)
+- I-840-1 [inferred] The "TipJar"/"tipJar" OBJD script class is `BandInstrument.TipJar`; the "GuitarCase" class is not read. Test: findclass on a busking lot.
+- I-840-2 [inferred] Tip containers are not buy-mode objects, so a class-based fallback cannot drop a player-placed object. Test: buy catalog search.
+- I-840-3 [inferred] An interaction cut by reset or a save/load leaves `mTipJar` and its jar alive (orphan jar in the save). Test: save mid-busk, reload, findclass TipJar.
