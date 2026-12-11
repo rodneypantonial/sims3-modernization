@@ -103,6 +103,13 @@ byte-equal; 0 carried lots = error (hollow). (d) touched lot: `carry-touch` plac
 (household / unknown scope refused via `CarryExempt`), save d1 must page it in (`why=touched`, logRequire), reload,
 `carry-touchcheck` finds the stereo within 0.25 m (`CloudedCarryCore.Near`, 3 new mutants killed). Statics across the reload
 as catchuppick [verified: clouded-alarmcarry repros].
+Read-backs added 2026-12-11 (sixth agent): counters 6285-6288 through the ts3agent `patches` answer (`cloudedcarry_carried`,
+`_fallback`, `_refused`, `_kb`; ts3agent .clouded-carry-save-1211b) as mustMatch steps: (a)/(b1)/(c) carried >= 1 and refused 0
+after the carry save, (b2) carried 0 with the mod off, (c) refused 0 after the catch-up save, (d) fallback >= 1 and refused 0.
+(c) T0 read-back: test-only op `carry-t0` (ts3fixes .clouded-carry-save-1211c) lists the deferred lots with a carried defer row,
+rows whose t0 lies after this load's save clock (`CloudedCarryCore.RowT0Bad`, 2 mutants killed) and the fewest whole catch-up days
+owed (`CloudedCarryCore.Days`); checked after the reload (rows >= 1, bad 0) and after the six clock jumps (mindays >= 2: six
+jumps give 70-76 h depending on the start hour).
 
 ## 8. v2 design: carry born and re-clouded lots (cached script blobs)
 

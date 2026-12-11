@@ -51,3 +51,23 @@ RE: docs/51 §827. Reserved: doc 1001, §827, fixes 6285-6288. CL_IC_VERSION 14.
   line, runPhases lock; keep the rewind-smoke exclusive run before runPhases). Then `selftest-all --changed`, gate-check.
 - LEFT steps 4-5 as in "End state" above (backlog NN = next free, QS = the five queues, PINS asi/ini .clouded-carry-save-1211,
   fixes .clouded-carry-save-1211b, agent .clouded-carry-save-1211).
+
+## Sixth agent (2026-12-11) - done, left
+- DONE: merged dev master f84bd91cb (queue.ts / selftest-all.ts union; rewind-smoke runs alone first inside the TIMING phase);
+  lane files diffed against 09354ec0a, nothing lost. Counters 6285-6288 read back through `patches` (ts3agent names
+  `cloudedcarry_carried/_fallback/_refused/_kb`) as mustMatch steps in repros a/b1/b2/c/d; (c) T0 read-back `carry-t0`
+  (`CloudedCarryCore.RowT0Bad`, cloudedcarry selftest 19/19 mutants). Builds: `ts3fixes.package.clouded-carry-save-1211c`
+  d4a6ff01bf7e, `ts3agent.package.clouded-carry-save-1211b` 62465ce3cd69 (registered, parked in game-copy); queues repinned,
+  regexCases for every new mustMatch, (a)-(e) dry-run exit 0 (usual picker_play reach WARN; stale-pin WARN is mtime only, the
+  package was built from the committed source, build-fixes is not byte-deterministic).
+- ARMED: `probe-out/queue/backlog/33-carrysave-1211.sh` + `probe-out/queue/carrysave-1211.ready` (runs after the current chains).
+- END STATE (next agent, after the backlog chain `carrysave-1211` ends): `node tools/harness/verdict.ts` on each of the five
+  queues. All 5 PASS (HOLLOW, VOID, N/A = not passed) -> set `CarrySaveArmed=1` in native/ts3native/ts3native.ini (code default
+  stays 0; build-fixes only if a managed twin exists, none today), register the ini, commit "✨ clouded carry-save: ON after live PASS"
+  with the five results links (docs/data/results/...), push to dev, one-line note on dev PR #3. Any FAIL/HOLLOW: keep it OFF,
+  triage with ts3-fail-triage, report.
+- LEFT (sixth agent stopped at the context cap): `selftest-all --changed` showed FAIL hook-sites.ts --check (0x00AB4A06 has
+  no docs/68-hook-conflict-map.md row: add one, the carry thunk at lot vt +0x28 per-lot write) and ts3addr-check (FIXED: zero
+  rows for the carry addresses in ts3addr-ea169.h / ts3addr-retail167.h, counts bumped), TIMEOUT cloudedidentity/run.ts and
+  rhhousehold/run.ts (60 s, load from parallel lanes: rerun alone). Then rerun `selftest-all --changed` and
+  `gate-check --branch feature/clouded-carry-save-1211 --json` (mutations recorded: carry-diff 7/7, CloudedCarryCore 19/19).
