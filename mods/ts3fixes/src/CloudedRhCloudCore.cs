@@ -14,13 +14,25 @@ namespace Ts3Fixes
         public const int kOff = 0, kKeep = 1, kCloud = 2;
 
         // off: the docs/370 sec. 201 refusal stays. A household / selected / unknown-scope Sim inside any rabbit hole of the lot, a
-        // carry blocker (map tag), an empty keep set or any unknown fact keeps the whole lot. NPCs inside never block.
-        public static int Decide(bool on, bool known, int playerInside, int carryBlockers, int kept)
+        // carry blocker (map tag), an empty keep set, a Sim at the door (on the users list but not hidden: entering or leaving) or any
+        // unknown fact keeps the whole lot. NPCs inside never block.
+        public static int Decide(bool on, bool known, int playerInside, int carryBlockers, int kept, int atDoor)
         {
             if (!on) return kOff;
-            if (!known || playerInside > 0 || carryBlockers > 0 || kept <= 0) return kKeep;
+            if (!known || playerInside > 0 || carryBlockers > 0 || kept <= 0 || atDoor > 0) return kKeep;
             return kCloud;
         }
+
+        // Live scan and page-out: may this Sim be left out of "a Sim is on the lot / refers to the lot"? Only an NPC on a rabbit hole's
+        // users list that stands at the hide position: EA lists it before the walk-in and unlists it after the walk-out, so a listed
+        // Sim on a door slot is visible and counts [verified RabbitHole.cs AnimateEnterRabbitHole / AnimateExitRabbitHole].
+        // player = household, selected or unknown scope: always counts.
+        public const float kHideM = 0.5f;
+        public static bool Hidden(bool on, bool player, bool listed, float distSq) { return on && !player && listed && distSq < kHideM * kHideM; }
+
+        // A Sim about to walk out of a kept rabbit hole on a paged-out lot: the lot pages in before the walk-out when it is seen. Unseen,
+        // the Sim counts as outside from the walk-out on (Hidden false) and the scan's rules answer. Player scope never waits for the scan.
+        public static bool ExitPagesIn(bool rowOut, bool player, bool seen) { return rowOut && (player || seen); }
 
         // the page-out vector without the kept ids (kept objects are never reset, judged, detached or destroyed); returns how many left it
         public static int Trim(List<ulong> vector, Dictionary<ulong, bool> keep)

@@ -1903,6 +1903,11 @@ namespace Ts3Fixes
         static void CbScan()
         {
             sCbMust.Clear();
+            RkScanBegin();   // docs/1003: NPCs inside kept rabbit holes do not page their lot in
+            try { CbScanBody(); } finally { sRkScan = null; }
+        }
+        static void CbScanBody()
+        {
             CbCountPendingSituations();
             Household hh = Household.ActiveHousehold;
             Lot active = LotManager.ActiveLot;

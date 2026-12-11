@@ -65,3 +65,36 @@ cancel, `FinishWorking()` still runs (pays the hours worked), then `kWorkCancele
 - A household Sim commuting to a clouded rabbit-hole lot: routing around clouded lots; check page-in on approach in the queue.
 - A partial row that survives a save (pre-save page-in failed): after reload the identity set is empty; RkLive still twins live
   records, but the before-check may return -7. Pre-save page-in retries then refuses the save (existing rule).
+
+## Agent 4 (2026-12-11): design gap coded, NOT COMPILED, NOT TESTED (context cap)
+This replaces "Next" item 0. Selftest run pid 43824 was ended. The builds in builds.json do NOT contain this code.
+Edited in `mods/ts3fixes/src`:
+- `CloudedRhCloudCore.cs`: `Hidden(on, player, listed, distSq)`, `ExitPagesIn(rowOut, player, seen)`, `Decide` has a 6th argument `atDoor`.
+- `CloudedRabbitHoleLive.cs`: `RkScanBegin` / `sRkScan` (hidden NPCs per lot, set only around CbScan and RcFacts, null = every Sim counts),
+  `RkHiddenOn`, `RkSimsOn`, `RkHidden`, `RkExit`; RkBegin refuses on a Sim at the door (retry). [9242] = page-ins before a walk-out.
+- `CloudedCensus.cs`: CldSimRefs and `f.SimsOn` leave the hidden NPCs out. `CloudedBorn.cs`: CbScan wraps CbScanBody.
+  `CloudedRecloud.cs`: RcFacts wraps RcFactsBody. `CrowdPort.cs`: CpExitHook.ExitHook calls `RkExit(this, a)` first.
+
+Why "on ActorsUsingMe" alone is not "inside" [verified, RabbitHole.cs AnimateEnterRabbitHole / AnimateExitRabbitHole]: EA adds the Sim to
+the proxy's users BEFORE the walk-in and removes it AFTER the walk-out, so a listed Sim can be visible on the door slot. Hidden = listed
+and within 0.5 m (XZ) of `PositionToHideSimInRabbitHole` (EiffelTower overrides it; read by reflection).
+Exit path [verified]: wait kNpcExitFreq, SetPosition(exit slot), FadeIn, door, RemoveFromUseList, PopPosture; then
+`WorkInRabbitHole.AfterExitingRabbitHole` sends an NPC home (Sim.MakeSimGoHome). Seen lot: RkExit pages in before that (CbFirst, sync).
+Unseen lot: from the walk-out the NPC counts as outside, so the next scan (1 s) pages in as today; a `keeps` row still skips UdLive, so
+no worker is de-simmed at the end of a shift. This is a choice [inferred to match "existing unseen rules"]: UdLive there would fade every
+worker out after work and thin the world. Ask the coordinator if they meant that instead.
+Still counts as today: an NPC on its way there (queued interaction, not inside yet) pages the lot in, so a shift start pages in.
+
+Door jigs (1208y hbdock: lots lost RabbitHoleDoorJig; another agent owns it): read in source, no dependency found. The keep set needs
+only the rabbit hole, RkArm arms only ids in the live census, the hidden test reads no jig. Not checked: native before-check when an
+armed jig dies while the lot is out (`ClKeptOn`). Add a KeepPlan selftest row with a rabbit hole and no jig.
+
+### Next (agent 5)
+1. `tools/selftest/rhcloud`: pass `atDoor` to every Decide call; add rows for Hidden / ExitPagesIn / atDoor / no jig; fix the mutant anchors
+   ('empty keep set clouds' and 'one kept object': the line now ends `kept <= 0 || atDoor > 0) return kKeep;`); add mutants for each new
+   term; shape rows for the call sites; the counters shape row needs `kRkExitPageIn = 9242`. Update the registry text of 9242.
+2. Compile, run the rhcloud selftest and --mutate, record it, rebuild, re-register, `builds.ts check`.
+3. Queue. Gap found [verified]: the harness picks (CloudedRecloud.cs RcWouldRefuse and the pick loops) refuse a rabbit-hole lot
+   (RcObjectsRefusal, ObjectsInUse over untrimmed ids), so use `recloud:0x<id>` or add a pick kind "rabbithole". Check whether any
+   non-harness path ever picks one: if not, the feature never starts in normal play.
+4. Then docs/1003, docs/51 §831, PLAN, fix ledger, docs/index.md, `selftest-all --changed`, gate-check to probe-out/gate-rhc.txt.

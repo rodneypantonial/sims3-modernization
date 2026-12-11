@@ -196,7 +196,7 @@ namespace Ts3Fixes
                         foreach (InteractionInstance ii in s.InteractionQueue.InteractionList)
                         {
                             GameObject t = ii == null ? null : ii.Target as GameObject;
-                            if (t != null && t.LotCurrent != null) refs[t.LotCurrent.LotId] = true;
+                            if (t != null && t.LotCurrent != null && !RkHiddenOn(s, t.LotCurrent)) refs[t.LotCurrent.LotId] = true;   // docs/1003: an NPC inside a live rabbit hole never holds that lot
                         }
                 }
                 catch (Exception) { known = false; }
@@ -385,7 +385,7 @@ namespace Ts3Fixes
                 f.HouseholdNear = CldB(near);
             }
             f.Houseboat = CldB(lot.IsHouseboatLot());
-            f.SimsOn = CldB(lot.GetSimsCount() != 0);
+            f.SimsOn = CldB(lot.GetSimsCount() != 0 && RkSimsOn(lot, sims));   // docs/1003: NPCs inside a live rabbit hole do not count
             f.CameraNear = CldB(CldNear(cam, lot));
             f.SimRefers = CloudedCensusCore.SimRefers(refsKnown, refs.ContainsKey(lot.LotId));
             f.FutureWorld = CldB(future);

@@ -380,6 +380,11 @@ namespace Ts3Fixes
         // live facts for CloudedCore.RecloudDecide; any walk that throws leaves its fact unknown (= refuse)
         static CloudedCore.LotFacts RcFacts(Lot lot, List<ulong> ids)
         {
+            RkScanBegin();   // docs/1003: as CbScan
+            try { return RcFactsBody(lot, ids); } finally { sRkScan = null; }
+        }
+        static CloudedCore.LotFacts RcFactsBody(Lot lot, List<ulong> ids)
+        {
             CloudedCore.LotFacts f = new CloudedCore.LotFacts();
             Household hh = Household.ActiveHousehold;
             Sim selected = Sim.ActiveActor;
