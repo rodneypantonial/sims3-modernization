@@ -72,6 +72,14 @@ namespace Ts3Agent
 
         static string sPickerTarget; // household picker_play / picker_bin chose
 
+        static string ModalTitle(WindowBase modal)
+        {
+            List<string> texts = new List<string>();
+            CollectTexts(modal, texts, 0);
+            string t = string.Join(" | ", texts.ToArray()).Replace("\r", " ").Replace("\n", " ");
+            return modal.GetType().Name + ": " + (t.Length > 160 ? t.Substring(0, 160) : t);
+        }
+
         // picker_state: {sub_state, controller, model_ready, flow, flow_state, modal, ui_tasks, active_household, live, target,
         // target_active}. live = LiveModeState with an active household (the start paths' pass condition).
         static object PickerState(Args a)
@@ -89,13 +97,7 @@ namespace Ts3Agent
             r["flow_state"] = FlowState(f);
             WindowBase modal = UIManager.GetModalWindow();
             r["modal"] = modal != null;
-            if (modal != null) // modal_title: repro.ts fails a load_world wait on a dialog that stays up (c13 sv-smoke: World.OnWorldLoadFailed waited 900 s)
-            {
-                List<string> texts = new List<string>();
-                CollectTexts(modal, texts, 0);
-                string t = string.Join(" | ", texts.ToArray()).Replace("\r", " ").Replace("\n", " ");
-                r["modal_title"] = modal.GetType().Name + ": " + (t.Length > 160 ? t.Substring(0, 160) : t);
-            }
+            if (modal != null) r["modal_title"] = ModalTitle(modal); // repro.ts fails a load_world wait on a dialog that stays up (c13 sv-smoke: World.OnWorldLoadFailed waited 900 s)
             r["ui_tasks"] = UIManager.TaskCount;
             r["active_household"] = h != null ? h.Name : null;
             r["live"] = st == "LiveModeState" && h != null;
