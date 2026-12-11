@@ -9611,3 +9611,15 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
 - [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 966. Clouding identity: ids, references, twins (2026-12-11, docs/1000, static only, `docs/clouding-identity-re-1211`)
+
+- [verified, Ghidra decompile Steam 1.67] `ObjectService_ReserveId 0x9399F0` returns a non-zero id only when `ObjectId_Lookup 0x939100` misses (1,033 buckets, id at `+0x08/+0x0C`, chain `+0x10`); id 0 goes to `0x939680`, which redraws `0x7CFC00` until a miss. So a twin can never share an id with a live object.
+- [verified, Ghidra decompile] `ObjectService_DestroyById 0x939420` erases the hash node in the same call (after event 5 and the owner `+0x3C` vcall, before event 6): a stream create can take the same id again at once.
+- [verified, Ghidra decompile] Event `0x27` handler `0x945200` vetoes a stream record whose effect component has resource type `0x2DA18F83`, group 0 or 1, and bit `& 2` of its `+0x18` byte clear.
+- [inferred] bit `& 2` of the effect component `+0x18` byte marks an effect that must persist (or is slotted). Check: decompile the writer of that byte; count vetoed records at a page-in.
+- [verified, decompiled ScriptCore / Sims3GameplaySystems 1.67] `ScriptProxy.Dispose` sets the proxy id to `kBadObjectGuid` and leaves `target.Proxy` set, so `ScriptObject.HasBeenDestroyed` stays true for a dead C# instance even after its old id is live again; managed references to instances never rebind themselves.
+- [verified, decompiled ScriptCore `PersistReader`] `ReadObjects` precreates every save-table entry before fields are read and `ReadReference` returns the table entry, so a `[PersistableStatic]` slot whose object's lot group never loads gets a non-null shell with no proxy (`HasBeenDestroyed` true), not null. Refines docs/924 §6 open question 1 (managed side).
+- [inferred] The §189 held-half bind fills the same precreated table entry, so a statics slot becomes the live object once the lot pages in. Check: log `sInstance.ObjectId` after a deferred page-in of the stone lot.
+- [inferred] Every twin in docs/370 §31, §189, §192, §202, §209 is a stream-id copy plus a random-id copy of the same resource key at the same spot; no case pairs two stream ids. Check: the id-ledger check (docs/1000 §4) logs role and id for both members.
+- [inferred] A re-instantiated Sim gets a new object id (script create), so Sim object refs are not part of object identity; `SimDescription` refs are. Check: log a far-Sim's `ObjectId` before and after a round trip.
