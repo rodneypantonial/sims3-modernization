@@ -25,6 +25,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, DsRec> sDs = new Dictionary<ulong, DsRec>();         // NPCs we removed (or are fading) this world
         static readonly Dictionary<ulong, DsRec> sDsResume = new Dictionary<ulong, DsRec>();   // made for the save in progress
 
+        static readonly List<ulong> sDsEver = new List<ulong>();   // every NPC removed in this process, kept over loads (load census)
+
         // at each removal by us, before EA's fade destroys the Sim
         static void DsNote(Sim s)
         {
@@ -33,6 +35,7 @@ namespace Ts3Fixes
                 if (s == null || s.SimDescription == null || UdPlayer(s)) return;
                 DsRec r = new DsRec(); r.D = s.SimDescription; r.Old = s;
                 sDs[r.D.SimDescriptionId] = r;
+                if (!sDsEver.Contains(r.D.SimDescriptionId)) sDsEver.Add(r.D.SimDescriptionId);
             }
             catch (Exception) { }
         }
@@ -40,6 +43,7 @@ namespace Ts3Fixes
         static void DsBuilt(SimDescription d)
         {
             DsRec r;
+            if (d != null && sDvHold.Contains(d)) sDvBuilt++;
             if (d == null || !sDs.TryGetValue(d.SimDescriptionId, out r)) return;
             if (r.Old != null && d.CreatedSim == r.Old) return;   // EA's Instantiate gave back the Sim still fading: the fade alarm will take it, so the claim stays
             sDs.Remove(d.SimDescriptionId);

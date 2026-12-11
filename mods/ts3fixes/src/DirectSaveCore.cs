@@ -21,7 +21,7 @@ namespace Ts3Fixes
             return midFade ? kMidFade : items ? kItems : special ? kSpecial : homeGone ? kHome : car ? kCar : careerPending ? kCareer : kDirect;
         }
 
-        // an alarm of ours found after a load with our mod on
+        // an alarm of ours found after a load with the clouding on; kTake = held, never built here
         public const int kLeave = 0, kDrop = 1, kTake = 2;
         // player = household, selected or unknown scope: EA's alarm still makes a missing Sim; one already there is not sent home
         public static int LoadRule(bool player, bool hasSim, bool gone)
@@ -29,6 +29,17 @@ namespace Ts3Fixes
             if (hasSim) return kDrop;
             if (player) return kLeave;
             return gone ? kDrop : kTake;
+        }
+
+        // a taken NPC after the load, clouding on: back to far-held with no Sim. decide = SaveDecide's answer; farOn = the far model
+        // runs; late = it did not start in time. Later = made by the normal rules once its home is in. Ea = now a player's: EA's own call
+        public const int kHoldDone = 0, kHoldFar = 1, kHoldWait = 2, kHoldLater = 3, kHoldEa = 4, kHoldKinds = 5;
+        public static int HoldRule(int decide, bool farOk, bool farOn, bool late)
+        {
+            if (decide == UnloadDesimCore.kRsScope) return kHoldEa;
+            if (decide == UnloadDesimCore.kRsAway) return kHoldLater;
+            if (decide != UnloadDesimCore.kRsYes) return kHoldDone;
+            return !farOk ? kHoldLater : farOn ? kHoldFar : late ? kHoldLater : kHoldWait;
         }
 
         public delegate int Rule(ulong id);                   // UnloadDesimCore.SaveDecide: kRsYes = ours to keep in the file

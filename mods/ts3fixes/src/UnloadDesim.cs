@@ -368,7 +368,7 @@ namespace Ts3Fixes
         }
         static void UdReinstate()
         {
-            int made = 0, failed = 0, wait = 0;
+            int made = 0, failed = 0, wait = 0, other = 0;
             int[] skip = new int[8];
             foreach (Household h in new List<Household>(Household.sHouseholdList))
             {
@@ -378,8 +378,8 @@ namespace Ts3Fixes
                 foreach (SimDescription d in new List<SimDescription>(h.AllSimDescriptions))
                 {
                     int r = UdRsDecide(d, home);
-                    if (sDvMake.Contains(d)) continue;   // DvTick makes it
-                    if (r == UnloadDesimCore.kRsClouded) { UdReinstateLater(d, home); if (!sDs.ContainsKey(d.SimDescriptionId) && !sFt4.Has(d.SimDescriptionId)) wait++; }
+                    if (sDvHold.Contains(d)) continue;   // DvTick holds it
+                    if (r == UnloadDesimCore.kRsClouded) { UdReinstateLater(d, home); if (!sDs.ContainsKey(d.SimDescriptionId) && !sFt4.Has(d.SimDescriptionId)) { if (sDsEver.Contains(d.SimDescriptionId)) wait++; else other++; } }
                     if (r != UnloadDesimCore.kRsYes) { skip[r]++; continue; }
                     if (UdRsMake(d, home, 1)) made++; else failed++;
                 }
@@ -387,8 +387,8 @@ namespace Ts3Fixes
             string c = "desim: reinstate count made=" + made + " failed=" + failed + " travel-return=" + sUdRsTravel;
             for (int r = UnloadDesimCore.kRsScope; r <= UnloadDesimCore.kRsOdd; r++) c += " " + UnloadDesimCore.RsName(r) + "=" + skip[r];
             ShortcutLog(c); CbDiag(c);
-            // left without a Sim by the save itself (an earlier clouding build's): waiting = clouded home, made once it is in
-            c = "desimsave: load census simless-by-us " + (wait + failed) + " waiting=" + wait + " failed=" + failed;
+            // left without a Sim by the save itself (an earlier clouding build's): waiting = clouded home, made once it is in; not-by-us = this process never removed it (EA's, or another run's: npc_ledger judges those)
+            c = "desimsave: load census simless-by-us " + (wait + failed) + " waiting=" + wait + " failed=" + failed + " not-by-us=" + other;
             ShortcutLog(c); CbDiag(c);
         }
         static bool sUdRsTravel;   // this load came in as a travel load (return home); log only

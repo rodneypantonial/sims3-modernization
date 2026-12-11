@@ -5,7 +5,9 @@ using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using Sims3.SimIFace.CAS;
@@ -24,14 +26,16 @@ namespace Ts3Fixes
         static readonly DV sDv = new DV();
         static readonly Dictionary<ulong, AlarmHandle> sDvH = new Dictionary<ulong, AlarmHandle>();
         static readonly List<ulong> sDvFading = new List<ulong>();       // caught mid-fade by this save
-        static readonly List<SimDescription> sDvMake = new List<SimDescription>();   // a loaded save's, made a few per second
-        static long sDvMakeUs;
+        static readonly List<SimDescription> sDvHold = new List<SimDescription>();   // a loaded save's, not yet far-held
+        static readonly int[] sDvHeldN = new int[DV.kHoldKinds];
+        static long sDvHoldUs;
+        static int sDvBuilt;   // Sims made for NPCs still in sDvHold: must read 0
 
         static bool DvOn(bool travel)
         {
             return !travel && ShortcutOn("directsimsave") && UdOn() && !GameUtils.IsOnVacation() && !GameUtils.IsUniversityWorld() && !GameUtils.IsFutureWorld();
         }
-        static void DvReset() { sDv.Ids.Clear(); sDvH.Clear(); sDvFading.Clear(); sDvMake.Clear(); }   // the alarms go with EA's world
+        static void DvReset() { sDv.Ids.Clear(); sDvH.Clear(); sDvFading.Clear(); sDvHold.Clear(); Array.Clear(sDvHeldN, 0, sDvHeldN.Length); sDvBuilt = 0; }   // the alarms go with EA's world
 
         static bool DvArmed(ulong id) { AlarmHandle h; return sDvH.TryGetValue(id, out h) && AlarmManager.Global.GetTimeLeft(h, TimeUnit.Minutes) > 0f; }
         static void DvRemove(ulong id)
@@ -131,10 +135,10 @@ namespace Ts3Fixes
                     int r = DV.LoadRule(IsPlayerDesc(d), DsHasSim(d), !d.IsValidDescription || d.IsDead || DsHome(d) == null);
                     n[r]++;
                     if (r == DV.kLeave) continue;
-                    if (r == DV.kTake && !sDvMake.Contains(d))
+                    if (r == DV.kTake && !sDvHold.Contains(d))
                     {
                         DsRec rec = new DsRec(); rec.D = d; sDs[d.SimDescriptionId] = rec;
-                        sDvMake.Add(d);
+                        sDvHold.Add(d); sDvHoldUs = CbNowUs();
                     }
                     am.RemoveAlarm(e.Key);
                 }
@@ -143,21 +147,40 @@ namespace Ts3Fixes
             ShortcutLog(l); DiagLine(l);
         }
 
-        // once a frame: four NPCs a second, on the footpath when the home is out; then far again if unseen (DsResumeTick)
+        // once a frame: each NPC of the file goes straight back to far-held, no Sim built. The far model may start seconds after the
+        // load: until then it is a claimed NPC (sDs: an early save keeps it). One that far-Sim cannot hold waits for its home.
         static void DvTick()
         {
             if (sDv.Ids.Count > 0 && !sSaveBarrier && !SaveInProgress()) DvClear();
-            if (sDvMake.Count == 0 || sSaveBarrier || SaveInProgress() || FarHubPaused() || !GameStates.IsLiveState) return;
-            long us = CbNowUs();
-            if (us - sDvMakeUs < 250000) return;
-            sDvMakeUs = us;
-            SimDescription d = sDvMake[0];
-            sDvMake.RemoveAt(0);
-            if (DsDecide(d) != UD.kRsYes) return;
-            Lot home = DsHome(d);
-            if (!DsMake(d, CbIndex(home.LotId) >= 0 ? 1 : UD.kSaveTries)) { UdReinstateLater(d, home); return; }
-            DsRec r = new DsRec(); r.D = d; r.Old = d.CreatedSim;
-            sDsResume[d.SimDescriptionId] = r;
+            if (sDvHold.Count == 0 || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState) return;
+            bool farOn = UhOn(), late = CbNowUs() - sDvHoldUs > 30000000;
+            for (int i = sDvHold.Count - 1; i >= 0; i--)
+            {
+                SimDescription d = sDvHold[i];
+                int r = DV.kHoldLater;
+                try
+                {
+                    r = DV.HoldRule(DsDecide(d), Ft4AgeOk(d) && Ft4CareerOk(d), farOn, late);
+                    if (r == DV.kHoldWait) continue;
+                    ulong id = d.SimDescriptionId;
+                    if (r == DV.kHoldFar && !sFt4.Has(id))
+                    {
+                        sFt4Pos[id] = Service.GetPositionInRandomLot(DsHome(d));   // the footpath beside its home (DsMake)
+                        sFt4Desc[id] = d; sUhNoPh[id] = true;
+                        sFt4.Held(id, SimClock.CurrentTicks);
+                        sFcDue = true;
+                        UdLog("clouded-desim: far-held sim=" + d.FullName + " why=load");
+                    }
+                }
+                catch (Exception x) { ShortcutLog("directsave: hold threw " + x.GetType().Name); r = DV.kHoldLater; }
+                sDvHold.RemoveAt(i);
+                sDvHeldN[r]++;
+                if (r == DV.kHoldLater) UdReinstateLater(d, DsHome(d));
+                if (r == DV.kHoldEa) try { d.SendSimHome(); } catch (Exception) { }   // joined a household meanwhile: what its alarm did
+            }
+            if (sDvHold.Count > 0) return;
+            string l = "directsave: load held " + sDvHeldN[DV.kHoldFar] + " wait-home " + sDvHeldN[DV.kHoldLater] + " not-needed " + sDvHeldN[DV.kHoldDone] + " left to EA " + sDvHeldN[DV.kHoldEa] + " built " + sDvBuilt;
+            ShortcutLog(l); DiagLine(l);
         }
     }
 }
