@@ -300550,6 +300550,14 @@
         "note": "CARRY save: the F lots are not paged in, their cached records are written with patched script / stack indexes"
       },
       {
+        "cmd": "carry_diff",
+        "args": {
+          "name": "CloudedCS-a1"
+        },
+        "mustMatch": "^carrydiff CloudedCS-a1 lots=([1-9][0-9]*) rec=\\1/\\1 keys=\\1/\\1 lotdata=\\1/\\1 patched=[0-9]+$",
+        "note": "byte-diff gate (docs/1001 §5): every carried lot's record, key table and lot data in the new save equal the page-out cache (saveload-source.nhd) except the patched index fields"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -301709,6 +301717,77 @@
         },
         "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
         "note": "household untouched: no household lot deferred"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-touch"
+          ]
+        },
+        "mustMatch": "^clouded-carry: touch lot=0x[0-9A-F]{16} placed=1 touched=1$",
+        "note": "touched lot (docs/1001 §5): a stereo placed on one deferred, not exempt lot while it is held"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-d1"
+        },
+        "waitS": 90,
+        "note": "the touched lot must page in (why=touched) and be written by EA with the stereo; the other F lots carry"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left \\d+ .* loadnow 0 savefail 0"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": { "cmd": "game_state", "all": [ { "path": "in_world", "equals": false } ], "everyS": 3, "maxS": 600 }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-d1.sims3"
+        },
+        "waitS": 10,
+        "until": { "cmd": "game_state", "all": [ { "path": "in_world", "equals": true }, { "path": "sub_state", "equals": "LiveModeState" } ], "everyS": 5, "maxS": 900 }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-touchcheck"
+          ]
+        },
+        "mustMatch": "^clouded-carry: touchcheck lot=0x[0-9A-F]{16} wasout=[01] found=1$",
+        "note": "the change survived page-out, save and reload: the stereo is on the lot where it was placed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
+        "note": "household untouched after the touched-lot reload"
       },
       {
         "cmd": "set_speed",

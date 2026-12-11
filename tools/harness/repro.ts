@@ -24,6 +24,7 @@ import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.
 import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { saveHashStep } from './save-hash.ts';
+import { carryDiffStep } from './carry-diff.ts';
 const saveHashes = new Map<string, string>(); // save_hash labels (clouded carry-save queue e)
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -203,6 +204,8 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
       logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } })
     : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
+    : s.cmd === 'carry_diff' // test-only, read-only (carry-diff.ts, queue a byte-diff)
+    ? carryDiffStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), existsSync(join(BIN, 'ts3native.log')) ? readFileSync(join(BIN, 'ts3native.log'), 'latin1') : '', args)
     : s.cmd === 'save_hash' || s.cmd === 'save_check' // test-only, read-only (save-hash.ts)
     ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
     : s.cmd === 'delete_scratch'

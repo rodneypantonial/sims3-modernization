@@ -34,6 +34,9 @@ const mutants: [string, string, string][] = [
   ['MapOk: held unchecked', 'if (old >= 0 && !held(old)) return false;', ''],
   ['MapOk: -1 refused', 'if (old >= 0 && !held(old))', 'if (!held(old))'],
   ['MapOk: empty accepted', 'return i > 0;', 'return true;'],
+  ['Near: y ignored', 'dx * dx + dy * dy + dz * dz', 'dx * dx + dz * dz'],
+  ['Near: <= to <', '<= tol * tol', '< tol * tol'],
+  ['Near: tol sign unchecked', 'return tol >= 0 && ', 'return '],
   ['MapOk: no cap', 'return false;\n        }\n\n        public static string Name', 'return true;\n        }\n\n        public static string Name'],
 ];
 mutants.forEach(([name, from, to], i) => {

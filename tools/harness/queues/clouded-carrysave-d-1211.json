@@ -389,15 +389,54 @@
       "noMatch": [
         "clouded: carry lot=0x0000000100000001 ready objects=1"
       ]
+    },
+    "^clouded-carry: touch lot=0x[0-9A-F]{16} placed=1 touched=1$": {
+      "match": [
+        "clouded-carry: touch lot=0x0000000012AB0001 placed=1 touched=1"
+      ],
+      "noMatch": [
+        "clouded-carry: touch lot=0x0000000012AB0001 placed=0",
+        "clouded-carry: touch lot=none (no deferred, not exempt, untouched lot)",
+        "clouded-carry: touch lot=0x0000000012AB0001 placed=1 touched=0"
+      ]
+    },
+    "^clouded-carry: touchcheck lot=0x[0-9A-F]{16} wasout=[01] found=1$": {
+      "match": [
+        "clouded-carry: touchcheck lot=0x0000000012AB0001 wasout=1 found=1",
+        "clouded-carry: touchcheck lot=0x0000000012AB0001 wasout=0 found=1"
+      ],
+      "noMatch": [
+        "clouded-carry: touchcheck lot=0x0000000012AB0001 wasout=1 found=0",
+        "clouded-carry: touchcheck lot=0x0000000012AB0001 wasout=1 found=2",
+        "clouded-carry: touchcheck lot=0x0000000012AB0001 in no",
+        "clouded-carry: touchcheck lot=none (no carry-touch before)"
+      ]
+    },
+    "clouded carry: page in lot=0x[0-9A-F]{16} why=touched try=1": {
+      "match": [
+        "ts3fixes: clouded carry: page in lot=0x0000000012AB0001 why=touched try=1"
+      ],
+      "noMatch": [
+        "clouded carry: page in lot=0x0000000012AB0001 why=travel try=1"
+      ]
+    },
+    "^ts3native 0.36.343-cc1208z ": {
+      "match": [
+        "ts3native 0.36.343-cc1208z loaded"
+      ],
+      "noMatch": [
+        "ts3native 0.36.342-cc1208y loaded",
+        "ts3native 0.36.343-cc1208zz loaded"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-carrysave-fallback-travel",
-      "note": "[carrysave-d] travel save: page in why=travel, no carry write.",
+      "note": "[carrysave-d] travel save: page in why=travel, no carry write. + touched lot: carry-touch places a stereo on a held lot, save d1 pages it in (why=touched), reload, carry-touchcheck finds the stereo (found=1).",
       "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
       "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -421,6 +460,7 @@
         "repro": "clouded-carrysave-d-bp"
       },
       "logRequire": {
+        "^ts3native 0.36.343-cc1208z ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,
@@ -431,7 +471,8 @@
         "cloudedsaveload: household deferred 0 of [1-9][0-9]* ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
         "^OK   clouded: carry-save CarrySave=1, per-lot write 0x00AB4A06 \\(lot vt \\+0x28\\) -> carry thunk: read back ok": 1,
-        "clouded carry: page in lot=0x[0-9A-F]{16} why=travel": 1
+        "clouded carry: page in lot=0x[0-9A-F]{16} why=travel": 1,
+        "clouded carry: page in lot=0x[0-9A-F]{16} why=touched try=1": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

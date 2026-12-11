@@ -409,6 +409,25 @@
       "noMatch": [
         "clouded carry: saved lots=3 r=0"
       ]
+    },
+    "^carrydiff CloudedCS-a1 lots=([1-9][0-9]*) rec=\\1/\\1 keys=\\1/\\1 lotdata=\\1/\\1 patched=[0-9]+$": {
+      "match": [
+        "carrydiff CloudedCS-a1 lots=3 rec=3/3 keys=3/3 lotdata=3/3 patched=41"
+      ],
+      "noMatch": [
+        "carrydiff CloudedCS-a1 lots=3 rec=2/3 keys=3/3 lotdata=3/3 patched=41",
+        "carrydiff CloudedCS-a1 lots=0 rec=0/0 keys=0/0 lotdata=0/0 patched=0",
+        "carrydiff CloudedCS-a1 lots=3 rec=3/3 keys=3/3 lotdata=3/3 patched=41: lot=0x1 keys: differ"
+      ]
+    },
+    "^ts3native 0.36.343-cc1208z ": {
+      "match": [
+        "ts3native 0.36.343-cc1208z loaded"
+      ],
+      "noMatch": [
+        "ts3native 0.36.342-cc1208y loaded",
+        "ts3native 0.36.343-cc1208zz loaded"
+      ]
     }
   },
   "jobs": [
@@ -417,7 +436,7 @@
       "note": "[carrysave-a] Bridgeport: carry save -> reload -> pageone equal -> save -> round trip differs 0. Pass = carry ready + carry write OK + saved lots>0, counter-6287 twin (refuse) absent, roundtrip equal, household deferred 0.",
       "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
       "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -441,6 +460,7 @@
         "repro": "clouded-carrysave-a-bp"
       },
       "logRequire": {
+        "^ts3native 0.36.343-cc1208z ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,

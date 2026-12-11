@@ -51,6 +51,9 @@ namespace Ts3Fixes
             return (int)((now - t0) / (24 * tph));
         }
 
+        // harness carry-touchcheck (queue d): the placed object is found again when it lies within tol metres of where it was placed
+        public static bool Near(float dx, float dy, float dz, float tol) { return tol >= 0 && dx * dx + dy * dy + dz * dz <= tol * tol; }
+
         public delegate int OldAt(int i, bool group);
         public const int kMaxObjects = 4096;   // = native CL_CARRY_MAXOBJ
 

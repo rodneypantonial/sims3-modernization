@@ -96,6 +96,13 @@ ops 6-9, `ClCarryWrite` thunk (managed `CarryEmit` via mono_runtime_invoke 0xEA1
 0x4DDAB0 / 0x7D7840), `ClCarryInstall`. Live only with `[Clouded] CarrySaveArmed=1` (default 0 in every ini until queues (a)-(e)
 PASS; then ON per Rodney 2026-12-11). Queues: (a) round trip + census, (b) mod-off load, (c) 3-day catch-up, (d) fallback
 (touched lot, travel save), (e) forced post-pick failure (`CarryFailTest=1`): previous .sims3 byte-identical, `.bad` left.
+Gates added 2026-12-11 (fifth agent): (a) `carry_diff` after the carry save (tools/harness/carry-diff.ts, selftest + 7/7 mutants):
+for every `OK   clouded: carry write` lot the new save's 0x4D1A5589 record equals the page-out cache (`saveload-source.nhd`) except
+the group index and each script index (found as ClCarryIds / ClCarryBuild find them, ported), and 0x05ED1226 / 0xB125533A are
+byte-equal; 0 carried lots = error (hollow). (d) touched lot: `carry-touch` places a stereo on one held, not exempt lot
+(household / unknown scope refused via `CarryExempt`), save d1 must page it in (`why=touched`, logRequire), reload,
+`carry-touchcheck` finds the stereo within 0.25 m (`CloudedCarryCore.Near`, 3 new mutants killed). Statics across the reload
+as catchuppick [verified: clouded-alarmcarry repros].
 
 ## 8. v2 design: carry born and re-clouded lots (cached script blobs)
 

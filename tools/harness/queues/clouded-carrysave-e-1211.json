@@ -365,6 +365,15 @@
         "FAIL clouded: carry write lot=0x0000000100000001 objects=12 keys=3 bytes=4096",
         "OK   clouded: carry write lot=0x0000000100000001 objects=0 keys=3 bytes=4096"
       ]
+    },
+    "^ts3native 0.36.343-cc1208z ": {
+      "match": [
+        "ts3native 0.36.343-cc1208z loaded"
+      ],
+      "noMatch": [
+        "ts3native 0.36.342-cc1208y loaded",
+        "ts3native 0.36.343-cc1208zz loaded"
+      ]
     }
   },
   "jobs": [
@@ -373,7 +382,7 @@
       "note": "[carrysave-e] CarryFailTest=1: FAIL clouded: carry write, save failed, previous .sims3 sha256 equal, <name>.sims3.bad present. The FAIL log line is expected (logRequire), not a job failure.",
       "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
       "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -398,6 +407,7 @@
         "repro": "clouded-carrysave-e-bp"
       },
       "logRequire": {
+        "^ts3native 0.36.343-cc1208z ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=1 ": 1,

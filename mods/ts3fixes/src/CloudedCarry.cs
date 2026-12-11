@@ -5,6 +5,8 @@ using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Objects.Electronics;
+using Sims3.Gameplay;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -134,6 +136,57 @@ namespace Ts3Fixes
             if (!sCarry.TryGetValue(id, out t0)) return false;
             ulong v = (ulong)CloudedCarryCore.RowT0(true, t0);
             return CloudedIc.DeferStage(5, Lo(id), Hi(id), (uint)v, (uint)(v >> 32), 0) > 0;
+        }
+
+        // ---- harness (queue d, docs/1001 §5 touched lot): carry-touch places a stereo on one deferred, not exempt lot (the change);
+        // the next save must page that lot in (why=touched) and write it with the stereo; carry-touchcheck after the reload pages the
+        // lot in when it is out again and finds the stereo where it was placed. Statics live across the reload (as catchuppick). Test only.
+        static ulong sCarryTouchLot;
+        static Vector3 sCarryTouchPos;
+
+        static string CarryTouchOp(string op)
+        {
+            if (!CslNative()) return "clouded-carry: " + op + " unavailable";
+            if (op == "carry-touch")
+            {
+                Lot pick = null;
+                for (int i = 0; i < CloudedIc.Count() && pick == null; i++)
+                {
+                    ulong id = CloudedIc.Id(i);
+                    Lot l = null;
+                    try { l = CslDeferred(id) ? LotManager.GetLot(id) : null; } catch (Exception) { }
+                    if (l != null && !l.IsWorldLot && !CarryExempt(l) && !CarryTouched(l)) pick = l;   // household / unknown scope refused
+                }
+                if (pick == null) return "clouded-carry: touch lot=none (no deferred, not exempt, untouched lot)";
+                Stereo st = null;
+                try
+                {
+                    st = GlobalFunctions.CreateObjectOutOfWorld(new ResourceKey(0x49BuL, 0x319E4F1Du, 0u)) as Stereo;
+                    Vector3 pos = pick.GetCenterPosition(), fwd = Vector3.UnitZ;
+                    if (st != null && GlobalFunctions.FindGoodLocationNearby(st, ref pos, ref fwd) && LotManager.GetLotAtPoint(pos) == pick)
+                    { st.SetPosition(pos); st.SetForward(fwd); st.AddToWorld(); }
+                    else if (st != null) { st.Destroy(); st = null; }
+                }
+                catch (Exception x) { DiagLine("clouded-carry: touch threw " + x.GetType().Name); st = null; }
+                if (st == null || st.LotCurrent != pick) return "clouded-carry: touch lot=0x" + pick.LotId.ToString("X16") + " placed=0";
+                sCarryTouchLot = pick.LotId; sCarryTouchPos = st.Position;
+                string r = "clouded-carry: touch lot=0x" + pick.LotId.ToString("X16") + " placed=1 touched=" + (CarryTouched(pick) ? 1 : 0);
+                DiagLine(r);
+                return r;
+            }
+            // carry-touchcheck
+            ulong lid = sCarryTouchLot;
+            if (lid == 0) return "clouded-carry: touchcheck lot=none (no carry-touch before)";
+            bool wasOut = CslDeferred(lid);
+            if (wasOut && !CbPageIn(lid, "harness carry-touchcheck")) return "clouded-carry: touchcheck lot=0x" + lid.ToString("X16") + " in no";
+            Lot lot = LotManager.GetLot(lid);
+            int found = 0;
+            if (lot != null)
+                foreach (Stereo s in lot.GetObjects<Stereo>())
+                    if (s != null && CloudedCarryCore.Near(s.Position.x - sCarryTouchPos.x, s.Position.y - sCarryTouchPos.y, s.Position.z - sCarryTouchPos.z, 0.25f)) found++;
+            string c = "clouded-carry: touchcheck lot=0x" + lid.ToString("X16") + " wasout=" + (wasOut ? 1 : 0) + " found=" + found;
+            DiagLine(c);
+            return c;
         }
 
         static void CarryReset() { sCarry.Clear(); sCarryTries.Clear(); try { if (CslNative() && CloudedIc.Version() >= 14) CloudedIc.Carry(3, 0, 0); } catch (Exception) { } }

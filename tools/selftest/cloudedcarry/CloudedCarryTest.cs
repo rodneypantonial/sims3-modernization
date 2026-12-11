@@ -59,6 +59,12 @@ static class CloudedCarryTest
         CloudedCarryCore.OldAt endless = delegate(int i, bool g) { return g ? 3 : 256; };
         Eq(CloudedCarryCore.MapOk(held, heldG, endless) ? 1 : 0, 0, "over kMaxObjects refused");
         if (CloudedCarryCore.Name(CloudedCarryCore.kWhyExempt) != "household" || CloudedCarryCore.Name(0) != "carry") { Console.WriteLine("FAIL names"); bad++; }
+        // Near (queue d touch check): inside, on the edge, outside on each axis, negative tolerance never near
+        Eq(CloudedCarryCore.Near(3f, 0f, 4f, 5f) ? 1 : 0, 1, "near on the edge");
+        Eq(CloudedCarryCore.Near(3f, 0f, 4.01f, 5f) ? 1 : 0, 0, "just outside");
+        Eq(CloudedCarryCore.Near(0f, 6f, 0f, 5f) ? 1 : 0, 0, "outside on y");
+        Eq(CloudedCarryCore.Near(-6f, 0f, 0f, 5f) ? 1 : 0, 0, "outside on -x");
+        Eq(CloudedCarryCore.Near(0f, 0f, 0f, -1f) ? 1 : 0, 0, "negative tolerance");
         Console.WriteLine(bad == 0 ? "cloudedcarry: PASS" : "cloudedcarry: " + bad + " FAIL");
         return bad == 0 ? 0 : 1;
     }
