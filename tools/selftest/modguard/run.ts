@@ -76,7 +76,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(inst.includes('[Tunable] public static bool kCloudedModGuardLog = true;'), 'M switch defaults on');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardG1 = true;'), 'G1 switch defaults ON (fold 1208z: all clouding ON)');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardG2 = true;'), 'G2 switch defaults ON (fold 1208z: all clouding ON)');
-  need(xml.includes('<kCloudedModGuardLog value="True" />') && xml.includes('<kCloudedModGuardG1 value="False" />') && xml.includes('<kCloudedModGuardG2 value="False" />'), 'tuning XML defaults');
+  need(xml.includes('<kCloudedModGuardLog value="True" />') && xml.includes('<kCloudedModGuardG1 value="True" />') && xml.includes('<kCloudedModGuardG2 value="True" />'), 'tuning XML defaults');
   need(/static void ApplyModGuard\(\)\s*\{\s*if \(!Instantiator\.kCloudedModGuardG1\) return;/.test(mg), 'G1 hooks patched only with the switch');
   need(s['Fixes.cs'].includes('ApplyModGuard();  //') && s['Fixes.cs'].indexOf('ApplyModGuard();  //') > s['Fixes.cs'].indexOf('internal static void ApplyTuned(string when)') && s['Fixes.cs'].indexOf('ApplyModGuard();  //') < s['Fixes.cs'].indexOf('static void TunedLog('), 'ApplyModGuard called from ApplyTuned (after the tuning load)');
   need(/static bool MgLogOn\(\) \{ return Instantiator\.kCloudedModGuardLog && Instantiator\.kCloudedFrozenPageOut; \}/.test(mg), 'M needs both switches');

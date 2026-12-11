@@ -105,6 +105,9 @@ namespace Ts3Fixes
                 try { done = CbStoneOn() && CbStoneSpawn(); }
                 catch (Exception x) { DiagLine("cloudedborn: weather stone threw " + x.GetType().Name + ": " + x.Message); done = WeatherStone.Instance != null; }
                 if (!done) SpawnOrig();
+                // 1208z fix: c4de5b063 retired this with the stone patch stack, but a stone EA spawns on a lot whose born check is
+                // still pending is then counted as an extra object; the pin below stays (both intents: pin the lot, keep the spawn)
+                try { CbKeepLate(WeatherStone.Instance); } catch (Exception) { }
                 if (StonePinOn()) { try { StonePinLive("spawn"); } catch (Exception) { } }
             }
             public static void SpawnOrig() { } // receives WeatherStone.TrySpawnWeatherStone's original body

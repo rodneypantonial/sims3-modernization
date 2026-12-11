@@ -125,6 +125,19 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
   if (wiredOk(born.replace('CbSpotTwins(id, objs, lotIds)', '0')) || wiredOk(born.replace('led.Alias[pair[i]] = sI[i];', ''))) { console.log('FAIL §219.2 wiring mutant survived'); process.exit(1); }
   console.log('§219.2 spot twin rule wired, 2 mutants killed');
 }
+// docs/370 §220.4: the mark records each piece's set, the page-in pairs after the spot twin rule and before the count is read
+{
+  const msOk = (b: string) => {
+    const fin = b.slice(b.indexOf('static void CbFinish('));
+    const s = fin.indexOf('int twins = CbSettleKept('), p = fin.indexOf('CbPageInMovieSetPaired(id, st);'), c = fin.indexOf('int count = st.Count;');
+    return b.includes('CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);') && s >= 0 && s < p && p < c
+      && b.includes('int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);') && b.includes('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);');
+  };
+  if (!msOk(born)) { console.log('FAIL §220.4: MovieSet pairing not wired'); process.exit(1); }
+  const msMut = [born.replace(' CbMovieSetMark(lot.LotId, st.Ids, st.Classes);', ''), born.replace('            CbPageInMovieSetPaired(id, st);', ''), born.replace('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);', '')];
+  if (msMut.some(msOk)) { console.log('FAIL §220.4 wiring mutant survived'); process.exit(1); }
+  console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
+}
 // docs/408 season settings live: the season log keeps each transition's previous season (EA skips disabled seasons) and the
 // plant catch-up passes it to SeasonAt; mutants with either piece dropped must fail the same check.
 {
@@ -274,6 +287,13 @@ for (const k of ['"Plant.EvaluatePlantGrowth"', '"HarvestPlant.DeleteHarvestable
 console.log('catch-up gated, household / unknown skip, one-shot order ok');
 
 const mutants: [string, string, string][] = [
+  // docs/370 §220.4 MovieSetPiece pairing
+  ['movieset: any set pairs', 'kPar[j] != mPar[i] || !kSlotted[j]', '!kSlotted[j]'],
+  ['movieset: any class pairs', 'kCls[j] != kMovieSetPiece || ', ''],
+  ['movieset: off-slot pairs', 'kPar[j] != mPar[i] || !kSlotted[j]', 'kPar[j] != mPar[i]'],
+  ['movieset: missing always pairs', 'used[j] = true; r[i] = j; break;', 'used[j] = true; r[i] = j; break;\n                }\n                if (r[i] < 0) r[i] = 0;\n                {'],
+  ['movieset: alive mark pairs', 'if (mPar[i] == 0 || !mGone[i] || now.ContainsKey(mIds[i])) continue;', 'if (mPar[i] == 0 || now.ContainsKey(mIds[i])) continue;'],
+  ['movieset: one spawn pairs twice', 'used[j] = true; r[i] = j; break;', 'r[i] = j; break;'],
   // docs/370 §54.6 catch-up items
   ['catch-up item matches the item name', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 0; i < row.Length; i++) if (row[i] == key) return row[0];'],
   ['catch-up item skips its first callback', 'for (int i = 1; i < row.Length; i++) if (row[i] == key) return row[0];', 'for (int i = 2; i < row.Length; i++) if (row[i] == key) return row[0];'],

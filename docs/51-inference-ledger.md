@@ -9945,3 +9945,10 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   page-in start (`ClRemapDrainNative`, logged). With ts3fixes asking (ops 5, 10, 13) the pairs stay for it. Test: selftest, 300 collisions, none lost.
 - I-1211-rsv-3 [inferred] An id saved in an earlier session can only recur if the generator `0x7CFC00` clock bits recur (verified: clock plus counter plus
   16-bit value, V-631-2; the clock units and wrap are not read). Test: counter reads 0 across load-check runs.
+
+## 839. 1208z fixes: hidden combo piece career, MovieSetPiece pairing (2026-12-12, docs/370 §220.1 and §220.4; built, not run)
+- I-839-1 [verified, decompiled] `ComboRabbitHole.AddComboPiece` creates the piece with `CreateObjectOutOfWorld`; `RabbitHole.OnCreation` sets the saved field `RabbitHoleProxy` to the combo building; `CareerLocation.Owner` is the piece. Test: `bp-careers-settle-keep` Lala row equal after the combined build.
+- I-839-2 [inferred] Only the hidden piece's `mLotCurrent` flips (combo lot -> FFFFFFFFFFFFFFFF) between loads; the career keeps its building (same off-world position, same owner type). The object id is not logged, so the piece identity across loads rests on lot + position + piece type. Test: same job, key line `lot/x,z#Type` equal at both loads.
+- I-839-3 [inferred] After a page-in the combo's pieces are re-made with the combo, so `CiAttach` finds the career location through the building's `ContainedRabbitholes` (piece ids after a page-in not logged). Test: a re-cloud of a combo lot with an NPC career, career row equal.
+- I-839-4 [verified, decompiled `MovieSet.UpdateVisualState`] It destroys the object in containment slot 0xA820F8A6 and creates `movieSetPiece<theme>` there; the new piece is a kept spawn, left out of the count at the mark. A mark taken with the piece already off the slot records nothing (stays differs, fails closed). Test: Bridgeport Backlot census `objects=` equal in `bp-careers-settle-keep`.
+- Mutants: CloudedIdentityCore.cs 71/71 and CloudedCore.cs 190/190 killed, recorded with `gate-check.ts --record-mutation` (real selftest runs, 2026-12-12).

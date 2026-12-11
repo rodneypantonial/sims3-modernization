@@ -509,7 +509,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbKeepLive.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
+            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbKeepLive.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
@@ -641,7 +641,7 @@ namespace Ts3Fixes
                             CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));   // docs/990: once per keep row
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
-                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);
+                        sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);
                         FpMark(lot, lot.LotId, markSp);   // docs/370 §145 (kCloudedBornIdentity; nothing when off)
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
@@ -1078,9 +1078,27 @@ namespace Ts3Fixes
         // §209 / §219: rowFlags = the row's flags read before the page-in; on a §56 keep row the objects native found live at the
         // page-in are the row's kept originals (lot content), never kept spawns; exact in every session (no mark ids needed).
         // hidIds = the page-in's native-only ids (docs/1000 N rows); the kept spawns become S rows of the same ledger.
+        // docs/370 §56.6: the door jigs the lot's rabbit holes own now, read per hole and door slot (RabbitHole.DeriveAndSetupDoors
+        // makes one per slot at OnCreation / OnLoad; a combo piece's slots are on its proxy). A jig no hole owns stays a spawn.
+        static Dictionary<ulong, bool> CbDoorJigs(ulong id)
+        {
+            Dictionary<ulong, bool> d = new Dictionary<ulong, bool>();
+            Lot lot = LotManager.GetLot(id);
+            if (lot == null) return d;
+            foreach (RabbitHole rh in lot.GetObjects<RabbitHole>())
+            {
+                RabbitHole px = rh == null || rh.HasBeenDestroyed ? null : rh.RabbitHoleProxy ?? rh;
+                if (px == null || px.SlotToSlotInfo == null) continue;
+                foreach (RabbitHole.SlotInfo si in px.SlotToSlotInfo.Values)
+                    if (si.Footprint is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig && !si.Footprint.HasBeenDestroyed) d[si.Footprint.ObjectId.Value] = true;
+            }
+            return d;
+        }
         static void CbKeptNote(ulong id, List<GameObject> spKept, Dictionary<ulong, bool> hidIds, uint rowFlags, Dictionary<ulong, bool> live)
         {
-            spKept = spKept.FindAll(g => !CbKeptIdAssert(id, g.ObjectId, "note"));   // §56.5 identity first, then the §219 live-original split
+            Dictionary<ulong, bool> jigs = CbDoorJigs(id);   // §56.6: EA remakes a hole's door jigs with new ids each load: lot content, as the mark counted them
+            if (hidIds != null) foreach (ulong j in jigs.Keys) hidIds.Remove(j);
+            spKept = spKept.FindAll(g => !jigs.ContainsKey(g.ObjectId.Value) && !CbKeptIdAssert(id, g.ObjectId, "note"));   // §56.5 identity first, then the §219 live-original split
             List<GameObject> spawns = new List<GameObject>();
             foreach (GameObject g in spKept) if (!CloudedCore.KeepLiveOriginal(rowFlags, live != null && live.ContainsKey(g.ObjectId.Value))) spawns.Add(g);
             if (spawns.Count < spKept.Count) CbDiag("cloudedborn: keep-row lot=0x" + id.ToString("X16") + " originals=" + (spKept.Count - spawns.Count) + " spawns=" + spawns.Count + " (lot content, not kept)");
@@ -1265,7 +1283,8 @@ namespace Ts3Fixes
             foreach (GameObject g in objs)
             {
                 // a vehicle may be a household's car: never moved (household untouched)
-                if (g.Parent != null || !g.InWorld || g is Sims3.Gameplay.Objects.Vehicles.IOwnableVehicle || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0)) continue;
+                // a rabbit hole's door jig stays at the door slot EA put it on (§56.6)
+                if (g.Parent != null || !g.InWorld || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig || g is Sims3.Gameplay.Objects.Vehicles.IOwnableVehicle || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0)) continue;
                 try
                 {
                     Vector3 pos = g.Position, fwd = g.ForwardVector, was = pos;
@@ -1751,6 +1770,76 @@ namespace Ts3Fixes
         // docs/370 §167 (SU De Anda Hall AdultBicycle in its BikeRack): a marked object that is alive but on no lot (a Sim rides or
         // carries it) left after the page-in, as live churn; it counts as still there. Scoped: on a lot, destroyed or never marked
         // stays a difference. Needs the mark ids (kCloudedBornIdentity) aligned with the mark classes.
+        // docs/370 §220.4: per marked lot, its MovieSetPiece ids -> the MovieSet holding each in EA's containment slot (at the mark)
+        static readonly Dictionary<ulong, Dictionary<ulong, ulong>> sCbMsPar = new Dictionary<ulong, Dictionary<ulong, ulong>>();
+        static void CbMovieSetMark(ulong lot, List<ulong> ids, List<string> cls)
+        {
+            sCbMsPar.Remove(lot);
+            if (ids == null || cls == null || ids.Count != cls.Count) return;
+            Dictionary<ulong, ulong> par = null;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (cls[i] != CloudedCore.kMovieSetPiece) continue;
+                try
+                {
+                    GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(ids[i]));
+                    Sims3.Gameplay.Objects.RabbitHoles.MovieSet p = g != null ? g.Parent as Sims3.Gameplay.Objects.RabbitHoles.MovieSet : null;
+                    if (p == null || Slots.GetContainedObject(p.ObjectId, CloudedCore.kMovieSetSlot) != g.ObjectId) continue;
+                    if (par == null) par = new Dictionary<ulong, ulong>();
+                    par[ids[i]] = p.ObjectId.Value;
+                }
+                catch (Exception) { }
+            }
+            if (par != null) sCbMsPar[lot] = par;
+        }
+
+        // §220.4 at a page-in: a marked piece EA's UpdateVisualState replaced is counted back with its mark class and level when the
+        // replacement (a kept spawn) sits in the same set's slot; one movieset-paired line each. Anything else still reads differs.
+        static int CbPageInMovieSetPaired(ulong id, CbLotState st)
+        {
+            Dictionary<ulong, ulong> par; List<ObjectGuid> keep; List<ulong> markIds; List<string> markLv;
+            if (!sCbMsPar.TryGetValue(id, out par) || !sCbKept.TryGetValue(id, out keep) || keep.Count == 0) return 0;
+            sCbMarkIds.TryGetValue(id, out markIds); sCbMarkLv.TryGetValue(id, out markLv);
+            ulong[] mI = new ulong[par.Count], mP = new ulong[par.Count]; bool[] mG = new bool[par.Count];
+            int i = 0;
+            foreach (KeyValuePair<ulong, ulong> e in par)
+            {
+                mI[i] = e.Key; mP[i] = e.Value;
+                GameObject g = null;
+                try { g = GameObject.GetObject<GameObject>(new ObjectGuid(e.Key)); } catch (Exception) { }
+                mG[i] = g == null || g.HasBeenDestroyed;
+                i++;
+            }
+            int n = keep.Count;
+            ulong[] kI = new ulong[n], kP = new ulong[n]; string[] kC = new string[n]; bool[] kS = new bool[n];
+            for (int j = 0; j < n; j++)
+            {
+                kI[j] = keep[j].Value;
+                try
+                {
+                    GameObject g = GameObject.GetObject<GameObject>(keep[j]);
+                    if (g == null || g.HasBeenDestroyed) continue;
+                    kC[j] = g.GetType().FullName;
+                    Sims3.Gameplay.Objects.RabbitHoles.MovieSet p = g.Parent as Sims3.Gameplay.Objects.RabbitHoles.MovieSet;
+                    if (p == null) continue;
+                    kP[j] = p.ObjectId.Value; kS[j] = Slots.GetContainedObject(p.ObjectId, CloudedCore.kMovieSetSlot) == g.ObjectId;
+                }
+                catch (Exception) { }
+            }
+            Dictionary<ulong, bool> now = new Dictionary<ulong, bool>(); foreach (ulong v in st.Ids) now[v] = true;
+            int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);
+            int added = 0;
+            for (i = 0; i < pair.Length; i++)
+            {
+                if (pair[i] < 0) continue;
+                int at = markIds != null ? markIds.IndexOf(mI[i]) : -1;
+                st.Ids.Add(mI[i]); st.Classes.Add(CloudedCore.kMovieSetPiece); st.Lv.Add(at >= 0 && markLv != null && at < markLv.Count ? markLv[at] : CloudedCore.kMovieSetPiece + "@L0"); st.Count++; added++;
+                CbDiag(CloudedCore.MovieSetPairLine(id, mI[i], kI[pair[i]], mP[i]));
+            }
+            if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
+            return added;
+        }
+
         static void CbLeftDuringWait(ulong id, CbLotState st)
         {
             List<ulong> ids; List<string> cls, lv;
@@ -1810,6 +1899,7 @@ namespace Ts3Fixes
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited
             int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
+            CbPageInMovieSetPaired(id, st);   // §220.4: after the spot twin rule, so the paired mark id is no layer row there
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;

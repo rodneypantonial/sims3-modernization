@@ -410,8 +410,11 @@ namespace Ts3Fixes
         {
             try
             {
-                if (owner != null && owner.LotCurrent != null)
-                    return owner.LotCurrent.LotId.ToString("X16") + "/" + (int)Math.Round(owner.Position.x) + "," + (int)Math.Round(owner.Position.z);
+                RabbitHole px = owner is RabbitHole ? ((RabbitHole)owner).RabbitHoleProxy : null;
+                bool piece = px != null && px != owner && px.LotCurrent != null;   // docs/370 §220.1: hidden combo piece, keyed by its building
+                if (owner != null && (piece || owner.LotCurrent != null))
+                    return CloudedIdentityCore.CareerOwnerKey(piece ? 0 : owner.LotCurrent.LotId, owner.Position.x, owner.Position.z, piece,
+                        piece ? px.LotCurrent.LotId : 0, piece ? px.Position.x : 0, piece ? px.Position.z : 0, owner.GetType().Name);
                 int n = (int)CloudedIc.RhRec(-1, 0);
                 for (int i = 0; i < n; i++)
                     if ((CloudedIc.RhRec(i, 2) | (ulong)CloudedIc.RhRec(i, 3) << 32) == og.Value)

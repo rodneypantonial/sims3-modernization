@@ -22,7 +22,7 @@ function run(src: string, tag: string): boolean {
   } catch { return false; }
 }
 
-const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
+const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n');   // CRLF checkouts (core.autocrlf): the mutation anchors are LF
 if (!run(sb, '')) process.exit(1);
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');

@@ -1002,10 +1002,33 @@ static class CloudedCensusTest
     }
     static CloudedCore.ReachRef R(string op, string type, string member, string callee) { CloudedCore.ReachRef r = new CloudedCore.ReachRef(); r.Op = op; r.Type = type; r.Member = member; r.Callee = callee; return r; }
 
+    // docs/370 §220.4: a marked MovieSetPiece EA's UpdateVisualState replaced pairs with the kept piece in the same set's slot only
+    static void MovieSetPairing()
+    {
+        string P = CloudedCore.kMovieSetPiece;
+        Dictionary<ulong, bool> now = new Dictionary<ulong, bool>(); now[1] = true;
+        ulong[] mI = { 0xF875 }, mP = { 0xF590 }; bool[] gone = { true };
+        // 1208z bp-careers-settle-keep 0xF590003350CDCE20: Crates piece gone, the new theme piece kept in the same set's slot
+        int[] r = CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true });
+        Check(r.Length == 1 && r[0] == 0, "movieset: replacement in the same set's slot pairs");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[0], new string[0], new ulong[0], new bool[0])[0] == -1, "movieset: a piece missing with no replacement still differs");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xAAAA }, new[] { true })[0] == -1, "movieset: a replacement in a different set does not pair");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { false })[0] == -1, "movieset: a kept piece off the containment slot does not pair");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { "Sims3.Gameplay.Objects.Decorations.Sculpture" }, new ulong[] { 0xF590 }, new[] { true })[0] == -1, "movieset: another class in the slot does not pair");
+        Check(CloudedCore.MovieSetPair(mI, mP, new[] { false }, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true })[0] == -1, "movieset: a marked piece still alive (not replaced) does not pair");
+        Dictionary<ulong, bool> has = new Dictionary<ulong, bool>(); has[0xF875] = true;
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, has, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true })[0] == -1, "movieset: a marked piece on the lot now is not paired");
+        Check(CloudedCore.MovieSetPair(new ulong[] { 0xF875 }, new ulong[] { 0 }, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0 }, new[] { true })[0] == -1, "movieset: a piece with no recorded set does not pair");
+        int[] two = CloudedCore.MovieSetPair(new ulong[] { 0xA1, 0xA2 }, new ulong[] { 0xF590, 0xF590 }, new[] { true, true }, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true });
+        Check(two[0] == 0 && two[1] == -1, "movieset: one replacement pairs one marked piece");
+        Check(CloudedCore.MovieSetPairLine(0xF590003350CDCE20, 1, 2, 3) == "cloudedborn: movieset-paired lot=0xF590003350CDCE20 mark=0x0000000000000001 kept=0x0000000000000002 set=0x0000000000000003", "movieset: pair line");
+    }
+
     static void Main()
     {
         Generic();
         RandomEquivalence();
+        MovieSetPairing();
         // EA's Lot.UpdateVirtualResidentialSlots formula at the mark (bp-publicroom c1205c10)
         Check(CloudedCore.AptSlots(true, true, true, false) && CloudedCore.AptSlots(true, true, false, true), "apt slots: residential + PublicRoomMarker + NPC door or elevator");
         Check(!CloudedCore.AptSlots(true, true, false, false), "apt slots: marker without NPC door or elevator = not an apartment unit (EA clears the flag)");
