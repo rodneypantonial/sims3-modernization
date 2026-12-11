@@ -10,6 +10,7 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Situations;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using Sims3.SimIFace.CAS;
 using FM = Ts3Fixes.FarSimModel;
 
 namespace Ts3Fixes
@@ -50,6 +51,15 @@ namespace Ts3Fixes
 
         static bool LgFloorOn() { return ShortcutOn("farsimfloor") && sFs != null && FsoLive(); }
         static void LgReset() { sLg.Clear(); sLgHour = -1; }
+        // [9200-9215] liveness (fixes-9200, docs/registry.md): LivenessCore.K slot i at 9200 + i (FChecks .. Player), copied
+        // each far frame while a G switch is on so the harness reads them; 9228-9231 spare.
+        const int kLgSlots = 9200;
+        // Copies a core's long counters into the shared counter array (clamped to int).
+        static void KMirror(long[] k, int at, int n)
+        {
+            int[] c = PatchCounters();
+            for (int i = 0; i < n; i++) c[at + i] = k[i] > int.MaxValue ? int.MaxValue : (int)k[i];
+        }
 
         // G5: the go-far / far-take exclusion of a Social Clubs id (0: none).
         static int LgClubExcl(SimDescription d)
@@ -64,6 +74,7 @@ namespace Ts3Fixes
         {
             sLgFrame++;
             bool floor = LgFloorOn(), visit = ShortcutOn("farsimvisitt4") && Ft4On(), club = ShortcutOn("clubkeep");
+            if (floor || visit || club || ShortcutOn("npcpartyhost")) KMirror(sLg.K, kLgSlots, LivenessCore.kK);
             if (!floor && !visit && !club) return;
             try
             {
@@ -84,6 +95,43 @@ namespace Ts3Fixes
 
         // agent / harness: the counts now
         public static string LivenessStatus() { return sLg.Line("now"); }
+
+        // harness (test-only, stress, labelled in the queue; docs/1002 G3): EA's own NPC party start (NpcParty.StartNpcParty's body:
+        // ReadyNpcPartyHostAndGuests -> ChooseHostAndGuests -> G3 hook, then the NpcParty ctor; invites follow EA's schedule) with
+        // the candidate hosts limited to T4 records that LgT4 would wake now (NPC, no Sim, off screen, past R_far). Household,
+        // selected and unknown-scope Sims are never hosts (LgT4 refuses them); EA picks guests and invites as in play.
+        //   npcparty-t4[:<hours>]  party in <hours> sim hours (default 2); refused when EA already has a party scheduled
+        public static string LivenessOp(string op)
+        {
+            if (op == null || !op.StartsWith("npcparty-t4")) return "liveness: REFUSED unknown op " + op;
+            try
+            {
+                Type t = typeof(NpcParty);
+                FieldInfo cur = t.GetField("sNpcParty", BindingFlags.Static | BindingFlags.NonPublic);
+                if (cur == null || cur.GetValue(null) != null) return "npcparty-t4: REFUSED " + (cur == null ? "no sNpcParty field" : "EA party already scheduled");
+                List<SimDescription> hosts = new List<SimDescription>();
+                int dist;
+                foreach (ulong id in sFt4.Ids()) { SimDescription d = LgT4(id, out dist); if (d != null && d.LotHome != null) hosts.Add(d); }
+                if (hosts.Count == 0) return "npcparty-t4: REFUSED no T4 host (t4 " + sFt4.Ids().Count + ")";
+                long host0 = sLg.K[LivenessCore.PHost], hostNo0 = sLg.K[LivenessCore.PHostNo];
+                object[] a = { Party.PartyType.NpcParty, hosts, null, null };
+                MethodInfo ready = t.GetMethod("ReadyNpcPartyHostAndGuests", BindingFlags.Static | BindingFlags.NonPublic);
+                if (ready == null || !(bool)ready.Invoke(null, a)) return "npcparty-t4: REFUSED EA found no host and guests (candidates " + hosts.Count + ", host " + (sLg.K[LivenessCore.PHost] - host0) + " hostNo " + (sLg.K[LivenessCore.PHostNo] - hostNo0) + ")";
+                Sim host = (Sim)a[2];
+                List<SimDescription> guests = (List<SimDescription>)a[3];
+                float h = 2f;
+                if (op.Length > 12) float.TryParse(op.Substring(12), out h);
+                DateAndTime at = new DateAndTime(SimClock.CurrentTicks + SimClock.ConvertToTicks(h, TimeUnit.Hours));
+                ConstructorInfo ctor = t.GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new Type[] { typeof(Lot), typeof(Sim), typeof(List<SimDescription>), typeof(OutfitCategories), typeof(DateAndTime), typeof(Party.PartyType) }, null);
+                if (ctor == null) return "npcparty-t4: REFUSED no NpcParty ctor";
+                cur.SetValue(null, ctor.Invoke(new object[] { host.LotHome, host, guests, OutfitCategories.Everyday, at, Party.PartyType.NpcParty }));
+                return "npcparty-t4: ok host=0x" + host.SimDescription.SimDescriptionId.ToString("X16") + " lot=0x" + host.LotHome.LotId.ToString("X16")
+                    + " guests " + (guests != null ? guests.Count : 0) + " candidates " + hosts.Count + " woke " + (sLg.K[LivenessCore.PHost] - host0) + " player " + sLg.K[LivenessCore.Player];
+            }
+            catch (ResetException) { throw; }
+            catch (Exception x) { Exception e = x.InnerException ?? x; return "npcparty-t4: ERROR " + e.GetType().Name + ": " + e.Message; }
+        }
 
         static int LgRadiusCm() { return (int)(kCldFarM * 100f); }
 

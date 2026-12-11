@@ -67,6 +67,10 @@ namespace Ts3Fixes
 
         // Live rule for a paged-out festival lot (the CbScan special rule). cached = the page-out snapshot of this lot exists (re-cloud
         // this session); a born festival lot without one keeps the old rule (due at once).
+        // docs/1002 G6: a born lot with no page-out snapshot is due at once when either fact makes it a festival lot: the festival sub
+        // type, or a SeasonalLotMarker seen at the born mark (before, a marker lot of another sub type was never due).
+        public static bool BornDue(bool festivalSub, bool markerAtMark) { return festivalSub || markerAtMark; }
+
         public static bool Due(bool on, bool cached, bool job, bool inWindow, bool kickPending)
         {
             if (!on || !cached) return true;

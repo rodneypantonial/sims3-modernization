@@ -300408,6 +300408,82 @@
     ]
   },
   {
+    "id": "world-liveness-party-bp",
+    "bug": "docs/1002 G3: an NPC party whose chosen host is a T4 record (no Sim) fails in EA (host.CreatedSim null, NpcParty.cs:1187-1191); npcpartyhost wakes the host first",
+    "fix": "npcpartyhost (G3, default off). Forced (stress, labelled): ts3fixes LivenessOp npcparty-t4 runs EA's own NPC party start (ReadyNpcPartyHostAndGuests + ctor) with the candidate hosts limited to T4 records LgT4 would wake (NPC, no Sim, off screen, past R_far); EA picks host and guests and issues invites. Never a household, selected or unknown-scope host.",
+    "save": "Baseline-BP",
+    "note": "world-liveness-bp plus one forced NPC party ~60 real s into the run (after far-sim parked Sims into T4). Pass = the op answers ok with woke >= 1 and player 0; the party then runs on EA's schedule 2 sim hours later inside the 2-day window.",
+    "expect": "npcparty-t4: ok ... woke 1 player 0; liveness lines host >= 1, errors 0, player 0",
+    "steps": [
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "note": "start clock"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 3,
+        "note": "camera target on the household lot for the whole run (L1/L2 radius is around the camera target)"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 60,
+        "note": "let far-sim park Sims into T4 records first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessOp",
+          "args": [
+            "npcparty-t4:2"
+          ]
+        },
+        "mustMatch": "^npcparty-t4: ok host=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} guests \\d+ candidates [1-9]\\d* woke [1-9]\\d* player 0$",
+        "waitS": 2,
+        "note": "forced NPC party with a T4 host (stress, labelled); EA invites as in play"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 2880,
+              "delta": true
+            }
+          ],
+          "everyS": 20,
+          "maxS": 3300
+        },
+        "note": "2 sim days from this step (until.delta: relative to the first answer)"
+      }
+    ]
+  },
+  {
     "id": "memload-bp",
     "bug": "docs/66 §3: memory breakdown at Bridgeport world load, clouding ON vs OFF (never measured)",
     "fix": "harness only (queue key memAtLoad, tools/harness/mem-at-load.ts)",

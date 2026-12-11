@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Ts3Fixes
 {
     // Game-independent rules of the world-liveness fixes G1, G2, G3, G5 (docs/1002 §3, §6; game side: Liveness.cs).
-    // No game types: offline selftest tools/selftest/liveness. Counts live in K (own array, the maintainer counter blocks
-    // are full; docs/1002 §6) and are logged by Line().
+    // No game types: offline selftest tools/selftest/liveness. Counts live in K (Liveness.cs mirrors them into counter slots 9200-9215, fixes-9200;
+    // docs/registry.md) and are logged by Line().
     public sealed class LivenessCore
     {
         // K slots: floor checks, floor short (live + pending under target), floor wakes T4, floor wakes T3, floor pushes

@@ -56,6 +56,8 @@ namespace Ts3Fixes
         // skips a stale handle; the marker's light and notice alarms) come back under their handles only through the carry
         static bool FlOn() { return Instantiator.kCloudedFestivalLots && CbSeasonOn() && AcOn(); }
         static void FlWorldReset() { sFlSnap.Clear(); FlTestNoDue = false; }
+        // docs/1002 G6: lots whose SeasonalLotMarker pin the born mark lifted (CldPinOf); cleared at world quit only (the mark runs at load)
+        static readonly Dictionary<ulong, bool> sFlBornMarker = new Dictionary<ulong, bool>();
 
         static bool FlReflect()
         {
@@ -172,7 +174,7 @@ namespace Ts3Fixes
         static bool FlDue(Lot lot)
         {
             FlSnap s;
-            if (!FlOn() || !sFlSnap.TryGetValue(lot.LotId, out s)) return lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival;
+            if (!FlOn() || !sFlSnap.TryGetValue(lot.LotId, out s)) return CloudedFestivalCore.BornDue(lot.CommercialLotSubType == CommercialLotSubType.kEP8_Festival, sFlBornMarker.ContainsKey(lot.LotId));
             bool window = CloudedFestivalCore.InWindow(SimClock.HoursPassedOfDay, s.Open, s.Close, FlLead());
             bool kick = FlTestNoDue ? false : CloudedFestivalCore.KickPending(s.Season, FlTarget(s.Items, false), s.Items);
             if (FlTestNoDue) window = false;

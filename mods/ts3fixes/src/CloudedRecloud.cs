@@ -138,7 +138,7 @@ namespace Ts3Fixes
             sRcQuitHold = false;
             sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
             RcUnitWorldQuit();
-            AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            AcWorldReset(); MrpWorldReset(); FlWorldReset(); sFlBornMarker.Clear();
         }
 
         static bool RcSpawnerLive(ulong id)   // §202: the spawner that made a pre-spawn object still exists
@@ -1269,6 +1269,7 @@ namespace Ts3Fixes
                 }
                 FpoGlobalRelease(id, true);
             }
+            if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)

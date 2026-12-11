@@ -139,7 +139,7 @@ performers are all kept. G6 [verified]: festival lots are held by CloudedFestiva
 CloudedFestivalLots.cs:111-139, CloudedRecloud.cs:636; frozen page-out inherits it via RcOut) and born lots by
 FlDue/SpecialDue (CloudedSpecial.cs:155); held only inside venue hours (+1 h lead), not festival start-to-end. Gaps:
 born lot with a festival marker but no festival sub type is never due (CloudedFestivalLots.cs:175); no re-check inside a
-frozen drop (CloudedRecloud.cs:1246); `FestivalRefused` (CloudedCore.cs:988) has no callers.
+frozen drop (CloudedRecloud.cs:1246); `FestivalRefused` (CloudedCore.cs:988) has no callers. All three fixed 2026-12-11, §6.1.3.
 
 Status (2026-12-11): built, gate done (selftest `tools/selftest/liveness`, mutants 23 killed / 3 equivalent, ledger
 §830), NOT run. Build `ts3fixes.package.liveness-g-1211`. LgReset runs in FsReset (world quit and far-sim switch off).
@@ -211,3 +211,36 @@ feature/world-liveness-g-1211 --json`; fix failing rows (re-record LivenessCore 
 session; its results were not read. Open: G3 wake not exercised (no NPC-party force step); FarTransit edge go-live not
 built; counters live in own arrays (maintainer counter blocks full, decision for Rodney); feature/world-liveness-1211
 (livecensus + queues) is merged into this branch, use this branch only.
+
+### 6.1.3 Main's decisions (2026-12-11), steps 1-3 built
+
+1. Counters: new maintainer block 9200-9999 (`tools/registry.ts` MAINT_FIXES, docs/registry.md; 9000-9199 left to the Dalexlol
+   import), `kCounterSlots` 10000. Reservation `fixes-9200` = 9200-9231: `LivenessCore.K` slot i at 9200 + i (FChecks .. Player,
+   9200-9215), `LiveCensusCore.K` at 9216-9226, livecensus errors 9227, 9228-9231 spare. The cores keep their own arrays (selftests and
+   mutants unchanged); `KMirror` copies them into the shared counter array: liveness each far frame while any G switch is on
+   (Liveness.cs LgFrame), livecensus after each sample / poll alarm (LiveCensus.cs). Lag at most one frame / one alarm [inferred].
+2. G6 festival-lot gaps fixed [verified in source]: (a) a born lot whose SeasonalLotMarker pin the born mark lifted is recorded
+   (CldPinOf -> `sFlBornMarker`, cleared at world quit only) and `FlDue` without a snapshot answers
+   `CloudedFestivalCore.BornDue(sub type festival, marker at mark)`, so a marker lot of another sub type pages in at once like a
+   festival sub-type lot (before: never due); (b) the frozen sliced page-out re-runs `FlRefusal` after its F steps (stepped only,
+   before RhRecloudGate): a window, kick or notice that opened while the lot was frozen keeps it loaded; (c) the dead
+   `CloudedCore.FestivalRefused` and its census selftest line are removed (Hold(on=false) is the M4 rule). "Held only inside venue
+   hours" is not a gap: EA's festival lot runs in its venue hours each day of the season (the window + 1 h lead, docs/398 speed
+   lead). Selftest `tools/selftest/festivalcloud` 81/81, coverage 98/98, mutants 48/48 killed (3 new for BornDue).
+3. G3 harness op `Ts3Fixes.Fixes.LivenessOp("npcparty-t4[:<h>]")` (test-only, stress, labelled): EA's own NPC party start
+   (`ReadyNpcPartyHostAndGuests` -> ChooseHostAndGuests -> G3 hook -> NpcParty ctor, sNpcParty set; EA invites on its schedule) with
+   candidate hosts limited to T4 records LgT4 would wake (NPC, no Sim, off screen, past R_far). Household, selected and unknown scope
+   are never hosts (LgT4 refuses them); refused when EA already has a party. Repro `world-liveness-party-bp` (world-liveness-bp + the
+   op ~60 s in), job `lv-g-correct-party` in world-liveness-correct-1211 (op ok woke >= 1 player 0, liveness host >= 1).
+4. Defaults: the four G switches stay OFF until world-liveness-abba-1211 passes (>= 0.9 per metric); then ON with clouding
+   (memory clouding-all-on-1210). Not changed here.
+5. Baseline-BP saves: backlog 32-restore-baseline-bp-saves.sh restores them at the next chain gap; dry-runs re-run after that
+   (until then the only preflight miss is "save Baseline-BP missing in Saves/").
+
+Static review (diff vs this section): mirror writes only 9200-9227 (inside kCounterSlots 10000); BornDue only widens "due" (pages
+in sooner, never keeps a festival lot out longer); the frozen re-check only adds a refusal path that the non-frozen pass already has;
+the op touches no household Sim (EA's own guest pick invites household Sims as in play, as any NPC party).
+Pre-mortem: CldPinOf runs in other census contexts too, so a non-born lot can be recorded (harmless: FlDue is asked only for born
+lots); the frozen re-check reads lot objects after FpoGlobalRelease (same as RhRecloudGate's refusal); `npcparty-t4` finds no T4 host
+60 s in on a quiet save (REFUSED line, job fails loudly, not hollow); reflection on the private ctor / static field breaks on a
+patch (ERROR line); counters lag the cores by one frame.

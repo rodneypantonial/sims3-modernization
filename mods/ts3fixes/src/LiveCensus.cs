@@ -70,8 +70,11 @@ namespace Ts3Fixes
         // agent "livecensus" (status): the end line now
         public static string LiveCensusStatus() { return sLcDay0 < 0f ? "livecensus: off" : sLc.Line("now", SimClock.ElapsedTime(TimeUnit.Days) - sLcDay0) + " errors " + sLcErrors; }
 
-        static void LcSampleSafe() { try { LcSample(); } catch (Exception) { sLcErrors++; } }
-        static void LcPollSafe() { try { LcPoll(); } catch (Exception) { sLcErrors++; } }
+        static void LcSampleSafe() { try { LcSample(); } catch (Exception) { sLcErrors++; } LcMirror(); }
+        static void LcPollSafe() { try { LcPoll(); } catch (Exception) { sLcErrors++; } LcMirror(); }
+        // [9216-9227] livecensus (fixes-9200): LiveCensusCore.K (Samples .. StreetPeak), then errors; read by the harness.
+        const int kLcSlots = 9216;
+        static void LcMirror() { KMirror(sLc.K, kLcSlots, LiveCensusCore.N); PatchCounters()[kLcSlots + LiveCensusCore.N] = sLcErrors; }
 
         static void LcSample()
         {
