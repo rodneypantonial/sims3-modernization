@@ -229,15 +229,21 @@ namespace Ts3Fixes
         static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }
         // docs/990 §3.5: keep kind "urnstone" (own off switch kCloudedKeepUrns); on, it replaces the born-urn park path (BuOn off)
         static bool CbKeepUrnOn() { return CbKeepOn() && Instantiator.kCloudedKeepUrns; }
-        static string CbKeepKind(GameObject g, Lot lot, bool hhExempt)
+        // docs/990 §3.2: M5 givers keep their partner set (own off switch kCloudedKeepRoleSets)
+        static bool CbKeepSetsOn() { return CbKeepOn() && Instantiator.kCloudedKeepRoleSets; }
+        static string[] CbChain(GameObject g)
+        {
+            List<string> c = new List<string>();
+            for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) c.Add(t.Name);
+            return c.ToArray();
+        }
+        static string CbKeepKind(GameObject g, Lot lot, bool hhExempt, List<string> partners)
         {
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return null;
             if (!CbKeepOn() || g is RabbitHole) return null;
             if (CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)) return "vehicle";
             if (CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)) return "urnstone";
-            if (!(g is Sims3.Gameplay.Interfaces.IRoleGiver)) return null;
-            for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return null;
-            return "role giver";
+            return CloudedCore.KeepRoleKind(CbKeepSetsOn(), g is Sims3.Gameplay.Interfaces.IRoleGiver, CbChain(g), partners, hhExempt || !lot.IsCommunityLot);   // role sets: community lots only (the role-giver pin rule, CldHookPin)
         }
 
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
@@ -271,6 +277,8 @@ namespace Ts3Fixes
             List<string> kinds = new List<string>();
             // docs/990 rules: the active household's home, or any home while the active household is not known, is never a keep row
             bool hhExempt = Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold;
+            List<string> partners = new List<string>();   // docs/990 §3.2: partner classes of the lot's M5 givers
+            if (CbKeepSetsOn() && !hhExempt && lot.IsCommunityLot) foreach (GameObject g in objs) if (g is Sims3.Gameplay.Interfaces.IRoleGiver) CloudedCore.KeepAddPartners(CbChain(g), partners);
             sCldLiftWb = wbKnown ? 1 : 0; sCldLiftSpawner = spawnerQuiet ? 1 : 0;
             try
             {
@@ -285,7 +293,7 @@ namespace Ts3Fixes
                         Lot owner = g.GetOwnerLot();
                         pins[i] = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId)) != null;
                     }
-                    string k = CbKeepKind(g, lot, hhExempt);
+                    string k = CbKeepKind(g, lot, hhExempt, partners);
                     kind[i] = k != null;
                     if (k != null && !kinds.Contains(k)) kinds.Add(k);
                     GameObject p = g.Parent as GameObject;

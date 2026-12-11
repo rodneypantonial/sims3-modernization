@@ -744,6 +744,38 @@ namespace Ts3Fixes
         }
         // a keep row of vehicles / urns only keeps the §42 de-sim lift of an NPC home (DesimClear stays); a row with a role giver
         // drops it (Sims on or bound for it page it in, §56.2)
+        // docs/990 §3.2 / docs/370 §217.2 (kCloudedKeepRoleSets): the partner classes an M5 giver (KeepNeedsOthers) reads on its own
+        // lot, kept with it instead of refusing the row [V decompiled 1.67: Piano.PushRoleStartingInteraction room BandInstruments,
+        // BarAdvanced.GetReviewText the lot's bars, BarProfessional extenders, ShowStage.FindNearestShowFloor / its rig, VelvetRopes
+        // the lot's ropes]. null = not an M5 giver.
+        public static string[] KeepPartners(string typeName)
+        {
+            switch (typeName)
+            {
+                case "Piano": return new[] { "BandInstrument" };
+                case "BarAdvanced": case "BarProfessional": case "PoolBar": return new[] { "BarAdvanced", "BarExtender" };
+                case "ShowStage": return new[] { "ShowFloor", "ShowStageRig" };
+                case "VelvetRopes": return new[] { "VelvetRopes" };
+            }
+            return null;
+        }
+        public static void KeepAddPartners(string[] chain, List<string> into)
+        {
+            foreach (string t in chain) { string[] p = KeepPartners(t); if (p != null) foreach (string x in p) if (!into.Contains(x)) into.Add(x); }
+        }
+        // role kind of one object (chain = its type names, most derived first): a plain giver "role giver" (§56, unchanged); an M5
+        // giver or a partner of an M5 giver on the lot "role set" when the switch is on and the lot is not exempt; else null (an
+        // M5 giver then refuses the row, as before)
+        public static string KeepRoleKind(bool setsOn, bool isGiver, string[] chain, List<string> lotPartners, bool hhExempt)
+        {
+            bool m5 = false;
+            foreach (string t in chain) if (KeepNeedsOthers(t)) m5 = true;
+            if (isGiver && !m5) return "role giver";
+            if (!setsOn || hhExempt) return null;
+            if (isGiver) return "role set";
+            if (lotPartners != null) foreach (string t in chain) if (lotPartners.Contains(t)) return "role set";
+            return null;
+        }
         // docs/990 §3.5 / docs/370 §217.1 keep kind "urnstone" (kCloudedKeepUrns): every urn on a lot that is not the household's (or any
         // lot while the household is unknown) is kept; its world-file script half binds as at any load, so no park / transplant runs
         public static bool KeepUrn(bool switchOn, bool isUrn, bool hhExempt)

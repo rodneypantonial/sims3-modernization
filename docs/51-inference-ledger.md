@@ -9652,3 +9652,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [inferred] A kept urn's world-file script half binds to its live native object as at any world load, so the 18 `GetObjects<Urnstone>` readers (docs/990 §2) and `SimDescription` lookups answer as vanilla without the §71.4 park / held set. Check: `ea-pins-keep-1211` TB job (keepkind urnstone rows, roundtrip census differs 0, scriptErrorsMax 0), then a resurrection-picker reader check.
 - [inferred] A ghost spawned by a kept urn's `mGhostAlarm` is a Sim on the lot and pages the rest of the cemetery in before it needs any other object (one pass). Check: a night on TB with a kept cemetery, page-in line before the ghost routes.
+
+## 813. Role-giver M5 partner sets are the only away reads of their lots (2026-12-11, docs/370 §217.2, docs/990 §3.2)
+
+- [verified, decompiled 1.67] Partner reads of M5 givers: `Piano.PushRoleStartingInteraction` (room `BandInstrument`s), `BarAdvanced.GetReviewText` (`mOwnerLot.GetObjects<BarAdvanced>`), `ShowStage.FindNearestShowFloor` (`ShowFloor`), `VelvetRopes.PostWorldLoad` (world-wide ropes); `BarProfessional` is an `IExtendableObject` (`BarExtender`).
+- [inferred] The other partner reads (bar room surfaces, `CounterIsland`, show lights, jukebox / DJ) run only while a Sim uses the giver, i.e. on a paged-in lot, so giver + `KeepPartners` set answers every away reader as vanilla. Check: `ea-pins-keep-1211` OL / BP jobs (role-set keepkind rows, census differs 0), then a bartender / pianist role-start check on a kept lot.

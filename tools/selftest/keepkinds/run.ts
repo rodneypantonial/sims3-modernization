@@ -29,6 +29,9 @@ const mutants: [string, string, string][] = [
   ['urn kind never applies', 'return switchOn && isUrn && !hhExempt;', 'return false;'],
   ['urn kind ignores the switch', 'return switchOn && isUrn && !hhExempt;', 'return isUrn && !hhExempt;'],
   ['urn kind ignores the household rule', 'return switchOn && isUrn && !hhExempt;', 'return switchOn && isUrn;'],
+  ['role sets: partners never kept', 'if (lotPartners != null) foreach (string t in chain) if (lotPartners.Contains(t)) return "role set";', ''],
+  ['role sets ignore the switch', 'if (!setsOn || hhExempt) return null;', 'if (hhExempt) return null;'],
+  ['M5 giver never kept', 'if (isGiver) return "role set";', 'if (isGiver) return null;'],
 ];
 for (const [name, from, to] of mutants) {
   must(coreSrc.includes(from), `mutant anchor present: ${name}`);
@@ -58,6 +61,11 @@ must(/kCloudedKeepUrns = true;/.test(inst) && tuning.includes('<kCloudedKeepUrns
 must(born.includes('static bool CbKeepUrnOn() { return CbKeepOn() && Instantiator.kCloudedKeepUrns; }'), 'urn kind needs kCloudedKeepObjects and its own switch');
 must(born.includes('CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)'), 'urn kind from KeepUrn with the household gate');
 must(bornUrn.includes('Instantiator.kCloudedBornUrns && !CbKeepUrnOn()'), 'urn kind turns the born-urn park path off');
+// docs/990 §3.2 role sets: own switch, community lots and household gate, partners collected before the kinds
+must(/kCloudedKeepRoleSets = true;/.test(inst) && tuning.includes('<kCloudedKeepRoleSets value="True" />'), 'kCloudedKeepRoleSets on with clouding (switch + tuning XML)');
+must(born.includes('static bool CbKeepSetsOn() { return CbKeepOn() && Instantiator.kCloudedKeepRoleSets; }'), 'role sets need kCloudedKeepObjects and their own switch');
+must(born.includes('if (CbKeepSetsOn() && !hhExempt && lot.IsCommunityLot) foreach (GameObject g in objs) if (g is Sims3.Gameplay.Interfaces.IRoleGiver) CloudedCore.KeepAddPartners(CbChain(g), partners);'), 'partners from the lot\'s givers (community, not exempt)');
+must(born.includes('partners, hhExempt || !lot.IsCommunityLot)'), 'role kind gets the household / community gate');
 
 if (process.argv.includes('--self-check')) must(mutants.length >= 3, 'self-check: mutants listed');
 console.log(fails === 0 ? 'keepkinds: OK' : `keepkinds: ${fails} FAIL`);

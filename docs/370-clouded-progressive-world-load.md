@@ -9082,6 +9082,26 @@ picks, `SocialTest` boasts, `Vehicle.IsOwnershipMeaningful`) see the real object
   never applies, switch ignored, household rule ignored); hook shape (switch, tuning XML, `BuOn` off with the kind).
 - **Queue.** `ea-pins-keep-1211` TB job requires `keepkind ... kind=(..+)urnstone` and `settings on: kCloudedKeepUrns`.
 
+### 217.2 Kind 3: role-giver M5 sets (docs/990 §3.2, rank 3: 63 lots held, 25 sole, OL 22, BP 15, SS 10)
+
+- **Kind.** Plain role givers stay the §56 kind `role giver` (unchanged). An M5 giver (`KeepNeedsOthers`: Piano, BarAdvanced /
+  BarProfessional / PoolBar, ShowStage, VelvetRopes) was refused (whole lot); now it is kept with its partner classes on its own lot:
+  `CloudedCore.KeepPartners` = Piano -> `BandInstrument`; bars -> `BarAdvanced`, `BarExtender`; ShowStage -> `ShowFloor`,
+  `ShowStageRig`; VelvetRopes -> `VelvetRopes` [verified, decompiled 1.67: `Piano.PushRoleStartingInteraction` room instruments,
+  `BarAdvanced.GetReviewText` the lot's bars, `BarProfessional : IExtendableObject`, `ShowStage.FindNearestShowFloor`, `VelvetRopes`
+  lot ropes]. `KeepRoleKind` returns `role set` for the M5 giver and every partner on the lot; `KeepPlan` closes parent / child links.
+- **Not kept (inferred safe).** Reads that only run while a Sim uses the giver (bar room surfaces / `CounterIsland`, show lights,
+  jukebox / DJ) run on a paged-in lot: the role Sim bound for the giver pages it in (§56.2) [inferred, ledger §813].
+- **Household.** Community lots only (the role-giver pin rule), never on an exempt lot (household home, household unknown); role-set
+  rows drop the §42 de-sim lift like every role-giver row.
+- **Switch.** `kCloudedKeepRoleSets` (default **on** with clouding, needs `kCloudedKeepObjects`); off = M5 lots whole as before.
+- **Offline proof.** `cloudedcensus` (KeepPartners, KeepRoleKind cases); `keepkinds` glue: `FillRoleGiverObjects` giver list and the
+  M5 own-lot reads (bars, extenders, instruments, show floor, rig) equal with bar / piano / stage lots clouded, decor clouds, switch off
+  = M5 lots whole; 3 more mutants die (partners never kept, switch ignored, M5 giver never kept); hook shape.
+- **Queue.** `ea-pins-keep-1211` jobs `ol-pins-keep-roleset-ea169`, `bp-pins-keep-roleset-ea169` (sweeps, roundtrip census) require
+  `keepkind ... kind=(..+)role set` and `settings on: kCloudedKeepRoleSets`. Risk (docs/990 §3.2): a role Sim on its way when the giver
+  lot re-clouds (§56.4 K3).
+
 ### 217.9 Not built yet
 
-Role-giver M5 sets, gangway keep + §174 trigger, named-warp step 1 (docs/990 §4 order).
+Gangway keep + §174 trigger, named-warp step 1 (docs/990 §4 order).

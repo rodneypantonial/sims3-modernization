@@ -335,6 +335,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedKeepObjects value="True" />
     <kCloudedKeepVehicles value="True" />
     <kCloudedKeepUrns value="True" />
+    <kCloudedKeepRoleSets value="True" />
     <kCloudedReaderProxy value="True" />
     <kCloudedRabbitHoleHold value="True" />
     <kCloudedCreateDetect value="True" />

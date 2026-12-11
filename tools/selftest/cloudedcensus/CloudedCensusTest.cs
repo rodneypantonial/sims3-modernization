@@ -1180,6 +1180,18 @@ static class CloudedCensusTest
         // docs/990 §3.5 keep kind "urnstone"
         Check(CloudedCore.KeepUrn(true, true, false) && !CloudedCore.KeepUrn(false, true, false) && !CloudedCore.KeepUrn(true, true, true) && !CloudedCore.KeepUrn(true, false, false), "urn kind: switch, household / unknown scope, urns only");
         Check(CloudedCore.KeepDesim("urnstone") && CloudedCore.KeepDesim("vehicle+urnstone") && !CloudedCore.KeepDesim("urnstone+role giver"), "urn rows keep the de-sim lift, role-giver rows drop it");
+        // docs/990 §3.2 keep kind "role set" (M5 givers + partners)
+        {
+            List<string> part = new List<string>();
+            CloudedCore.KeepAddPartners(new[] { "PianoGrand", "Piano", "BandInstrument" }, part);
+            CloudedCore.KeepAddPartners(new[] { "BarProfessional", "BarAdvanced" }, part);
+            Check(part.Contains("BandInstrument") && part.Contains("BarExtender") && part.Contains("BarAdvanced") && part.Count == 3, "M5 partners: piano instruments, bars + extenders");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "Register" }, part, false) == "role giver" && CloudedCore.KeepRoleKind(false, true, new[] { "Register" }, part, true) == "role giver", "plain giver unchanged (switch / exempt do not matter)");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "PianoGrand", "Piano" }, part, false) == "role set" && CloudedCore.KeepRoleKind(false, true, new[] { "PianoGrand", "Piano" }, part, false) == null, "M5 giver: role set on, refused off");
+            Check(CloudedCore.KeepRoleKind(true, false, new[] { "GuitarElectric", "BandInstrument" }, part, false) == "role set" && CloudedCore.KeepRoleKind(true, false, new[] { "Bench" }, part, false) == null, "partner kept, other objects not");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "VelvetRopes" }, part, true) == null && CloudedCore.KeepRoleKind(true, false, new[] { "BarExtender" }, part, true) == null, "exempt lot: no role set");
+            Check(CloudedCore.KeepPartners("Bench") == null && !CloudedCore.KeepDesim("role set"), "non-M5 has no partners; role-set rows drop the de-sim lift");
+        }
         Check(CloudedCore.KeepKindLine(0x1AUL, "vehicle", 3, 40) == "keepkind: lot=0x000000000000001A kind=vehicle kept=3 clouded=40" && CloudedCore.KeepKindLine(1, null, 0, 0).Contains("kind=-"), "keepkind line");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
