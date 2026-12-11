@@ -89,6 +89,14 @@ static class CloudedHouseboatsTest
         Check(CloudedHouseboatsCore.DepartSoon(false, false, false, 9999, false), "unreadable alarm: departing");
         Check(L == 150, "lead = one page-in lead (CloudedCore.kRoleLeadMinutes)");
 
+        // live feed: every condition alone refuses; near either lot refuses; departure page-in at the lead
+        Check(CloudedHouseboatsCore.FeedDue(true, true, true, false, false), "feed due");
+        Check(!CloudedHouseboatsCore.FeedDue(false, true, true, false, false), "unknown household never feeds");
+        Check(!CloudedHouseboatsCore.FeedDue(true, false, true, false, false) && !CloudedHouseboatsCore.FeedDue(true, true, false, false, false), "no home / not live");
+        Check(!CloudedHouseboatsCore.FeedDue(true, true, true, true, false) && !CloudedHouseboatsCore.FeedDue(true, true, true, false, true), "job or second pass busy");
+        Check(CloudedHouseboatsCore.FeedLot(false, false) && !CloudedHouseboatsCore.FeedLot(true, false) && !CloudedHouseboatsCore.FeedLot(false, true), "camera near dock or deck");
+        Check(CloudedHouseboatsCore.DepartPageIn(1000, 850) && !CloudedHouseboatsCore.DepartPageIn(1000, 849) && CloudedHouseboatsCore.DepartPageIn(1000, 1100), "pages in one lead before the alarm");
+
         Console.WriteLine(fails == 0 ? "cloudedhouseboats ok" : fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

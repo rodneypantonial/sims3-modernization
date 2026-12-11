@@ -150,7 +150,10 @@ namespace Ts3Fixes
                 {
                     // docs/370 §174: [Clouded] HouseboatVisual shows this docked boat while the unit is out (native op 11, live list
                     // only; off or unmapped: -1, nothing kept)
-                    HbLog("cloudedhouseboats: visual capture live unit=" + unit + " lot=0x" + hbId.ToString("X16") + " rc=" + CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0));
+                    int vis = CloudedIc.Mark(11, Lo(hbId), Hi(hbId), (uint)hId.Value, (uint)(hId.Value >> 32), 0, 0);
+                    HbLog("cloudedhouseboats: visual capture live unit=" + unit + " lot=0x" + hbId.ToString("X16") + " rc=" + vis);
+                    if (sHlOp == portId && vis <= 0) { c[kRcUnitRefused]++; DiagLine("recloud unit refused port lot=0x" + portId.ToString("X16") + ": no visual"); return "recloud: unit refused: no visual"; }
+                    HlNoteDeparture(hull, portId);   // the alarm dies with the hull
                     string a = RcOut(hbId);
                     if (!RcIsOut(hbId)) { if (!a.Contains(" in flight")) c[kRcUnitRefused]++; return a; }   // nothing out: a plain refusal or a retry
                     if (CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
@@ -260,6 +263,6 @@ namespace Ts3Fixes
             }
         }
 
-        static void RcUnitWorldQuit() { sRcHbUnparented.Clear(); sRcHullPort.Clear(); sRcUnitHb = sRcUnitPort = 0; }
+        static void RcUnitWorldQuit() { HlReset(); sRcHbUnparented.Clear(); sRcHullPort.Clear(); sRcUnitHb = sRcUnitPort = 0; }
     }
 }

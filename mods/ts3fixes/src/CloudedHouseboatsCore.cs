@@ -102,6 +102,17 @@ namespace Ts3Fixes
             return o;
         }
 
+        // ---- live feed (CloudedHouseboatsLive.cs) ----
+        public const double kFeedRescanMinutes = 120;
+        public static bool FeedDue(bool householdKnown, bool homeSet, bool live, bool jobBusy, bool secondPassBusy)
+        {
+            return householdKnown && homeSet && live && !jobBusy && !secondPassBusy;
+        }
+        // near = the live scan's page-in distance: a lot fed inside it would page straight back in
+        public static bool FeedLot(bool dockNear, bool deckNear) { return !dockNear && !deckNear; }
+        // a clouded boat pages in one lead before its sail alarm was due
+        public static bool DepartPageIn(double dueMinute, double nowMinute) { return dueMinute - nowMinute <= kDepartLeadMinutes; }
+
         // ---- unit re-cloud (docs/370 §78.2, switch cloudedrecloudunits, default off) ----
 
         // lowest unit number no live row holds (born and re-clouded units share 1..15); 0 = full

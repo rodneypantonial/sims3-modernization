@@ -65,6 +65,9 @@ const need: [string, string, string][] = [
   [rc, 'if (RcUnitLifted(lot.LotId)) return null;', 'unit refusal lifted only for the op members'],
   [rc, 'string hullWhy = RcHullsOut(vector);', 'hull detach before the port destroys'],
   [rc, 'RcHullRebind();', 'rebind on page-in'],
+  [rc, 'Simulator.GetProxy(og) ?? Simulator.GetProxyPreInit(og)', 'tokens resolve objects paged in but not yet started'],
+  [born, 'HlStep();', 'live feed step'],
+  [unit, 'if (sHlOp == portId && vis <= 0)', 'live feed refuses without the visual'],
   // docs/370 §206: a live hull whose gangway EA disposed gets its port back after the unit page-in
   [unit, 'sRcHullPort[hId.Value] = portId;', 'unit out remembers the hull and its port'],
   [unit, '            RcHullRepair();', 'RcHullRebind re-pairs the hull first'],
@@ -106,6 +109,14 @@ const mutants: [string, string, string][] = [
   ['lead off by one', 'alarmMinutes <= kDepartLeadMinutes', 'alarmMinutes < kDepartLeadMinutes'],
   ['vacant boat departs', 'return npcHousehold && alarmArmed', 'return alarmArmed'],
   ['unarmed alarm departs', 'return npcHousehold && alarmArmed && alarmMinutes', 'return npcHousehold && alarmMinutes'],
+  ['feed: unknown household', 'return householdKnown && homeSet && live', 'return homeSet && live'],
+  ['feed: no home', 'householdKnown && homeSet && live', 'householdKnown && live'],
+  ['feed: not live', 'homeSet && live && !jobBusy', 'homeSet && !jobBusy'],
+  ['feed: job busy', '!jobBusy && !secondPassBusy', '!secondPassBusy'],
+  ['feed: second pass busy', '!jobBusy && !secondPassBusy', '!jobBusy'],
+  ['feed: dock near', '!dockNear && !deckNear', '!deckNear'],
+  ['feed: deck near', '!dockNear && !deckNear', '!dockNear'],
+  ['departure page-in late', 'dueMinute - nowMinute <= kDepart', 'dueMinute - nowMinute < kDepart'],
   ['lead shortened', 'kDepartLeadMinutes = 150;', 'kDepartLeadMinutes = 60;'],
 ];
 let killed = 0;
