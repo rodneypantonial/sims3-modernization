@@ -1312,6 +1312,7 @@
     },
     {
       "id": "bp-careers-settle-whole",
+      "rewind": false,
       "needs": [
         "cloudableLots"
       ],
@@ -1410,6 +1411,7 @@
     },
     {
       "id": "bp-careers-settle-saveload",
+      "rewind": false,
       "needs": [
         "cloudableLots"
       ],

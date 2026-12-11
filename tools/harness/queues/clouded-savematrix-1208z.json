@@ -1358,6 +1358,7 @@
   "jobs": [
     {
       "id": "bp-sm-roundtrip-q1",
+      "rewind": false,
       "note": "save matrix: save/load round trip after a far take + docs/410 Q1 (clouded home residents back when the home pages in after the load) [clouded-cost-1208y]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
@@ -1481,6 +1482,7 @@
     },
     {
       "id": "bp-sm-quitsave",
+      "rewind": false,
       "note": "save matrix: quit-save (unpaused save, straight to the menu), load [clouded-cost-1208y]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
@@ -1603,6 +1605,7 @@
     },
     {
       "id": "bp-sm-travel",
+      "rewind": false,
       "note": "save matrix: travel save out and back with takes held [clouded-cost-1208y]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
