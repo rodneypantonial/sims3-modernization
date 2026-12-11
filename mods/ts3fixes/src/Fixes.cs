@@ -2272,6 +2272,7 @@ namespace Ts3Fixes
                 case "unloaddesim": return Instantiator.kCloudedDesimStub;  // UnloadDesim.cs: Sim-blocked unload stub (docs/370 sec. 42)
                 case "unloaddesimfar": return Instantiator.kUnloadDesimFar;  // UnloadDesim.cs UdHandOff + FarTake.cs: far-Sim takes non-household Sims before an unload (docs/385), off
                 case "unloaddesimfarsave": return Instantiator.kUnloadDesimFarSave;  // FarSimT4.cs Ft4Flush: save / travel flush keeps clouding far takes held (docs/410 S2)
+                case "directsimitems": return Instantiator.kDirectSimItems;  // DirectSave.cs (docs/1004 §8)
                 case "directsimsave": return Instantiator.kDirectSimSave;  // DirectSave.cs (docs/1004)
                 case "farrhl1": return Instantiator.kFarRhL1;  // FarCareerL1.cs: far-rh L1 completion (docs/406 §9.6), default ON (clouding fold)
                 case "farcareer": return Instantiator.kFarCareer;  // FarCareer.cs: far-Sim career step (docs/406 §8.8), ON with the clouding fold, inert without farsimt4

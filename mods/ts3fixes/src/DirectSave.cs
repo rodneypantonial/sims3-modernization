@@ -7,6 +7,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
@@ -46,6 +47,27 @@ namespace Ts3Fixes
             sDvH.Remove(id);
         }
 
+        // docs/1004 §8, kDirectSimItems (default off). A held NPC's items are in its household's family inventory (UdKeepState), in the
+        // file too. sUdStash, this session only, says whose they are; after a load they stay in the family inventory. What EA grants
+        // a Sim it makes is noted here, so it never joins them: the count stays flat. Nothing of ours is in the file.
+        static readonly Dictionary<ulong, List<IGameObject>> sDvGranted = new Dictionary<ulong, List<IGameObject>>();
+        static bool DvItemsOn() { return ShortcutOn("directsimitems"); }
+        static Inventory DvFamily(SimDescription d)
+        {
+            return d == null || d.Household == null || d.Household.SharedFamilyInventory == null ? null : d.Household.SharedFamilyInventory.Inventory;
+        }
+        static bool DvGranted(ulong id, IGameObject o) { List<IGameObject> l; return sDvGranted.TryGetValue(id, out l) && l.Contains(o); }
+        // right after EA made the Sim (it had none), before its own items come back
+        static void DvGrant(SimDescription d, Sim s)
+        {
+            try
+            {
+                sDvGranted.Remove(d.SimDescriptionId);
+                if (DvItemsOn() && !IsPlayerDesc(d) && s.Inventory != null) sDvGranted[d.SimDescriptionId] = s.Inventory.FindAll<IGameObject>(false);
+            }
+            catch (Exception) { }   // not noted = kept
+        }
+
         static int DvSort(ulong id, SimDescription d)
         {
             try
@@ -57,7 +79,7 @@ namespace Ts3Fixes
                     || d.DeathStyle != SimDescription.DeathType.None || d.IsTravelingForPassport || d.IsAwayForPassport || sFt4Ph.ContainsKey(id) && sFt4Ph[id] != null;
                 FC.Rec r;
                 sFc.TryGetValue(id, out r);
-                int w = DV.Sort(sDvFading.Contains(id), sUdStash.ContainsKey(id), special, homeGone, sFt4Car.ContainsKey(id), r != null && (r.Handed || r.Pending != 0));
+                int w = DV.Sort(sDvFading.Contains(id), DV.ItemsBlock(sUdStash.ContainsKey(id), DvItemsOn(), DvFamily(d) != null), special, homeGone, sFt4Car.ContainsKey(id), r != null && (r.Handed || r.Pending != 0));
                 if (w != DV.kDirect || r == null) return w;
                 // the far career's pay applies now and EA's work alarms are in the file; FcTick takes it far again after the save
                 if (!FcReflect()) return DV.kCareer;
