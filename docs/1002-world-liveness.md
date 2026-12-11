@@ -123,9 +123,9 @@ Static review (livecensus vs §4): L1-L8 sampled as specified; L3 uses a poll ev
 
 Pre-mortem (livecensus): camera target off the household lot in one arm only (the tour script must be the same in every job); sim-days per job differ between arms (the ratio uses per-day and mean values, not sums); the hourly line before a crash is the last one read (the tool takes the last line per job); `farHeld` is 0 in OFF by construction (info only, not gated).
 
-### 6.1 G fixes (branch feature/world-liveness-g-1211, WIP, handoff)
+### 6.1 G fixes (branch feature/world-liveness-g-1211, built, not run)
 
-Built, compiles (`build-fixes.ts --tag liveness-g` rc 0), NOT run, gate NOT done. All switches default off:
+Built, compiles (`build-fixes.ts --tag liveness-g` rc 0), NOT run. All switches default off:
 `farsimfloor` (G1, + int `kFarSimFloorCount` = 8, placeholder until the livecensus OFF arm calibrates it),
 `farsimvisitt4` (G2 live switch; `farsimvisit` stays the model switch), `npcpartyhost` (G3, hook only installed when
 on, in ApplyTuned), `clubkeep` (G5). Code: `Liveness.cs`, rules `LivenessCore.cs`; edits: FarSimShadow.cs (FsVisitPm
@@ -141,11 +141,25 @@ FlDue/SpecialDue (CloudedSpecial.cs:155); held only inside venue hours (+1 h lea
 born lot with a festival marker but no festival sub type is never due (CloudedFestivalLots.cs:175); no re-check inside a
 frozen drop (CloudedRecloud.cs:1246); `FestivalRefused` (CloudedCore.cs:988) has no callers.
 
-Handoff (next agent): (1) LgReset() is not yet called from FsReset / world quit; add it. (2) selftest
-tools/selftest/liveness (LivenessCore: Target, Need/pending/Prune, BudgetOk, Order, VisitHit/VisitMinute/WakeNow,
-VisitorOk, HostWake, ClubKeep) + register in selftest-all.ts + mutants. (3) docs/51 ledger section (`node
-tools/registry.ts reserve ledger --for "world liveness fixes" --by world-liveness-1211`) for the [inferred] rows above
-and: re-park of a woken T4 Sim before its push lands is avoided because the push is queued at once (FsSafe needs an
-empty queue) [inferred]. (4) static review vs §3 and pre-mortem: overshoot (pending + EA's going-to count cap it), budget
-shared with FS-11, Patch of a private static with out params (SwapMovesLayout may refuse: logged), G2 counts visits
-FarSimVisitCheck reads (kFsv+9/10). (5) selftest-all --changed, builds.json entry, PLAN.md, index line, gate-check.
+Status (2026-12-11): built, gate done (selftest `tools/selftest/liveness`, mutants 23 killed / 3 equivalent, ledger
+§830), NOT run. Build `ts3fixes.package.liveness-g-1211`. LgReset runs in FsReset (world quit and far-sim switch off).
+
+Static review (diff vs §3, review agent 2026-12-11). Fixed: (a) G1 picked T3 Sims in any far state from FarHome to
+VisitProposed (asleep, at work, at school, in transit, on a planned visit); G1 and G2 now pick only idle Sims (model
+state FarHome or FarVenue, `LgIdle`; no model record = busy) and T3 picks are human. (b) G3 woke the party host with no
+unseen re-check and outside the go-live budget; it now goes through LgT4 (NPC, off screen, past R_far of every viewer)
+and the docs/325 gap plus FS-11's go-live unit; refused, EA's path runs as before G3. (c) LgT4 treated "no viewers" as
+far (FsDistCm of an empty list is huge); it now refuses with no viewers or no far model. (d) LgReset was never called.
+Checked, no change: household / selected / unknown scope refused on every path (LgT4 IsPlayerDesc, T3 IsPlayerSim,
+push re-checks IsPlayerSim, K `player` must stay 0); all four switches off: LgFrame returns before any work, LgClubExcl
+returns XNone, FsvGoneLive's push is gated as before, the NpcParty hook is not installed; G1 target capped by
+`MetaAutonomyManager.GetTotalSimsRequired` and a venue with EA's `DesiredNumSims` minus going-to >= 1; T4 picks are
+YA/adult only (Ft4AgeOk). G2 counts its pushes in kFsv+9/10, which FarSimVisitCheck also reads (shared, info only).
+
+Pre-mortem: overshoot when woken Sims stall far away (pending times out after 2 sim h, then counts as missing);
+`kFarSimFloorCount` = 8 is a placeholder (calibrate from the livecensus OFF arm); G2 loses a planned visit when FS-11's
+go-live unit is spent that frame (plan dropped, next day draws again); Patch of the private static
+`NpcParty.ChooseHostAndGuests` with out params may be refused by SwapMovesLayout (logged; CheckLiveMap `npcpartyhost`
+shows it); a T4 record with no far-model row is never picked (busy by rule) so G1 may find no candidate; club scan by
+reflection breaks silently on a Social Clubs update (line `clubkeep: Social Clubs not installed`); a party host refused
+as seen keeps the pre-G3 behaviour (EA reads a null host.CreatedSim at NpcParty.cs:1187, as today with T4 ON) [inferred].

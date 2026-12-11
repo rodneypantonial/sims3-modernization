@@ -9948,3 +9948,13 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-829-3 | 1002 §2 | S4 `unloaddesimfarblock` never blocks a household visit, it only ends NPC-lot visits early | UnloadDesimCore.cs:94 needs home != visited lot; clouded lots are never household lots (docs/370 mark rules) | `world-liveness-s4-1211` L3 equal, page-in census of the visited lot | L3 ratio >= 0.9 | L3 drop | inferred |
 | I-829-4 | 1002 §2 | A paged-out venue leaves `Autonomy.PublicMetaObjects` until a destination hook pages it in | docs/370 §43 H1-H10 design | read `PublicMetaObjects` add/remove sites vs CloudedCore | not in the set while out | stays in the set | inferred |
 | I-829-5 | 1002 §2 | NPCs held at load (out NPC homes) are the largest single drop in `Actors.Count` | `UhHoldAtLoad` on the takeover lane | L7 / L8 at t=0, ON vs OFF | L8 small vs L7 | L8 large | inferred |
+
+## 830. World liveness fixes G1/G2/G3/G5 (2026-12-11, docs/1002 §6.1; built, not run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-830-1 | 1002 §6.1 | Going live at the T4 placeholder spot (EA Rematerialize, past R_far, off screen, re-checked) and walking in with EA's VisitCommunityLot / VisitLot is as unseen as a go-live at the radius edge | LgT4 re-checks IsObjectOnScreen and FsDistCm > FarRadiusCm right before Ft4Wake; T4 spots are home lots (Ft4Facts OnHomeLot) | floor ON job, `farsimt4: ... world liveness` lines vs camera log | no wake on screen | a wake on screen | inferred |
+| I-830-2 | 1002 §6.1 | A woken T4 Sim is not re-parked before its visit push lands | FsvPush queues the interaction at once; FS-7 parking needs an empty queue (FsSafe) | floor ON job: `push` count vs pushes that arrive (L5) | push lands | Sim parked with the push pending | inferred |
+| I-830-3 | 1002 §6.1 | Pending + EA's NumSimsGoingToOrAtThisLot keep the floor from overshooting EA's venue demand | Need() subtracts pending; LgVenue needs DesiredNumSims - going-to >= 1; Target caps by GetTotalSimsRequired | livecensus L5 ON vs OFF | ON <= OFF x 1.1 | ON > OFF x 1.1 | inferred |
+| I-830-4 | 1002 §6.1 | The far model's FarHome / FarVenue states mark a far Sim as idle (not at work, school, asleep, in transit or on a planned visit) | FarSimModel states 2..8 (FarSimModel.cs:20) | floor ON job: woken Sims' career / school alarms not missed | none missed | a missed shift | inferred |
+| I-830-5 | 1002 §6.1 | Patch() can swap the private static NpcParty.ChooseHostAndGuests with two out parameters | other Patch sites with by-ref params exist; SwapMovesLayout may refuse (logged) | npcpartyhost ON: CheckLiveMap `npcpartyhost` live | live | refused | inferred |

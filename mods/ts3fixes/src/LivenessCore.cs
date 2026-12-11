@@ -96,8 +96,12 @@ namespace Ts3Fixes
         public bool Planned(ulong id, out int minute) { return mPlan.TryGetValue(id, out minute); }
         public void Unplan(ulong id) { mPlan.Remove(id); }
 
-        // G3: wake the chosen NPC party host when it is one of our far records with no Sim; never a player Sim.
-        public static bool HostWake(bool held, bool hasSim, bool player) { return held && !hasSim && !player; }
+        // G3: wake the chosen NPC party host when it is one of our far records with no Sim, unseen and inside the go-live
+        // budget; never a player Sim. Refused: EA's path runs as before G3.
+        public static bool HostWake(bool held, bool hasSim, bool player, bool unseen, bool budget) { return held && !hasSim && !player && unseen && budget; }
+
+        // G1 / G2 pick only idle far Sims: at home or at a venue in the far model.
+        public static bool Idle(bool atHome, bool atVenue) { return atHome || atVenue; }
 
         // G5: Sims named in the PJSims Social Clubs data never go fully far (T4 / far take); T3 parking keeps the Sim object.
         readonly Dictionary<ulong, bool> mClub = new Dictionary<ulong, bool>();

@@ -94,11 +94,19 @@ namespace Ts3Fixes
             distCm = 0;
             SimDescription d;
             Sim.Placeholder p;
-            if (sUhNoPh.ContainsKey(id) || !sFt4Desc.TryGetValue(id, out d) || d == null || d.CreatedSim != null || !d.IsValidDescription
+            if (sFs == null || sFsViewers.Count == 0 || sUhNoPh.ContainsKey(id) || !sFt4Desc.TryGetValue(id, out d) || d == null || d.CreatedSim != null || !d.IsValidDescription
                 || IsPlayerDesc(d) || !Ft4AgeOk(d) || !sFt4Ph.TryGetValue(id, out p) || p == null || p.HasBeenDestroyed) return null;
             distCm = FsDistCm(p.Position);
             if (World.IsObjectOnScreen(p.ObjectId) || distCm <= sFs.C.FarRadiusCm) return null;
             return d;
+        }
+
+        // Idle in the far model (docs/1002 review): at home or at a venue; at work, school, asleep, in transit, on a planned
+        // visit or with no record (activity unknown) = busy, never picked by G1 / G2.
+        static bool LgIdle(ulong id)
+        {
+            FM.Rec r = sFs != null ? sFs.Find(id) : null;
+            return r != null && LivenessCore.Idle(r.State == FM.FarHome, r.State == FM.FarVenue);
         }
 
         // Rebuild one T4 record (EA's Rematerialize via FS-16's wake) and push EA's visit; true when a Sim was built.
@@ -148,14 +156,14 @@ namespace Ts3Fixes
                 {
                     FM.Rec r = sFs.Find(id);
                     Sim s;
-                    if (r == null || Fp.Woken(id) || r.State < FM.FarHome || r.State > FM.VisitProposed || sLg.IsPending(id) || sFsvVenue.ContainsKey(id)
-                        || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.TeenOrAbove) continue;
+                    if (r == null || Fp.Woken(id) || !LgIdle(id) || sLg.IsPending(id) || sFsvVenue.ContainsKey(id)
+                        || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.IsHuman || !s.SimDescription.TeenOrAbove) continue;
                     c.Add(new LivenessCore.Cand(id, r.State == FM.FarVenue ? LivenessCore.CVenue : LivenessCore.CT3, FsDistCm(s.Position)));
                 }
             foreach (ulong id in sFt4.Ids())
             {
                 int dist;
-                if (!sLg.IsPending(id) && LgT4(id, out dist) != null) c.Add(new LivenessCore.Cand(id, LivenessCore.CT4, dist));
+                if (!sLg.IsPending(id) && LgIdle(id) && LgT4(id, out dist) != null) c.Add(new LivenessCore.Cand(id, LivenessCore.CT4, dist));
             }
             foreach (LivenessCore.Cand x in LivenessCore.Order(c))
             {
@@ -222,7 +230,7 @@ namespace Ts3Fixes
             {
                 int dist;
                 SimDescription d = LgT4(id, out dist);
-                if (d == null || d.Household == act) continue;
+                if (d == null || d.Household == act || !LgIdle(id)) continue;
                 if (sLg.DrawDue(id, day))
                 {
                     sLg.Unplan(id);
@@ -295,8 +303,11 @@ namespace Ts3Fixes
         {
             if (host == null || !ShortcutOn("npcpartyhost")) return;
             ulong id = host.SimDescriptionId;
-            bool player = IsPlayerDesc(host);
-            if (!LivenessCore.HostWake(sFt4.Has(id), host.CreatedSim != null, player)) { if (host.CreatedSim == null) sLg.K[LivenessCore.PHostNo]++; return; }
+            int dist;
+            // unseen re-check at go-live (LgT4: NPC, off screen, past R_far of every viewer) and the go-live budget (docs/325, FS-11)
+            bool unseen = LgT4(id, out dist) == host, budget = unseen && sLg.BudgetOk(sLgFrame) && (!FrOn() || sFr.TakeGoLive());  // unseen first: no budget unit spent on a refusal
+            if (!LivenessCore.HostWake(sFt4.Has(id), host.CreatedSim != null, IsPlayerDesc(host), unseen, budget)) { if (host.CreatedSim == null) sLg.K[LivenessCore.PHostNo]++; return; }
+            sLg.Spent(sLgFrame);
             Ft4Wake(host, -1);   // EA's Rematerialize at its spot on its home lot (or FS-16's fallback at its last spot)
             sLg.K[host.CreatedSim != null ? LivenessCore.PHost : LivenessCore.Errors]++;
         }
