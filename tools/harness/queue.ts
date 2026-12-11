@@ -350,7 +350,7 @@ import { earlyNoise, rowsOf, startMachineLoad, summarize as loadSummary } from '
 import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
 import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
-import { recordMemAtLoad, memLine as memAtLoadLine } from './mem-at-load.ts';
+import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
 import { agentDbProblem, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
@@ -4821,6 +4821,7 @@ for (const [n, j] of jobs.entries()) {
   if (j.memAtLoad && launched && row.nativeLog) try {
     const ml = recordMemAtLoad(row.nativeLog, { queue: queueName, job: j.id, asi: j.asi, save: j.save, date });
     if (ml) { row.memAtLoad = ml; row.verdict.push(`REPORT: ${memAtLoadLine(ml)}`); } else row.verdict.push('REPORT: mem@load: no diag: mem load line in the log ([MemDiag] Light off?)');
+    for (const l of saveLines(ruleLogs(row).map(ruleLogText).join('\n'))) row.verdict.push(`REPORT: ${l}`);
   } catch (e) { log(`${j.id}: memAtLoad: ${e}`); }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   const logGone = (j.logRequire || j.logForbid) && !(row.nativeLog && existsSync(row.nativeLog));

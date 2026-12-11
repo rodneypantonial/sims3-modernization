@@ -71,3 +71,44 @@ RE: docs/51 §827. Reserved: doc 1001, §827, fixes 6285-6288. CL_IC_VERSION 14.
   rows for the carry addresses in ts3addr-ea169.h / ts3addr-retail167.h, counts bumped), TIMEOUT cloudedidentity/run.ts and
   rhhousehold/run.ts (60 s, load from parallel lanes: rerun alone). Then rerun `selftest-all --changed` and
   `gate-check --branch feature/clouded-carry-save-1211 --json` (mutations recorded: carry-diff 7/7, CloudedCarryCore 19/19).
+
+## Seventh agent (2026-12-11, stopped at the context cap) - done, left
+DONE in this commit (agent and ts3fixes COMPILE, `build-agent.ts` / `build-fixes.ts` exit 0; nothing registered or repinned):
+- Report-only save numbers (Rodney: a save never pages clouded lots in, memory stays low while saving). ts3fixes `save-report: kind=
+  carried= pagedin= sims=A>B r= <lot:why/carry reason>` (CloudedSaveBarrier.cs SbRun, CloudedCarry.cs CarryWhyOf). ts3native
+  `[UserDiag] SaveMemPeakMs` (default 0; N ms sampler, from carry op 10 at the barrier start to UdSaveEnd): `save: memory peak: free
+  before > worst > after, largest free ..., committed ...`. queue.ts: a job with `memAtLoad: true` gets both as REPORT verdict lines
+  (mem-at-load.ts `saveLines`, self-check PASS).
+LEFT, in order:
+1. Native build: `cmd.exe /c ".\build.cmd out-carry"` (MSYS_NO_PATHCONV=1, or PowerShell; `build.cmd` without `.\` is not found).
+   New selftest lines in userdiag-test.h have not been run unless the commit body says so.
+2. Register + park the four as `.clouded-carry-save-1211d` (asi, ini, ts3fixes, ts3agent, all from this commit; new asi from out-carry),
+   `builds.ts check`; repin the 5 queues. In every job also set `"memAtLoad": true` and ini `"UserDiag.SaveMemPeakMs": 250`.
+3. Real "without our mod" job is MISSING: b2 only turns the switch off with ts3native + ts3fixes still installed. Add one that loads
+   CloudedCS-b1 with neither (queue.ts `ourMods: false` / vanilla, docs/236; its own queue f if the keys cannot mix).
+4. docs/1001 §9 (two log lines above), index line, PLAN, then selftest-all --changed, gate-check on the final head, push, dry-run 5.
+5. hook-sites 0x00AB4A06 row and selftest timeouts: state unknown, see the sixth agent's list.
+6. `probe-out/queue/backlog/33-carrysave-1211.sh.hold` (main checkout) was NOT changed: fix AGENT + PINS to 1211d, then write it as
+   `24-carrysave.sh` (Write/Read tools only). Its early `mk "chain ... END"` trap, ready file and Bin restore are as before.
+
+### What must PASS before CarrySaveArmed=1 is the default
+All five queues PASS on the same registered set (HOLLOW, VOID, N/A are not a pass): (a) round trip + byte diff, (b) switch-off load,
+(c) 3-day catch-up, (d) touched lot + travel, (e) forced failure keeps the previous save. Plus the missing true no-mod load (item 3), and the
+save matrix: more than Bridgeport (one more Steam world), overwrite of the same name with backup, back-to-back saves, travel save, reload +
+short play, output equal with the switch off. Covered today: travel (d), reload (a, c, d), overwrite only in the failure case (e).
+NOT covered: second world, good overwrite, back-to-back saves. Memory: no number exists yet. Compare b1 (carry) with b2 (all page in):
+"before" minus "worst" of the memory peak line; b1 and b2 differ in process history, so use the deltas, not the absolute values.
+
+### desimsave (bugfix/desimsave-1211) at the fold [read in code, not run]
+- Order: both sit in SbRun. desimsave's `DsBeforeSave` runs BEFORE the settle; CarryPick runs inside it (`CslPageInDeferred`). Keep
+  that order: the NPC is made, then each lot is judged with the NPC standing there.
+- Same NPC twice: v1 carries only save-load deferred lots, listed only when a community lot or an EMPTY vacant home (CslStage:
+  Occupied == no, no NPC homes), so the stored bytes hold no resident. A carried lot is re-listed by `CarryStage` WITHOUT those checks:
+  v1 relies on a move-in paging the lot in. If NPC homes become carriable (v2), bytes + a remade NPC WOULD double: check first.
+- NPC beside a carried lot: if the footpath spot counts as the lot, `CarryTouched` sees a live object and the lot pages in (safe, but a
+  page-in at save, which Rodney does not want). desimsave's second try (home entry point) pages the home in on purpose: safe, same cost.
+  Both show in `save-report` as pagedin. A spot on the world lot costs nothing.
+- Refused save: desimsave returns before the settle and before CarryReset; no carry marks exist yet, so nothing is left over. At the
+  fold put the op 10 start, `sSbPagedIn.Clear()` and the first Sim count BEFORE DsBeforeSave (so "sims=" counts the made NPCs), and call
+  `CloudedIc.Carry(10, 1, 0)` on the refuse path (else the sampler runs 10 min).
+- Double work: none on lots. Cost adds up: every remade NPC is a Sim built at the save, against the low-memory goal; measure it.

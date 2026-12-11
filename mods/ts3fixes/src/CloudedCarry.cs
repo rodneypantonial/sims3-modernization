@@ -98,6 +98,9 @@ namespace Ts3Fixes
         }
 
         // the barrier's settle (CslPageInDeferred): true = carry this lot (it stays deferred into the save)
+        static readonly Dictionary<ulong, string> sCarryWhy = new Dictionary<ulong, string>();   // docs/1001 §9: the reason of the last not-carried pick
+        static string CarryWhyOf(ulong id) { string w; return sCarryWhy.TryGetValue(id, out w) ? "/" + w : ""; }
+
         static bool CarryPick(ulong id, bool travel)
         {
             Lot lot = null;
@@ -111,6 +114,7 @@ namespace Ts3Fixes
                 if (!sCarry.ContainsKey(id)) { sCarry[id] = CslLotT0(id); CloudedIc.Carry(2, Lo(id), Hi(id)); PatchCounters()[6285]++; PatchCounters()[6288] += Math.Max(0, CloudedIc.Carry(9, Lo(id), Hi(id))); }
                 return true;
             }
+            sCarryWhy[id] = CloudedCarryCore.Name(why);
             if (on) { int t; sCarryTries.TryGetValue(id, out t); sCarryTries[id] = t + 1; PatchCounters()[6286]++; CbDiag("clouded carry: page in lot=0x" + id.ToString("X16") + " why=" + CloudedCarryCore.Name(why) + " try=" + (t + 1)); }
             return false;
         }

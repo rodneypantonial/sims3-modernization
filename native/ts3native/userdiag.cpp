@@ -892,6 +892,54 @@ static void UdRouteState(char* out, size_t cap) {
               UdJobs(J_PEND), g_discCount, o, g_rgOffSimOpen);
 }
 
+// [UserDiag] SaveMemPeakMs (docs/1001 §9, test queues only; 0 = off): address space before / lowest / after one save, sampled on
+// its own thread from the clouding barrier's freeze (ClIcCarry op 10; without clouding: UdSaveStart) to UdSaveEnd. One line:
+// "save: memory peak: free 1200 > 900 > 1100 MB, largest free 800 > 500 > 700 MB, committed 2100 > 2500 > 2200 MB (before > worst > after), 40 samples"
+static DWORD g_udPeakMs;
+static HANDLE g_udPeakEv, g_udPeakTh;
+struct UdPeak { DWORD n, v[3][3]; };  // [free, largest free, committed][before, worst, after], MB
+static void UdPeakAdd(UdPeak& p, const UdMemStat& s) {
+    const DWORD now[3] = {(DWORD)(s.freeB >> 20), (DWORD)(s.big1 >> 20), (DWORD)(s.commit >> 20)};
+    for (int i = 0; i < 3; i++) {
+        DWORD* v = p.v[i];
+        if (!p.n) v[0] = v[1] = now[i];
+        if (i == 2 ? now[i] > v[1] : now[i] < v[1]) v[1] = now[i];
+        v[2] = now[i];
+    }
+    p.n++;
+}
+static void UdPeakFormat(char* out, size_t cap, const UdPeak& p) {
+    SFmt(out, cap, "save: memory peak: free %lu > %lu > %lu MB, largest free %lu > %lu > %lu MB, committed %lu > %lu > %lu MB (before > worst > after), %lu samples",
+         p.v[0][0], p.v[0][1], p.v[0][2], p.v[1][0], p.v[1][1], p.v[1][2], p.v[2][0], p.v[2][1], p.v[2][2], p.n);
+}
+static DWORD WINAPI UdPeakMain(LPVOID) {
+    UdPeak p = {};
+    const DWORD t0 = GetTickCount();
+    for (bool more = true; more;) {  // one more sample after the stop = "after"; 10 min = a save that never ended
+        more = WaitForSingleObject(g_udPeakEv, p.n ? g_udPeakMs : 0) == WAIT_TIMEOUT && GetTickCount() - t0 < 600000;
+        UdMemStat s;
+        UdMemWalk(s, NULL);
+        UdPeakAdd(p, s);
+    }
+    char line[300];
+    UdPeakFormat(line, sizeof(line), p);
+    Log("%s", line);
+    return 0;
+}
+static int UdSavePeak(bool start) {  // sim thread
+    if (!g_udOn || !g_udPeakMs) return 0;
+    if (!start) { if (g_udPeakEv) SetEvent(g_udPeakEv); return 1; }
+    if (g_udPeakTh) {
+        if (WaitForSingleObject(g_udPeakTh, 0) == WAIT_TIMEOUT) return 1;  // this save's thread runs already
+        CloseHandle(g_udPeakTh), g_udPeakTh = NULL;
+    }
+    if (!g_udPeakEv) g_udPeakEv = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!g_udPeakEv) return 0;
+    ResetEvent(g_udPeakEv);
+    g_udPeakTh = CreateThread(NULL, 64 * 1024, UdPeakMain, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    return g_udPeakTh != NULL;
+}
+
 static DWORD WINAPI UdDogMain(LPVOID) {
     for (;;) {
         if (WaitForSingleObject(g_udDogEv, g_udDogMs) != WAIT_TIMEOUT) break;
@@ -938,6 +986,7 @@ static void UdSaveStart(int travelSave, int traveling) {
         travelSave & 0xFF ? "travel save" : traveling & 0xFF ? "traveling" : "normal save", (g_udSaveTick - g_udT0) / 60000,
         ts3native_counters.saveMode, ts3native_counters.flushMode, g_fj.thread ? "still running" : "done");
     Log("save: at start %s", rs);
+    UdSavePeak(true);
     UdMemAsk("save: memory at start #%ld", n, travelSave & 0xFF ? "travel-save" : traveling & 0xFF ? "traveling" : NULL);
     MdSaveStart(travelSave & 0xFF);
     if (!g_udDogEv) g_udDogEv = CreateEventW(NULL, TRUE, FALSE, NULL);
@@ -953,6 +1002,7 @@ static void UdSaveEnd(DWORD r) {
     UdPhase(NULL);
     Log("save: end #%ld result %lu after %lu ms", g_udSaves, r, GetTickCount() - g_udSaveTick);
     UdMemAsk("save: memory at end #%ld", g_udSaves);
+    UdSavePeak(false);
     CpSaveEnd(r);
     UafVerifyAll("save end");
     F5wEvent("save end", g_udSaves);  // docs/539 §21  // docs/539 §17 [UafCheck] (no-op when off)
@@ -990,6 +1040,8 @@ static bool ApplyUserDiag(const wchar_t* ini) {
     WCpy(g_udIni, ini);
     const int lowMB = (int)GetPrivateProfileIntW(L"UserDiag", L"LowSpaceMB", 256, ini);
     g_udLowMB = lowMB < 64 ? 64 : lowMB > 1024 ? 1024 : (DWORD)lowMB;
+    g_udPeakMs = GetPrivateProfileIntW(L"UserDiag", L"SaveMemPeakMs", 0, ini);
+    if (g_udPeakMs && g_udPeakMs < 100) g_udPeakMs = 100;
     const int perKey = (int)GetPrivateProfileIntW(L"UserDiag", L"LinesPerPrefix", 400, ini);
     g_udPerKey = perKey < 10 ? 10 : perKey > 10000 ? 10000 : perKey;
     wchar_t exe[MAX_PATH];

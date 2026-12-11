@@ -82,6 +82,11 @@ namespace Ts3Fixes
         static string sSbWhy;
         static int sSbPassN;
 
+        // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
+        static readonly Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
+        static void SbPagedNote(ulong id, string why) { if (!sSbPagedIn.ContainsKey(id)) sSbPagedIn[id] = why + CarryWhyOf(id); }
+        static int SbSims() { try { return Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>().Length; } catch (Exception) { return -1; } }
+
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
         static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; }
@@ -98,8 +103,10 @@ namespace Ts3Fixes
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
             ulong rcGuid = sRcSavedGuid;
             bool settled = true;
-            int passes = 0, net0 = 0;
+            int passes = 0, net0 = 0, sims0 = SbSims(), sims1 = -1;
             uint r = 1;
+            sSbPagedIn.Clear();
+            try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
             try
             {
                 r = SaveBarrierCore.Run(travel,
@@ -111,7 +118,7 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name); return false; }   // never block a save
                     },
                     delegate { SbNotSettled(sSbPassN); },
-                    delegate { ms = (CbNowUs() - t0) / 1000.0; SbSnapshot(travel, kind, paged); net0 = SbNet(); },
+                    delegate { ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
                     write,
                     delegate
                     {
@@ -128,6 +135,9 @@ namespace Ts3Fixes
                 int net = SbNet() - net0;
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
+                string lots = "";
+                foreach (KeyValuePair<ulong, string> e in sSbPagedIn) { if (lots.Length > 600) { lots += " ..."; break; } lots += " 0x" + e.Key.ToString("X16") + ":" + e.Value.Replace(' ', '-'); }
+                DiagLine("save-report: kind=" + kind + " carried=" + sCarry.Count + " pagedin=" + sSbPagedIn.Count + " sims=" + sims0 + ">" + sims1 + " r=" + r + lots);
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
                 if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
                 CarryReset();   // docs/1001: carry marks live for one save
