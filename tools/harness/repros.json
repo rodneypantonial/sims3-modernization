@@ -250928,20 +250928,23 @@
       },
       "^clouded-desim: far state on=True ": {
         "match": [
-          "clouded-desim: far state on=True offered=0 pending=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
         ],
         "noMatch": [
           "clouded-desim: far state on=False offered=0"
         ]
       },
-      "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
         "match": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
-          "clouded-desim: far state on=True offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
-          "clouded-desim: far state on=True offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
         ]
       },
       "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
@@ -251245,7 +251248,7 @@
           ]
         },
         "waitS": 5,
-        "mustMatch": "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
         "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
       },
       {
@@ -273999,20 +274002,23 @@
    },
    "^clouded-desim: far state on=True ": {
     "match": [
-     "clouded-desim: far state on=True offered=0 pending=0"
+     "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+     "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
     ],
     "noMatch": [
      "clouded-desim: far state on=False offered=0"
     ]
    },
-   "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+   "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
     "match": [
-     "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+     "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+     "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
     ],
     "noMatch": [
-     "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
-     "clouded-desim: far state on=True offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
-     "clouded-desim: far state on=True offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+     "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+     "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+     "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+     "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
     ]
    },
    "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
@@ -274379,7 +274385,7 @@
      ]
     },
     "waitS": 5,
-    "mustMatch": "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+    "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
     "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
    },
    {
@@ -274558,20 +274564,23 @@
       },
       "^clouded-desim: far state on=True ": {
         "match": [
-          "clouded-desim: far state on=True offered=0 pending=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
         ],
         "noMatch": [
           "clouded-desim: far state on=False offered=0"
         ]
       },
-      "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
         "match": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
-          "clouded-desim: far state on=True offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
-          "clouded-desim: far state on=True offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
         ]
       },
       "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
@@ -274976,7 +274985,7 @@
           ]
         },
         "waitS": 5,
-        "mustMatch": "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
         "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
       },
       {
@@ -275249,7 +275258,8 @@
       },
       "^clouded-desim: far state on=True ": {
         "match": [
-          "clouded-desim: far state on=True offered=0 pending=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
         ],
         "noMatch": [
           "clouded-desim: far state on=False offered=0"
@@ -275285,14 +275295,16 @@
           "recloud: running recloud"
         ]
       },
-      "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
         "match": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
-          "clouded-desim: far state on=True offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
-          "clouded-desim: far state on=True offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
         ]
       },
       "^farcareer: pick sim=.+ level=[0-9]+ perf=-?[0-9.]+ funds=-?[0-9]+$": {
@@ -275604,7 +275616,7 @@
           ]
         },
         "waitS": 5,
-        "mustMatch": "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
         "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
       },
       {
@@ -275733,7 +275745,8 @@
       },
       "^clouded-desim: far state on=True ": {
         "match": [
-          "clouded-desim: far state on=True offered=0 pending=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
         ],
         "noMatch": [
           "clouded-desim: far state on=False offered=0"
@@ -275769,14 +275782,16 @@
           "recloud: running recloud"
         ]
       },
-      "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
         "match": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
-          "clouded-desim: far state on=True offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
-          "clouded-desim: far state on=True offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
         ]
       },
       "^farrhea: freewill off ok=True kept=[A-Za-z]+ passes=[0-9]+$": {
@@ -275832,10 +275847,11 @@
       },
       "^clouded-desim: far state on=True .* must0=0 errors=0 ": {
         "match": [
-          "clouded-desim: far state on=True offered=2 pending=0 held=2 refused scope=0 excl=3 must0=0 errors=0 inflight=0 ordered=2 order-bad=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=2 pending=0 held=2 refused scope=0 excl=3 must0=0 errors=0 inflight=0 ordered=2 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=2 pending=0 held=2 refused scope=0 excl=3 must0=0 errors=0 inflight=0 ordered=2 order-bad=0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True offered=2 pending=0 held=2 refused scope=1 excl=3 must0=1 errors=0 inflight=0 ordered=2 order-bad=0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=2 pending=0 held=2 refused scope=1 excl=3 must0=1 errors=0 inflight=0 ordered=2 order-bad=0"
         ]
       }
     },
@@ -276103,7 +276119,7 @@
           ]
         },
         "waitS": 5,
-        "mustMatch": "^clouded-desim: far state on=True offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
         "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
       },
       {
@@ -284170,6 +284186,1785 @@
         ]
       }
     }
+  },
+  {
+    "id": "clouded-desimfar-save-bp",
+    "bug": "docs/385: far-Sim replaces the UnloadDesim stub; Rodney 2026-12-07: far-Sim de-instantiates each non-household Sim first, the lot pages out only after far-Sim confirms",
+    "fix": "docs/410 S1/S2 (unloaddesimfarsave), docs/51 §803",
+    "save": "menu",
+    "note": "docs/410 S2 + Q1: far take on a re-clouded Bridgeport NPC home, paused save keeps the take held (counter 6248, no page-in), load reinstates, the home pages in with its residents",
+    "switches": [
+      "unloaddesimfarsave"
+    ],
+    "expect": "farnpc placed, recloud: begun recloud-npc, far-take x>=1 (reason=2), far-held x>=1, far-confirm x>=1, recloud out lot=, farstate held>=1 ordered>=1 order-bad=0 must0=0 errors=0",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "^clouded-desim: state fades=[0-9]+ ": {
+        "match": [
+          "clouded-desim: state fades=0 stashed=0 restored=0 beds=0 walks=0 kinds=-"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=2 offered=1"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1",
+          "clouded-desim: far state on=False gate=farhold save-keep=True kept=2 offered=0"
+        ]
+      },
+      "cloudedborn: status left \\d+ .* deferred 0 ": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 1 deferred 0 holds 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 deferred 2 holds 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: state fades=[0-9]+ ",
+        "note": "stub coverage (Sims far refused); informational"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFar-bp"
+        },
+        "waitS": 60,
+        "note": "paused save: Ft4Flush(save) skips the clouding takes (kept held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ",
+        "note": "kept total > 0 after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedFar-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load: desim reinstate of the held residents (why=load)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* ",
+        "note": "household untouched: no deferred lot is a household lot"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "far-first gate inputs on again after the load (docs/410 S1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play: homes page in on demand (docs/410 Q1: residents held far at the save come back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFar-bp2"
+        },
+        "waitS": 120,
+        "note": "second save: every deferred lot (the far-held residents' clouded home too) pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 ",
+        "note": "nothing deferred after the second save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "soft": true,
+        "note": "far counters after the round trip (informational)"
+      }
+    ]
+  },
+  {
+    "id": "clouded-desimfar-quitsave-bp",
+    "bug": "docs/385: far-Sim replaces the UnloadDesim stub; Rodney 2026-12-07: far-Sim de-instantiates each non-household Sim first, the lot pages out only after far-Sim confirms",
+    "fix": "docs/410 S1/S2 (unloaddesimfarsave), docs/51 §803",
+    "save": "menu",
+    "note": "save matrix quit-save: far take held, unpaused save then straight to the main menu, load, residents reinstated",
+    "switches": [
+      "unloaddesimfarsave"
+    ],
+    "expect": "farnpc placed, recloud: begun recloud-npc, far-take x>=1 (reason=2), far-held x>=1, far-confirm x>=1, recloud out lot=, farstate held>=1 ordered>=1 order-bad=0 must0=0 errors=0",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "^clouded-desim: state fades=[0-9]+ ": {
+        "match": [
+          "clouded-desim: state fades=0 stashed=0 restored=0 beds=0 walks=0 kinds=-"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: status left \\d+ .* deferred 0 ": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 1 deferred 0 holds 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 deferred 2 holds 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: state fades=[0-9]+ ",
+        "note": "stub coverage (Sims far refused); informational"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFarQ-bp"
+        },
+        "waitS": 60,
+        "note": "unpaused save (player Save and Quit order: save, then quit)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit right after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedFarQ-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load after quit-save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* ",
+        "note": "household untouched: no deferred lot is a household lot"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "far-first gate inputs on again after the load (docs/410 S1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play: homes page in on demand (docs/410 Q1: residents held far at the save come back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFarQ-bp2"
+        },
+        "waitS": 120,
+        "note": "second save: every deferred lot (the far-held residents' clouded home too) pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 ",
+        "note": "nothing deferred after the second save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "soft": true,
+        "note": "far counters after the round trip (informational)"
+      }
+    ]
+  },
+  {
+    "id": "clouded-desimfar-travel-bp",
+    "bug": "docs/385: far-Sim replaces the UnloadDesim stub; Rodney 2026-12-07: far-Sim de-instantiates each non-household Sim first, the lot pages out only after far-Sim confirms",
+    "fix": "docs/410 S1/S2 (unloaddesimfarsave), docs/51 §803",
+    "save": "menu",
+    "note": "docs/410 S2 travel: far take held, vacation to France and back; FpUnparkAll(true) keeps the takes held (travel line), residents back after the return",
+    "switches": [
+      "unloaddesimfarsave"
+    ],
+    "expect": "farnpc placed, recloud: begun recloud-npc, far-take x>=1 (reason=2), far-held x>=1, far-confirm x>=1, recloud out lot=, farstate held>=1 ordered>=1 order-bad=0 must0=0 errors=0",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "^clouded-desim: state fades=[0-9]+ ": {
+        "match": [
+          "clouded-desim: state fades=0 stashed=0 restored=0 beds=0 walks=0 kinds=-"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=2 offered=1"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1",
+          "clouded-desim: far state on=False gate=farhold save-keep=True kept=2 offered=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0$",
+        "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: state fades=[0-9]+ ",
+        "note": "stub coverage (Sims far refused); informational"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household"
+        },
+        "waitS": 2,
+        "note": "needs at max (a tired Sim drops the queued trip)"
+      },
+      {
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "france",
+          "days": 2
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600
+        },
+        "note": "travel save on the way out"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        },
+        "note": "back to Bridgeport"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=True kept=[1-9][0-9]* ",
+        "note": "kept total > 0 after the travel flush"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* ",
+        "note": "household untouched: no deferred lot is a household lot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the clock runs at home"
+      }
+    ]
+  },
+  {
+    "id": "clouded-desimfar-oldsave-bp",
+    "bug": "docs/385: far-Sim replaces the UnloadDesim stub; Rodney 2026-12-07: far-Sim de-instantiates each non-household Sim first, the lot pages out only after far-Sim confirms",
+    "fix": "docs/410 S1/S2 (unloaddesimfarsave), docs/51 §803",
+    "save": "Baseline-BP",
+    "note": "save matrix old-save load: Baseline-BP (made before 1208y) with the far-first arm on, play, save, load: no errors, residents reinstated, household untouched",
+    "switches": [
+      "unloaddesimfarsave"
+    ],
+    "expect": "farnpc placed, recloud: begun recloud-npc, far-take x>=1 (reason=2), far-held x>=1, far-confirm x>=1, recloud out lot=, farstate held>=1 ordered>=1 order-bad=0 must0=0 errors=0",
+    "regexCases": {
+      "^clouded-desim: far state on=True gate=open save-keep=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=False kept=0",
+          "clouded-desim: far state on=True offered=0"
+        ]
+      },
+      "cloudedborn: status left \\d+ .* deferred 0 ": {
+        "match": [
+          "cloudedborn: status left 3 marks 1 ok 1 deferred 0 holds 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 3 marks 1 deferred 2 holds 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "old save: born/deferred state at load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* ",
+        "note": "household untouched: no deferred lot is a household lot"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "far-first gate inputs on again after the load (docs/410 S1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 180,
+        "note": "far takes happen on their own on an old save (none forced)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=True ",
+        "note": "gate open on the old save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFarOld-bp"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedFarOld-bp.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load the resaved old save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "deferred lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]* ",
+        "note": "household untouched: no deferred lot is a household lot"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "far-first gate inputs on again after the load (docs/410 S1)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 120,
+        "note": "live play: homes page in on demand (docs/410 Q1: residents held far at the save come back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedFarOld-bp2"
+        },
+        "waitS": 120,
+        "note": "second save: every deferred lot (the far-held residents' clouded home too) pages in first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 ",
+        "note": "nothing deferred after the second save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "soft": true,
+        "note": "far counters after the round trip (informational)"
+      }
+    ]
   },
   {
     "id": "sweep-ep1",
