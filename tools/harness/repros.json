@@ -284060,7 +284060,7 @@
     "bug": "EA 1.69 stone path never proven: no China sweep lot held a weather stone, so recloud stone-made / cloudedborn stone-paired never matched (docs/370 §194, §202)",
     "fix": "ts3fixes CloudedRecloud.cs RcFinish (StoneMade/HarnessMade), CloudedBorn.cs CbForceSpawn + CbPageInStonePaired",
     "save": "menu",
-    "note": "STRESS / FORCED (memory realistic-gameplay-tests): the stone is placed by the harness op spawn, not by play. Mirrors clouded-integ-china for the mark and born trips; then fill to left 0, re-cloud one NPC/community lot RecloudDecide accepts (never household or selected), place the harness WeatherStone on it while it is out, page it in, save, reload, roundtrip. Fail fast: re-cloud refused, left not 1, stone not placed in 180 s, page-in not done in 300 s. stone-paired needs a WeatherStone id in the lot's first-visit mark; the harness cannot target that lot (no spawn-by-lot op), so it is evidence only.",
+    "note": "STRESS / FORCED (memory realistic-gameplay-tests): the stone is placed by the harness op spawn, not by play. Mirrors clouded-integ-china for the mark and born trips; then fill to left 0, re-cloud one NPC/community lot RecloudDecide accepts (never household or selected), place the harness WeatherStone on it while it is out, page it in, save, reload, roundtrip. Fail fast: re-cloud refused, left not 1, stone not placed (one spawn call), page-in not done in 300 s. stone-paired needs a WeatherStone id in the lot's first-visit mark; the harness cannot target that lot (no spawn-by-lot op), so it is evidence only.",
     "expect": "recloud out lot=X; spawn lot=X class WeatherStone left 1; recloud stone-made lot=X ...=(Harness|WeatherStone).spawn; recloud in lot=X census=equal; findclass n>=1 after reload; roundtrip differs 0 pending 0",
     "steps": [
       {
@@ -284426,25 +284426,8 @@
             "spawn"
           ]
         },
-        "note": "FORCED (stress): place the harness WeatherStone (CbForceSpawn, tagged sCbHarnessStones; sWsTags too while a lot is out, §194) on the re-clouded lot after its page-out",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "spawn"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^cloudedborn: spawn lot=0x[0-9A-F]{16} class WeatherStone left 1$"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 180
-        },
-        "hollow": "harness stone not placed on the re-clouded lot in 180 s (the answer names each lot's skip reason; class CarServiceSedan = WeatherStone not created, Seasons missing)"
+        "note": "FORCED (stress): place the harness WeatherStone (CbForceSpawn, tagged sCbHarnessStones; sWsTags too while a lot is out, §194) on the re-clouded lot after its page-out. One call, no until: spawn is synchronous and not idempotent (a re-sent spawn answers \"existing\" for the stone it just placed, ea-stone-force-1211 00:49:25)",
+        "mustMatch": "^cloudedborn: spawn lot=0x[0-9A-F]{16} class WeatherStone left 1$"
       },
       {
         "cmd": "reflect_call",
