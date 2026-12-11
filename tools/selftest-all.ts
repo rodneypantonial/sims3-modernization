@@ -16,13 +16,12 @@
 // (found by its parseArgs or argv literal); 4 in parallel (the TIMEOUT_S ones in a lane of their own), 60 s each unless TIMEOUT_S says more. A check FAILs on a non-zero
 // exit or a console.assert failure. Exit 1 on a compile error, FAIL, TIMEOUT, or a script with neither a self-check nor a
 // NO_SELF_CHECK entry.
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, matchesGlob, relative, resolve } from 'node:path';
+import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { execFileSync } from 'node:child_process';
 import { acquireLock, changedFiles, selectChanged, sharedDir, writeStamp } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
@@ -505,7 +504,22 @@ async function main() {
     const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
     writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
+  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length) process.exit(1);
+}
+
+// tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (index + untracked,
+// via a temp index), so the stamp still matches after the agent commits exactly this content. Best effort: never fails the run.
+function stampResult(r: Record<string, unknown>) {
+  try {
+    const g = (a: string[], env?: Record<string, string>) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8', env: { ...process.env, ...env }, windowsHide: true }).trim();
+    const idx = join(tmpdir(), `selftest-idx-${process.pid}`);
+    g(['read-tree', 'HEAD'], { GIT_INDEX_FILE: idx }); g(['add', '-A'], { GIT_INDEX_FILE: idx });
+    const tree = g(['write-tree'], { GIT_INDEX_FILE: idx }); rmSync(idx, { force: true });
+    const main = dirname(resolve(ROOT, g(['rev-parse', '--git-common-dir'])));
+    mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
+    writeFileSync(join(main, 'probe-out', 'selftest', `${tree}.json`), JSON.stringify({ ...r, tree, head: g(['rev-parse', 'HEAD']), at: new Date().toISOString() }));
+  } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 
 await main();
