@@ -95,6 +95,7 @@ namespace Ts3Fixes
                     if (CloudedHouseboatsCore.DepartPageIn(sHlDue[port], now0)) CbPageIn(port, "houseboat departure");   // false = again next step
                 }
             }
+            HsLiveStep();
             if (sHlOp != 0)
             {
                 if (sRcJob != null) return;

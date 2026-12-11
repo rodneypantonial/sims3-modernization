@@ -1008,6 +1008,7 @@ static int ClRckClear(ClU64 lot) {  // pure on the tables: selftest
     return gone;
 }
 // OutWrite's keep request (same bit 2): honoured only with the gate live, ids named and kept objects left; else the write refuses
+static bool ClRckRecount(int op, DWORD rowFlags, int kept) { return op == 4 && (rowFlags & (CL_PAGED | CL_KEEPS)) == (CL_PAGED | CL_KEEPS) && kept >= 0; }
 static bool ClRckOutOk(bool on, int dropped, int kept) { return on && dropped > 0 && kept > 0; }
 static bool ClClouds(ClU64 lot, ClU64 obj) {
     if (ClRckHas(lot)) {  // §217.6: a live keep re-cloud's own ids replace the list file's for this lot
@@ -2447,7 +2448,10 @@ static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) 
     if (op == 0) return g_clRckOn && g_clKeepOn ? 1 : 0;
     if (op == 1) return ClRckClear(lot);
     if (op == 3) return ClRckCount(lot);
-    if (!g_clRckOn || g_clOut.pkg || ClFind(g_clSet, g_clSetN, lot) >= 0) return -3;  // never while a page-out is open or the lot is a row
+    if (!g_clRckOn || g_clOut.pkg) return -3;  // never while a page-out is open
+    const int row = ClFind(g_clSet, g_clSetN, lot);
+    // a row: only its kept count, read again before its page-in (docs/394 §15: a kept houseboat hull sailed off the lot)
+    if (row >= 0 && !ClRckRecount(op, g_clSet[row].flags, ClRckKept(lot))) return -3;
     if (op == 2) {
         if (g_clRckN >= CL_RCK_MAX) return -2;
         g_clRck[g_clRckN].lot = lot, g_clRck[g_clRckN].obj = ClU(oLo, oHi), g_clRckN++;

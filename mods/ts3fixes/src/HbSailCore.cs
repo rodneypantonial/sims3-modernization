@@ -34,6 +34,9 @@ namespace Ts3Fixes
             return kOk;
         }
 
+        // H0: the deck renderer is linked to the hull (1, 4, 8), the hull model is drawn (32), both transforms match (16), after a real move
+        public static bool H0Follows(int bits, int movedMetres) { return bits > 0 && (bits & 61) == 61 && movedMetres >= 20; }
+
         // ---- recorded paths (T1): data/hbsail-routes-<world>.txt, one line per (from port lot, to port lot, size class) ----
         // "p <fromLotHex> <toLotHex> <size> <dockX> <dockZ> <dockHeadingRad> <x> <z> <x> <z> ..." ; '#' lines are comments
         public sealed class Path

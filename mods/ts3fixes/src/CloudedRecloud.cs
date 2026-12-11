@@ -308,7 +308,9 @@ namespace Ts3Fixes
         }
 
         // class, position and forward of each native-vector object, sorted (RecloudCore.PoseLine)
-        static List<string> RcPose(ulong id)
+        static List<string> RcPose(ulong id) { return RcPose(id, null); }
+
+        static List<string> RcPose(ulong id, Dictionary<ulong, bool> skip)
         {
             List<string> lines = new List<string>();
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
@@ -316,7 +318,7 @@ namespace Ts3Fixes
             {
                 IScriptProxy p = Simulator.GetProxy(new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i)));
                 GameObject g = p == null ? null : p.Target as GameObject;
-                if (g == null) continue;   // docs/370 §180: a native-only entry (effect) has no pose; the census owns its count
+                if (g == null || (skip != null && skip.ContainsKey(g.ObjectId.Value))) continue;   // docs/370 §180: a native-only entry (effect) has no pose; the census owns its count
                 if (CbLateObj(g)) continue;   // docs/370 §190: as the census (loose Spirit, footprint Null, late station piece)
                 Vector3 v = g.Position, f = g.ForwardVector;
                 lines.Add(RecloudCore.PoseLine(g.GetType().FullName, v.x, v.y, v.z, f.x, f.z));
@@ -1228,6 +1230,13 @@ namespace Ts3Fixes
                 try { rkWhy = RkPlan(lot, vector, out rkKept, out rkKinds); } catch (Exception x) { rkWhy = "keep plan threw " + x.GetType().Name + " (unknown scope)"; }
                 if (rkWhy != null) { c[kRcRefused]++; string kl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(kl); ans[0] = "recloud: " + kl; yield break; }
             }
+            else if (sHsKeepPort.ContainsKey(id))   // docs/394 §15: hull and gangway stay live, the dock clouds
+            {
+                rkKinds = "sail";
+                rkWhy = HsKeepPlan(id, vector, out rkKept);
+                if (rkWhy != null) { c[kRcRefused]++; string hl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(hl); ans[0] = "recloud: " + hl; yield break; }
+                pose = RcPose(id, rkKept);
+            }
             List<ulong> rkDrop = rkKept == null ? vector : CloudedCore.RecloudKeepDrop(vector, rkKept);
             string why = null;
             RcStage("facts objects=" + vector.Count);
@@ -1254,7 +1263,7 @@ namespace Ts3Fixes
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
-            if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); }
+            if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector); pose = RcPose(id, sHsKeepPort.ContainsKey(id) ? rkKept : null); fieldRefs = RcRefs(vector); }
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
@@ -1334,7 +1343,7 @@ namespace Ts3Fixes
                 + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2]);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); { ans[0] = "recloud: FAIL write " + rc + " (lot untouched)"; yield break; } }
-            string hullWhy = RcHullsOut(vector);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
+            string hullWhy = RcHullsOut(rkDrop);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
             if (hullWhy != null) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL " + hullWhy); { ans[0] = "recloud: FAIL " + hullWhy; yield break; } }
             CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
             FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
@@ -1669,6 +1678,7 @@ namespace Ts3Fixes
         // CbPageIn: a page row's tokens are read in the native load; the counters start fresh per page-in
         static void RcBeforePageIn(ulong id)
         {
+            HsBeforePageIn(id);
             RcMarshaler.sRead = RcMarshaler.sUnresolved = RcMarshaler.sByRef = 0; RcMarshaler.sFirstUnresolved = null;
             Array.Clear(RcMarshaler.sUnresKind, 0, RcMarshaler.sUnresKind.Length); RcMarshaler.sUnresFirst.Clear();
             if (!RcNative()) return;
@@ -1711,6 +1721,12 @@ namespace Ts3Fixes
             RcLot r;
             if (!sRcLots.TryGetValue(k.Id, out r)) return;
             sRcLots.Remove(k.Id);
+            Dictionary<ulong, bool> sail = HsSkip(k.Id);   // docs/394 §15: kept and visiting boat objects are out of every compare
+            if (sail != null)
+            {
+                r.Census = RecloudCore.WithoutIds(r.Census, sail);
+                if (r.Refs != null) foreach (string rk in new List<string>(r.Refs.Keys)) if (sail.ContainsKey(Convert.ToUInt64(rk.Substring(0, 16), 16))) r.Refs.Remove(rk);
+            }
             int[] c = PatchCounters();
             string why = null;
             int keptOk = 0;
@@ -1725,6 +1741,7 @@ namespace Ts3Fixes
             try { offList = RcRestoreFx(k.Id, r.Census, out fxCensus); } catch (Exception x) { fxCensus = null; DiagLine("recloud fx-restore lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }   // §121
             // docs/389 S3 row 16: nothing lost = RcRestoreFx changed nothing, its census is the census now (one walk, not two)
             List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null), was, now;
+            if (sail != null) nowRaw = RecloudCore.WithoutIds(nowRaw, sail);
             List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
             List<string> nowLive = now; ulong liveLot = k.Id;
@@ -1743,7 +1760,7 @@ namespace Ts3Fixes
                 sRcGrew.Add(g);
                 DiagLine("recloud: FAIL page-in created objects lot=" + g);
             }
-            List<string> poseNow = RcPose(k.Id);
+            List<string> poseNow = RcPose(k.Id, sail);
             bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, poseNow);
             int nulled, repaired;
             int changed;
@@ -1788,6 +1805,7 @@ namespace Ts3Fixes
             long raT = r.OutT; ulong raId = k.Id;   // values now: the run may end frames later
             CxThen ra = delegate { CbSeasonRecloud(lot, raId, raT); };
             if (why == null && lot != null) CxRecloud(lot, k.Id, r.OutT, rf, ra);
+            HsFinish(k.Id, k.Rc);
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             if (sRcLots.Count == 0) RcDropTokens(); // nothing out: no page-out reference is needed any more
         }
