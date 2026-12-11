@@ -9411,7 +9411,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | V-783-7 | 399 §10.1 O4 | `GameObject.AddAlarmDay` puts the timer on the lot manager when the object is on a lot (about 30 classes: Stadium, Theatre, rabbit holes, `SeasonalLotMarker`, ...) | `GameObject.cs:7533-7537`, scan of the decompile | - | - | - | verified |
 | V-783-8 | 399 §10.1 O6 | `FoLotHook` patches `Lot.UpdateReactions` at Apply with no switch gate; WakePark chains on top in ApplyTuned; `FpoReactSkip` runs in either order; no third patch | `EaFixes.cs:125`, `FarObj.cs:87-110/133`, `Fixes.cs:603/3257-3262`, `WakePark.cs:79` | - | - | - | verified |
 | I-783-3 | 399 §10.1 O6 | EA 1.69 script assemblies carry the same `Lot.UpdateReactions` / `AlarmManager` bodies | not diffed | diff 1.69 vs 1.67 DLL members | same | differs | inferred |
-?
+
+?
 ## 779. Careers settle: a rabbit hole is never out (2026-12-10, docs/370 §201, `bugfix/clouded-careers-settle-1210`, static + logs, NOT RUN)
 
 | id | where | claim | evidence | status |
@@ -9646,3 +9647,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, decompiled 1.67] `Vehicle.OnStartupFogSnow` only sets or clears a visual override (idempotent); `CreateHoverEffectHelper` makes a new helper on every call (not idempotent, now guarded in `CbOwnablesReplay`).
 - [inferred] With every vehicle of an NPC home and its holder kept, `GetMostExpensiveUsableParkedVehicle(LotHome)`, preferred / reserved picks and boasts answer as vanilla; the de-simmed residents page the home in when instantiated on it or bound for it. Check: `ea-pins-keep-1211` (keepkind rows, roundtrip differs 0), then a resident-drives-own-car reader check.
 - [inferred] A kept car driven away and back while its home is a keep row re-parks on the live space as vanilla (docs/990 §3.3 risk). Check: same queue, roundtrip census of the home after the sweep.
+
+## 812. Urnstone keep row answers the world-wide urn readers as vanilla (2026-12-11, docs/370 §217.1, docs/990 §3.5)
+
+- [inferred] A kept urn's world-file script half binds to its live native object as at any world load, so the 18 `GetObjects<Urnstone>` readers (docs/990 §2) and `SimDescription` lookups answer as vanilla without the §71.4 park / held set. Check: `ea-pins-keep-1211` TB job (keepkind urnstone rows, roundtrip census differs 0, scriptErrorsMax 0), then a resurrection-picker reader check.
+- [inferred] A ghost spawned by a kept urn's `mGhostAlarm` is a Sim on the lot and pages the rest of the cemetery in before it needs any other object (one pass). Check: a night on TB with a kept cemetery, page-in line before the ghost routes.

@@ -742,9 +742,21 @@ namespace Ts3Fixes
         {
             return switchOn && isVehicle && residentHome && !hhExempt;
         }
-        // a keep row of vehicles only is an NPC home: its residents are de-simmed as on any NPC home row (§42, DesimClear stays);
-        // a role-giver row has no residents and drops the lift (Sims on or bound for it page it in, §56.2)
-        public static bool KeepDesim(string kinds) { return kinds == "vehicle"; }
+        // a keep row of vehicles / urns only keeps the §42 de-sim lift of an NPC home (DesimClear stays); a row with a role giver
+        // drops it (Sims on or bound for it page it in, §56.2)
+        // docs/990 §3.5 / docs/370 §217.1 keep kind "urnstone" (kCloudedKeepUrns): every urn on a lot that is not the household's (or any
+        // lot while the household is unknown) is kept; its world-file script half binds as at any load, so no park / transplant runs
+        public static bool KeepUrn(bool switchOn, bool isUrn, bool hhExempt)
+        {
+            return switchOn && isUrn && !hhExempt;
+        }
+        // urns keep the de-sim lift too (an NPC home's family graves; a ghost spawned by a kept urn is a Sim on the lot: page-in)
+        public static bool KeepDesim(string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return false;
+            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone") return false;
+            return true;
+        }
         // one line per keep row at the mark (docs/990 performance rule: the set is decided once, no per-frame work)
         public static string KeepKindLine(ulong lot, string kinds, int kept, int clouded)
         {

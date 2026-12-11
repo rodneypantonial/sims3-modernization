@@ -26,6 +26,9 @@ const mutants: [string, string, string][] = [
   ['no parent closure (holder clouded)', 'if (keep[i] && !keep[p]) { keep[p] = true; grew = true; }', ''],
   ['vehicle kind never applies', 'return switchOn && isVehicle && residentHome && !hhExempt;', 'return false;'],
   ['vehicle kind ignores the switch', 'return switchOn && isVehicle && residentHome && !hhExempt;', 'return isVehicle && residentHome && !hhExempt;'],
+  ['urn kind never applies', 'return switchOn && isUrn && !hhExempt;', 'return false;'],
+  ['urn kind ignores the switch', 'return switchOn && isUrn && !hhExempt;', 'return isUrn && !hhExempt;'],
+  ['urn kind ignores the household rule', 'return switchOn && isUrn && !hhExempt;', 'return switchOn && isUrn;'],
 ];
 for (const [name, from, to] of mutants) {
   must(coreSrc.includes(from), `mutant anchor present: ${name}`);
@@ -49,6 +52,12 @@ must(born.includes('if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = Clo
 must(born.includes('CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));'), 'one keepkind line per keep row');
 must(/r = CbHomeGate\(lot, r, markHh/.test(born), 'household home gate still runs after the keep decision');
 must(replay.includes('hoverHelper.GetValue(v) == null'), 'replay does not double a kept vehicle\'s hover helper');
+// docs/990 §3.5 urnstone kind: own switch, household gate, replaces the born-urn park path while on
+const bornUrn = readFileSync(join(SRC, 'CloudedBornUrn.cs'), 'utf8');
+must(/kCloudedKeepUrns = true;/.test(inst) && tuning.includes('<kCloudedKeepUrns value="True" />'), 'kCloudedKeepUrns on with clouding (switch + tuning XML)');
+must(born.includes('static bool CbKeepUrnOn() { return CbKeepOn() && Instantiator.kCloudedKeepUrns; }'), 'urn kind needs kCloudedKeepObjects and its own switch');
+must(born.includes('CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)'), 'urn kind from KeepUrn with the household gate');
+must(bornUrn.includes('Instantiator.kCloudedBornUrns && !CbKeepUrnOn()'), 'urn kind turns the born-urn park path off');
 
 if (process.argv.includes('--self-check')) must(mutants.length >= 3, 'self-check: mutants listed');
 console.log(fails === 0 ? 'keepkinds: OK' : `keepkinds: ${fails} FAIL`);

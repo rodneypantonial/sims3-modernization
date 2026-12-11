@@ -32,7 +32,7 @@ namespace Ts3Fixes
     // Household, selected and unknown-scope Sims: a description of any other shape keeps its urn's lot pinned at the mark.
     public static partial class Fixes
     {
-        static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns; }
+        static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns && !CbKeepUrnOn(); }   // docs/990 §3.5: the urn keep kind replaces this path
 
         sealed class BuPark
         {

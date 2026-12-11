@@ -9,14 +9,15 @@ using Ts3Fixes;
 
 static class KeepKindsTest
 {
-    sealed class Obj { public int Id; public int Lot; public string Type; public int Parent = -1; public int Price; public bool Vehicle { get { return Type == "Car" || Type == "Bicycle" || Type == "Broom"; } } }
+    sealed class Obj { public int Id; public int Lot; public string Type; public int Parent = -1; public int Price; public int Dead; public bool Urn { get { return Type == "Urnstone"; } } public bool Vehicle { get { return Type == "Car" || Type == "Bicycle" || Type == "Broom"; } } }
     sealed class LotM { public int Id; public bool Home; public bool ActiveHh; }
 
     static int sFail;
     static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } else Console.WriteLine("ok   " + what); }
 
     // the mark: per lot, the arrays CbKeepCloud builds (pins = the §50 resident-vehicle hold), then KeepPlan; null plan = whole lot stays
-    static List<Obj> Cloud(List<LotM> lots, List<Obj> world, bool switchOn, bool activeKnown)
+    static List<Obj> Cloud(List<LotM> lots, List<Obj> world, bool switchOn, bool activeKnown) { return Cloud(lots, world, switchOn, switchOn, activeKnown); }
+    static List<Obj> Cloud(List<LotM> lots, List<Obj> world, bool switchOn, bool urnOn, bool activeKnown)
     {
         List<Obj> live = new List<Obj>();
         foreach (LotM l in lots)
@@ -28,8 +29,8 @@ static class KeepKindsTest
             for (int i = 0; i < n; i++)
             {
                 Obj o = objs[i];
-                pins[i] = o.Vehicle && l.Home;   // OwnableHold(resident, ...) != null
-                kind[i] = CloudedCore.KeepVehicle(switchOn, o.Vehicle, l.Home, hhExempt);
+                pins[i] = (o.Vehicle && l.Home) || o.Urn;   // OwnableHold(resident, ...) != null; an urn pins (UrnLift off with the urn kind)
+                kind[i] = CloudedCore.KeepVehicle(switchOn, o.Vehicle, l.Home, hhExempt) || CloudedCore.KeepUrn(urnOn, o.Urn, hhExempt);
                 int at = objs.FindIndex(p => p.Id == o.Parent);
                 parent[i] = o.Parent < 0 ? -1 : at >= 0 ? at : -2;
             }
@@ -59,11 +60,16 @@ static class KeepKindsTest
     // Queries.GetObjects<ParkingSpace>() world-wide (re-park target search)
     static string Holders(List<Obj> w) { return string.Join(",", w.Where(o => o.Type == "ParkingSpace" || o.Type == "BikeRack").Select(o => o.Id).OrderBy(x => x)); }
 
+    // Queries.GetObjects<Urnstone>() world-wide (Philosopher's Stone, wand, spell book, crystal ball, dragon, gnome, haunted buff pickers)
+    static string Urns(List<Obj> w) { return string.Join(",", w.Where(o => o.Urn).Select(o => o.Id).OrderBy(x => x)); }
+    // SimDescription.Find / GetSimDescriptionsInWorld via the urn's DeadSimsDescription
+    static bool DeadFound(List<Obj> w, int dead) { return w.Any(o => o.Urn && o.Dead == dead); }
+
     static int Main()
     {
         List<LotM> lots = new List<LotM> {
             new LotM { Id = 1, Home = true }, new LotM { Id = 2, Home = true }, new LotM { Id = 3, Home = false },
-            new LotM { Id = 4, Home = true, ActiveHh = true } };
+            new LotM { Id = 4, Home = true, ActiveHh = true }, new LotM { Id = 5, Home = false } };
         List<Obj> world = new List<Obj> {
             new Obj { Id = 10, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 11, Lot = 1, Type = "Car", Parent = 10, Price = 900 },
             new Obj { Id = 12, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 13, Lot = 1, Type = "Car", Parent = 12, Price = 400 },
@@ -72,7 +78,11 @@ static class KeepKindsTest
             new Obj { Id = 22, Lot = 2, Type = "Sofa" },
             new Obj { Id = 30, Lot = 3, Type = "Bench" },
             new Obj { Id = 40, Lot = 4, Type = "ParkingSpace" }, new Obj { Id = 41, Lot = 4, Type = "Car", Parent = 40, Price = 700 },
-            new Obj { Id = 42, Lot = 4, Type = "Bed" } };
+            new Obj { Id = 42, Lot = 4, Type = "Bed" },
+            new Obj { Id = 16, Lot = 1, Type = "Urnstone", Dead = 701 },
+            new Obj { Id = 43, Lot = 4, Type = "Urnstone", Dead = 702 },
+            new Obj { Id = 50, Lot = 5, Type = "Urnstone", Dead = 703 }, new Obj { Id = 51, Lot = 5, Type = "Urnstone", Dead = 704 },
+            new Obj { Id = 52, Lot = 5, Type = "Tree" }, new Obj { Id = 53, Lot = 5, Type = "Bench" } };
 
         List<Obj> clouded = Cloud(lots, world, true, true);
         Check(AllVehicles(clouded) == AllVehicles(world), "GetObjects<Vehicle> world-wide: same answer with homes clouded");
@@ -83,11 +93,19 @@ static class KeepKindsTest
         }
         Check(Holders(clouded) == Holders(world), "GetObjects<ParkingSpace/BikeRack> same answer");
         Check(!clouded.Any(o => o.Id == 14 || o.Id == 15 || o.Id == 22 || o.Id == 30), "the rest of the NPC homes and the community lot cloud (gain)");
+        // docs/990 §3.5 urnstone kind
+        Check(Urns(clouded) == Urns(world), "GetObjects<Urnstone> pickers: same list with cemetery + homes clouded");
+        foreach (int d in new[] { 701, 702, 703, 704 }) Check(DeadFound(clouded, d) == DeadFound(world, d), "dead Sim " + d + " found through its urn");
+        Check(!clouded.Any(o => o.Id == 52 || o.Id == 53), "cemetery clouds except its urns (gain)");
+        List<Obj> urnOff = Cloud(lots, world, true, false, true);
+        Check(Urns(urnOff) == Urns(world) && urnOff.Any(o => o.Id == 52) && urnOff.Any(o => o.Id == 14), "kCloudedKeepUrns off: urn lots stay whole (answers equal, no gain)");
+        List<Obj> urnGone = clouded.Where(o => o.Lot != 5).ToList();
+        Check(Urns(urnGone) != Urns(world) && !DeadFound(urnGone, 703), "mutant: cemetery clouded whole is caught");
         Check(world.Where(o => o.Lot == 4).All(o => clouded.Contains(o)), "active household's home stays a full load");
         Check(world.Where(o => o.Lot != 3).All(o => Cloud(lots, world, true, false).Contains(o)), "active household unknown: every home stays a full load");
         // switch off: the vehicle lots stay pinned whole (answers equal, no gain)
-        List<Obj> off = Cloud(lots, world, false, true);
-        Check(AllVehicles(off) == AllVehicles(world) && off.Any(o => o.Id == 14), "kCloudedKeepVehicles off: homes stay whole");
+        List<Obj> off = Cloud(lots, world, false, true, true);
+        Check(AllVehicles(off) == AllVehicles(world) && off.Any(o => o.Id == 14) && off.Any(o => o.Id == 22), "kCloudedKeepVehicles off: homes stay whole");
         // in-test mutant: clouding the home whole (no keep set) changes every reader; the checks above must see it
         List<Obj> whole = clouded.Where(o => !(o.Lot == 1)).ToList();
         Check(AllVehicles(whole) != AllVehicles(world) && ParkedPick(whole, 1) != ParkedPick(world, 1), "mutant: home 1 clouded whole is caught");

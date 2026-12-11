@@ -1,5 +1,5 @@
 {
-  "note": "docs/990 keep kinds (2026-12-11, branch feature/clouded-pins-keep-1211): kind 1 resident vehicle (docs/370 §217) on SV and TB, the two base worlds with the most resident-vehicle pins. Each job is the §77 sweep (every clouded lot paged in, roundtrip census, differs 0) on the fold asi/ini/agent + ts3fixes clouded-pins-keep-1211-ea169; reader checks = keepkind vehicle rows present + roundtrip differs 0 + no household-born lot (household untouched). Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea), after the v0.3.4 RC. Not armed. Urnstone / role-giver M5 / gangway / named-warp jobs: not built yet (probe-out/HANDOFF-pins-keep.md).",
+  "note": "docs/990 keep kinds (2026-12-11, branch feature/clouded-pins-keep-1211): kind 1 resident vehicle (docs/370 §217) on SV and TB, the two base worlds with the most resident-vehicle pins. Each job is the §77 sweep (every clouded lot paged in, roundtrip census, differs 0) on the fold asi/ini/agent + ts3fixes clouded-pins-keep-1211-ea169; reader checks = keepkind vehicle rows present + roundtrip differs 0 + no household-born lot (household untouched). Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea), after the v0.3.4 RC. Not armed. Urnstone / role-giver M5 / gangway / named-warp jobs: not built yet (probe-out/HANDOFF-pins-keep.md). + kind urnstone (kCloudedKeepUrns) on tb-pins-keep-vehicle-ea169.",
   "stopQueueOnFail": false,
   "repin": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-1208w-ea169-fold",
@@ -795,6 +795,26 @@
         "ts3fixes: settings on: kCloudedKeepVehiclesX",
         "ts3fixes: settings on: kCloudedKeepObjects"
       ]
+    },
+    "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=(.*\\+)?urnstone(\\+.*)? kept=[1-9][0-9]* clouded=[1-9]": {
+      "match": [
+        "ts3fixes: keepkind: lot=0x0E1A2B3C4D5E6F70 kind=urnstone kept=2 clouded=40",
+        "ts3fixes: keepkind: lot=0x0E1A2B3C4D5E6F70 kind=vehicle+urnstone kept=4 clouded=30"
+      ],
+      "noMatch": [
+        "ts3fixes: keepkind: lot=0x0E1A2B3C4D5E6F70 kind=urnstonex kept=1 clouded=12",
+        "ts3fixes: keepkind: lot=0x0E1A2B3C4D5E6F70 kind=urnstone kept=0 clouded=0"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedKeepObjects, kCloudedKeepUrns, kCloudedZ",
+        "ts3fixes: settings on: kCloudedKeepUrns"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedKeepUrnsX",
+        "ts3fixes: settings on: kCloudedKeepObjects"
+      ]
     }
   },
   "jobs": [
@@ -1014,7 +1034,9 @@
         "^ts3fixes: recloud: frozen-check lot=0x[0-9A-F]{16} census=[1-9][0-9]* dropped=\\d+ ok$": 1,
         "^ts3fixes: cloudedborn: keep-row lot=0x[0-9A-F]{16} (originals|hidden-originals)=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
-        "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=vehicle kept=[1-9][0-9]* clouded=[1-9]": 1
+        "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=vehicle kept=[1-9][0-9]* clouded=[1-9]": 1,
+        "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=(.*\\+)?urnstone(\\+.*)? kept=[1-9][0-9]* clouded=[1-9]": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

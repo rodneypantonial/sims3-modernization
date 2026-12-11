@@ -1,6 +1,6 @@
 # Clouding pins: what EA reaches into, and one keep-row design (static RE, 2026-12-11)
 
-**Status (2026-12-11):** kind 1 resident vehicle built (docs/370 §217, `feature/clouded-pins-keep-1211`, not run); urnstone, role-giver M5, gangway, named-warp step 1 not built.
+**Status (2026-12-11):** built on `feature/clouded-pins-keep-1211`, not run: kind 1 resident vehicle (docs/370 §217), kind 2 urnstone (§217.1); role-giver M5, gangway, named-warp step 1 not built.
 
 Branch `docs/clouding-pins-re-1211` off dev `bugfix/ea-stone-repro-1211` @3ae940ca2. Static only (decompiled Steam 1.67 script
 DLLs, local only; EA 1.69 DLLs not compared), no game runs, nothing built. Ledger: docs/51 §960-§965.

@@ -227,11 +227,14 @@ namespace Ts3Fixes
         // forever). Not kept = its hook pin refuses the keep plan and the proxy, so the lot stays in whole (docs/370 sec. 201).
         // docs/990 §3.3: keep kind "vehicle" (own off switch kCloudedKeepVehicles) on an NPC home; null = not kept
         static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }
+        // docs/990 §3.5: keep kind "urnstone" (own off switch kCloudedKeepUrns); on, it replaces the born-urn park path (BuOn off)
+        static bool CbKeepUrnOn() { return CbKeepOn() && Instantiator.kCloudedKeepUrns; }
         static string CbKeepKind(GameObject g, Lot lot, bool hhExempt)
         {
             if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return null;
             if (!CbKeepOn() || g is RabbitHole) return null;
             if (CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)) return "vehicle";
+            if (CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)) return "urnstone";
             if (!(g is Sims3.Gameplay.Interfaces.IRoleGiver)) return null;
             for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return null;
             return "role giver";

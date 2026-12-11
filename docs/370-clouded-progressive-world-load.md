@@ -9058,6 +9058,30 @@ picks, `SocialTest` boasts, `Vehicle.IsOwnershipMeaningful`) see the real object
 - **Build / queue.** ts3fixes `clouded-pins-keep-1211-ea169` against assemblies-ea169 (refs-resolve-check 0/0/0); queue
   `ea-pins-keep-1211` (SV + TB §77 sweeps with roundtrip census, `keepkind ... kind=vehicle` required, household-born forbidden),
   correctness only, dry-run clean, not armed; runs after the v0.3.4 RC.
-- **Not built (next, docs/990 §4 order):** urnstone kind, role-giver M5 sets, gangway keep + §174 trigger, named-warp step 1
-  (`probe-out/HANDOFF-pins-keep.md`). Rabbit holes: `CbKeepKind` still excludes `RabbitHole` (careers-settle 1210 triage), so the §201
-  tier is not on this path.
+- **Not built (next, docs/990 §4 order):** see the last subsection below (`probe-out/HANDOFF-pins-keep.md`). Rabbit holes:
+  `CbKeepKind` still excludes `RabbitHole` (careers-settle 1210 triage), so the §201 tier is not on this path.
+
+### 217.1 Kind 2: urnstones (docs/990 §3.5, rank 4: 39 lots held, 12 sole, TB 8, AP 6)
+
+- **Kind.** `CloudedCore.KeepUrn(switch, isUrn, hhExempt)`: every `Urnstone` on a lot that is not the active household's home (and on no
+  lot while the active household is unknown) is a kept kind; the urn pin stays (`UrnLift` off), so a lot pinned only by urns (and
+  vehicles) is born with its urns loaded and the rest clouded. Line `keepkind: lot=0x.. kind=urnstone kept=N clouded=M` (`+` joins
+  kinds on one row, e.g. `vehicle+urnstone` on an NPC home with family graves).
+- **Replaces the §71.4 born-urn path.** With the kind on, `BuOn()` is false: no mark-time `BuMarkHold`, no world-load park /
+  transplant, no held description set, no save re-attach for born lots. The urn's world-file script half binds to its live native
+  object as at any load, so every world-wide reader of docs/990 §2 (18 `GetObjects<Urnstone>` sites: resurrection / ghost pickers,
+  `SimDescription` lookups, purge, travel) sees the dead Sim [inferred, ledger §812]. The §71.4 code stays as the switch-off path; it
+  is deleted once the TB job below passes (decision for Rodney). Re-cloud urns (§65.7, `kCloudedStableIds`) are untouched (identity
+  lane).
+- **De-sim.** `KeepDesim` keeps the §42 lift on rows of vehicles and urns only; any role giver on the row drops it.
+- **Household.** Same `hhExempt` as kind 1; per-Sim urn rules (§65.9 `descPlayer`, `relPlayer`, `hauntsPlayer`) are not needed because no
+  answer changes (the urn is live). A ghost spawned by a kept urn is a Sim on the lot and pages it in [inferred, ledger §812].
+- **Switch.** `kCloudedKeepUrns` (default **on** with clouding, needs `kCloudedKeepObjects`); off = `kCloudedBornUrns` as before.
+- **Offline proof.** `cloudedcensus` (KeepUrn, KeepDesim rows); `keepkinds` glue: world-wide urn list and dead-Sim lookups equal with
+  the cemetery and homes clouded, cemetery decor clouds, household home whole, switch off = urn lots whole; 3 new mutants die (kind
+  never applies, switch ignored, household rule ignored); hook shape (switch, tuning XML, `BuOn` off with the kind).
+- **Queue.** `ea-pins-keep-1211` TB job requires `keepkind ... kind=(..+)urnstone` and `settings on: kCloudedKeepUrns`.
+
+### 217.9 Not built yet
+
+Role-giver M5 sets, gangway keep + §174 trigger, named-warp step 1 (docs/990 §4 order).

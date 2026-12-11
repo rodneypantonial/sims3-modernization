@@ -1177,6 +1177,9 @@ static class CloudedCensusTest
         Check(kp != null && kp[0] && kp[1] && !kp[2] && !kp[3], "vehicle keeps its holder, the home clouds");
         Check(CloudedCore.KeepPlan(new[] { -2, -1 }, new[] { true, false }, new[] { true, false }) == null, "vehicle parented off the lot refuses");
         Check(CloudedCore.KeepDesim("vehicle") && !CloudedCore.KeepDesim("role giver") && !CloudedCore.KeepDesim("vehicle+role giver") && !CloudedCore.KeepDesim(null), "only a vehicle-only row keeps the de-sim lift");
+        // docs/990 §3.5 keep kind "urnstone"
+        Check(CloudedCore.KeepUrn(true, true, false) && !CloudedCore.KeepUrn(false, true, false) && !CloudedCore.KeepUrn(true, true, true) && !CloudedCore.KeepUrn(true, false, false), "urn kind: switch, household / unknown scope, urns only");
+        Check(CloudedCore.KeepDesim("urnstone") && CloudedCore.KeepDesim("vehicle+urnstone") && !CloudedCore.KeepDesim("urnstone+role giver"), "urn rows keep the de-sim lift, role-giver rows drop it");
         Check(CloudedCore.KeepKindLine(0x1AUL, "vehicle", 3, 40) == "keepkind: lot=0x000000000000001A kind=vehicle kept=3 clouded=40" && CloudedCore.KeepKindLine(1, null, 0, 0).Contains("kind=-"), "keepkind line");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
