@@ -675,9 +675,9 @@ Nothing below needed a model; the one systematic write the count check can miss 
 ### 16.3 Names, counters, tests
 
 - `Fixes.FarTrafficCheck(what)`: `counts`, `cleanup`, `puddle`, `traffic`, `vehicles`. Read-back line `fartraffic: ...`.
-- Counters 5380-5399 (`fixes-5380`), `kCounterSlots` 7000 (main): `farobjWakeCleanup`, `farobjBlockHhVehicle`,
+- Counters 6590-6609 (`fixes-6590`), `kCounterSlots` 7000 (main): `farobjWakeCleanup`, `farobjBlockHhVehicle`,
   `farobjVehHhParked` (0), `farobjVehGone` (0), `farobjVehSeen`, `farobjTrafficAlarmParked` (0), `farobjTrafficErrors` (0),
-  `farobjBlockKind<Kind>` x 6; 5393-5399 spare.
+  `farobjBlockKind<Kind>` x 6; 6603-6609 spare.
 - Selftest `tools/selftest/farobj` (`FarTrafficTest.cs`): wake (applied first, record kept, FarHold released, shadow, no
   second wake), the X5 truth table with four mutations it must catch, the kind table. Swapping `Wake` for a drop fails 2 cases.
 - Repros `farobj-season-cleanup-wake`, `farobj-season-puddle-wake`, `farobj-traffic-parked`, `farobj-vehicle-owned`; queue
@@ -748,10 +748,10 @@ neither exists. If the census shows a real share, the cell park keys cells to th
 ### 17.3 Names, counters, tests
 
 - Read-back line `farworldlot: ...`.
-- Counters 5400-5419 (`fixes-5400`, owner approval pending): `farobjWlCensus`, `farobjWlTimers`, `farobjWlNone`,
+- Counters 6610-6629 (`fixes-6610`, owner approval pending): `farobjWlCensus`, `farobjWlTimers`, `farobjWlNone`,
   `farobjWlSim`, `farobjWlLotless`, `farobjWlOnLot`, `farobjWlOther`, `farobjWlLotlessFar`, `farobjWlLotlessPerDay`,
   `farobjWlLate` (0), `farobjWlOnLotParked`, `farobjWlBroadcasters`, `farobjWlWorldBad` (0), `farobjWlRoaming`,
-  `farobjWlRoamMoved`, `farobjWlErrors` (0); 5416-5419 spare.
+  `farobjWlRoamMoved`, `farobjWlErrors` (0); 6626-6629 spare.
 - Selftest `tools/selftest/farobj` (`FarWorldLotTest.cs`): the owner-kind table, the late boundary and the rate, with
   four, three and two mutations each must catch.
 - Repros `farobj-worldlot-never`, `farobj-worldlot-lotless`, `farobj-worldlot-roaming`; queue
@@ -763,7 +763,7 @@ neither exists. If the census shows a real share, the cell park keys cells to th
   enough far lot-less work to build Hook B take mode and a cell park, or does docs/346 Q2 close as "live"?
 - Q-W2: the world-lot pulse share of the 20-27 ms/s `WorldLot` row is unmeasured; a timed split (FO-1 probe style) would
   say whether a cell FarLight for lot-less broadcasters pays.
-- Q-W3: approval for 6110-6129 (moved 2026-12-06 to 5400-5419, in the block given on #841).
+- Q-W3: approval for 6110-6129 (moved 2026-12-06 to 5400-5419 and 2026-12-11 to 6610-6629, in the block given on #841).
 
 ## 18. FO-11: fire model (2026-12-04)
 
@@ -811,9 +811,9 @@ which never parks either.
 - `Fixes.FarFireCheck(what)`: `counts`, `seed` (lights, with EA's `StartFire`, the first unlit fireplace on the first far lot that
   is not exempt, gate-false, no household near), `seeded` (EA's fire count against the model's 0; after `burn`: the lot must be
   `Excluded`, not held), `burn` (test only: a fire in front of the seeded fireplace through EA's `Fire.CreateFire`), `home`.
-- Counters 5340-5359 (`fixes-5340`; `kCounterSlots` 7000 (main)): `farobjFireSkip`, `farobjFireBlock`, `farobjFireHhBlock`,
+- Counters 6550-6569 (`fixes-6550`; `kCounterSlots` 7000 (main)): `farobjFireSkip`, `farobjFireBlock`, `farobjFireHhBlock`,
   `fireNearHousehold` (0), `farobjFireLeft`, `farobjFireChecks`, `farFireSeeded`, `farFireSeedBad` (0), `farFireBurns`,
-  `farFireErrors`; 5350-5359 spare.
+  `farFireErrors`; 6560-6569 spare.
 - Selftest `tools/selftest/farfire` (model, D5 split, household guard, park + promote with the row left to EA, block, D2, and a
   mutation that ignores the gate, which three checks catch); `tools/selftest/farobj` compiles `FarObjFire.cs`.
 - Repros `farfire-block`, `farfire-model-promote`, `farfire-household-never`; queue `tools/harness/queues/fo11-fire-1204.json`
