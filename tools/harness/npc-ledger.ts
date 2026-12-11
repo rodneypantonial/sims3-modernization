@@ -9,6 +9,9 @@
 //   {action:"report", name}           the differences, never a failure
 //   {action:"check", name}            after the load and page-ins: every held NPC has a Sim, every resident reads back the same
 //                                     (args.skip: fields not compared, e.g. age_days over a trip)
+//   {action:"fade-save", name, fade, doom, save}   the agent's desim_save: doom NPCs destroyed but not disposed, fade NPCs fading out, then the
+//                                     save in the same step; both kinds go in the ledger as held; none of either = FAIL
+//   {action:"timed-save", save} / {action:"fade", fade}   one half of it: save_ms, or NPCs faded out (the cost job)
 // Needs are only reported (a held Sim's needs move as it lives on).
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -60,7 +63,22 @@ export const homesToPageIn = (l: Ledger, rows: Row[]): string[] => {
   return [...new Set(rows.filter(r => !r.active && !r.sim && had.has(key(r))).map(r => r.home))];
 };
 
+// '' or why the desim_save answer is no evidence
+export function fadeFails(r: any, a: { fade?: number; doom?: number; save?: string }): string {
+  return r.error ? r.error : a.fade && !(r.mid > 0) ? 'hollow: no Sim mid-fade' : a.doom && !(r.doomed > 0) ? 'hollow: no Sim destroyed and not disposed'
+    : r.remade < r.doomed ? `${r.doomed - r.remade} destroyed Sim(s) not remade` : a.save && r.saved !== true ? 'the game did not save' : '';
+}
+
 type Ag = (cmd: string, args?: any) => Promise<any>;
+async function desimSave(ag: Ag, a: any, everyMs = 2000): Promise<any> {
+  let r = await ag('desim_save', { fade: a.fade ?? 0, doom: a.doom ?? 0, ...(a.save ? { name: a.save } : {}) });
+  if (!r?.ok) throw new Error(`desim_save: ${r?.error}`);
+  for (const t0 = Date.now(); !r?.result?.done; r = await ag('desim_save').catch(() => null)) { // no answer while the game writes
+    if (Date.now() - t0 > 300_000) throw new Error('desim_save: not done after 300 s');
+    await new Promise(x => setTimeout(x, everyMs));
+  }
+  return r.result;
+}
 async function readRows(ag: Ag): Promise<Row[]> {
   const rows: Row[] = [];
   for (;;) {
@@ -97,6 +115,19 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
       if (e.length || !args.who.length) return { ok: false, error: e.join('; ') || 'hollow: nobody named' };
       const mine = rows.filter(r => args.who.includes(r.name));
       return { ok: true, result: args.action === 'homes-in' ? `homes-in: ${await pageIn(ag, mine.map(r => r.home))}` : mine.map(r => `${r.name}: ${r.job}, ${r.age}, home ${r.home}, household ${r.household}, Sim ${r.sim}`).join('; ') };
+    }
+    if (['fade-save', 'timed-save', 'fade'].includes(args.action)) {
+      const before = args.action === 'fade-save' ? await readRows(ag) : [], r = await desimSave(ag, args), e = fadeFails(r, args);
+      if (e) return { ok: false, error: `FAIL: ${e}: ${JSON.stringify(r)}`.slice(0, 1000) };
+      if (before.length) {
+        const l: Ledger = { marked: {} };
+        hold(l, before, 1);
+        l.held = before.filter(x => r.ids.includes(key(x))).map(key);
+        if (!l.held.length) return { ok: false, error: 'FAIL: hollow: no resident among the faded NPCs' };
+        mkdirSync(dirname(f), { recursive: true });
+        writeFileSync(f, JSON.stringify(l));
+      }
+      return { ok: true, result: JSON.stringify(r).slice(0, 2000) };
     }
     if (args.action !== 'mark' && !existsSync(f)) throw new Error(`hollow: no ledger ${args.name} (the job that makes the save did not get that far)`);
     const l: Ledger = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { marked: {} };
@@ -149,6 +180,13 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.match((await st('homes-in')).result, /1 home\(s\) of missing Sims, 1 were clouded, 0 now/); assert.deepEqual(asked, ['recloud-in:F']);
     rows[0] = R('a', { home: 'F' });
     assert.match((await st('check')).result, /^same: 2 residents, held 1, missing 0$/);
+    const ok1 = { done: true, ids: ['a'], mid: 1, doomed: 1, remade: 1, saved: true, save_ms: 9 };
+    let polls = 0;
+    const fs = (o: any) => npcLedger({ action: 'fade-save', name: 'u', fade: 1, doom: 1, save: 'Repro-x' }, async (c, a) => c === 'desim_save' ? { ok: true, result: polls++ ? { ...ok1, ...o } : { done: false } } : ag(c, a), dir);
+    assert.match((await fs({})).result, /"save_ms":9/); assert.ok(polls > 1);
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'u.json'), 'utf8')).held, ['a'], 'a faded NPC still has a Sim at the save and is judged as held');
+    for (const [o, re] of [[{ mid: 0 }, /no Sim mid-fade/], [{ doomed: 0, remade: 0 }, /no Sim destroyed/], [{ remade: 0 }, /1 destroyed Sim\(s\) not remade/], [{ saved: false }, /did not save/], [{ error: 'X' }, /FAIL: X/], [{ ids: ['q'] }, /no resident/]] as [any, RegExp][]) assert.match((await fs(o)).error!, re);
+    assert.equal(fadeFails({ doomed: 0, remade: 0, mid: 0, saved: true }, { fade: 0, doom: 0, save: 'x' }), '');
     rmSync(dir, { recursive: true, force: true });
   }
   assert.deepEqual(check(led(), ok.slice(1)).length, 2, 'lost record: count and name');
