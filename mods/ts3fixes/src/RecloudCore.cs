@@ -258,12 +258,6 @@ namespace Ts3Fixes
             ulong par = parentOf == null ? 0 : parentOf(id);
             return par != 0 && tags.Contains(par) ? "WeatherStone.part" : null;
         }
-        // docs/370 §202: the harness's own stone (CbForceSpawn, tagged at spawn) placed after the page-out: "Harness.*"
-        public static string HarnessMade(string line, ICollection<ulong> tags, Converter<ulong, ulong> parentOf)
-        {
-            string r = StoneMade(line, tags, parentOf);
-            return r == null ? null : "Harness" + r.Substring("WeatherStone".Length);
-        }
         // docs/370 §202: an object the vacation pre-spawn made (madeBy: made id -> spawner id), only while its spawner is live:
         // "ObjectSpawner.*". An untagged duplicate stays growth.
         public static string SpawnerMade(string line, IDictionary<ulong, ulong> madeBy, Converter<ulong, ulong> parentOf, Predicate<ulong> spawnerLive)

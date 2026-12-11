@@ -14,14 +14,5 @@ namespace Ts3Fixes
         // rank 2 record: a set call with enable = false forgets the lot, enable = true keeps its settings
         public static bool LightsKeep(bool enable) { return enable; }
 
-        // rank 5: the weather stone EA never binds after a load (sInstance is not persisted).
-        //   0 = nothing, 1 = bind this stone as the instance, 2 = this stone is a second one: destroy it
-        public const int kStoneNone = 0, kStoneBind = 1, kStoneDrop = 2;
-        public static int StoneBind(bool on, bool instanceAlive, bool selfIsInstance, bool selfBusyOrHousehold)
-        {
-            if (!on || selfIsInstance) return kStoneNone;
-            if (!instanceAlive) return kStoneBind;
-            return selfBusyOrHousehold ? kStoneNone : kStoneDrop;
-        }
     }
 }

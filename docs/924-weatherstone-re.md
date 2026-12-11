@@ -1,5 +1,7 @@
 # 924. WeatherStone: full lifecycle and one design for clouding (2026-12-11, static RE, no game run)
 
+Status 2026-12-11: §4 built on `feature/clouded-stone-pin-1211` (docs/370 §215), NOT RUN; native row scan not built (no pre-skip reader, docs/51 §802).
+
 Scope: EA's Seasons/Supernatural weather stone (`Sims3.Gameplay.Objects.Environment.WeatherStone`, Sims3GameplayObjects) and how
 every clouding symptom so far (docs/370 §17, §33, §63, §90, §91, §104, §186/§188, §194, §202, §202.2, §205) follows from it.
 Source: decompiled script DLLs in `game-copy/decompiled` (local only; Steam 1.67 set, the class is managed so EA 1.69 is assumed the

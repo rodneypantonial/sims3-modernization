@@ -9621,3 +9621,7 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] When the born skip leaves the saved stone uncreated, `ReadReference` yields null, `sInstance` stays null and the first live-mode entry spawns a second stone (docs/370 §17). Check: clouded load of a save with a stone on a born lot: log `WeatherStone.Instance` before live mode (null) and the stone count after page-in (2).
 - [inferred] The `existing` answer of `CbForceSpawn` on China `0xADE5002A5306D280` was the world's single stone (EA's load-time replacement or a kept spawn) already beside the re-clouded lot's layer. Check: log the existing stone's id against the save's stone id and `sWsTags`.
 - [inferred] Meteor space rocks and spawner spawns are not singletons; tag/id attribution (§186, §196) is sufficient, pinning not needed (docs/924 §7.4).
+
+## 802. WeatherStone pin sources (docs/370 §215, docs/924 §4)
+- [verified, our code] No pre-skip native row reader exists in ts3native, so the docs/924 §4.1 class scan of layer rows is not built. A save whose stone lot is born with no sidecar and no mark falls back to an EA second spawn, which `cloudedstonecleanup` then removes.
+- [inferred] A stone paged in at live-mode entry (`CbPageIn` on the pin lot) has its script object before `StoneSettle` lists stones in the same call. If not, EA spawns one, and the next live-mode entry drops the extra idle one. Check: `stone-legacy` / `stone-pin` log order of `stonepin: paged` and `stonepin: bound`.

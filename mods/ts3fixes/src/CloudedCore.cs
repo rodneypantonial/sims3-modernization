@@ -31,7 +31,8 @@ namespace Ts3Fixes
         //                  ClassifyHooks community argument (role givers pin community lots only)
         // 19 (2026-12-05): root creation detector helpers (CreateVerdict, VectorVerdict, CreatorOf, CreateLine, CreateSummary, docs/370 §49)
         // 20 (2026-12-09): EpMarkKeep (B4 targets stay loaded on a new game, docs/370 §60)
-        public const int kApiVersion = 20;
+        // 21 (2026-12-11): StoneLot fact + kWeatherStoneLot rule, StonePinLot, StoneKeep / StoneDrops (docs/924 §4, docs/370 §212)
+        public const int kApiVersion = 21;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -59,6 +60,9 @@ namespace Ts3Fixes
             public string PinnedObject;           // null = none found; else "rabbit hole", "urnstone", "class X", "unknown scope X"
             public List<string> Pins;             // every distinct pin found (diagnostics only; Decide reads PinnedObject)
             public int ObjectsScanned = kUnknown; // kYes once every object was looked at
+            // docs/924 §4 (stone pin): kYes = the lot holds a live WeatherStone or is the pinned stone lot (sidecar / mark). Default kNo, not
+            // unknown: the pin only adds a keep-loaded reason (vanilla state); unknown here would make every lot must-load.
+            public int StoneLot = kNo;
         }
 
         // Must-load reasons, in rule order (the first that holds is reported). 0 = cloudable.
@@ -66,7 +70,7 @@ namespace Ts3Fixes
             kHouseholdProperty = 6, kHouseboat = 7, kSimsOn = 8, kHouseholdNear = 9, kCameraNear = 10, kSimRefers = 11,
             kFutureWorld = 12, kResidential = 13, kOccupied = 14, kPurchasable = 15, kTombOrShell = 16, kPinned = 17, kNoObjects = 18,
             kScriptRefers = 19, kUntaggedVenue = 20, kSelectedNear = 21, kObjectsInUse = 22, kOpenInteractions = 23, kPendingRoutes = 24,
-            kHomeUnknownHh = 25, kHouseholdHeld = 26, kChangedSinceMark = 27, kReasonCount = 28;   // docs/370 §167, §187
+            kHomeUnknownHh = 25, kHouseholdHeld = 26, kChangedSinceMark = 27, kWeatherStoneLot = 28, kReasonCount = 29;   // docs/370 §167, §187; 28 docs/924 §4
 
         static readonly string[] sNames = { "cloudable", "unknown fact", "world lot", "active household unknown", "active lot",
             "household home", "household property", "houseboat", "a Sim is on the lot", "near a household Sim", "near the camera",
@@ -75,7 +79,7 @@ namespace Ts3Fixes
             "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)", "near the selected Sim", "an object on the lot is in use",
             "an interaction targets the lot or its objects", "a route ends on or crosses the lot",
             "home-capable lot, household unknown at the mark", "household Sims or household-owned objects on the lot",
-            "lot changed between the first and the second mark" };
+            "lot changed between the first and the second mark", "holds the world's WeatherStone (docs/924 pin)" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -438,6 +442,7 @@ namespace Ts3Fixes
             // order: identity, household and Sims first (the household exemption), then world state, then the lot's contents
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // docs/924 sec. 4: the stone lot never clouds (born or re-cloud)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kUntaggedVenue, kTombOrShell };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell };
             for (int i = 0; i < rule.Length; i++)
@@ -480,6 +485,41 @@ namespace Ts3Fixes
             return !hasHousehold || (hhKnown && !isActiveHousehold && !isActiveLot);
         }
 
+        // docs/924 §4 stone pin. Source of the pinned lot, in order: the per-save sidecar (ts3native played store, written at save from
+        // WeatherStone.Instance.LotCurrent), then the first-visit mark ids. The native pre-skip row scan of docs/924 §4.1 is not built
+        // (no pre-skip row reader exists): no source = today's behaviour (EA may spawn a second stone; StoneDrops cleans it up).
+        public const int kStoneSrcNone = 0, kStoneSrcSidecar = 1, kStoneSrcMark = 2;
+        public static ulong StonePinLot(ulong sidecarLot, ulong markLot, out int src)
+        {
+            if (sidecarLot != 0) { src = kStoneSrcSidecar; return sidecarLot; }
+            if (markLot != 0) { src = kStoneSrcMark; return markLot; }
+            src = kStoneSrcNone; return 0;
+        }
+        // the StoneLot fact of one lot: it holds a live stone, or it is the pinned lot (its stone may still be born)
+        public static int StoneLotFact(bool holdsLiveStone, ulong lot, ulong pinnedLot)
+        {
+            return holdsLiveStone || (pinnedLot != 0 && lot == pinnedLot) ? kYes : kNo;
+        }
+        // docs/924 §4.4 old saves with two stones: which stone stays bound. bound = index of sInstance among the live stones
+        // (-1 none); else the first idle one; -1 = none can be bound (all busy): nothing is dropped then.
+        public static int StoneKeep(int bound, bool[] idle)
+        {
+            if (bound >= 0) return bound;
+            if (idle != null) for (int i = 0; i < idle.Length; i++) if (idle[i]) return i;
+            return -1;
+        }
+        // the stones to Destroy(): never the kept one, never a busy one (summoning, in use, a user), never one whose lot scope is
+        // not a known non-household lot (lotScope kNo; household, selected-Sim lot or unknown scope = anything else). No kept
+        // stone: none (a world never loses its last stone to this).
+        public static List<int> StoneDrops(int keep, bool[] idle, int[] lotScope)
+        {
+            List<int> r = new List<int>();
+            if (keep < 0 || idle == null || lotScope == null || idle.Length != lotScope.Length) return r;
+            for (int i = 0; i < idle.Length; i++)
+                if (i != keep && idle[i] && lotScope[i] == kNo) r.Add(i);
+            return r;
+        }
+
         // Re-cloud on demand (docs/370 §75, Rodney 2026-12-04): may this LOADED lot be paged back out under fog? The never-re-cloud
         // list: world lot, household lots (home, property, active lot, houseboat), near household or selected Sims, a Sim on it,
         // a Sim / role / situation / service referring to it (NPC homes: their residents refer to them), objects in use, open
@@ -491,6 +531,7 @@ namespace Ts3Fixes
             if (f == null) return kUnknownFact;
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // docs/924 sec. 4: the stone lot never clouds (born or re-cloud)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
                 kObjectsInUse, kOpenInteractions, kPendingRoutes };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
@@ -516,6 +557,7 @@ namespace Ts3Fixes
             if (f == null) { r.Add(kUnknownFact); return r; }
             if (f.WorldLot != kNo) { r.Add(f.WorldLot == kYes ? kWorldLot : kUnknownFact); return r; }
             if (f.HouseholdKnown != kYes) { r.Add(f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact); return r; }
+            if (f.StoneLot == kYes) r.Add(kWeatherStoneLot);
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kUntaggedVenue, kTombOrShell };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell };
             for (int i = 0; i < rule.Length; i++)
@@ -1817,12 +1859,6 @@ namespace Ts3Fixes
             return n;
         }
         public static string LeftOutLine(ulong lot, string via, int fx, int spawn) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=" + via + " fx=" + fx + " spawn=" + spawn; }
-        // docs/370 §202: one tagged kept stone paired with one marked stone the page-in lacks
-        public static string StonePairedLine(ulong lot, ulong kept, ulong mark, bool markLive, float x, float y, float z)
-        {
-            return "cloudedborn: stone-paired lot=0x" + lot.ToString("X16") + " kept=0x" + kept.ToString("X16") + " mark=0x" + mark.ToString("X16") + " mark-live=" + (markLive ? 1 : 0)
-                + " pos=" + x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "," + z.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-        }
         public static string TreeLeftOutLine(ulong lot, ulong id, ulong twin) { return "cloudedborn: left-out lot=0x" + lot.ToString("X16") + " via=treededupe id=0x" + id.ToString("X16") + " twin=0x" + twin.ToString("X16"); }
 
         // docs/370 §120: EA's save-time SpeedTree merge (0x95EC10, lot imposter build) destroys members 1..n of a same-model tree

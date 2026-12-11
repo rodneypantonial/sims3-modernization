@@ -370,6 +370,7 @@ namespace Ts3Fixes
         {
             f.WorldLot = CldB(lot.IsWorldLot);
             if (f.WorldLot == CloudedCore.kYes) return;
+            f.StoneLot = CbStoneLotFact(lot);   // docs/924 §4: the stone lot is never born
             f.HouseholdKnown = CldB(hh != null);
             // no household (a new game before Play): the household facts stay unknown (Decide stops at rule 2 first); the
             // lot facts below are still filled for cloudedborn's mark, which re-decides the household facts live

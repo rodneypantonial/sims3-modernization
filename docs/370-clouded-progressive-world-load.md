@@ -9031,3 +9031,34 @@ had already read nothing.
 - **Build / queue**: set `clouded-1208w-ea169-foldfe` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
   `ea-1208w-fold-france-rerun3-1211` (France round trip only; requires `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and
   non-zero data-keyed readers on it), not armed. The Chateau du Landgraab door-fx `differs 1` still fails its roundtrip require.
+
+## 215. WeatherStone pin: the stone's lot never clouds (2026-12-11, `feature/clouded-stone-pin-1211`, built, NOT RUN)
+
+Builds docs/924 §4. Static only; no game run.
+- **Rule** [verified in our code]: `CloudedCore.LotFacts.StoneLot` (default `kNo`; only a named source sets `kYes`) and reason
+  `kWeatherStoneLot` = 28 (`kReasonCount` 29, `kApiVersion` 21). `Decide` and `RecloudDecide` return it right after the household-known
+  check, so the household rules still come first. `CldFacts` (every mark / save-row fact builder) and `RcFacts` fill it via
+  `CbStoneLotFact`: a live `WeatherStone` on the lot, or the pinned lot id. A lot walk that throws counts as `kYes` (refuse).
+- **Lot sources** (`CloudedCore.StonePinLot`): per-save sidecar first, then first-visit mark (`sCbMarkClasses` `.WeatherStone`). The sidecar
+  is a `# stone <lot>` comment line in the ts3native played-household file (`played.cpp`, lines `played: stone <lot>` / `played: stoneis <lot>`,
+  answer on op 6; the household parser skips comment lines). It is written after each successful save from `WeatherStone.Instance.LotCurrent`
+  (`DisposeSpread`), never inside the .sims3. **Native pre-skip row scan: not built**, because no pre-skip row reader exists. Fallback:
+  with no source, behaviour is as before (EA may spawn a second stone, and the cleanup below removes the extra one at the next live-mode entry).
+- **Live-mode entry** (`CbStoneHook.SpawnHook`, before EA decides whether to spawn): resolve the pin, page the pin lot in if it is born
+  (counter 6167), bind `sInstance` to the first idle stone if it is unbound (6167), then run the old-save cleanup. The §63 first spawn
+  (page the drawn lot in, then EA's placement) is unchanged; afterwards the live stone's lot becomes the pin (`stonepin: lot=... src=live(spawn)`).
+- **Old-save cleanup** `kCloudedStoneCleanup` (switch `cloudedstonecleanup`, default ON, needs `cloudedborn`): `CloudedCore.StoneKeep` /
+  `StoneDrops` keep the bound stone (else the first idle one) and `Destroy()` every other stone that is idle (not summoning, not in use,
+  no users) and on a known non-household lot. Never touched: household lots, the active lot, the active household's home, a lot with a
+  `HouseholdExempt` or player Sim on it, and unknown scope (no active household). With no keepable stone, nothing is dropped.
+  Counter 6168, line `stonecleanup: destroyed stone=... lot=... kept=...`.
+- **Retired** (deleted): `kWeatherStoneBind` (CatchupTimed rank 5, its `CatchupTimedCore.StoneBind`, CheckLiveMap case; counters 6167/6168
+  reassigned in docs/registry.md), the §194 `sWsTags` stone-made tagging, the §202 `StonePair` / `CbPageInStonePaired` / `StonePairedLine`,
+  the harness stone tag `sCbHarnessStones` and `RecloudCore.HarnessMade`, and the §90 `CbKeepLate` call for stones. `CbKeepLate` stays for its
+  other callers. The §186/§188 hidden carry has no stone-specific code: it stays, and a pinned lot never pages, so it never runs there.
+  Meteor (§196, `sMtTags`) and ObjectSpawner (`sSpMadeBy`) handling are unchanged (docs/924 §7.4).
+- **Offline proof**: `tools/selftest/cloudinggates` LOT area has the pin and refusal gates, source order, keep and drops cases, and 11 new
+  mutants (all killed, 131/131). The native `played-test.h` covers the `# stone` line parse.
+- **Builds**: `ts3fixes.package.clouded-stone-pin-1211-ea169` (against assemblies-ea169) and `ts3native.asi.clouded-stone-pin-1211-ea169`
+  (portable MSVC `build.cmd`), both parked in game-copy and listed in builds.json.
+- Repros `stone-pin` / `stone-first` / `stone-legacy` and queue `ea-stone-pin-1211`: see PLAN.md (handoff if not yet written).
