@@ -20,7 +20,7 @@ import { recloudAll } from './recloud-all.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { mustMatchFail, mustMatchOnPoll } from './fixes-require.ts';
+import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.ts';
 import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
@@ -121,6 +121,7 @@ if (set > 0) {
 }
 // tell stuck-scan.ts which Sims this repro uses, so it does not report them as new cases
 const ACTIVE = join(ROOT, 'probe-out', 'repro-active.json');
+mkdirSync(dirname(ACTIVE), { recursive: true });  // a fresh checkout has no probe-out/: ENOENT here made s2350's combo checks VOID
 writeFileSync(ACTIVE, JSON.stringify({ id: r.id, sims: [...new Set([...(r.watch?.sims ?? []), ...(r.steps ?? []).map((x: any) => x.args?.sim).filter(Boolean)])] }));
 process.on('exit', () => rmSync(ACTIVE, { force: true }));
 // counter baseline before the steps: a step can trigger the counted event itself (bp-overwatch-stuckcheck)
@@ -227,11 +228,12 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   if (!res.ok && !s.optional && !s.until) await bad(s, stepNo, 'FAIL: step failed');
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
-  const mm = onPoll ? null : mustMatchFail(s, res);
+  // otherwise the `left 0` race: re-read while the fill drains (mustMatchRetry, master 5d1037613)
+  const { r: resF, fail: mm } = onPoll ? { r: res, fail: null as string | null } : await mustMatchRetry(s, res, () => ag(s.cmd, args), sleep);
   // "preNeed": "<need>" (precheck.ts, docs/400): this mustMatch states a fact about the world, not the fix under test (the picked lot is still
   // clouded): a miss is "FAIL: HOLLOW-PRE <need>: ..." (hollow, harness), never a clouding FAIL
   if (mm) await bad(s, stepNo, 'FAIL: ' + (s.preNeed ? `HOLLOW-PRE ${s.preNeed}: ` : '') + mm);
-  if (res.ok) prev = res.result;
+  if (resF.ok) prev = resF.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
   // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17);

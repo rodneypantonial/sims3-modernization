@@ -35,6 +35,7 @@ const SKIP_DIRS = new Set(['node_modules', 'bin', 'obj', 'build', 'out']);
 // Self-checks not started with --self-check / --self-test: the args that run them.
 const ARGS: Record<string, string[]> = {
   '.claude/hooks/orchestrator-guard.ts': ['--self-check'],
+  '.claude/hooks/night-ask-guard.ts': ['--self-check'],
   'tools/local-re/run.ts': ['--selftest'],
   'tools/local-re/coverage.ts': ['--selftest'],
   'tools/local-re/score.ts': ['--selftest'],
@@ -159,6 +160,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
   'tools/selftest/epcensus/run.ts': CSC,
+  'tools/selftest/cloudedworldtypes/run.ts': CSC,
+  'tools/selftest/cloudedtimestatue/run.ts': CSC,
   'tools/selftest/rhlive/run.ts': CSC,
   'tools/selftest/careerssettle/run.ts': CSC,
   'tools/selftest/keepidentity/run.ts': CSC,

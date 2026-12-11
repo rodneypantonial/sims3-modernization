@@ -135,6 +135,19 @@ export function mustMatchOnPoll(s: { cmd: string; args?: unknown; mustMatch?: st
   return !!s.mustMatch && s.until?.cmd === s.cmd && JSON.stringify(s.until.args ?? {}) === JSON.stringify(args ?? {});
 }
 
+// "left 0" race (2026-12-11, ~150 repros): a mustMatch that wants `status left 0` can read while a second mark re-clouds lots
+// (left 1..n, the fill still draining). Such a step is re-asked every 3 s for up to 60 s (or "mustMatchRetryS": N, 0 = off)
+// before it FAILs; the assertion keeps its strength (the fill must reach 0), only the read is no longer a single sample.
+export const mustMatchRetryS = (s: { mustMatch?: string; mustMatchRetryS?: number }): number =>
+  s.mustMatch ? (s.mustMatchRetryS ?? (/\bleft 0\b/.test(s.mustMatch) ? 60 : 0)) : 0;
+export async function mustMatchRetry<R extends { ok?: boolean; result?: unknown }>(s: { cmd: string; mustMatch?: string; hollow?: string; mustMatchRetryS?: number }, r: R,
+  redo: () => Promise<R>, sleep: (ms: number) => Promise<unknown>, now: () => number = Date.now, everyS = 3): Promise<{ r: R; fail: string | null }> {
+  const limit = mustMatchRetryS(s) * 1000, t0 = now();
+  let cur = r, fail = mustMatchFail(s, cur);
+  while (fail && now() - t0 < limit) { await sleep(everyS * 1000); cur = await redo(); fail = mustMatchFail(s, cur); }
+  return { r: cur, fail };
+}
+
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
 // mustMatch (any depth, loop steps too) must compile; an entry's optional regexCases { "<mustMatch>": { match, noMatch } }
 // (real answer lines, as queue regexCases) must name one of its mustMatch regexes and hold. A cleanup mustMatch does not
@@ -184,7 +197,7 @@ export function queueRegexGaps(name: string, q: any): string[] {
   return out;
 }
 
-if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) {
+if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) await (async () => {
   // every repros.json regex compiles and its regexCases hold; the 2026-11-24 unescaped key is caught
   assert.deepEqual(reproRegexErrors(JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8'))), []);
   assert.match(reproRegexErrors([{ id: 'x', steps: [{ cmd: 'pet_adopt', mustMatch: '"adopted":[{' }] }])[0] ?? '', /^x: pet_adopt mustMatch: Invalid regular expression/);
@@ -294,5 +307,20 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal(mustMatchOnPoll({ ...ex, until: { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] } } }, ex.args), false);
   assert.equal(mustMatchOnPoll(ex, ex.args), false);
   assert.equal(mustMatchOnPoll({ cmd: 'reflect_call', args: ex.args, until: { cmd: 'reflect_call', args: ex.args } }, ex.args), false);
+  // left 0 race: a read of left 2 retries until the fill drains; no left 0 in the regex = no retry; a stuck fill still FAILs
+  {
+    const seq = ['status left 2 marks 1', 'status left 1 marks 1', 'status left 0 marks 1'];
+    let i = 0, clock = 0, calls = 0;
+    const redo = async () => (calls++, { ok: true, result: seq[++i] });
+    const o = await mustMatchRetry({ cmd: 'reflect_call', mustMatch: 'status left 0 marks [1-9]' }, { ok: true, result: seq[0] }, redo, async ms => { clock += ms; }, () => clock);
+    assert.equal(o.fail, null); assert.equal(calls, 2);
+    calls = 0; clock = 0;
+    const stuck = await mustMatchRetry({ cmd: 'reflect_call', mustMatch: 'status left 0 ' }, { ok: true, result: 'status left 3' }, async () => (calls++, { ok: true, result: 'status left 3' }), async ms => { clock += ms; }, () => clock);
+    assert.match(stuck.fail ?? '', /does not match/); assert.equal(calls, 20);
+    calls = 0;
+    const plain = await mustMatchRetry({ cmd: 'reflect_call', mustMatch: 'left [1-9]' }, { ok: true, result: 'left 0' }, async () => (calls++, { ok: true, result: 'left 0' }), async () => {}, () => 0);
+    assert.match(plain.fail ?? '', /does not match/); assert.equal(calls, 0);
+    assert.equal(mustMatchRetryS({ mustMatch: 'x left 0 y' }), 60); assert.equal(mustMatchRetryS({ mustMatch: 'left 0', mustMatchRetryS: 0 }), 0); assert.equal(mustMatchRetryS({ mustMatch: 'left [0-9]+' }), 0);
+  }
   console.log('fixes-require selftest: PASS');
-}
+})();
