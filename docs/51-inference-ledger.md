@@ -9938,3 +9938,10 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   born deck, cleared mid-trip if the link does not follow.
 - I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
   under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.
+- I-1211-rsv-1 [inferred] Inventory and child objects can be missing from the lot object vector (`ClLotObjectsInto`), so the defer list holds no id for them
+  and no reservation covers them. Backstop: remap at page-in plus the bind rewrite; the log line `identity collisions=N` reads 0 if none
+  clash. Test: load-check queue `clouded-saveload-reserve-1211`.
+- I-1211-rsv-2 [inferred] Without managed identity (`CiResOn` false) nobody drains the remap pairs; fixed by the native drain at each
+  page-in start (`ClRemapDrainNative`, logged). With ts3fixes asking (ops 5, 10, 13) the pairs stay for it. Test: selftest, 300 collisions, none lost.
+- I-1211-rsv-3 [inferred] An id saved in an earlier session can only recur if the generator `0x7CFC00` clock bits recur (verified: clock plus counter plus
+  16-bit value, V-631-2; the clock units and wrap are not read). Test: counter reads 0 across load-check runs.

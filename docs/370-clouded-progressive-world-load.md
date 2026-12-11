@@ -357,6 +357,30 @@ calls `FpMark` for every listed lot, so a save-load lot's page-in check runs the
 (kCloudedBornIdentity on in the correctness arms, off in `-pc`; nothing when off). A restaged lot replaces its held fingerprint.
 Queue `clouded-saveload-1208-clouded-1208s2` reads back version c1208s2, kCloudedSaveLoad, kCloudedBornIdentity and SaveLoad=1.
 
+**Reserve ids, collisions and the remap drain (2026-12-11, branch `bugfix/clouded-saveload-reserve-ids-1211`, static check, build `native.clouded-reserve-ids-1211`, NOT RUN):**
+Why any collision at all? (1) The id generator `0x7CFC00` is not random: it repeats `0x7CF930` (clock count, same-tick counter, a
+16-bit value; bits 0-1 fixed) until the value differs from its last one; the state is only in memory, not in the save
+[verified, disassembly, docs/51 V-631-2]. Two draws in one session never repeat; an id saved in an earlier session can only recur
+if the clock and counter bits recur, so a clash with a saved id needs the clock to repeat [inferred, docs/51]. (2) What can still
+collide once the deferred lots' ids are reserved: (a) a script create that runs before the lot's ids are reserved (closed: the
+reserve is filled in `ClWhy`, the save-load defer decision, before any lot of the load is created, and op 0 re-adds it after the
+world-start clear); (b) ids missing from the list, such as inventory or child objects that are not in the lot object vector
+[inferred, docs/51]; (c) a clock repeat across sessions (b and c are the only expected sources). (3) Root closing: the list is written
+from the lot object vector at save, so inventory ids are covered only when EA puts them there; if the counter below reads above 0 in
+a load-check run, the missing kind is added to the list at that point, not worked around. The remap pairs are the safety net, not
+the plan: with no managed identity nobody drains them, so a native drain (`ClRemapDrainNative`) drops the pairs at the start of every
+page-in (the binds of earlier page-ins are done by then), the managed drain (ops 5/10/13 seen) keeps them for ts3fixes. A session can
+then never hit the 256 limit through page-ins alone, and no object stays out for a full table. Counter: every stream create whose
+saved id was live counts in `g_clCollisions` (Reserve op 14); the log line `clouded: identity collisions=N fails=M (page-in lot=..;
+expected 0)` closes each page-in, so a load-check run reads N=0.
+Selftest: 300 page-ins with one collision each and no managed identity leave `lost == 0`; mutants: no op-0 re-add (killed), `<=` to `<`
+in `ClResFits` (killed), no fail-to-0 rewrite, no drain (results in docs/51 V-1211-rsv). **Static review:** the drain runs on the
+sim thread only (page-in start), never changes a household decision (deferral is community or vacant only), a failed remap still
+logs and leaves the object out. **Pre-mortem:** (1) managed identity loads late, after the first page-in: the first pairs are
+dropped (op 13 is read at world start, so the flag is set before any page-in); (2) an old build reads an `i` line: ignored; (3) a lot
+with more than 65536 * 3/4 ids total: refused, loads whole (vanilla); (4) a sliced page-in that spans two page-in starts: the
+drain happens at its Begin only, its pairs stay until the next Begin.
+
 ### 10.3 The page-in source of a save-loaded lot (2026-12-09, branch `feature/clouded-saveload-source-1209`, NOT RUN)
 
 **Bug (EA laptop 12-09, verified on Steam):** clouding never engaged on a world loaded from a save. A save load gives every lot
