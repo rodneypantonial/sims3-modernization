@@ -110,3 +110,15 @@ L5 / L6. Follow-up pair `world-liveness-s4-1211` (ON with S4 on vs off) gates S4
 - Whether clouded venues really leave `Autonomy.PublicMetaObjects` (§2 row) is not read in code.
 - The takeover lane was active during this audit (uncommitted edits 14:51-14:52), so no handoff note was committed
   there: the S4 liveness gate is stated here and in the report.
+
+## 6. Build status (lane feature/world-liveness-1211, 2026-12-11)
+
+| Step | Status |
+|---|---|
+| `livecensus` (§4) | built: `LiveCensus.cs` / `LiveCensusCore.cs`, tunable `kLiveCensus` default **off**, test-only, read-only (two NeverPersisted global alarms; NPCs only, `IsPlayerSim` = household, selected and unknown scope never counted). Lines `livecensus on`, `livecensus hour:` (every sim hour), `livecensus end:` (world quit). Selftest `tools/selftest/livecensus` (mutants: 16 killed, 1 equivalent: `off <= 0` vs `off < 0` in `RatioOk`, the counts are never negative) |
+| counters | **not** in the shared counter table: `tools/registry.ts reserve fixes` refuses (maintainer blocks 0-1999 and 6000-6999 full). The census keeps its own array (`LiveCensusCore.K`, slots L0-L8 of §4 plus two peaks) and logs it. Decision for Rodney: a new maintainer block, then move L0-L8 into it |
+| queue `world-liveness-abba-1211` | written and dry-run, **not armed** (see §7) |
+
+Static review (livecensus vs §4): L1-L8 sampled as specified; L3 uses a poll every 2 sim minutes of NPCs on the household home lot (first presence per stay) instead of `LotChanged`, so a stay shorter than 2 sim minutes can be missed in both arms alike [inferred: equal in ON and OFF]; L4 keys `VisitSituation`s by identity hash (a collision undercounts by one). Venue (L5) counts NPCs on every community lot world-wide, not only the 3 toured venues.
+
+Pre-mortem (livecensus): camera target off the household lot in one arm only (the tour script must be the same in every job); sim-days per job differ between arms (the ratio uses per-day and mean values, not sums); the hourly line before a crash is the last one read (the tool takes the last line per job); `farHeld` is 0 in OFF by construction (info only, not gated).
