@@ -103,6 +103,19 @@ namespace Ts3Fixes
         // G1 / G2 pick only idle far Sims: at home or at a venue in the far model.
         public static bool Idle(bool atHome, bool atVenue) { return atHome || atVenue; }
 
+        // A T4 record with no far-model row (docs/1002 §6.1): idle from EA's own state. Placeholder on its home lot, teen
+        // and up, no role or service, no occupation or school shift window open now.
+        public static bool IdleEa(bool phOnHomeLot, bool teenUp, bool roleOrService, bool jobBusy, bool schoolBusy)
+        {
+            return phOnHomeLot && teenUp && !roleOrService && !jobBusy && !schoolBusy;
+        }
+        // One occupation (job or school): busy only with a schedule (EA's StartTime >= 0, DayLength > 0, Occupation.cs
+        // base -1 = none) whose commute window (CloudedRhHouseholdCore.InWindow) is open now.
+        public static bool ShiftBusy(bool has, float start, float dayLength, bool inWindow)
+        {
+            return has && start >= 0f && dayLength > 0f && inWindow;
+        }
+
         // G5: Sims named in the PJSims Social Clubs data never go fully far (T4 / far take); T3 parking keeps the Sim object.
         readonly Dictionary<ulong, bool> mClub = new Dictionary<ulong, bool>();
         public int ClubCount { get { return mClub.Count; } }
@@ -116,12 +129,14 @@ namespace Ts3Fixes
 
         public void Clear() { mPending.Clear(); mDrawn.Clear(); mVisited.Clear(); mPlan.Clear(); mClub.Clear(); mLastWake = long.MinValue / 2; }
 
+        // Literal pieces (same names and order as kName, LiveCensusCore.Line's shape) so queue preflight finds the line in the
+        // build's strings.
         public string Line(string why)
         {
-            System.Text.StringBuilder b = new System.Text.StringBuilder("liveness " + why + ":");
-            for (int i = 0; i < kK; i++) b.Append(' ').Append(kName[i]).Append(' ').Append(K[i]);
-            b.Append(" pending ").Append(mPending.Count);
-            return b.ToString();
+            return "liveness " + why + ": checks " + K[FChecks] + " short " + K[FShort] + " wakeT4 " + K[FWakeT4] + " wakeT3 " + K[FWakeT3]
+                + " push " + K[FPush] + " pushNo " + K[FPushNo] + " vDraws " + K[VDraws] + " vWakes " + K[VWakes] + " vPush " + K[VPush]
+                + " vPushNo " + K[VPushNo] + " host " + K[PHost] + " hostNo " + K[PHostNo] + " clubIds " + K[CIds]
+                + " clubRefused " + K[CRefused] + " errors " + K[Errors] + " player " + K[Player] + " pending " + mPending.Count;
         }
     }
 }

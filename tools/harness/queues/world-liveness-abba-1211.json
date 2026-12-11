@@ -1,7 +1,7 @@
 {
-  "note": "NOT ARMED. docs/1002 sec. 4 world-liveness ABBA OFF/ON/ON/OFF on Bridgeport (Baseline-BP): livecensus counters, ON = clouding + far stack + S4, OFF = vanilla. 4 runs x 40-60 min; a ratio gate, not timing (no quiet machine needed). Needs ts3fixes.package.world-liveness-1211 (lane owner registers it in builds.json and copies it to game-copy) and the S4 switch name unloaddesimfarblock in that build. Camera stays on the household lot (no venue tour step exists; the census samples every community lot itself). Festival G6: logForbid on festival-state REFUSED / festival-in MISS (no pinned-season festival repro in BP: add one to assert a running festival lot stays loaded). VERDICT: copy each job's ts3native.log into one dir and run `node tools/harness/liveness-ratio.ts --dir <dir>` (job ids contain -on-/-off-), PASS = every gated ON/OFF ratio >= 0.9 (docs/1002 sec. 4).",
+  "note": "NOT ARMED. docs/1002 sec. 4 world-liveness ABBA OFF/ON/ON/OFF on Bridgeport (Baseline-BP): livecensus counters, ON = clouding + far stack + S4, OFF = vanilla. 4 runs x 40-60 min; a ratio gate, not timing (no quiet machine needed). Pin: ts3fixes.package.liveness-g-1211 (livecensus + G1/G2/G3/G5; builds.json). ON arm adds farsimfloor, farsimvisitt4, npcpartyhost, clubkeep; OFF arm stays vanilla. S4 unloaddesimfarblock is not in this build (far-sim-takeover lane): left out of the ON arm. Calibration: the OFF arms' livecensus `near` mean (mean of the two OFF jobs' `livecensus end: ... near X`) sets kFarSimFloorCount = round(0.9 x OFF near mean) (docs/1002 §6.1); the ON arms here run the placeholder 8, so rerun the ON arms after calibrating if the ratio gate fails on near.json and copies it to game-copy) and the S4 switch name unloaddesimfarblock in that build. Camera stays on the household lot (no venue tour step exists; the census samples every community lot itself). Festival G6: logForbid on festival-state REFUSED / festival-in MISS (no pinned-season festival repro in BP: add one to assert a running festival lot stays loaded). VERDICT: copy each job's ts3native.log into one dir and run `node tools/harness/liveness-ratio.ts --dir <dir>` (job ids contain -on-/-off-), PASS = every gated ON/OFF ratio >= 0.9 (docs/1002 sec. 4).",
   "stopQueueOnFail": false,
-  "gateBranch": "feature/world-liveness-1211",
+  "gateBranch": "feature/world-liveness-g-1211",
   "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
   "regexCases": {
     "^ts3fixes: livecensus: on \\(docs/1002\\), radius 60 m, sample 10 min, poll 2 min; read-only$": {
@@ -111,6 +111,22 @@
       "noMatch": [
         "no path here"
       ]
+    },
+    "^ts3fixes: liveness .* player [1-9]": {
+      "match": [
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 1 push 2 pushNo 0 vDraws 9 vWakes 1 vPush 1 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 1 pending 1"
+      ],
+      "noMatch": [
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 1 push 2 pushNo 0 vDraws 9 vWakes 1 vPush 1 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+      ]
+    },
+    "^ts3fixes: liveness .* errors [1-9]": {
+      "match": [
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 1 push 2 pushNo 0 vDraws 9 vWakes 1 vPush 1 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 2 player 0 pending 1"
+      ],
+      "noMatch": [
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 1 push 2 pushNo 0 vDraws 9 vWakes 1 vPush 1 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+      ]
     }
   },
   "jobs": [
@@ -119,8 +135,8 @@
       "note": "OFF arm: vanilla (every clouding + far + S4 switch off, Clouded.Born 0, Far.Surface 0), livecensus only. Same repro.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.world-liveness-1211",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + the world-liveness-1211 ts3fixes build (livecensus); the lane owner registers that build before arming",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211",
+      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211 (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -141,7 +157,7 @@
           "noSamplers": true,
           "repro": "world-liveness-bp",
           "fixesOn": "livecensus",
-          "fixesOff": "cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,unloaddesimfarblock"
+          "fixesOff": "cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,unloaddesimfarblock,farsimfloor,farsimvisitt4,npcpartyhost,clubkeep"
         }
       },
       "logRequire": {
@@ -165,11 +181,11 @@
     },
     {
       "id": "lv-on-a",
-      "note": "ON arm: all clouding + far stack + S4 unloaddesimfarblock, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
+      "note": "ON arm: all clouding + far stack + G1/G2/G3/G5, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.world-liveness-1211",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + the world-liveness-1211 ts3fixes build (livecensus); the lane owner registers that build before arming",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211",
+      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211 (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -193,7 +209,7 @@
           "seed": 12345,
           "noSamplers": true,
           "repro": "world-liveness-bp",
-          "fixesOn": "livecensus,cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,unloaddesimfarblock"
+          "fixesOn": "livecensus,cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,farsimfloor,farsimvisitt4,npcpartyhost,clubkeep"
         }
       },
       "logRequire": {
@@ -211,7 +227,9 @@
         "^ts3fixes: cloudedborn: festival-in lot=0x[0-9A-F]{16} MISS": 0,
         "[/]Users[/][^<]": 0,
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "cloudedborn: household-held-born lot=": 0
+        "cloudedborn: household-held-born lot=": 0,
+        "^ts3fixes: liveness .* player [1-9]": 0,
+        "^ts3fixes: liveness .* errors [1-9]": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -219,11 +237,11 @@
     },
     {
       "id": "lv-on-b",
-      "note": "ON arm: all clouding + far stack + S4 unloaddesimfarblock, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
+      "note": "ON arm: all clouding + far stack + G1/G2/G3/G5, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.world-liveness-1211",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + the world-liveness-1211 ts3fixes build (livecensus); the lane owner registers that build before arming",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211",
+      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211 (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -247,7 +265,7 @@
           "seed": 12345,
           "noSamplers": true,
           "repro": "world-liveness-bp",
-          "fixesOn": "livecensus,cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,unloaddesimfarblock"
+          "fixesOn": "livecensus,cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,farsimfloor,farsimvisitt4,npcpartyhost,clubkeep"
         }
       },
       "logRequire": {
@@ -265,7 +283,9 @@
         "^ts3fixes: cloudedborn: festival-in lot=0x[0-9A-F]{16} MISS": 0,
         "[/]Users[/][^<]": 0,
         "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-        "cloudedborn: household-held-born lot=": 0
+        "cloudedborn: household-held-born lot=": 0,
+        "^ts3fixes: liveness .* player [1-9]": 0,
+        "^ts3fixes: liveness .* errors [1-9]": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -276,8 +296,8 @@
       "note": "OFF arm: vanilla (every clouding + far + S4 switch off, Clouded.Born 0, Far.Surface 0), livecensus only. Same repro.",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.world-liveness-1211",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + the world-liveness-1211 ts3fixes build (livecensus); the lane owner registers that build before arming",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211",
+      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211 (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -298,7 +318,7 @@
           "noSamplers": true,
           "repro": "world-liveness-bp",
           "fixesOn": "livecensus",
-          "fixesOff": "cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,unloaddesimfarblock"
+          "fixesOff": "cloudedborn,cloudedcatchup,unloaddesim,unloaddesimfar,unloaddesimfarsave,cloudedcreatedetect,cloudedsaveload,cloudedrecloud,cloudedrecloudunits,cloudedstonecleanup,farsim,farhold,farobj,farobjlot,farobjapply,farsimoneinst,farsimnraas,farsimt3,farsimt4,farsimrecord,farsimwork,farsimvenue,farsimvisit,farsimring,farsimplace,farcareer,farrhl1,farsimprebuild,farsimloadbatch,farsimvisitlive,farobjfire,unloaddesimfarblock,farsimfloor,farsimvisitt4,npcpartyhost,clubkeep"
         }
       },
       "logRequire": {

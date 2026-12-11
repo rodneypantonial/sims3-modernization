@@ -102,11 +102,37 @@ namespace Ts3Fixes
         }
 
         // Idle in the far model (docs/1002 review): at home or at a venue; at work, school, asleep, in transit, on a planned
-        // visit or with no record (activity unknown) = busy, never picked by G1 / G2.
+        // visit = busy, never picked by G1 / G2. A T4 record with no far-model row: EA's own state (LgIdleEa).
         static bool LgIdle(ulong id)
         {
             FM.Rec r = sFs != null ? sFs.Find(id) : null;
-            return r != null && LivenessCore.Idle(r.State == FM.FarHome, r.State == FM.FarVenue);
+            return r != null ? LivenessCore.Idle(r.State == FM.FarHome, r.State == FM.FarVenue) : LgIdleEa(id);
+        }
+
+        // Only T4 records (description + placeholder); anything else with no row stays busy. Player scope is refused by
+        // LgT4 / IsPlayerSim at every pick, not here.
+        static bool LgIdleEa(ulong id)
+        {
+            SimDescription d;
+            Sim.Placeholder p;
+            if (!sFt4Desc.TryGetValue(id, out d) || d == null || !sFt4Ph.TryGetValue(id, out p) || p == null || p.HasBeenDestroyed) return false;
+            try
+            {
+                Sims3.Gameplay.Careers.CareerManager cm = d.CareerManager;
+                float h = SimClock.HoursPassedOfDay;
+                return LivenessCore.IdleEa(d.LotHome != null && p.LotCurrent == d.LotHome, d.IsHuman && d.TeenOrAbove,
+                    d.AssignedRole != null || d.CreatedByService != null,
+                    LgShiftBusy(cm != null ? cm.Occupation : null, h), LgShiftBusy(cm != null ? cm.School : null, h));
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sLg.K[LivenessCore.Errors]++; return false; }
+        }
+
+        static bool LgShiftBusy(Sims3.Gameplay.Careers.Occupation o, float h)
+        {
+            if (o == null) return false;
+            float st = o.StartTime, len = o.DayLength;
+            return LivenessCore.ShiftBusy(true, st, len, st >= 0f && len > 0f && CloudedRhHouseholdCore.InWindow(o.IsWorkDay, h, st, len));
         }
 
         // Rebuild one T4 record (EA's Rematerialize via FS-16's wake) and push EA's visit; true when a Sim was built.

@@ -160,6 +160,37 @@ Pre-mortem: overshoot when woken Sims stall far away (pending times out after 2 
 `kFarSimFloorCount` = 8 is a placeholder (calibrate from the livecensus OFF arm); G2 loses a planned visit when FS-11's
 go-live unit is spent that frame (plan dropped, next day draws again); Patch of the private static
 `NpcParty.ChooseHostAndGuests` with out params may be refused by SwapMovesLayout (logged; CheckLiveMap `npcpartyhost`
-shows it); a T4 record with no far-model row is never picked (busy by rule) so G1 may find no candidate; club scan by
+shows it); a T4 record with no far-model row was never picked (fixed 2026-12-11, below); club scan by
 reflection breaks silently on a Social Clubs update (line `clubkeep: Social Clubs not installed`); a party host refused
-as seen keeps the pre-G3 behaviour (EA reads a null host.CreatedSim at NpcParty.cs:1187, as today with T4 ON) [inferred].
+as seen keeps the pre-G3 behaviour (EA reads a null host.CreatedSim at NpcParty.cs:1187, as today with T4 ON) [verified, below].
+
+T4 no-row fix (2026-12-11): a T4 record with no far-model row is idle by EA's own state (LgIdleEa, Liveness.cs:114; rule
+LivenessCore.IdleEa / ShiftBusy, LivenessCore.cs:108-117): placeholder on its home lot, teen and up, no AssignedRole or
+CreatedByService, and no Occupation / School whose EA schedule (Occupation.StartTime / DayLength / IsWorkDay, base -1 = no
+schedule, Occupation.cs:424,549,551) has its commute window open (CloudedRhHouseholdCore.InWindow). Any throw = busy.
+Player scope stays refused at every pick (LgT4 IsPlayerDesc, IsPlayerSim). Selftest +13 cases; mutants 39 killed / 3
+equivalent. The liveness line is now literal pieces (LiveCensusCore.Line shape). [inferred, docs/51 I-830-6] an occupation
+with no EA schedule (self-employed, some active careers) counts as free.
+
+G3 refusal = EA's path [verified]: EA NpcParty.GetAllParticipants (NpcParty.cs:1170-1193) calls ChooseHostAndGuests
+(:1183), then host = host2.CreatedSim (:1187), null -> return false (:1188-1191). Our swap ChHook (Liveness.cs:345-347)
+calls the original first and returns its bool and both out params unchanged; LgHost (:328-335) on refusal only bumps
+K[hostNo] and returns, so EA reads the same host2 with CreatedSim null and returns false exactly as without the hook. The
+go-live unit (FarSimRingCore.TakeGoLive) is taken only when unseen (LgT4 == host implies held, no Sim, not player) and the
+3-frame budget holds, so HostWake is then true: no unit is spent on a refusal. A failed wake (CreatedSim still null) also
+ends at :1188. Hook off: not installed (ApplyLiveness).
+
+Queues (2026-12-11, NOT ARMED; dry-run preflight OK, only "save Baseline-BP missing in Saves/" (reach) left):
+world-liveness-correct-1211 (2 x 12 min BP, far stack + G1-G5 + livecensus, fixesOn read-back, liveness hour line with
+errors 0 player 0, G1 floor never short or woke a Sim; gap: no step forces an NPC party, G3 only read-back + 0-error path);
+world-liveness-abba-1211 (ON adds the four G switches, OFF vanilla; the OFF livecensus near mean calibrates
+kFarSimFloorCount = round(0.9 x OFF near mean)); world-liveness-s4-1211 (same pin; unloaddesimfarblock is not in this tree,
+needs the far-sim-takeover lane build). Pin ts3fixes.package.liveness-g-1211 (sha 9dda42ce, builds.json).
+
+Static review (T4 fix vs §6.1 review (a)): only T4 records get the EA fallback (T3 picks still need a row); idle needs every
+condition; exemptions unchanged. Pre-mortem (T4 fix): a no-row record asleep at home is picked (EA hour demand caps the
+target at night); a work-from-home occupation counts free; the InWindow lead marks a Sim busy before its shift.
+
+### 6.1.1 Handoff (2026-12-11, context cap)
+Done: tasks 3-5 (T4 fix, G3 verdict, queues), committed. Left: `node tools/selftest-all.ts --changed` and the full run,
+then `node tools/harness/gate-check.ts --branch feature/world-liveness-g-1211 --json`; fix failing rows; push.

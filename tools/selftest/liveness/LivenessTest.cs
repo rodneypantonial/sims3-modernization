@@ -120,6 +120,22 @@ static class LivenessTest
         Eq("idle venue", true, LivenessCore.Idle(false, true));
         Eq("idle busy", false, LivenessCore.Idle(false, false));
 
+        // IdleEa (T4 record, no far-model row): every condition must hold
+        Eq("idleEa all ok", true, LivenessCore.IdleEa(true, true, false, false, false));
+        Eq("idleEa off home", false, LivenessCore.IdleEa(false, true, false, false, false));
+        Eq("idleEa child", false, LivenessCore.IdleEa(true, false, false, false, false));
+        Eq("idleEa role", false, LivenessCore.IdleEa(true, true, true, false, false));
+        Eq("idleEa job", false, LivenessCore.IdleEa(true, true, false, true, false));
+        Eq("idleEa school", false, LivenessCore.IdleEa(true, true, false, false, true));
+        // ShiftBusy: only with a schedule and the window open
+        Eq("shift none", false, LivenessCore.ShiftBusy(false, 9f, 8f, true));
+        Eq("shift open", true, LivenessCore.ShiftBusy(true, 9f, 8f, true));
+        Eq("shift closed", false, LivenessCore.ShiftBusy(true, 9f, 8f, false));
+        Eq("shift no start", false, LivenessCore.ShiftBusy(true, -1f, 8f, true));
+        Eq("shift start 0", true, LivenessCore.ShiftBusy(true, 0f, 8f, true));
+        Eq("shift no length", false, LivenessCore.ShiftBusy(true, 9f, -1f, true));
+        Eq("shift length 0", false, LivenessCore.ShiftBusy(true, 9f, 0f, true));
+
         // G5 club ids: 0 ignored, duplicates once, replaced on each scan
         c.SetClub(new ulong[] { 0, 11, 12, 11 });
         Eq("club count", 2, c.ClubCount);
@@ -150,6 +166,13 @@ static class LivenessTest
         Eq("line errors", true, line.Contains(" errors 2 player 0"));
         Eq("line pending", true, line.EndsWith(" pending 1"));
         Eq("names", LivenessCore.kK, LivenessCore.kName.Length);
+        // the literal format keeps kName's order: "name value" pairs in slot order
+        for (int i = 0; i < LivenessCore.kK; i++) c.K[i] = 10 + i;   // distinct values: a swapped slot shows
+        string line2 = c.Line("hour");
+        string[] w = line2.Substring(line2.IndexOf(':') + 2).Split(' ');
+        bool order = w.Length == 2 * LivenessCore.kK + 2;
+        for (int i = 0; order && i < LivenessCore.kK; i++) order = w[2 * i] == LivenessCore.kName[i] && w[2 * i + 1] == c.K[i].ToString();
+        Eq("line order", true, order);
 
         Console.WriteLine(sFail == 0 ? "liveness selftest: PASS" : "liveness selftest: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
