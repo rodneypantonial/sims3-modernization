@@ -204,7 +204,7 @@ console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caugh
 // docs/370 §66 wiring (the game DLLs are not loadable here, so the call sites are pinned by text; each check is also run on the
 // pre-fix text and must fail there)
 // docs/412: the save wiring lives in the barrier (CloudedSaveBarrier.cs); the checks see it with CloudedBorn.cs as one text
-const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8');
+const born = (readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8')).replace(/\r\n/g, '\n');   // CRLF checkouts: the anchors are LF
 const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };

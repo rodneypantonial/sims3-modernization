@@ -297163,6 +297163,7 @@
   },
   {
     "id": "clouded-carrysave-a-bp",
+    "switches": ["cloudedcarrysave"],
     "bug": "docs/1001 clouded carry-save (LAZY): a save keeps save-load deferred lots out, record carried with patched indexes",
     "fix": "ts3native clouded-carry.inl (0xAB4A06 thunk) + ts3fixes CloudedCarry.cs kCloudedCarrySave (cloudedcarrysave)",
     "save": "menu",
