@@ -276,6 +276,7 @@ namespace Ts3Fixes
         // before every save: no lot stays deferred (the save writes from memory, as EA's), then the list for the next load
         static void CslBeforeSave(string why)
         {
+            HsBeforeSave();   // docs/394 §15: boats under way snap to their port first (CloudedHbSail.cs)
             if (!CslNative()) return;
             CslArm();
             int left = CslDeferCount();

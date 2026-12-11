@@ -9699,3 +9699,15 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   live hull exactly as `MoveToPort.Run` does (decompiled null guards read; never run). Test: the same job, arrival `SetDocked` line.
 - I-811-5 [inferred] The docking heading after a placement is `GetForwardOfSlot(DockingSlot)` (the hull backs in, `RouteBackwards`).
 - I-811-6 [measure] Houseboat speed (walk-style enum only).
+
+## 812. Houseboat sailing B build (2026-12-11, docs/394 §15.6; built, not run)
+- I-812-1 [inferred] `InteractionDefinition.GetInteractionName(actor, null, new InteractionObjectPair(ea, hull))` on EA's
+  `Helm.MoveToPort` / `ReturnToPort` / `GoCruising` definitions gives the same localized name the real helm lists: with a null
+  target the base resolves the localization key on `typeof(Helm)` (decompiled `InteractionDefinition<,,>.GetInteractionName`
+  read), but `iop.Tuning` is looked up from a pair whose target is the hull. Test: IP hand-off job, menu label read-back equals the
+  helm's own entry; if it falls back to the type-name guess, build the pair on the helm type instead.
+- I-812-2 [inferred] H0 probe bit 16 compares link `+0x80` floats 12-14 with the hull scene object's `+0x80` floats 12-14 as the
+  translation row (layout from `ClHbvCapture`, not read in the disassembly for the link class). Test: H0 job, bit 16 set on a docked
+  born deck, cleared mid-trip if the link does not follow.
+- I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
+  under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.

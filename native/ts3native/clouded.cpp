@@ -72,7 +72,8 @@ typedef void* ClP;
 // 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
 // 12 = Mark ops 12 / 13 (kept identity query / live kept count, docs/370 §56.5, bugfix/keep-rabbit-hole-1210); 11 = Prefetch, docs/395
-static const int CL_VERSION = 1, CL_IC_VERSION = 12, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// 13 = Mark op 14 (houseboat sailing H0 probe, read-only, docs/394 §15, feature/clouded-hb-sailing-1211)
+static const int CL_VERSION = 1, CL_IC_VERSION = 13, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -2222,6 +2223,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 11) return ClHbvLive(id, count | (ClU64)census << 32);  // docs/370 §174: a unit re-cloud's live capture (no mark needed)
+    if (op == 14) return ClHbH0(id, count | (ClU64)census << 32);  // docs/394 §15 H0: born deck lot id, live hull = count (lo), census (hi); read-only
     if (!g_clMarkFor[0]) return -1;
     if (op == 10) return ClHbvMark(id, count | (ClU64)census << 32);  // docs/394 §14: hull = count (lo), census (hi)
     if (op == 6) {  // §56: object (count = lo, census = hi) of lot id clouds on a keep lot

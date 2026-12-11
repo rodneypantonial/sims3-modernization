@@ -55,6 +55,19 @@ in near the camera) is the fallback if H0 fails. **Recommend B, then C2, then A.
 If main picks §2.4 instead: T1 path recorder, T3 per-frame driver, T4, T5 + I-749-12, T6, T8, Q5 alarm (docs/394 §11), `HbSailCore`
 already has the path/ETA rules.
 
+## Session 3 (12-11): steps 1-4 + H0 probe BUILT (docs/394 §15.6), compiled; stopped at the context cap. TODO next agent, in order:
+1. Selftests: `node tools/selftest-all.ts --changed` (was running at the stop, unread), then the full locked run (no pipe into tail).
+2. Rebuild in the worktree (managed `node tools/setup/build-fixes.ts`; native via a .cmd wrapper with `Start-Process` + BelowNormal
+   into `build/native-hbs1211`), register `ts3native.asi.clouded-hb-sailing-1211` / `ts3fixes.package.clouded-hb-sailing-1211` with
+   `node tools/builds.ts add` (ini + agent: reuse `*.clouded-cost-1208y`).
+3. Queues from `tools/harness/queues/clouded-hbdock-ip-1209-1208y.json` (repros id `clouded-hbdock-ip`), `independentJobs: true`:
+   H0 first (read-back regexes `hbsail: H0 lot=0x[0-9A-F]{16} hull=0x[0-9A-F]{16} bits=`, `settings on: (.*, )?kCloudedHbSail(, |$)`,
+   `0.36.342-hbs1211`), then the sail jobs; allow `census=differs` at the old dock only in these jobs (no keep kind 4). Reachability dry-run.
+4. Chain `probe-out/queue/backlog/29-hb-sailing.sh`: wait for the 28-hbdock END, then no chain or game job; arm detached.
+Decisions from main (12-11): mid-trip save snap OK; labels = EA's own GetInteractionName (done); no keep kind 4.
+
+
+
 ## Session 2 (12-11, Rodney picked B + double-book switch covers EA's player Move to Port, default ON): design pinned, NO code yet
 Stopped at the context cap before writing code. Everything below is read [verified, decompiled / source] unless marked.
 - **Do not merge `dev/feature/clouded-pins-keep-1211`** (124 commits apart, conflicts). Keep kind 4 is absent here: H0 and the

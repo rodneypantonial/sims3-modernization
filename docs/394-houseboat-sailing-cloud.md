@@ -461,3 +461,24 @@ fail.** C1 dropped.
 | C2 | vanilla (always real when seen) | page-in trigger |
 
 **Recommendation unchanged: B (+ the helm proxy definition), C2 as fallback, then A; C1 dropped.**
+
+### 15.6 Built (Session 3, 2026-12-11; ts3native 0.36.342-hbs1211, NOT RUN)
+- **ts3fixes `CloudedHbSail.cs`** behind `kCloudedHbSail` (default ON, needs `kCloudedHouseboats`) and `kHbDockDoubleBookFix`
+  (EA fix, default ON, independent of clouding). Counters 6251-6264: trips, refused, arrived, failed, save snaps, hand-off waits,
+  hand-off snaps, rolls fired, double-book refusals, dispose page-ins, hand-offs pushed, hand-offs dropped, H0 probes, sail units kept.
+- **Keep row:** `HbBuildUnits` records an NPC-owned hull unit (`HsMarkUnit`, gate `HbSailCore.Gate`); `HbMarkUnits` ORs
+  `kFlagKeeps` into the port row and clouds every dock object except hull, gangway and their children (`HsKeepDock`, Mark op 6);
+  the deck row skips the Mark(10) visual capture. Vacant boats stay whole.
+- **Hooks:** `Houseboat.SetPortGangway` (double-book guard: refused when another live hull names the gangway as its port; the boat
+  keeps its old port), `Houseboat.NpcMovePortCallback` (Orig first, then the stand-in roll on a born deck: `HbSailCore.Fires` at
+  0.15, destination `Helm.GetRandomValidPortForHousehold`, at sea with no pick = home), `Houseboat.Dispose` (born deck pages in first).
+- **Trip:** a `LoopTask` fiber runs EA's driverless `LeavePort(null)`, `SetPortGangway(dest)`, `ReturnToPort(null)`; a failed route
+  snaps the hull to its port. **Save:** `CslBeforeSave` calls `HsBeforeSave` first: every boat under way snaps (Rodney 12-11).
+- **Helm hand-off:** `HsHelmHandOff` on every live hull (added at world load), listed only for household / selected / unknown-scope
+  Sims (`HouseholdExempt`) while the deck is born, user-directed only. Labels are EA's own (`GetInteractionName` of `MoveToPort`,
+  `ReturnToPort`, `GoCruising`, I-812-1); no new strings. A pick waits up to 30 sim-min for a trip to dock, then snaps, pages the unit
+  in, and pushes the matching real helm entry as a continuation (dropped with a line if EA's Test refuses).
+- **Native H0 probe:** Mark op 14 (`ClHbH0`, clouded-hbvis.inl, read-only, `__try` -> -9), `CL_IC_VERSION` 13; ts3fixes calls it at
+  world load per born deck: line `hbsail: H0 lot=... bits=N` (bits per §15 Session 2 handoff, I-812-2).
+- **Not built:** keep kind 4 (H0 and the sail jobs pick a live, unclouded port; `census=differs` at the old dock is allowed in those
+  jobs only); household-target waits other than the helm hand-off (the existing page-in on target path covers them).
