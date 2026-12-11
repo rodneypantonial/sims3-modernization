@@ -122,3 +122,30 @@ L5 / L6. Follow-up pair `world-liveness-s4-1211` (ON with S4 on vs off) gates S4
 Static review (livecensus vs §4): L1-L8 sampled as specified; L3 uses a poll every 2 sim minutes of NPCs on the household home lot (first presence per stay) instead of `LotChanged`, so a stay shorter than 2 sim minutes can be missed in both arms alike [inferred: equal in ON and OFF]; L4 keys `VisitSituation`s by identity hash (a collision undercounts by one). Venue (L5) counts NPCs on every community lot world-wide, not only the 3 toured venues.
 
 Pre-mortem (livecensus): camera target off the household lot in one arm only (the tour script must be the same in every job); sim-days per job differ between arms (the ratio uses per-day and mean values, not sums); the hourly line before a crash is the last one read (the tool takes the last line per job); `farHeld` is 0 in OFF by construction (info only, not gated).
+
+### 6.1 G fixes (branch feature/world-liveness-g-1211, WIP, handoff)
+
+Built, compiles (`build-fixes.ts --tag liveness-g` rc 0), NOT run, gate NOT done. All switches default off:
+`farsimfloor` (G1, + int `kFarSimFloorCount` = 8, placeholder until the livecensus OFF arm calibrates it),
+`farsimvisitt4` (G2 live switch; `farsimvisit` stays the model switch), `npcpartyhost` (G3, hook only installed when
+on, in ApplyTuned), `clubkeep` (G5). Code: `Liveness.cs`, rules `LivenessCore.cs`; edits: FarSimShadow.cs (FsVisitPm
+helper split out, LgFrame call), FarSimT4.cs (wake kind -1 allowed, G5 exclusion in Ft4Facts), FarTake.cs (G5 via
+LgTakeExcl), FarSimVisit.cs (FsvHhGate takes a description, FsvPush returns bool, venue push also under farsimfloor).
+Deviation [inferred OK]: G1/G2 go live at the T4 placeholder spot (EA Rematerialize, past R_far and off screen, re-checked)
+and route in with EA's VisitCommunityLot / VisitLot, not at a radius edge; FarTransit edge go-live not built.
+G5 shape [verified, mod decompiled in scratch only]: ClubScheduler objects, schedulerData.clubOwnerId /
+clubParticipantId, formalInteractions speakerID..guitaristID; the mod has no officer concept, so owner, members and
+performers are all kept. G6 [verified]: festival lots are held by CloudedFestivalCore.Hold (re-cloud refusal,
+CloudedFestivalLots.cs:111-139, CloudedRecloud.cs:636; frozen page-out inherits it via RcOut) and born lots by
+FlDue/SpecialDue (CloudedSpecial.cs:155); held only inside venue hours (+1 h lead), not festival start-to-end. Gaps:
+born lot with a festival marker but no festival sub type is never due (CloudedFestivalLots.cs:175); no re-check inside a
+frozen drop (CloudedRecloud.cs:1246); `FestivalRefused` (CloudedCore.cs:988) has no callers.
+
+Handoff (next agent): (1) LgReset() is not yet called from FsReset / world quit; add it. (2) selftest
+tools/selftest/liveness (LivenessCore: Target, Need/pending/Prune, BudgetOk, Order, VisitHit/VisitMinute/WakeNow,
+VisitorOk, HostWake, ClubKeep) + register in selftest-all.ts + mutants. (3) docs/51 ledger section (`node
+tools/registry.ts reserve ledger --for "world liveness fixes" --by world-liveness-1211`) for the [inferred] rows above
+and: re-park of a woken T4 Sim before its push lands is avoided because the push is queued at once (FsSafe needs an
+empty queue) [inferred]. (4) static review vs §3 and pre-mortem: overshoot (pending + EA's going-to count cap it), budget
+shared with FS-11, Patch of a private static with out params (SwapMovesLayout may refuse: logged), G2 counts visits
+FarSimVisitCheck reads (kFsv+9/10). (5) selftest-all --changed, builds.json entry, PLAN.md, index line, gate-check.

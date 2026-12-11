@@ -95,7 +95,7 @@ namespace Ts3Fixes
                 bool stub = false;
                 foreach (UdWalk w in sUdWalks) if (w.S == s) stub = true;
                 bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
-                refuse = UD.TakeRule(other, stub, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
+                refuse = UD.TakeRule(other, stub, other ? LgTakeExcl(s, d) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
                 if (refuse != UD.kTakeOk)
                 {
                     UhCount(refuse == UD.kRefScope ? UhRefScope : refuse == UD.kRefExcl ? UhRefExcl : refuse == UD.kRefAgeCareer ? UhRefAge : refuse == UD.kRefSeen ? UhRefSeen : UhMust0);
@@ -242,7 +242,7 @@ namespace Ts3Fixes
         {
             if (s == null || s.HasBeenDestroyed || UdPlayer(s)) return false;
             SimDescription d = s.SimDescription;
-            return FxDescScope(d) == FarScope.Other && FsExcl(s) == 0 && Ft4AgeOk(d) && Ft4CareerOk(d);
+            return FxDescScope(d) == FarScope.Other && LgTakeExcl(s, d) == 0 && Ft4AgeOk(d) && Ft4CareerOk(d);
         }
 
         // harness "cloudedborn farstate": one read-back line

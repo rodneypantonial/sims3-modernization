@@ -252,6 +252,7 @@ namespace Ts3Fixes
             FpFrame(now);                     // FS-7: restores of parked Sims (FarSimPark.cs)
             Ft4Frame(now);                    // FS-16: T4 placeholders, demote and rebuild (FarSimT4.cs)
             FsvFrame(now);                    // FS-12: visits live, prebuild with the budget left, due visit pushes (FarSimVisit.cs)
+            LgFrame(now);                     // docs/1002 G1/G2/G5: live-NPC floor, T4 visits, club ids (Liveness.cs)
             if (sFsPassAt < 0 && now >= sFsNextPass) FsPassBegin(now);
             if (sFsPassAt >= 0)
             {
@@ -599,6 +600,26 @@ namespace Ts3Fixes
             }
         }
 
+        // EA visit weight of one description in permille (docs/347 §2.3-§2.5); also read by Liveness.cs (G2) for T4 records.
+        static int FsVisitPm(SimDescription d)
+        {
+            Household act = Household.ActiveHousehold;
+            bool met = false, veto = false;
+            Dictionary<ulong, bool> known = new Dictionary<ulong, bool>();
+            if (act != null) foreach (SimDescription h in act.SimDescriptions)
+            {
+                if (h == null) continue;
+                Relationship rel = Relationship.Get(d, h, false);
+                if (rel != null && rel.LTR != null) { met = true; if (rel.LTR.Liking < 0f) veto = true; }
+                foreach (Relationship o in Relationship.Get(h))
+                {
+                    SimDescription od = o != null ? o.GetOtherSimDescription(h) : null;
+                    if (od != null && od.Household != act) known[od.SimDescriptionId] = true;
+                }
+            }
+            return met && !veto ? 1000 / Math.Max(3, known.Count) : 0;
+        }
+
         static ulong FsOccKey(SimDescription d)
         {
             Occupation o = d.Occupation;
@@ -634,21 +655,7 @@ namespace Ts3Fixes
             // the household lot takes about one autonomous visit start a day: each candidate gets an equal share of that
             // slot, at most one visit in 3 days (v1 was 2 x best liking, docs/911 §3.2).
             // shortcut: "knows the lot" = a relationship with a member; the 3 neighbour households are not added (docs/347 §2.2)
-            Household act = Household.ActiveHousehold;
-            bool met = false, veto = false;
-            Dictionary<ulong, bool> known = new Dictionary<ulong, bool>();
-            if (act != null) foreach (SimDescription h in act.SimDescriptions)
-            {
-                if (h == null) continue;
-                Relationship rel = Relationship.Get(d, h, false);
-                if (rel != null && rel.LTR != null) { met = true; if (rel.LTR.Liking < 0f) veto = true; }
-                foreach (Relationship o in Relationship.Get(h))
-                {
-                    SimDescription od = o != null ? o.GetOtherSimDescription(h) : null;
-                    if (od != null && od.Household != act) known[od.SimDescriptionId] = true;
-                }
-            }
-            sn.VisitPm = met && !veto ? 1000 / Math.Max(3, known.Count) : 0;
+            sn.VisitPm = FsVisitPm(d);
             if (sFsDrift) foreach (Relationship rel in Relationship.Get(d))
             {
                 if (sn.Ltr.Count >= kFsLtrCap) break;

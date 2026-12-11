@@ -1,0 +1,315 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Situations;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using FM = Ts3Fixes.FarSimModel;
+
+namespace Ts3Fixes
+{
+    // World-liveness fixes of docs/1002 §3 (2026-12-11), four switches, all default off; rules without game types:
+    // LivenessCore.cs (selftest tools/selftest/liveness). NOT RUN.
+    //   - farsimfloor (G1): on the far frame (FarSimShadow.cs, after FS-12), every 10 sim frames, count live non-household
+    //     teen+ human NPCs within the clouding radius (kCldFarM, 250 m) of a viewer point (camera target and household Sims,
+    //     sFsViewers). Under the target (kFarSimFloorCount, capped by EA's MetaAutonomyManager.GetTotalSimsRequired for the
+    //     hour) and with a community lot in that radius that EA's own tuning wants more Sims on (DesiredNumSims minus
+    //     NumSimsGoingToOrAtThisLot >= 1), one far Sim is brought back: FarVenue first, then a T4 record (nearest first), then
+    //     any other parked T3 Sim. T4: EA's Placeholder.Rematerialize at its own spot (unseen: on its far home lot past
+    //     R_far, off screen, re-checked here), then EA's VisitCommunityLot to that venue (FsvPush). T3: FS-11's forced
+    //     restore with reason visit and the venue push at T18 (FsvGoneLive). One wake per 3 sim frames (docs/325) and, with
+    //     farsimring, one unit of FS-11's go-live budget. Woken Sims count toward the floor until they are within the radius
+    //     (or 2 sim hours pass). Mods that pick only from live Sims (Lot Population, MSC, NRaas SP) see this floor.
+    //   - farsimvisitt4 (G2, live switch; farsimvisit stays the model switch of rows T14/T16): a T4 record draws once a sim
+    //     day with EA's visit weight (FsVisitPm, the model's own VisitPm); a hit plans a visit minute 05:00-22:00. PrebuildMin
+    //     before it, if EA's lot gate (FsvHhGate: 24 h on the active lot, no liking below 0) and the 3-day-per-visitor gate
+    //     pass, the record is rebuilt at its spot (as G1) and gets EA's VisitLot to the active household's home; VisitLot's
+    //     Test (Lot.CommonVisitTest) runs in InteractionQueue.Add. EA creates the VisitSituation on arrival.
+    //   - npcpartyhost (G3): post-hook on NpcParty.ChooseHostAndGuests: a chosen host that is a T4 record with no Sim is
+    //     rebuilt at its spot on its home lot before GetAllParticipants reads host.CreatedSim (NpcParty.cs:1187).
+    //   - clubkeep (G5): once a sim hour, the ids in the PJSims Social Clubs data (reflection: ClubScheduler objects,
+    //     schedulerData.clubOwnerId / clubParticipantId, formalInteractions speakerID .. guitaristID) are kept from T4
+    //     demotes and far takes (exclusion XReaderNeedsSim); the mod reads SimDescription.Find(id).CreatedSim with no null
+    //     check. T3 parking keeps the Sim object, so it stays allowed. No mod: nothing.
+    // Household, selected, unknown scope: never woken, sent or counted (IsPlayerDesc / IsPlayerSim; T4 and T3 hold none);
+    // every push re-checks IsPlayerSim (K[Player] must be 0). HouseholdToo is not read.
+    // Leaks: pending, draw, plan and visitor tables keyed by description id, cleared at FsReset and world quit (LgReset).
+    public static partial class Fixes
+    {
+        static readonly LivenessCore sLg = new LivenessCore();
+        static long sLgFrame;
+        static int sLgHour = -1;
+        static PropertyInfo sLgOnLotP;
+        const ulong kLgSlotVisit = 0x1002;   // own draw slots (G2), far from FarSimModel's
+
+        static bool LgFloorOn() { return ShortcutOn("farsimfloor") && sFs != null && FsoLive(); }
+        static void LgReset() { sLg.Clear(); sLgHour = -1; }
+
+        // G5: the go-far / far-take exclusion of a Social Clubs id (0: none).
+        static int LgClubExcl(SimDescription d)
+        {
+            if (d == null || !ShortcutOn("clubkeep") || !sLg.ClubKeep(d.SimDescriptionId)) return FM.XNone;
+            sLg.K[LivenessCore.CRefused]++;
+            return FM.XReaderNeedsSim;
+        }
+        static int LgTakeExcl(Sim s, SimDescription d) { int x = FsExcl(s); return x != FM.XNone ? x : LgClubExcl(d); }
+
+        static void LgFrame(long now)
+        {
+            sLgFrame++;
+            bool floor = LgFloorOn(), visit = ShortcutOn("farsimvisitt4") && Ft4On(), club = ShortcutOn("clubkeep");
+            if (!floor && !visit && !club) return;
+            try
+            {
+                int hour = (int)SimClock.HoursPassedOfDay;
+                if (hour != sLgHour)
+                {
+                    if (club) LgClubScan();
+                    if (sLgHour >= 0) DiagLine(sLg.Line("hour"));
+                    sLgHour = hour;
+                }
+                if (sLgFrame % 10 != 0 || sFs == null || sFsViewers.Count == 0 || !sLg.BudgetOk(sLgFrame)) return;
+                if (floor && LgFloor(now)) return;
+                if (visit) LgVisits(now);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sLg.K[LivenessCore.Errors]++; }
+        }
+
+        // agent / harness: the counts now
+        public static string LivenessStatus() { return sLg.Line("now"); }
+
+        static int LgRadiusCm() { return (int)(kCldFarM * 100f); }
+
+        // A T4 record that may be rebuilt now: description valid and NPC, no Sim yet, a live placeholder (not an unload take:
+        // its spot is on a clouded lot) that is off screen and past R_far of every viewer.
+        static SimDescription LgT4(ulong id, out int distCm)
+        {
+            distCm = 0;
+            SimDescription d;
+            Sim.Placeholder p;
+            if (sUhNoPh.ContainsKey(id) || !sFt4Desc.TryGetValue(id, out d) || d == null || d.CreatedSim != null || !d.IsValidDescription
+                || IsPlayerDesc(d) || !Ft4AgeOk(d) || !sFt4Ph.TryGetValue(id, out p) || p == null || p.HasBeenDestroyed) return null;
+            distCm = FsDistCm(p.Position);
+            if (World.IsObjectOnScreen(p.ObjectId) || distCm <= sFs.C.FarRadiusCm) return null;
+            return d;
+        }
+
+        // Rebuild one T4 record (EA's Rematerialize via FS-16's wake) and push EA's visit; true when a Sim was built.
+        static bool LgWakeT4(SimDescription d, Lot lot, int wakeK, int pushK, int noK)
+        {
+            if (FrOn() && !sFr.TakeGoLive()) return false;   // FS-11's per-frame go-live budget, when the ring runs
+            sLg.Spent(sLgFrame);
+            Ft4Wake(d, -1);
+            Sim s = d.CreatedSim;
+            if (s == null || s.HasBeenDestroyed) { sLg.K[LivenessCore.Errors]++; return false; }
+            sLg.K[wakeK]++;
+            if (IsPlayerSim(s)) { sLg.K[LivenessCore.Player]++; return true; }
+            sLg.K[FsvPush(s, lot) ? pushK : noK]++;
+            return true;
+        }
+
+        // G1. True when it used this frame's budget.
+        static bool LgFloor(long now)
+        {
+            int rCm = LgRadiusCm();
+            sLg.K[LivenessCore.FChecks]++;
+            sLg.Prune(now, sFs.C.Ticks(120), delegate(ulong id)
+            {
+                SimDescription d = SimDescription.Find(id);
+                Sim s = d != null ? d.CreatedSim : null;
+                return s == null || s.HasBeenDestroyed || FsDistCm(s.Position) <= rCm;
+            });
+            int live = 0;
+            foreach (Sim s in LotManager.Actors)
+            {
+                if (s == null || s.HasBeenDestroyed || IsPlayerSim(s)) continue;
+                SimDescription d = s.SimDescription;
+                if (d == null || !d.IsHuman || !d.TeenOrAbove) continue;
+                ulong id = d.SimDescriptionId;
+                if (sLg.IsPending(id) || (Fp.Parked(id) && !Fp.Woken(id))) continue;  // pending counts apart; parked is not live
+                if (FsDistCm(s.Position) <= rCm) live++;
+            }
+            float hour = SimClock.HoursPassedOfDay;
+            int target = LivenessCore.Target(Instantiator.kFarSimFloorCount, MetaAutonomyManager.GetTotalSimsRequired(hour));
+            if (sLg.Need(live, target) == 0) return false;
+            sLg.K[LivenessCore.FShort]++;
+            Lot venue = LgVenue(rCm, hour);
+            if (venue == null) return false;   // EA's own venue demand near the viewers is met: nothing to fill
+            List<LivenessCore.Cand> c = new List<LivenessCore.Cand>();
+            if (FrOn())
+                foreach (ulong id in Fp.Ids())
+                {
+                    FM.Rec r = sFs.Find(id);
+                    Sim s;
+                    if (r == null || Fp.Woken(id) || r.State < FM.FarHome || r.State > FM.VisitProposed || sLg.IsPending(id) || sFsvVenue.ContainsKey(id)
+                        || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.TeenOrAbove) continue;
+                    c.Add(new LivenessCore.Cand(id, r.State == FM.FarVenue ? LivenessCore.CVenue : LivenessCore.CT3, FsDistCm(s.Position)));
+                }
+            foreach (ulong id in sFt4.Ids())
+            {
+                int dist;
+                if (!sLg.IsPending(id) && LgT4(id, out dist) != null) c.Add(new LivenessCore.Cand(id, LivenessCore.CT4, dist));
+            }
+            foreach (LivenessCore.Cand x in LivenessCore.Order(c))
+            {
+                if (x.Kind == LivenessCore.CT4)
+                {
+                    int dist;
+                    SimDescription d = LgT4(x.Id, out dist);
+                    if (d == null) continue;
+                    if (!LgWakeT4(d, venue, LivenessCore.FWakeT4, LivenessCore.FPush, LivenessCore.FPushNo)) return true;
+                    sLg.Woke(x.Id, now);
+                    return true;
+                }
+                sFsvVenue[x.Id] = venue.LotId;
+                sFs.Forced(x.Id, now, FM.WVisit);   // FS-11's budgeted restore, then FsvGoneLive pushes the venue
+                sLg.Spent(sLgFrame);
+                sLg.Woke(x.Id, now);
+                sLg.K[LivenessCore.FWakeT3]++;
+                return true;
+            }
+            return false;
+        }
+
+        // The community lot within the radius whose EA desired count is furthest above the Sims going to or at it (>= 1).
+        static Lot LgVenue(int rCm, float hour)
+        {
+            Lot best = null;
+            float gap = 0.999f;
+            bool clouded = CbCount() > 0;
+            foreach (object o in LotManager.AllLots)
+            {
+                Lot l = o as Lot;
+                if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null || FsDistCm(l.GetCenterPosition()) > rCm) continue;
+                if (clouded && CbIndex(l.LotId) >= 0) continue;   // out: never page a lot in for the floor
+                MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(l.GetMetaAutonomyVenueType());
+                if (t == null) continue;
+                float g = t.DesiredNumSims(l, hour, false) - LgOnLot(l);
+                if (g > gap) { gap = g; best = l; }
+            }
+            return best;
+        }
+
+        // EA's Lot.NumSimsGoingToOrAtThisLot (private); fallback: live Sims on the lot.
+        static float LgOnLot(Lot l)
+        {
+            try
+            {
+                if (sLgOnLotP == null) sLgOnLotP = typeof(Lot).GetProperty("NumSimsGoingToOrAtThisLot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+                if (sLgOnLotP != null) return Convert.ToSingle(sLgOnLotP.GetValue(l, null));
+            }
+            catch (Exception) { }
+            int n = 0;
+            foreach (Sim s in LotManager.Actors) if (s != null && !s.HasBeenDestroyed && s.LotCurrent == l) n++;
+            return n;
+        }
+
+        // G2: one T4 visit wake a frame at most.
+        static void LgVisits(long now)
+        {
+            Household act = Household.ActiveHousehold;
+            Lot home = act != null ? act.LotHome : null;
+            if (home == null) return;
+            int day = (int)(now / sFs.C.TicksPerDay), minute = (int)(SimClock.HoursPassedOfDay * 60f);
+            foreach (ulong id in sFt4.Ids())
+            {
+                int dist;
+                SimDescription d = LgT4(id, out dist);
+                if (d == null || d.Household == act) continue;
+                if (sLg.DrawDue(id, day))
+                {
+                    sLg.Unplan(id);
+                    ulong seed = FM.Seed(sFs.C.WorldSeed, id, FM.kModelVersion);
+                    sLg.K[LivenessCore.VDraws]++;
+                    if (LivenessCore.VisitHit(FM.Range(FM.Draw(seed, 0, (uint)day, 0, kLgSlotVisit), 1000), FsVisitPm(d)))
+                        sLg.Plan(id, LivenessCore.VisitMinute(FM.Range(FM.Draw(seed, 0, (uint)day, 0, kLgSlotVisit + 1), (uint)LivenessCore.kVisitMinSpan)));
+                }
+                int vm;
+                if (!sLg.Planned(id, out vm) || !LivenessCore.WakeNow(minute, vm, sFs.C.PrebuildMin)) continue;
+                sLg.Unplan(id);
+                if (!sLg.VisitorOk(id, now, sFs.C.TicksPerDay) || FsvHhGate(d, home) != null) continue;   // EA's limits (docs/347 §2.5)
+                if (LgWakeT4(d, home, LivenessCore.VWakes, LivenessCore.VPush, LivenessCore.VPushNo)) sLg.Visited(id, now);
+                return;
+            }
+        }
+
+        // G5: the Social Clubs ids, by reflection (no compile dependency). Shape [verified in the mod's decompiled source,
+        // scratch only, docs/1002 §6]: ClubScheduler objects; schedulerData.clubOwnerId (ulong), .clubParticipantId
+        // (List<ulong>); formalInteractions.speakerID, singerID, pianistID, drummerID, bassistID, guitaristID (ulong, 0 unset).
+        static Type sLgClubT;
+        static bool sLgClubLooked;
+        static readonly string[] kLgPerf = { "speakerID", "singerID", "pianistID", "drummerID", "bassistID", "guitaristID" };
+        const string kLgClubType = "Sims3.Gameplay.Objects.Miscellaneous.PhoebeJaySims.Clubs.ClubScheduler";
+
+        static void LgClubScan()
+        {
+            if (!sLgClubLooked)
+            {
+                sLgClubLooked = true;
+                foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    try { sLgClubT = a.GetType(kLgClubType, false); } catch (Exception) { }
+                    if (sLgClubT != null) break;
+                }
+                DiagLine("clubkeep: Social Clubs " + (sLgClubT != null ? "found" : "not installed"));
+            }
+            if (sLgClubT == null) return;
+            List<ulong> ids = new List<ulong>();
+            MethodInfo q = typeof(Sims3.Gameplay.Queries).GetMethod("GetObjects", Type.EmptyTypes);
+            Array objs = q != null ? q.MakeGenericMethod(sLgClubT).Invoke(null, null) as Array : null;
+            if (objs != null) foreach (object club in objs)
+            {
+                object sd = LgField(club, "schedulerData"), fi = LgField(club, "formalInteractions");
+                LgId(ids, LgField(sd, "clubOwnerId"));
+                IEnumerable parts = LgField(sd, "clubParticipantId") as IEnumerable;
+                if (parts != null) foreach (object p in parts) LgId(ids, p);
+                foreach (string n in kLgPerf) LgId(ids, LgField(fi, n));
+            }
+            sLg.SetClub(ids);
+        }
+
+        static object LgField(object o, string name)
+        {
+            if (o == null) return null;
+            FieldInfo f = o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            return f != null ? f.GetValue(o) : null;
+        }
+        static void LgId(List<ulong> ids, object v) { if (v is ulong && (ulong)v != 0) ids.Add((ulong)v); }
+
+        // G3
+        static void ApplyLiveness()
+        {
+            if (!Instantiator.kNpcPartyHostWake) return;   // ApplyTuned: no hook at all while off
+            Patch(typeof(NpcParty), "ChooseHostAndGuests", new Type[] { typeof(List<SimDescription>), typeof(Party.PartyType), typeof(SimDescription).MakeByRefType(), typeof(List<SimDescription>).MakeByRefType() },
+                typeof(LgPartyHook), "ChHook", "ChOrig");
+        }
+
+        static void LgHost(SimDescription host)
+        {
+            if (host == null || !ShortcutOn("npcpartyhost")) return;
+            ulong id = host.SimDescriptionId;
+            bool player = IsPlayerDesc(host);
+            if (!LivenessCore.HostWake(sFt4.Has(id), host.CreatedSim != null, player)) { if (host.CreatedSim == null) sLg.K[LivenessCore.PHostNo]++; return; }
+            Ft4Wake(host, -1);   // EA's Rematerialize at its spot on its home lot (or FS-16's fallback at its last spot)
+            sLg.K[host.CreatedSim != null ? LivenessCore.PHost : LivenessCore.Errors]++;
+        }
+
+        public class LgPartyHook
+        {
+            public static bool ChHook(List<SimDescription> candidateHosts, Party.PartyType type, out SimDescription host, out List<SimDescription> guests)
+            {
+                bool ok = ChOrig(candidateHosts, type, out host, out guests);
+                if (ok) { try { LgHost(host); } catch (ResetException) { throw; } catch (Exception) { sLg.K[LivenessCore.Errors]++; } }
+                return ok;
+            }
+            public static bool ChOrig(List<SimDescription> candidateHosts, Party.PartyType type, out SimDescription host, out List<SimDescription> guests) { host = null; guests = null; return false; } // receives NpcParty.ChooseHostAndGuests
+        }
+    }
+}
