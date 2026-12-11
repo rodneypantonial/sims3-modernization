@@ -1167,6 +1167,17 @@ static class CloudedCensusTest
         Check(CloudedCore.KeepPlan(new[] { -1, 0 }, new[] { true, false }, new[] { true, false }) == null, "the whole lot kept = no gain, stays loaded");
         Check(CloudedCore.KeepPlan(new[] { -1, -1 }, new[] { false, false }, new[] { false, false }) == null, "no kept kind = no keep set");
         Check(CloudedCore.KeepPlan(new[] { -1 }, new[] { true, false }, new[] { true, false }) == null, "length mismatch refuses");
+        // docs/990 §3.3 keep kind "vehicle": NPC homes only, own switch, household / unknown scope exempt
+        Check(CloudedCore.KeepVehicle(true, true, true, false), "vehicle on an NPC home is a kept kind");
+        Check(!CloudedCore.KeepVehicle(false, true, true, false), "kCloudedKeepVehicles off: no vehicle kind");
+        Check(!CloudedCore.KeepVehicle(true, true, true, true), "household / unknown-scope home: never a vehicle keep row");
+        Check(!CloudedCore.KeepVehicle(true, true, false, false) && !CloudedCore.KeepVehicle(true, false, true, false), "no resident home or no vehicle: no kind");
+        // car parented to its ParkingSpace (index 1), a pinning resident-vehicle hold on the car: car + space kept, the rest clouds
+        kp = CloudedCore.KeepPlan(new[] { 1, -1, -1, -1 }, new[] { true, false, false, false }, new[] { true, false, false, false });
+        Check(kp != null && kp[0] && kp[1] && !kp[2] && !kp[3], "vehicle keeps its holder, the home clouds");
+        Check(CloudedCore.KeepPlan(new[] { -2, -1 }, new[] { true, false }, new[] { true, false }) == null, "vehicle parented off the lot refuses");
+        Check(CloudedCore.KeepDesim("vehicle") && !CloudedCore.KeepDesim("role giver") && !CloudedCore.KeepDesim("vehicle+role giver") && !CloudedCore.KeepDesim(null), "only a vehicle-only row keeps the de-sim lift");
+        Check(CloudedCore.KeepKindLine(0x1AUL, "vehicle", 3, 40) == "keepkind: lot=0x000000000000001A kind=vehicle kept=3 clouded=40" && CloudedCore.KeepKindLine(1, null, 0, 0).Contains("kind=-"), "keepkind line");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";

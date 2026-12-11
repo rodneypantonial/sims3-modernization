@@ -225,17 +225,22 @@ namespace Ts3Fixes
         // A RabbitHole is no kept kind (careers-settle 1210 triage): its keep load lost it twice (page-in read the kept building as a
         // script spawn, census differs, kept-settle moved it; a cloud list longer than the census count, kept<0, left the lot born
         // forever). Not kept = its hook pin refuses the keep plan and the proxy, so the lot stays in whole (docs/370 sec. 201).
-        static bool CbKeepKind(GameObject g)
+        // docs/990 §3.3: keep kind "vehicle" (own off switch kCloudedKeepVehicles) on an NPC home; null = not kept
+        static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }
+        static string CbKeepKind(GameObject g, Lot lot, bool hhExempt)
         {
-            if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
-            if (!CbKeepOn() || g is RabbitHole || !(g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
-            for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
-            return true;
+            if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return null;
+            if (!CbKeepOn() || g is RabbitHole) return null;
+            if (CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)) return "vehicle";
+            if (!(g is Sims3.Gameplay.Interfaces.IRoleGiver)) return null;
+            for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return null;
+            return "role giver";
         }
 
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
         static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
+        static string sCbKeepKinds;   // docs/990: the kept kinds of the last CbKeepCloud (keepkind line)
         // §214: this load's world-builder data objects as EA's StartupComplete found them, before its destroy: {id, lot (0 = none or
         // the world lot), lot at its position (0 = none)}
         static readonly List<ulong[]> sCbWbdSnap = new List<ulong[]>();
@@ -260,6 +265,9 @@ namespace Ts3Fixes
             int n = objs.Count;
             int[] parent = new int[n];
             bool[] kind = new bool[n], pins = new bool[n];
+            List<string> kinds = new List<string>();
+            // docs/990 rules: the active household's home, or any home while the active household is not known, is never a keep row
+            bool hhExempt = Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold;
             sCldLiftWb = wbKnown ? 1 : 0; sCldLiftSpawner = spawnerQuiet ? 1 : 0;
             try
             {
@@ -268,7 +276,15 @@ namespace Ts3Fixes
                     GameObject g = objs[i];
                     string key;
                     pins[i] = CldHookPin(g, false, out key) != null;   // no apartment-unit lift on a keep lot (shell pins stay: conservative)
-                    kind[i] = CbKeepKind(g);
+                    // docs/990 §3.3: a lifted vehicle's §50 hold (CldFacts) pins too, so a vehicle the kind does not keep still refuses
+                    if (!pins[i] && CloudedCore.OwnablesLift && g is Sims3.Gameplay.Objects.Vehicles.Vehicle)
+                    {
+                        Lot owner = g.GetOwnerLot();
+                        pins[i] = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId)) != null;
+                    }
+                    string k = CbKeepKind(g, lot, hhExempt);
+                    kind[i] = k != null;
+                    if (k != null && !kinds.Contains(k)) kinds.Add(k);
                     GameObject p = g.Parent as GameObject;
                     int at = p == null ? -1 : objs.IndexOf(p);
                     parent[i] = g.Parent == null ? -1 : at >= 0 ? at : -2;   // a parent off the lot (or not a GameObject): -2
@@ -277,6 +293,7 @@ namespace Ts3Fixes
             finally { sCldLiftWb = sCldLiftSpawner = -1; }
             bool[] keep = CloudedCore.KeepPlan(parent, kind, pins);
             if (keep == null) return null;
+            sCbKeepKinds = string.Join("+", kinds.ToArray());
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
             // docs/370 §213: the lot's world-builder data object off any lot (§41.11) is not in the lot query; on no list its record
@@ -554,7 +571,7 @@ namespace Ts3Fixes
                         cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet);
                         if (cloudIds != null)
                         {
-                            f.PinnedObject = null; f.DesimClear = CloudedCore.kUnknown;
+                            f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;   // docs/990 §3.3: an NPC home's vehicle row keeps the §42 de-sim lift
                             r = CloudedCore.Decide(f, vacantOn, VnOn());
                             if (r != CloudedCore.kCloudable) cloudIds = null;
                         }
@@ -608,6 +625,7 @@ namespace Ts3Fixes
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok) + " wbd=" + sCbKeepWbd);
+                            CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));   // docs/990: once per keep row
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);

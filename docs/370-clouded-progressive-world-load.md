@@ -9031,3 +9031,33 @@ had already read nothing.
 - **Build / queue**: set `clouded-1208w-ea169-foldfe` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
   `ea-1208w-fold-france-rerun3-1211` (France round trip only; requires `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and
   non-zero data-keyed readers on it), not armed. The Chateau du Landgraab door-fx `differs 1` still fails its roundtrip require.
+
+## 217. Keep kinds from docs/990: resident vehicles (2026-12-11, `feature/clouded-pins-keep-1211`, built ts3fixes only, NOT RUN)
+
+docs/990 §3.3 / §4 rank 1 (155 lots held, 116 sole, all worlds). An NPC home pinned only by its resident vehicles becomes a §56 keep
+row: each vehicle and the holder it is parented to (`ParkingSpace`, `BikeRack`, `BroomStand`, closed by `KeepPlan`'s parent link)
+stay loaded, the rest of the home clouds. EA's away readers (`Sim.GetOwnedAndUsableVehicle` via `LotHome`, preferred / reserved
+picks, `SocialTest` boasts, `Vehicle.IsOwnershipMeaningful`) see the real objects, so every answer equals vanilla [inferred, ledger
+§810; glue scenarios below].
+
+- **Mark only, no per-frame work.** `CbKeepKind(g, lot, hhExempt)` returns `"vehicle"` through `CloudedCore.KeepVehicle(switch,
+  isVehicle, residentHome, hhExempt)`; the keep plan's pins now include the §50 `OwnableHold` of a lifted vehicle (a vehicle the kind
+  does not keep still refuses the row). One line per keep row: `keepkind: lot=0x.. kind=vehicle kept=N clouded=M`.
+- **De-sim lift kept.** A vehicle-only row (`CloudedCore.KeepDesim`) keeps the §42 `DesimClear` of an NPC home; role-giver rows still
+  drop it (§56.2). A resident instantiated on or bound for the home pages the rest in (destination rule); the kept car is already live.
+- **Household.** The active household's home, and every home while the active household is not known, never gets the kind
+  (`hhExempt`); `CbHomeGate` (§167) still runs after the keep decision. A household car's lot stays loaded as today.
+- **Replay.** `CbOwnablesReplay` no longer builds a second EP11 hover helper on a vehicle that has one (a kept vehicle in use at
+  the page-in); fog / snow, map tags and bike-rack slots were already idempotent [verified, decompiled 1.67 `Vehicle.OnStartupFogSnow`,
+  `CreateHoverEffectHelper`].
+- **Switch.** `kCloudedKeepVehicles` (ts3fixes, default **on** with clouding, needs `kCloudedKeepObjects`); off = the §52 reader
+  proxy / pin as before. Native unchanged (mark op 6, `CL_KEEPS`).
+- **Offline proof.** `tools/selftest/cloudedcensus` (KeepVehicle, KeepDesim, KeepKindLine, car + space plan); `tools/selftest/keepkinds`
+  (glue scenarios: world-wide `GetObjects<Vehicle>`, `GetMostExpensiveUsableParkedVehicle(LotHome)`, boast, holder query equal on the
+  clouded world; household / unknown homes full; 3 core mutants die: no parent closure, kind never applies, switch ignored).
+- **Build / queue.** ts3fixes `clouded-pins-keep-1211-ea169` against assemblies-ea169 (refs-resolve-check 0/0/0); queue
+  `ea-pins-keep-1211` (SV + TB §77 sweeps with roundtrip census, `keepkind ... kind=vehicle` required, household-born forbidden),
+  correctness only, dry-run clean, not armed; runs after the v0.3.4 RC.
+- **Not built (next, docs/990 §4 order):** urnstone kind, role-giver M5 sets, gangway keep + §174 trigger, named-warp step 1
+  (`probe-out/HANDOFF-pins-keep.md`). Rabbit holes: `CbKeepKind` still excludes `RabbitHole` (careers-settle 1210 triage), so the §201
+  tier is not on this path.

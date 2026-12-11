@@ -9640,3 +9640,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 ## 965. One keep-row design for all away-read pins (2026-12-11, docs/990 §1)
 
 - [inferred, design] Every pinned class of docs/990 is read from away only through the object itself (type query or owner link), so a §56 keep row with the class's object set is exact for every EA path in docs/990 §2. Exceptions needing a trigger: a hull sent to a clouded port, a named-warp teleport. Check: keep-tier jobs per class (careers-settle-keep first).
+
+## 810. Resident-vehicle keep row answers EA's away readers as vanilla (2026-12-11, docs/370 §217, docs/990 §3.3)
+
+- [verified, decompiled 1.67] `Vehicle.OnStartupFogSnow` only sets or clears a visual override (idempotent); `CreateHoverEffectHelper` makes a new helper on every call (not idempotent, now guarded in `CbOwnablesReplay`).
+- [inferred] With every vehicle of an NPC home and its holder kept, `GetMostExpensiveUsableParkedVehicle(LotHome)`, preferred / reserved picks and boasts answer as vanilla; the de-simmed residents page the home in when instantiated on it or bound for it. Check: `ea-pins-keep-1211` (keepkind rows, roundtrip differs 0), then a resident-drives-own-car reader check.
+- [inferred] A kept car driven away and back while its home is a keep row re-parks on the live space as vanilla (docs/990 §3.3 risk). Check: same queue, roundtrip census of the home after the sweep.

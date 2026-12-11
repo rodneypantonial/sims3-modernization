@@ -734,6 +734,23 @@ namespace Ts3Fixes
             return kept < n ? keep : null;
         }
 
+        // docs/990 §3.3 / docs/370 §217 keep kind "vehicle" (kCloudedKeepVehicles): every vehicle on an NPC home is kept, its holder
+        // (ParkingSpace / BikeRack / BroomStand parent) follows through KeepPlan's parent closure. EA's away readers (GetVehicle via
+        // LotHome, preferred / reserved picks, boasts) then see the real car. Household, selected or unknown-scope homes never qualify
+        // (hhExempt: the active household lives there, or the active household is not known yet).
+        public static bool KeepVehicle(bool switchOn, bool isVehicle, bool residentHome, bool hhExempt)
+        {
+            return switchOn && isVehicle && residentHome && !hhExempt;
+        }
+        // a keep row of vehicles only is an NPC home: its residents are de-simmed as on any NPC home row (§42, DesimClear stays);
+        // a role-giver row has no residents and drops the lift (Sims on or bound for it page it in, §56.2)
+        public static bool KeepDesim(string kinds) { return kinds == "vehicle"; }
+        // one line per keep row at the mark (docs/990 performance rule: the set is decided once, no per-frame work)
+        public static string KeepKindLine(ulong lot, string kinds, int kept, int clouded)
+        {
+            return "keepkind: lot=0x" + lot.ToString("X16") + " kind=" + (string.IsNullOrEmpty(kinds) ? "-" : kinds) + " kept=" + kept + " clouded=" + clouded;
+        }
+
         // docs/370 §33: native-only objects kept at the page-in (§22) as the lot holds them now: native count minus every object
         // script sees, never more than at the page-in. rerun19: the stone lot kept hidden=2 and later held 1 (script content equal,
         // census equal), read objects 15/16. A vanilla lot has none (mark: native minus fruit == script classes), so one that

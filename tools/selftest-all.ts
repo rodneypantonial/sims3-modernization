@@ -162,6 +162,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/rhlive/run.ts': CSC,
   'tools/selftest/careerssettle/run.ts': CSC,
   'tools/selftest/rhquery/run.ts': CSC,
+  'tools/selftest/keepkinds/run.ts': CSC,
   'tools/selftest/maptag/run.ts': CSC,
   'tools/selftest/rhhousehold/run.ts': CSC,
   'tools/selftest/unloaddesim/run.ts': CSC,

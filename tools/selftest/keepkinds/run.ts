@@ -1,0 +1,55 @@
+// Offline glue scenarios of docs/990 keep kinds (docs/370 §217): EA's away readers answer the same on a world clouded with
+// CloudedCore.KeepPlan / KeepVehicle as on the vanilla world, plus mutants of the core that must fail, plus the hook shape in
+// CloudedBorn.cs (the game DLLs are not loadable here, so the glue is pinned by text).
+//   node tools/selftest/keepkinds/run.ts [--self-check]
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const test = join(import.meta.dirname, 'KeepKindsTest.cs');
+const deps = ['UnloadDesimCore.cs', 'CloudedHouseboatsCore.cs', 'CloudedWorldTypesCore.cs', 'CloudedSlicedCore.cs'].map(f => join(SRC, f));
+const run = (core: string, exe: string, quiet: boolean): boolean => {
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core, ...deps], { stdio: quiet ? 'ignore' : 'inherit' });
+  try { execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+};
+
+let fails = 0;
+const must = (ok: boolean, what: string) => { if (!ok) { fails++; console.log('FAIL ' + what); } };
+const coreSrc = readFileSync(join(SRC, 'CloudedCore.cs'), 'utf8');
+must(run(join(SRC, 'CloudedCore.cs'), join(out, 'keepkinds-test.exe'), false), 'glue scenarios on the real core');
+
+const mutants: [string, string, string][] = [
+  ['no parent closure (holder clouded)', 'if (keep[i] && !keep[p]) { keep[p] = true; grew = true; }', ''],
+  ['vehicle kind never applies', 'return switchOn && isVehicle && residentHome && !hhExempt;', 'return false;'],
+  ['vehicle kind ignores the switch', 'return switchOn && isVehicle && residentHome && !hhExempt;', 'return isVehicle && residentHome && !hhExempt;'],
+];
+for (const [name, from, to] of mutants) {
+  must(coreSrc.includes(from), `mutant anchor present: ${name}`);
+  const f = join(out, 'keepkinds-mutant.cs');
+  writeFileSync(f, coreSrc.replace(from, to));
+  must(!run(f, join(out, 'keepkinds-mutant.exe'), true), `mutant survives: ${name}`);
+}
+
+// hook shape: the mark builds the kind from KeepVehicle with its own switch and a household gate, pins include the §50 hold,
+// a vehicle row keeps the de-sim lift, one keepkind line per row, the hover replay never doubles a kept vehicle's helper
+const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8');
+const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
+const replay = readFileSync(join(SRC, 'CloudedReplay.cs'), 'utf8');
+const tuning = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
+must(/kCloudedKeepVehicles = true;/.test(inst) && tuning.includes('<kCloudedKeepVehicles value="True" />'), 'kCloudedKeepVehicles on with clouding (switch + tuning XML)');
+must(born.includes('static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }'), 'vehicle kind needs kCloudedKeepObjects and its own switch');
+must(born.includes('bool hhExempt = Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold;'), 'household / unknown-scope home exempt');
+must(born.includes('CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)'), 'kind from KeepVehicle');
+must(born.includes('pins[i] = CloudedCore.OwnableHold(lot.Household != null'), 'keep plan pins include the §50 vehicle hold');
+must(born.includes('if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;'), 'vehicle row keeps the de-sim lift');
+must(born.includes('CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));'), 'one keepkind line per keep row');
+must(/r = CbHomeGate\(lot, r, markHh/.test(born), 'household home gate still runs after the keep decision');
+must(replay.includes('hoverHelper.GetValue(v) == null'), 'replay does not double a kept vehicle\'s hover helper');
+
+if (process.argv.includes('--self-check')) must(mutants.length >= 3, 'self-check: mutants listed');
+console.log(fails === 0 ? 'keepkinds: OK' : `keepkinds: ${fails} FAIL`);
+process.exit(fails === 0 ? 0 : 1);

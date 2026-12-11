@@ -1,0 +1,97 @@
+// Offline glue scenarios of the away readers of docs/990 keep kinds (docs/370 §217): a model world of lots and objects is clouded
+// with CloudedCore.KeepPlan / KeepVehicle exactly as CbKeepCloud builds its arrays, then EA's away readers (modelled on the
+// decompiled bodies named in docs/990 §2) answer on the clouded world and on the vanilla (all loaded) world. Every answer must match.
+// Exit code 1 on any mismatch; run.ts also compiles mutated cores and expects them to fail.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Ts3Fixes;
+
+static class KeepKindsTest
+{
+    sealed class Obj { public int Id; public int Lot; public string Type; public int Parent = -1; public int Price; public bool Vehicle { get { return Type == "Car" || Type == "Bicycle" || Type == "Broom"; } } }
+    sealed class LotM { public int Id; public bool Home; public bool ActiveHh; }
+
+    static int sFail;
+    static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } else Console.WriteLine("ok   " + what); }
+
+    // the mark: per lot, the arrays CbKeepCloud builds (pins = the §50 resident-vehicle hold), then KeepPlan; null plan = whole lot stays
+    static List<Obj> Cloud(List<LotM> lots, List<Obj> world, bool switchOn, bool activeKnown)
+    {
+        List<Obj> live = new List<Obj>();
+        foreach (LotM l in lots)
+        {
+            List<Obj> objs = world.Where(o => o.Lot == l.Id).ToList();
+            int n = objs.Count;
+            int[] parent = new int[n]; bool[] kind = new bool[n], pins = new bool[n];
+            bool hhExempt = !activeKnown || l.ActiveHh;
+            for (int i = 0; i < n; i++)
+            {
+                Obj o = objs[i];
+                pins[i] = o.Vehicle && l.Home;   // OwnableHold(resident, ...) != null
+                kind[i] = CloudedCore.KeepVehicle(switchOn, o.Vehicle, l.Home, hhExempt);
+                int at = objs.FindIndex(p => p.Id == o.Parent);
+                parent[i] = o.Parent < 0 ? -1 : at >= 0 ? at : -2;
+            }
+            bool[] keep = CloudedCore.KeepPlan(parent, kind, pins);
+            bool pinned = pins.Any(p => p);
+            // CbHomeGate: the active household's home (or any home while it is not known) never clouds
+            bool homeHeld = l.Home && hhExempt;
+            for (int i = 0; i < n; i++)
+                if (homeHeld || (keep == null && pinned) || (keep != null && keep[i])) live.Add(objs[i]);
+        }
+        return live;
+    }
+
+    // Queries.GetObjects<Vehicle>() world-wide
+    static string AllVehicles(List<Obj> w) { return string.Join(",", w.Where(o => o.Vehicle).Select(o => o.Id).OrderBy(x => x)); }
+    // Sim.GetOwnedAndUsableVehicle -> GetMostExpensiveUsableParkedVehicle(LotHome): parked = parented to a live holder on that lot
+    static int ParkedPick(List<Obj> w, int lotHome)
+    {
+        Obj best = null;
+        foreach (Obj o in w)
+            if (o.Vehicle && o.Lot == lotHome && w.Any(p => p.Id == o.Parent && (p.Type == "ParkingSpace" || p.Type == "BikeRack" || p.Type == "BroomStand")))
+                if (best == null || o.Price > best.Price) best = o;
+        return best == null ? -1 : best.Id;   // -1: EA falls back to GetNpcVehicle (a different car)
+    }
+    // SocialTest car boast: owns a vehicle on LotHome
+    static bool Boast(List<Obj> w, int lotHome) { return w.Any(o => o.Vehicle && o.Lot == lotHome); }
+    // Queries.GetObjects<ParkingSpace>() world-wide (re-park target search)
+    static string Holders(List<Obj> w) { return string.Join(",", w.Where(o => o.Type == "ParkingSpace" || o.Type == "BikeRack").Select(o => o.Id).OrderBy(x => x)); }
+
+    static int Main()
+    {
+        List<LotM> lots = new List<LotM> {
+            new LotM { Id = 1, Home = true }, new LotM { Id = 2, Home = true }, new LotM { Id = 3, Home = false },
+            new LotM { Id = 4, Home = true, ActiveHh = true } };
+        List<Obj> world = new List<Obj> {
+            new Obj { Id = 10, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 11, Lot = 1, Type = "Car", Parent = 10, Price = 900 },
+            new Obj { Id = 12, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 13, Lot = 1, Type = "Car", Parent = 12, Price = 400 },
+            new Obj { Id = 14, Lot = 1, Type = "Bed" }, new Obj { Id = 15, Lot = 1, Type = "Fridge" },
+            new Obj { Id = 20, Lot = 2, Type = "BikeRack" }, new Obj { Id = 21, Lot = 2, Type = "Bicycle", Parent = 20, Price = 50 },
+            new Obj { Id = 22, Lot = 2, Type = "Sofa" },
+            new Obj { Id = 30, Lot = 3, Type = "Bench" },
+            new Obj { Id = 40, Lot = 4, Type = "ParkingSpace" }, new Obj { Id = 41, Lot = 4, Type = "Car", Parent = 40, Price = 700 },
+            new Obj { Id = 42, Lot = 4, Type = "Bed" } };
+
+        List<Obj> clouded = Cloud(lots, world, true, true);
+        Check(AllVehicles(clouded) == AllVehicles(world), "GetObjects<Vehicle> world-wide: same answer with homes clouded");
+        foreach (int home in new[] { 1, 2, 4 })
+        {
+            Check(ParkedPick(clouded, home) == ParkedPick(world, home), "GetMostExpensiveUsableParkedVehicle(LotHome " + home + ") same car");
+            Check(Boast(clouded, home) == Boast(world, home), "car boast on home " + home + " same answer");
+        }
+        Check(Holders(clouded) == Holders(world), "GetObjects<ParkingSpace/BikeRack> same answer");
+        Check(!clouded.Any(o => o.Id == 14 || o.Id == 15 || o.Id == 22 || o.Id == 30), "the rest of the NPC homes and the community lot cloud (gain)");
+        Check(world.Where(o => o.Lot == 4).All(o => clouded.Contains(o)), "active household's home stays a full load");
+        Check(world.Where(o => o.Lot != 3).All(o => Cloud(lots, world, true, false).Contains(o)), "active household unknown: every home stays a full load");
+        // switch off: the vehicle lots stay pinned whole (answers equal, no gain)
+        List<Obj> off = Cloud(lots, world, false, true);
+        Check(AllVehicles(off) == AllVehicles(world) && off.Any(o => o.Id == 14), "kCloudedKeepVehicles off: homes stay whole");
+        // in-test mutant: clouding the home whole (no keep set) changes every reader; the checks above must see it
+        List<Obj> whole = clouded.Where(o => !(o.Lot == 1)).ToList();
+        Check(AllVehicles(whole) != AllVehicles(world) && ParkedPick(whole, 1) != ParkedPick(world, 1), "mutant: home 1 clouded whole is caught");
+        Console.WriteLine(sFail == 0 ? "keepkinds: all passed" : "keepkinds: " + sFail + " FAILED");
+        return sFail == 0 ? 0 : 1;
+    }
+}
