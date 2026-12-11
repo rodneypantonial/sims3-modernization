@@ -15,3 +15,7 @@ shim; L1 skipped; test mods copied; mod set `nraas-1211`; build `ts3fixes.nraas-
 4. `node tools/selftest-all.ts --changed`; `node tools/registry.ts --self-check` (passes); `node tools/harness/gate-check.ts
    --branch feature/nraas-compat-1211 --json`; mutation already recorded (3/0) for NraasCompatCore.
 5. Push with the personal token helper.
+
+## Update (third agent, 2026-12-11)
+Done: docs/51 §832, docs/index.md line, PLAN.md line, fix-ledger row, docs/386 §12.6 (static review + pre-mortem).
+Pending decision for Rodney: RX-9 sign-off (docs/340 §6) for the far-first arm of queue nraas-compat-1211; recommendation: sign for T3 park only.

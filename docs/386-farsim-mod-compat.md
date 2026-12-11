@@ -404,3 +404,28 @@ exist for compat repros (`CompatResolveChecks.cs`).
   set `docs/data/nraas-1211.json` -> `game-copy/mod-sets/nraas-1211` (Overwatch stays in-test-install).
 - Queue `nraas-compat-1211` (dry-run green, NEEDS RX-9 SIGN-OFF for the farfirst arm): `bp-nraas-compat-on`,
   `bp-nraas-compat-off`, `bp-nraas-liveness-off`; repros `nraas-compat-bp-{on,off,liveness}`.
+
+### 12.6 Static review and pre-mortem (2026-12-11)
+
+Static review (ts3-rule-reviewer rules, diff read, not run):
+- Default OFF [verified]: `kCompatOverwatchShim` / `kCompatStoryProgressionShim` are `false` in `Instantiator.cs` (switches `overwatchshim`,
+  `storyprogressionshim`); both are on only in the harness repro args. No-op when the mod is not loaded (`CompatResolve` target resolves to
+  nothing).
+- Household exemption [verified]: the shims use `HouseholdExempt` / the player-scope flag (`NraasCompat.cs:31`, anyPlayer for L4); unknown
+  scope counts as player; counter 9233 (household parked) must stay 0, 9235 counts kept household inspections.
+- Regex cases [verified]: queue `nraas-compat-1211` carries `regexCases`, `gateBranch` = this branch; dry-run green.
+- NRaas [verified]: read and cited only (file:line above); no NRaas code copied, the shims are prefixes by name on its public methods.
+- No EA content, personal paths or saves in the diff; selftests `tools/selftest/nraascompat` with mutation 3/0 recorded.
+
+Pre-mortem (how this fails):
+1. Overwatch updates and renames `StuckCheck+ResetTask.Perform` / `PassesHomeInspection`: target does not resolve, the shim silently
+   does nothing. Check `NraasCompatCheck status` (ow / sp flags) in the correctness queue.
+2. L3 skips a reset for a Sim that is truly stuck while T3-parked: it stays parked until the 15 min wake rule; FarHold ceiling covers it.
+3. L4 passes an inspection for a clouded home that has objects, so SP skips its career-item check: minor, NPC only.
+4. Woohooer partners thin out while NPCs are far (liveness, accepted in §12); judged from `bp-nraas-liveness-off` against the far arms.
+5. T3 parks never happen in 15 min (I-832-4): the shim then proves nothing; repro polls `held`, FAIL not VOID.
+
+Pending decision: **RX-9 sign-off** (docs/340 §6, §3 table: "signed off by Rodney"). RX-9 is the go / no-go verdict per lazy stage
+(L1, L2 objects, L2 Sims, L3) after RX-2..RX-6 and ST-6; it is a human decision, not a static check, and the far-first arm of the queue
+depends on it. Recommendation: allow the far arms for T3 (park) only, which the shims already cover; keep L2 Sims / lazy stages off
+until RX-9 itself is signed.
