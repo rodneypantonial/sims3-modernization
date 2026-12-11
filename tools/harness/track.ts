@@ -44,7 +44,7 @@ export const parseProcJson = (out: string): any[] => JSON.parse(out.replace(/[\x
 // Process list as JSON rows. 2026-12-10: `track.ts stop --after-job` died with "Command failed: powershell ..." (non-zero exit): PowerShell exits 1
 // when the last pipeline hit any error (a process gone mid-listing, a null CreationDate), even with full output. Null-safe date, errors silenced,
 // forced exit 0, and a failed run still yields its stdout when that holds JSON; up to 3 tries.
-export const PROC_PS = `$ErrorActionPreference='SilentlyContinue'; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,@{n='S';e={if ($_.CreationDate) { $_.CreationDate.ToString('s') }}} | ConvertTo-Json -Compress; exit 0`;
+export const PROC_PS = `$ErrorActionPreference='SilentlyContinue'; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,@{n='S';e={if ($_.CreationDate) { $_.CreationDate.ToString('s') }}},@{n='C';e={($_.KernelModeTime+$_.UserModeTime)/1e7}} | ConvertTo-Json -Compress; exit 0`;
 export function winProcRows(run: (ps: string) => string = ps => execFileSync('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 30000, maxBuffer: 256 << 20 }).toString()): any[] {
   let last: unknown;
   for (let i = 0; i < 3; i++) {

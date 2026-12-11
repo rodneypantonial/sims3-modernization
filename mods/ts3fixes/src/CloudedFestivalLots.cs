@@ -30,12 +30,12 @@ namespace Ts3Fixes
     // page-in came late) = the §161 kick replay (IsKickNeeded, UpdateSeason, egg step).
     // Household / selected / unknown: re-cloud already refuses the active lot, household lots, a selected Sim near and an unknown
     // scope (RecloudDecide); a festival lot is a community lot and never a household's. The hooks only return what a loaded lot
-    // returns. Counters 6100 re-clouded festival lots, 6101 page-ins due (window / kick), 6102 page-in replays alarms-only,
-    // 6103 page-in kick replays, 6104 name / venue reads answered while out, 6105 snapshot misses (must 0).
+    // returns. Counters 6501 re-clouded festival lots, 6502 page-ins due (window / kick), 6503 page-in replays alarms-only,
+    // 6504 page-in kick replays, 6505 name / venue reads answered while out, 6506 snapshot misses (must 0).
     public static partial class Fixes
     {
-        const int kFlKickDeferred = 6111, kFlLeadWide = 6112;   // docs/398: kick handed to a one-shot task; window tests that only the speed-widened lead made true
-        const int kFlOut = 6100, kFlDue = 6101, kFlAlarms = 6102, kFlKick = 6103, kFlReads = 6104, kFlMiss = 6105;
+        const int kFlKickDeferred = 6507, kFlLeadWide = 6508;   // docs/398: kick handed to a one-shot task; window tests that only the speed-widened lead made true
+        const int kFlOut = 6501, kFlDue = 6502, kFlAlarms = 6503, kFlKick = 6504, kFlReads = 6505, kFlMiss = 6506;
         const float kFlLeadHours = 1f;   // page-in lead before the opening hour (a page-in takes well under a sim hour)
 
         // docs/398: the lead scales with the game speed (a page-in takes the same real time, a sim hour passes faster)
