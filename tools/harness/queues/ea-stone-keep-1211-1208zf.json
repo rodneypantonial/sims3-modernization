@@ -409,7 +409,8 @@
         "stonepin: lot=0x0123456789ABCDEF src=sidecar",
         "stonepin: lot=0x0123456789ABCDEF src=mark",
         "stonepin: lot=0x0123456789ABCDEF src=live(spawn) stone=0x1",
-        "stonepin: lot=0x0123456789ABCDEF src=live(settle) stone=0x1"
+        "stonepin: lot=0x0123456789ABCDEF src=live(settle) stone=0x1",
+        "ts3fixes: stonepin: lot=0x6C11001D1F197260 src=live(spawn) stone=0x3CF400F638E26AE0"
       ],
       "noMatch": [
         "stonepin: lot=0x1 src=sidecar",
@@ -484,7 +485,7 @@
   "jobs": [
     {
       "id": "stone-keep",
-      "note": "Correctness: stone-keep-ea169 on set clouded-stone-keep-1211-ea169 (docs/370 §215.1 keep row). Fail fast via repro mustMatch lines; stonepin/played log lines required.",
+      "note": "Correctness: stone-keep-ea169 on set clouded-stone-keep-1211-ea169 (docs/370 §215.1 keep row). Fail fast via repro mustMatch lines; stonepin/played log lines required. [1212 regex fix] keepkind weather stone dropped: unreachable on both paths (new game: the stone spawns after the born mark, the lot keeps as \"rabbit hole\"; save load: the save-load mark has no keep rows, \"holds the world's WeatherStone (not kept: born whole)\"); the outcome is checked by findclass n=1 + roundtrip differs 0.",
       "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
       "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
       "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
@@ -524,10 +525,9 @@
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
-        "^stonepin: lot=0x[0-9A-F]{16} src=(sidecar|mark|live\\((spawn|settle)\\))": 1,
+        "stonepin: lot=0x[0-9A-F]{16} src=(sidecar|mark|live\\((spawn|settle)\\))": 1,
         "played: stone lot 0x[0-9A-F]{16} recorded": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1,
-        "keepkind: lot=0x[0-9A-F]{16} kind=([a-z ]+\\+)*weather stone": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -605,7 +605,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
-        "^stonepin: lot=0x[0-9A-F]{16} src=(sidecar|mark|live\\((spawn|settle)\\))": 1,
+        "stonepin: lot=0x[0-9A-F]{16} src=(sidecar|mark|live\\((spawn|settle)\\))": 1,
         "played: stone lot 0x[0-9A-F]{16} recorded": 1
       },
       "logForbid": {
@@ -690,7 +690,7 @@
         "^ts3fixes: recloud out lot=0x[0-9A-F]{16} ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
-        "^stonepin: lot=0x[0-9A-F]{16} src=(sidecar|mark|live\\((spawn|settle)\\))": 1
+        "stonepin: lot=0x[0-9A-F]{16} src=(sidecar|mark|live\\((spawn|settle)\\))": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

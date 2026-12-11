@@ -1760,6 +1760,15 @@
       "noMatch": [
         "ts3fixes: tuned: cloudedmodguard on: UnParent patched"
       ]
+    },
+    "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": {
+      "match": [
+        "diag: world load #1, uptime 4 min, ts3native 0.36.344-cc1208zf, mods 59 packages (14 script) 5869 MB"
+      ],
+      "noMatch": [
+        "diag: world load #1, uptime 4 min, ts3native 0.36.338-cc1208x, mods 59 packages (14 script) 5869 MB",
+        "diag: world load #2, uptime 4 min, ts3native 0.36.344-cc1208zf, mods 59 packages (14 script) 5869 MB"
+      ]
     }
   },
   "jobs": [
@@ -2044,7 +2053,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
@@ -2143,7 +2152,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
@@ -2242,7 +2251,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.338-cc1208x": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.344-cc1208zf": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "clouded: born stays-in lots=[1-9]": 1,
