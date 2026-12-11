@@ -220,16 +220,16 @@ namespace Ts3Fixes
             {
                 Inventory fam = s.Household == null || s.Household.SharedFamilyInventory == null ? null : s.Household.SharedFamilyInventory.Inventory;
                 Inventory inv = s.Inventory;
-                if (fam != null && inv != null && sUdStash.Count < 512)
+                if (fam != null && inv != null)
                 {
                     List<IGameObject> moved = new List<IGameObject>();
                     foreach (IGameObject o in inv.FindAll<IGameObject>(false))
                     {
                         if (!DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(s.SimDescription.SimDescriptionId, o))) continue;   // EA's starter copy
                         if (!inv.TryToRemove(o)) continue;
-                        if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAdd(o);
+                        if (fam.TryToAdd(o)) moved.Add(o); else inv.TryToAddTemporary(o);   // not TryToAdd: EA destroys it there
                     }
-                    if (moved.Count > 0) sUdStash[s.SimDescription.SimDescriptionId] = moved;
+                    if (moved.Count > 0 && UnloadDesimCore.StashNoted(sUdStash.Count)) sUdStash[s.SimDescription.SimDescriptionId] = moved;
                     n = moved.Count; sUdStashed += n;
                 }
             }
@@ -251,6 +251,7 @@ namespace Ts3Fixes
                 {
                     GameObject g = o as GameObject;
                     if (g == null || g.HasBeenDestroyed || !fam.Contains(o)) continue;   // the household used or sold it meanwhile
+                    if (!UnloadDesimCore.ItemBack(s.IsNPC, o is INonPurgeableFromNPCInventory)) continue;
                     foreach (IGameObject x in s.Inventory.FindAllOfType(o.GetType()))
                         if (DirectSaveCore.ItemDropCopy(DvItemsOn(), DvGranted(s.SimDescription.SimDescriptionId, x), items.Contains(x))) { s.Inventory.TryToRemove(x); x.Destroy(); break; }   // EA's fresh grant of the same item
                     if (fam.TryToRemove(o)) { if (DvItemsOn() ? s.Inventory.TryToAddTemporary(o) : s.Inventory.TryToAdd(o)) sUdRestored++; else fam.TryToAdd(o); }

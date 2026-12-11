@@ -143,6 +143,10 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.LaterReady(true, false, false), "later: ready"); Eq(false, UnloadDesimCore.LaterReady(false, false, false), "later: no native answer");
         Eq(false, UnloadDesimCore.LaterReady(true, true, false), "later: sliced page-in"); Eq(false, UnloadDesimCore.LaterReady(true, false, true), "later: checks pending");
 
+        // an NPC's items: never through EA's NPC purge, never dropped past the cap
+        Eq(false, UnloadDesimCore.ItemBack(true, false), "item back: NPC, purgeable"); Eq(true, UnloadDesimCore.ItemBack(true, true), "item back: NPC, non-purgeable");
+        Eq(true, UnloadDesimCore.ItemBack(false, false), "item back: not an NPC"); Eq(true, UnloadDesimCore.StashNoted(511), "stash: 512th noted"); Eq(false, UnloadDesimCore.StashNoted(512), "stash: full");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
