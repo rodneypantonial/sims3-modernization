@@ -35,3 +35,8 @@ Not changed, checked: other `.kill()` sites are leaf processes (profilers, toys,
 - `TS3_HEAVY_SLOTS=1` + nested acquisition by one process deadlocks: workers acquire one slot each, not nested.
 - `taskkill` missing (non-Windows): POSIX path uses SIGKILL of the pid only (no tree); the self-check's POSIX branch is untested here.
 - `track.ts status` consumers that parsed `DEAD`: only its own self-check (updated).
+
+## Follow-up 12-12 (backlog busy loops, lock priority)
+- No generator in the repo writes the backlog `busy()` awk loops (hand/agent-written, outside the repo). They test `track.ts status` `job:` != `-`: with this branch's track.ts a dead marker prints `job: -` (+ `stale job:` line), so those loops already agree once this branch is merged (they run the main checkout's track.ts). `night-plan.ts` chains already use `hold.ts wait-job-end`. Armed scripts untouched.
+- `TS3_SELFTEST_PRIORITY=1 node tools/selftest-all.ts`: per-check lock tickets sort ahead of normal ones (selftest-lock.ts `priority`, logged `PRIORITY ticket`), never preempt the holder. Self-check covers it.
+- chain.ts lint FAIL fixed: gate-check.ts selftest fixture spawn lacked windowsHide.
