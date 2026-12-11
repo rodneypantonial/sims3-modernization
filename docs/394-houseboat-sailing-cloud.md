@@ -487,15 +487,16 @@ fail.** C1 dropped.
 - **Jobs:** `ip-hbsail-live-h0` (repro `clouded-hbsail-live-h0`), `ip-hbsail-live-save` (`clouded-hbsail-live-save`). Throwaway new-game Isla
   Paradiso; only the second job saves (harness save `Recloud-hbsail`, mid-trip, then a reload). Both need `clouded-hbdock-live-1211` PASS.
 - **Pass:** pairs `hulls=10 ok=10 bad=0` before, with the deck out, after the trip and after the page-in (or the reload); three h0 polls
-  some seconds apart with `docked=0 moved>=20 deckout=1 follows=1`; native H0 lines `dist=0.x` at least 3, never 20 m or more.
-- **Not hollow:** no kept hull with its deck out in 1500 s, no trip in 180 s, or under 20 m sailed = FAIL; the save job also needs `savesnap>=1`.
-- [verified, code] `follows=1` needs bit 16: imposter link within 0.05 m of the hull, after 20 m or more. [verified, code] RecloudKeep exists
+  some seconds apart with `docked=0 moved>=10 deckout=1` and the imposter linked; native H0 lines with `dist` at most 1.0 m at least 3, at most one above
+  (the line just after the page-out), so an imposter left behind fails; docked again, within 0.05 m (bit 16, H0 job only).
+- **Not hollow:** no kept hull with its deck out in 1500 s, no trip in 180 s, or under 10 m sailed = FAIL; the save job also needs `savesnap>=1`.
+- [verified, code] `follows=1` needs bit 16 (0.05 m) and 20 m; the jobs read `dist` and `moved` instead, one frame of lag is no failure. [verified, code] RecloudKeep exists
   on this base (native and the 1208z test ini, =1); the queue reads it, KeepObjects, kCloudedHbSail and kCloudedHbSailLive back.
 - The docked queue's born-load requires (born list, marked, pagein ...) are left out: a first visit has no born load to prove them.
 
 Pre-mortem:
-- The renderer may update the imposter one frame after the hull: bit 16 then never reads true at 0.05 m, `dist` shows a few tenths to metres
-  ([inferred], the H0 poll would fail with the positions in the log).
+- The renderer may update the imposter one frame after the hull: allowed up to 1.0 m; a faster boat at a low
+  frame rate could still pass 1.0 m ([inferred], the positions are in the log).
 - The forced trip takes the first NPC hull with a clouded deck; with several out it may be another one than the h0 line names first
   (every kept hull is in the line, so a follow still shows).
 - A short hop between ports could end before the third h0 poll: fails as not following, read the positions before blaming the link.

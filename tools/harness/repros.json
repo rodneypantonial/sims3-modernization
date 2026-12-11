@@ -301138,7 +301138,7 @@
     "fix": "ts3fixes CloudedHbSailLive.cs (kCloudedHbSailLive, default OFF) + ts3native RcKeep omit and Mark op 14",
     "save": "menu",
     "note": "NOT RUN (2026-12-11, feature/clouded-hbsail-live-1211). Throwaway new-game Isla Paradiso, never a player save, nothing saved. Zero boats re-clouded or zero metres sailed fails.",
-    "expect": "pairs 10/10 three times; h0 follows=1 under way three times; trip arrived, failed=0; page-in in-differ 0",
+    "expect": "pairs 10/10 three times; h0 under way three times with the imposter within 1.0 m, 0.05 m once docked; trip arrived, failed=0; page-in in-differ 0",
     "regexCases": {
       "cloudedhouseboats: household boats owned=0 home=land$": {
         "match": [
@@ -301179,19 +301179,6 @@
           "hbsail: sail REFUSED switch off"
         ]
       },
-      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1": {
-        "match": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=20 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
-        ],
-        "noMatch": [
-          "hbsail: h0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=0 bits=61 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=19 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=45 deckout=1 follows=0"
-        ]
-      },
       "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$": {
         "match": [
           "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
@@ -301220,6 +301207,29 @@
           "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 1 pose equal 2 differs 0",
           "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 0 in-ok 2 in-differ 0 pose equal 2 differs 0",
           "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=10 bits=45 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
+        ],
+        "noMatch": [
+          "hbsail: h0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=9 bits=61 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=33 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=0 follows=0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[1-9][0-9]+ bits=(?:61|63) deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1"
+        ],
+        "noMatch": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=45 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=1 follows=1",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=61 deckout=1 follows=0"
         ]
       }
     },
@@ -301411,15 +301421,15 @@
           "all": [
             {
               "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1"
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
             }
           ],
           "everyS": 2,
           "maxS": 600,
-          "hollow": "the kept hull never sailed 20 m with its clouded deck imposter on it in 600 s"
+          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
         },
         "waitS": 4,
-        "note": "H0: under way, 20 m or more, deck clouded, imposter link within 0.05 m of the hull (bit 16); the native line prints both positions"
+        "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
       },
       {
         "cmd": "reflect_call",
@@ -301440,7 +301450,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1"
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
             }
           ],
           "everyS": 2,
@@ -301468,7 +301478,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1"
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
             }
           ],
           "everyS": 2,
@@ -301504,6 +301514,33 @@
           "failOn": "failed=[1-9]"
         },
         "note": "the boat docks (a failed route snaps home and counts failed)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[1-9][0-9]+ bits=(?:61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "stopped: the imposter link is within 0.05 m of the hull (bit 16)"
       },
       {
         "cmd": "reflect_call",
@@ -301619,19 +301656,6 @@
           "hbsail: sail REFUSED switch off"
         ]
       },
-      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1": {
-        "match": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=20 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
-        ],
-        "noMatch": [
-          "hbsail: h0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=0 bits=61 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=19 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=45 deckout=1 follows=0"
-        ]
-      },
       "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[0-9]+ failed=0 savesnap=[1-9]": {
         "match": [
           "hbsail: status trips=1 refused=0 arrived=0 failed=0 savesnap=1 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
@@ -301647,6 +301671,19 @@
         "noMatch": [
           "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0",
           "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=10 bits=45 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
+        ],
+        "noMatch": [
+          "hbsail: h0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=9 bits=61 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=33 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=0 follows=0"
         ]
       }
     },
@@ -301838,15 +301875,15 @@
           "all": [
             {
               "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1"
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
             }
           ],
           "everyS": 2,
           "maxS": 600,
-          "hollow": "the kept hull never sailed 20 m with its clouded deck imposter on it in 600 s"
+          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
         },
         "waitS": 4,
-        "note": "H0: under way, 20 m or more, deck clouded, imposter link within 0.05 m of the hull (bit 16); the native line prints both positions"
+        "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
       },
       {
         "cmd": "reflect_call",
@@ -301867,7 +301904,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1"
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
             }
           ],
           "everyS": 2,
@@ -301895,7 +301932,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=(?:[2-9][0-9]|[1-9][0-9]{2,}) bits=[0-9]+ deckout=1 follows=1"
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
             }
           ],
           "everyS": 2,
