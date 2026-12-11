@@ -391,6 +391,9 @@ FpoEtHook.EndPlaceHook,sFpoEtModel,EndPlaceLotContents,CloudedFrozenPageOut.cs,E
 FpoEtHook.EndMoveHook,sFpoEtModel,EndMoveRotateLotContents,CloudedFrozenPageOut.cs,EndMoveOrig,?,not found in the index: sFpoEtModel::EndMoveRotateLotContents,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
 FpoEtHook.TypeHook,sFpoEtModel,ChangeLotType,CloudedFrozenPageOut.cs,TypeOrig,?,not found in the index: sFpoEtModel::ChangeLotType,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
 FpoEtBin.BulldozeHook,sFpoBinCommon,BulldozeLot,CloudedFrozenPageOut.cs,BulldozeOrig,?,not found in the index: sFpoBinCommon::BulldozeLot,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
+HsHullHook.SetPortGangwayHook,Houseboat,SetPortGangway,CloudedHbSail.cs,SetPortGangwayOrig,no,no path to a yield in 1 overload(s),---- hooks,keep
+HsHullHook.NpcMoveHook,Houseboat,NpcMovePortCallback,CloudedHbSail.cs,NpcMoveOrig,yes,Houseboat::NpcMovePortCallback > Houseboat::PushSimToMoveHouseboatToPort > .. 6 .. > StateMachineClient::RequestState,---- hooks,"keep, stub remap (SavedStacks.cs)"
+HsHullHook.DisposeHook,Houseboat,Dispose,CloudedHbSail.cs,DisposeOrig,yes,Houseboat::Dispose > Houseboat::StopIdle > StateMachineClient::RequestState,---- hooks,"keep, stub remap (SavedStacks.cs)"
 CiFindHook.FindHook,SimDescription,Find,CloudedIdentityUrn.cs,FindOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.HomelessHook,SimDescription,GetHomelessSimDescriptionsFromUrnstones,CloudedIdentityUrn.cs,HomelessOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.UrnExistsHook,SimDescription,DoesUrnstoneExistForSimDescriptionId,CloudedIdentityUrn.cs,UrnExistsOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep

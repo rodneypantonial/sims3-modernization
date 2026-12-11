@@ -113,3 +113,4 @@ Done this session: tuning-gate fix (ApplyHbSail in ApplyTuned), builds registere
 HbSailCheck test entry (status/sail/helm), repros clouded-hbsail + clouded-hbsail-h0, queue clouded-hbsail-1211-hbs1211 (H0 first; dry-run 0 reach errors),
 keepidentity selftest at IC 13, backlog script probe-out/queue/backlog/29-hb-sailing.sh (watchdog starts it; setsid is absent in this shell).
 Open: the first-world-load fallback of ApplyTuned adds HsWorldLoaded after that load fired (app-startup path is the normal one).
+Selftest: full locked run last had 2 lane FAILs, both fixed here (swap-stack-audit csv recomputed for the 3 hbsail swaps; householdexempt sites.json +10 CloudedHbSail.cs entries); rerun `node tools/selftest-all.ts` (takes >10 min: use run_in_background, no timeout 590) to confirm 0 FAIL.
