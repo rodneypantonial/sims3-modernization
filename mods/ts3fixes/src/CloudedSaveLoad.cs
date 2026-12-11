@@ -277,6 +277,7 @@ namespace Ts3Fixes
         // barrier repeats the pass and logs what is left at its cap (counter 6077). Returns the lots paged in this pass.
         static int CslPageInDeferred(string why)
         {
+            HsBeforeSave();   // docs/394 §15: boats under way snap to their port first (CloudedHbSail.cs)
             if (!CslNative()) return 0;
             CslArm();
             int left = CslDeferCount();

@@ -2656,6 +2656,7 @@ namespace Ts3Fixes
         {
             public void PortHook(Sims3.Gameplay.Objects.Island.Gangway gangway)
             {
+                if (HsHullHook.DoubleBookRefused((Sims3.Gameplay.Objects.Island.Houseboat)(object)this, gangway)) return;   // docs/394 §3.2 EA fix, the one SetPortGangway swap
                 // before world start only EA's world-builder docking binds a hull, the same one the mark saw (a bound gangway is never kept)
                 try { if (CbKeepGwOn() && sCbWorldStarted && gangway != null && gangway.LotCurrent != null) CbFirst(gangway.LotCurrent, "hull to port"); }
                 catch (Exception x) { ShortcutLog("cloudedborn: hull to port threw " + x.GetType().Name); }

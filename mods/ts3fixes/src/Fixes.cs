@@ -662,6 +662,7 @@ namespace Ts3Fixes
             ApplyCloudedRhAwayTuned();       // kCloudedRhAway (CloudedRhAway.cs): its 4 query sites (no key shared with ApplyCloudedRhQuery's), FindClosestCareerLocation
             ApplyCloudedRhqLengthTuned();    // kCloudedRhqLength (CloudedRhQuery.cs): 3 Length-only sites (no key shared with the other sites)
             ApplyCloudedSaveLoadTuned();     // kCloudedSaveLoad (CloudedSaveLoad.cs): arms the native save-load deferral with the tuned switches (was armed in Apply with the C# defaults)
+            ApplyHbSail();                   // docs/394 §15 (CloudedHbSail.cs): kHbDockDoubleBookFix (EA fix, ON) swaps Houseboat.SetPortGangway; kCloudedHbSail (ON, needs kCloudedHouseboats) swaps Houseboat.NpcMovePortCallback, Houseboat.Dispose; its world-load handler is added after ApplyCloudedBorn's (Apply)
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)

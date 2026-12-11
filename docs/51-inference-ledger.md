@@ -9906,3 +9906,28 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-801-4 | 370 §216 | The travelling Sims are not yet on the base camp at our world start, so the world-start page-in meets no foreign objects | Egypt rc -7 at MoveIn (§167) but no placement before `PlaceSimsOnSafeSpots` in managed code | homes-china / homes-france | `arrival ... left=0` and no `foreign-objects` on the base camp | `born foreign-objects` on a base camp | inferred |
 | I-801-5 | 370 §216 | No home lot needs a new keep class: keep rows (§56 / §214) cover home lots like any lot | keep decided before the home gate in `CbMark` | the queue's roundtrip + page-in census on 4 worlds | `census=equal`, roundtrip differs 0 | a home-lot `census=differs` | inferred |
 | I-801-6 | 370 §216 | Three synchronous tries are enough for an arrival page-in (no sliced flush in flight at arrival) | `CbPageIn` defers only on flush / native-event | homes-* | no `unfinished` line | `unfinished ... scope=household` | inferred |
+
+## 811. Houseboat sailing lane: T0 and the live-hull hybrid (2026-12-11, docs/394 §15, static)
+- I-811-1 [inferred] Group `+0x268` / `+0x26C` need their own vtable `+0x10` (`0x6FAAD0`) call after a pose change; only `+0x264` is
+  refreshed by `0xA44305`. Test: IP run, deck parts other than the base model follow the pose.
+- I-811-2 [inferred] The hull model setter `0x6F51C0` skips while `+0x1F8 == +0x1FC` because meshes are not loaded yet. Test: read
+  `+0x80` back after the set in the IP run.
+- I-811-3 [inferred] A clouded houseboat lot keeps its renderer with `+0x3D5` and boat id `+0x2A8` set under `[Clouded] ImposterVeto`,
+  so EA's attach `0xAE3CD0` makes the stored imposter ride a live hull with no new code. Test: hybrid RUN FIRST job (hull kept live,
+  deck clouded, forced driverless sail, screenshot + `hbvis`/attach read-back).
+- I-811-4 [inferred] A driverless `LeavePort(null)` / `SetPortGangway` / `ReturnToPort(null)` sequence from a ts3fixes alarm docks a
+  live hull exactly as `MoveToPort.Run` does (decompiled null guards read; never run). Test: the same job, arrival `SetDocked` line.
+- I-811-5 [inferred] The docking heading after a placement is `GetForwardOfSlot(DockingSlot)` (the hull backs in, `RouteBackwards`).
+- I-811-6 [measure] Houseboat speed (walk-style enum only).
+
+## 812. Houseboat sailing B build (2026-12-11, docs/394 §15.6; built, not run)
+- I-812-1 [inferred] `InteractionDefinition.GetInteractionName(actor, null, new InteractionObjectPair(ea, hull))` on EA's
+  `Helm.MoveToPort` / `ReturnToPort` / `GoCruising` definitions gives the same localized name the real helm lists: with a null
+  target the base resolves the localization key on `typeof(Helm)` (decompiled `InteractionDefinition<,,>.GetInteractionName`
+  read), but `iop.Tuning` is looked up from a pair whose target is the hull. Test: IP hand-off job, menu label read-back equals the
+  helm's own entry; if it falls back to the type-name guess, build the pair on the helm type instead.
+- I-812-2 [inferred] H0 probe bit 16 compares link `+0x80` floats 12-14 with the hull scene object's `+0x80` floats 12-14 as the
+  translation row (layout from `ClHbvCapture`, not read in the disassembly for the link class). Test: H0 job, bit 16 set on a docked
+  born deck, cleared mid-trip if the link does not follow.
+- I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
+  under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.

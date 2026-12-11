@@ -359,3 +359,126 @@ Low priority (Rodney 2026-12-08: houseboats are out of this RC; `kCloudedHousebo
 `ts3fixes.package.hbvis-1208` (clouded-cost-1208h tuning, `kCloudedHouseboats` on), ini `Clouded.HouseboatVisual=1`,
 `Clouded.ImposterVeto=1`; the lever-2 IP repro; read-backs for the switch, the capture, the list and `hbvis shown`; forbids
 `hbvis fault`, `threw`, script errors. Dry-run clean.
+
+## 15. Sailing lane 2026-12-11 (branch `feature/clouded-hb-sailing-1211` off dev `feature/far-clouding-1208y-1211` @e4c464d6f)
+
+Rodney took the lane back from Dalexlol (12-11); target the clouding release Thu 12-17. Reserved: ts3fixes 6251-6264
+(`fixes-6251`), native v236 `0x6D14-0x6D2B` (`native-v236`), docs/51 §811.
+
+### 15.1 Rodney's §12 answers (2026-12-11)
+1. **Seen save, or a household target mid-trip:** wait for the dock with a short cap, then snap to the destination
+   (`HbSailCore.SavePolicy`, cap `kSeenWaitCapMinutes` = 30 sim-min).
+2. **Hull detail:** full-detail hull model.
+3. **Vanilla dock double-booking (§3.2):** its own EA-bug switch, default ON (`kHbDockDoubleBookFix`, `HbSailCore.MayClaimGangway`).
+4. **Docked visual first** (§13 easy slice; §14, already built).
+5. **No far-sim yet:** our own stand-in sail alarm with EA's odds, clouded NPC boats only (`HbSailCore.Fires` / `NextCheckHours`).
+   T7 stays blocked.
+
+### 15.2 T0 static RE (Steam 1.67, capstone + decompiled, 12-11) [verified unless marked]
+- **Bug in §14.2 `HouseboatVisual`:** `0x6FCF50` copies the pose with `movaps` (aligned loads); `ClHbv.hm` / `cm` are not 16-byte
+  aligned (168-byte rows, odd rows 8 off), so a show could fault and stand the switch down. Fixed on this branch: the pose goes
+  through an `alignas(16)` local copy (`clouded-hbvis.inl`). Compiled, native selftest ok; not run.
+- **Per-frame pose:** `0xA44260` (0x220 object vtable `+0x20`) returns at once for an unchanged matrix; a change runs `0x6FCF50`
+  (rows, bounds `0x6FCBD0` -> spatial `0x705B70` only when in a scene, children `0x6FC9E0`). Group `+0x264` refreshes through the
+  `+0x210` group's vtable `+0x10` = `0x6FAAD0`; `+0x268` / `+0x26C` do not [inferred: call their `+0x10` after a set]. The hull model
+  (vtable `0xFF97F8`) setter is `+0x20` = `0x6F51C0`, same path, no re-add; it does nothing while `+0x1F8 == +0x1FC` [meaning inferred].
+- **No main-thread quit point:** `ClQuitImpl` runs from the sim-thread script call. [inferred] adding the hull model into group
+  `+0x264` (`0x6E6480` takes its own ref) lets EA's renderer teardown free it.
+- **EA's NPC move (`Houseboat.cs:2168-2226`, `Helm.cs:1530-1556`, `Lot.cs:9597-9604`):** re-arm first (8-20 h, +24 h on the same
+  day); return for a null or active household; roll 0.15; candidates = YA+ household Sims **with `LotCurrent` = the boat lot** (a
+  de-simmed crew never moves in vanilla); valid ports = commercial `kEP10_Port` lots minus home, `IsUnoccupiedPortLot` (gangway
+  exists, `GetHouseboat()==null`). `MoveToPort.Run` does not re-test before `SetPortGangway` (`Helm.cs:543-549`).
+- **Driverless sailing exists in EA:** autopilot `RouteToRadialRange(null)` / `ReturnToPort(null)` (`Helm.cs:711`, `:1674`); every
+  driver use is null-guarded (`Houseboat.cs:1605`, `:1612-1640`, `:1654-1659`). The Helm is not used on that path. `ReturnToPort`
+  needs a live destination gangway (`:1666`).
+- **Path planning without sailing:** `CreateRoute()` + `PlanToSlot(gangway, GetInfo(Size).LeadSlot)`; only `DoRoute` moves (`:1567-1589`).
+  Needs a live hull and gangway. Speed: walk-style enum only, measure.
+- **Placing a hull at a dock:** `SetPortGangway(g)`, `SetPosition(slot)`, `SetForward(...)` [heading inferred], `SetDocked()`;
+  the lot follows by object id [inferred].
+- **No managed-only visual:** a script object needs a package resource key; the runtime-baked imposter has none.
+
+### 15.3 Hybrid evaluation (coordinator 12-11: live hull through a keep row, cloud deck + dock only)
+**Verdict: partly feasible, recommended over §2.4 if one IP check passes.**
+- (a) The hull can sail and dock with no driver and no Helm (EA's autopilot path). Blockers: the destination gangway must be live
+  (keep kind 4, `02870d6d3`, keeps empty-port gangways: matches), call `LeavePort(null)` before `SetPortGangway`, and the kept hull
+  must never be disposed while its lot is paged out (`Houseboat.cs:1388-1396` deletes the lot).
+- (b) No crew Sim is needed; EA's own alarm still never moves a boat whose crew is de-simmed, so a stand-in alarm stays (Q5), but it
+  only calls EA's driverless path (no path recorder, no fake).
+- (c) EA's attach `0xAE3CD0` links group `+0x264`, where the stored imposter models sit (`0xAD9B74` / `0xAD9B8F`), so the deck
+  imposter should ride the live hull with **no new native code** if a clouded lot keeps its renderer with `+0x3D5` / `+0x2A8` set
+  [inferred: the IP check below].
+- (d) Q1-Q3 hold; saves mostly become EA's own state (the hull is live), the deck lot pages in through save-complete as today.
+- Revised tasks and estimate: lane handoff `docs/handoff/hb-sailing-1211.md`.
+
+### 15.4 Options A / B / C1 / C2 compared (coordinator 12-11, Rodney's option C)
+- **How EA carries the deck [verified, capstone, §2.2 / §14.1]:** the lot renderer's groups `+0x264` / `+0x268` / `+0x26C` (lot
+  object scene nodes and the stored imposter models, `0xAD9B74` / `0xAD9B8F`) are linked under a transform link whose 0x220 object
+  `0xAE3CD0` binds to the hull's scene object each update (`0xAEA20F`); lot-space reads go through `Lot_GetHouseboatDisplayTransform
+  0xAB33F0`. So yes: the deck rides the hull through the renderer link, not through per-object moves.
+- **C1 (one stand-in object whose model is the bake):** the bake already is a model resource in the resource manager, keyed by lot
+  id (type `0x01661233`, show path `0xAD9F80`), and it already sits in group `+0x264`, the group that rides the hull. So C1's
+  "model that moves with the hull" is what EA does for the stored imposter today; that is option B. A *game object* on top adds a
+  script object on a clouded lot (must leave every save: mod data risk), needs our own OBJD/catalog entry pointing at an EA-derived
+  key, and is pickable / inventory-able by household Sims. Writing the bake into our own cache `.package` is not needed (the key
+  exists) and would ship EA-derived art. **Smallest native piece for C1 = none beyond B.** Drop C1 as a separate option.
+- **C2 (no rendering; deck clouded only while unseen, page in near the camera, seen-NPC 2 s rule):** no visual code, the hull is
+  live as in B. Costs a houseboat-lot page-in (~141 objects mean) when the camera nears, a page-in while the hull moves (lot space
+  is the off-map slot, so placement is lot-local [inferred]), and a bare hull at distance unless B's imposter shows. Good fallback.
+
+| | Size | Risk | Household safety |
+|---|---|---|---|
+| A native per-frame (§2.4) | ~10-14 builds, 7 runs | path replay, arrival override (new EA state), I-749-8/10 | gate only; hull gone, no household reach |
+| **B hybrid (keep hull, EA's attach)** | ~5-6 builds, 4 runs; 0 native if I-811-3 holds | hull `Dispose` deletes the paged lot (guard), I-811-3/4 | gate; hull live = household interactions vanilla |
+| C1 stand-in game object | B + OBJD + save strip | mod data in saves, pickable object | worst: household can touch it |
+| C2 unseen-only, page in near camera | B minus visual, + page-in trigger | page-in stutter near the camera | gate; seen boat always real |
+
+**Recommendation: B, with C2 as the fallback if the H0 run shows the imposter does not ride the live hull (I-811-3); A only if both
+fail.** C1 dropped.
+
+### 15.5 Boat-level interactions on a clouded boat (Rodney 12-11: same menu as a real houseboat; pick = page in, ~5 s edge wait, hand to the real object, run as vanilla)
+- **Where the boat menu comes from [verified, decompiled `Houseboat.cs`, `Helm.cs`]:** the hull (`Houseboat`) adds `GoBelowDeck`
+  and `Helm.HouseboatProxy` at startup (`Houseboat.cs:1331-1332`); its own classes `RouteOntoHouseboat` / `RouteOffHouseboat` /
+  `EnterExitWater` (`:98`, `:339-500`); `GoBelowDeck.LotDefinition` also lists on the houseboat **lot** (`:228-245`). The sail
+  options (move to port, sail out, return) are the **Helm's** (a deck object): `HouseboatProxy.AddInteractions` lists
+  `GetPreferredHelm(actor, houseboatLot)`'s interactions on the hull (`Helm.cs:392-401`). Visit / Go Here come from the lot.
+- **A proxy cannot list the real interactions faithfully:** each definition's `Test` / `AddInteractions` takes the real target
+  (helm, hull, lot); a proxy with no real target can list names from a fixed catalogue only, so greyed-out entries and per-Sim
+  answers would differ from vanilla until the retarget re-tests them [inferred from the signatures].
+- **Effect per option:** B keeps the hull live, so hull and lot entries are EA's own; only the helm-proxied sail entries are
+  missing while the deck is clouded. C1 needs the whole catalogue (hull + helm + lot) on a stand-in. C2 shows a real boat whenever
+  it is seen, so the menu is vanilla, at the cost of a page-in near the camera.
+- **Reuse:** the household page-in on target with the accepted ~5 s edge wait (`CloudedSliced.cs` / `CloudedSlicedCore.cs`,
+  `CloudedPageInCost.cs`) already pages a clouded lot when a household Sim targets it. For B the smallest addition is one
+  ts3fixes definition on the live hull, listed only while its deck is clouded and only for household / selected Sims (unknown scope
+  = household), naming the helm entries; a pick pages the unit in through that path, waits, then re-lists on the real helm and
+  pushes the matching entry exactly as vanilla (dropped with a line if the real `Test` refuses).
+
+| | Menu fidelity on a clouded boat | Extra work |
+|---|---|---|
+| A | none until page-in (no hull); needs a full proxy | full catalogue proxy |
+| **B** | hull + lot entries vanilla; helm sail entries via one proxy definition on the live hull | ~1 build |
+| C1 | all entries via catalogue proxy on a stand-in object | catalogue + object + save strip |
+| C2 | vanilla (always real when seen) | page-in trigger |
+
+**Recommendation unchanged: B (+ the helm proxy definition), C2 as fallback, then A; C1 dropped.**
+
+### 15.6 Built (Session 3, 2026-12-11; ts3native 0.36.342-hbs1211, NOT RUN)
+- **ts3fixes `CloudedHbSail.cs`** behind `kCloudedHbSail` (default ON, needs `kCloudedHouseboats`) and `kHbDockDoubleBookFix`
+  (EA fix, default ON, independent of clouding). Counters 6251-6264: trips, refused, arrived, failed, save snaps, hand-off waits,
+  hand-off snaps, rolls fired, double-book refusals, dispose page-ins, hand-offs pushed, hand-offs dropped, H0 probes, sail units kept.
+- **Keep row:** `HbBuildUnits` records an NPC-owned hull unit (`HsMarkUnit`, gate `HbSailCore.Gate`); `HbMarkUnits` ORs
+  `kFlagKeeps` into the port row and clouds every dock object except hull, gangway and their children (`HsKeepDock`, Mark op 6);
+  the deck row skips the Mark(10) visual capture. Vacant boats stay whole.
+- **Hooks:** `Houseboat.SetPortGangway` (double-book guard: refused when another live hull names the gangway as its port; the boat
+  keeps its old port), `Houseboat.NpcMovePortCallback` (Orig first, then the stand-in roll on a born deck: `HbSailCore.Fires` at
+  0.15, destination `Helm.GetRandomValidPortForHousehold`, at sea with no pick = home), `Houseboat.Dispose` (born deck pages in first).
+- **Trip:** a `LoopTask` fiber runs EA's driverless `LeavePort(null)`, `SetPortGangway(dest)`, `ReturnToPort(null)`; a failed route
+  snaps the hull to its port. **Save:** `CslBeforeSave` calls `HsBeforeSave` first: every boat under way snaps (Rodney 12-11).
+- **Helm hand-off:** `HsHelmHandOff` on every live hull (added at world load), listed only for household / selected / unknown-scope
+  Sims (`HouseholdExempt`) while the deck is born, user-directed only. Labels are EA's own (`GetInteractionName` of `MoveToPort`,
+  `ReturnToPort`, `GoCruising`, I-812-1); no new strings. A pick waits up to 30 sim-min for a trip to dock, then snaps, pages the unit
+  in, and pushes the matching real helm entry as a continuation (dropped with a line if EA's Test refuses).
+- **Native H0 probe:** Mark op 14 (`ClHbH0`, clouded-hbvis.inl, read-only, `__try` -> -9), `CL_IC_VERSION` 13; ts3fixes calls it at
+  world load per born deck: line `hbsail: H0 lot=... bits=N` (bits per §15 Session 2 handoff, I-812-2).
+- **Not built:** keep kind 4 (H0 and the sail jobs pick a live, unclouded port; `census=differs` at the old dock is allowed in those
+  jobs only); household-target waits other than the helm hand-off (the existing page-in on target path covers them).

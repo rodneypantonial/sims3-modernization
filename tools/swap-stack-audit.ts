@@ -228,6 +228,16 @@ export function dupPatches(patches: Patch[]): string[] {
   return [...n].filter(([, f]) => f.length > 1).map(([k, f]) => `${k} is patched ${f.length} times (${f.join(', ')}): the second swap is refused at run time, drop one`);
 }
 
+// Methods that must carry exactly ONE swap: a second hook on them is a merge that stacked two owners (fold 1208z: Steam's
+// kHbDockDoubleBookFix hook and Lenovo's hull-to-port hook on SetPortGangway; the check runs inside CbPortHook.PortHook)
+export const kOneSwap = ['Houseboat.SetPortGangway'];
+export function oneSwap(patches: Patch[], methods: string[] = kOneSwap): string[] {
+  return methods.flatMap((m) => {
+    const hooks = patches.filter((p) => `${p.target}.${p.method}`.endsWith(m));
+    return hooks.length === 1 ? [] : [`${m} has ${hooks.length} swaps (${hooks.map((p) => `${p.hook} in ${p.file}`).join(', ') || 'none'}): exactly one expected, fold the second into the first`];
+  });
+}
+
 // An Apply method called from more than one place must return early on a second call (`if (sX...) return;` near its top) or
 // carry `// reapply-safe: <why>`: a second run swaps its hooks again (2026-11-18 load stall). Calls through `Fixes.` count.
 export function reapplyUnguarded(files: Record<string, string>): string[] {
@@ -267,7 +277,7 @@ function csFiles(dir: string): string[] {
 
 function runGate(): number {
   const fixes = Object.fromEntries(readdirSync(SRC).filter((f) => f.endsWith('.cs')).map((f) => [f, readFileSync(join(SRC, f), 'utf8')]));
-  const bad = [...gate(sourcePatches(SRC), parseCsv(readFileSync(CSV, 'utf8'))), ...dupApplies(fixes['Fixes.cs']), ...dupPatches(sourcePatches(SRC)), ...reapplyUnguarded(fixes),
+  const bad = [...gate(sourcePatches(SRC), parseCsv(readFileSync(CSV, 'utf8'))), ...dupApplies(fixes['Fixes.cs']), ...dupPatches(sourcePatches(SRC)), ...oneSwap(sourcePatches(SRC)), ...reapplyUnguarded(fixes),
     ...Object.entries(fixes).filter(([f]) => f !== 'DelegateBind.cs').flatMap(([f, t]) => rawDelegates(t, f, false)),
     ...csFiles(AGENT_SRC).flatMap((f) => rawDelegates(readFileSync(f, 'utf8'), f.slice(AGENT_SRC.length + 1), true))];
   for (const b of bad) console.log(`FAIL ${b}`);
@@ -298,6 +308,10 @@ function selfCheck(): void {
   const aba = parsePatches('Patch(typeof(T), "M", typeof(A), "H", "O");\nPatch(typeof(T), "M", typeof(B), "H", "O");\nPatch(typeof(T), "M", typeof(A), "H", "O");', 'X.cs');
   assert.match(dupPatches(aba)[0], /^A\.H on T\.M is patched 2 times/);   // A,B,A
   assert.deepEqual(dupPatches(aba.slice(0, 2)), []);                     // A,B stacked is fine
+  const gw = parsePatches('Patch(typeof(Sims3.Gameplay.Objects.Island.Houseboat), "SetPortGangway", typeof(A), "H", "O");\nPatch(typeof(Houseboat), "SetPortGangway", typeof(B), "H", "O");', 'X.cs');
+  assert.deepEqual(oneSwap(gw.slice(0, 1)), []);                         // one swap, full type name
+  assert.match(oneSwap(gw)[0], /^Houseboat\.SetPortGangway has 2 swaps/);  // the 1208z double hook
+  assert.match(oneSwap([])[0], /has 0 swaps/);                           // dropped by a merge
   const callers = { 'A.cs': 'static void ApplyX() {\n  Patch(x);\n}\nvoid R() { ApplyX(); }', 'B.cs': 'void Q() { Fixes.ApplyX(); }' };
   assert.match(reapplyUnguarded(callers)[0], /^ApplyX is called from 2 places/);
   assert.deepEqual(reapplyUnguarded({ ...callers, 'A.cs': callers['A.cs'].replace('{\n', '{\n  if (sXDone) return;\n') }), []);

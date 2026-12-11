@@ -57,7 +57,7 @@ namespace Ts3Fixes
         // before the mark loop: number the candidate units, lift their hull and gangway pins for the mark
         static void HbBuildUnits()
         {
-            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbHull.Clear(); sHbLines = 0;
+            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbHull.Clear(); sHsSail.Clear(); sHbLines = 0;
             if (!HbOn()) return;
             bool sails = HbHouseholdSails();
             int units = 0, refused = 0;
@@ -86,7 +86,7 @@ namespace Ts3Fixes
                     }
                     int u = ++units;
                     sHbUnit[dock.LotId] = u; sHbObj[g.ObjectId] = true; sHbMembers[u] = 1;
-                    if (hull != null) { sHbUnit[hbLot.LotId] = u; sHbObj[hull.ObjectId] = true; sHbMembers[u] = 2; sHbHull[u] = hull.ObjectId.Value; }
+                    if (hull != null) { sHbUnit[hbLot.LotId] = u; sHbObj[hull.ObjectId] = true; sHbMembers[u] = 2; sHbHull[u] = hull.ObjectId.Value; HsMarkUnit(u, hull, g, hbLot, hullHh); }
                 }
                 catch (Exception x) { refused++; HbLog("cloudedhouseboats: port lot=0x" + dock.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
@@ -286,8 +286,11 @@ namespace Ts3Fixes
                 int k; got.TryGetValue(r.Unit, out k);
                 if (!CloudedHouseboatsCore.Whole(sHbMembers[r.Unit], k)) continue;
                 ulong id = r.Lot.LotId;
-                if (CloudedIc.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags) > 0)
+                ulong[] sail;   // docs/394 §15: an NPC sailing unit keeps its hull and gangway live on the clouded port lot
+                bool sailPort = sHsSail.TryGetValue(r.Unit, out sail) && r.Lot.IsPortLot();
+                if (CloudedIc.Mark(1, Lo(id), Hi(id), (uint)r.St.Count, r.St.Census, r.St.Worth, r.Flags | (sailPort ? CloudedCore.kFlagKeeps : 0u)) > 0)
                 {
+                    if (sailPort) HsKeepDock(r.Lot, id, sail);
                     CloudedIc.MarkExt(Lo(id), Hi(id), r.Ext | CloudedHouseboatsCore.UnitBits(r.Unit));
                     CiMark(id, r.St.Ids);   // docs/370 sec. 65
                     added++;
@@ -295,13 +298,13 @@ namespace Ts3Fixes
                     FpMark(r.Lot, id, markSp);   // docs/370 §145.7: unit rows get the identity basis too (kCloudedBornIdentity; nothing when off)
                     // docs/394 §14: native captures the docked hull's model key and pose for [Clouded] HouseboatVisual (off: -1, nothing kept)
                     ulong hullId;
-                    if (r.Lot.IsHouseboatLot() && sHbHull.TryGetValue(r.Unit, out hullId))
+                    if (r.Lot.IsHouseboatLot() && sail == null && sHbHull.TryGetValue(r.Unit, out hullId))   // a sailing unit's hull stays live: no stand-in visual
                         HbLog("cloudedhouseboats: visual capture unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " rc=" + CloudedIc.Mark(10, Lo(id), Hi(id), (uint)hullId, (uint)(hullId >> 32), 0, 0));
                     HbLog("cloudedhouseboats: marked unit=" + r.Unit + " lot=0x" + id.ToString("X16") + " objects=" + r.St.Count + " classes " + CloudedCore.ClassList(r.St.Classes));
                 }
             }
             HbLog("cloudedhouseboats: mark units whole=" + whole + " not whole=" + part + " lots=" + added);
-            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbHull.Clear();
+            sHbUnit.Clear(); sHbObj.Clear(); sHbMembers.Clear(); sHbRows.Clear(); sHbHull.Clear(); sHsSail.Clear();
             return added;
         }
 
