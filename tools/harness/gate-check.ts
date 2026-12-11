@@ -158,7 +158,7 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
   // one git process for all queue texts (1200+ separate git show calls cost ~1 min)
   let qt: Map<string, string> | undefined;
   const qtext = () => qt ??= (() => {
-    const m = new Map<string, string>(); const buf = execFileSync('git', ['-C', root, 'cat-file', '--batch'], { input: allQ.map(q => `${branch}:${q}`).join('\n') + '\n', maxBuffer: 1 << 30 }); let o = 0;
+    const m = new Map<string, string>(); const buf = execFileSync('git', ['-C', root, 'cat-file', '--batch'], { input: allQ.map(q => `${branch}:${q}`).join('\n') + '\n', maxBuffer: 1 << 30, windowsHide: true }); let o = 0;
     for (const q of allQ) { const nl = buf.indexOf(10, o), n = +buf.toString('latin1', o, nl).split(' ')[2]; m.set(q, buf.toString('latin1', nl + 1, nl + 1 + n)); o = nl + 1 + n + 1; }
     return m;
   })();
