@@ -182,7 +182,7 @@ static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
 static char g_clWorld[128];
-static LONG g_clWhy[15];  // 14: a deferred keep row (docs/370 §218.1) loads from the save, its manifest row clouds the rest; 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
+static LONG g_clWhy[17];  // 15 / 16: a deferred row whose object ids are not in the defer list / do not fit the id reserve (docs/418 §9.1) loads whole now; 14: a deferred keep row (docs/370 §218.1) loads from the save, its manifest row clouds the rest; 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
                                        "source not a DBPF file package", "not listed", "set full", "other world file", "fault", "lot type not listed",
                                        "source not a .world file (a save load: script state binds by save index, V-660-5)"};  // a save load with SaveLoad=1: 11 = not a .nhd, 6 = not on the defer list, 10 = not community
@@ -1194,6 +1194,58 @@ static int g_clDefListN, g_clDefN;                    // list rows; CL_SLDEF row
 static wchar_t g_clDefFor[MAX_PATH], g_clDefSrc[MAX_PATH];
 static wchar_t g_clDefFrom[MAX_PATH];  // docs/370 §10.3: the file a deferred page-in reads (g_clDefSrc, or its snapshot after the defer match)
 static ClU64 g_clDefSize, g_clDefTime, g_clDefGuid, g_clDefTicks;
+// docs/418 §9.1: each listed lot's object ids at the save ("i" lines of the defer list): reserved while the lot is deferred
+static int g_clDefOff[CL_MAX], g_clDefCnt[CL_MAX];  // per g_clDefList row: first id in g_clDefIdV, count (-1 = no complete line)
+static ClU64* g_clDefIdV;
+static int g_clDefIdN;
+static const char* ClHexIn(const char* s, const char* e, ClU64* v) {  // one hex number after spaces; NULL = none
+    while (s < e && *s == ' ') s++;
+    ClU64 x = 0;
+    const char* b = s;
+    for (; s < e && s - b <= 16; s++) {
+        const char c = *s;
+        const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (d < 0) break;
+        x = x << 4 | (ClU64)d;
+    }
+    return s == b || s - b > 16 ? NULL : (*v = x, s);
+}
+// "i <lot> <count> <id> ... <id>" (hex), one line per lot, after the rows. A line with fewer ids than its count (cut file), an
+// unlisted or repeated lot or a zero id gives the row no ids (cnt -1: the lot is never deferred). Returns ids stored in v.
+static int ClParseDeferIds(const char* p, size_t n, const ClLot* l, int ln, int* off, int* cnt, ClU64* v, int cap) {
+    for (int i = 0; i < ln; i++) off[i] = 0, cnt[i] = -1;
+    int k = 0;
+    for (size_t i = 0; i < n;) {
+        size_t e = i;
+        while (e < n && p[e] != '\n') e++;
+        const char *b = p + i, *end = p + e, *s = b + 2;
+        ClU64 lot = 0, want = 0;
+        i = e + 1;
+        if (end - b < 3 || b[0] != 'i' || b[1] != ' ' || !(s = ClHexIn(s, end, &lot)) || !(s = ClHexIn(s, end, &want))) continue;
+        const int dk = ClFind(l, ln, lot);
+        if (dk < 0 || cnt[dk] >= 0 || want > (ClU64)(cap - k)) continue;
+        const int k0 = k;
+        ClU64 id = 0;
+        while (k - k0 < (int)want && (s = ClHexIn(s, end, &id)) != NULL && id) v[k++] = id;
+        if (k - k0 == (int)want) off[dk] = k0, cnt[dk] = (int)want;
+        else k = k0;
+    }
+    return k;
+}
+static int ClDeferIdsFormat(char* out, size_t cap, ClU64 lot, const ClU64* ids, int n) {  // -1 = does not fit
+    int k = _snprintf_s(out, cap, _TRUNCATE, "i %016I64x %x", lot, n);
+    for (int i = 0; i < n && k > 0; i++) {
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, " %I64x", ids[i]);
+        k = m < 0 ? -1 : k + m;
+    }
+    if (k > 0) {
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "\n");
+        k = m < 0 ? -1 : k + m;
+    }
+    return k;
+}
+static int ClDeferReserveLot(int dk);    // 0 = ids reserved; else the refusal (15 / 16)
+static void ClDeferUnreserve(ClU64 lot);  // its page-in is over: the ids leave the reserve
 static bool ClNhdFile(const wchar_t* p) {
     const size_t n = wcslen(p);
     return n > 4 && !_wcsicmp(p + n - 4, L".nhd");
@@ -1249,7 +1301,12 @@ static void ClReadDefer(const wchar_t* src) {
     DWORD n = 0;
     u8* p = ClDeferPath(src, f) ? ClReadAll(f, &n) : NULL;
     if (p && ClDeferHead((const char*)p, n, &g_clDefGuid, &g_clDefTicks)) g_clDefListN = ClParseList((const char*)p, n, g_clDefList, CL_MAX);
-    Log("clouded: saveload defer list %S lots=%d guid=%016I64x ticks=%016I64x%s", ClRel(f), g_clDefListN, g_clDefGuid, g_clDefTicks, p ? "" : " (no list file)");
+    free(g_clDefIdV), g_clDefIdN = 0;
+    const int idCap = (int)(n / 2 + 1);  // an id takes at least 2 bytes (" x")
+    g_clDefIdV = p && g_clDefListN ? (ClU64*)malloc((size_t)idCap * sizeof(ClU64)) : NULL;
+    if (g_clDefIdV) g_clDefIdN = ClParseDeferIds((const char*)p, n, g_clDefList, g_clDefListN, g_clDefOff, g_clDefCnt, g_clDefIdV, idCap);
+    else for (int i = 0; i < CL_MAX; i++) g_clDefCnt[i] = -1;
+    Log("clouded: saveload defer list %S lots=%d ids=%d guid=%016I64x ticks=%016I64x%s", ClRel(f), g_clDefListN, g_clDefIdN, g_clDefGuid, g_clDefTicks, p ? "" : " (no list file)");
     free(p);
 }
 // one row of a save-load bind ([type +0x18, +0x1C), 16 bytes: id lo, id hi, save index, stack index), as drain 0x94EF80's loop
@@ -1263,6 +1320,7 @@ struct ClBindOps {
 };
 // rows in a [begin, end) row vector of 16-byte rows; 0 for a vector that does not look like one (empty = null pointers)
 static DWORD ClRowsIn(DWORD b, DWORD e) { return e > b && ((e - b) & 15) == 0 && (e - b) / 16 < 0x10000 ? (e - b) / 16 : 0; }
+static int ClRemapBindRows(ClRow* r, int n);  // docs/418 §9.1, after the id reserve
 // returns rows bound; bound save indexes in out[0..*nb)
 static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, DWORD* out, int cap, int* nb) {
     int k = 0;
@@ -1338,6 +1396,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
         if (const int kw = ClDeferKeepWhy(g_clDefList[dk].flags)) return kw;  // listed (dk >= 0: ClDeferDecide refuses 6 otherwise)
         if (g_clSetN >= CL_MAX) return 7;
         if (g_clDefN && _wcsicmp(src, g_clDefSrc)) return 8;
+        if (const int rw = ClDeferReserveLot(dk)) return rw;  // docs/418 §9.1: no script create may draw its ids while it is out
         return *defer = true, 0;
     }
     if (!ClWorldFile(src)) return 11;
@@ -1642,7 +1701,8 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
         const DWORD b1 = CL_RD(s.script + 0x18), e1 = CL_RD(s.script + 0x1C), n1 = ClRowsIn(b1, e1);
         const int n = n1 > s.n0 ? (int)(n1 - s.n0) : 0;
         const DWORD r0 = b1 + s.n0 * 16;
-        if (n && !(CL_VT(ClHost(), 0x3C) && (CL_T0(CL_VT(ClHost(), 0x3C), ClHost()) & 0xFF)))
+        // docs/418 §9.1: a row of an object that the remap gave a fresh id binds that id; -1 (a remap failed unrecorded): no bind
+        if (n && !(CL_VT(ClHost(), 0x3C) && (CL_T0(CL_VT(ClHost(), 0x3C), ClHost()) & 0xFF)) && ClRemapBindRows((ClRow*)(uintptr_t)r0, n) >= 0)
             g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN);
         if (n1 > s.n0) CL_RD(s.script + 0x1C) = r0;  // rows consumed: the set dtor never sees them again
     }
@@ -1845,7 +1905,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         return now;
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
-    if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--;
+    if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
     if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
     ClImpDone(id, !(rc == 0 || now != 0));
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
@@ -2140,14 +2200,37 @@ static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, const C
     }
     return k;
 }
+// docs/418 §9.1: after the rows, each staged lot's object ids as the save wrote them (its object vector right after the save):
+// the next load reserves them while the lot is out. A lot whose vector is unreadable or holds an unreadable object gets no line
+// (never deferred at the load: it loads whole).
 static void ClDeferWrite() {
     if (g_clStageN < 0 || !g_clStageSrc[0]) return;
     wchar_t f[MAX_PATH];
-    static char buf[CL_MAX * 64 + 160];
-    const int k = ClDeferFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clStage, g_clStageN);
+    size_t cap = CL_MAX * 64 + 160;
+    for (int i = 0; i < g_clStageN; i++) {
+        const int c = ClLotObjectsInto(ClFindLot(g_clStage[i].id), NULL, 0);
+        if (c > 0) cap += 32 + 17 * (size_t)c;
+    }
+    char* buf = (char*)malloc(cap);
+    ClU64* ids = NULL;
+    int k = buf ? ClDeferFormat(buf, cap, g_clGuid, g_clTicks, g_clStage, g_clStageN) : -1, lots = 0, n = 0;
+    for (int i = 0; i < g_clStageN && k > 0; i++) {
+        const DWORD lot = ClFindLot(g_clStage[i].id);
+        const int c = ClLotObjectsInto(lot, NULL, 0);
+        ClU64* t = c > 0 ? (ClU64*)realloc(ids, (size_t)c * sizeof(ClU64)) : NULL;
+        if (!t) continue;
+        ids = t;
+        bool zero = ClLotObjectsInto(lot, ids, c) != c;
+        for (int j = 0; j < c && !zero; j++) zero = !ids[j];
+        if (zero) continue;
+        const int m = ClDeferIdsFormat(buf + k, cap - k, g_clStage[i].id, ids, c);
+        if (m > 0) k += m, lots++, n += c;
+    }
+    free(ids);
     const bool ok = ClDeferPath(g_clStageSrc, f) && k > 0 && ClWriteAll(f, buf, (DWORD)k);
+    free(buf);
     g_clDefFor[0] = 0;  // read again at the next load
-    Log("clouded: saveload defer-list-%s lots=%d clock=%016I64x %S", ok ? "written" : "fail", g_clStageN, g_clTicks, ClRel(f));
+    Log("clouded: saveload defer-list-%s lots=%d ids-lots=%d ids=%d clock=%016I64x %S", ok ? "written" : "fail", g_clStageN, lots, n, g_clTicks, ClRel(f));
     g_clStageN = -1;
 }
 static void ClSavePost(DWORD result) {
@@ -2249,6 +2332,7 @@ static int ClOpenImpl() {
     int keeps = 0;  // §218.1: a keep row's page-in counts its kept objects from the world file's cloud lines (the save load never read the list)
     for (int i = 0; i < g_clSetN; i++) keeps += (g_clSet[i].flags & CL_KEEPS) != 0;
     if (keeps) ClReadList(src);
+    if (g_clWhy[15] || g_clWhy[16]) Log("clouded: saveload reserve-refused no-ids=%ld full=%ld (loaded whole: docs/418 §9.1)", g_clWhy[15], g_clWhy[16]);
     if (keeps || g_clWhy[14]) Log("clouded: saveload keep-rows manifest=%d deferred-refused=%ld cloud=%d (keep row + clouded rest, docs/370 §218.1)", keeps, g_clWhy[14], g_clCloudN);
     for (int i = 0; i < g_clSetN; i++)  // docs/395: each page file read and checked on the worker before its page-in
         if (g_clSet[i].flags & CL_PAGED) CoPostCheck(g_clSet[i].id, g_clSet[i].gen, false);
@@ -2719,7 +2803,7 @@ static int __cdecl ClIcPagedState(DWORD lo, DWORD hi) {  // -1 no row, else the 
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     return k < 0 ? -1 : (int)g_clSet[k].flags;
 }
-// ---- docs/370 §65.8 id reserve + page-in remap ([Clouded] ReserveIds=0, sim thread only) ----
+// ---- docs/370 §65.8 id reserve + page-in remap (on with Born live, docs/418 §9.1; sim thread only) ----
 // Reserve: the two calls into the id generator 0x7CFC00 (cdecl, one int arg, u64 in edx:eax) inside the script-create draw
 // 0x939680 (0x93968B first draw, 0x9396D7 live-clash redraw) go to ClDrawHook, which redraws while the id is in g_clRes (ids of
 // born / paged-out objects, filled by ts3fixes through Reserve op 1). Remap: the stream create's ReserveId call 0x939B94
@@ -2728,11 +2812,13 @@ static int __cdecl ClIcPagedState(DWORD lo, DWORD hi) {  // -1 no row, else the 
 // (world load, save load) are untouched: the hook returns EA's answer.
 static const DWORD CL_IDGEN = TS3A(0x007CFC00), CL_IDGEN_SITE1 = TS3A(0x0093968B), CL_IDGEN_SITE2 = TS3A(0x009396D7);
 static const DWORD CL_RESERVE = TS3A(0x009399F0), CL_RESERVE_SITE = TS3A(0x00939B94);
-enum { CL_RES_CAP = 16384, CL_REMAP_MAX = 256, CL_REDRAW_MAX = 64 };
+enum { CL_RES_CAP = 65536, CL_REMAP_MAX = 256, CL_REDRAW_MAX = 64 };  // docs/418 §9.1: 50-100 deferred community lots can hold > 16k ids
 static ClU64 g_clRes[CL_RES_CAP];  // open addressing; 0 = empty, 1 = deleted (EA ids are never 0 or 1)
 static int g_clResN, g_clResUsed;
 static ClU64 g_clRemapOld[CL_REMAP_MAX], g_clRemapNew[CL_REMAP_MAX];
 static int g_clRemapN;
+static ClU64 g_clRemapFail[CL_REMAP_MAX];  // saved ids whose remap failed (object stayed out), this page-in (cleared at its start)
+static int g_clRemapFailN;
 static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
 static LONG g_clRedraws, g_clRemapFails;
 static bool g_clReserveLive;
@@ -2773,12 +2859,56 @@ static ClU64 ClReserveRetry(void* svc, ClU64 r, DWORD lo, DWORD hi) {
     const ClU64 old = lo | (ClU64)hi << 32, nu = g_clReserve(svc, NULL, 0, 0);  // a fresh draw (0x939680, through ClDrawHook)
     if (!nu || g_clRemapN >= CL_REMAP_MAX) {
         InterlockedIncrement(&g_clRemapFails);
+        if (g_clRemapFailN < CL_REMAP_MAX) g_clRemapFail[g_clRemapFailN] = old;
+        g_clRemapFailN++;  // past CL_REMAP_MAX: ClRemapBindRows refuses the bind (a failed id it cannot name)
         Log("clouded: identity remap-fail lot=0x%016I64X old=0x%016I64X (%s): the object stays out, as EA's failed create", g_clInPageIn, old, nu ? "pair list full" : "no fresh id");
         return 0;  // shortcut: the fresh id stays reserved in EA's table until the next load when the pair list is full
     }
     g_clRemapOld[g_clRemapN] = old, g_clRemapNew[g_clRemapN++] = nu;
     Log("clouded: identity collision lot=0x%016I64X old=0x%016I64X new=0x%016I64X", g_clInPageIn, old, nu);
     return nu;
+}
+// docs/418 §9.1: rows of a save-load bind carry the saved ids; an object the remap gave a fresh id binds under that id, a saved id
+// whose remap failed (object out, the id may name another live object) binds nothing (id 0: find gives no object). Returns rows
+// rewritten, -1 when a failed id was not recorded (the caller skips the bind: held logic stays held, CslFinish post-loads it).
+static int ClRemapRowsIn(ClRow* r, int n, const ClU64* old, const ClU64* nu, int pairs, const ClU64* fail, int nf) {
+    if (nf > CL_REMAP_MAX) return -1;
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        const ClU64 v = r[i].lo | (ClU64)r[i].hi << 32;
+        ClU64 to = v;
+        for (int j = 0; j < pairs && to == v; j++)
+            if (old[j] == v) to = nu[j];
+        for (int j = 0; j < nf && to == v; j++)
+            if (fail[j] == v) to = 0;
+        if (to != v) r[i].lo = (DWORD)to, r[i].hi = (DWORD)(to >> 32), k++;
+    }
+    return k;
+}
+static int ClRemapBindRows(ClRow* r, int n) {
+    const int k = ClRemapRowsIn(r, n, g_clRemapOld, g_clRemapNew, g_clRemapN, g_clRemapFail, g_clRemapFailN);
+    if (k) Log("clouded: saveload bind-remap lot=0x%016I64X rows=%d rewritten=%d fails=%d", g_clInPageIn, n, k, g_clRemapFailN);
+    return k;
+}
+// docs/418 §9.1: a deferred save-load lot's saved ids go into the reserve when it is deferred, so no script create of the session
+// draws one (its stream create would fail on a live id: 0x939B60 returns before the record, the rest of the stream reads out of
+// step, docs/370 §56 N4). All or nothing: a lot without a complete id line (15), with the hooks not in or too many ids for the set
+// (16) is not deferred and loads whole now (vanilla). Ids already in stay in at its page-in (another lot's, or a stale one).
+static bool ClResFits(int m) { return g_clResUsed + m <= CL_RES_CAP * 3 / 4; }
+static int ClDeferReserveLot(int dk) {
+    if (dk < 0 || dk >= g_clDefListN || g_clDefCnt[dk] < 0) return 15;
+    if (!g_clReserveLive || !ClResFits(g_clDefCnt[dk])) return 16;
+    for (int i = 0; i < g_clDefCnt[dk]; i++) ClResAdd(g_clDefIdV[g_clDefOff[dk] + i]);
+    return 0;
+}
+static void ClDeferUnreserve(ClU64 lot) {
+    const int dk = ClFind(g_clDefList, g_clDefListN, lot);
+    if (dk < 0 || g_clDefCnt[dk] < 0) return;
+    for (int i = 0; i < g_clDefCnt[dk]; i++) ClResDel(g_clDefIdV[g_clDefOff[dk] + i]);
+}
+static void ClDeferReserveAll() {  // the set was cleared (op 0, ts3fixes at world start): lots still deferred keep theirs
+    for (int i = 0; i < g_clSetN; i++)
+        if (g_clSet[i].defer & CL_SLDEF) ClDeferReserveLot(ClFind(g_clDefList, g_clDefListN, g_clSet[i].id));
 }
 static ClU64 __fastcall ClReserveHook(void* svc, void*, DWORD lo, DWORD hi) { return ClReserveRetry(svc, g_clReserve(svc, NULL, lo, hi), lo, hi); }
 static const CallSite kClReserveSites[] = {
@@ -2788,7 +2918,7 @@ static const CallSite kClReserveSites[] = {
 static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
     const ClU64 v = lo | (ClU64)hi << 32;
     switch (op) {
-    case 0: memset(g_clRes, 0, sizeof g_clRes), g_clResN = g_clResUsed = 0, g_clRemapN = 0; return 0;
+    case 0: memset(g_clRes, 0, sizeof g_clRes), g_clResN = g_clResUsed = 0, g_clRemapN = g_clRemapFailN = 0, ClDeferReserveAll(); return 0;
     case 1: return ClResAdd(v);
     case 2: return ClResDel(v);
     case 3: return g_clResN;
@@ -2808,7 +2938,7 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
 static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
 static int ClPageInBody(ClU64 id);
 static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until the next page-in (the fault is logForbid)
-    g_clInPageIn = id;
+    g_clInPageIn = id, g_clRemapFailN = 0;
     const int r = ClPageInBody(id);
     g_clInPageIn = 0;
     return r;
@@ -3165,7 +3295,7 @@ static bool ApplyClouded(const wchar_t* ini) {
         g_rkOn = g_clKeepOn || PatchCalls("clouded: record skip (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
     if (g_rkOn) Log("OK   clouded: record skip RecordSkip=1 version %d (world-file loads only; index lw/clouded/record-index-*.bin)", RK_VERSION);
     if (g_clLive) g_clDefer = PatchCalls("clouded: born helper creators deferred (stairs 0xB22B00 x2, pool 0xB6D8F0 x3, platform 0xB57F20 x4)", kClDeferSites, 9);
-    if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"ReserveIds", 0, ini))  // §65.8: default 0
+    if (g_clLive)  // §65.8; docs/418 §9.1: on wherever clouding is on (deferred save-load lots and born pages need it); no own switch
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
     if (g_clLive && g_clCostOn) Log("OK   clouded: page-in cost timers PageInCost=1 (script context slots +8 0x950240 / +0xC 0x94FB60 timed on a vtable copy, EA stopwatch ctx+0x50)");
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"SlicedPageIn", 0, ini) == 1) ClSlApply(ini);  // docs/384 §13, default 0

@@ -698,6 +698,76 @@ static void TestClouded() {
         ClReserveImpl(0, 0, 0);
         assert(ClReserveImpl(3, 0, 0) == 0 && ClReserveImpl(13, 0, 0) == 0);
     }
+    {  // docs/418 §9.1: deferred save-load lots' ids reserved from the defer list; bind rrows follow the remap; over capacity loads whole
+        static char rb[1024];
+        const ClU64 ida[3] = {0x5000000000000004ULL, 0x5000000000000008ULL, 0x500000000000000CULL}, idb[1] = {0x6000000000000004ULL};
+        ClLot rrows[3] = {{0xA1, 3, 1, 0, 0}, {0xB2, 1, 1, 0, 0}, {0xC3, 3, 1, 0, 0}};
+        int rk = ClDeferFormat(rb, sizeof rb, 1, 2, rrows, 3);
+        rk += ClDeferIdsFormat(rb + rk, sizeof rb - rk, 0xA1, ida, 3);
+        rk += ClDeferIdsFormat(rb + rk, sizeof rb - rk, 0xB2, idb, 1);
+        rk += ClDeferIdsFormat(rb + rk, sizeof rb - rk, 0xD4, idb, 1);  // not a listed lot: ignored
+        rk += ClDeferIdsFormat(rb + rk, sizeof rb - rk, 0xA1, idb, 1);  // a second line for a lot: ignored
+        rk += _snprintf_s(rb + rk, sizeof rb - rk, _TRUNCATE, "i 00000000000000c3 3 5 9\n");  // cut: 2 of 3 ids
+        assert(ClDeferIdsFormat(rb, 8, 0xA1, ida, 3) < 0);  // does not fit: -1, never a partial line
+        ClLot rback[3];
+        int roff[3], rcnt[3];
+        ClU64 rv[16];
+        assert(ClParseList(rb, rk, rback, 3) == 3);  // the id lines never read as rrows (older builds ignore them too)
+        assert(ClParseDeferIds(rb, rk, rback, 3, roff, rcnt, rv, 16) == 4 && rcnt[0] == 3 && rcnt[1] == 1 && rcnt[2] == -1);
+        assert(rv[roff[0]] == ida[0] && rv[roff[0] + 2] == ida[2] && rv[roff[1]] == idb[0]);
+        assert(ClParseDeferIds(rb, rk, rback, 3, roff, rcnt, rv, 3) == 3 && rcnt[1] == -1);  // no room for b: b has no ids
+        assert(ClParseDeferIds("i 00000000000000a1 1 0\n", 23, rback, 3, roff, rcnt, rv, 16) == 0 && rcnt[0] == -1);  // a zero id
+        // the session: lot a deferred (ids in), forced collision: a script draw of a's id is redrawn
+        const int saveListN = g_clDefListN, saveSetN = g_clSetN;
+        ClU64* saveV = g_clDefIdV;
+        const bool saveLive = g_clReserveLive;
+        memcpy(g_clDefList, rback, sizeof rback), g_clDefListN = 3;
+        ClParseDeferIds(rb, rk, rback, 3, g_clDefOff, g_clDefCnt, rv, 16), g_clDefIdV = rv;
+        g_clReserveLive = false;
+        assert(ClDeferReserveLot(0) == 16 && ClReserveImpl(3, 0, 0) == 0);  // hooks not in: loads whole
+        g_clReserveLive = true;
+        assert(ClDeferReserveLot(2) == 15 && ClDeferReserveLot(-1) == 15 && ClReserveImpl(3, 0, 0) == 0);  // no complete id line
+        assert(ClDeferReserveLot(0) == 0 && ClReserveImpl(3, 0, 0) == 3 && ClReserveImpl(4, 8, 0x50000000) == 1);
+        struct G2 { static ClU64 __cdecl Hit(int) { static int n = 0; return n++ == 0 ? 0x5000000000000004ULL : 0x7000000000000010ULL; } };
+        ClDrawFn saveDraw = g_clDraw;
+        g_clDraw = G2::Hit;
+        assert(ClDrawHook(0) == 0x7000000000000010ULL);  // the held id is skipped
+        g_clDraw = saveDraw;
+        g_clSet[0] = rback[0], g_clSet[0].defer = CL_SLDEF, g_clSetN = 1;
+        assert(ClReserveImpl(0, 0, 0) == 0 && ClReserveImpl(3, 0, 0) == 3);  // ts3fixes' clear at world start keeps a deferred lot's ids
+        ClDeferUnreserve(0xA1);
+        assert(ClReserveImpl(3, 0, 0) == 0);  // its page-in is over
+        // over capacity: nothing added, the lot loads whole (never deferred with ids missing from the set)
+        g_clResUsed = CL_RES_CAP * 3 / 4 - 2;
+        assert(!ClResFits(3) && ClResFits(2) && ClDeferReserveLot(0) == 16 && ClReserveImpl(3, 0, 0) == 0);
+        ClReserveImpl(0, 0, 0);  // re-adds lot a (still deferred in g_clSet)
+        assert(ClReserveImpl(3, 0, 0) == 3);
+        g_clSetN = 0, ClReserveImpl(0, 0, 0);
+        // bind consistency: a's first id collided (fresh id 0x9..1), its third failed; rrows bind the fresh id, nothing for the failed
+        ClRow br[4] = {{0x4, 0x50000000, 20, -1}, {0x8, 0x50000000, 21, -1}, {0xC, 0x50000000, 22, -1}, {0x4, 0x60000000, 23, -1}};
+        const ClU64 po[1] = {ida[0]}, pn[1] = {0x9000000000000001ULL}, pf[1] = {ida[2]};
+        assert(ClRemapRowsIn(br, 4, po, pn, 1, pf, 1) == 2);
+        assert(br[0].lo == 1 && br[0].hi == 0x90000000 && br[1].lo == 8 && br[2].lo == 0 && br[2].hi == 0 && br[3].hi == 0x60000000);
+        assert(ClRemapRowsIn(br, 4, po, pn, 1, pf, CL_REMAP_MAX + 1) == -1);  // a failed id not recorded: no bind
+        struct F {  // the colliding live object holds a's old first id (obj 1); the paged-in copy holds the fresh id (obj 2)
+            static DWORD Find(DWORD lo, DWORD hi) { return hi == 0x50000000 && lo == 4 ? 1 : hi == 0x90000000 && lo == 1 ? 2 : hi == 0x50000000 && lo == 8 ? 3 : 0; }
+            static int Comp(DWORD) { return 0; }
+            static ClU64 Bind(DWORD lo, DWORD hi, DWORD) { return F::Find(lo, hi); }
+            static void Stack(DWORD, DWORD, int) {}
+            static void Flag(DWORD) {}
+        };
+        const ClBindOps fo = {F::Find, F::Comp, F::Bind, F::Stack, F::Flag};
+        DWORD bo[4];
+        int bn = 0;
+        assert(ClBindRows(br, 3, false, &fo, bo, 4, &bn) == 2 && bo[0] == 20 && bo[1] == 21);  // index 20 binds obj 2, never obj 1
+        g_clRemapOld[0] = po[0], g_clRemapNew[0] = pn[0], g_clRemapN = 1, g_clRemapFailN = 0;
+        ClRow br2[1] = {{0x4, 0x50000000, 20, -1}};
+        assert(ClRemapBindRows(br2, 1) == 1 && br2[0].hi == 0x90000000);
+        g_clRemapN = 0, g_clRemapFailN = 0;
+        g_clDefListN = saveListN, g_clSetN = saveSetN, g_clDefIdV = saveV, g_clReserveLive = saveLive;
+        for (int i = 0; i < CL_MAX; i++) g_clDefCnt[i] = -1;
+        printf("clouded saveload reserve: PASS\n");
+    }
     TestCloudedSaveLoad();
     {  // docs/382 §8 [Clouded] ImposterVeto: the bit-1 veto decision on synthetic renderer / lot / world-manager memory
         static __declspec(align(16)) u8 rr[0x400], lm[0x410], wmm[0x1B8];
