@@ -276,6 +276,15 @@ namespace Ts3Fixes
             return 0;
         }
 
+        // docs/370 §220.1: the careers compare key of a live building: lot + whole-unit position. A hidden combo piece reads the combo
+        // lot or the world lot depending on the load (both at -20000,-20000), so it is keyed by its visible combo building plus the
+        // piece's type: the same piece of the same building stays equal, another building or another piece still differs.
+        public static string CareerOwnerKey(ulong ownerLot, float ox, float oz, bool piece, ulong proxyLot, float px, float pz, string pieceType)
+        {
+            if (piece) return proxyLot.ToString("X16") + "/" + (int)Math.Round(px) + "," + (int)Math.Round(pz) + "#" + pieceType;
+            return ownerLot.ToString("X16") + "/" + (int)Math.Round(ox) + "," + (int)Math.Round(oz);
+        }
+
         public static bool BornDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)
         {
             if (isDead && !hasHousehold && !hasCreatedSim) return activeKnown && playerCheck;

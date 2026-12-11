@@ -236,6 +236,17 @@ static class CloudedIdentityTest
         Check(CloudedIdentityCore.CareerSite(cLot, cOther, 0x700, cOther, 0x700) == 0, "career: building elsewhere = not on the lot");
         Check(CloudedIdentityCore.CareerSite(cLot, 0, 0x700, 0, 0) == 0, "career: building with no lot = not on the lot");
 
+        // §220.1 careers compare key: Lala Angelista's Business piece read F590.. in load 1 and FFFF.. in load 2 (same combo)
+        string kBiz = "BusinessAndJournalismRabbitHole";
+        string k1 = CloudedIdentityCore.CareerOwnerKey(cLot, -20000f, -20000f, true, cLot, 512.4f, 300.6f, kBiz);
+        Check(k1 == CloudedIdentityCore.CareerOwnerKey(cWorld, -20000f, -20000f, true, cLot, 512.4f, 300.6f, kBiz), "career key: piece owner lot flip = equal");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cWorld, -20000f, -20000f, true, cOther, 900f, 100f, kBiz), "career key: piece of another combo building = differs");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cWorld, -20000f, -20000f, true, cLot, 900f, 100f, kBiz), "career key: other combo building on the same lot = differs");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cLot, -20000f, -20000f, true, cLot, 512.4f, 300.6f, "PoliceStation"), "career key: other piece of the same combo = differs");
+        Check(k1 != CloudedIdentityCore.CareerOwnerKey(cLot, 512.4f, 300.6f, false, 0, 0, 0, kBiz), "career key: piece -> stand-alone building = differs");
+        Check(CloudedIdentityCore.CareerOwnerKey(cLot, 10.4f, 20.6f, false, 0, 0, 0, kBiz) == "F59000345CBEA870/10,21", "career key: stand-alone building = lot/x,z as before");
+        Check(CloudedIdentityCore.CareerOwnerKey(cLot, 10.4f, 20.6f, false, 0, 0, 0, kBiz) != CloudedIdentityCore.CareerOwnerKey(cOther, 10.4f, 20.6f, false, 0, 0, 0, kBiz), "career key: stand-alone on another lot = differs");
+
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");
         return 0;
