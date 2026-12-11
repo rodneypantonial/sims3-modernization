@@ -74,3 +74,27 @@ Left (next agent): step 5 docs (docs/385 §9 S3/S4/S6 built + static review + pr
 pre-mortem; docs/registry.md rows 6275-6278 after line 991; PLAN.md line under 2287; fix-ledger.jsonl entry), then
 `selftest-all --changed`, full locked run in background, `gate-check.ts --branch feature/far-sim-takeover-1211 --json`;
 step 6 post the FarSimT4.cs Ft4Frame diff on public PR #977 ending "🤖 Assisted with AI together with @rodneypantonial".
+
+## Update 2026-12-11 (third agent, stopped at the context cap)
+Data-loss check (save while an NPC home is still deferred) [verified read]: no new loss path. The save barrier
+(`CbSaveHook` -> `CslSaveStep` -> `CslBeforeSave`) pages in every row with the save-load bit (`CslDeferred`), op 1 and op 4
+alike, before EA writes; EA's lot writer then writes the full lot (docs/370 §53.1 W1). Household data (Household, SimDescriptions,
+`SharedFamilyInventory`/fridge: `Household.Init` + `SharedFamilyInventory.Create` attach to the household persist group, not the
+lot) is never deferred; `NpcHomeLift` needs no Sim on / referring to the home, so held residents are as uninstantiated at the next
+save as at the staging save. Sidecar: op-4 rows in `lw\clouded\defer\<stem>.txt` (ClDeferPath under the ts3native root, never
+in the .sims3); missing = `ClReadAll` NULL = no list (vanilla load); stale = DeferMatch NO = load-now (vanilla).
+Residual (pre-existing, all save-load lots): a lot that does not page in within the 3 passes was written as loaded (empty).
+FIX built: `CloudedCore.SaveRefuse(left, travel)`; a normal save then returns 11 (kPreSaveCallbackFailure, EA keeps the old file,
+shows its save-failed dialog) and skips the stage; travel saves go on as before. Selftest: householdexempt cases + 3 mutants
+(67/67 killed) + wiring shape; also listed the UdRsHoldFar Reinstate scope site in sites.json (was failing).
+Test: harness op `npc-digest-mark|check` (CslNpcDigest: members, funds, family inv count/worth, fridge count per NPC home);
+repros `clouded-saveload-npc-{bp,sv}-equal` (save A -> load -> save B while deferred -> load B -> digest equal -> save C ->
+roundtrip equal to the session-1 census) and jobs `sm-{bp,sv}-saveload-npc-equal-fst` in clouded-savematrix-fst1211 (NEEDS RX-9).
+ts3fixes rebuilt (build/ts3fixes.package, sha 291f98ef..., tuning unchanged) but NOT yet re-registered/staged.
+
+Left: (1) `node tools/builds.ts` replace the ts3fixes.package.far-sim-takeover-1211 entry with the new build (commit it first) and
+copy it to game-copy; (2) queue dry-run of clouded-savematrix-fst1211; (3) `gate-check.ts --record-mutation
+mods/ts3fixes/src/CloudedCore.cs --killed 3`; (4) docs from the previous Left list plus: docs/370 §10.2 note (save barrier
+refuses a normal save; op-4 NPC homes), docs/51 §815 I-815-5 (no EA path reads a deferred NPC home's objects before a page-in,
+besides MoveIn/MoveOut which page in [inferred]); (5) selftest-all --changed (was running) + full run; gate-check; (6) PR #977 post.
+Decision for Rodney: refusing a normal save on a failed page-in replaces "never refused" in docs/370 §10.2.

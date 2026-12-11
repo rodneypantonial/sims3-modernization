@@ -274,9 +274,9 @@ namespace Ts3Fixes
         static void CslAfterDone() { if (sCslReader != null && CslDeferCount() == 0) CslFinish(); }
 
         // before every save: no lot stays deferred (the save writes from memory, as EA's), then the list for the next load
-        static void CslBeforeSave(string why)
+        static int CslBeforeSave(string why)
         {
-            if (!CslNative()) return;
+            if (!CslNative()) return 0;
             CslArm();
             int left = CslDeferCount();
             for (int pass = 0; pass < 3 && left > 0; pass++)
@@ -286,13 +286,16 @@ namespace Ts3Fixes
                 foreach (ulong id in ids) CbPageIn(id, "before " + why);
                 left = CslDeferCount();
             }
+            bool refuse = CloudedCore.SaveRefuse(left, why == "travel save");
             if (left > 0)
             {
                 PatchCounters()[6077]++;
-                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why + " (saved as loaded; not refused)";
+                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
+                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel: saved as loaded; not refused)");
                 ShortcutLog(l); DiagLine(l);
             }
-            if (ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage();
+            if (!refuse && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage();
+            return left;
         }
 
         static void CslStage()
@@ -370,6 +373,40 @@ namespace Ts3Fixes
             }
             uint w = CloudedIc.Census(2, 0, 0, 0, 0);
             string r = "cloudedborn: censusdump lots " + n + (w == uint.MaxValue ? " write FAILED" : " written");
+            DiagLine(r);
+            return r;
+        }
+
+        // harness gate (docs/370 §10.2 NPC homes, docs/410 S6): the household data of every NPC home (members, funds, family and fridge
+        // inventory) is equal after a save made while the home was deferred and a load of it. "mark"
+        // keeps the digest in memory (the harness reloads in the same process), "check" compares. Read only; household homes are skipped.
+        static Dictionary<ulong, string> sCslNpcDigest;
+        static string CslNpcDigest(string mode)
+        {
+            Household act = Household.ActiveHousehold;
+            Dictionary<ulong, string> now = new Dictionary<ulong, string>();
+            foreach (Household h in new List<Household>(Household.sHouseholdList))
+            {
+                if (h == null || h == act || h.LotHome == null || h.LotHome.IsWorldLot) continue;
+                List<string> m = new List<string>();
+                foreach (SimDescription d in h.AllSimDescriptions)
+                    m.Add(d.SimDescriptionId.ToString("X16"));   // a member's own inventory rides on its Sim (held far or de-simmed after the load): not compared
+                m.Sort(StringComparer.Ordinal);
+                string fam = h.SharedFamilyInventory == null || h.SharedFamilyInventory.Inventory == null ? "-" : h.SharedFamilyInventory.Inventory.NumItemsStored + "/" + h.SharedFamilyInventory.Inventory.Worth();
+                string fr = h.SharedFridgeInventory == null || h.SharedFridgeInventory.Inventory == null ? "-" : h.SharedFridgeInventory.Inventory.NumItemsStored.ToString();
+                now[h.HouseholdId] = "lot 0x" + h.LotHome.LotId.ToString("X16") + " funds " + h.FamilyFunds + " fam " + fam + " fridge " + fr + " sims " + string.Join(",", m.ToArray());
+            }
+            if (mode == "mark") { sCslNpcDigest = now; return "cloudedsaveload: npc-digest marked homes " + now.Count; }
+            if (sCslNpcDigest == null) return "cloudedsaveload: npc-digest check no mark";
+            int equal = 0; List<string> diff = new List<string>();
+            foreach (KeyValuePair<ulong, string> kv in sCslNpcDigest)
+            {
+                string got;
+                if (now.TryGetValue(kv.Key, out got) && got == kv.Value) equal++;
+                else diff.Add("hh 0x" + kv.Key.ToString("X16") + " was {" + kv.Value + "} now {" + (got ?? "gone") + "}");
+            }
+            string r = "cloudedsaveload: npc-digest homes " + sCslNpcDigest.Count + " equal " + equal + " differs " + diff.Count;
+            if (diff.Count > 0) r += " [" + string.Join("; ", diff.ToArray()) + "]";
             DiagLine(r);
             return r;
         }
@@ -481,10 +518,16 @@ namespace Ts3Fixes
             static void EndLoadOrig() { } // receives ScriptCore.LoadSaveManager.EndLoadObjects' original body
         }
 
-        // CbSaveHook (CloudedBorn.cs) calls this first at every save; never blocks or refuses the save
-        static void CslSaveStep(string why)
+        // CbSaveHook (CloudedBorn.cs) calls this first at every save. Returns the deferred lots still out (-1 = unknown); the hook refuses
+        // a normal save while any is (CloudedCore.SaveRefuse), so no deferred lot is ever written empty
+        static int CslSaveStep(string why)
         {
-            try { CslBeforeSave(why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
+            try { return CslBeforeSave(why); }
+            catch (Exception x)
+            {
+                ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name);
+                try { return CslNative() ? CslDeferCount() : 0; } catch (Exception) { return -1; }
+            }
         }
     }
 }

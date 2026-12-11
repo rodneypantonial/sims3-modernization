@@ -356,6 +356,10 @@ namespace Ts3Fixes
         // §167: a SaveGame call is a travel-transition save only while worlds change (GameStates.IsTravelling) or a world move is
         // pending; EA's bIsTravelling is HasTravelData (OptionsModel), true for any save on a travel world
         public static bool TransitionSave(bool saveArg, bool changingWorlds, bool moving) { return saveArg && (changingWorlds || moving); }
+        // docs/370 §10.2 save barrier: a save-load deferred lot that did not page in would be written as loaded (empty: its objects, and
+        // for an NPC home the household's furniture, lost for good). A normal save is refused instead (EA keeps the old file and shows its
+        // save-failed dialog); a travel save cannot be refused (the world is leaving) and goes on as before. Unknown count = refuse.
+        public static bool SaveRefuse(int leftDeferred, bool travel) { return !travel && leftDeferred != 0; }
 
         // §167 read-back of the mark (queues read it): lots kept loaded by the household rule, lots refused by the hard check
         public static string MarkHomeLine(int deferred, int held, bool hhKnown)
