@@ -340,6 +340,26 @@ namespace Ts3Fixes
         public static string PinReason(bool rabbitHole, bool urnstone, bool idsOn) { return rabbitHole ? "pinned: rabbit hole" : urnstone && !idsOn ? "pinned: urnstone" : null; }
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
+        // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back
+        // live with its id but no slot parent, and no script field holds it (§121 fx-restore cannot reach it). The page-out records
+        // id -> (parent, slot); before the page-in census each recorded id that is live and unslotted goes back to that parent's slot
+        // (EA's VisualEffect.ParentTo call). A parent not live then is skipped and counted; a slotted or dead id is left alone.
+        public sealed class FxSlot { public ulong Parent; public uint Slot; public bool Bone; }
+        public static bool FxSlotRecord(bool isEffect, ulong parent) { return isEffect && parent != 0; }
+        public static List<KeyValuePair<ulong, ulong>> FxReslotPlan(Dictionary<ulong, FxSlot> rec, Predicate<ulong> live, Converter<ulong, ulong> parentOf, out int parentGone)
+        {
+            List<KeyValuePair<ulong, ulong>> r = new List<KeyValuePair<ulong, ulong>>();
+            parentGone = 0;
+            if (rec == null) return r;
+            foreach (KeyValuePair<ulong, FxSlot> e in rec)
+            {
+                if (!live(e.Key) || parentOf(e.Key) != 0) continue;
+                if (!live(e.Value.Parent)) { parentGone++; continue; }
+                r.Add(new KeyValuePair<ulong, ulong>(e.Key, e.Value.Parent));
+            }
+            return r;
+        }
+
         // docs/370 §112: an object on the lot after the drop that was not in the paged vector was made by the drop itself (EA's
         // teardown of a dropped object). Only a native-only effect with no slot parent goes, through EA's own effect pair: it is
         // not in the census, nobody remakes it and the writer never pages it. Anything else stays and the drop FAILs as before.

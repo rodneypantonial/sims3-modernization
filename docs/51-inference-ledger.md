@@ -9889,3 +9889,10 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - [inferred] A stone record not on a keep row's cloud list loads at a born load and `PersistStatic` binds `sInstance` to it as vanilla (docs/414 I-809-1); first live check: `findclass WeatherStone n=1` after reload in `stone-keep`.
 - [inferred] The stone's slotted effects are script children (KeepPlan closure keeps them); native-only effect rows next to it are not on the lot query, so they load (fail-safe, §56.2).
 - [inferred] The §56.2 destination rule (SimRefers live scan) pages the stone lot in before a Sim summoning the stone needs the rest of the lot; the docs/414 §3.3 queue-time trigger would make it synchronous (not built).
+
+## 823. Re-slot of a script-less native effect with EA's ParentTo call (2026-12-11, docs/370 §217.7)
+
+- [verified, decompiled ScriptCore 1.67] `ScriptCore.VisualEffect.ParentTo` attaches every script effect with `Sims3.SimIFace.Slots.AttachToSlot(effect, parent, slot, occupySlot: false, ref trans, ref axis, 0f)` (`AttachToBone` when bone-parented); the effect handle (`Swarm_CreateVisualEffect`) has no script proxy, so the call works on a script-less effect id.
+- [verified, EA log `egypt-pins-keep-warp-ea169`] the Temple of Queen Hatshepsut tomb-door effects `D1E6729E` come back with the same ids but `Slots.GetParentId` invalid; no script field holds them (`fx-restore restored=0`).
+- [inferred] the native door effect sits at zero offset on its slot (offset not read), so re-attaching at the recorded slot with a zero offset gives the vanilla pose; `IsSuccess` plus the parent read-back is the restore check. Check: `ea-pins-keep-egypt-rerun1-1211` (`recloud fx-reslot ... reslotted=N failed=0`, Temple `census=equal`); a visual check of a tomb door effect after a re-cloud would close the offset part.
+
