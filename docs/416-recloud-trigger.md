@@ -17,15 +17,26 @@ tight starts). Ledger docs/51 §813. Files: `RecloudTriggerCore.cs` (pure), `Clo
 - Save while pending: the job waits (RecloudCore.StepRuns); docs/370 §67 save-complete pages in changed out lots.
 - Harness (test only): `CloudedBornCheck("recloud-auto:off|on|now|status")`.
 
+## 1b. Stutter design and the refusal-input stamp (c716db986, 5ae18a320)
+- Pre-check first (cheap facts, no Sim walk), then the job walks in 1 ms slices (~700 steps, ~0.7 s of wall time spread over frames); one Destroy stays unsliced (counter 6280).
+- Stale stamp = the INPUTS of the refusal rules, not 1 m position cells: per household-scope Sim (UdPlayer) one word (near band, route-end band, on lot, queued target on lot, posture container on lot); other Sims only while on the lot; camera band; the lot in-use set; object ids vs the census (RcStale). A stamp change aborts the walk and retries (never commits stale; counter 6284).
+- Bands flip at the release radius minus kStampMarginM = 20 m (anchors 350 m, camera 370 m), so a Sim walking inside a band never aborts.
+- Not stamped: NPC routes elsewhere, the refs the walk reads, the census, seed+write.
+- Harness (test only): recloud-auto:stale-probe, recloud-auto:cam-home, status hh-out=; queue.ts cloudedrecloudauto is OFF per job except trigger jobs (recloudAuto true).
+- Idle: 120 s, 30 s tight [inferred] (I-813-1: 30 s is enough relief without thrash; no data yet).
+
 ## 2. Static review
 Diff read against §1: every rule maps to one core line, each with a mutant (25 killed, 0 survived). Household-scope Sims are
 only anchors; no household Sim is touched by the trigger itself.
+Static review of c716db986 + 5ae18a320 against 1b: RcGen reads only UdPlayer/household words and writes nothing; stale abort leaves the lot loaded; the three test ops refuse household, selectable and unknown-scope Sims and are off unless a harness call; each core rule has a mutant (74/74 killed: core 47, wiring 27).
 
 ## 3. Pre-mortem
 - Default ON: existing repros far from the household may see extra re-clouds after 120 s idle (mitigated: any harness re-cloud
   op quiets it 120 s; `recloud-auto:off` for repros that need a fixed world).
 - Each refused ask walks Sim references on the sim thread (~0.7 s worst, docs/370 §29): cooldown 10 min bounds it.
+- Stale rate now only on band crossings and camera moves: a camera pan near the lot aborts (retry 30 s); an NPC arriving on the lot aborts; walk ~700 steps at 1 ms.
+- Walk longer than expected (I-813-4 ~0.7 s) would spread over more frames: queue c3 reports job-max-step-us (target under 2 ms).
 - 370 m on small worlds may leave no candidate (no gain, no harm).
 
 ## 4. Tests
-`node tools/selftest/recloudtrigger/run.ts [--mutate]`. Queues: NOT WRITTEN yet (handoff docs/handoff/recloud-trigger-1211.md).
+`node tools/selftest/recloudtrigger/run.ts [--mutate]` (74/74). Queues (dry-run, 0 reachability errors, not armed): recloud-trigger-c1-1211 (out + save/reload), c2 (household 15 min, hh-out=0), c3 (stale walk), hitch (timing ABBA ON/OFF on Baseline-BP-Spring, -pc package with kCloudedBornIdentity off, needs quiet machine; the Baseline-BP-Spring save must be in Saves/). Generator tools/harness/gen/recloud-trigger-1211.mjs. Counters 6279-6284.
