@@ -615,7 +615,7 @@ async function main() {
     if (st !== 'PASS') console.log(tail(r.out));
   };
   const heavy = (f: string) => !!TIMEOUT_S[f];
-  const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 };
+  const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000, priority: process.env.TS3_SELFTEST_PRIORITY === '1' }; // priority: explicit, logged queue jump (selftest-lock.ts)
   const tPure = Date.now(); let pureS = 0;
   const slowN = Math.max(1, Math.floor(availableParallelism() / 4));
   try {
