@@ -1419,6 +1419,30 @@ namespace Ts3Fixes
             return twins;
         }
 
+        // docs/370 §220.4: EA's MovieSet.UpdateVisualState destroys the piece in its containment slot and makes a new random theme piece
+        // (a kept spawn, §17), so the marked piece reads missing. A marked MovieSetPiece (m*) that is gone and not on the lot now pairs with
+        // one kept MovieSetPiece (k*) sitting in that slot of the same MovieSet (mPar == kPar). Returns per mark row the kept row or -1.
+        // Only this EA-replaced class: any other missing object, or a piece with no replacement in its own set, still counts (differs).
+        public const string kMovieSetPiece = "Sims3.Gameplay.Objects.Decorations.Mimics.MovieSetPiece";
+        public const uint kMovieSetSlot = 0xA820F8A6;   // EA's Slots.GetContainedObject(ObjectId, 2820733094u) in UpdateVisualState
+        public static int[] MovieSetPair(ulong[] mIds, ulong[] mPar, bool[] mGone, Dictionary<ulong, bool> now, ulong[] kIds, string[] kCls, ulong[] kPar, bool[] kSlotted)
+        {
+            int[] r = new int[mIds.Length];
+            bool[] used = new bool[kIds.Length];
+            for (int i = 0; i < mIds.Length; i++)
+            {
+                r[i] = -1;
+                if (mPar[i] == 0 || !mGone[i] || now.ContainsKey(mIds[i])) continue;
+                for (int j = 0; j < kIds.Length; j++)
+                {
+                    if (used[j] || kCls[j] != kMovieSetPiece || kPar[j] != mPar[i] || !kSlotted[j] || now.ContainsKey(kIds[j])) continue;
+                    used[j] = true; r[i] = j; break;
+                }
+            }
+            return r;
+        }
+        public static string MovieSetPairLine(ulong lot, ulong mark, ulong kept, ulong par) { return "cloudedborn: movieset-paired lot=0x" + lot.ToString("X16") + " mark=0x" + mark.ToString("X16") + " kept=0x" + kept.ToString("X16") + " set=0x" + par.ToString("X16"); }
+
         // ---- docs/370 §41: CloudedHooks, the lot-object classifier keyed on hooks (interfaces, world-start initializers,
         // overrides), not class names, so EP, store and CC types get the rule of the hook they carry (§36.0 table H1-H9).
         // Fails closed: a world-start initializer type with no known rule, or a type from an assembly outside the catalogue
