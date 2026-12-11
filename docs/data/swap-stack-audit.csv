@@ -462,6 +462,7 @@ RhLiveGetJobHook.IsValidHook,ctx,IsValid,CloudedRabbitHoleLive.cs,IsValidOrig,?,
 RsReaderHook.ReadObjectsHook,PersistReader,ReadObjects,CloudedReadSlice.cs,ReadObjectsOrig,no,no path to a yield in 1 overload(s),CloudedReadSlice,keep
 RsLsmHook.BindHook,ScriptCore.LoadSaveManager,BindLoadedObject,CloudedReadSlice.cs,BindOrig,no,no path to a yield in 1 overload(s),CloudedReadSlice,keep
 RsLsmHook.EndHook,ScriptCore.LoadSaveManager,EndLoadObjects,CloudedReadSlice.cs,EndOrig,yes,LoadSaveManager::EndLoadObjects > PersistReader::ExecutePostLoads > .. 8 .. > StateMachineClient::RequestState,CloudedReadSlice,"keep, stub remap (SavedStacks.cs)"
+RzHook.DoUpdateHook,ResortManager,DoUpdate,CloudedResort.cs,DoUpdateOrig,yes,ResortManager::DoUpdate > Simulator::AddObject > .. 5 .. > SACS::SACS_AcquireDriverImpl,CloudedResort,"keep, stub remap (SavedStacks.cs)"
 RhAwayHooks.FindHook,Career,FindClosestCareerLocation,CloudedRhAway.cs,FindOrig,no,no path to a yield in 3 overload(s),CloudedRhAway,keep
 RhGateManagerHook.AcqHook,CareerManager,AcquireOccupation,CloudedRhGate.cs,AcqOrig,yes,CareerManager::AcquireOccupation > Career::TryDisplayingGetHiredUi > CareerSelectionModel::ShowCareerSelection > Simulator::Sleep,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"
 RhGateCareerHook.LeaveHook,Career,LeaveJob,CloudedRhGate.cs,LeaveOrig,yes,Career::LeaveJob > ActiveFireFighter::LeaveJobNow > .. 3 .. > StateMachineClient::RequestState,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"

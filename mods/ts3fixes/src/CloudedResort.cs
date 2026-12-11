@@ -27,6 +27,7 @@ namespace Ts3Fixes
 
         static readonly FieldInfo sRzChecked = typeof(ResortManager).GetField("mCheckedInSims", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly FieldInfo sRzOwner = typeof(ResortManager).GetField("mOwnerLot", BindingFlags.Instance | BindingFlags.NonPublic);
+        delegate void RzVoidFn();
         static readonly MethodInfo sRzDoUpdate = typeof(ResortManager).GetMethod("DoUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly Dictionary<ulong, int> sRzMissed = new Dictionary<ulong, int>();   // lot -> DoUpdate calls skipped while out
         static readonly Dictionary<ulong, string> sRzRating = new Dictionary<ulong, string>();   // lot -> rating when the first DoUpdate was skipped
@@ -106,7 +107,7 @@ namespace Ts3Fixes
             string before; if (!sRzRating.TryGetValue(id, out before)) before = "?"; sRzRating.Remove(id);
             try
             {
-                sRzDoUpdate.Invoke(rm, null);   // CbOut is false now: the hook runs EA's body
+                ((RzVoidFn)Bind(typeof(RzVoidFn), rm, sRzDoUpdate))();   // Fixes.Bind, not Invoke (Mono rejects a swapped target); CbOut is false now: the hook runs EA's body
                 sRzCaught++;
                 CbDiag("cloudedresort: catch-up lot=0x" + id.ToString("X16") + " missed=" + n + " closed=" + rm.Closed + " rating-before=" + before + " rating=" + rm.GetResortData().Rating + " same=" + (before == rm.GetResortData().Rating.ToString()));
             }
