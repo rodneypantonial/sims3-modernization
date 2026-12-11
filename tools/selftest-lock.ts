@@ -34,16 +34,22 @@ export function sharedDir(root: string): string {
 const readLock = (f: string): LockInfo | undefined => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return undefined; } };
 
 export type AcquireOpts = { file: string; worktree: string; timeoutMs: number; pollMs?: number; notifyMs?: number; maxAgeMs?: number; alive?: (pid: number) => boolean; log?: (s: string) => void; pid?: number;
-  check?: string; queueDir?: string };
+  check?: string; queueDir?: string; priority?: boolean };
 let seq = 0;
 // Exclusive lock, one TIMING check per hold (selftest-all). With queueDir, waiters take a FIFO ticket (<ms>-<pid>-<n> files): only the
 // oldest live ticket may take the lock, so a run that just released queues behind the others and runs interleave check by check.
 // Old-style holders (no `check`, whole TIMING phase, ticketless) still exclude us; waiting behind one does not count toward timeoutMs.
-// Returns a release function; throws on timeout.
+// priority: the ticket sorts ahead of every normal one (explicit, logged; ordered FIFO among priority tickets); never preempts a holder. Returns a release function; throws on timeout.
 export const acquireLock = (o: AcquireOpts) => take(o, [o.file], o.queueDir);
 // Counting semaphore: n slot files <dir>/slot-<i>, same holder JSON and stale recovery as the lock (SLOW checks, cores/4 per machine).
 // shortcut: no FIFO among slot waiters (a slot frees every few s); add tickets if a run is ever seen starving.
 export const acquireSlot = (o: AcquireOpts & { n: number }) => take(o, Array.from({ length: o.n }, (_, i) => join(o.file, `slot-${i}`)));
+
+// Machine-wide cap on heavy workers (gate-check dry-run workers of every gate-check at once; 2026-12-12): at most TS3_HEAVY_SLOTS (default 4)
+// hold a slot in <shared dir>/heavy; a waiter is one sleeping process polling once a second. Dead holders' slots are reclaimed (take).
+export const HEAVY_SLOTS = Math.max(1, Math.floor(Number(process.env.TS3_HEAVY_SLOTS)) || 4);
+export const acquireHeavy = (root: string, worktree: string, timeoutMs = 3_600_000, extra: Partial<AcquireOpts & { n: number }> = {}) =>
+  acquireSlot({ file: join(sharedDir(root), 'heavy'), n: HEAVY_SLOTS, worktree, timeoutMs, notifyMs: 300_000, check: 'heavy', log: s => console.error(s), ...extra });
 
 async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise<() => void> {
   const alive = o.alive ?? pidAlive, log = o.log ?? console.log, poll = o.pollMs ?? 1000, notify = o.notifyMs ?? 60_000, pid = o.pid ?? process.pid, maxAge = o.maxAgeMs ?? 7_200_000;
@@ -54,7 +60,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
   const stale = (h: LockInfo | undefined, f: string) => h ? (!alive(h.pid) || Date.now() - Date.parse(h.start) > maxAge) : (existsSync(f) && Date.now() - statSync(f).mtimeMs > 10_000);
   let ticket = '', ahead: LockInfo | undefined; // ahead: the live ticket we queue behind (named in the note and the timeout)
   const drop = () => { if (ticket) rmSync(ticket, { force: true }); held.delete(drop); };
-  if (queueDir) { mkdirSync(queueDir, { recursive: true }); ticket = join(queueDir, `${String(Date.now()).padStart(15, '0')}-${pid}-${++seq}`); writeFileSync(ticket, JSON.stringify(mine)); held.add(drop); }
+  if (queueDir) { mkdirSync(queueDir, { recursive: true }); ticket = join(queueDir, `${o.priority ? '-' : ''}${String(Date.now()).padStart(15, '0')}-${pid}-${++seq}`); writeFileSync(ticket, JSON.stringify(mine)); held.add(drop); if (o.priority) log(`selftest lock: PRIORITY ticket for ${o.worktree} (${o.check ?? ''}): takes the lock ahead of waiters, the current holder is not touched`); }
   const atHead = () => {
     if (!queueDir) return true;
     for (const n of readdirSync(queueDir).sort()) {
@@ -277,6 +283,10 @@ function selfCheck() {
     const lg: string[] = [];
     const rq = await acquireLock({ file: qf, queueDir: qd, worktree: 'h', check: 'x', timeoutMs: 1000, pollMs: 5, pid: 803, alive: p => p !== 4242, log: s => lg.push(s) });
     ok(/dropped stale ticket 000000000000001-4242-1/.test(lg.join()), `stale ticket dropped: ${lg}`); rq();
+    // priority ticket jumps a live normal ticket (logged); a normal one does not
+    writeFileSync(join(qd, '000000000000003-4444-1'), JSON.stringify({ pid: 4444, worktree: 'norm', start: new Date().toISOString(), check: 'k' }));
+    const lp: string[] = []; const rp = await acquireLock({ file: qf, queueDir: qd, worktree: 'vip', check: 'p', timeoutMs: 500, pollMs: 5, pid: 806, alive: () => true, log: s => lp.push(s), priority: true });
+    ok(/PRIORITY ticket for vip/.test(lp.join()), `priority logged: ${lp}`); rp(); rmSync(join(qd, '000000000000003-4444-1'));
     // a live ticket ahead and no lock file (that run is between checks): the timeout names the ticket's run, not "undefined"
     writeFileSync(join(qd, '000000000000002-4343-1'), JSON.stringify({ pid: 4343, worktree: 'ahead', start: 's', check: 'k' })); err = '';
     try { await acquireLock({ file: qf, queueDir: qd, worktree: 'i', check: 'y', timeoutMs: 60, pollMs: 5, pid: 805, alive: () => true, log: none }); } catch (e: any) { err = e.message; }
