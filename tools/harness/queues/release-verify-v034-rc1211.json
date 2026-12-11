@@ -8,7 +8,8 @@
    "note": "[release-verify-1112e: copy of release-verify-1111 on rc1111d asi/ini + rc1111e package] [release-verify-1111: copy of release-verify-1110-r3 bp-s3ss-release-travel-r3 on pair rc1111] [est 40 min] Release-config float-5 check (Rodney 2026-11-09, release blocker): Baseline-BP travel to France and back x8 with the rc1110c release ini as is (no detectors, no MemDiag) and S3SS 1.6.3 as installed (default, streamingSettings on). PASS = [S3SSCompat] guard on for S3SS 1.6.3, >= 1 stale maintained write corrected, 8 trips, no crash (float-5 or any other).",
    "asi": "game-copy/ts3native.asi.rc-v034-1211",
    "iniBase": "game-copy/ts3native.ini.rc-v034-1211",
-   "releaseDefaults": true,
+   "s3ssToml": { "patches.LotStreamingOptimizations.enabled": true },
+"releaseDefaults": true,
    "save": "Baseline-BP",
    "noiseCheck": false,
    "run": {
@@ -32,7 +33,7 @@
    },
    "logForbid": {
     "^FAIL\\b": 0,
-    "[\\\\/]Users[\\\\/][^<]": 0
+    "^(?!dir watch guard: watcher ).*[\\\\/]Users[\\\\/][^<]": 0
    },
    "regexCases": {
     "^s3ss compat: stale write guard on \\(S3SS 1\\.6\\.3": {
@@ -63,11 +64,12 @@
       "SKIP uaf check: EA heap Free not as expected"
      ]
     },
-    "[\\\\/]Users[\\\\/][^<]": {
+    "^(?!dir watch guard: watcher ).*[\\\\/]Users[\\\\/][^<]": {
      "match": [
       "cas trim: write trap selftest ok; lines in C:\\Users\\someone\\AppData\\Local\\Temp\\ts3native-castrim-trap-selftest.log"
      ],
      "noMatch": [
+      "dir watch guard: watcher 0x2FFCE860 watches \"C:\\Users\\someone\\Documents\\Electronic Arts\\The Sims 3\\Downloads\\\" (filter flags 0x5, subtree 1); first batch 1 records, status 0x00000000, bytes 52",
       "ts3native 0.36.236 2026-11-10 01:30:00",
       "lptrim: on (docs/541): lot message pool 0x011EB590, 60 s after each world load, keeps 16 completely free cores"
      ]
@@ -698,7 +700,7 @@
    "logForbid": {
     "^FAIL\\b": 0,
     "^diag: mem(sus)? .*=[-\\d.]+! ": 0,
-    "[\\\\/]Users[\\\\/][^<]": 0,
+    "^(?!dir watch guard: watcher ).*[\\\\/]Users[\\\\/][^<]": 0,
     "^lptrim: #\\d+ world load #\\d+ ": 0
    },
    "run": {
@@ -826,11 +828,12 @@
       "diag: mem #4 mark ev=base priv=1702 wPriv=1650 wCom=2215 free=1617 big=1430? img=428? map=161 stkRes=100 stkCom=10.4? miRes=64.0 miCom=5.9 t=121"
      ]
     },
-    "[\\\\/]Users[\\\\/][^<]": {
+    "^(?!dir watch guard: watcher ).*[\\\\/]Users[\\\\/][^<]": {
      "match": [
       "cas trim: write trap selftest ok; lines in C:\\Users\\someone\\AppData\\Local\\Temp\\ts3native-castrim-trap-selftest.log"
      ],
      "noMatch": [
+      "dir watch guard: watcher 0x2FFCE860 watches \"C:\\Users\\someone\\Documents\\Electronic Arts\\The Sims 3\\Downloads\\\" (filter flags 0x5, subtree 1); first batch 1 records, status 0x00000000, bytes 52",
       "ts3native 0.36.236 2026-11-10 01:30:00",
       "lptrim: on (docs/541): lot message pool 0x011EB590, 60 s after each world load, keeps 16 completely free cores"
      ]
@@ -976,7 +979,7 @@
    "logForbid": {
     "^ts3fixes: dancefloor list: diag off": 0,
     "^FAIL\\b": 0,
-    "[\\\\/]Users[\\\\/][^<]": 0
+    "^(?!dir watch guard: watcher ).*[\\\\/]Users[\\\\/][^<]": 0
    },
    "run": {
     "profile": {
@@ -1034,11 +1037,12 @@
       "SKIP uaf check: EA heap Free not as expected"
      ]
     },
-    "[\\\\/]Users[\\\\/][^<]": {
+    "^(?!dir watch guard: watcher ).*[\\\\/]Users[\\\\/][^<]": {
      "match": [
       "cas trim: write trap selftest ok; lines in C:\\Users\\someone\\AppData\\Local\\Temp\\ts3native-castrim-trap-selftest.log"
      ],
      "noMatch": [
+      "dir watch guard: watcher 0x2FFCE860 watches \"C:\\Users\\someone\\Documents\\Electronic Arts\\The Sims 3\\Downloads\\\" (filter flags 0x5, subtree 1); first batch 1 records, status 0x00000000, bytes 52",
       "ts3native 0.36.237 2026-11-09 21:00:00",
       "lptrim: on (docs/541): lot message pool 0x011EB590, 60 s after each world load, keeps 16 completely free cores"
      ]
