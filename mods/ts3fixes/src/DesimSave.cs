@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
@@ -10,6 +11,7 @@ using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using Sims3.UI;
 using UD = Ts3Fixes.UnloadDesimCore;
+using FC = Ts3Fixes.FarCareerCore;
 
 namespace Ts3Fixes
 {
