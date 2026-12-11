@@ -300655,6 +300655,10 @@
     "note": "NOT RUN (2026-12-11, feature/clouded-houseboat-live-1211). Live path: Isla Paradiso first visit, first family (owns no boat), the live feed takes a docked NPC unit out unasked, pairing, ports, page-in, in-differ 0, save/reload, departure gate. The sail alarm is kept across the early page-in (log: live sail alarm kept).",
     "expect": "live feed port=... answer recloud unit out >=1; recloud unit out x>=1, hull detached, rebind id=same, recloud in census=equal; status in-differ 0; pairing bad=0; ports clouded=0; depart-soon refused or taken",
     "regexCases": {
+      "cloudedhouseboats: household boats owned=0 home=land$": {
+        "match": ["cloudedhouseboats: household boats owned=0 home=land"],
+        "noMatch": ["cloudedhouseboats: household boats owned=1 home=land", "cloudedhouseboats: household boats unknown owned=1 home=unknown", "cloudedhouseboats: household boats owned=0 home=boat"]
+      },
       "^recloud: begun recloud-unit-npc$": {
         "match": [
           "recloud: begun recloud-unit-npc"
@@ -300829,6 +300833,17 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+            "args": [
+              "household-boat"
+            ]
+          },
+          "mustMatch": "cloudedhouseboats: household boats owned=0 home=land$",
+          "note": "the played family must own no boat and live on land (else the live feed has nothing to take and a household boat would be untouched): fails here, before the wait"
+        },
+        {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"

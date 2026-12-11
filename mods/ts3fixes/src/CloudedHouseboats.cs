@@ -188,6 +188,18 @@ namespace Ts3Fixes
                     }
                     return "cloudedhouseboats: pairing hulls=" + n + " ok=" + ok + " bad=" + (n - ok) + " alarm armed=" + armed + (bad.Length > 0 ? " bad hulls" + bad : "");
                 }
+                if (op == "household-boat")   // the played family: boats it owns, and whether it lives on one (the live-feed repro needs 0 / land); unknown household counts as owning
+                {
+                    Household ah = Household.ActiveHousehold;
+                    if (ah == null) return "cloudedhouseboats: household boats unknown owned=1 home=unknown";
+                    int owned = 0;
+                    foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
+                    {
+                        Lot hb = h == null || h.HasBeenDestroyed ? null : h.GetHouseboatLot();
+                        if (hb != null && hb.Household == ah) owned++;
+                    }
+                    return "cloudedhouseboats: household boats owned=" + owned + " home=" + (ah.LotHome != null && ah.LotHome.IsHouseboatLot() ? "boat" : "land");
+                }
                 if (op == "ports")
                 {
                     int hh = 0, listed = 0, clouded = 0;
