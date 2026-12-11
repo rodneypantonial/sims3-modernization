@@ -9641,3 +9641,10 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [inferred] Re-taking re-cloud keep rows every settle pass gives the page-out values of the settled state (§207); not run.
 - [inferred] A settle pass that waits only for unreplayed checks after the first pass keeps save time close to the old single drain
   (forced checks' tails no longer hold later passes); `save-barrier: passes= ms=` lines will show it.
+- [verified, our code] §218.1: the save-load defer path dropped `CL_KEEPS` at stage, file and load; now carried and refused for
+  deferral (why 14). Selftest + mutant.
+- [inferred] A born keep lot is staged as a defer row at a save (`CbStateMk` counts its live kept objects > 0) and its kept objects
+  keep their ids in the save, so the reload's keep page-in with the world file's cloud lines drops only the clouded rest. Needs
+  `sb-keeprow-defer-sv` (keep-rows line manifest >= 1, no foreign / census differs lines).
+- [inferred] `ClReadList` at a save load reads the world file's list as at a first visit; a changed world file refuses and removes the
+  list (existing behaviour), then the keep page-in counts 0 kept objects and stays born (-7) rather than doubling kept objects.

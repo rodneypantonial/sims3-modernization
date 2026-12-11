@@ -9075,3 +9075,28 @@ half-done at the write). Ledger §805-§808. No new switch: `kCloudedSaveComplet
   7 mutants (skip settle, snapshot before settle, commit on failure, no freeze, travel thaws, no cap log, policy) all killed.
 - **Queue:** `tools/harness/queues/ea-save-barrier-matrix-1211.json` (correctness, full save matrix, dry-run only, not armed); runs
   after the v0.3.4 RC.
+
+### 218.1 Deferred keep rows: save-load deferral dropped CL_KEEPS (2026-12-11, built, offline selftest, NOT RUN)
+
+Gap found by the Steam side. A born keep lot (`[Clouded] KeepObjects=1`, §56: rabbit holes / role givers live, the rest out) still
+holds its kept objects at a save, so `CslStage` lists it as a save-load defer row, and its born row also goes into the manifest.
+[verified, our code] The keep bit was dropped at all three steps of the defer path: native stage `ClIcDeferStage` op 1/4 set only
+`CL_VACANT`, `ClDeferFormat` wrote `flags & CL_VACANT`, and the load thunk masked the row to `CL_VACANT`. So the reload skipped the
+lot whole (kept objects missing until the deferred page-in) and then paged it in whole from the save, which holds the kept objects
+only: no keep row + clouded rest. The manifest row itself keeps every flag (`ClFormat`), but nothing on a save load read the world
+file's cloud lines, so its keep page-in counted 0 kept objects.
+
+Fix (native only, no new switch, no managed change):
+- `ClIcDeferStage`: a staged lot that is a born keep row of this session (in the set, not `CL_SLDEF`) keeps `CL_KEEPS`.
+- `ClDeferRowFlags`: the defer file writes `CL_VACANT | CL_KEEPS` (flags column, 16 = keep row). Same `# clouded defer 1` header:
+  an older file has no 16 and defers as before; an older build reading a new file masks to `CL_VACANT` (old behaviour).
+- `ClDeferKeepWhy`: at the save load a listed keep row is never deferred (why 14, `g_clWhy` grew to 15): it loads from the save
+  (its kept objects) and its manifest row clouds the rest (`ClReloadTakes` takes it: objects > 0, written foreign).
+- `ClOpenImpl`: when a manifest row with `CL_KEEPS` is taken, `ClReadList(src)` loads the world file's cloud lines for the keep
+  page-in, and one line `clouded: saveload keep-rows manifest=N deferred-refused=M cloud=C` is logged.
+- Sidecars only (defer file, manifest); nothing in the .sims3. Household: unchanged (the defer list never holds household homes).
+- Proof: native selftest `TestCloudedSaveLoad` round-trips a keep row through `ClDeferFormat` / `ClParseList`, checks why 14 and an
+  older file without the bit; mutant (`ClDeferRowFlags` back to `CL_VACANT`) fails the assert. Build: EA asi
+  `ts3native.asi.clouded-save-barrier-1211-ea169` re-registered (sha256 341efcfe...). Queue job `sb-keeprow-defer-sv` in
+  `ea-save-barrier-matrix-1211.json` (KeepObjects=1, saveload repro, requires the keep-rows line with manifest >= 1); dry-run parses,
+  preflight refuses only the missing kit files (as every job there). Ledger §808.

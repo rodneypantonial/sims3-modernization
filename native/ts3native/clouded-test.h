@@ -38,6 +38,15 @@ static void TestCloudedSaveLoad() {
     assert(k > 0 && ClDeferHead(buf, k, &g, &t) && g == 0x1122334455667788ull && t == 0x42);
     assert(ClParseList(buf, k, back, 3) == 2 && back[0].id == 0x4F3A21 && back[0].count == 12 && back[0].census == 0xABCD && back[1].id == 0x99);
     assert(back[0].flags == 0 && back[1].flags == CL_VACANT);
+    {   // docs/370 §218.1: the keep bit survives the defer file (it was dropped: the reload skipped the keep lot whole)
+        ClLot kl[2] = {{0x77, 4, 1, 0, CL_KEEPS | CL_FOREIGN | CL_PAGED}, {0x78, 5, 1, 0, CL_VACANT}};
+        ClLot kb[2];
+        const int kk = ClDeferFormat(buf, sizeof buf, 1, 2, kl, 2);
+        assert(kk > 0 && ClParseList(buf, kk, kb, 2) == 2 && kb[0].flags == CL_KEEPS && kb[1].flags == CL_VACANT);
+        assert(ClDeferKeepWhy(kb[0].flags) == 14 && ClDeferKeepWhy(kb[1].flags) == 0);  // a keep row is never deferred
+        const char* old = "# clouded defer 1 guid=0000000000000001 ticks=0000000000000002\n0000000000000077 4 00000001 0 0\n";  // an older file: no keep bit
+        assert(ClParseList(old, strlen(old), kb, 2) == 1 && ClDeferKeepWhy(kb[0].flags) == 0);  // deferred as before
+    }
     assert(!ClDeferHead("# clouded born-skip 1 size=1 time=2\n", 34, &g, &t));
     assert(ClDeferMatchPure(7, 9, 7, 9) == 1 && !ClDeferMatchPure(7, 9, 7, 8) && !ClDeferMatchPure(7, 9, 6, 9) && !ClDeferMatchPure(0, 0, 0, 0));  // no list: never
     // rows: id 0 ok + stack 4, 1 bind fails, 2 component +0x20 (skipped), 3 component +0x22 (bound, flagged), 5 gone, 6 no component
