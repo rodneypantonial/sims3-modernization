@@ -9686,3 +9686,11 @@ Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), 
 | I-803-4 | 410 §4.3 | `farsimnraas` matters only while NRaas StoryProgression is loaded, so the gate checks it only when `FsnSp() < 0` | FS-14 stand-down read in FarSimNraas.cs [verified, code]; the effect on installs without NRaas inferred | gate line on BP (no NRaas): `far gate open` with `farsimnraas` off | open | closed on farsimnraas | inferred |
 
 Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 6247 gate first-missing index, 6248 kept total; `unloaddesimfarsave` default ON, acts only with the gate open). Queues `clouded-far-gate-1208y`, `clouded-savematrix-1208y` (NOT RUN).
+
+## 810. Cloud venues and resorts (2026-12-11, docs/415; built, not run)
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-810-1 | 415 §1 | The SV 28 "untagged venue" lots are not a hold: B3 + lever 1 already lift them in game; the matrix "OPEN" is an offline limit (record v32 has no sub type) | live 12-09 logs: 26/28 marked, 10 untagged `equal=yes`, page-in mismatches 0 [verified, counted] | `sv-venuetype` | `venuetype mark no 0 page-in no 0` | any mismatch | built |
+| I-810-2 | 415 §2 | Only `DailyUpdate -> DoUpdate` harms a born resort; hourly check, bubbles, degradation and NPC feeding are inert without controllable Sims or buffets | decompiled ResortManager [verified] | `ip-resort-daily` | skipped>=1, caught-up>=1 fail 0, `closed=False` | script error, closed=True after catch-up | built |
+| I-810-3 | 415 §2 | One DoUpdate at page-in equals the daily updates a loaded resort would have run (idempotent per day) | DoUpdate body not traced for per-day accumulation [inferred] | catch-up line `rating-before` vs `rating`, `same=` | same=True on an unvisited resort | same=False with no cause | open |
+| I-810-4 | 415 §2 | A household-owned or checked-in resort stays loaded (fact keep, skip False) | code + selftest [verified]; live only in a test world via `resort-own` | `ip-resort-owned` | fact=keep skip=False | fact=born | built |
