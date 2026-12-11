@@ -8418,3 +8418,13 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 |---|---|---|---|---|---|---|---|
 | I-802-1 | 410 §1 | No rewind snapshot survives a game start (process memory in rewind-spike serve), so per-world snapshots are per queue run | docs/270 design (in-process restore) | a queue run: the first job per world is fresh, later ones rewind | later jobs `start: rewind` | a snapshot reused across launches | inferred |
 | I-802-2 | 410 §1 | Each later job of a world saves ~5-8 min (one or two cold loads, measured §0) minus ~8 s | §0 medians, docs/270 §26 | next clouded chain written by snapshot-worlds.ts | row start rewind, minutes down | refusals / fresh fallbacks | inferred |
+
+## 829. World liveness with clouding and far-sim ON (2026-12-11, docs/1002; static only, nothing built or run)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-829-1 | 1002 §2 | Far, de-sim'd and held NPCs lower the live NPC count near the camera, streets and venues below 0.9 of vanilla | autonomy only on instantiated Sims (Sim.cs:46289); S2 target scaled by Actors.Count (Autonomy.cs:2407) | queue `world-liveness-abba-1211`, L1 / L2 / L5 | ratio >= 0.9 | ratio < 0.9 | inferred |
+| I-829-2 | 1002 §2 | Autonomous visitor arrivals at the household per sim-day drop with far-sim ON | VisitLot is meta autonomy (VisitLot.cs:24); no far picker trigger on the takeover lane | same queue, L3 / L4 | ratio >= 0.9 | ratio < 0.9 | inferred |
+| I-829-3 | 1002 §2 | S4 `unloaddesimfarblock` never blocks a household visit, it only ends NPC-lot visits early | UnloadDesimCore.cs:94 needs home != visited lot; clouded lots are never household lots (docs/370 mark rules) | `world-liveness-s4-1211` L3 equal, page-in census of the visited lot | L3 ratio >= 0.9 | L3 drop | inferred |
+| I-829-4 | 1002 §2 | A paged-out venue leaves `Autonomy.PublicMetaObjects` until a destination hook pages it in | docs/370 §43 H1-H10 design | read `PublicMetaObjects` add/remove sites vs CloudedCore | not in the set while out | stays in the set | inferred |
+| I-829-5 | 1002 §2 | NPCs held at load (out NPC homes) are the largest single drop in `Actors.Count` | `UhHoldAtLoad` on the takeover lane | L7 / L8 at t=0, ON vs OFF | L8 small vs L7 | L8 large | inferred |
