@@ -71,6 +71,11 @@ static class HbSailTest
         Check(HbSailCore.PageOut(true, true, 1, 3, 3) == HbSailCore.kPageDrop, "boat object dropped: refused");
         Check(HbSailCore.PageOut(true, true, 0, 3, 2) == HbSailCore.kPageOmit && HbSailCore.PageOut(true, true, 0, 3, -1) == HbSailCore.kPageOmit
             && HbSailCore.PageOut(true, true, 0, 0, 0) == HbSailCore.kPageOmit, "native would write a kept object: refused");
+        Check(!HbSailCore.DropUnsafe(7, 1, 2, true, true, false, 7) && !HbSailCore.DropUnsafe(7, 1, 2, false, false, false, 7), "plain object / native-only object may be written");
+        Check(HbSailCore.DropUnsafe(1, 1, 2, true, true, false, 1) && HbSailCore.DropUnsafe(2, 1, 2, false, false, false, 2), "hull / gangway id with an unexpected type: refused");
+        Check(HbSailCore.DropUnsafe(7, 1, 2, true, true, true, 7), "another boat: refused");
+        Check(HbSailCore.DropUnsafe(7, 1, 2, true, true, false, 1), "record id and object id differ: refused");
+        Check(HbSailCore.DropUnsafe(7, 1, 2, true, false, false, 7), "unreadable script object: refused");
         Check(HbSailCore.TwinHull(9, 1, 2, 9) && !HbSailCore.TwinHull(9, 1, 1, 9) && !HbSailCore.TwinHull(9, 1, 2, 8) && !HbSailCore.TwinHull(0, 1, 2, 0), "twin hull");
         Check(HbSailCore.MayUnpair(4, 4) && !HbSailCore.MayUnpair(4, 5), "only the port's own gangway unpairs");
 

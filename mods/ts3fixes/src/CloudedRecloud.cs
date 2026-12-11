@@ -1268,7 +1268,7 @@ namespace Ts3Fixes
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
             if (why == null) why = RcUnitRefusal(lot);   // docs/370 §65.11: the §55 ext word (houseboat unit) is not carried through a page row
-            if (why == null) kinds = RcPageSet(vector, kept, out why);
+            if (why == null) kinds = RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why);   // docs/394 §15: a live hull is a token in the page, never a copy
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7

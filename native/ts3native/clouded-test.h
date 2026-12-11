@@ -179,6 +179,8 @@ static void TestClCacheRandom(int* gapDup, int* gapLayer) {
 }
 
 #include "clouded-offload-test.h"  // TestClOffload (docs/395)
+static int g_clTestWrites;
+static DWORD __fastcall ClTestWrite(DWORD, DWORD, DWORD, DWORD, DWORD) { return g_clTestWrites++, 1; }
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
@@ -307,6 +309,19 @@ static void TestClouded() {
             g_clOmit[g_clOmitN].lot = L, g_clOmit[g_clOmitN].obj = 7, g_clOmitN++;
             g_clOmit[g_clOmitN].lot = M, g_clOmit[g_clOmitN].obj = 8, g_clOmitN++;
             assert(ClOmits(L, 7) && !ClOmits(L, 8) && !ClOmits(M, 7) && !ClOmits(0, 7) && ClOmitCount(L) == 1);
+            {   // the record hook: only the listed id, only while that lot's page is written; anything else reaches EA's writer
+                DWORD rec[4] = {0, 0, 7, 0};
+                const DWORD r = (DWORD)(uintptr_t)rec, fn = g_clWrecFn;
+                g_clWrecFn = (DWORD)(uintptr_t)&ClTestWrite, g_clTestWrites = g_clOmitted = 0, g_clOmitLot = L;
+                assert(ClWriteRecord(1, 0, r, 2, 3) == 0 && g_clOmitted == 1 && g_clTestWrites == 0);
+                rec[3] = 1;  // same low half, another id
+                assert(ClWriteRecord(1, 0, r, 2, 3) == 1 && g_clOmitted == 1 && g_clTestWrites == 1);
+                rec[3] = 0, rec[2] = 8;
+                assert(ClWriteRecord(1, 0, r, 2, 3) == 1 && g_clOmitted == 1 && g_clTestWrites == 2);
+                rec[2] = 7, g_clOmitLot = 0;  // another lot's save, or EA's own
+                assert(ClWriteRecord(1, 0, r, 2, 3) == 1 && g_clOmitted == 1 && g_clTestWrites == 3);
+                g_clWrecFn = fn, g_clOmitted = 0;
+            }
             assert(ClOmitOk(0, false, 0, 0) && ClOmitOk(2, true, 2, 2) && ClOmitOk(2, true, 1, 1));
             assert(!ClOmitOk(2, false, 2, 2) && !ClOmitOk(2, true, 2, 1) && !ClOmitOk(1, true, 0, 1));
             assert(ClRckRecount(4, CL_PAGED | CL_KEEPS, 1) && !ClRckRecount(5, CL_PAGED | CL_KEEPS, 1) && !ClRckRecount(4, CL_PAGED, 1));

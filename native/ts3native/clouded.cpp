@@ -1208,9 +1208,10 @@ static DWORD __fastcall ClCreateGate(DWORD svc, DWORD, DWORD a1, DWORD a2, DWORD
 // docs/394 §15: ObjectService_WriteToStream 0x939220, only call in the lot writer 0xC6F520 at 0xC6F9B4 (thiscall, 3 args, ret 0xC, al 0 =
 // EA seeks back to before the record's id and does not count it) [verified]. TreeDropDiag shares the site: whichever hooks first owns it.
 static const DWORD CL_WREC_SITE = TS3A(0x00C6F9B4), CL_WREC_FN = TS3A(0x00939220);
+static DWORD g_clWrecFn = CL_WREC_FN;  // selftest replaces it
 static DWORD __fastcall ClWriteRecord(DWORD svc, DWORD, DWORD obj, DWORD stream, DWORD a3) {
     if (g_clOmitLot && ClOmits(g_clOmitLot, CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32)) return g_clOmitted++, 0;
-    return ((DWORD(__fastcall*)(DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)CL_WREC_FN)(svc, 0, obj, stream, a3);
+    return ((DWORD(__fastcall*)(DWORD, DWORD, DWORD, DWORD, DWORD))(uintptr_t)g_clWrecFn)(svc, 0, obj, stream, a3);
 }
 static const CallSite kClWriteSite[] = {{CL_WREC_SITE, CL_WREC_FN, (void*)ClWriteRecord}};
 static const CallSite kClKeepSite[] = {{CL_CREATE_SITE, CL_CREATE_FN, (void*)ClCreateGate}};

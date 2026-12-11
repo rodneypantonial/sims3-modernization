@@ -48,6 +48,13 @@ namespace Ts3Fixes
             return nativeOmits == kept && kept > 0 ? kPageOk : kPageOmit;
         }
 
+        // a record that goes in the page may be a boat's: the named hull / gangway id whatever its type, any hull or gangway, or a script
+        // object that cannot be read or answers another id (unsure counts as a boat)
+        public static bool DropUnsafe(ulong id, ulong hull, ulong gangway, bool hasProxy, bool resolved, bool boat, ulong objectId)
+        {
+            return id == hull || id == gangway || boat || (hasProxy && (!resolved || objectId != id));
+        }
+
         // a destroyed hull keeps the deck lot alive when another live hull names the same lot (a twin, never the owner)
         public static bool TwinHull(ulong lot, ulong me, ulong other, ulong otherLot) { return lot != 0 && other != me && otherLot == lot; }
 

@@ -393,6 +393,7 @@ FpoEtHook.TypeHook,sFpoEtModel,ChangeLotType,CloudedFrozenPageOut.cs,TypeOrig,?,
 FpoEtBin.BulldozeHook,sFpoBinCommon,BulldozeLot,CloudedFrozenPageOut.cs,BulldozeOrig,?,not found in the index: sFpoBinCommon::BulldozeLot,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
 HsHullHook.NpcMoveHook,Houseboat,NpcMovePortCallback,CloudedHbSail.cs,NpcMoveOrig,yes,Houseboat::NpcMovePortCallback > Houseboat::PushSimToMoveHouseboatToPort > .. 6 .. > StateMachineClient::RequestState,---- hooks,"keep, stub remap (SavedStacks.cs)"
 HsHullHook.DisposeHook,Houseboat,Dispose,CloudedHbSail.cs,DisposeOrig,yes,Houseboat::Dispose > Houseboat::StopIdle > StateMachineClient::RequestState,---- hooks,"keep, stub remap (SavedStacks.cs)"
+HsGangwayHook.DisposeHook,Gangway,Dispose,CloudedHbSail.cs,DisposeOrig,yes,Gangway::Dispose > GameObject::Dispose > .. 6 .. > StateMachineClient::RequestState,CloudedHbSail,"keep, stub remap (SavedStacks.cs)"
 CbHomesHooks.DeedsHook,TravelUtil,ProcessDeedsAndMoveInHousehold,CloudedHomesAtLoad.cs,DeedsOrig,yes,TravelUtil::ProcessDeedsAndMoveInHousehold > TravelUtil::ChooseHomeLot > Simulator::Sleep,CloudedHomesAtLoad,"keep, stub remap (SavedStacks.cs)"
 CbHomesHooks.UniHook,TravelUtil,MoveIntoUniversityHousehold,CloudedHomesAtLoad.cs,UniOrig,yes,TravelUtil::MoveIntoUniversityHousehold > Lot::CleanUpForMoving > .. 2 .. > StateMachineClient::RequestState,CloudedHomesAtLoad,"keep, stub remap (SavedStacks.cs)"
 CiFindHook.FindHook,SimDescription,Find,CloudedIdentityUrn.cs,FindOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep

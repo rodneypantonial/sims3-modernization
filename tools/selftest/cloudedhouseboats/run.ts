@@ -63,7 +63,7 @@ const need: [string, string, string][] = [
   [unit, 'lot.ParentToHouseboat(hull);', 'hull re-parents its lot after page-in'],
   [unit, 'if (RcIsOut(hb.LotId)) return dock;', 'a retry picks the unit whose houseboat lot is already out'],
   [rc, 'if (RcUnitLifted(lot.LotId)) return null;', 'unit refusal lifted only for the op members'],
-  [rc, 'string hullWhy = RcHullsOut(vector);', 'hull detach before the port destroys'],
+  [rc, 'string hullWhy = RcHullsOut(rkDrop);', 'hull detach before the port destroys'],
   [rc, 'RcHullRebind();', 'rebind on page-in'],
   [rc, 'CloudedHouseboatsCore.Fallback(Simulator.GetProxy(og), Simulator.GetProxyPreInit(og))', 'tokens resolve objects paged in but not yet started'],
   [born, 'HlStep();', 'live feed step'],

@@ -309,7 +309,7 @@ namespace Ts3Fixes
                 Houseboat me = (Houseboat)(object)this;
                 try
                 {
-                    ulong lot = HsTwinHull(me) ? 0UL : me.GetHouseboatLotId();
+                    ulong lot = HsLiveOn() && HsTwinHull(me) ? 0UL : me.GetHouseboatLotId();
                     if (HbOn() && CbIndex(lot) >= 0) { PatchCounters()[kHsDisposePage]++; HbPageUnit(lot, HbUnitBorn(lot), "hbsail hull dispose"); }
                 }
                 catch (Exception x) { HsLog("hbsail: dispose page-in threw " + x.GetType().Name); }

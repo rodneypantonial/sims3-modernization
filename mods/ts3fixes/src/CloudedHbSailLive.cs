@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Objects.Island;
 using Sims3.SimIFace;
@@ -51,7 +52,13 @@ namespace Ts3Fixes
             HsKeep k;
             if (!sHsKeepPort.TryGetValue(port, out k)) return null;
             int bad = 0;
-            foreach (ulong o in drop) { GameObject g = RcObj(o); if (g is Houseboat || g is Gangway) bad++; }
+            foreach (ulong o in drop)
+            {
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+                object t = p == null ? null : p.Target;
+                var g = t as GameObject;   // a destroyed object still counts: its record is in the lot vector
+                if (HbSailCore.DropUnsafe(o, k.Hull, k.Gangway, p != null, t != null, t is Houseboat || t is Gangway, g == null ? o : g.ObjectId.Value)) bad++;
+            }
             uint lo = Lo(port), hi = Hi(port);
             foreach (ulong o in k.Kept.Keys) CloudedIc.RcKeep(5, lo, hi, Lo(o), Hi(o));
             // a hull that is not in the lot's vector (docs/370 §206) is neither written nor dropped: as safe as a kept one
@@ -133,7 +140,7 @@ namespace Ts3Fixes
                 Gangway me = (Gangway)(object)this;
                 try
                 {
-                    Houseboat h = me.GetHouseboat();
+                    Houseboat h = HsLiveOn() ? me.GetHouseboat() : null;
                     Gangway p = h == null ? null : h.GetPortGangway();
                     if (p != null && !HbSailCore.MayUnpair(p.ObjectId.Value, me.ObjectId.Value)) me.UnsetHouseboat();
                 }
