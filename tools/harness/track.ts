@@ -69,8 +69,8 @@ export function descendants(all: Proc[], root: number) {
 }
 
 // classification (exported for the self-check)
-// backlog/started/: chain scripts the idle watchdog started (idle-watchdog.ts, docs/409)
-const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/](?:backlog[\\/]started[\\/])?[\w.-]+)\.sh)\b/;
+// backlog/ and backlog/started/: waiters run in place from backlog/, the watchdog's own starts from started/ (idle-watchdog.ts, docs/409)
+const CHAIN = /([\w.-]*(?:chain-[\w.-]*|mono-loop[\w.-]*|probe-out[\\/]queue[\\/](?:backlog[\\/](?:started[\\/])?)?[\w.-]+)\.sh)(?![\w.-])/;
 export function classify(all: Proc[], self = process.pid) {
   // never list or kill ourselves or our ancestors (the calling shell's command line names the chain script too)
   const byPid = new Map(all.map(p => [p.pid, p])), mine = new Set<number>();
@@ -372,6 +372,7 @@ if (import.meta.main) {
       assert.deepEqual(c.chains.map(p => [p.pid, p.script]), [[10, 'chain-mono.sh']], 'outermost chain bash only');
       assert.deepEqual(c.queues.map(p => p.queue), ['mono-x']);
       assert.deepEqual(classify([{ pid: 90, ppid: 1, name: 'bash.exe', cmd: 'bash C:/r/probe-out/queue/backlog/started/20261211T150000Z-10-night.sh' }, { pid: 91, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/10-night.sh.txt' }], 0).chains.map(p => [p.pid, p.script]), [[90, '20261211T150000Z-10-night.sh']], 'watchdog-started backlog chain counts');
+      assert.deepEqual(classify([{ pid: 92, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/05-rc-rerun.sh' }], 0).chains.map(p => [p.pid, p.script]), [[92, '05-rc-rerun.sh']], 'waiter run in place from backlog/ counts');
       assert.deepEqual(c.tails.map(t => t.orphan), [true, false]);
       // caller chain: bash 30 (cmd names the script) -> node 31 = self: neither listed
       const caller = [...ps, { pid: 30, ppid: 1, name: 'bash.exe', cmd: 'bash -c "node track.ts switch probe-out/queue/mono-loop.sh"' }, { pid: 31, ppid: 30, name: 'node.exe', cmd: 'node track.ts' }];

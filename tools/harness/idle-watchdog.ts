@@ -102,6 +102,9 @@ function ensureSnap(dir: string, it: Item) {
 // null = ready, else why not
 export function notReady(dir: string, root: string, it: Item, all: Proc[]): string | null {
   if (it.bad) return it.bad;
+  // a live bash already runs/waits as this very script (a waiter started by hand from backlog/): never a second copy
+  const live = all.find(p => /^(bash|sh)(\.exe)?$/i.test(p.name) && !/\bwait-chain\b/.test(p.cmd) && new RegExp(`backlog[\\\\/]${it.file.replace(/\./g, '\\.')}(?![\\w.-])`).test(p.cmd));
+  if (live) return `already running as pid ${live.pid}`;
   const miss = (it.needs ?? []).filter(p => !existsSync(join(root, p)));
   if (miss.length) return `needs missing: ${miss.join(', ')}`;
   if (it.afterPid && all.some(p => p.pid === it.afterPid && (!it.afterPidStart || p.start === it.afterPidStart))) return `after pid ${it.afterPid} still running`;
@@ -200,7 +203,7 @@ export function tick(e: Env): string {
 function status(e: Env) {
   const items = backlog(e.dir);
   console.log(`backlog (${join(e.dir, 'backlog')}): ${items.length ? '' : 'empty'}`);
-  const all = items.some(it => it.afterPid) ? e.procs() : [];
+  const all = e.procs();
   for (const it of items) console.log(`  ${it.file}: ${notReady(e.dir, e.root, it, all) ?? 'ready'}`);
   let st: State = {}; try { st = JSON.parse(readFileSync(join(e.logDir, 'state.json'), 'utf8')); } catch { /* none */ }
   console.log(`last ticks:${st.ticks?.length ? '' : ' none'}`);
@@ -267,6 +270,14 @@ async function selfCheck() {
     ps = [{ pid: 77, ppid: 1, name: 'node.exe', cmd: 'node x', start: '2026-12-11T20:00:00' }];
     assert.match(tick(e), /40-p\.sh \(after pid 77 still running\)/);
     ps = [{ pid: 77, ppid: 1, name: 'node.exe', cmd: 'node y', start: '2026-12-11T23:00:00' }]; assert.match(tick(e), /^started 40-p\.sh/); ps = [];
+    // a hand-started waiter runs backlog/NN-x.sh in place: busy, and its item is never started a second time
+    rmSync(join(q, 'job-running'), { force: true }); drop('50-w.sh'); now += 5 * MIN;
+    const waiterPs: Proc[] = [{ pid: 55, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/backlog/50-w.sh' }];
+    ps = waiterPs; assert.match(tick(e), /^busy: chain 50-w\.sh/);
+    assert.equal(notReady(q, root, { file: '50-w.sh', nn: 50, name: 'w' }, waiterPs), 'already running as pid 55');
+    assert.equal(notReady(q, root, { file: '50-w.sh', nn: 50, name: 'w' }, [{ ...waiterPs[0], cmd: 'bash x.sh wait-chain backlog/50-w.sh' }]), null, 'a wait-chain shell is not the script');
+    assert.equal(notReady(q, root, { file: '50-w.sh', nn: 50, name: 'w' }, [{ ...waiterPs[0], cmd: 'bash backlog/150-w.sh.txt' }]), null, 'other names do not match');
+    ps = [];
     // chain-run.lock with a live pid and a fresh main.lock count as busy; dotnet build counts as a build
     mkdirSync(join(q, 'chain-run.lock')); writeFileSync(join(q, 'chain-run.lock', 'pid'), '13'); ps = [{ pid: 13, ppid: 1, name: 'node.exe', cmd: 'node chain.ts run n' }];
     assert.match(busyReasons(q, ps, now, 0).join(), /chain-run\.lock pid 13/);
