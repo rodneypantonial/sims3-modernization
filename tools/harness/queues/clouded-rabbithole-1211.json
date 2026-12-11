@@ -34,6 +34,7 @@
         "^ts3native 0[.]36[.]341-cc1208yhb1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
         "^OK   clouded: born version [0-9]+ Born=1 SaveLoad=[0-9] Verbose=0 KeepObjects=1 RabbitHoleCloud=1:": 1,
         "^ts3fixes: recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$": 1,
         "^ts3fixes: recloud: rhwork samples (2[5-9]|[3-9][0-9]) inside-sum [0-9]+ distinct [0-9]+$": 1,
@@ -89,6 +90,7 @@
         "^ts3native 0[.]36[.]341-cc1208yhb1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
         "^OK   clouded: born version [0-9]+ Born=1 SaveLoad=[0-9] Verbose=0 KeepObjects=1 RabbitHoleCloud=0:": 1,
         "^ts3fixes: recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$": 1,
         "^ts3fixes: recloud: rhwork samples (2[5-9]|[3-9][0-9]) inside-sum [0-9]+ distinct [0-9]+$": 1,
@@ -122,6 +124,14 @@
       ],
       "noMatch": [
         "ts3fixes: settings on: kCloudedBornX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedKeepObjects, kCloudedRecloud"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedKeepObjectsX"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
