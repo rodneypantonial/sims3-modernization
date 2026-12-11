@@ -9161,6 +9161,38 @@ picks, `SocialTest` boasts, `Vehicle.IsOwnershipMeaningful`) see the real object
   warp` and `settings on: kCloudedNamedWarpTargets`. No line = Al Simhara holds no named link (I-660-S03, docs/990 §6 Q4): a FAIL that
   answers the census question, not a code fault.
 
+### 217.5 Design gap: the household-exempt kinds never fire at a mark (EA `sv-pins-keep-vehicle-ea169`, 2026-12-11)
+
+The SV job FAILed on events not fired: 0 `keepkind ... kind=vehicle` and 0 keep-row lines with every keep switch read back on and
+native `KeepObjects=1`. It is not a repro or queue fault and not a crash: the kind cannot fire on any mark as built [verified, code
+and log].
+
+- **The mark only runs on a world-file load.** `CbMark` ("native refuses a save load: no world-file source") runs at a new game or
+  a first travel visit, before Play, so `Household.ActiveHousehold` is null: `household unknown`, `born-deferred-unknown-hh n=61`.
+  At that point the player can still pick any NPC family, so every inhabited home counts as household, and that is correct.
+- **Two gates block it, and both are right.** (1) `CbKeepCloud` sets `hhExempt = ActiveHousehold == null || ...`, so `KeepVehicle`,
+  `KeepUrn`, `KeepGangway` and `KeepRoleKind` (role sets) return nothing on every lot, `KeepPlan` returns null and the keep path
+  falls through. (2) Even with a kept row, `CbHomeGate` (§167) turns every home-capable lot into `kHomeUnknownHh` afterwards.
+- **Where SV's vehicles went.** `pin classes: resident vehicle 17`. 16 of the 17 lots were cleared by the §52 reader proxy
+  (`kCloudedReaderProxy` on: `kPxVehicle`), Decide = cloudable, then §167 deferred them: `refused lot=... rules:  | pins: resident
+  vehicle` (empty rules = home gate only). Lot `0x6C11001BCDB063E0` stays `pinned object | pins: urnstone,resident vehicle` (`pin
+  resident vehicle 1`). No lot has the vehicle as its sole blocker at the mark: the blocker is the unknown household.
+- **Other kinds.** Urnstones (`pin hook H7 urnstone 2`), role sets and gangways are gated on the same `hhExempt` and cannot fire
+  either. Named warp: `WarpHolds(..., hhExempt)` holds every warp object while the household is unknown, so the egypt job's
+  `keepkind ... kind=named warp` line prints with `clouded=0` (a hollow PASS, not proof of the lift). Only the plain §56 `role giver`
+  kind ignores `hhExempt`, and it fires today on community lots.
+- **Why docs/990's count does not carry over.** The 155 lots (116 sole) were counted from world files with the household rules
+  left out. Live, §167 already defers each of those homes, and the §187 second pass (household known after Play) writes no row by
+  design (a persisted row is honoured at the next world-file load, where the household is unknown again).
+- **Options (not built):** (a) apply the kinds in the §187 second pass to a live re-cloud only (§65 recloud of a loaded NPC home
+  with the kept set, household known, this session only, no persisted row). This is the only path that keeps the household rule
+  intact. (b) Combine with homes-at-load (§216, other lane) if that gives a load where the household is known before the mark.
+  (c) Drop kinds 1, 2 and 4 for the first mark and keep only their offline value. Not an option: lifting `hhExempt` at the mark
+  (unknown counts as household).
+- **Queue.** No rerun until (a) or (b) is built: a save-load job does not mark, and a new-game job cannot fire the kind. The TB
+  vehicle and urnstone job, the OL/BP role-set jobs and the IP gangway job of `ea-pins-keep-1211` will fail the same way, or pass
+  hollow.
+
 ### 217.9 Not built yet
 
 Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other
