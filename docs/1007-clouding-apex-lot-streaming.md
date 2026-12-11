@@ -78,6 +78,12 @@ Effort on our side: ~30 min (both exports over the existing clouded set) once Ap
 `LotVisibilityOverride` on; ring line `lod=300 ring=456`), each `scriptErrorsMax: 0`, roundtrip / fault forbids from the sweep
 queue, household untouched by the clouded sweep checks.
 
+Builds (builds.json): `ts3native.asi.clouding-apex-1212` (0.36.338-ca1212), `ts3native.ini.clouding-apex-1212`, `ts3fixes.package.clouding-apex-1212` (35 kClouded* on); agent pair rc-v034-1211c. Backlog `probe-out/queue/backlog/42-clouding-apex.sh.hold`.
+
+## Tests
+
+Native `ClLodDistAt` mutants (clouded-test.h): ceil->floor, ref >0 -> >=0 (EQUIVALENT: 0 returns 0 either way), upper bound 10000 -> 20000, read offset +0xDC -> +0xD8: 3 killed, 1 equivalent. Managed `tools/selftest/cloudedcensus`: 69/69 mutants killed (incl. the 3 ring ones).
+
 ## Static review
 
 - Diff vs this doc: ring formula, vanilla exact-equal (70 -> 250), fallback 250 on missing call, icall registered next to the
