@@ -536,7 +536,7 @@ static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the 
     GetPrivateProfileStringW(L"Clouded", L"TreeDropLots", L"", lots, 256, ini);
     ClU64 ids[kTdLotMax];
     int n = TdParseLots(lots, ids, kTdLotMax);
-    if (n < 0) Log("treedrop: TreeDropLots \"%S\" not a list of up to %d hex ids: the two docs/370 §107 lots", lots, kTdLotMax);
+    if (n < 0) Log("treedrop: TreeDropLots \"%S\" not a list of up to %d hex ids: the two docs/370 §107 lots", lots, kTdLotMax);  // log-path: ok [Clouded] TreeDropLots ini value (hex ids)
     if (n <= 0) n = 2, ids[0] = kTdDefaultLots[0], ids[1] = kTdDefaultLots[1];
     g_tdLotN = n;
     for (int i = 0; i < n; i++) g_tdLot[i].id = ids[i];
@@ -549,7 +549,7 @@ static bool ApplyTreeDropDiag(const wchar_t* ini) {  // after ApplyClouded (the 
         GetPrivateProfileStringW(L"Clouded", L"TreeDropIds", L"", wids, 256, ini);
         ClU64 tids[kTdLotMax];
         const int ni = TdParseLots(wids, tids, kTdLotMax);
-        if (ni < 0) Log("treedrop: TreeDropIds \"%S\" not a list of up to %d hex ids: the two docs/370 §107 trees", wids, kTdLotMax);
+        if (ni < 0) Log("treedrop: TreeDropIds \"%S\" not a list of up to %d hex ids: the two docs/370 §107 trees", wids, kTdLotMax);  // log-path: ok [Clouded] TreeDropIds ini value (hex ids)
         if (ni > 0) g_tdIdN = ni, memcpy(g_tdIds, tids, (size_t)ni * sizeof(ClU64));
         b = TdPatchBind(), sk = TdPatchBindSkip();
     }
