@@ -291,7 +291,7 @@ async function selfCheck() {
     const t0 = Date.now(); let denied = false; try { await acquireHeavy(d, 'sc', 300, { file: join(d, 'heavy'), n: 2, pollMs: 20, log: () => {} }); } catch (e: any) { denied = /lock timeout/.test(e.message); }
     ok(denied && Date.now() - t0 >= 250, 'a third worker waits for a slot (n = 2), then times out'); live.forEach(r => r());
     // a timed-out dry-run takes its whole tree: the worker's own child must be gone too
-    writeFileSync(join(d, 'gc.ts'), 'setInterval(() => {}, 1000);'); writeFileSync(join(d, 'tree.ts'), "import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; writeFileSync(process.argv[2], String(spawn(process.execPath, [process.argv[1].replace('tree.ts', 'gc.ts')], { stdio: 'ignore' }).pid)); setInterval(() => {}, 1000);");
+    writeFileSync(join(d, 'gc.ts'), 'setInterval(() => {}, 1000);'); writeFileSync(join(d, 'tree.ts'), "import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; writeFileSync(process.argv[2], String(spawn(process.execPath, [process.argv[1].replace('tree.ts', 'gc.ts')], { stdio: 'ignore', windowsHide: true }).pid)); setInterval(() => {}, 1000);");
     const gcp = join(d, 'gc.pid'); await dryRunner(d, join(d, 'memo'), 2500, 'tree.ts')(gcp);
     let gp = 0; try { gp = +readFileSync(gcp, 'utf8'); } catch { /* not written */ }
     await new Promise(r => setTimeout(r, 500)); let up = false; try { process.kill(gp, 0); up = true; } catch { /* gone */ }
