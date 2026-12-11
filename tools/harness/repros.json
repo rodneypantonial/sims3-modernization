@@ -254229,7 +254229,7 @@
         },
         "waitS": 20,
         "note": "12-10 (docs/401): two NPC households move in with their partners through EA MoveInWithPartner (Household.Remove -> last member MoveOut + Destroy): their homes become vacant deferrable lots (Bridgeport offered 0: mark lots=0 vacant=0); never the household, a selectable Sim or an unknown scope",
-        "mustMatch": "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true"
+        "mustMatch": "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)"
       },
       {
         "cmd": "set_speed",
@@ -254481,12 +254481,14 @@
           "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
         ]
       },
-      "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true": {
+      "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)": {
         "match": [
-          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}"
+          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}",
+          "{\"homes\":[{\"lot\":\"Two Leo Center - 1br, 1ba\",\"household\":\"Trill\",\"vacant\":true},{\"lot\":\"Founders Keep - 1br, 1ba\",\"household\":\"Schlick\",\"vacant\":true}],\"moved\":2}"
         ],
         "noMatch": [
           "{\"moved\":0,\"homes\":[]}",
+          "{\"homes\":[{\"lot\":\"Two Leo Center - 1br, 1ba\",\"household\":\"Trill\",\"vacant\":true}],\"moved\":0}",
           "{\"moved\":1,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":false}]}"
         ]
       },
@@ -278207,7 +278209,7 @@
         },
         "waitS": 20,
         "note": "12-10 (docs/401): two NPC households move in with their partners through EA MoveInWithPartner (Household.Remove -> last member MoveOut + Destroy): their homes become vacant deferrable lots (Bridgeport offered 0: mark lots=0 vacant=0); never the household, a selectable Sim or an unknown scope",
-        "mustMatch": "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true"
+        "mustMatch": "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)"
       },
       {
         "cmd": "set_speed",
@@ -278514,12 +278516,14 @@
           "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 0 loadnow 0 savefail 0"
         ]
       },
-      "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true": {
+      "^(?=.*\"moved\":[1-9]\\d*[,}])(?=.*\"homes\":\\[\\{.*\"vacant\":true)": {
         "match": [
-          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}"
+          "{\"moved\":2,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":true},{\"household\":\"Jones\",\"lot\":\"3 Elm\",\"vacant\":true}]}",
+          "{\"homes\":[{\"lot\":\"Two Leo Center - 1br, 1ba\",\"household\":\"Trill\",\"vacant\":true},{\"lot\":\"Founders Keep - 1br, 1ba\",\"household\":\"Schlick\",\"vacant\":true}],\"moved\":2}"
         ],
         "noMatch": [
           "{\"moved\":0,\"homes\":[]}",
+          "{\"homes\":[{\"lot\":\"Two Leo Center - 1br, 1ba\",\"household\":\"Trill\",\"vacant\":true}],\"moved\":0}",
           "{\"moved\":1,\"homes\":[{\"household\":\"Smith\",\"lot\":\"12 Oak\",\"vacant\":false}]}"
         ]
       },

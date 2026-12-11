@@ -443,18 +443,20 @@
         "ts3fixes: settings on: kCloudedSpawners"
       ]
     },
-    "^ts3fixes: recloud in lot=0x7D6F001A00D62480 census=equal": {
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal": {
       "match": [
-        "ts3fixes: recloud in lot=0x7D6F001A00D62480 census=equal objects=726/726 same=1 kept=0/0"
+        "ts3fixes: recloud in lot=0x7D6F001A00D62480 census=equal objects=726/726 same=1 kept=0/0",
+        "ts3fixes: recloud in lot=0x090800218A79BDF0 census=equal objects=29/29 same=0 kept=0/0 tokens=28740 byref=0 ms=250.2 passes=3 pose=equal state=equal fields=350"
       ],
       "noMatch": [
         "ts3fixes: recloud in lot=0x7D6F001A00D62480 census=differs objects=725/726",
-        "ts3fixes: recloud in lot=0x0000000000000001 census=equal objects=1/1"
+        "ts3fixes: recloud in lot=0x090800218A79BDF0 census=differs objects=28/29"
       ]
     },
-    "^ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ .* left=0 ": {
+    "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ .* left=0 ": {
       "match": [
-        "ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=726 kept=0 left=0 ms=12.0"
+        "ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=726 kept=0 left=0 ms=12.0",
+        "ts3fixes: recloud out lot=0x090800218A79BDF0 objects=29 census=0x9F6F4712 same=0 kept=0 (detached 0, layout 0) destroyed=29 native-only=0 orphan-fx=0 gone=0 left=0 tokens object 12834"
       ],
       "noMatch": [
         "ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=726 kept=0 left=3 ms=12.0"
@@ -1153,8 +1155,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
-        "^ts3fixes: recloud in lot=0x7D6F001A00D62480 census=equal": 1,
-        "^ts3fixes: recloud out lot=0x7D6F001A00D62480 objects=[0-9]+ .* left=0 ": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal": 1,
+        "^ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=[0-9]+ .* left=0 ": 1,
         "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^OK   clouded: destroy record DestroyRecord=1 \\(0xD745A0 detoured": 1,
