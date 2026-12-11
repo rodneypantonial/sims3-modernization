@@ -174,6 +174,7 @@
  {"file":"CloudedRecloudUnit.cs","text":"if (npc && hb.Household != null)","cls":"harness","test":"pin (harness)"},
  {"file":"CloudedRecloudUnit.cs","text":"if (house == null) { Household ah = Household.ActiveHousehold; house = ah == null ? null : RcHouseLots(ah, out houseDone); }","cls":"exempt","test":"pin (unknown household or incomplete walk = reached = skipped)"},
  {"file":"CloudedRecloudUnit.cs","text":"if (!npc && hb.Household == null) return dock;","cls":"harness","test":"pin (harness)"},
+ {"file":"CloudedRecloudUnit.cs","text":"bool sail = HsLiveOn() && hb.Household != null && RcHullLotId(hull) == hbId;","cls":"exempt","test":"pin (an active-household or unknown-scope hull is refused earlier by the unit gate HullHousehold; sail only marks an NPC-owned hull whose live hull is kept, nothing changes for a household boat)"},
  { "file": "CloudedReplay.cs", "text": "if (Household.ActiveHousehold != null)", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedReplay.cs", "text": "if (box != null) foreach (Household h in lot.VirtualSlotHouseholds) if (h != null) { box.MoveIn(h, true); hh++; }", "cls": "vanilla", "test": "pin (names a household, no scope decision)" },
  { "file": "CloudedReplay.cs", "text": "if (sim == null || sim.MapTagManager == null || sim.Household == null) continue;", "cls": "vanilla", "test": "pin (names a household, no scope decision)" },

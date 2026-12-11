@@ -297936,6 +297936,937 @@
     ]
   },
   {
+    "id": "clouded-hbsail-live-h0",
+    "bug": "docs/394 §15: a re-clouded NPC houseboat cannot sail, or its deck imposter stays behind, or the page-in doubles the hull and deletes the deck lot",
+    "fix": "ts3fixes CloudedHbSailLive.cs (kCloudedHbSailLive, default OFF) + ts3native RcKeep omit and Mark op 14",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-11, feature/clouded-hbsail-live-1211). Throwaway new-game Isla Paradiso, never a player save, nothing saved. Zero boats re-clouded or zero metres sailed fails.",
+    "expect": "pairs 10/10 three times; h0 under way three times with the imposter within 1.0 m, 0.05 m once docked; trip arrived, failed=0; page-in in-differ 0",
+    "regexCases": {
+      "cloudedhouseboats: household boats owned=0 home=land$": {
+        "match": [
+          "cloudedhouseboats: household boats owned=0 home=land"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: household boats unknown owned=1 home=unknown",
+          "cloudedhouseboats: household boats owned=1 home=land"
+        ]
+      },
+      "^hbsail: pairs hulls=10 ok=10 bad=0$": {
+        "match": [
+          "hbsail: pairs hulls=10 ok=10 bad=0"
+        ],
+        "noMatch": [
+          "hbsail: pairs hulls=10 ok=9 bad=1 [hull=0x0908001F397A8970 lot=0x0000000000000000 port=1]",
+          "hbsail: pairs hulls=11 ok=11 bad=0",
+          "hbsail: pairs hulls=9 ok=9 bad=0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=1 follows=0"
+        ],
+        "noMatch": [
+          "hbsail: h0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=0 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 gone"
+        ]
+      },
+      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]": {
+        "match": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=1 refused=0"
+        ],
+        "noMatch": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=0 refused=1",
+          "hbsail: sail REFUSED no docked NPC hull with a born deck",
+          "hbsail: sail REFUSED switch off"
+        ]
+      },
+      "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$": {
+        "match": [
+          "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
+        ],
+        "noMatch": [
+          "hbsail: status trips=1 refused=0 arrived=1 failed=1 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0",
+          "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=1",
+          "hbsail: status trips=1 refused=0 arrived=0 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0",
+          "hbsail: status trips=0 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
+        ]
+      },
+      "^recloud: in asked [1-9][0-9]* started [1-9]": {
+        "match": [
+          "recloud: in asked 2 started 2 pending 2 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0 deferred 0",
+          "recloud: in asked 2 started 0 pending 2 deferred 0"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 counters outs [1-9][0-9]* in-ok [1-9][0-9]* in-differ 0 ": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 1 pose equal 2 differs 0",
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 0 in-ok 2 in-differ 0 pose equal 2 differs 0",
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=10 bits=45 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
+        ],
+        "noMatch": [
+          "hbsail: h0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=9 bits=61 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=33 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=0 follows=0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[1-9][0-9]+ bits=(?:61|63) deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1"
+        ],
+        "noMatch": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=45 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=1 follows=1",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=61 deckout=1 follows=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "household-boat"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: household boats owned=0 home=land$",
+        "note": "the played family must own no boat and live on land (else the live feed has nothing to take and a household boat would be untouched): fails here, before the wait"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing before: Isla Paradiso has 10 hulls, each with its deck lot and port"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1500,
+          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)"
+        },
+        "note": "live feed: a docked NPC-owned unit goes out, hull and gangway stay live (docs/394 §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing with the deck clouded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "sail"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)"
+        },
+        "note": "the stand-in roll forced: one trip through the same gate as the NPC alarm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 600,
+          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
+        },
+        "waitS": 4,
+        "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "waitS": 4,
+        "note": "H0 again, a few seconds later"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "waitS": 4,
+        "note": "H0 a third time: following, not one lucky frame"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1500,
+          "failOn": "failed=[1-9]"
+        },
+        "note": "the boat docks (a failed route snaps home and counts failed)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[1-9][0-9]+ bits=(?:61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "stopped: the imposter link is within 0.05 m of the hull (bit 16)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing at the new port, deck still clouded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [1-9][0-9]* started [1-9]",
+        "note": "page-in of everything that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "page-in check done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing after the page-in: no duplicate hull, no deck lot deleted"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 counters outs [1-9][0-9]* in-ok [1-9][0-9]* in-differ 0 ",
+        "note": "went out and came back equal"
+      }
+    ]
+  },
+  {
+    "id": "clouded-hbsail-live-save",
+    "bug": "docs/394 §15: a re-clouded NPC houseboat cannot sail, or its deck imposter stays behind, or the page-in doubles the hull and deletes the deck lot",
+    "fix": "ts3fixes CloudedHbSailLive.cs (kCloudedHbSailLive, default OFF) + ts3native RcKeep omit and Mark op 14",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-11, feature/clouded-hbsail-live-1211). As clouded-hbsail-live-h0, then a save under way (harness save Recloud-hbsail of the throwaway world) and a reload.",
+    "expect": "savesnap >= 1 (the save really came mid-trip); pairs 10/10 before and after the reload; nothing damaged",
+    "regexCases": {
+      "cloudedhouseboats: household boats owned=0 home=land$": {
+        "match": [
+          "cloudedhouseboats: household boats owned=0 home=land"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: household boats unknown owned=1 home=unknown",
+          "cloudedhouseboats: household boats owned=1 home=land"
+        ]
+      },
+      "^hbsail: pairs hulls=10 ok=10 bad=0$": {
+        "match": [
+          "hbsail: pairs hulls=10 ok=10 bad=0"
+        ],
+        "noMatch": [
+          "hbsail: pairs hulls=10 ok=9 bad=1 [hull=0x0908001F397A8970 lot=0x0000000000000000 port=1]",
+          "hbsail: pairs hulls=11 ok=11 bad=0",
+          "hbsail: pairs hulls=9 ok=9 bad=0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=1 follows=0"
+        ],
+        "noMatch": [
+          "hbsail: h0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=0 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 gone"
+        ]
+      },
+      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]": {
+        "match": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=1 refused=0"
+        ],
+        "noMatch": [
+          "hbsail: sail forced hull=0x0908001F397A8970 trips=0 refused=1",
+          "hbsail: sail REFUSED no docked NPC hull with a born deck",
+          "hbsail: sail REFUSED switch off"
+        ]
+      },
+      "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[0-9]+ failed=0 savesnap=[1-9]": {
+        "match": [
+          "hbsail: status trips=1 refused=0 arrived=0 failed=0 savesnap=1 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
+        ],
+        "noMatch": [
+          "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 ": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 0 in-ok 0 in-differ 0 "
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0",
+          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
+        ]
+      },
+      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 ": {
+        "match": [
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=10 bits=45 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
+        ],
+        "noMatch": [
+          "hbsail: h0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=9 bits=61 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=33 deckout=1 follows=0",
+          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=0 follows=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "household-boat"
+          ]
+        },
+        "mustMatch": "cloudedhouseboats: household boats owned=0 home=land$",
+        "note": "the played family must own no boat and live on land (else the live feed has nothing to take and a household boat would be untouched): fails here, before the wait"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing before: Isla Paradiso has 10 hulls, each with its deck lot and port"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1500,
+          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)"
+        },
+        "note": "live feed: a docked NPC-owned unit goes out, hull and gangway stay live (docs/394 §15)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing with the deck clouded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "sail"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)"
+        },
+        "note": "the stand-in roll forced: one trip through the same gate as the NPC alarm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 600,
+          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
+        },
+        "waitS": 4,
+        "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "waitS": 4,
+        "note": "H0 again, a few seconds later"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "h0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HbSailCheck",
+            "args": [
+              "h0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "waitS": 4,
+        "note": "H0 a third time: following, not one lucky frame"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Recloud-hbsail"
+        },
+        "waitS": 60,
+        "note": "save mid-trip: the boat snaps to its port, the unit pages in before EA writes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[0-9]+ failed=0 savesnap=[1-9]",
+        "note": "not hollow: the save met a boat under way"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Recloud-hbsail.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the born rows fill after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HbSailCheck",
+          "args": [
+            "pairs"
+          ]
+        },
+        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
+        "note": "pairing after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 ",
+        "note": "nothing damaged after the reload"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -301120,936 +302051,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "clouded-hbsail-live-h0",
-    "bug": "docs/394 §15: a re-clouded NPC houseboat cannot sail, or its deck imposter stays behind, or the page-in doubles the hull and deletes the deck lot",
-    "fix": "ts3fixes CloudedHbSailLive.cs (kCloudedHbSailLive, default OFF) + ts3native RcKeep omit and Mark op 14",
-    "save": "menu",
-    "note": "NOT RUN (2026-12-11, feature/clouded-hbsail-live-1211). Throwaway new-game Isla Paradiso, never a player save, nothing saved. Zero boats re-clouded or zero metres sailed fails.",
-    "expect": "pairs 10/10 three times; h0 under way three times with the imposter within 1.0 m, 0.05 m once docked; trip arrived, failed=0; page-in in-differ 0",
-    "regexCases": {
-      "cloudedhouseboats: household boats owned=0 home=land$": {
-        "match": [
-          "cloudedhouseboats: household boats owned=0 home=land"
-        ],
-        "noMatch": [
-          "cloudedhouseboats: household boats unknown owned=1 home=unknown",
-          "cloudedhouseboats: household boats owned=1 home=land"
-        ]
-      },
-      "^hbsail: pairs hulls=10 ok=10 bad=0$": {
-        "match": [
-          "hbsail: pairs hulls=10 ok=10 bad=0"
-        ],
-        "noMatch": [
-          "hbsail: pairs hulls=10 ok=9 bad=1 [hull=0x0908001F397A8970 lot=0x0000000000000000 port=1]",
-          "hbsail: pairs hulls=11 ok=11 bad=0",
-          "hbsail: pairs hulls=9 ok=9 bad=0"
-        ]
-      },
-      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 ": {
-        "match": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=1 follows=0"
-        ],
-        "noMatch": [
-          "hbsail: h0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=0 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 gone"
-        ]
-      },
-      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]": {
-        "match": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=1 refused=0"
-        ],
-        "noMatch": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=0 refused=1",
-          "hbsail: sail REFUSED no docked NPC hull with a born deck",
-          "hbsail: sail REFUSED switch off"
-        ]
-      },
-      "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$": {
-        "match": [
-          "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
-        ],
-        "noMatch": [
-          "hbsail: status trips=1 refused=0 arrived=1 failed=1 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0",
-          "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=1",
-          "hbsail: status trips=1 refused=0 arrived=0 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0",
-          "hbsail: status trips=0 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
-        ]
-      },
-      "^recloud: in asked [1-9][0-9]* started [1-9]": {
-        "match": [
-          "recloud: in asked 2 started 2 pending 2 deferred 0"
-        ],
-        "noMatch": [
-          "recloud: in asked 0 started 0 pending 0 deferred 0",
-          "recloud: in asked 2 started 0 pending 2 deferred 0"
-        ]
-      },
-      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 counters outs [1-9][0-9]* in-ok [1-9][0-9]* in-differ 0 ": {
-        "match": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
-        ],
-        "noMatch": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 1 pose equal 2 differs 0",
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 0 in-ok 2 in-differ 0 pose equal 2 differs 0",
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
-        ]
-      },
-      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 ": {
-        "match": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=10 bits=45 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
-        ],
-        "noMatch": [
-          "hbsail: h0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=9 bits=61 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=33 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=0 follows=0"
-        ]
-      },
-      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[1-9][0-9]+ bits=(?:61|63) deckout=1 ": {
-        "match": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1"
-        ],
-        "noMatch": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=45 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=61 deckout=1 follows=0"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "IslaParadiso.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "household-boat"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: household boats owned=0 home=land$",
-        "note": "the played family must own no boat and live on land (else the live feed has nothing to take and a household boat would be untouched): fails here, before the wait"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 10,
-        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing before: Isla Paradiso has 10 hulls, each with its deck lot and port"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 "
-            }
-          ],
-          "everyS": 10,
-          "maxS": 1500,
-          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)"
-        },
-        "note": "live feed: a docked NPC-owned unit goes out, hull and gangway stay live (docs/394 §15)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing with the deck clouded"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "sail"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 180,
-          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)"
-        },
-        "note": "the stand-in roll forced: one trip through the same gate as the NPC alarm"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 600,
-          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
-        },
-        "waitS": 4,
-        "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "waitS": 4,
-        "note": "H0 again, a few seconds later"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "waitS": 4,
-        "note": "H0 a third time: following, not one lucky frame"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "status"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[1-9][0-9]* failed=0 .* running=0$"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 1500,
-          "failOn": "failed=[1-9]"
-        },
-        "note": "the boat docks (a failed route snaps home and counts failed)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[1-9][0-9]+ bits=(?:61|63) deckout=1 "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "note": "stopped: the imposter link is within 0.05 m of the hull (bit 16)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing at the new port, deck still clouded"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-in"
-          ]
-        },
-        "mustMatch": "^recloud: in asked [1-9][0-9]* started [1-9]",
-        "note": "page-in of everything that is out"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RecloudPending"
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.RecloudPending"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "page-in check done"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing after the page-in: no duplicate hull, no deck lot deleted"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-status"
-          ]
-        },
-        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 counters outs [1-9][0-9]* in-ok [1-9][0-9]* in-differ 0 ",
-        "note": "went out and came back equal"
-      }
-    ]
-  },
-  {
-    "id": "clouded-hbsail-live-save",
-    "bug": "docs/394 §15: a re-clouded NPC houseboat cannot sail, or its deck imposter stays behind, or the page-in doubles the hull and deletes the deck lot",
-    "fix": "ts3fixes CloudedHbSailLive.cs (kCloudedHbSailLive, default OFF) + ts3native RcKeep omit and Mark op 14",
-    "save": "menu",
-    "note": "NOT RUN (2026-12-11, feature/clouded-hbsail-live-1211). As clouded-hbsail-live-h0, then a save under way (harness save Recloud-hbsail of the throwaway world) and a reload.",
-    "expect": "savesnap >= 1 (the save really came mid-trip); pairs 10/10 before and after the reload; nothing damaged",
-    "regexCases": {
-      "cloudedhouseboats: household boats owned=0 home=land$": {
-        "match": [
-          "cloudedhouseboats: household boats owned=0 home=land"
-        ],
-        "noMatch": [
-          "cloudedhouseboats: household boats unknown owned=1 home=unknown",
-          "cloudedhouseboats: household boats owned=1 home=land"
-        ]
-      },
-      "^hbsail: pairs hulls=10 ok=10 bad=0$": {
-        "match": [
-          "hbsail: pairs hulls=10 ok=10 bad=0"
-        ],
-        "noMatch": [
-          "hbsail: pairs hulls=10 ok=9 bad=1 [hull=0x0908001F397A8970 lot=0x0000000000000000 port=1]",
-          "hbsail: pairs hulls=11 ok=11 bad=0",
-          "hbsail: pairs hulls=9 ok=9 bad=0"
-        ]
-      },
-      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 ": {
-        "match": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=1 follows=0"
-        ],
-        "noMatch": [
-          "hbsail: h0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=0 bits=45 deckout=0 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 gone"
-        ]
-      },
-      "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]": {
-        "match": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=1 refused=0"
-        ],
-        "noMatch": [
-          "hbsail: sail forced hull=0x0908001F397A8970 trips=0 refused=1",
-          "hbsail: sail REFUSED no docked NPC hull with a born deck",
-          "hbsail: sail REFUSED switch off"
-        ]
-      },
-      "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[0-9]+ failed=0 savesnap=[1-9]": {
-        "match": [
-          "hbsail: status trips=1 refused=0 arrived=0 failed=0 savesnap=1 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
-        ],
-        "noMatch": [
-          "hbsail: status trips=1 refused=0 arrived=1 failed=0 savesnap=0 rolls=1 doublebook=0 disposepage=0 handpushed=0 handdropped=0 h0=0 kept=0 running=0"
-        ]
-      },
-      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 ": {
-        "match": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 counters outs 0 in-ok 0 in-differ 0 "
-        ],
-        "noMatch": [
-          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 1 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0",
-          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0 counters outs 2 in-ok 2 in-differ 0 pose equal 2 differs 0"
-        ]
-      },
-      "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 ": {
-        "match": [
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=10 bits=45 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=412 bits=63 deckout=1 follows=1"
-        ],
-        "noMatch": [
-          "hbsail: h0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=9 bits=61 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=1 moved=300 bits=61 deckout=1 follows=1",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=33 deckout=1 follows=0",
-          "hbsail: h0 hull=0x0908001F397A8970 docked=0 moved=300 bits=61 deckout=0 follows=0"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "IslaParadiso.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
-          "args": [
-            "household-boat"
-          ]
-        },
-        "mustMatch": "cloudedhouseboats: household boats owned=0 home=land$",
-        "note": "the played family must own no boat and live on land (else the live feed has nothing to take and a household boat would be untouched): fails here, before the wait"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 10,
-        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing before: Isla Paradiso has 10 hulls, each with its deck lot and port"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=1 moved=[0-9]+ bits=[0-9]+ deckout=1 "
-            }
-          ],
-          "everyS": 10,
-          "maxS": 1500,
-          "hollow": "no NPC-owned houseboat was re-clouded with its hull kept in 1500 s (the h0 line names no hull with deckout=1)"
-        },
-        "note": "live feed: a docked NPC-owned unit goes out, hull and gangway stay live (docs/394 §15)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing with the deck clouded"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "sail"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: sail forced hull=0x[0-9A-F]{16} trips=[1-9]"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 180,
-          "hollow": "no trip started in 180 s (sail REFUSED or the trip gate refused every hull)"
-        },
-        "note": "the stand-in roll forced: one trip through the same gate as the NPC alarm"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 600,
-          "hollow": "the kept hull never sailed 10 m with its clouded deck imposter on it in 600 s"
-        },
-        "waitS": 4,
-        "note": "H0: under way, 10 m or more, deck clouded, imposter linked (bits 1 4 8 32); the native line of the same poll must show it within 1.0 m (queue rules)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "waitS": 4,
-        "note": "H0 again, a few seconds later"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "h0"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.HbSailCheck",
-            "args": [
-              "h0"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^hbsail: h0.* hull=0x[0-9A-F]{16} docked=0 moved=[1-9][0-9]+ bits=(?:45|47|61|63) deckout=1 "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "waitS": 4,
-        "note": "H0 a third time: following, not one lucky frame"
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Recloud-hbsail"
-        },
-        "waitS": 60,
-        "note": "save mid-trip: the boat snaps to its port, the unit pages in before EA writes"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "^hbsail: status trips=[1-9][0-9]* refused=[0-9]+ arrived=[0-9]+ failed=0 savesnap=[1-9]",
-        "note": "not hollow: the save met a boat under way"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing after the save"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Recloud-hbsail.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600
-        },
-        "note": "reload the save"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-        },
-        "note": "the born rows fill after the reload",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
-          },
-          "all": [
-            {
-              "path": "",
-              "equals": 0
-            }
-          ],
-          "everyS": 20,
-          "maxS": 1200,
-          "sameMaxS": 660
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.HbSailCheck",
-          "args": [
-            "pairs"
-          ]
-        },
-        "mustMatch": "^hbsail: pairs hulls=10 ok=10 bad=0$",
-        "note": "pairing after the reload"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-status"
-          ]
-        },
-        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0 ",
-        "note": "nothing damaged after the reload"
-      }
-    ]
   }
 ]

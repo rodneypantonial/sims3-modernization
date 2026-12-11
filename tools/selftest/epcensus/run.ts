@@ -155,7 +155,7 @@ const SHAPES: Shape[] = [
   ['CloudedSpecial.cs', '180: replay reads the replay\'s own row flags', /static void CbTreasureReplay\(Lot lot, uint rowFlags\)/],
   ['CloudedSpecial.cs', '180: special replay hands them on', /CbTreasureReplay\(lot, flags\); \}\);/],
   ['CloudedReplay.cs', '180: world-start replay passes its flags to the special replay', /CbSpecialReplay\(lot, flags, ref fail\);/],
-  ['CloudedRecloud.cs', '180 + 190: pose skips native-only entries, then no-content objects', /if \(g == null\) continue;[^\n]*\r?\n\s*if \(CbLateObj\(g\)\) continue;[^\n]*\r?\n\s*Vector3 v = g\.Position, f = g\.ForwardVector;/],
+  ['CloudedRecloud.cs', '180 + 190: pose skips native-only entries, then no-content objects', /if \(g == null( \|\| \(skip != null && skip\.ContainsKey\(g\.ObjectId\.Value\)\))?\) continue;[^\n]*\r?\n\s*if \(CbLateObj\(g\)\) continue;[^\n]*\r?\n\s*Vector3 v = g\.Position, f = g\.ForwardVector;/],
   ['CloudedSpawnGate.cs', '182: the EA-cleared spawners hand their set to the unspawn list', /foreach \(object k in set\.Keys\) \{ GameObject mg = k as GameObject; if \(mg != null\) gone\.Add\(mg\); \}\r?\n\s*CbInvoke0\(s, clear\);/],
   ['CloudedSpawnGate.cs', '182: destroyed drop-list spawns join the unspawn list', /g\.Destroy\(\); n\+\+; gone\.Add\(g\);/],
   ['CloudedSpawnGate.cs', '182: destroyed one-shots join the unspawn list', /SgDestroy\(g\); m\+\+; gone\.Add\(g\);/],
