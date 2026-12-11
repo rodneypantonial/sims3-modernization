@@ -569,7 +569,6 @@ namespace Ts3Fixes
             ApplyMopClaim();           // docs/686 §43 (MopClaim.cs): mopclaim / mopclaimhh / mopclaimlog, mopclaim ON, mopclaimhh and mopclaimlog off (the probe counts either way); swaps Terrain.PuddleInteraction.GetClosestPuddle, Terrain.Mopping.Run
             ApplyFamilyBath();    // docs/686 §44 (FamilyBath.cs): familybath / familybathhh / familybathlog, familybath and familybathhh ON, familybathlog off (changes an EA rule for household members, never past a player lock); swaps GenericPrivacySituation.OtherSimCanIgnorePrivacy
             ApplyCloudedBorn();    // docs/370 P2 (CloudedBorn.cs): cloudedborn, off; world-load handler + pre-hooks Lot.MoveIn, LotManager.SelectRandomLotForNPCMoveIn, RealEstateManager.ChooseLot, MovingDialog.Show (inert without native born lots)
-            ApplyHbSail();         // docs/394 §15 (CloudedHbSail.cs): kHbDockDoubleBookFix (EA fix, ON) swaps Houseboat.SetPortGangway; after ApplyCloudedBorn: its world-load handler runs after CbWorldLoaded; kCloudedHbSail (ON, needs kCloudedHouseboats) swaps Houseboat.NpcMovePortCallback, Houseboat.Dispose
             ApplyCloudedVenues();  // docs/370 sec. 43 (CloudedVenues.cs): kCloudedVenues, off; destination page-in hooks
             ApplyFrozenEditTown();  // docs/399 S6 (CloudedFrozenPageOut.cs): Edit Town place / move / lot type / bulldoze mark the changed lot dirty; the hooks do nothing unless kCloudedFrozenPageOut
             ApplyCloudedProxy();   // docs/370 sec. 52 (CloudedProxy.cs): pre-hook CareerManager.OnLoadFixup (rabbit-hole job hold; inert without a born proxy row)
@@ -664,6 +663,7 @@ namespace Ts3Fixes
             ApplyCloudedRhAwayTuned();       // kCloudedRhAway (CloudedRhAway.cs): its 4 query sites (no key shared with ApplyCloudedRhQuery's), FindClosestCareerLocation
             ApplyCloudedRhqLengthTuned();    // kCloudedRhqLength (CloudedRhQuery.cs): 3 Length-only sites (no key shared with the other sites)
             ApplyCloudedSaveLoadTuned();     // kCloudedSaveLoad (CloudedSaveLoad.cs): arms the native save-load deferral with the tuned switches (was armed in Apply with the C# defaults)
+            ApplyHbSail();                   // docs/394 §15 (CloudedHbSail.cs): kHbDockDoubleBookFix (EA fix, ON) swaps Houseboat.SetPortGangway; kCloudedHbSail (ON, needs kCloudedHouseboats) swaps Houseboat.NpcMovePortCallback, Houseboat.Dispose; its world-load handler is added after ApplyCloudedBorn's (Apply)
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)

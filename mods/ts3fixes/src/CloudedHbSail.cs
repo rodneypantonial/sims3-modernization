@@ -42,8 +42,12 @@ namespace Ts3Fixes
         static void ApplyHbSail()
         {
             if (Instantiator.kHbDockDoubleBookFix)
+            {
                 Patch(typeof(Houseboat), "SetPortGangway", typeof(HsHullHook), "SetPortGangwayHook", "SetPortGangwayOrig");
+                TunedLog("kHbDockDoubleBookFix", true, "Houseboat.SetPortGangway");
+            }
             if (!Instantiator.kCloudedHbSail || !Instantiator.kCloudedHouseboats) return;
+            TunedLog("kCloudedHbSail", true, "Houseboat.NpcMovePortCallback, Houseboat.Dispose");
             Patch(typeof(Houseboat), "NpcMovePortCallback", typeof(HsHullHook), "NpcMoveHook", "NpcMoveOrig");
             Patch(typeof(Houseboat), "Dispose", typeof(HsHullHook), "DisposeHook", "DisposeOrig");
             World.OnWorldLoadFinishedEventHandler -= HsWorldLoaded;
