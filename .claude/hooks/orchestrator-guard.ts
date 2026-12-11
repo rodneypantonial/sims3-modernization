@@ -11,7 +11,7 @@
 // Turn budget: main's Bash/PowerShell/Read calls per user turn (input `prompt_id`), above BUDGET all tools but memory writes deny.
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join, resolve, win32 } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const BUDGET = 8;
 const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
@@ -128,7 +128,7 @@ export function shellOk(cmd: string): boolean {
 
 export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boolean {
   if (!file) return false;
-  const p = norm(win32.resolve(file));  // Windows paths on any host (public CI runs on Linux)
+  const p = norm(resolve(file));
   const home = norm(ctx.home);
   const tmp = norm(ctx.tmp);
   if (new RegExp('^' + home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/\\.claude/projects/[^/]+/memory/', 'i').test(p)) return true;
@@ -249,7 +249,7 @@ function realCtx(): Ctx {
 function selfCheck(): number {
   let fail = 0;
   const t = (name: string, ok: boolean) => { if (!ok) { fail++; console.error('FAIL ' + name); } };
-  const H = 'C:/Users/Default', TMP = 'C:/Users/Default/AppData/Local/Temp';
+  const H = 'C:/Users/<user>', TMP = 'C:/Users/<user>/AppData/Local/Temp';
   const mk = (over: Partial<Ctx> = {}): Ctx => { let n = 0; return { subCtx: () => null, off: false, home: H, tmp: TMP, env: {}, lines: () => 50, bump: () => ++n, ...over }; };
   // allowlist: [command, expected]
   const sh: [string, boolean][] = [
@@ -279,9 +279,9 @@ function selfCheck(): number {
   for (const [c, want] of sh) t(`shellOk(${JSON.stringify(c)}) = ${want}`, shellOk(c) === want);
   // write paths
   const wr: [string, boolean][] = [
-    ['C:/Users/Default/.claude/projects/p/memory/a.md', true], ['C:\\Users\\Default\\.claude\\projects\\p\\memory\\x\\b.md', true], ['C:/Users/Default/.claude/projects/p/other/a.md', false],
-    ['C:/Users/Default/.claude/settings.json', false], ['C:/Users/Default/AppData/Local/Temp/claude/s/1/scratchpad/a.txt', true], ['C:/Users/Default/AppData/Local/Temp/other/a.txt', false],
-    ['C:/Users/Default/AppData/Local/Temp/claude/s/1/notscratch/a.txt', false], ['C:/Users/Default/repo/docs/a.md', false], ['C:/Users/Default/AppData/Local/Temp/claude/s/1/scratchpad/../../a.txt', false], ['', false],
+    ['C:/Users/<user>/.claude/projects/p/memory/a.md', true], ['C:\\Users\\<user>\\.claude\\projects\\p\\memory\\x\\b.md', true], ['C:/Users/<user>/.claude/projects/p/other/a.md', false],
+    ['C:/Users/<user>/.claude/settings.json', false], ['C:/Users/<user>/AppData/Local/Temp/claude/s/1/scratchpad/a.txt', true], ['C:/Users/<user>/AppData/Local/Temp/other/a.txt', false],
+    ['C:/Users/<user>/AppData/Local/Temp/claude/s/1/notscratch/a.txt', false], ['C:/Users/<user>/repo/docs/a.md', false], ['C:/Users/<user>/AppData/Local/Temp/claude/s/1/scratchpad/../../a.txt', false], ['', false],
   ];
   for (const [p, want] of wr) t(`writePathOk(${p}) = ${want}`, writePathOk(p, mk()) === want);
   // full input cases
@@ -291,9 +291,9 @@ function selfCheck(): number {
   t('subagent build allowed', decide(main('Bash', { command: 'msbuild x.sln' }, { agent_id: 'a1', agent_type: 'general-purpose' }), mk()).allow);
   t('env fallback allowed', decide(main('Bash', { command: 'msbuild x.sln' }), mk({ env: { ORCHESTRATOR_GUARD_SUBAGENT: '1' } })).allow);
   t('main git status allowed', decide(main('Bash', { command: 'git status' }), mk()).allow);
-  t('main memory write allowed', decide(main('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), mk()).allow);
-  t('main repo edit denied', !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/a.md' }), mk()).allow);
-  t('main notebook edit denied', !decide(main('NotebookEdit', { notebook_path: 'C:/Users/Default/repo/a.ipynb' }), mk()).allow);
+  t('main memory write allowed', decide(main('Write', { file_path: 'C:/Users/<user>/.claude/projects/p/memory/a.md' }), mk()).allow);
+  t('main repo edit denied', !decide(main('Edit', { file_path: 'C:/Users/<user>/repo/docs/a.md' }), mk()).allow);
+  t('main notebook edit denied', !decide(main('NotebookEdit', { notebook_path: 'C:/Users/<user>/repo/a.ipynb' }), mk()).allow);
   t('off file allows', decide(main('Bash', { command: 'msbuild x.sln' }), mk({ off: true })).allow);
   t('read limit 200 allowed', decide(main('Read', { file_path: 'x', limit: 200 }), mk({ lines: () => 5000 })).allow);
   t('read limit 201 big denied', !decide(main('Read', { file_path: 'x', limit: 201 }), mk({ lines: () => 5000 })).allow);
@@ -305,7 +305,7 @@ function selfCheck(): number {
   const rs = Array.from({ length: BUDGET + 1 }, () => decide(main('Bash', { command: 'git status' }), c));
   t('budget: first 8 allowed', rs.slice(0, BUDGET).every((r) => r.allow));
   t('budget: 9th denied', !rs[BUDGET].allow && /budget/.test((rs[BUDGET] as any).reason));
-  t('budget: memory write still allowed', decide(main('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), c).allow);
+  t('budget: memory write still allowed', decide(main('Write', { file_path: 'C:/Users/<user>/.claude/projects/p/memory/a.md' }), c).allow);
   t('budget: subagent unaffected', decide(main('Bash', { command: 'git status' }, { agent_id: 'a' }), c).allow);
   // subagent context cap
   const sub = (tool_name: string, tool_input: any): Input => main(tool_name, tool_input, { agent_id: 'a', agent_type: 'general-purpose' });
@@ -332,12 +332,12 @@ function selfCheck(): number {
     ['msbuild x.sln', false], ['node tools/selftest-all.ts', false], ['rm -rf x', false], ['', false],
   ];
   for (const [c, want] of capSh) t(`capShellOk(${JSON.stringify(c)}) = ${want}`, capShellOk(c) === want);
-  const sp = 'C:/Users/Default/AppData/Local/Temp/claude/s/1/scratchpad/a.txt';
+  const sp = 'C:/Users/<user>/AppData/Local/Temp/claude/s/1/scratchpad/a.txt';
   t('cap: PowerShell git commit allowed', D(sub('PowerShell', { command: 'git commit -m x' }), 210_000).allow);
   t('cap: handoff write allowed', D(sub('Write', { file_path: 'C:/r/docs/handoff/lane.md' }), 210_000).allow);
   t('cap: scratchpad write allowed', D(sub('Write', { file_path: sp }), 210_000).allow);
   t('cap: src edit denied', !D(sub('Edit', { file_path: 'C:/r/src/a.cpp' }), 210_000).allow);
-  t('cap: memory write denied', !D(sub('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), 210_000).allow);
+  t('cap: memory write denied', !D(sub('Write', { file_path: 'C:/Users/<user>/.claude/projects/p/memory/a.md' }), 210_000).allow);
   t('cap: handoff read allowed', D(sub('Read', { file_path: 'C:/r/docs/handoff/lane.md' }), 210_000).allow);
   t('cap: other read denied', !D(sub('Read', { file_path: 'C:/r/src/a.cpp' }), 210_000).allow);
   t('cap: Grep no path denied', !D(sub('Grep', { pattern: 'x' }), 210_000).allow);
