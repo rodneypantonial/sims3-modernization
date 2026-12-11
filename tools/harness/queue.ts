@@ -324,6 +324,7 @@ import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, 
 import { checkRequire, flatDelta, parseRequire, startupDeltaLint, sumDeltas } from './fixes-require.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
+import { timingDeferredProblem, treeStamp } from '../selftest-lock.ts';
 import { parseRule } from './frame-lead.ts';
 import { abFixesClash } from './native-switches.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
@@ -1253,6 +1254,8 @@ export const countsNote = (row: { rerun?: string; rerunOf?: string; noise?: stri
 export const SMOKE_OVER_MIN = 60, SMOKE_MIN = 10;
 export const isTimingJob = (j: Job) => !!j.run.profile && j.noiseCheck !== false;
 const profMinutes = (p: any): number => p.repros?.length ? p.repros.reduce((s: number, r: any) => s + Number((typeof r === 'object' && r.minutes) || p.minutes), 0) : Number(p.minutes);
+// a queue with timing jobs (profile / ABBA / hitch arms) refuses a tree whose selftest stamp deferred its TIMING checks ('' = ok; no stamp = ok)
+export const timingStampProblem = (jobs: Job[], stamp: { timing?: string; deferred?: string[] } | undefined) => jobs.some(isTimingJob) ? timingDeferredProblem(stamp) : '';
 export const timingMinutes = (jobs: Job[]) => jobs.filter(isTimingJob).reduce((s, j) => s + profMinutes(j.run.profile), 0);
 export function smokeJob(q: unknown, jobs: Job[]): Job | null {
   const declared = !Array.isArray(q) && (q as any)?.smoke;
@@ -1971,6 +1974,13 @@ if (values['self-check']) {
     // docs/279 "Dogfood": correctness jobs only, job keys win, no own iniBase, opt-out
     const nc = (o: object) => pj({ noiseCheck: false, ...o });
     assert.equal(isTimingJob(pj({})), true); assert.equal(dogfoodOn(pj({})), false, 'timing jobs keep master defaults');
+    // a timing queue refuses a TIMING-deferred selftest stamp and names the command; full / old / missing stamps and non-timing queues pass
+    const dst = { timing: 'deferred', deferred: ['tools/a.ts', 'tools/b.ts'] };
+    assert.match(timingStampProblem([pj({})], dst), /TIMING deferred \(2 checks\): run node tools\/selftest-all\.ts --timing/);
+    assert.equal(timingStampProblem([pj({}), { ...pj({}), run: {} } as Job], { timing: 'run' }), '');
+    assert.equal(timingStampProblem([pj({})], undefined), ''); assert.equal(timingStampProblem([pj({})], {}), '');
+    assert.equal(timingStampProblem([{ ...pj({}), run: {} } as Job], dst), '', 'no timing job: deferred stamp is fine');
+    assert.equal(timingStampProblem([{ ...pj({}), noiseCheck: false } as Job], dst), '', 'noiseCheck false is not a timing job');
     assert.equal(dogfoodOn(nc({})), !!DOGFOOD); assert.equal(dogfoodOn(cj({})), !!DOGFOOD, 'soak/script jobs are correctness');
     assert.equal(dogfoodOn(nc({ iniBase: 'game-copy/ts3native.ini.master-1117c' })), !!DOGFOOD, 'a master pin still gets it');
     assert.equal(dogfoodOn(nc({ iniBase: 'game-copy/ts3native.ini.rc-1119' })), false); assert.equal(dogfoodOn(nc({ iniBase: 'game-copy/asi-v024/ts3native.ini' })), false); assert.equal(dogfoodOn(nc({ pinReason: 'branch build' })), !!DOGFOOD); assert.equal(dogfoodOn(nc({ dogfood: false })), false);
@@ -3171,6 +3181,8 @@ const rwRun = { rewinds: [] as number[], fresh: [] as number[], refused: 0, fail
 {
   const pf = preflightProblems(jobs, { root: ROOT, mainRoot: MAIN_ROOT, exists: existsSync, link: (t, l) => symlinkSync(t, l, 'junction'), kind: p => { try { return lstatSync(p).isSymbolicLink() ? 'link' : 'other'; } catch { return 'none'; } }, real: p => realpathSync(p), unlink: p => rmSync(p, { force: true }), mkdir: p => { mkdirSync(p, { recursive: true }); }, log, knownRepros: new Set(REPROS.map(r => r.id)),
     reproIds: j => [j.run.repro, j.run.profile?.repro, ...(j.run.profile?.repros ? reproItems(j.run.profile.repros).map(i => i.id) : [])].filter((x): x is string => !!x) });
+  // a timing queue needs the full selftest set on this tree (lane stamps defer TIMING checks, Rodney 2026-12-12); a dry-run only says so
+  if (jobs.some(isTimingJob)) { const ts = timingStampProblem(jobs, (() => { try { return treeStamp(ROOT).stamp; } catch { return undefined; } })()); if (ts) (values['dry-run'] ? log(`preflight (real run only): ${ts}`) : pf.push(ts)); }
   if (pf.length) { console.error(pf.map(l => `preflight: ${l}`).join('\n')); console.error(`preflight: ${pf.length} problem(s), queue refused before touching the game`); process.exit(2); }
 }
 for (const j of jobs) {

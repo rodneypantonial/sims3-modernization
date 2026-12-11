@@ -1,9 +1,19 @@
-// Preloaded (node --import) into every `pure` self-check by tools/selftest-all.ts: prints a SELFTEST-CLOCK line on stderr at the
-// first clock use, so the runner marks the test RED ("pure test used the clock"). Checked by tools/selftest-lock.ts --self-check.
-const hit = (api) => { const at = (new Error().stack ?? '').split('\n')[3]?.trim() ?? '?'; process.stderr.write(`SELFTEST-CLOCK: pure test used the clock: ${api} at ${at}\n`); };
+// Preloaded into every `pure` self-check by tools/selftest-all.ts (NODE_OPTIONS --import, so node children it spawns are trapped too):
+// at the first clock use per process it records a SELFTEST-CLOCK line, so the runner marks the test RED ("pure test used the clock").
+// With SELFTEST_CLOCK_FILE set the line is appended there (a child's stderr may be swallowed by its parent test), else printed on stderr.
+// Checked by tools/selftest-lock.ts --self-check.
+import { appendFileSync } from 'node:fs';
+let done = false;
+const hit = (api) => {
+  if (done) return; done = true;
+  const at = (new Error().stack ?? '').split('\n')[3]?.trim() ?? '?', line = `SELFTEST-CLOCK: pure test used the clock: ${api} at ${at}\n`;
+  if (process.env.SELFTEST_CLOCK_FILE) try { appendFileSync(process.env.SELFTEST_CLOCK_FILE, line); return; } catch { /* fall back to stderr */ }
+  process.stderr.write(line);
+};
 const wrap = (o, k, name, guard = () => true) => { const f = o[k]; o[k] = function (...a) { if (guard(a)) hit(name); return f.apply(this, a); }; Object.assign(o[k], f); };
 wrap(Date, 'now', 'Date.now');
 wrap(performance, 'now', 'performance.now');
 wrap(process, 'hrtime', 'process.hrtime');
 wrap(process.hrtime, 'bigint', 'process.hrtime.bigint');
 for (const k of ['setTimeout', 'setInterval']) wrap(globalThis, k, k, a => Number(a[1]) > 0);
+wrap(Atomics, 'wait', 'Atomics.wait', a => !(Number(a[3]) <= 0));   // a blocking wait with a timeout (or none) is a sleep
