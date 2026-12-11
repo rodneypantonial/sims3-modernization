@@ -995,7 +995,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }')
     && s.includes('try { lot = sRzOwner.GetValue(rm) as Lot; skip = RzSkip(lot); }') && s.includes('catch (Exception) { skip = false; }') && s.includes('if (!skip) { DoUpdateOrig(); return; }')
     && s.includes('if (lot.CommercialLotSubType != CommercialLotSubType.kEP10_Resort) return CloudedCore.kNo;') && s.includes('if (!RzOn()) return CloudedCore.kYes;')
-    && s.indexOf('sRzMissed.Remove(id);') > 0 && s.indexOf('sRzMissed.Remove(id);') < s.indexOf('sRzDoUpdate.Invoke(rm, null);');
+    && s.indexOf('sRzMissed.Remove(id);') > 0 && s.indexOf('sRzMissed.Remove(id);') < s.indexOf('Bind(typeof(RzVoidFn), rm, sRzDoUpdate)');
   if (!ok(rz) || !dr.includes('RzCatchUp(lot, id);') || !cb.includes('RzReset();') || !cc.includes('f.Resort = RzResortFact(lot);')) { console.log('FAIL docs/415 resort wiring'); process.exit(1); }
   const muts = [
     rz.replace(' && hh != null', ''), rz.replace(' && hh.RealEstateManager.FindVenueProperty(lot) == null', ''), rz.replace(' && CbOut(lot);', ';'), rz.replace('return RzOn() && ', 'return '),
