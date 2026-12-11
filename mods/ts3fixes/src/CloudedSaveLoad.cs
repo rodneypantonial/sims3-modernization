@@ -350,7 +350,7 @@ namespace Ts3Fixes
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
             if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
-            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " npc-homes=" + npcHomes + (npcOn && !gate ? " (npc homes: far gate closed)" : "") + " refused " + (mix.Length > 0 ? mix : "none");
+            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none") + "; npc-homes=" + npcHomes + (npcOn && !gate ? " (far gate closed)" : "");   // docs/410 S6: appended, so the lots / vacant / refused regexes keep matching
             ShortcutLog(ln); DiagLine(ln);
             FpMarkSum();   // docs/370 §145: the identity capture price, stage included
         }
