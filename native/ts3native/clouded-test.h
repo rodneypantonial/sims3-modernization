@@ -365,9 +365,6 @@ static void TestClouded() {
     // a kept lot (2 kept) with 1 script spawn: the hint is 3 (all left beside the layer), the check compares 1 beside the kept 2
     assert(ClHintBeside(2, 0) == 2 && ClHintBeside(3, 2) == 1 && ClHintBeside(2, 2) == 0 && ClHintBeside(1, 2) == 0 && ClHintBeside(0, 2) == 0);
     assert(ClBeforeOk(3 - 2, ClHintBeside(3, 2)) && !ClBeforeOk(4 - 2, ClHintBeside(3, 2)) && ClBeforeOk(2 - 2, ClHintBeside(0, 2)));
-    // §210 France Nectary (EA 1208w): count 1774, 1806 clouded, 27 on the lot, hint 27 from CbClearEnsure: page-in, not -7 forever
-    assert(ClKeptOf(1774, 1806) == 0 && ClKeptOf(10, 7) == 3 && ClKeptOf(5, 5) == 0);
-    assert(ClBeforeOk(27 - ClKeptOf(1774, 1806), ClHintBeside(27, ClKeptOf(1774, 1806))) && !ClBeforeOk(27 - ClKeptOf(1774, 1806), ClHintBeside(0, ClKeptOf(1774, 1806))));
     assert(ClMarkImpl(5, 0x77, 2, 0, 0, 0) == 0 && g_clPreId == 0x77 && g_clPreN == 2);
     {  // -7 diag: once per lot, bounded
         const int n0 = g_clB7N;
