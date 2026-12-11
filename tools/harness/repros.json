@@ -223342,7 +223342,7 @@
     "bug": "A room full of fire and furniture: Fire.PlanRouteToExtinguish's goals (0.5-2.5 m, the tile's room, footprints checked) are all covered, every plan ends FailedBecauseNoDestinationSpecified, ExtinguishBase.RemoveFire finds no tile and the put-out ends; the fire department stands by its truck and leaves after six 'can't reach', household Sims stand outside (docs/629)",
     "fix": "ts3fixes FireClip.cs: fireclip / firecliphh (default off), docs/629",
     "save": "any world with an active household on a home lot with a bedroom",
-    "note": "start_room_fire sets every tile of the first bedroom's room on fire and calls the fire department. Package built --on kFireClip,kFireClipHh (the hook goes in from ApplyTuned only then).",
+    "note": "start_room_fire pick \"fits\" sets every tile of the largest indoor room the 10-fire cap can fill (2..10 tiles) on fire; until-steps fail fast: room not full = hollow, off arm no case in 240 s = hollow, on arm no put-out after a fallback in 240 s and calls the fire department. Package built --on kFireClip,kFireClipHh (the hook goes in from ApplyTuned only then).",
     "expect": "off: FireClipCheck result 'cases' > 0 with 'would' = cases (no fallback). on: cases > 0, clip walks or normal places > 0, 'put out after' > 0, errors 0, snaps rare.",
     "steps": [
       {
@@ -223382,23 +223382,57 @@
       {
         "cmd": "start_room_fire",
         "args": {
-          "max": 34,
+          "max": 10,
           "radius": 6,
           "call": true,
           "force": true,
-          "doors": true,
           "outside": true,
-          "pick": "smallest"
+          "pick": "fits"
         },
         "waitS": 5,
-        "note": "a bedroom fully on fire, fire department called"
+        "note": "a small room fully on fire (fits the 10-fire cap), fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room never burned in full (fire cap or spread refused tiles): no put-out can fail"
+        },
+        "note": "every tile of the room burning"
       },
       {
         "cmd": "set_speed",
         "args": {
           "speed": "fast"
         },
-        "waitS": 140
+        "waitS": 5,
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "fireclip_cases",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240,
+          "hollow": "no put-out found no plan in the full room (fireclip_cases stayed 0)"
+        }
       },
       {
         "cmd": "set_speed",
@@ -223406,6 +223440,14 @@
           "speed": "normal"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims (firefighter came?)"
       },
       {
         "cmd": "reflect_call",
@@ -223461,23 +223503,56 @@
       {
         "cmd": "start_room_fire",
         "args": {
-          "max": 34,
+          "max": 10,
           "radius": 6,
           "call": true,
           "force": true,
-          "doors": true,
           "outside": true,
-          "pick": "smallest"
+          "pick": "fits"
         },
         "waitS": 5,
-        "note": "a bedroom fully on fire, fire department called"
+        "note": "a small room fully on fire (fits the 10-fire cap), fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room never burned in full (fire cap or spread refused tiles): no put-out can fail"
+        },
+        "note": "every tile of the room burning"
       },
       {
         "cmd": "set_speed",
         "args": {
           "speed": "fast"
         },
-        "waitS": 140
+        "waitS": 5,
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "fireclip_put_out",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 240
+        }
       },
       {
         "cmd": "set_speed",
@@ -223485,6 +223560,14 @@
           "speed": "normal"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims (firefighter came?)"
       },
       {
         "cmd": "reflect_call",
@@ -224155,7 +224238,7 @@
     "bug": "A townie on screen whose GoToVirtualHomeInternal route fails fades out where it stands (EA's only fallback, Sim.GoToVirtualHome.GoToVirtualHomeInternal.Run). User log 12-09: 14 go-home plans FailedBecauseNoDestinationSpecified, 11 of them for seen Sims (docs/783 §2)",
     "fix": "ts3fixes VhomeFadeWalk.cs: vhomefadewalk (default off, docs/783 §2)",
     "save": "Baseline-BP",
-    "note": "NOT RUN (built 2026-12-09, post/npcspawnprobe-1209). Needs a package built with `build-fixes.ts --on vhomefadewalk` (the hooks install only when on at load; the arms flip the switch at runtime). The field cause (why the plan had no destination) is not known yet: the vhomenodest lines record it. This repro forces the failure itself: VhomeFadeWalkForce 'fail on' makes EA's RouteToLot of the test Sim's own run answer false unplanned (test only), so both arms meet EA's fade path exactly as in the log. Case check [decompiled Run]: after RouteToLot / RouteInsideShell fails EA has no other try: FadeOut(yield, destroyObject), Sleep. Set-up: a townie put 3 m in front of the selected Sim with the nearest other shell-less lot as virtual home. Gates: the hooks are in (patched True), the test Sim is seen when queued.",
+    "note": "NOT RUN (built 2026-12-09, post/npcspawnprobe-1209). Needs a package built with `build-fixes.ts --on vhomefadewalk` (the hooks install only when on at load; the arms flip the switch at runtime). The field cause (why the plan had no destination) is not known yet: the vhomenodest lines record it. This repro forces the failure itself: VhomeFadeWalkForce 'fail on' makes EA's RouteToLot of the test Sim's own run answer false unplanned (test only), so both arms meet EA's fade path exactly as in the log. Case check [decompiled Run]: after RouteToLot / RouteInsideShell fails EA has no other try: FadeOut(yield, destroyObject), Sleep. Set-up: a townie put 3 m in front of the selected Sim with the nearest other shell-less lot as virtual home. Gates: the hooks are in (patched True), the test Sim is seen when queued. Order: fail on and the mem_mark come before setup and setup has no wait, so go follows within one step (rerun1 r1: the borrowed townie got its own go-home during a 3 s gap and go answered 'no test Sim').",
     "expect": "off: the Sim is gone within 20 s, would 8501 up, moved ~0 m. on: the Sim walks (moved > 3 m after 10 s), walked 8500 up, then it fades off screen; errors 0.",
     "steps": [
       {
@@ -224186,20 +224269,6 @@
         "args": {
           "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
           "args": [
-            "setup"
-          ]
-        },
-        "note": "setup gate: a townie next to the selected Sim, a virtual home on the nearest shell-less lot",
-        "max": 2500,
-        "waitS": 3,
-        "mustMatch": "setup: .* m from ",
-        "setup": true
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
-          "args": [
             "fail on"
           ]
         },
@@ -224213,6 +224282,20 @@
           "tag": "vhomefadewalk-off"
         },
         "note": "log marker"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
+          "args": [
+            "setup"
+          ]
+        },
+        "note": "setup gate: a townie next to the selected Sim, a virtual home on the nearest shell-less lot (right before go: autonomy sends a townie home within seconds, rerun1 12-10)",
+        "max": 2500,
+        "waitS": 0,
+        "mustMatch": "setup: .* m from ",
+        "setup": true
       },
       {
         "cmd": "reflect_call",
@@ -224265,20 +224348,6 @@
         "args": {
           "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
           "args": [
-            "setup"
-          ]
-        },
-        "note": "setup gate: a fresh townie next to the selected Sim",
-        "max": 2500,
-        "waitS": 3,
-        "mustMatch": "setup: .* m from ",
-        "setup": true
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
-          "args": [
             "fail on"
           ]
         },
@@ -224298,12 +224367,26 @@
         "args": {
           "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
           "args": [
+            "setup"
+          ]
+        },
+        "note": "setup gate: a fresh townie next to the selected Sim (right before go: autonomy sends a townie home within seconds, rerun1 12-10)",
+        "max": 2500,
+        "waitS": 0,
+        "mustMatch": "setup: .* m from ",
+        "setup": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
+          "args": [
             "go"
           ]
         },
-        "note": "on: GoToVirtualHomeInternal queued while seen",
+        "note": "on: GoToVirtualHomeInternal queued while seen (1 s, not 10: a 23 m walk plus EA's fade ended inside 11 s on EA earc1210)",
         "max": 2500,
-        "waitS": 10,
+        "waitS": 1,
         "mustMatch": "queued=True.*seen=True"
       },
       {
@@ -224314,20 +224397,38 @@
             "state"
           ]
         },
-        "note": "on: walking off (an ordinary walk)",
+        "note": "on: walking off (an ordinary walk), polled every 1 s while the walk runs",
         "max": 2500,
-        "waitS": 1,
-        "mustMatch": "gone=False, moved ([3-9]|[1-9][0-9]+)\\."
+        "waitS": 0,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "gone=False, moved ([3-9]|[1-9][0-9]+)\\."
+            }
+          ],
+          "failOn": "error",
+          "everyS": 1,
+          "maxS": 30
+        },
+        "mustMatch": "^state: "
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
           "args": [
-            "result"
+            "state"
           ]
         },
-        "note": "on: the walk ended and EA faded it (off screen)",
+        "note": "on: the walk ended and EA faded it (off screen); the until runs after this call, so this call only reads state",
         "max": 2500,
         "waitS": 1,
         "until": {
@@ -224340,7 +224441,7 @@
           },
           "all": [
             {
-              "path": "result",
+              "path": "",
               "matches": "gone=True"
             }
           ],
@@ -224348,6 +224449,19 @@
           "everyS": 5,
           "maxS": 240
         },
+        "mustMatch": "^state: "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VhomeFadeWalkForce",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: after the fade, the switch counted the walk",
+        "max": 2500,
+        "waitS": 0,
         "mustMatch": "walked 8500=[1-9].*errors 8504=0"
       },
       {

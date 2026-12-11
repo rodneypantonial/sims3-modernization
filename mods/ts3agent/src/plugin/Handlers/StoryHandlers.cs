@@ -551,6 +551,7 @@ namespace Ts3Agent
                 rs["burning_in_room"] = inRoom;
                 rs["room_tiles_burning"] = sRfLot == lot.LotId ? RfTilesBurning(fm, sRfTiles) : 0;
                 rs["room_tiles"] = sRfTiles.Count;
+                rs["room_full"] = sRfLot == lot.LotId && sRfTiles.Count > 0 && RfTilesBurning(fm, sRfTiles) == sRfTiles.Count;
                 rs["put_out_by_sims"] = sRfPutOut;
                 rs["burned_out_or_other"] = Math.Max(0, sRfMade - inRoom - sRfPutOut);
                 return rs;
@@ -591,6 +592,29 @@ namespace Ts3Agent
                     if (n < best) { best = n; anchor = b; }
                 }
             }
+            if (a.Str("pick", "next") == "fits")
+            {
+                // The room the game's fire cap (10 fires on a lot, docs/629 §5) can burn in full: one anchor per indoor room,
+                // the largest room of 2..fit tiles; none fits: the smallest. A bedroom (26+ tiles) never fills.
+                int fit = a.Has("fit") ? (int)a.Double("fit") : 10, bestFit = 0, smallest = int.MaxValue;
+                GameObject small = null;
+                anchor = null;
+                List<int> seen = new List<int>();
+                foreach (GameObject o in lot.GetObjects<GameObject>())
+                {
+                    if (o == null || o.HasBeenDestroyed || o is Sim || o is Door || o is Fire || LotManager.RoomIdIsOutside(o.RoomId) || seen.Contains(o.RoomId)) continue;
+                    seen.Add(o.RoomId);
+                    LotLocation ol = LotLocation.Invalid;
+                    World.GetLotLocationAtFloor(o.Position, ref ol);
+                    int n = 0;
+                    for (int dx = -radius; dx <= radius; dx++)
+                        for (int dz = -radius; dz <= radius; dz++)
+                            if (World.GetRoomId(lot.LotId, new LotLocation(ol.mX + dx, ol.mZ + dz, ol.mLevel, 0)) == o.RoomId) n++;
+                    if (n >= 2 && n <= fit && n > bestFit) { bestFit = n; anchor = o; }
+                    if (n >= 2 && n < smallest) { smallest = n; small = o; }
+                }
+                if (anchor == null) anchor = small;
+            }
             if (anchor == null)
                 foreach (GameObject o in lot.GetObjects<GameObject>())
                     if (o != null && !o.HasBeenDestroyed && !(o is Sim) && !LotManager.RoomIdIsOutside(o.RoomId)) { anchor = o; break; }
@@ -603,7 +627,7 @@ namespace Ts3Agent
                 foreach (GameObject o in lot.GetObjects<GameObject>())
                     if (o is IMailbox && !o.HasBeenDestroyed) { box = o; break; }
                 if (box != null)
-                    foreach (Sim s in lot.GetSims())
+                    foreach (Sim s in new List<Sim>(lot.GetSims()))
                     {
                         if (s == null || s.Household != h || s.HasBeenDestroyed) continue;
                         Vector3 p = box.Position + box.ForwardVector * 1.5f;
@@ -709,6 +733,7 @@ namespace Ts3Agent
             r["force_errors"] = forceErr;
             if (err != null) r["force_error"] = err;
             r["fires_on_lot"] = fm.FireCount;
+            r["room_full"] = tiles.Count > 0 && RfTilesBurning(fm, tiles) == tiles.Count;
             r["lot_cap_reached"] = forceNull > 0;
             r["sims_outside"] = placed;
             r["fire_department_called"] = call && made > 0;
