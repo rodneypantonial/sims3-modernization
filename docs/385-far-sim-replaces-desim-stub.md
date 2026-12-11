@@ -185,7 +185,7 @@ v2 if it ever runs on a build with this branch.
 ## 9. Takeover S3/S4/S6 + NPC homes built (2026-12-11, branch `feature/far-sim-takeover-1211`, NOT RUN)
 
 Design docs/410 far-stack-reuse §4.1, §4.4, §6 S3/S4/S6. Counters 6275-6278, ledger docs/51 §815. Builds
-`ts3fixes.package.far-sim-takeover-1211` (sha 1f6d5e32), `ts3agent.package.far-sim-takeover-1211` (95c49eb8), native
+`ts3fixes.package.far-sim-takeover-1211` (sha 1c1d0617), `ts3agent.package.far-sim-takeover-1211` (95c49eb8), native
 `clouded-cost-1208y-hb1`.
 
 - **S3 wake radius** (`unloaddesimfarwake`, ON, inert while the far gate is closed): `UnloadDesimCore.WakeCm` wakes a held

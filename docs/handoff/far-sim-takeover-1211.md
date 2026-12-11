@@ -102,10 +102,15 @@ Decision for Rodney: refusing a normal save on a failed page-in replaces "never 
 ## Update 2026-12-11 (fourth agent)
 Rodney 12-11 "retry, then refuse" built: `CloudedCore.SaveRetry` + retry loop in `CslBeforeSave` (wait on the native clock, no
 Thread in the game's mscorlib; 10 s ceiling); refuse only after a failed retry, one log line naming the lots; travel unchanged.
-householdexempt 72/72 mutants (recorded for CloudedCore.cs, killed 8). ts3fixes re-registered (1f6d5e32) and staged; agent
+householdexempt 72/72 mutants (recorded for CloudedCore.cs, killed 8). ts3fixes re-registered (1c1d0617) and staged; agent
 unchanged (95c49eb8). Queues dry-run: far-gate and desim-save green; savematrix has one environmental ERROR
 (`bp-sm-oldsave-fst`: Baseline-BP not in Saves/ on this machine). Docs 385 §9, 370 §10.2, 51 §815, registry 6275-6278, index,
 PLAN, fix-ledger done. FarSimT4.cs diff posted on PR #977. Left: selftest full run stamp + gate-check (see final report).
 Coordinator 12-11 (liveness audit docs/1002): `unloaddesimfarblock` (S4) default flipped to OFF (Instantiator.cs, build-fixes.ts
 TUNING_XML; Fixes.cs reads the tunable, no shipped ini carries ts3fixes switches). S4 needs a liveness check (docs/1002 G4): ships
 off until it passes `world-liveness-s4-1211`. The farfirst repro steps turn it on; RC-default jobs accept at-home=(True|False).
+Stopped at the context cap (fourth agent). Done: S4 OFF rebuilt + re-registered (ts3fixes 1c1d0617, staged in game-copy; agent
+95c49eb8 unchanged); PR #977 FarSimT4.cs diff posted (issuecomment-7611585164). Left: (1) queue dry-runs of the three fst1211
+queues on this head (were running; savematrix `bp-sm-oldsave-fst` has the environmental Baseline-BP ERROR); (2) full locked
+`node tools/selftest-all.ts` on this head (the last full run, before the S4 flip, failed only fixes-require + fix-repro-check,
+both fixed since); (3) `node tools/harness/gate-check.ts --branch feature/far-sim-takeover-1211 --json`.
