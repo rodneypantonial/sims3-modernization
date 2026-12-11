@@ -46,7 +46,6 @@ const CONDS: [string, string][] = [
   ['if (!before && !remade) return null;', 'if (Cov.B("e.notbefore", !before) && !remade) return null;'],
   ['if (lotPiecesNow != slots - lateN) return null;', 'if (Cov.B("e.dup", lotPiecesNow != slots - lateN)) return null;'],
   ['if (!d.ContainsKey(ids[i]))', 'if (Cov.B("e.keep", !d.ContainsKey(ids[i])))'],
-  ['return (rowFlags & kRowKeeps) != 0 && inMark;', 'return Cov.B("s209.keeps", (rowFlags & kRowKeeps) != 0) && Cov.B("s209.mark", inMark);'],
   ['return taggedByParentStartup && parentCounted;', 'return Cov.B("s198.tag", taggedByParentStartup) && Cov.B("s198.parent", parentCounted);'],
   ['return isSpirit && !parented;', 'return Cov.B("s169.spirit", isSpirit) && Cov.B("s169.parent", !parented);'],
   ['return isPiece && parentIsStation && stationLate;', 'return Cov.B("s170.piece", isPiece) && Cov.B("s170.station", parentIsStation) && Cov.B("s170.late", stationLate);'],
@@ -129,9 +128,6 @@ const MUTS: [string, string, string][] = [
   ['175: any Null out', 'return isNull && dynSlotKey && hiddenModel && !parented;', 'return isNull && hiddenModel && !parented;'],
   ['175: visible footprint out', 'return isNull && dynSlotKey && hiddenModel && !parented;', 'return isNull && dynSlotKey && !parented;'],
   ['175: parented footprint out', 'return isNull && dynSlotKey && hiddenModel && !parented;', 'return isNull && dynSlotKey && hiddenModel;'],
-  ['209: keep flag ignored', 'return (rowFlags & kRowKeeps) != 0 && inMark;', 'return inMark;'],
-  ['209: mark ignored', 'return (rowFlags & kRowKeeps) != 0 && inMark;', 'return (rowFlags & kRowKeeps) != 0;'],
-  ['209: wrong keep bit', 'kRowKeeps = 0x10u', 'kRowKeeps = 0x20u'],
   ['3: subtract doubled', 'return raw - simHeldVec;', 'return raw - 2 * simHeldVec;'],
 ];
 let killed = 0;
@@ -201,13 +197,11 @@ const SHAPES: Shape[] = [
   ['CloudedIdentity.cs', 'E: first ids check pairs without the station pieces', /sNew = CbStationsNow\(id, want, ids, sDrop\);[^\n]*\r?\n[^\n]*Without\(want, markCls, sDrop, out pw, out pwc\); CloudedEpCensusCore\.Without\(ids, classes, sNew, out pi, out pic\); \}\r?\n\s*int un = CloudedIdentityCore\.Pair\(pw, pwc, pi, pic,/],
   ['CloudedIdentity.cs', 'E: station records cleared with the mark', /static void CiMarkClear\(\) \{ sCiMark\.Clear\(\); sCiMarkSet\.Clear\(\); sCbStations\.Clear\(\);/],
   ['CloudedEpCensus.cs', 'E: lot piece count from every MultiGameObjectPiece of the lot', /foreach \(ulong v in ids\) if \(GameObject\.GetObject\(new ObjectGuid\(v\)\) is MultiGameObjectPiece\) pieces\+\+;/],
-  ['CloudedBorn.cs', '209: kept note leaves a keep row\'s mark objects as lot content', /foreach \(GameObject g in spKept\) if \(!CloudedEpCensusCore\.KeepRowOriginal\(rowFlags, inMark\.ContainsKey\(g\.ObjectId\.Value\)\)\) spawns\.Add\(g\);/],
+  ['CloudedBorn.cs', '217: kept note leaves a keep row\'s live ids (native page-in) as lot content', /foreach \(GameObject g in spKept\) if \(!CloudedCore\.KeepLiveOriginal\(rowFlags, live != null && live\.ContainsKey\(g\.ObjectId\.Value\)\)\) spawns\.Add\(g\);/],
   ['CloudedBorn.cs', '209: clear-ensure reads the row flags before its page-in', /int hidden = n - e\.Count - p\.Count - sp\.Count;[^\n]*\r?\n\s*uint rowFlags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\);/],
-  ['CloudedBorn.cs', '209: clear-ensure notes kept spawns with the row flags', /if \(rc == 0 \|\| rc == -21\) \{ CbKeptNote\(id, spKept, hidden, rowFlags\);/],
-  ['CloudedBorn.cs', '209: a keep row\'s mark-vector native-only objects leave the hidden ids', /foreach \(ulong v in new List<ulong>\(hidIds\.Keys\)\) if \(CloudedEpCensusCore\.KeepRowOriginal\(rowFlags, kn\.ContainsKey\(v\)\)\) hidIds\.Remove\(v\);[^\n]*\r?\n[^\n]*\r?\n\s*hidden = Math\.Min\(hidden, hidIds\.Count\);/],
-  ['CloudedBorn.cs', '209: keep rows record the mark vector ids', /if \(cloudIds != null\) \{ Dictionary<ulong, bool> kn = new Dictionary<ulong, bool>\(\); foreach \(ulong v in st\.NatIds\) kn\[v\] = true; sCbMarkKeepNat\[lot\.LotId\] = kn; \}/],
-  ['CloudedBorn.cs', '209: mark vector ids cleared with the mark ids', /sCbMarkIds\.Clear\(\); sCbMarkKeepNat\.Clear\(\);/],
-  ['CloudedBorn.cs', '209: spawn hint note passes the row flags read before the page-in', /CbKeptNote\(id, hint, 0, k\.Flags\);/],
+  ['CloudedBorn.cs', '217: clear-ensure notes kept spawns with the row flags and live ids', /CbKeptNote\(id, spKept, hidden, rowFlags, live\); if \(hidIds/],
+  ['CloudedBorn.cs', '217: a keep row\'s live native-only ids leave the hidden ids', /foreach \(ulong v in new List<ulong>\(hidIds\.Keys\)\) if \(CloudedCore\.KeepLiveOriginal\(rowFlags, live\.ContainsKey\(v\)\)\) hidIds\.Remove\(v\);/],
+  ['CloudedBorn.cs', '217: spawn hint note passes the row flags and the live ids read after the page-in', /CbKeptNote\(id, hint, 0, k\.Flags, \(k\.Flags & CloudedCore\.kFlagKeeps\) != 0 \? CbKeepLiveRead\(id\) : null\);/],
 ];
 let shapeKilled = 0;
 for (const [f, name, re] of SHAPES) {

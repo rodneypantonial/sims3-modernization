@@ -69,11 +69,6 @@ static class EpCensusTest
         Check(CloudedEpCensusCore.RemadeRelease(1, 3, 2) == 0, "195: lot has more than the mark = nothing lost");
         Check(CloudedEpCensusCore.RemadeRelease(2, 0, 0) == 0, "195: nothing kept");
         // §209: TB Salon keep row 164/171: the 7 kept originals (in the mark) are lot content, not kept spawns
-        Check(CloudedEpCensusCore.KeepRowOriginal(0x10u, true), "209: keep row, id in the mark = original (TB Salon StylingStation)");
-        Check(!CloudedEpCensusCore.KeepRowOriginal(0x10u, false), "209: keep row, id not in the mark = a real spawn, still kept");
-        Check(!CloudedEpCensusCore.KeepRowOriginal(0x02u, true), "209: no keep flag = spawn rule unchanged");
-        Check(!CloudedEpCensusCore.KeepRowOriginal(0x00800000u | 0x02u, false), "209: other flags, no mark = spawn");
-        Check(CloudedEpCensusCore.KeepRowOriginal(0x00800000u | 0x10u, true), "209: keep bit among other flags");
         // §202: the China roundtrip SV 45/44: the marked stone is gone, the harness stone is kept beside the layer
         Check(CloudedEpCensusCore.StonePair(1, 1) == 1, "202: one marked stone missing, one tagged kept = paired (45/44 case)");
         Check(CloudedEpCensusCore.StonePair(1, 0) == 0, "202: an untagged kept stone pairs nothing (still FAIL)");

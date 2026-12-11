@@ -43,13 +43,6 @@ namespace Ts3Fixes
             int miss = markN - nowN;
             return miss <= 0 || keptN <= 0 ? 0 : miss < keptN ? miss : keptN;
         }
-        // docs/370 §209: on a §56 keep row (row flag 0x10) an object the mark recorded is a kept original (never clouded, lot content),
-        // never a kept spawn: the check counts it like the mark did. Any other row, or an id not in the mark, stays a spawn.
-        public const uint kRowKeeps = 0x10u;   // = CloudedCore.kFlagKeeps
-        public static bool KeepRowOriginal(uint rowFlags, bool inMark)
-        {
-            return (rowFlags & kRowKeeps) != 0 && inMark;
-        }
         // docs/370 §202: a harness-made (or tagged TrySpawnWeatherStone) kept stone stands in for a marked stone the page-in no longer
         // has: as many as the mark stones missing, never more than the tagged kept ones, never below 0 (an untagged or extra stone stays a FAIL)
         public static int StonePair(int markMissing, int keptTagged)

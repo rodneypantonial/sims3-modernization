@@ -914,7 +914,7 @@ static int ClParseRh(const char* p, size_t n, ClRh* out, int cap) {  // pure: se
 static bool g_clKeepOn;           // [Clouded] KeepObjects=1 and the call site patched
 static int g_clGate;              // 0 off, 1 born keep load, 2 page-in of a keep lot
 static ClU64 g_clGateLot;
-static volatile LONG g_clKeepFlagged, g_clKeepTwins, g_clKeepLoaded;
+static volatile LONG g_clKeepFlagged, g_clKeepTwins, g_clKeepLoaded, g_clKeepDead;  // Dead: §219 off-list records loaded with their own id
 static const DWORD CL_CREATE_FN = TS3A(0x00939B60), CL_CREATE_SITE = TS3A(0x00C71067), CL_SCRIPT_COMP = TS3A(0x00741D50);
 static int ClParseCloud(const char* p, size_t n, ClCloud* out, int cap) {
     int k = 0;
@@ -1009,7 +1009,30 @@ static int ClParseKeys(const char* p, size_t n, ClAdvKey* out, int cap) {
     return k;
 }
 // 1 = flag (destroy in EA's tail), 2 = twin (create with id 0 and flag), 0 = EA as is. Pure: selftest.
-static int ClGateAct(int gate, bool clouds) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds ? 0 : 2) : 0; }
+// docs/413 §4 live-id twin rule (docs/370 §219): on a keep-row page-in (gate 2) a record off the cloud list is a twin only when its
+// id is live (FindById); a dead id (EA destroyed it at world start, e.g. the world-builder data object) loads with its own id.
+static int ClGateAct(int gate, bool clouds, bool live) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds || !live ? 0 : 2) : 0; }
+// the ids a keep-row page-in found live (the row's kept originals, docs/1000 role W kept): flat {lot, id} pairs, no allocation.
+// One lot's rows are dropped at its next keep page-in; managed reads them through Expect(6 / 0x100+).
+#define CL_KEEP_LIVE_MAX 4096
+static ClU64 g_clKeepLive[CL_KEEP_LIVE_MAX][2];
+static int g_clKeepLiveN;
+static void ClKeepLiveClear(ClU64 lot) {  // compact out this lot's rows (page-in start)
+    int w = 0;
+    for (int i = 0; i < g_clKeepLiveN; i++)
+        if (g_clKeepLive[i][0] != lot) g_clKeepLive[w][0] = g_clKeepLive[i][0], g_clKeepLive[w][1] = g_clKeepLive[i][1], w++;
+    g_clKeepLiveN = w;
+}
+static void ClKeepLiveAdd(ClU64 lot, ClU64 id) {
+    if (g_clKeepLiveN < CL_KEEP_LIVE_MAX) g_clKeepLive[g_clKeepLiveN][0] = lot, g_clKeepLive[g_clKeepLiveN][1] = id, g_clKeepLiveN++;
+}
+// i < 0: count of the lot's live ids; else the i-th id (0 when out of range)
+static ClU64 ClKeepLiveGet(ClU64 lot, int i) {
+    int n = 0;
+    for (int k = 0; k < g_clKeepLiveN; k++)
+        if (g_clKeepLive[k][0] == lot) { if (n == i) return g_clKeepLive[k][1]; n++; }
+    return i < 0 ? (ClU64)n : 0;
+}
 static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A18B
     *(volatile DWORD*)(uintptr_t)(obj + 0x28) |= 0x400000;
     const DWORD comp = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_SCRIPT_COMP)(obj);
@@ -1035,7 +1058,14 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     const ClU64 id = lo | (ClU64)hi << 32;
     int start = -1, rs = 0;
     if (g_rkMode && (rs = RkBefore(svc, a1, id, (u8*)(uintptr_t)a10, &start)) == 1) return 0;  // §57: stepped over, never created
-    int act = g_clGate ? ClGateAct(g_clGate, ClClouds(g_clGateLot, id)) : 0;
+    int act = 0;
+    if (g_clGate) {
+        const bool clouds = ClClouds(g_clGateLot, id);
+        const bool live = g_clGate == 2 && !clouds && RkLive(svc, id);  // one FindById per off-list record, keep page-in only
+        act = ClGateAct(g_clGate, clouds, live);
+        if (live) ClKeepLiveAdd(g_clGateLot, id);
+        else if (g_clGate == 2 && !clouds) InterlockedIncrement(&g_clKeepDead);
+    }
     if (rs == 2) act = 2;  // §57 page-in: a record that cannot be stepped over loads as a twin and is destroyed in EA's tail
     if (act == 2) lo = hi = 0;
     const DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
@@ -1486,6 +1516,7 @@ static bool ClLayerPre(ClLayerState& s, bool sliced) {
     g_clCost[0] = ClUs(ClQpc() - s.t0);
     EnterCriticalSection((CRITICAL_SECTION*)(uintptr_t)(s.lot + 0xD0)), s.locked = true;  // as Lot_FinishLoad
     g_clStep = "lot object load (vtable +0x24)";
+    if (s.keepGate == 2) ClKeepLiveClear(s.id);
     g_clGate = s.keepGate, g_clGateLot = s.keepGate ? s.id : 0, g_rkMode = s.rsMode, g_rkLot = s.rsMode ? s.id : 0;
     s.tLoad = ClQpc();
     return true;
@@ -1496,6 +1527,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
     const LONGLONG tTail = ClQpc();
     if (s.swapped) s.ea1 = *(const unsigned __int64*)(uintptr_t)(s.swapped + 0x50), g_clCost[7] = CL_RD(s.swapped + 0x58);
     g_clGate = 0, g_clGateLot = 0, g_rkMode = 0, g_rkLot = 0;
+    if (s.keepGate == 2 && g_clVerbose) Log("clouded: keep-live lot=0x%016I64X live=%d dead=%ld", s.id, (int)ClKeepLiveGet(s.id, -1), g_clKeepDead);
     s.ctxOk = g_clIo.ctx[0x14];
     if (s.flag && s.rsMode == 2) g_clStep = "transform fix-up (created only)", RkFixupMade(lot);  // §57: 0xAB5130 is not idempotent on live objects (V-660-41)
     else if (s.flag) g_clStep = "transform fix-up", CL_T0(CL_FIXUP, lot);  // as EA's world load at 0xACE1B2
@@ -2376,6 +2408,8 @@ static DWORD __cdecl ClIcExpect(DWORD lo, DWORD hi, int what) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     if (what == 4) return (k < 0 ? 0 : g_clSet[k].defer) | (g_clDefer ? 0x80000000u : 0);  // §41.7: deferred creators; top bit = gates on
     if (what == 5) return k < 0 ? 0 : g_clSet[k].ext;  // §55 ext word (4 is the defer bits)
+    if (what == 6) return (DWORD)ClKeepLiveGet(ClU(lo, hi), -1);  // §219: live originals of the last keep page-in
+    if (what >= 0x100) { const ClU64 v = ClKeepLiveGet(ClU(lo, hi), (what - 0x100) >> 1); return (what & 1) ? (DWORD)(v >> 32) : (DWORD)v; }
     return k < 0 ? 0 : what == 3 ? g_clSet[k].flags : what == 2 ? g_clSet[k].worth : what ? g_clSet[k].census : g_clSet[k].count;
 }
 // the world file's skip-list row of a lot (round-trip check: content equals the vanilla first-visit load); ~0 = no row

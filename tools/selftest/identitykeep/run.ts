@@ -1,0 +1,50 @@
+// Offline self-check of the keep-row live-id twin rule (docs/370 §219, docs/413 §4, docs/1000 §4). Replaces keepwbd (§213/§214):
+// the keep page-in asks FindById per off-list record; live = twin (id 0, flagged), dead = load with its own id. Native writes the
+// live ids, managed reads them as the row's kept originals. Text checks on native + managed sources, then mutants that must fail.
+//   node tools/selftest/identitykeep/run.ts
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const files = {
+  nat: readFileSync(join(ROOT, 'native', 'ts3native', 'clouded.cpp'), 'utf8'),
+  born: readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8'),
+  core: readFileSync(join(SRC, 'CloudedCore.cs'), 'utf8'),
+};
+type F = typeof files;
+function checks(f: F): [string, boolean][] {
+  const gate = /static int ClGateAct\(int gate, bool clouds, bool live\) \{ return gate == 1 \? \(clouds \? 1 : 0\) : gate == 2 \? \(clouds \|\| !live \? 0 : 2\) : 0; \}/;
+  return [
+    ['native: gate 2 twins only live off-list records', gate.test(f.nat)],
+    ['native: FindById asked only on a keep page-in off-list record', f.nat.includes('const bool live = g_clGate == 2 && !clouds && RkLive(svc, id);')],
+    ['native: live ids recorded for managed', f.nat.includes('if (live) ClKeepLiveAdd(g_clGateLot, id);')],
+    ['native: the lot\'s rows cleared at its keep page-in', f.nat.includes('if (s.keepGate == 2) ClKeepLiveClear(s.id);')],
+    ['native: Expect 6 / 0x100+ read the live ids', f.nat.includes('if (what == 6) return (DWORD)ClKeepLiveGet(ClU(lo, hi), -1);')],
+    ['managed: same rule in CloudedCore', /public static int KeepLiveAct\(bool onCloudList, bool live\) \{ return onCloudList \|\| !live \? 0 : 2; \}/.test(f.core)],
+    ['managed: originals = live ids (kept note)', /foreach \(GameObject g in spKept\) if \(!CloudedCore\.KeepLiveOriginal\(rowFlags, live != null && live\.ContainsKey\(g\.ObjectId\.Value\)\)\) spawns\.Add\(g\);/.test(f.born)],
+    ['managed: hidden originals filtered after the page-in', f.born.indexOf('Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;') > f.born.indexOf('int rc = CloudedIc.PageIn(Lo(id), Hi(id));')],
+    ['managed: idledger cost line', f.born.includes('CbDiag("idledger: lot=0x" + id.ToString("X16") + " n=" + n + " us=" + (CbNowUs() - t0));')],
+    ['managed: §211 collision twins skip keep rows', f.born.includes('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);')],
+    ['retired: §213/§214/§209 mark stores gone', !/sCbWbdSnap|CbWbdSnapTake|KeepCloudWbd|sCbMarkKeepNat|KeepRowOriginal/.test(f.born + f.core)],
+  ];
+}
+let bad = 0;
+for (const [n, ok] of checks(files)) if (!ok) { console.log('FAIL identitykeep: ' + n); bad++; }
+if (bad) process.exit(1);
+const mutants: [string, (f: F) => F][] = [
+  ['old rule: every off-list record twins (Nectary objects=0)', f => ({ ...f, nat: f.nat.replace('(clouds || !live ? 0 : 2)', '(clouds ? 0 : 2)') })],
+  ['no FindById: live always false', f => ({ ...f, nat: f.nat.replace('!clouds && RkLive(svc, id);', '!clouds && false;') })],
+  ['live ids never recorded', f => ({ ...f, nat: f.nat.replace('if (live) ClKeepLiveAdd(g_clGateLot, id);', '') })],
+  ['stale rows kept across page-ins', f => ({ ...f, nat: f.nat.replace('if (s.keepGate == 2) ClKeepLiveClear(s.id);', '') })],
+  ['managed rule inverted', f => ({ ...f, core: f.core.replace('onCloudList || !live ? 0 : 2', 'onCloudList || live ? 0 : 2') })],
+  ['hidden filter before the page-in', f => ({ ...f, born: f.born.replace('Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;', '').replace('int rc = CloudedIc.PageIn(Lo(id), Hi(id));', 'Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;\n            int rc = CloudedIc.PageIn(Lo(id), Hi(id));') })],
+  ['collision twins back on keep rows', f => ({ ...f, born: f.born.replace('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins', 'CiDropCollisionTwins') })],
+  ['§214 snapshot back', f => ({ ...f, born: f.born + '\nstatic void CbWbdSnapTake() {}' })],
+];
+for (const [name, m] of mutants) {
+  const f2 = m(files);
+  if (JSON.stringify(f2) === JSON.stringify(files)) { console.log('FAIL identitykeep mutation anchor missing: ' + name); process.exit(1); }
+  if (checks(f2).every(([, ok]) => ok)) { console.log('FAIL identitykeep mutant survived: ' + name); process.exit(1); }
+}
+console.log(`identitykeep source checks ok (${checks(files).length}), mutations killed ${mutants.length}/${mutants.length}`);

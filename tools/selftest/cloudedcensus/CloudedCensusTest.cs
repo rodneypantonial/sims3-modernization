@@ -1149,9 +1149,37 @@ static class CloudedCensusTest
         Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "Piano on a residential lot: no pin");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins && CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "BarProfessional: its H3 is replayed (§48 RP), so it pins as a role giver on a community lot only");
         // docs/370 §213: France Nectary keep row, its data object off any lot standing on it joins the cloud list (mutant: on-lot only fails)
-        Check(CloudedCore.KeepCloudWbd(false, true, true), "§213 data object off any lot, standing on the keep lot: on the cloud list");
-        Check(CloudedCore.KeepCloudWbd(true, false, false), "§213 data object on the keep lot: on the cloud list");
-        Check(!CloudedCore.KeepCloudWbd(false, true, false) && !CloudedCore.KeepCloudWbd(false, false, false), "§213 another lot's data object: not on this lot's list");
+        // docs/370 §219 live-id twin rule + docs/1000 roles
+        Check(CloudedCore.KeepLiveAct(true, false) == 0 && CloudedCore.KeepLiveAct(true, true) == 0, "§219 cloud-list record loads with its id");
+        Check(CloudedCore.KeepLiveAct(false, true) == 2, "§219 off-list record with a live id = twin of a kept object");
+        Check(CloudedCore.KeepLiveAct(false, false) == 0, "§219 off-list record with a dead id (EA destroyed it at world start) loads with its own id");
+        Check(CloudedCore.KeepLiveOriginal(0x10u, true), "217: keep row, id live at the page-in = original (TB Salon StylingStation)");
+        Check(!CloudedCore.KeepLiveOriginal(0x10u, false), "217: keep row, id not live at the page-in = a real spawn, still kept");
+        Check(!CloudedCore.KeepLiveOriginal(0x02u, true), "217: no keep flag = spawn rule unchanged");
+        Check(!CloudedCore.KeepLiveOriginal(0x00800000u | 0x02u, false), "217: other flags, not live = spawn");
+        Check(CloudedCore.KeepLiveOriginal(0x00800000u | 0x10u, true), "217: keep bit among other flags");
+        Check(CloudedCore.IdRole(true, true) == 'W' && CloudedCore.IdRole(false, true) == 'S' && CloudedCore.IdRole(true, false) == 'N' && CloudedCore.IdRole(false, false) == 'N', "docs/1000 roles W/S/N");
+        // past symptoms as records of one keep row; old = every off-list record twins (§56), new = §219. Per record:
+        // {onCloudList, liveAtPageIn, mustExistAfter}. Nectary: the world-builder data object (off-list, destroyed by EA at
+        // StartupComplete) must exist for the replay (readers objects=0 / made=0 when it does not); kept RabbitHole + door jig
+        // live (twins, destroyed); §211 doors: cloud-list records load once; a twin pair: kept Stairs live, its record twins.
+        {
+            bool[][] rows = {
+                new bool[] { false, false, true },   // Nectary world-builder data object
+                new bool[] { false, true, false },   // kept RabbitHole's own record: live -> twin destroyed (no second hole)
+                new bool[] { false, true, false },   // kept Stairs (twin pair): the record's copy is destroyed
+                new bool[] { true, false, true },    // §211 door on the cloud list: loads with its id, once
+            };
+            int newBad = 0, oldBad = 0;
+            foreach (bool[] r in rows)
+            {
+                bool madeNew = CloudedCore.KeepLiveAct(r[0], r[1]) == 0, madeOld = r[0];
+                if (madeNew != r[2]) newBad++;
+                if (madeOld != r[2]) oldBad++;
+            }
+            Check(newBad == 0, "§219 symptom model: Nectary data object, kept twins, §211 doors all right under the live-id rule");
+            Check(oldBad > 0, "§219 symptom model: the old rule (off-list = twin) fails it (Nectary readers objects=0)");
+        }
         // docs/370 §56 keep plan: rabbit holes and role givers load alone; children / parents follow; other pins refuse
         Check(CloudedCore.KeepKind("rabbit hole") && CloudedCore.KeepKind("role giver") && !CloudedCore.KeepKind("urnstone") && !CloudedCore.KeepKind(null), "keep kinds: rabbit hole, role giver only");
         bool[] kp = CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });

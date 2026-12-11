@@ -1,5 +1,7 @@
 # 1000. Clouding identity: stand-ins, twins and holders across page-out / page-in (RE)
 
+**Status 2026-12-11:** keep-row part built in docs/370 §219 (`feature/clouded-identity-keep-1211`, NOT RUN): live ids from native replace `KeepRowOriginal` / `sCbMarkKeepNat`, and roles W/S/N are in `CloudedCore.IdRole`. Still open: the full ledger (`HiddenNow` / `CarriedHidden`, `SpawnTwins` / `ReplayTwins`, the tree count-back, aliases, the sidecar). `StonePair` is in `feature/clouded-stone-pin-1211`.
+
 2026-12-11, static only (TS3W Steam 1.67, Ghidra headless decompile of the id functions, local decompiled script DLLs).
 No game run, nothing built. Ledger: docs/51 §1000. Inputs: docs/370 §17, §30, §31, §33, §46, §48, §60, §63, §65, §75,
 §95, §98, §102, §107, §120, §132, §142, §152, §156, §157, §188, §189, §192, §193, §199, §200, §202, §209; docs/344 §2-§4;

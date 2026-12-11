@@ -77,7 +77,7 @@ need.push(
   [glue, 'h += CloudedIdentityCore.Remap(refs, o, nu);', 'pairs feed Remap'],
   [glue, 'if (n > 0) CloudedIc.Reserve(10, 0, 0);', 'pairs dropped once read'],
   // §211 collision twins
-  [born, 'CiDropCollisionTwins(lot, id, dropped);   // §211', 'twin drop runs in CbDropArchTwins (before the check, both paths)'],
+  [born, 'if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);   // §211', 'twin drop runs in CbDropArchTwins (before the check, both paths; keep rows: §219)'],
   [glue, 'if (!CiResOn() || lot == null || lot.Household != null) return;', 'twin drop: reserve switch gate, household lots untouched'],
   [glue, 'if (sCiTwinDropped.Remove(nu)) continue;', 'dropped copy: holders keep the original (no remap)'],
 );

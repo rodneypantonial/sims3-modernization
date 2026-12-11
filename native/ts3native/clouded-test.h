@@ -239,9 +239,23 @@ static void TestClouded() {
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, CL_CLOUD_MAX) == 2 && g_clCloud[0].obj == 0xA1 && g_clCloud[1].obj == 0xA2);
         g_clCloudN = 2;
         assert(ClClouds(7, 0xA1) && !ClClouds(7, 0xA3) && !ClClouds(8, 0xA1) && ClCloudCount(7) == 2 && ClCloudCount(8) == 0);
-        assert(ClGateAct(1, true) == 1 && ClGateAct(1, false) == 0);   // born: cloud ids flagged, kept load
-        assert(ClGateAct(2, false) == 2 && ClGateAct(2, true) == 0);   // page-in: kept records twin, cloud records load
-        assert(ClGateAct(0, true) == 0 && ClGateAct(0, false) == 0);   // off: EA as is
+        assert(ClGateAct(1, true, false) == 1 && ClGateAct(1, false, false) == 0 && ClGateAct(1, false, true) == 0);   // born: cloud ids flagged, kept load
+        // §219 live-id rule: off-list record twins only when live; a dead id (France Nectary data object) loads with its own id
+        assert(ClGateAct(2, false, true) == 2 && ClGateAct(2, false, false) == 0 && ClGateAct(2, true, false) == 0 && ClGateAct(2, true, true) == 0);
+        assert(ClGateAct(0, true, true) == 0 && ClGateAct(0, false, false) == 0);   // off: EA as is
+        {   // §219 live table: per-lot rows, clear compacts only that lot, read-back by index, cap holds
+            g_clKeepLiveN = 0;
+            ClKeepLiveAdd(1, 0x10), ClKeepLiveAdd(2, 0x20), ClKeepLiveAdd(1, 0x11);
+            assert(ClKeepLiveGet(1, -1) == 2 && ClKeepLiveGet(1, 0) == 0x10 && ClKeepLiveGet(1, 1) == 0x11 && ClKeepLiveGet(1, 2) == 0);
+            ClKeepLiveClear(1);
+            assert(ClKeepLiveGet(1, -1) == 0 && ClKeepLiveGet(2, -1) == 1 && ClKeepLiveGet(2, 0) == 0x20);
+            for (int i = 0; i < CL_KEEP_LIVE_MAX + 5; i++) ClKeepLiveAdd(3, i + 1);
+            assert(g_clKeepLiveN == CL_KEEP_LIVE_MAX);
+            assert(ClIcExpect(0, 0, 6) == 0);   // no lot rows: 0
+            g_clKeepLiveN = 0, ClKeepLiveAdd(0x500000001ULL, 0x0000000A0000000BULL);
+            assert(ClIcExpect(1, 5, 6) == 1 && ClIcExpect(1, 5, 0x100) == 0xB && ClIcExpect(1, 5, 0x101) == 0xA && ClIcExpect(1, 5, 0x102) == 0);
+            g_clKeepLiveN = 0;
+        }
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;
     }

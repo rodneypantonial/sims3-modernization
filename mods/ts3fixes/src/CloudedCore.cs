@@ -693,12 +693,16 @@ namespace Ts3Fixes
         }
         // kFlagKeeps (16, mark row: born with its kept objects, native CL_KEEPS): one definition, the §55 layout above
 
-        // docs/370 §213: a world-builder data object joins a keep row's cloud list when it is on the lot, or off any lot and standing
-        // on it (§41.11 adopt rule): on no list the keep page-in takes its record for a kept object and drops it (no data at the replay)
-        public static bool KeepCloudWbd(bool onThisLot, bool offAnyLot, bool standsHere)
-        {
-            return onThisLot || (offAnyLot && standsHere);
-        }
+        // docs/370 §219, docs/413 §4 live-id twin rule (mirror of native ClGateAct gate 2): at a keep-row page-in a record on the
+        // cloud list loads with its id (0); off the list it is a twin of a live kept object (2: id 0, flagged, EA's tail destroys it)
+        // only when its id is live, else it loads with its own id (0): what EA destroyed at world start comes back for the replay.
+        public static int KeepLiveAct(bool onCloudList, bool live) { return onCloudList || !live ? 0 : 2; }
+        // §219: on a keep row an object whose id native found live at the page-in is a kept original (lot content), never a spawn
+        public static bool KeepLiveOriginal(uint rowFlags, bool live) { return (rowFlags & kFlagKeeps) != 0 && live; }
+        // docs/1000 §4 ledger roles: W = id read from the lot's stream (world file, page file, save), S = made while the lot was out
+        // (random id, a script maker), N = native-only (no proxy). A stream id with no proxy is still N: it is not a script object.
+        public const char kRoleW = 'W', kRoleS = 'S', kRoleN = 'N';
+        public static char IdRole(bool fromStream, bool hasProxy) { return !hasProxy ? kRoleN : fromStream ? kRoleW : kRoleS; }
 
         // The keep set of one lot, or null when the lot cannot be born with a keep set. Per object i: parent[i] = index of its
         // parent on the lot (-1 none, -2 parent off the lot or unknown), keptKind[i], pins[i] (the mark's hook pin). The set is the

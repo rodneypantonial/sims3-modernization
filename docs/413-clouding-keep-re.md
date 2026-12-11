@@ -1,5 +1,7 @@
 # 413. Clouding keep rows vs EA's world-builder data lifecycle (static RE, 2026-12-11)
 
+**Status 2026-12-11:** §4 built as docs/370 §219 (`feature/clouded-identity-keep-1211`, set `clouded-identity-keep-1211-ea169`, NOT RUN). §213 / §214 / §209 stores are removed, and §211 collision twins run on plain rows only. Open-question 2 answered: `FindById` was already called at this hook site (§57 `RkBefore`). Open-question 4: the EA map row is 0x939920 (generated map, not byte-checked).
+
 Static only (decompiled Steam 1.67 scripts, kept local; our sources; docs/370; NRaas initializer list copy). No game run, no code change.
 Goal: one keep-row design from how EA really loads world-builder data, instead of the docs/370 §209-§214 patch stack.
 Paths below: `GS/` = decompiled `Sims3GameplaySystems/` (local only, not in git), line numbers of the 1.67 decompile.
