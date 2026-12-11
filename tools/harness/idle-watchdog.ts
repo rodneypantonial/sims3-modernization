@@ -284,8 +284,8 @@ async function selfCheck() {
     writeFileSync(join(q, 'main.lock'), ''); assert.ok(busyReasons(q, [], Date.now(), 0).includes('main.lock'));
     assert.equal(buildsRunning([{ pid: 1, ppid: 0, name: 'dotnet.exe', cmd: 'dotnet build x.csproj' }, { pid: 2, ppid: 0, name: 'dotnet.exe', cmd: 'dotnet x.dll' }]).length, 1);
     assert.ok(readFileSync(join(e.logDir, '2026-12-11.log'), 'utf8').includes('started 10-a.sh'), 'logged');
-    const ta = taskArgs('C:\\node\\node.exe', 'C:\\r\\tools\\harness\\watchdog.ts');
-    assert.ok(ta.at(-1)!.length < 261 && /conhost\.exe" --headless "C:\\node\\node\.exe" --no-warnings ".*watchdog\.ts" tick$/.test(ta.at(-1)!), 'schtasks /TR');
+    const ta = taskArgs('C:\\node\\node.exe', 'C:\\r\\tools\\harness\\idle-watchdog.ts');
+    assert.ok(ta.at(-1)!.length < 261 && /conhost\.exe" --headless "C:\\node\\node\.exe" --no-warnings ".*idle-watchdog\.ts" tick$/.test(ta.at(-1)!), 'schtasks /TR');
     if (process.platform === 'win32') await detachCheck(d); else console.log('detach check: Windows only, skipped');
     console.log('watchdog self-check ok');
   } finally { rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); }
@@ -329,7 +329,7 @@ if (import.meta.main) {
   }
   else if (cmd === 'install' || cmd === 'uninstall') {
     if (process.platform !== 'win32') { console.log('watchdog: scheduled task is Windows-only; on Linux/macOS run `tick` from cron every 10 min'); process.exit(1); }
-    const args = cmd === 'install' ? taskArgs(process.execPath, join(MAIN_ROOT, 'tools', 'harness', 'watchdog.ts'), process.env.WINDIR) : ['/Delete', '/TN', TASK, '/F'];
+    const args = cmd === 'install' ? taskArgs(process.execPath, join(MAIN_ROOT, 'tools', 'harness', 'idle-watchdog.ts'), process.env.WINDIR) : ['/Delete', '/TN', TASK, '/F'];
     execFileSync('schtasks.exe', args, { windowsHide: true, stdio: 'inherit', timeout: 30000 });
     console.log(`watchdog: ${cmd === 'install' ? `"${TASK}" ticks every 10 min` : `"${TASK}" removed`}`);
   } else { console.error('usage: node tools/harness/idle-watchdog.ts queue <script.sh> --nn <NN> [--name n] [--after "<END line>"] [--after-pid N] [--needs p]... | tick | status | install | uninstall | --self-check'); process.exit(2); }
