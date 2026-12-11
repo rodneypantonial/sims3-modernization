@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { armMaxHours, parseMaxHours } from '../selftest-lock.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -248,8 +249,9 @@ function selfCheck() {
 
 // ---------------------------------------------------------------- main
 async function main() {
-  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
+  armMaxHours('gate-check', parseMaxHours(v['max-hours']));   // default 3 h wall clock, 0 = off
   const root = process.cwd();
   if (v['record-mutation']) {
     const p = v['record-mutation'], blob = git(root, 'hash-object', p).trim(), dir = join(mainRoot(root), 'probe-out', 'mutation');
@@ -258,7 +260,7 @@ async function main() {
     console.log(`mutation record for ${p} (${blob.slice(0, 10)}): killed ${v.killed ?? 0}, survived ${v.survived ?? 0}`);
     return;
   }
-  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
+  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] | --max-hours H (default 3, 0 = off) | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
   await c.prefetch!(c.queuesToRun!());

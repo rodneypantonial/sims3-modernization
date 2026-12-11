@@ -207,6 +207,22 @@ export async function runPhases(o: { files: string[]; classOf: (f: string) => Cl
   await Promise.all([pool(s.filter(o.heavy), 1, slow), pool(s.filter(f => !o.heavy(f)), Math.max(1, o.slowN - 1), slow), pool(by('TIMING'), 1, timing)]);
 }
 
+// Wall-clock guard for a long run (selftest-all, gate-check): runs outliving their agents burned CPU for hours (2026-12-11). hours 0 = off.
+// On expiry: a clear TIMEOUT line, locks released, the whole process tree killed (Windows taskkill /T; elsewhere our children die with the exit), exit 3.
+export function armMaxHours(label: string, hours: number, o: { ms?: number; exit?: (code: number) => void; log?: (s: string) => void } = {}): NodeJS.Timeout | undefined {
+  if (!(hours > 0)) return undefined;
+  const t = setTimeout(() => {
+    (o.log ?? console.error)(`TIMEOUT: ${label} ran longer than --max-hours ${hours} (${new Date().toISOString().slice(0, 19)}Z); stopping, exit 3`);
+    if (o.exit) return o.exit(3);
+    releaseAll();
+    if (process.platform === 'win32') try { execFileSync('taskkill', ['/T', '/F', '/PID', String(process.pid)], { windowsHide: true, stdio: 'ignore' }); } catch { /* fall through */ }
+    process.exit(3);
+  }, o.ms ?? hours * 3600_000);
+  t.unref();
+  return t;
+}
+export const parseMaxHours = (v: string | undefined, def = 3) => { const n = v === undefined ? def : Number(v); return Number.isFinite(n) && n >= 0 ? n : def; };
+
 function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
   const tmp = mkdtempSync(join(tmpdir(), 'selftest-lock-')), tmp2 = mkdtempSync(join(tmpdir(), 'selftest-lock2-'));
@@ -285,6 +301,19 @@ function selfCheck() {
       runPure: async fs => { seen.push(...fs.map(f => `pure:${f}`)); },
       check: async f => { seen.push(`${f}:${readLock(join(rpd, 'lock'))?.check ?? '-'}:${readLock(join(rpd, 'slow', 'slot-0'))?.check ?? '-'}`); } });
     ok(seen[0] === 'pure:p' && seen.some(x => /^t:t:/.test(x)) && seen.some(x => /^s:.*:s$/.test(x)), `runPhases: ${seen}`);
+    // the per-check clock (selftest-all run()) starts inside check(), i.e. after the slot is held: with 1 slot, 3 SLOW checks never overlap,
+    // so a check's own timer never includes the wait for another (mutant: check() called before the slot is taken -> overlap)
+    const win: [number, number][] = [];
+    await runPhases({ files: ['a', 'b', 'c'], classOf: () => 'SLOW', heavy: () => false, slowN: 1, lock: { file: join(tmp, 'rp2', 'lock'), worktree: 'rp2', timeoutMs: 5000, pollMs: 5, log: none },
+      runPure: async () => {}, check: async () => { const t = Date.now(); await sleep(40); win.push([t, Date.now()]); } });
+    win.sort((x, y) => x[0] - y[0]);
+    ok(win.length === 3 && win[1][0] >= win[0][1] && win[2][0] >= win[1][1], `timeout clock starts after the slot: ${JSON.stringify(win)}`);
+    // max-hours: 0 = off; a positive value fires once with a TIMEOUT line and exit 3; junk falls back to the default
+    ok(armMaxHours('x', 0) === undefined && parseMaxHours(undefined) === 3 && parseMaxHours('0') === 0 && parseMaxHours('1.5') === 1.5 && parseMaxHours('abc') === 3 && parseMaxHours('-1') === 3, 'max-hours parse');
+    const got: string[] = []; let code = -1;
+    armMaxHours('selftest-all', 3, { ms: 20, exit: c => { code = c; }, log: l => got.push(l) });
+    await sleep(120);
+    ok(code === 3 && /^TIMEOUT: selftest-all ran longer than --max-hours 3 /.test(got[0] ?? ''), `max-hours fires: ${got}`);
     // classes: listed, bare = PURE, unlisted = TIMING, unverified claims = TIMING
     writeFileSync(join(tmp2, 'cls.txt'), '# c\ntools/a.ts\ntools/b.ts SLOW\ntools/c.ts TIMING\ntools/d.ts PURE\n');
     const cm = loadClasses(join(tmp2, 'cls.txt'));
