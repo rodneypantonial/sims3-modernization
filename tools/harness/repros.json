@@ -299552,6 +299552,49 @@
         },
         "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
         "note": "household untouched after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-b1.sims3"
+        },
+        "note": "reload the carry save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "live play with the carried lots"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "timeoutS": 600,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-held"
+          ]
+        },
+        "mustMatch": "^clouded-carry: held lots=[1-9][0-9]* objects=[1-9][0-9]* lost=0 reset=0 bad=0$",
+        "note": "no held object lost, none that EA would reset (docs/1001 section 5)"
       }
     ]
   },
@@ -300449,7 +300492,17 @@
       {
         "cmd": "main_menu",
         "waitS": 5,
-        "until": { "cmd": "game_state", "all": [ { "path": "in_world", "equals": false } ], "everyS": 3, "maxS": 600 }
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
       },
       {
         "cmd": "load_save",
@@ -300457,7 +300510,21 @@
           "file": "CloudedCS-d1.sims3"
         },
         "waitS": 10,
-        "until": { "cmd": "game_state", "all": [ { "path": "in_world", "equals": true }, { "path": "sub_state", "equals": "LiveModeState" } ], "everyS": 5, "maxS": 900 }
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
       },
       {
         "cmd": "set_speed",
@@ -300573,6 +300640,18 @@
         },
         "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
         "note": "household untouched after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "timeoutS": 600,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-held"
+          ]
+        },
+        "mustMatch": "^clouded-carry: held lots=[0-9]+ objects=[0-9]+ lost=0 reset=0 bad=0$",
+        "note": "after the travel return: no held object lost or reset (lots may be 0 when every lot paged in at the trip)"
       }
     ]
   },
@@ -300581,8 +300660,295 @@
     "bug": "docs/1001 clouded carry-save (LAZY): a save keeps save-load deferred lots out, record carried with patched indexes",
     "fix": "ts3native clouded-carry.inl (0xAB4A06 thunk) + ts3fixes CloudedCarry.cs kCloudedCarrySave (cloudedcarrysave)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-11). Bridgeport: CarryFailTest=1. A plain save e0 (previous .sims3), hash its folder, reload (F lots), save again over the same name: the carry write fails after the pick, ctx+0x14 = 0, EA aborts, keeps the previous save and leaves <name>.sims3.bad (I-827-5). save_hash / save_check are harness-side test-only steps (tools/harness/save-hash.ts).",
-    "expect": "FAIL clouded: carry write line; the save reported failed; previous .sims3 folder sha256 equal; CloudedCS-e0.sims3.bad present",
+    "note": "NOT RUN (2026-12-12). Bridgeport: CarryFailTest=1. A plain save e0, reload (F lots deferred), save again over the same name: the carry write fails after the pick, EA reports failure, the barrier writes the save again at once with every lot paged in (docs/1001 §5), no error 12. The save loads and no held object is lost or reset. save_hash / save_check are harness-side test-only steps.",
+    "expect": "FAIL clouded: carry write; clouded carry: save written again r=0; .bad present; the new save loads; carry-held lost=0 reset=0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "first visit: no born lots"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "two NPC households move out: vacant deferrable lots (never household / selectable / unknown scope)",
+        "mustMatch": "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written",
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-e0"
+        },
+        "waitS": 60,
+        "note": "plain save (no F lot, nothing to carry): the PREVIOUS .sims3"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-e0.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload: lots deferred"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*"
+      },
+      {
+        "cmd": "save_hash",
+        "args": {
+          "name": "CloudedCS-e0",
+          "label": "prev"
+        },
+        "mustMatch": "^savehash prev CloudedCS-e0 files=[1-9][0-9]* sha256=[0-9a-f]{64}$",
+        "note": "sha256 over every file of the previous save folder"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-e0"
+        },
+        "waitS": 90,
+        "optional": true,
+        "soft": true,
+        "note": "the failing save over the same name: carry picked, emit forced to fail after the pick; the answer is an error / failed save (not a FAIL of this step)"
+      },
+      {
+        "cmd": "save_check",
+        "args": {
+          "name": "CloudedCS-e0",
+          "bad": true
+        },
+        "mustMatch": "^savecheck CloudedCS-e0 same=n/a bad=present sha256=[0-9a-f]{64}$",
+        "note": "the failed first write left <name>.sims3.bad; the second write replaced the save (so no same= check: that is job e2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
+        "note": "household untouched after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-e0.sims3"
+        },
+        "note": "the redone save loads"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "live play"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "timeoutS": 600,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-held"
+          ]
+        },
+        "mustMatch": "^clouded-carry: held lots=[0-9]+ objects=[0-9]+ lost=0 reset=0 bad=0$",
+        "note": "no object lost or reset after the redone save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
+        "note": "household untouched after the save"
+      }
+    ]
+  },
+  {
+    "id": "clouded-carrysave-e2-bp",
+    "bug": "docs/1001 clouded carry-save (LAZY): a save keeps save-load deferred lots out, record carried with patched indexes",
+    "fix": "ts3native clouded-carry.inl (0xAB4A06 thunk) + ts3fixes CloudedCarry.cs kCloudedCarrySave (cloudedcarrysave)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-12). Bridgeport: CarryFailTest=2. Like e, but the write after the failed carry fails too: EA shows its error, the previous .sims3 is byte-identical and <name>.sims3.bad is present (I-827-5), \"written again r=12\".",
+    "expect": "FAIL clouded: carry write lines twice; clouded carry: save written again r=12; previous .sims3 sha256 equal; .bad present",
     "steps": [
       {
         "cmd": "game_state",
