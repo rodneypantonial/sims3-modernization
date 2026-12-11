@@ -9102,6 +9102,39 @@ picks, `SocialTest` boasts, `Vehicle.IsOwnershipMeaningful`) see the real object
   `keepkind ... kind=(..+)role set` and `settings on: kCloudedKeepRoleSets`. Risk (docs/990 §3.2): a role Sim on its way when the giver
   lot re-clouds (§56.4 K3).
 
+### 217.3 Kind 4: empty-port gangways + the hull-to-port trigger (docs/990 §3.4, rank 5: Isla Paradiso ports)
+
+- **Kind.** `CloudedCore.KeepGangway(switch, isGangway, hullBound, portWorld, hhExempt)`: on Isla Paradiso, the `Gangway` of a port no
+  hull is bound to (`Gangway.GetHouseboat() == null`) is kept, the rest of the port lot clouds. EA's away readers (`Lot.GetGangway`,
+  `IsUnoccupiedPortLot` -> `Helm.GetValidPortsForHousehold`: the NPC daily move, the helm port pick, the change-port social) see the
+  live gangway, so every port list equals vanilla and the docs/990 §3.4 change-port gap closes. Line `keepkind: lot=0x.. kind=gangway
+  kept=N clouded=M`.
+- **Keep set = the gangway alone** [verified, decompiled 1.67 `Gangway.CreateAndDockHouseboat`: the hull is placed at
+  `GetPositionOfSlot(info.DockingSlot)` of the gangway itself; `MooringPost` serves small boats (`Boat`, `Sim.cs:51543`), not hulls].
+  Answers docs/990 §6 Q2.
+- **Houseboat units untouched.** A gangway with a hull bound (docked: the §174 whole-unit rule; sailing away and coming back: it would
+  move onto a clouded lot unseen) is never kept; a unit member lot never reaches the keep path (`hbUnit == 0`), so §172-§174 marks,
+  §204 sliced entries, §205 quit / save flushes, §206 hull rebinds and the §207 pose compare see no new row type.
+- **Trigger (§174 page-in for a non-Sim).** `Houseboat.SetPortGangway(Gangway)` (patched, `CbPortHook.PortHook`) pages the gangway's lot
+  in through `CbFirst` before EA binds the hull: every route that sends a hull to a port goes through it (`Helm.MoveToPort.Run`, so the
+  helm pick, `PushSimToMoveHouseboatToPort` from the NPC move and the change-port social; `Gangway.CreateAndDockHouseboat`). Live only
+  (`sCbWorldStarted`): before world start only EA's world-builder docking binds hulls, the same ones the mark saw. The hull sails for
+  seconds after the bind, so the port is in before it arrives [inferred, ledger §817].
+- **Household.** Never on the active household's port, never while the active household is unknown, and never while the household or
+  the selected Sim lives on or stands on any houseboat (`HbHouseholdSails`, §172.2 gate 1): those ports stay whole as before. Gangway
+  rows drop the §42 de-sim lift (`KeepDesim`).
+- **Switch.** `kCloudedKeepGangways` (default **on** with clouding, needs `kCloudedKeepObjects`); off = the gangway pins the port whole
+  and the trigger does nothing.
+- **Offline proof.** `cloudedcensus` (KeepGangway: switch, hull bound, world, household / houseboat scope); `keepkinds` glue: port list
+  (`IsUnoccupiedPortLot`) equal with the empty port clouded, a port with a sailing or docked hull whole, switch off / household on a
+  houseboat / unknown household / not Isla Paradiso = ports whole; 5 more mutants die (kind never applies, switch ignored, bound
+  gangway kept, household rule ignored, world ignored); hook shape (switch, gate, trigger patch, live-only page-in, unit lots off the
+  keep path).
+- **Queue.** `ea-pins-keep-1211` job `ip-pins-keep-gangway-ea169` (IP sweep, roundtrip census) requires `keepkind ... kind=(..+)gangway`
+  and `settings on: kCloudedKeepGangways`. Risk: the first family of the IP save lives on a houseboat (`HbHouseholdSails`), then no
+  port is a keep row and the require FAILs loudly (not hollow), same picker caveat as §172.6. The trigger itself needs a forced
+  hull-to-port repro (not in this queue).
+
 ### 217.9 Not built yet
 
-Gangway keep + §174 trigger, named-warp step 1 (docs/990 §4 order).
+Named-warp step 1 (docs/990 §4 order).

@@ -1,6 +1,6 @@
 # Clouding pins: what EA reaches into, and one keep-row design (static RE, 2026-12-11)
 
-**Status (2026-12-11):** built on `feature/clouded-pins-keep-1211`, not run: kind 1 resident vehicle (docs/370 §217), kind 2 urnstone (§217.1), kind 3 role-giver M5 sets (§217.2); gangway, named-warp step 1 not built.
+**Status (2026-12-11):** built on `feature/clouded-pins-keep-1211`, not run: kind 1 resident vehicle (docs/370 §217), kind 2 urnstone (§217.1), kind 3 role-giver M5 sets (§217.2), kind 4 empty-port gangway + hull-to-port trigger (§217.3); named-warp step 1 not built.
 
 Branch `docs/clouding-pins-re-1211` off dev `bugfix/ea-stone-repro-1211` @3ae940ca2. Static only (decompiled Steam 1.67 script
 DLLs, local only; EA 1.69 DLLs not compared), no game runs, nothing built. Ledger: docs/51 §960-§965.
@@ -134,7 +134,8 @@ the largest count), then urns (one kind, removes code), role-giver M5 sets, gang
 
 1. Does the destination page-in land before a kept role giver's Sim or a returning resident reaches the lot (§56.4 K2)? Needs the
    keep-tier runs.
-2. Which objects hold the gangway docking slots (gangway alone or mooring posts too)? Decides the port keep set.
+2. Which objects hold the gangway docking slots (gangway alone or mooring posts too)? Decides the port keep set. **Answered
+   (docs/370 §217.3):** the gangway alone (`Gangway.CreateAndDockHouseboat` places the hull at the gangway's own docking slot) [V].
 3. Is the change-port social reachable at all in a normal save with clouded ports (NPC household with LTR >=
    `Houseboat.kLtrForNpcAcceptRequestToChangePort`)? A forced repro would show it.
 4. Named-warp counts per world (targets vs all wells / caves) need a census pass of `clouded-world-scan.ts`.

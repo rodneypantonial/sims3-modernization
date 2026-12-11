@@ -231,6 +231,8 @@ namespace Ts3Fixes
         static bool CbKeepUrnOn() { return CbKeepOn() && Instantiator.kCloudedKeepUrns; }
         // docs/990 §3.2: M5 givers keep their partner set (own off switch kCloudedKeepRoleSets)
         static bool CbKeepSetsOn() { return CbKeepOn() && Instantiator.kCloudedKeepRoleSets; }
+        // docs/990 §3.4: empty-port gangways (own off switch kCloudedKeepGangways); a hull bound to a kept gangway pages the port in (PortHook)
+        static bool CbKeepGwOn() { return CbKeepOn() && Instantiator.kCloudedKeepGangways; }
         static string[] CbChain(GameObject g)
         {
             List<string> c = new List<string>();
@@ -243,6 +245,8 @@ namespace Ts3Fixes
             if (!CbKeepOn() || g is RabbitHole) return null;
             if (CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)) return "vehicle";
             if (CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)) return "urnstone";
+            Sims3.Gameplay.Objects.Island.Gangway gw = g as Sims3.Gameplay.Objects.Island.Gangway;
+            if (gw != null && CloudedCore.KeepGangway(CbKeepGwOn(), true, gw.GetHouseboat() != null, GameUtils.GetCurrentWorld() == WorldName.IslaParadiso, hhExempt || HbHouseholdSails())) return "gangway";
             return CloudedCore.KeepRoleKind(CbKeepSetsOn(), g is Sims3.Gameplay.Interfaces.IRoleGiver, CbChain(g), partners, hhExempt || !lot.IsCommunityLot);   // role sets: community lots only (the role-giver pin rule, CldHookPin)
         }
 
@@ -334,6 +338,9 @@ namespace Ts3Fixes
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
+            // docs/990 §3.4 / docs/370 §217.3: a hull bound to a port (helm pick, NPC move, change-port social, a hull created at the gangway)
+            // moves a non-Sim onto the port lot; the §56 destination rule sees only Sims, so the port pages in here
+            Patch(typeof(Sims3.Gameplay.Objects.Island.Houseboat), "SetPortGangway", new Type[] { typeof(Sims3.Gameplay.Objects.Island.Gangway) }, typeof(CbPortHook), "PortHook", "PortOrig");
             sCbWbHooked |= Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", null, typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
             // docs/370 §65.7 urn lookups (kCloudedStableIds): ApplyCloudedIdentity runs in Fixes.ApplyTuned, here it read the C# default
             ApplyCloudedTimeStatue();   // docs/370 §72 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
@@ -2668,6 +2675,17 @@ namespace Ts3Fixes
             public void IceOrig() { } // receives IceCreamTruck.OneShotRouteToLot's original body
         }
 
+        public class CbPortHook
+        {
+            public void PortHook(Sims3.Gameplay.Objects.Island.Gangway gangway)
+            {
+                // before world start only EA's world-builder docking binds a hull, the same one the mark saw (a bound gangway is never kept)
+                try { if (CbKeepGwOn() && sCbWorldStarted && gangway != null && gangway.LotCurrent != null) CbFirst(gangway.LotCurrent, "hull to port"); }
+                catch (Exception x) { ShortcutLog("cloudedborn: hull to port threw " + x.GetType().Name); }
+                PortOrig(gangway);
+            }
+            public void PortOrig(Sims3.Gameplay.Objects.Island.Gangway gangway) { } // receives Houseboat.SetPortGangway(Gangway)'s original body
+        }
         public class CbHooks
         {
             // EA's own structural filter of the pick, so only lots it could return load

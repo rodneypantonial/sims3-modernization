@@ -782,6 +782,16 @@ namespace Ts3Fixes
         {
             return switchOn && isUrn && !hhExempt;
         }
+        // docs/990 §3.4 / docs/370 §217.3 keep kind "gangway" (kCloudedKeepGangways): the Gangway of an empty port on Isla Paradiso is
+        // kept, so EA's away readers (Lot.GetGangway, IsUnoccupiedPortLot -> Helm.GetValidPortsForHousehold: NPC move, helm pick,
+        // change-port social) answer as vanilla [V decompiled 1.67 Lot.cs:9577-9605]. The docking slot is the gangway's own
+        // (Gangway.CreateAndDockHouseboat GetPositionOfSlot), so nothing else of the port is read. hullBound: a hull names the gangway
+        // (docked: the §174 unit rule; sailing back: it would move onto a clouded lot unseen), never kept. hhExempt also covers the
+        // household or the selected Sim on any houseboat (§172.2 gate 1).
+        public static bool KeepGangway(bool switchOn, bool isGangway, bool hullBound, bool portWorld, bool hhExempt)
+        {
+            return switchOn && isGangway && !hullBound && portWorld && !hhExempt;
+        }
         // urns keep the de-sim lift too (an NPC home's family graves; a ghost spawned by a kept urn is a Sim on the lot: page-in)
         public static bool KeepDesim(string kinds)
         {

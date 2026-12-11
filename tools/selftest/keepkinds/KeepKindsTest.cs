@@ -9,9 +9,10 @@ using Ts3Fixes;
 
 static class KeepKindsTest
 {
-    sealed class Obj { public int Id; public int Lot; public string Type; public int Parent = -1; public int Price; public int Dead; public bool Giver; public string[] Chain; public string[] Types { get { return Chain ?? new[] { Type }; } } public bool Urn { get { return Type == "Urnstone"; } } public bool Vehicle { get { return Type == "Car" || Type == "Bicycle" || Type == "Broom"; } } }
+    sealed class Obj { public int Id; public int Lot; public string Type; public int Parent = -1; public int Price; public int Dead; public bool Giver; public bool Bound; public string[] Chain; public string[] Types { get { return Chain ?? new[] { Type }; } } public bool Urn { get { return Type == "Urnstone"; } } public bool Vehicle { get { return Type == "Car" || Type == "Bicycle" || Type == "Broom"; } } }
     sealed class LotM { public int Id; public bool Home; public bool ActiveHh; }
 
+    static bool sGwOn = true, sHhSails = false, sIp = true;   // docs/990 §3.4: gangway switch, household / selected Sim on a houseboat, Isla Paradiso
     static int sFail;
     static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } else Console.WriteLine("ok   " + what); }
 
@@ -32,9 +33,10 @@ static class KeepKindsTest
             for (int i = 0; i < n; i++)
             {
                 Obj o = objs[i];
-                pins[i] = (o.Vehicle && l.Home) || o.Urn || (o.Giver && !l.Home);   // OwnableHold(resident, ...) != null; an urn pins (UrnLift off with the urn kind)
+                pins[i] = (o.Vehicle && l.Home) || o.Urn || (o.Giver && !l.Home) || o.Type == "Gangway" || o.Type == "Houseboat";   // Gangway / Houseboat: class pins   // OwnableHold(resident, ...) != null; an urn pins (UrnLift off with the urn kind)
                 kind[i] = CloudedCore.KeepVehicle(switchOn, o.Vehicle, l.Home, hhExempt) || CloudedCore.KeepUrn(urnOn, o.Urn, hhExempt)
-                    || (CloudedCore.KeepRoleKind(setsOn, o.Giver, o.Types, partners, hhExempt || l.Home) != null);
+                    || (CloudedCore.KeepRoleKind(setsOn, o.Giver, o.Types, partners, hhExempt || l.Home) != null)
+                    || (o.Type == "Gangway" && CloudedCore.KeepGangway(sGwOn, true, o.Bound, sIp, hhExempt || sHhSails));
                 int at = objs.FindIndex(p => p.Id == o.Parent);
                 parent[i] = o.Parent < 0 ? -1 : at >= 0 ? at : -2;
             }
@@ -74,11 +76,17 @@ static class KeepKindsTest
     // the M5 givers' own-lot reads (GetReviewText bars, PushRoleStartingInteraction instruments, FindNearestShowFloor, rig)
     static string Partners(List<Obj> w, int lot, string t) { return string.Join(",", w.Where(o => o.Lot == lot && o.Types.Contains(t)).Select(o => o.Id).OrderBy(x => x)); }
 
+    // Lot.IsUnoccupiedPortLot over the live gangways (Helm.GetValidPortsForHousehold: NPC move, helm pick, change-port social)
+    static string Ports(List<Obj> w) { return string.Join(",", w.Where(o => o.Type == "Gangway" && !o.Bound).Select(o => o.Lot).OrderBy(x => x)); }
+    // a hull sailing back to its bound port moves onto that lot: the whole port must be live when it arrives
+    static string BoundPorts(List<Obj> w, List<Obj> world) { return string.Join(",", world.Where(g => g.Type == "Gangway" && g.Bound).SelectMany(g => world.Where(o => o.Lot == g.Lot)).Where(o => w.Contains(o)).Select(o => o.Id).OrderBy(x => x)); }
+
     static int Main()
     {
         List<LotM> lots = new List<LotM> {
             new LotM { Id = 1, Home = true }, new LotM { Id = 2, Home = true }, new LotM { Id = 3, Home = false },
-            new LotM { Id = 4, Home = true, ActiveHh = true }, new LotM { Id = 5, Home = false }, new LotM { Id = 6 }, new LotM { Id = 7 }, new LotM { Id = 8 } };
+            new LotM { Id = 4, Home = true, ActiveHh = true }, new LotM { Id = 5, Home = false }, new LotM { Id = 6 }, new LotM { Id = 7 }, new LotM { Id = 8 },
+            new LotM { Id = 9 }, new LotM { Id = 10 }, new LotM { Id = 11 } };
         List<Obj> world = new List<Obj> {
             new Obj { Id = 10, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 11, Lot = 1, Type = "Car", Parent = 10, Price = 900 },
             new Obj { Id = 12, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 13, Lot = 1, Type = "Car", Parent = 12, Price = 400 },
@@ -97,7 +105,10 @@ static class KeepKindsTest
             new Obj { Id = 70, Lot = 7, Type = "Piano", Giver = true, Chain = new[] { "PianoGrand", "Piano", "BandInstrument" } },
             new Obj { Id = 71, Lot = 7, Type = "Guitar", Chain = new[] { "GuitarElectric", "BandInstrument" } }, new Obj { Id = 72, Lot = 7, Type = "Table" },
             new Obj { Id = 80, Lot = 8, Type = "Stage", Giver = true, Chain = new[] { "ShowStageSmall", "ShowStage" } },
-            new Obj { Id = 81, Lot = 8, Type = "ShowFloor" }, new Obj { Id = 82, Lot = 8, Type = "ShowStageRig" }, new Obj { Id = 83, Lot = 8, Type = "Chair" } };
+            new Obj { Id = 81, Lot = 8, Type = "ShowFloor" }, new Obj { Id = 82, Lot = 8, Type = "ShowStageRig" }, new Obj { Id = 83, Lot = 8, Type = "Chair" },
+            new Obj { Id = 90, Lot = 9, Type = "Gangway" }, new Obj { Id = 91, Lot = 9, Type = "MooringPost" }, new Obj { Id = 92, Lot = 9, Type = "Bench" },
+            new Obj { Id = 100, Lot = 10, Type = "Gangway", Bound = true }, new Obj { Id = 101, Lot = 10, Type = "Bench" },
+            new Obj { Id = 110, Lot = 11, Type = "Gangway", Bound = true }, new Obj { Id = 111, Lot = 11, Type = "Houseboat" }, new Obj { Id = 112, Lot = 11, Type = "Bench" } };
 
         List<Obj> clouded = Cloud(lots, world, true, true);
         Check(AllVehicles(clouded) == AllVehicles(world), "GetObjects<Vehicle> world-wide: same answer with homes clouded");
@@ -117,6 +128,17 @@ static class KeepKindsTest
         Check(Givers(setsOff) == Givers(world) && setsOff.Any(o => o.Id == 62) && setsOff.Any(o => o.Id == 83), "kCloudedKeepRoleSets off: M5 lots stay whole");
         List<Obj> noPartner = clouded.Where(o => o.Id != 71 && o.Id != 81).ToList();
         Check(Partners(noPartner, 7, "BandInstrument") != Partners(world, 7, "BandInstrument"), "mutant: partner clouded is caught");
+        // docs/990 §3.4 gangway kind: empty ports keep the gangway, bound ports (sailing or docked hull) stay whole
+        Check(Ports(clouded) == Ports(world), "IsUnoccupiedPortLot / GetValidPortsForHousehold: same ports with the empty port clouded");
+        Check(BoundPorts(clouded, world) == BoundPorts(world, world), "a port a hull is bound to (sailing back or docked) stays whole");
+        Check(!clouded.Any(o => o.Id == 91 || o.Id == 92), "empty port clouds except its gangway (gain)");
+        sGwOn = false; List<Obj> gwOff = Cloud(lots, world, true, true); sGwOn = true;
+        Check(Ports(gwOff) == Ports(world) && gwOff.Any(o => o.Id == 92), "kCloudedKeepGangways off: ports stay whole");
+        sHhSails = true; List<Obj> sails = Cloud(lots, world, true, true); sHhSails = false;
+        Check(world.Where(o => o.Lot == 9).All(o => sails.Contains(o)), "household or selected Sim on a houseboat: ports stay whole");
+        sIp = false; List<Obj> notIp = Cloud(lots, world, true, true); sIp = true;
+        Check(notIp.Any(o => o.Id == 92), "not Isla Paradiso: ports stay whole");
+        Check(Ports(clouded.Where(o => o.Lot != 9).ToList()) != Ports(world), "mutant: empty port clouded whole is caught");
         // docs/990 §3.5 urnstone kind
         Check(Urns(clouded) == Urns(world), "GetObjects<Urnstone> pickers: same list with cemetery + homes clouded");
         foreach (int d in new[] { 701, 702, 703, 704 }) Check(DeadFound(clouded, d) == DeadFound(world, d), "dead Sim " + d + " found through its urn");
@@ -126,7 +148,8 @@ static class KeepKindsTest
         List<Obj> urnGone = clouded.Where(o => o.Lot != 5).ToList();
         Check(Urns(urnGone) != Urns(world) && !DeadFound(urnGone, 703), "mutant: cemetery clouded whole is caught");
         Check(world.Where(o => o.Lot == 4).All(o => clouded.Contains(o)), "active household's home stays a full load");
-        Check(world.Where(o => o.Lot != 3).All(o => Cloud(lots, world, true, false).Contains(o)), "active household unknown: every home stays a full load");
+        Check(world.Where(o => o.Lot != 3 && o.Lot < 9).All(o => Cloud(lots, world, true, false).Contains(o)), "active household unknown: every home stays a full load");
+        Check(world.Where(o => o.Lot >= 9).All(o => Cloud(lots, world, true, false).Contains(o)), "active household unknown: every port stays a full load");
         // switch off: the vehicle lots stay pinned whole (answers equal, no gain)
         List<Obj> off = Cloud(lots, world, false, true, true);
         Check(AllVehicles(off) == AllVehicles(world) && off.Any(o => o.Id == 14) && off.Any(o => o.Id == 22), "kCloudedKeepVehicles off: homes stay whole");

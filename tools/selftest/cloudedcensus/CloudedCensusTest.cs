@@ -1192,6 +1192,9 @@ static class CloudedCensusTest
             Check(CloudedCore.KeepRoleKind(true, true, new[] { "VelvetRopes" }, part, true) == null && CloudedCore.KeepRoleKind(true, false, new[] { "BarExtender" }, part, true) == null, "exempt lot: no role set");
             Check(CloudedCore.KeepPartners("Bench") == null && !CloudedCore.KeepDesim("role set"), "non-M5 has no partners; role-set rows drop the de-sim lift");
         }
+        // docs/990 §3.4 keep kind "gangway"
+        Check(CloudedCore.KeepGangway(true, true, false, true, false) && !CloudedCore.KeepGangway(false, true, false, true, false) && !CloudedCore.KeepGangway(true, true, true, true, false) && !CloudedCore.KeepGangway(true, true, false, false, false) && !CloudedCore.KeepGangway(true, true, false, true, true) && !CloudedCore.KeepGangway(true, false, false, true, false), "gangway kind: switch, hull bound, Isla Paradiso, household / houseboat scope, gangways only");
+        Check(!CloudedCore.KeepDesim("gangway"), "gangway rows drop the de-sim lift");
         Check(CloudedCore.KeepKindLine(0x1AUL, "vehicle", 3, 40) == "keepkind: lot=0x000000000000001A kind=vehicle kept=3 clouded=40" && CloudedCore.KeepKindLine(1, null, 0, 0).Contains("kind=-"), "keepkind line");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {

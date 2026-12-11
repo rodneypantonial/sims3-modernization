@@ -32,6 +32,11 @@ const mutants: [string, string, string][] = [
   ['role sets: partners never kept', 'if (lotPartners != null) foreach (string t in chain) if (lotPartners.Contains(t)) return "role set";', ''],
   ['role sets ignore the switch', 'if (!setsOn || hhExempt) return null;', 'if (hhExempt) return null;'],
   ['M5 giver never kept', 'if (isGiver) return "role set";', 'if (isGiver) return null;'],
+  ['gangway kind never applies', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return false;'],
+  ['gangway kind ignores the switch', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return isGangway && !hullBound && portWorld && !hhExempt;'],
+  ['gangway kind keeps a bound gangway', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && portWorld && !hhExempt;'],
+  ['gangway kind ignores the household rule', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && !hullBound && portWorld;'],
+  ['gangway kind ignores the world', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && !hullBound && !hhExempt;'],
 ];
 for (const [name, from, to] of mutants) {
   must(coreSrc.includes(from), `mutant anchor present: ${name}`);
@@ -66,6 +71,13 @@ must(/kCloudedKeepRoleSets = true;/.test(inst) && tuning.includes('<kCloudedKeep
 must(born.includes('static bool CbKeepSetsOn() { return CbKeepOn() && Instantiator.kCloudedKeepRoleSets; }'), 'role sets need kCloudedKeepObjects and their own switch');
 must(born.includes('if (CbKeepSetsOn() && !hhExempt && lot.IsCommunityLot) foreach (GameObject g in objs) if (g is Sims3.Gameplay.Interfaces.IRoleGiver) CloudedCore.KeepAddPartners(CbChain(g), partners);'), 'partners from the lot\'s givers (community, not exempt)');
 must(born.includes('partners, hhExempt || !lot.IsCommunityLot)'), 'role kind gets the household / community gate');
+// docs/990 §3.4 gangway kind: own switch, hull-bound / Isla Paradiso / household + houseboat gate, port page-in trigger after world start
+must(/kCloudedKeepGangways = true;/.test(inst) && tuning.includes('<kCloudedKeepGangways value="True" />'), 'kCloudedKeepGangways on with clouding (switch + tuning XML)');
+must(born.includes('static bool CbKeepGwOn() { return CbKeepOn() && Instantiator.kCloudedKeepGangways; }'), 'gangway kind needs kCloudedKeepObjects and its own switch');
+must(born.includes('CloudedCore.KeepGangway(CbKeepGwOn(), true, gw.GetHouseboat() != null, GameUtils.GetCurrentWorld() == WorldName.IslaParadiso, hhExempt || HbHouseholdSails())'), 'gangway kind: hull-bound, Isla Paradiso, household and houseboat gate');
+must(born.includes('"SetPortGangway", new Type[] { typeof(Sims3.Gameplay.Objects.Island.Gangway) }, typeof(CbPortHook), "PortHook", "PortOrig")'), 'hull-to-port trigger patched');
+must(born.includes('if (CbKeepGwOn() && sCbWorldStarted && gangway != null && gangway.LotCurrent != null) CbFirst(gangway.LotCurrent, "hull to port");'), 'hull-to-port pages the port in (switch, live only)');
+must(born.includes('if (r == CloudedCore.kPinned && hbUnit == 0 && CbKeepOn())'), 'houseboat unit lots never become keep rows (§174)');
 
 if (process.argv.includes('--self-check')) must(mutants.length >= 3, 'self-check: mutants listed');
 console.log(fails === 0 ? 'keepkinds: OK' : `keepkinds: ${fails} FAIL`);
