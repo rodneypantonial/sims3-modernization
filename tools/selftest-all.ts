@@ -463,6 +463,27 @@ async function selfCheck() {
       }
     } finally { rmSync(fx, { recursive: true, force: true }); }
   } finally { rmSync(TMP, { recursive: true, force: true }); }
+  // end-to-end: a held lock is waited out and the run still ends with a summary; a lock timeout, a silent exit(0) and a 0-script selection all end non-zero
+  const lk = mkdtempSync(join(tmpdir(), 'selftest-all-lk-'));
+  try {
+    const me = (extra: string[], env: Record<string, string>, only = 'tools/registry.ts') => new Promise<{ code: number | null; out: string }>(res => {
+      const c = spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } });
+      let out = ''; c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out }));
+    });
+    const holder = JSON.stringify({ pid: process.pid, worktree: 'selfcheck-holder', check: 'x', start: new Date().toISOString() });
+    writeFileSync(join(lk, 'lock'), holder);
+    const waiting = me(['--lock-timeout', '5'], {});
+    await new Promise(r => setTimeout(r, 4000)); rmSync(join(lk, 'lock'), { force: true });
+    const w = await waiting;
+    ok(w.code === 0 && /PASS +tools\/registry\.ts/.test(w.out) && /^self-checks: 1 PASS/m.test(w.out), `held lock: waits, runs, summary, exit 0 (exit ${w.code}): ${w.out.slice(-300)}`);
+    writeFileSync(join(lk, 'lock'), holder);
+    const t = await me(['--lock-timeout', '0.02'], {});
+    ok(t.code === 1 && /FAIL selftest lock timeout/.test(t.out) && /did not run/.test(t.out), `lock timeout: FAIL line, non-zero (exit ${t.code}): ${t.out.slice(-300)}`);
+    const d = await me(['--lock-timeout', '5'], { SELFTEST_ALL_DIE_MS: '2500' });
+    ok(d.code === 1 && /NO SUMMARY: run ended early/.test(d.out), `silent exit(0) while waiting: NO SUMMARY, exit 1 (exit ${d.code}): ${d.out.slice(-300)}`);
+    const z = await me([], {}, 'tools/no-such-script.ts');
+    ok(z.code === 1 && /0 scripts selected/.test(z.out), `0 scripts: FAIL, exit 1 (exit ${z.code})`);
+  } finally { rmSync(lk, { recursive: true, force: true }); }
   console.log('selftest-all self-check ok');
 }
 
@@ -501,6 +522,13 @@ async function main() {
     return;
   }
 
+  // The run must end with a summary whatever stopped it (silent deaths 2026-12-11: no summary, exit 0 or 1). SIGHUP/SIGBREAK (console or
+  // parent closed, Windows) were unhandled: node died with no line. The exit net prints and forces a non-zero code if the summary did not.
+  const st = { done: false, ran: () => 0, want: 0 };
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) try { process.on(s, () => { console.log(`NO SUMMARY: run stopped by ${s} (${st.ran()} of ${st.want} checks ran)`); releaseAll(); process.exit(130); }); } catch { /* signal not on this platform */ }
+  process.on('exit', code => { releaseAll(); if (!st.done) { console.log(`NO SUMMARY: run ended early (${st.ran()} of ${st.want} checks ran, exit ${code}); treating as FAIL`); if (!code) process.exitCode = 1; } });
+  if (process.env.SELFTEST_ALL_DIE_MS) setTimeout(() => process.exit(0), Number(process.env.SELFTEST_ALL_DIE_MS)).unref();   // tests only: simulates a silent death
+  if (!sel.length) { console.log('FAIL: 0 scripts selected (check --only / --changed); nothing ran'); st.done = true; process.exit(1); }
   // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING);
   // SLOW = listed + verified by the static scan with the timeout-only rule (a violation only costs speed: it runs as TIMING)
   const classes = loadClasses(PURE_FILE), violated = new Map<string, string[]>(), slowBad = new Map<string, string[]>();
@@ -525,6 +553,7 @@ async function main() {
   const checks = sel.filter(f => args.get(f));
   const notPass: string[] = []; // named again in the summary, so a FAIL is never only in the middle of the log
   const counts: Record<string, number> = { PASS: 0, FAIL: 0, TIMEOUT: 0, SKIP: 0 };
+  st.want = checks.length; st.ran = () => counts.PASS + counts.FAIL + counts.TIMEOUT + counts.SKIP;
   // the heavy checks (TIMEOUT_S: cl / csc builds, timing toys) run one at a time in their own lane beside 3 light workers:
   // all 4 in one pool let both overlap each other and 2 more checks, and under load deadrefs passed 180 s (TIMEOUT) and the
   // rewind toy build passed its 200 s (2026-11-27 / 11-28, on a machine with a game job running)
@@ -545,18 +574,15 @@ async function main() {
   };
   const heavy = (f: string) => !!TIMEOUT_S[f];
   const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 };
-  for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { releaseAll(); process.exit(130); });
-  process.on('exit', releaseAll);
   const tPure = Date.now(); let pureS = 0;
   const slowN = Math.max(1, Math.floor(availableParallelism() / 4));
   try {
     await runPhases({ files: checks, classOf: cls, check, heavy, lock: lockOpts, slowN, noLock: !!values['no-lock'],
       runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); } });
   } catch (e) {
-    const line = lockFail(e);
-    if (!line) throw e;
-    console.log(line);
-    console.log(`self-checks so far: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT (run stopped, no stamp)`);
+    console.log(lockFail(e) ?? `FAIL run aborted: ${(e as Error)?.stack?.split('\n').slice(0, 4).join(' | ') ?? e}`);
+    console.log(`self-checks so far: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${checks.length - st.ran()} did not run (run stopped, no stamp)`);
+    st.done = true;
     for (const pid of RUNNING) killTree(pid);
     process.exit(1);   // the 'exit' handler releases our lock, slots and tickets
   }
@@ -564,6 +590,10 @@ async function main() {
   console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${nSlow} SLOW (${slowN} slots per machine), ${checks.length - nPure - nSlow} TIMING (exclusive lock per check)`);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
+  // a check that did not run is a FAIL, never a silent pass (SKIP only for listed local-only checks)
+  const notRun = checks.length - st.ran();
+  if (notRun > 0) { console.log(`  NOT RUN ${notRun} of ${checks.length} checks did not run`); counts.FAIL += notRun; }
+  st.done = true;
   for (const l of notPass.sort()) console.log(`  NOT PASS ${l}`);
   console.log(`without self-check: ${none.length} listed in NO_SELF_CHECK${unlisted.length ? `, ${unlisted.length} UNLISTED (add a self-check or a NO_SELF_CHECK entry):` : ''}`);
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);

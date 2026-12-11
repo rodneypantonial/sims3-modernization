@@ -22,6 +22,7 @@ export const releaseAll = () => { for (const r of [...held]) r(); };
 
 // shared dir in the MAIN checkout (git common dir's parent), so every worktree sees the same lock
 export function sharedDir(root: string): string {
+  if (process.env.SELFTEST_SHARED_DIR) return process.env.SELFTEST_SHARED_DIR; // tests only: a private lock dir
   let d = join(root, 'probe-out');
   try {
     const common = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
