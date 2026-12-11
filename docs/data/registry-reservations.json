@@ -12802,16 +12802,6 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
-      "id": "fixes-6106",
-      "kind": "fixes",
-      "from": 6106,
-      "to": 6110,
-      "by": "merge-clouded-cost-1208p",
-      "what": "kCloudedMasterPush counters (moved from colliding 1952-1956 at the 1208p fold)",
-      "at": "2026-12-09T06:48:31.144Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
-    },
-    {
       "id": "ledger-748",
       "kind": "ledger",
       "from": 748,
@@ -13352,16 +13342,6 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\reentry-audit-1210"
     },
     {
-      "id": "fixes-6178",
-      "kind": "fixes",
-      "from": 6178,
-      "to": 6189,
-      "by": "mod-guard-1210",
-      "what": "docs/402 frozen-lot mod guard: M dirty-why counters, G1 cancel/flush per entry, G2 tombstones",
-      "at": "2026-12-10T07:01:05.828Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
-    },
-    {
       "id": "ledger-784",
       "kind": "ledger",
       "from": 784,
@@ -13372,16 +13352,6 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
-      "id": "fixes-6190",
-      "kind": "fixes",
-      "from": 6190,
-      "to": 6197,
-      "by": "catchup-cost-1210",
-      "what": "docs/370 §54.10 catch-up cost: resumable CatchUpRun + timer-list cache (runs deferred, frames, cache hit/read/evict, drains, cancels, leak)",
-      "at": "2026-12-10T07:07:42.021Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
-    },
-    {
       "id": "ledger-785",
       "kind": "ledger",
       "from": 785,
@@ -13389,16 +13359,6 @@
       "by": "sims-3-modernization",
       "what": "catch-up cost: resumable CatchUpRun + timer cache (docs/370 §54.10)",
       "at": "2026-12-10T07:07:42.603Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
-    },
-    {
-      "id": "fixes-6198",
-      "kind": "fixes",
-      "from": 6198,
-      "to": 6200,
-      "by": "coop-eggs-catchup-1210",
-      "what": "coop eggs catch-up (docs/403): coops paged in, egg batches set, coops exempt (household/unknown)",
-      "at": "2026-12-10T07:28:55.159Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
@@ -13470,26 +13430,6 @@
       "what": "build lane quality gate (gate-check.ts)",
       "at": "2026-12-10T08:04:15.975Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\gate-check-1210"
-    },
-    {
-      "id": "fixes-6219",
-      "kind": "fixes",
-      "from": 6219,
-      "to": 6223,
-      "by": "frozen-pageout-gaps-1210",
-      "what": "docs/399 sec. 10.3: O3-b kill-after-page-in ids noted / killed, O4 handles shifted from their own start, O2 threaded objects refused, cascade owner pre-pass runs",
-      "at": "2026-12-10T08:54:32.406Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
-    },
-    {
-      "id": "fixes-6224",
-      "kind": "fixes",
-      "from": 6224,
-      "to": 6231,
-      "by": "far-rh-l1-1210",
-      "what": "far-rh L1 strip/rearm (FarCareerL1.cs): stripped, gameday rearmed, demotion rearmed, gotowork rearmed, carpool, doubles, must0, errors",
-      "at": "2026-12-10T09:13:38.906Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
       "id": "ledger-789",
@@ -14112,6 +14052,66 @@
       "what": "liveness G1-G5 counters (LivenessCore.K, 16) + livecensus (LiveCensusCore.K, 11) mirrored for the harness; 5 spare",
       "at": "2026-12-11T08:08:47.192Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\liveness-g-1211"
+    },
+    {
+      "id": "fixes-6460",
+      "kind": "fixes",
+      "from": 6460,
+      "to": 6464,
+      "by": "merge-clouded-cost-1208p",
+      "what": "kCloudedMasterPush counters (was 6106-6110, moved at the v0.3.4 merge-back)",
+      "at": "2026-12-11T10:02:45.366Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
+    },
+    {
+      "id": "fixes-6465",
+      "kind": "fixes",
+      "from": 6465,
+      "to": 6476,
+      "by": "mod-guard-1210",
+      "what": "docs/402 frozen-lot mod guard: M dirty-why counters, G1 cancel/flush per entry, G2 tombstones (was 6178-6189, moved at the v0.3.4 merge-back)",
+      "at": "2026-12-11T10:02:45.366Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
+    },
+    {
+      "id": "fixes-6477",
+      "kind": "fixes",
+      "from": 6477,
+      "to": 6484,
+      "by": "catchup-cost-1210",
+      "what": "docs/370 sec. 54.10 catch-up cost: resumable CatchUpRun + timer-list cache (was 6190-6197, moved at the v0.3.4 merge-back)",
+      "at": "2026-12-11T10:02:45.366Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
+    },
+    {
+      "id": "fixes-6485",
+      "kind": "fixes",
+      "from": 6485,
+      "to": 6489,
+      "by": "frozen-pageout-gaps-1210",
+      "what": "docs/399 sec. 10.3 gap fixes: O3-b ids, O4 handles, O2 threaded objects, cascade owner pre-pass (was 6219-6223, moved at the v0.3.4 merge-back)",
+      "at": "2026-12-11T10:02:45.366Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
+    },
+    {
+      "id": "fixes-6490",
+      "kind": "fixes",
+      "from": 6490,
+      "to": 6497,
+      "by": "far-rh-l1-1210",
+      "what": "far-rh L1 strip/rearm (FarCareerL1.cs) counters (was 6224-6231, moved at the v0.3.4 merge-back)",
+      "at": "2026-12-11T10:02:45.366Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
+    },
+    {
+      "id": "fixes-6498",
+      "kind": "fixes",
+      "from": 6498,
+      "to": 6500,
+      "by": "coop-eggs-catchup-1210",
+      "what": "coop eggs catch-up (docs/403): coops paged in, egg batches set (was 6198-6200, overlapped BathTwin 6190-6199, moved at the v0.3.4 merge-back)",
+      "at": "2026-12-11T10:02:45.366Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\registry-v034-1211"
     }
   ]
 }
