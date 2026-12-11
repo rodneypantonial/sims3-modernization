@@ -9667,3 +9667,10 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` return a random object whose own name (`mDiveWellName`, `IUnderwaterCaveDestination.Name`) equals the source link, over the whole world; closest-type wells read `LotCurrent` only; link and name are set by build-buy interactions (`AddBuildBuyInteractions`).
 - [inferred] Holding every object with a set name (not only names linked at the mark) keeps every named pick equal to vanilla, also after a build-mode link edit, and no other away path reads a link-only source or an unnamed well. Check: `egypt-pins-keep-warp-ea169` (named-warp lines, census differs 0), then a named dive on a world with links (target found, same pick list).
+
+## 823. Re-slot of a script-less native effect with EA's ParentTo call (2026-12-11, docs/370 §217.7)
+
+- [verified, decompiled ScriptCore 1.67] `ScriptCore.VisualEffect.ParentTo` attaches every script effect with `Sims3.SimIFace.Slots.AttachToSlot(effect, parent, slot, occupySlot: false, ref trans, ref axis, 0f)` (`AttachToBone` when bone-parented); the effect handle (`Swarm_CreateVisualEffect`) has no script proxy, so the call works on a script-less effect id.
+- [verified, EA log `egypt-pins-keep-warp-ea169`] the Temple of Queen Hatshepsut tomb-door effects `D1E6729E` come back with the same ids but `Slots.GetParentId` invalid; no script field holds them (`fx-restore restored=0`).
+- [inferred] the native door effect sits at zero offset on its slot (offset not read), so re-attaching at the recorded slot with a zero offset gives the vanilla pose; `IsSuccess` plus the parent read-back is the restore check. Check: `ea-pins-keep-egypt-rerun1-1211` (`recloud fx-reslot ... reslotted=N failed=0`, Temple `census=equal`); a visual check of a tomb door effect after a re-cloud would close the offset part.
+

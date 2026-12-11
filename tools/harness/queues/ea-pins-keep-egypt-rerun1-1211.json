@@ -1,5 +1,5 @@
 {
-  "note": "Rerun of ea-pins-keep-1211 egypt-pins-keep-warp-ea169 (FAIL 2026-12-11 03:34, docs/370 §217.6). Not armed. The Temple of Queen Hatshepsut 0xF5900029188E5620 page-in census differs on 6 native-only tomb-door effects D1E6729E that come back with their ids but unslotted (pre-existing on the fold: fix2g roundtrip 2026-12-09 had 4). Run only after a slot-parent fix for native-only effects lands; without it the same lot fails again. The other kind-5 checks passed in the first run. docs/990 keep kinds (2026-12-11, branch feature/clouded-pins-keep-1211): kind 1 resident vehicle (docs/370 §217) on SV and TB, the two base worlds with the most resident-vehicle pins. Each job is the §77 sweep (every clouded lot paged in, roundtrip census, differs 0) on the fold asi/ini/agent + ts3fixes clouded-pins-keep-1211-ea169; reader checks = keepkind vehicle rows present + roundtrip differs 0 + no household-born lot (household untouched). Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea), after the v0.3.4 RC. Not armed. Urnstone / role-giver M5 / gangway / named-warp jobs: not built yet (probe-out/HANDOFF-pins-keep.md). + kind urnstone (kCloudedKeepUrns) on tb-pins-keep-vehicle-ea169. + kind role set (kCloudedKeepRoleSets) on ol-pins-keep-roleset-ea169,bp-pins-keep-roleset-ea169. + kind gangway (kCloudedKeepGangways) on ip-pins-keep-gangway-ea169. + named-warp step 1 (kCloudedNamedWarpTargets) on egypt-pins-keep-warp-ea169.",
+  "note": "Rerun of ea-pins-keep-1211 egypt-pins-keep-warp-ea169 (FAIL 2026-12-11 03:34, docs/370 §217.6). Not armed. The Temple of Queen Hatshepsut 0xF5900029188E5620 page-in census differs on 6 native-only tomb-door effects D1E6729E that come back with their ids but unslotted (pre-existing on the fold: fix2g roundtrip 2026-12-09 had 4). Repinned 2026-12-11 to ts3fixes clouded-egypt-fx-1211-ea169 (docs/370 §217.7 fix: kCloudedReslotFx re-slots recorded native-only effects at the page-in; expect recloud fx-reslot reslotted=N failed=0 on the Temple, or no line when no door effect was up). The other kind-5 checks passed in the first run. docs/990 keep kinds (2026-12-11, branch feature/clouded-pins-keep-1211): kind 1 resident vehicle (docs/370 §217) on SV and TB, the two base worlds with the most resident-vehicle pins. Each job is the §77 sweep (every clouded lot paged in, roundtrip census, differs 0) on the fold asi/ini/agent + ts3fixes clouded-pins-keep-1211-ea169; reader checks = keepkind vehicle rows present + roundtrip differs 0 + no household-born lot (household untouched). Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea), after the v0.3.4 RC. Not armed. Urnstone / role-giver M5 / gangway / named-warp jobs: not built yet (probe-out/HANDOFF-pins-keep.md). + kind urnstone (kCloudedKeepUrns) on tb-pins-keep-vehicle-ea169. + kind role set (kCloudedKeepRoleSets) on ol-pins-keep-roleset-ea169,bp-pins-keep-roleset-ea169. + kind gangway (kCloudedKeepGangways) on ip-pins-keep-gangway-ea169. + named-warp step 1 (kCloudedNamedWarpTargets) on egypt-pins-keep-warp-ea169.",
   "stopQueueOnFail": false,
   "repin": false,
   "agentPackage": "game-copy/ts3agent.package.clouded-1208w-ea169-fold",
@@ -875,6 +875,16 @@
         "ts3fixes: settings on: kCloudedNamedWarpTargetsX",
         "ts3fixes: settings on: kCloudedKeepObjects"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedA, kCloudedReslotFx, kCloudedZ",
+        "ts3fixes: settings on: kCloudedReslotFx"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedReslotFxX, kCloudedZ",
+        "ts3fixes: settings on: kCloudedReslotFxX"
+      ]
     }
   },
   "jobs": [
@@ -883,7 +893,7 @@
       "note": "docs/990 §3.6 named-warp step 1: Al Simhara sweep with roundtrip census; with named dive-well / cave links in the world, only lots holding a possible named target (an object with its own name) stay held, link-only sources and closest wells cloud (keepkind named warp lines); every page-in census equal, differs 0, household homes never born. No line = the world holds no named link (answers docs/990 §6 Q4 for it).",
       "asi": "game-copy/ts3native.asi.clouded-1208w-ea169-fold",
       "iniBase": "game-copy/ts3native.ini.clouded-1208w-ea169-fold",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-pins-keep-1211-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-egypt-fx-1211-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -974,7 +984,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
         "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=named warp kept=[0-9]+ clouded=[0-9]+$": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepRoleSets(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

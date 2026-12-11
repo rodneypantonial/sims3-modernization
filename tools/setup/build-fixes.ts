@@ -338,6 +338,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedKeepRoleSets value="True" />
     <kCloudedKeepGangways value="True" />
     <kCloudedNamedWarpTargets value="True" />
+    <kCloudedReslotFx value="True" />
     <kCloudedReaderProxy value="True" />
     <kCloudedRabbitHoleHold value="True" />
     <kCloudedCreateDetect value="True" />

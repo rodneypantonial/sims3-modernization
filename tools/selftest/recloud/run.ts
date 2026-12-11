@@ -175,6 +175,13 @@ const MUTATIONS: [string, string, string][] = [
   ["1209 performance career Magician","|| g == \"Magician\";",";"],
   ["1209 same guid prefix only","return i > 0 && j > 0 && i == j &&","return i > 0 && j > 0 &&"],
   ["1209 same guid compares nothing","string.CompareOrdinal(a, 0, b, 0, i) == 0;","true;"],
+  ['§217.7 fx re-slot: no record (slotted effect not recorded)', 'return isEffect && parent != 0; }', 'return false; }'],
+  ['§217.7 fx re-slot: an unslotted effect is recorded', 'return isEffect && parent != 0; }', 'return isEffect; }'],
+  ['§217.7 fx re-slot: wrong parent (the effect id as parent)', 'r.Add(new KeyValuePair<ulong, ulong>(e.Key, e.Value.Parent));', 'r.Add(new KeyValuePair<ulong, ulong>(e.Key, e.Key));'],
+  ['§217.7 fx re-slot: a slotted effect is moved', 'if (!live(e.Key) || parentOf(e.Key) != 0) continue;', 'if (!live(e.Key)) continue;'],
+  ['§217.7 fx re-slot: a dead effect is attached', 'if (!live(e.Key) || parentOf(e.Key) != 0) continue;', 'if (parentOf(e.Key) != 0) continue;'],
+  ['§217.7 fx re-slot: a gone parent is attached', 'if (!live(e.Value.Parent)) { parentGone++; continue; }', ''],
+  ['§217.7 fx re-slot: a gone parent is not counted', 'if (!live(e.Value.Parent)) { parentGone++; continue; }', 'if (!live(e.Value.Parent)) { continue; }'],
 ];
 const text = readFileSync(core, 'utf8');
 let bad = 0;
@@ -267,6 +274,15 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
   ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 8 stepped guards: the S3 Global rehold and the docs/399 sec. 10.2 O1-a pre-decide are guards without a yield)', (_b, r) => /RcOutIter\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 8,
     (b, r) => [b, r.replace('RcOutIter(id, sliced, ans, false);', 'RcOutIter(id, sliced, ans, true);')]],
+  // docs/370 §217.7: the page-out records the slotted effects into the slice and the RcLot; the page-in re-slots before the fx restore and the census
+  ['§217.7 page-out records the slotted effects and hands them to the page-in', (_b, r) => inOrder(r, ['List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);', 'Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);', 'sl.FxSlots = fxSlots;']) && r.includes('rl2.FxSlots = s.FxSlots;'),
+    (b, r) => [b, r.replace('rl2.FxSlots = s.FxSlots;', '')]],
+  ['§217.7 re-slot runs before the fx restore and the census', (_b, r) => inOrder(r, ['static void RcFinish(CbCheck k, Lot lot)', 'RcReslotFx(k.Id, r.FxSlots);', 'offList = RcRestoreFx(k.Id, r.Census, out fxCensus);', 'List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null)']),
+    (b, r) => [b, r.replace(/(\s*try \{ RcReslotFx\(k\.Id, r\.FxSlots\); \}[^\n]*\n)([\s\S]*?List<string> nowRaw = fxCensus \?\? RcCensus\(k\.Id, null\), was, now;)/, '$2$1')]],
+  ['§217.7 re-slot uses EA\'s ParentTo call (occupySlot false) and checks the parent after', (_b, r) => r.includes('Slots.AttachToSlot(fx, par, s.Slot, false, ref t, ref axis, 0f)') && r.includes('if (Slots.IsSuccess(rc) && Slots.GetParentId(fx).Value == e.Value) done++; else failed++;'),
+    (b, r) => [b, r.replace('Slots.AttachToSlot(fx, par, s.Slot, false, ref t, ref axis, 0f)', 'Slots.AttachToSlot(fx, par, s.Slot, true, ref t, ref axis, 0f)')]],
+  ['§217.7 recording follows the switch', (_b, r) => r.includes('if (!Instantiator.kCloudedReslotFx) return r;'),
+    (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {

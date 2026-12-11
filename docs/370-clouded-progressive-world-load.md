@@ -9218,10 +9218,31 @@ and log].
 - **Not the §219 identity class.** Ids survive; only the slot link is lost (docs/1000 R8, `N` rows "kept with its slot parent id").
   §219 (`feature/clouded-identity-keep-1211`) leaves `RcLine` / `LostFx` / `RcRestoreFx` unchanged and its ledger feeds only
   `RcReloadSame`; `ea-identity-keep-1211` holds no Egypt job (France, China, TB, SV). It would not cover this lot.
-- **Fix needed (not built).** At the page-out record each native-only slotted effect as id -> (parent, slot); at the page-in re-slot a
-  live, unslotted id to its recorded parent before the census, or have the native page restore the slot link. Needs the native
-  re-slot call verified for a script-less effect first (ledger entry + probe); no household impact (re-clouded lots never hold one).
-- **Queue.** `ea-pins-keep-egypt-rerun1-1211` (not armed), for after that fix; without it the Temple fails again.
+- **Fix (built 2026-12-11, `bugfix/ea-egypt-census-1211`, ts3fixes only, NOT RUN).** Switch `kCloudedReslotFx` (ON with clouding:
+  bugfix of our re-cloud, no household impact since re-clouded lots never hold one). At the page-out (`RcOutIter`, after `RcOrphanFx`)
+  `RcFxSlots` records each native-only effect of the vector with a slot parent as id -> (parent, `Slots.GetParentSlot` slot, bone flag)
+  into the slice and the `RcLot`. At the page-in `RcFinish` calls `RcReslotFx` first (before `RcFxDiag`, the §121 fx restore and the
+  census): `RecloudCore.FxReslotPlan` picks each recorded id that is live with no slot parent; its recorded parent live = EA's own
+  `VisualEffect.ParentTo` call (`Slots.AttachToSlot` / `AttachToBone`, `occupySlot` false, zero offset), success only when
+  `GetParentId` reads the parent back; parent not live = skipped and counted. A slotted (anywhere) or dead id is left alone. Diag line
+  `recloud fx-reslot lot=0x.. recorded=N reslotted=N failed=N parent-gone=N` (only when something was planned or skipped). Counters
+  6034 re-slotted, 6035 parent not live, 6036 attach failed (L1 spare block 6034-6040, docs/registry.md).
+- **Static check [verified, decompiled ScriptCore 1.67].** `ScriptCore.VisualEffect.ParentTo` parents every script effect with
+  `Sims3.SimIFace.Slots.AttachToSlot(effectHandle, parent, slot, occupySlot: false, ref trans, ref axis, 0f)` (bone: `AttachToBone`);
+  the handle is the `Swarm_CreateVisualEffect` object, which has no script proxy either (the coin pile / fountain effects in this lot
+  census as `FX<owner>` lines through `RcLine`'s no-proxy branch). So the call takes a script-less effect id; no native page restore
+  is needed. [inferred, ledger §823] the native door effect sits at zero offset on slot `0x318A282C` (offset not read) and `IsSuccess`
+  + the parent read-back is enough to call the slot restored; the census line only names owner + effect, so an offset error would not
+  show there.
+- **Proof (offline).** `tools/selftest/recloud`: 7 new core checks (record only slotted effects; plan picks live unslotted ids to their
+  own parent; slotted / dead left; parent gone skipped + counted; no record = nothing) and 7 mutants (no record, unslotted recorded,
+  wrong parent, slotted moved, dead attached, gone parent attached, gone not counted), 4 wiring pins with mutants (record handed to the
+  page-in, re-slot before the fx restore and the census, EA's call with occupySlot false + read-back, switch gate): 155/155 mutants,
+  38/38 wiring. `tools/glue-test` (docs/411) is not on this branch: no glue scenario.
+- **Build.** `ts3fixes.package.clouded-egypt-fx-1211-ea169` (assemblies-ea169, default tuning, `kCloudedReslotFx` on).
+- **Queue.** `ea-pins-keep-egypt-rerun1-1211` repinned to that package, requires the `kCloudedReslotFx` settings line (not armed).
+  Expect on the Temple: `recloud fx-reslot ... reslotted=6` (or no line when the doors had no effect up) and `census=equal`.
+- **Merge into `feature/clouded-pins-recloud-1211`.** See PLAN.md entry for the conflict check.
 
 ### 217.9 Not built yet
 
