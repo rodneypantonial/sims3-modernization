@@ -205,7 +205,7 @@ static bool ClCarryMethodIs(DWORD m, const char* want) {
 // ids found, the patch table built and the key table parsed; managed then checks the old -> held map (ops 7, CarryMapOk). The thunk
 // at 0xAB4A06 (EA: `mov eax,[esi]; mov eax,[eax+0x28]` before `push ecx; push edx; push edi; mov ecx,esi; call eax`) becomes
 // `mov eax, ClCarryWrite`: for a marked lot it re-emits through managed (CarryEmit, op 8), patches, replays the keys and writes.
-static int g_clCarryOn, g_clCarryHook;
+static int g_clCarryOn, g_clCarryHook, g_clCarryArmed, g_clCarryFailTest;  // FailTest: [Clouded] CarryFailTest=1 (test only, default 0) fails every carried emit after the pick  // armed: [Clouded] CarrySaveArmed=1 (default 0 everywhere until the abort test passes)
 static DWORD g_clCarryEmit;  // MonoMethod* of Fixes.CarryEmit (op 6, name checked)
 enum { CL_CARRY_MARKS = CL_MAX, CL_CARRY_KEYS = 3 * CL_CARRY_MAXOBJ + 64 };  // keys: three per object plus the lot's own
 static ClU64 g_clCarryMark[CL_CARRY_MARKS];
@@ -268,7 +268,7 @@ static ClCarryLot* ClCarryGet(ClU64 id) {
 // op 0: record, ids, patch table and key table of a deferred lot; 1 = ready (managed checks the map next), 0 = page in (logged)
 static int ClCarryPrepare(ClU64 id) {
     g_clCarryCur = NULL;
-    if (!g_clCarryHook || !g_clCarryEmit) return 0;
+    if (!g_clCarryArmed || !g_clCarryHook || !g_clCarryEmit) return 0;  // not armed: every deferred lot pages in (today's behaviour)
     ClCarryLot* c = ClCarryGet(id);
     if (c) return g_clCarryCur = c, 1;
     if (g_clCarryLotN >= CL_CARRY_MARKS) return 0;
@@ -344,7 +344,7 @@ static void __fastcall ClCarryWrite(DWORD lot, DWORD, DWORD ctx, DWORD keytab, D
     if (c) {
         g_clCarryCur = c, c->newGroup = -1;
         for (int i = 0; i < c->tab.n; i++) c->newIdx[i] = -1;
-        emit = ClCarryEmitRun(id);  // pairs oldIdx[i] -> newIdx[i]; ClCarryPatch looks each old index up (ClCarryFind)
+        emit = !g_clCarryFailTest && ClCarryEmitRun(id);  // pairs oldIdx[i] -> newIdx[i]; ClCarryPatch looks each old index up (ClCarryFind)
         if (emit) rc = ClCarryPatch(c->rec, c->size, &c->tab, c->newGroup, c->oldIdx, c->newIdx, c->tab.n);
     }
     const int plan = ClCarryWritePlan(marked, c != NULL, emit, rc);

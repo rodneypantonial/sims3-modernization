@@ -136,14 +136,35 @@ static void TestClCarryWriter() {
     {   // ready (op 0) answers 0 without the thunk or the emitter
         const int on = g_clCarryOn, sl = g_clSaveLoad, hk = g_clCarryHook;
         const DWORD em = g_clCarryEmit;
-        g_clCarryOn = 1, g_clSaveLoad = 1, g_clCarryHook = 0, g_clCarryEmit = 1;
+        const int ar = g_clCarryArmed;
+        g_clCarryOn = 1, g_clSaveLoad = 1, g_clCarryHook = 0, g_clCarryEmit = 1, g_clCarryArmed = 1;
         assert(ClCarryPrepare(0x55) == 0);
         g_clCarryHook = 1, g_clCarryEmit = 0, assert(ClCarryPrepare(0x55) == 0);
-        g_clCarryOn = on, g_clSaveLoad = sl, g_clCarryHook = hk, g_clCarryEmit = em;
+        g_clCarryEmit = 1, g_clCarryArmed = 0, assert(ClCarryPrepare(0x55) == 0 && g_clCarryCur == NULL);  // not armed: never ready
+        g_clCarryOn = on, g_clSaveLoad = sl, g_clCarryHook = hk, g_clCarryEmit = em, g_clCarryArmed = ar;
     }
+}
+static int g_clCarryFakeWrites;
+static void __fastcall ClCarryFakeWrite(DWORD, DWORD, DWORD ctx, DWORD, DWORD) { g_clCarryFakeWrites++, CL_RB(ctx + 0x14) &= 1; }
+static void TestClCarryFail() {  // a post-pick failure: EA's own write runs once and the save is marked failed (ctx+0x14 = 0)
+    static DWORD vt[16], lot[0x60 / 4], ctx[8];
+    static u8 rec[8];
+    static ClCarryLot c;
+    vt[0x28 / 4] = (DWORD)(uintptr_t)&ClCarryFakeWrite, lot[0] = (DWORD)(uintptr_t)vt, lot[0x48 / 4] = 0x1234, lot[0x4C / 4] = 0x56;
+    const ClU64 id = 0x0000005600001234ull;
+    c.id = id, c.rec = rec, c.size = 8, c.tab.n = 0;
+    const int markN = g_clCarryMarkN, lotN = g_clCarryLotN, ft = g_clCarryFailTest;
+    g_clCarryMark[0] = id, g_clCarryMarkN = 1, g_clCarryLot[0] = &c, g_clCarryLotN = 1, g_clCarryFailTest = 1;
+    ctx[0x14 / 4] = 1, g_clCarryFakeWrites = 0;
+    ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);
+    assert(g_clCarryFakeWrites == 1 && (ctx[0x14 / 4] & 0xFF) == 0);
+    g_clCarryMarkN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // not marked: EA's write, flag kept
+    assert(g_clCarryFakeWrites == 2 && (ctx[0x14 / 4] & 0xFF) == 1);
+    g_clCarryMarkN = markN, g_clCarryLotN = lotN, g_clCarryFailTest = ft, g_clCarryCur = NULL;
 }
 static void TestClCarry() {
     TestClCarryBuild();
+    TestClCarryFail();
     TestClCarryWriter();
     {   // Carry icall gate: needs both CarrySave and SaveLoad; mark / clear when on
         const int on = g_clCarryOn, sl = g_clSaveLoad;
