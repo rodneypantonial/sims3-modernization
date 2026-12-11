@@ -9062,6 +9062,33 @@ Builds docs/924 §4. Static only; no game run.
 - **Builds**: `ts3fixes.package.clouded-stone-pin-1211-ea169` (against assemblies-ea169) and `ts3native.asi.clouded-stone-pin-1211-ea169`
   (portable MSVC `build.cmd`), both parked in game-copy and listed in builds.json.
 - Repros (repros.json) `stone-pin` (China game 2, one stone, forced re-cloud, save + reload), `stone-first` (first spawn, save + reload) and `stone-legacy` (static note, no steps: no two-stone save known); `stone-force` and `clouded-timed-stone` (weatherstonebind) marked SUPERSEDED. No agent op exists for buy-mode toggles or a debug delete of the stone, so the pin / refusal / sidecar lines are checked by queue logRequire (regexes with regexCases in the queue). Queue `tools/harness/queues/ea-stone-pin-1211.json`: stone-pin, stone-first, 10 min BP; dry-run ok, NOT ARMED. `clouded-catchup-timed-1210*.json` still name `weatherstonebind` and carry a note (valid only against their older pinned builds). Builds registered in builds.json (commit c4de5b063).
+### 215.1 Rework: the stone lot clouds as a keep row (2026-12-11, Rodney's decision, built ts3fixes only, NOT RUN)
+
+**Design change.** Rodney (12-11, dev PR #3) overruled the whole-lot pin: the stone's lot clouds, the stone stays loaded in place
+through a keep row (§56, docs/413, docs/414 §3). Why it still fixes the root cause of docs/924: the stone never leaves the world,
+so `WeatherStone.sInstance` stays bound, `TrySpawnWeatherStone` returns at its guard on every live-mode entry and EA never spawns a
+second stone; the alarm, the listener, the map tags and the EP11 `InWorld` gate read the same live object as vanilla.
+
+- **Keep kind "weather stone"** (`CbKeepKind`, `CloudedCore.KeepStone`, own switch `kCloudedKeepWeatherStone`, ON with clouding,
+  needs `kCloudedKeepObjects`): the stone and its slotted children (KeepPlan parent closure) stay, the rest of the lot clouds; one
+  `keepkind: lot=.. kind=weather stone kept=k clouded=c` line per row. Only a calm stone (`StoneCalm`: ReadyForSummoning or Resting,
+  no `mFogEmitters`; an unread field is busy) on a lot that is not exempt (`hhExempt`: active household's home or household
+  unknown). A busy / exempt / switched-off stone keeps the lot whole through the StoneLot fact (the §215 pin, unchanged).
+- **Born path**: Decide's `kWeatherStoneLot` now enters the keep branch like `kPinned`; `CloudedCore.StoneKeptLift` clears the
+  StoneLot fact only when the row's kinds include the stone; Decide then runs every other rule again (household rules still refuse).
+- **Re-cloud**: `RecloudDecide` still refuses the stone lot (`kWeatherStoneLot`): a page-out destroys every lot object, the stone
+  with it, until the native re-cloud keep set exists (gap K3, §56.4, docs/414 §3.5, ~5-6 h native, shared with rabbit holes).
+  A paged-in stone lot therefore stays in until the next load, where its mark makes it a keep row again. Not the brief's
+  "re-cloud keeps the stone row": decision for Rodney (build K3 or accept).
+- **Kept from §215**: lot source (sidecar `# stone <lot>`, then mark), first-spawn `SpawnHook`, old-save cleanup
+  (`kCloudedStoneCleanup`), retirement of kWeatherStoneBind / StonePair / stone tags. `StoneSettle` pages the stone lot in only when
+  no stone is bound (a kept stone is live: no needless page-in at every live-mode entry).
+- **Household**: the stone is never changed; Sims summoning or using it page the lot in through the §56.2 destination rule
+  (SimRefers live scan, Sims on the lot). docs/414 §3.3's queue-time trigger is not built (open).
+- **Offline**: cloudinggates LOT 138/138 mutants killed (lift, busy, household, switch, fog); keepkinds stone glue scenarios (lot
+  born with stone + effect, rest clouded, 3 live-mode entries n == 1, busy / household / switch-off lots whole) + 4 mutants killed.
+- Repro `stone-keep` and queue `ea-stone-keep-1211` (dry-run, not armed); set `clouded-stone-keep-1211-ea169`.
+
 ## 217. Keep kinds from docs/990: resident vehicles (2026-12-11, `feature/clouded-pins-keep-1211`, built ts3fixes only, NOT RUN)
 
 docs/990 §3.3 / §4 rank 1 (155 lots held, 116 sole, all worlds). An NPC home pinned only by its resident vehicles becomes a §56 keep

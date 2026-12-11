@@ -32,7 +32,8 @@ namespace Ts3Fixes
         // 19 (2026-12-05): root creation detector helpers (CreateVerdict, VectorVerdict, CreatorOf, CreateLine, CreateSummary, docs/370 §49)
         // 20 (2026-12-09): EpMarkKeep (B4 targets stay loaded on a new game, docs/370 §60)
         // 21 (2026-12-11): StoneLot fact + kWeatherStoneLot rule, StonePinLot, StoneKeep / StoneDrops (docs/924 §4, docs/370 §212)
-        public const int kApiVersion = 21;
+        // 22 (2026-12-11): KeepStone / StoneCalm / StoneKeptLift: the stone lot is born as a keep row (docs/414, docs/370 §215 rework)
+        public const int kApiVersion = 22;
 
         public const int kNo = 0, kYes = 1, kUnknown = -1;
 
@@ -79,7 +80,7 @@ namespace Ts3Fixes
             "a role, situation or service refers to the lot", "untagged venue type (counted from objects at world load)", "near the selected Sim", "an object on the lot is in use",
             "an interaction targets the lot or its objects", "a route ends on or crosses the lot",
             "home-capable lot, household unknown at the mark", "household Sims or household-owned objects on the lot",
-            "lot changed between the first and the second mark", "holds the world's WeatherStone (docs/924 pin)" };
+            "lot changed between the first and the second mark", "holds the world's WeatherStone (not kept: born whole; re-cloud: gap K3)" };
 
         public static string Name(int reason) { return reason >= 0 && reason < sNames.Length ? sNames[reason] : "reason " + reason; }
 
@@ -442,7 +443,7 @@ namespace Ts3Fixes
             // order: identity, household and Sims first (the household exemption), then world state, then the lot's contents
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
-            if (f.StoneLot == kYes) return kWeatherStoneLot;   // docs/924 sec. 4: the stone lot never clouds (born or re-cloud)
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // born: lifted by a keep row that keeps the stone (StoneKeptLift, docs/414)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kSimsOn, kHouseholdNear, kCameraNear, kSimRefers, kScriptRefers, kFutureWorld, kResidential, kOccupied, kPurchasable, kUntaggedVenue, kTombOrShell };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.SimsOn, f.HouseholdNear, f.CameraNear, f.SimRefers, f.ScriptRefers, f.FutureWorld, f.Residential, f.Occupied, f.PurchasableVenue, f.UntaggedVenue, f.TombOrShell };
             for (int i = 0; i < rule.Length; i++)
@@ -531,7 +532,7 @@ namespace Ts3Fixes
             if (f == null) return kUnknownFact;
             if (f.WorldLot != kNo) return f.WorldLot == kYes ? kWorldLot : kUnknownFact;
             if (f.HouseholdKnown != kYes) return f.HouseholdKnown == kNo ? kNoHousehold : kUnknownFact;
-            if (f.StoneLot == kYes) return kWeatherStoneLot;   // docs/924 sec. 4: the stone lot never clouds (born or re-cloud)
+            if (f.StoneLot == kYes) return kWeatherStoneLot;   // re-cloud: refused until the native re-cloud keep set exists (gap K3, docs/414 sec. 3.5)
             int[] rule = { kActive, kHome, kHouseholdProperty, kHouseboat, kOccupied, kSimsOn, kHouseholdNear, kSelectedNear, kSimRefers, kScriptRefers,
                 kObjectsInUse, kOpenInteractions, kPendingRoutes };
             int[] val = { f.ActiveLot, f.HouseholdHome, f.HouseholdProperty, f.Houseboat, f.Occupied, f.SimsOn, f.HouseholdNear, f.SelectedNear, f.SimRefers,
@@ -850,6 +851,26 @@ namespace Ts3Fixes
             if (string.IsNullOrEmpty(kinds)) return false;
             foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone") return false;
             return true;
+        }
+        // docs/414 §3.1 / docs/370 §215 keep kind "weather stone" (kCloudedKeepWeatherStone): the world's stone stays loaded in place,
+        // the rest of its lot clouds, so WeatherStone.sInstance stays bound and EA never spawns a second stone (docs/924 §1.5). Only a
+        // calm stone (StoneCalm) on a lot that is not exempt; else the StoneLot fact keeps the lot whole as before.
+        public static bool KeepStone(bool switchOn, bool isStone, bool calm, bool hhExempt)
+        {
+            return switchOn && isStone && calm && !hhExempt;
+        }
+        // calm = ReadyForSummoning or Resting with no fog emitters (they are other lot objects the stone destroys at Resting);
+        // fogEmitters < 0 = unread: busy (fails closed)
+        public static bool StoneCalm(bool readyOrResting, int fogEmitters)
+        {
+            return readyOrResting && fogEmitters == 0;
+        }
+        // the StoneLot fact after the keep plan: a row that keeps the stone lifts it (kNo); any other row leaves it
+        public static int StoneKeptLift(int stoneLot, string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return stoneLot;
+            foreach (string k in kinds.Split('+')) if (k == "weather stone") return kNo;
+            return stoneLot;
         }
         // one line per keep row at the mark (docs/990 performance rule: the set is decided once, no per-frame work)
         public static string KeepKindLine(ulong lot, string kinds, int kept, int clouded)

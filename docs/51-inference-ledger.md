@@ -9681,3 +9681,10 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` return a random object whose own name (`mDiveWellName`, `IUnderwaterCaveDestination.Name`) equals the source link, over the whole world; closest-type wells read `LotCurrent` only; link and name are set by build-buy interactions (`AddBuildBuyInteractions`).
 - [inferred] Holding every object with a set name (not only names linked at the mark) keeps every named pick equal to vanilla, also after a build-mode link edit, and no other away path reads a link-only source or an unnamed well. Check: `egypt-pins-keep-warp-ea169` (named-warp lines, census differs 0), then a named dive on a world with links (target found, same pick list).
+
+## 820. WeatherStone keep row (2026-12-11, docs/370 §215.1, docs/414)
+
+- [verified, decompiled 1.67] `WeatherStone.CurrentWeatherStoneState` is public (`=> mWeatherStoneState`); `mFogEmitters` is a private `List<IGameObject>` (read by reflection; an unread field counts as busy).
+- [inferred] A stone record not on a keep row's cloud list loads at a born load and `PersistStatic` binds `sInstance` to it as vanilla (docs/414 I-809-1); first live check: `findclass WeatherStone n=1` after reload in `stone-keep`.
+- [inferred] The stone's slotted effects are script children (KeepPlan closure keeps them); native-only effect rows next to it are not on the lot query, so they load (fail-safe, §56.2).
+- [inferred] The §56.2 destination rule (SimRefers live scan) pages the stone lot in before a Sim summoning the stone needs the rest of the lot; the docs/414 §3.3 queue-time trigger would make it synchronous (not built).

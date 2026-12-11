@@ -110,9 +110,11 @@ namespace Ts3Fixes
             public static void SpawnOrig() { } // receives WeatherStone.TrySpawnWeatherStone's original body
         }
 
-        // ---- docs/924 §4 stone pin: the lot holding the world's WeatherStone is never born (mark / save rows via CldFacts) and never
-        // re-clouded (RcFacts): CloudedCore.StoneLot -> kWeatherStoneLot. On whenever clouding is (cloudedborn); no own switch.
-        // Household: the pin only keeps a community lot loaded (vanilla); the cleanup (kCloudedStoneCleanup) never touches a stone in
+        // ---- docs/924 §4 stone lot, reworked by docs/414 / docs/370 §215 (Rodney 2026-12-11): the lot holding the world's WeatherStone
+        // is born as a keep row with the stone kept live in place (CbKeepKind "weather stone", kCloudedKeepWeatherStone); the StoneLot
+        // fact (CldFacts / RcFacts -> kWeatherStoneLot) keeps it whole when the stone is not kept (switch off, busy, exempt) and refuses
+        // its re-cloud (gap K3). The "stonepin:" log prefix and the lot source (sidecar, mark) stay.
+        // Household: a kept stone is never changed (vanilla); the cleanup (kCloudedStoneCleanup) never touches a stone in
         // use, on a household lot, the active lot, a lot with a household / selected Sim on it, or a lot of unknown scope.
         // Counters [6167] stones bound or pin lots paged at live-mode entry, [6168] old-save stones destroyed.
         static ulong sStonePin, sStoneSide;
@@ -164,6 +166,20 @@ namespace Ts3Fixes
             DiagLine("stonepin: lot=0x" + sStonePin.ToString("X16") + " src=live(" + why + ") stone=0x" + w.ObjectId.Value.ToString("X16"));
         }
 
+        // docs/414 §3.1 busy refusal: Ready / Resting and no fog emitters; an unread field counts as busy
+        static readonly FieldInfo sStoneFog = typeof(WeatherStone).GetField("mFogEmitters", BindingFlags.NonPublic | BindingFlags.Instance);
+        static bool StoneCalmNow(WeatherStone w)
+        {
+            try
+            {
+                WeatherStone.WeatherStoneState s = w.CurrentWeatherStoneState;
+                System.Collections.ICollection fog = sStoneFog == null ? null : sStoneFog.GetValue(w) as System.Collections.ICollection;
+                int n = sStoneFog == null ? -1 : fog == null ? 0 : fog.Count;
+                return CloudedCore.StoneCalm(s == WeatherStone.WeatherStoneState.ReadyForSummoning || s == WeatherStone.WeatherStoneState.Resting, n);
+            }
+            catch (Exception) { return false; }
+        }
+
         static bool StoneIdle(WeatherStone w)
         {
             if (w.IsSummoning || w.InUse) return false;
@@ -191,7 +207,8 @@ namespace Ts3Fixes
                 sStonePin = pin;
                 DiagLine("stonepin: lot=0x" + pin.ToString("X16") + " src=" + (src == CloudedCore.kStoneSrcSidecar ? "sidecar" : "mark"));
             }
-            if (pin != 0 && CbIndex(pin) >= 0 && CbPageIn(pin, "weather stone pin")) { c[6167]++; DiagLine("stonepin: paged lot=0x" + pin.ToString("X16") + " n=" + c[6167]); }
+            WeatherStone bnd = WeatherStone.Instance;   // §215: a kept stone is live on its born lot: no page-in needed
+            if (pin != 0 && (bnd == null || bnd.HasBeenDestroyed) && CbIndex(pin) >= 0 && CbPageIn(pin, "weather stone pin")) { c[6167]++; DiagLine("stonepin: paged lot=0x" + pin.ToString("X16") + " n=" + c[6167]); }
             List<WeatherStone> all = new List<WeatherStone>();
             foreach (WeatherStone w in Sims3.Gameplay.Queries.GetObjects<WeatherStone>()) if (w != null && !w.HasBeenDestroyed) all.Add(w);
             if (all.Count == 0 || sStoneInst == null) return;

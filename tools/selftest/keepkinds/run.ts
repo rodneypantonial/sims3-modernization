@@ -39,6 +39,10 @@ const mutants: [string, string, string][] = [
   ['gangway kind ignores the world', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && !hullBound && !hhExempt;'],
   ['named warp: names ignored (targets cloud)', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && !narrowOn;'],
   ['named warp ignores the switch', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (named || hhExempt);'],
+  ['stone kind never applies (stone clouded, second stone)', 'return switchOn && isStone && calm && !hhExempt;', 'return false;'],
+  ['stone row never lifts the stone lot (rest not clouded)', 'foreach (string k in kinds.Split(\'+\')) if (k == "weather stone") return kNo;', ''],
+  ['stone kind ignores the household rule', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && calm;'],
+  ['stone kind ignores busy', 'return switchOn && isStone && calm && !hhExempt;', 'return switchOn && isStone && !hhExempt;'],
   ['named warp ignores the household rule', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (!narrowOn || named);'],
 ];
 for (const [name, from, to] of mutants) {
@@ -80,7 +84,15 @@ must(born.includes('static bool CbKeepGwOn() { return CbKeepOn() && Instantiator
 must(born.includes('CloudedCore.KeepGangway(CbKeepGwOn(), true, gw.GetHouseboat() != null, GameUtils.GetCurrentWorld() == WorldName.IslaParadiso, hhExempt || HbHouseholdSails())'), 'gangway kind: hull-bound, Isla Paradiso, household and houseboat gate');
 must(born.includes('"SetPortGangway", new Type[] { typeof(Sims3.Gameplay.Objects.Island.Gangway) }, typeof(CbPortHook), "PortHook", "PortOrig")'), 'hull-to-port trigger patched');
 must(born.includes('if (CbKeepGwOn() && sCbWorldStarted && gangway != null && gangway.LotCurrent != null) CbFirst(gangway.LotCurrent, "hull to port");'), 'hull-to-port pages the port in (switch, live only)');
-must(born.includes('if (r == CloudedCore.kPinned && hbUnit == 0 && CbKeepOn())'), 'houseboat unit lots never become keep rows (§174)');
+must(born.includes('if ((r == CloudedCore.kPinned || r == CloudedCore.kWeatherStoneLot) && hbUnit == 0 && CbKeepOn())'), 'houseboat unit lots never become keep rows (§174)');
+// docs/414 / docs/370 §215 stone kind: own switch, calm + household gate, the lift after the keep plan
+const stone = readFileSync(join(SRC, 'CloudedWeatherStone.cs'), 'utf8');
+must(/kCloudedKeepWeatherStone = true;/.test(inst) && tuning.includes('<kCloudedKeepWeatherStone value="True" />'), 'kCloudedKeepWeatherStone on with clouding (switch + tuning XML)');
+must(born.includes('static bool CbKeepStoneOn() { return CbKeepOn() && Instantiator.kCloudedKeepWeatherStone; }'), 'stone kind needs kCloudedKeepObjects and its own switch');
+must(born.includes('CloudedCore.KeepStone(CbKeepStoneOn(), true, StoneCalmNow(ws), hhExempt)) return "weather stone";'), 'stone kind from KeepStone with the busy + household gate');
+must(born.includes('f.StoneLot = CloudedCore.StoneKeptLift(f.StoneLot, sCbKeepKinds);'), 'stone lot lifted only by a row that keeps the stone');
+must(stone.includes('CloudedCore.StoneCalm(s == WeatherStone.WeatherStoneState.ReadyForSummoning || s == WeatherStone.WeatherStoneState.Resting, n)') && stone.includes('catch (Exception) { return false; }'), 'busy read fails closed');
+must(stone.includes('(bnd == null || bnd.HasBeenDestroyed) && CbIndex(pin) >= 0'), 'live-mode settle pages the stone lot in only when no stone is bound');
 // docs/990 §3.6 named-warp step 1: own switch, named check, household gate, one keepkind line per warp lot
 const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
 must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');

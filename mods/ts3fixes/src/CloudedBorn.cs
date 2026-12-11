@@ -233,6 +233,8 @@ namespace Ts3Fixes
         static bool CbKeepSetsOn() { return CbKeepOn() && Instantiator.kCloudedKeepRoleSets; }
         // docs/990 §3.4: empty-port gangways (own off switch kCloudedKeepGangways); a hull bound to a kept gangway pages the port in (PortHook)
         static bool CbKeepGwOn() { return CbKeepOn() && Instantiator.kCloudedKeepGangways; }
+        // docs/414 / docs/370 §215: the WeatherStone (own off switch kCloudedKeepWeatherStone); off = its lot stays whole (StoneLot fact)
+        static bool CbKeepStoneOn() { return CbKeepOn() && Instantiator.kCloudedKeepWeatherStone; }
         static string[] CbChain(GameObject g)
         {
             List<string> c = new List<string>();
@@ -245,6 +247,8 @@ namespace Ts3Fixes
             if (!CbKeepOn() || g is RabbitHole) return null;
             if (CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)) return "vehicle";
             if (CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)) return "urnstone";
+            Sims3.Gameplay.Objects.Environment.WeatherStone ws = g as Sims3.Gameplay.Objects.Environment.WeatherStone;   // docs/414 §3.1: the stone stays live in place, sInstance stays bound
+            if (ws != null && CloudedCore.KeepStone(CbKeepStoneOn(), true, StoneCalmNow(ws), hhExempt)) return "weather stone";
             Sims3.Gameplay.Objects.Island.Gangway gw = g as Sims3.Gameplay.Objects.Island.Gangway;
             if (gw != null && CloudedCore.KeepGangway(CbKeepGwOn(), true, gw.GetHouseboat() != null, GameUtils.GetCurrentWorld() == WorldName.IslaParadiso, hhExempt || HbHouseholdSails())) return "gangway";
             return CloudedCore.KeepRoleKind(CbKeepSetsOn(), g is Sims3.Gameplay.Interfaces.IRoleGiver, CbChain(g), partners, hhExempt || !lot.IsCommunityLot);   // role sets: community lots only (the role-giver pin rule, CldHookPin)
@@ -585,12 +589,13 @@ namespace Ts3Fixes
                     // docs/370 sec. 56 kCloudedKeepObjects: a lot pinned only by kept kinds is born with them loaded. Sims on or bound
                     // for it page it in (SimRefers / SimsOn), never de-simmed: the desim lift is dropped for these lots.
                     List<ObjectGuid> cloudIds = null;
-                    if (r == CloudedCore.kPinned && hbUnit == 0 && CbKeepOn())
+                    if ((r == CloudedCore.kPinned || r == CloudedCore.kWeatherStoneLot) && hbUnit == 0 && CbKeepOn())   // §215: the stone lot tries its keep row
                     {
                         cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet);
                         if (cloudIds != null)
                         {
-                            f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;   // docs/990 §3.3: an NPC home's vehicle row keeps the §42 de-sim lift
+                            f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;
+                            f.StoneLot = CloudedCore.StoneKeptLift(f.StoneLot, sCbKeepKinds);   // a row without the stone keeps the lot whole   // docs/990 §3.3: an NPC home's vehicle row keeps the §42 de-sim lift
                             r = CloudedCore.Decide(f, vacantOn, VnOn());
                             if (r != CloudedCore.kCloudable) cloudIds = null;
                         }

@@ -183,7 +183,64 @@ static class KeepKindsTest
         // in-test mutant: clouding the home whole (no keep set) changes every reader; the checks above must see it
         List<Obj> whole = clouded.Where(o => !(o.Lot == 1)).ToList();
         Check(AllVehicles(whole) != AllVehicles(world) && ParkedPick(whole, 1) != ParkedPick(world, 1), "mutant: home 1 clouded whole is caught");
+        StoneScenarios();
         Console.WriteLine(sFail == 0 ? "keepkinds: all passed" : "keepkinds: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
+    }
+
+    // docs/414 / docs/370 §215 WeatherStone keep row. Model of the stone lot at the born mark (CbKeepCloud + the §215 lift) and of
+    // EA's TrySpawnWeatherStone guard (WS:796-798: spawn while sInstance is not a live object) over several live-mode entries.
+    // ids: 201 stone, 202 its slotted effect, 203 bench, 204 tree, 205 a pinned rabbit hole on the second lot (not kept: no row)
+    // returns the objects loaded after the mark; whole = the lot stayed whole (StoneLot fact)
+    static List<int> StoneMark(bool switchOn, bool calm, bool hhExempt, out int decide)
+    {
+        int[] ids = { 201, 202, 203, 204 };
+        int[] parent = { -1, 0, -1, -1 };
+        bool[] kind = new bool[4], pins = new bool[4];
+        kind[0] = CloudedCore.KeepStone(switchOn, true, calm, hhExempt);
+        bool[] keep = CloudedCore.KeepPlan(parent, kind, pins);
+        string kinds = keep == null ? null : "weather stone";
+        CloudedCore.LotFacts f = new CloudedCore.LotFacts();
+        int n = CloudedCore.kNo;
+        f.WorldLot = n; f.HouseholdKnown = CloudedCore.kYes; f.ActiveLot = n; f.HouseholdHome = n; f.Residential = n; f.Occupied = n;
+        f.HouseholdProperty = n; f.Houseboat = n; f.SimsOn = n; f.HouseholdNear = n; f.CameraNear = n; f.SimRefers = n;
+        f.PurchasableVenue = n; f.FutureWorld = n; f.TombOrShell = n; f.UntaggedVenue = n; f.Resort = n; f.ScriptRefers = n;
+        f.DesimClear = n; f.ApartmentUnit = n; f.SelectedNear = n; f.ObjectsInUse = n; f.OpenInteractions = n; f.PendingRoutes = n;
+        f.Objects = 4; f.ObjectsScanned = CloudedCore.kYes;
+        f.StoneLot = CloudedCore.StoneLotFact(true, 20, 20);
+        decide = CloudedCore.Decide(f);
+        if ((decide == CloudedCore.kPinned || decide == CloudedCore.kWeatherStoneLot) && keep != null)
+        {
+            f.StoneLot = CloudedCore.StoneKeptLift(f.StoneLot, kinds);
+            decide = CloudedCore.Decide(f);
+        }
+        List<int> loaded = new List<int>();
+        for (int i = 0; i < 4; i++) if (decide != CloudedCore.kCloudable || (keep != null && keep[i])) loaded.Add(ids[i]);
+        return loaded;
+    }
+    // live-mode entries after the load: EA spawns a stone while sInstance (bound by PersistStatic to the loaded stone) is not live
+    static int StonesAfterEntries(List<int> loaded, int entries)
+    {
+        bool bound = loaded.Contains(201);
+        int n = bound ? 1 : 0;
+        for (int e = 0; e < entries; e++) if (!bound) { n++; bound = true; }   // the second stone (docs/924 §1.5); the saved one stays out
+        return n + (loaded.Contains(201) ? 0 : 1);   // the saved stone still exists in the cloud page
+    }
+    static void StoneScenarios()
+    {
+        int d;
+        List<int> vanilla = new List<int> { 201, 202, 203, 204 };
+        List<int> kept = StoneMark(true, true, false, out d);
+        Check(d == CloudedCore.kCloudable && kept.Contains(201) && kept.Contains(202), "stone keep: lot born, stone + its slotted effect loaded in place");
+        Check(!kept.Contains(203) && !kept.Contains(204), "stone keep: the rest of the stone lot clouds (gain)");
+        Check(StonesAfterEntries(kept, 3) == StonesAfterEntries(vanilla, 3) && StonesAfterEntries(kept, 3) == 1, "stone keep: 3 live-mode entries, no second stone (n == 1, as vanilla)");
+        List<int> busy = StoneMark(true, false, false, out d);
+        Check(d == CloudedCore.kWeatherStoneLot && busy.Count == 4, "stone keep: busy stone (summon / fog) keeps the lot whole");
+        List<int> hh = StoneMark(true, true, true, out d);
+        Check(d == CloudedCore.kWeatherStoneLot && hh.Count == 4, "stone keep: household / unknown-scope lot stays whole");
+        List<int> off = StoneMark(false, true, false, out d);
+        Check(d == CloudedCore.kWeatherStoneLot && off.Count == 4 && StonesAfterEntries(off, 3) == 1, "kCloudedKeepWeatherStone off: lot whole (docs/924 pin), n == 1");
+        // in-test mutant: the stone clouded with the lot is the docs/924 bug: a second stone at the next live-mode entry
+        Check(StonesAfterEntries(new List<int>(), 1) == 2, "mutant: stone clouded with its lot is caught (two stones)");
     }
 }

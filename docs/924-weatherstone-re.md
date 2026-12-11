@@ -1,6 +1,7 @@
 # 924. WeatherStone: full lifecycle and one design for clouding (2026-12-11, static RE, no game run)
 
 Status 2026-12-11: §4 built on `feature/clouded-stone-pin-1211` (docs/370 §215), NOT RUN; native row scan not built (no pre-skip reader, docs/51 §802).
+Status update 2026-12-11 (Rodney): §4 whole-lot pin replaced by a keep row (docs/414, docs/370 §215.1): the stone stays live in place, the rest of its lot clouds; the pin stays only as the fallback (busy, exempt, switch off) and for re-cloud (gap K3). NOT RUN.
 
 Scope: EA's Seasons/Supernatural weather stone (`Sims3.Gameplay.Objects.Environment.WeatherStone`, Sims3GameplayObjects) and how
 every clouding symptom so far (docs/370 §17, §33, §63, §90, §91, §104, §186/§188, §194, §202, §202.2, §205) follows from it.

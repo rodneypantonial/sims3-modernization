@@ -265,6 +265,20 @@ static class GatesTest
         f = Open(); f.StoneLot = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; Eq(CloudedCore.kWeatherStoneLot, CloudedCore.RecloudDecide(f), "stone pin: de-sim never lifts it");
         f = Open(); f.StoneLot = CloudedCore.kYes; Eq(true, CloudedCore.AllReasons(f, false).Contains(CloudedCore.kWeatherStoneLot), "stone pin: listed in AllReasons");
         f = Open(); f.StoneLot = CloudedCore.kYes; f.HouseholdKnown = CloudedCore.kUnknown; Eq(CloudedCore.kUnknownFact, CloudedCore.RecloudDecide(f), "stone pin: unknown household still first");
+        // docs/414 / docs/370 §215 stone keep row: a row that keeps the stone lifts the StoneLot fact at birth; any other row does not
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, "rabbit hole+weather stone"); Eq(CloudedCore.kCloudable, CloudedCore.Decide(f), "stone keep: the kept stone lifts the stone lot at birth");
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, "vehicle"); Eq(CloudedCore.kWeatherStoneLot, CloudedCore.Decide(f), "stone keep: a row without the stone keeps the lot whole");
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, null); Eq(CloudedCore.kWeatherStoneLot, CloudedCore.Decide(f), "stone keep: no row keeps the lot whole");
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, "weather stone"); f.HouseholdHome = CloudedCore.kYes; Eq(CloudedCore.kHome, CloudedCore.Decide(f), "stone keep: household rules still refuse after the lift");
+        Eq(true, CloudedCore.KeepStone(true, true, true, false), "stone keep: calm stone on a non-exempt lot is kept");
+        Eq(false, CloudedCore.KeepStone(false, true, true, false), "stone keep: switch off");
+        Eq(false, CloudedCore.KeepStone(true, true, true, true), "stone keep: household / unknown scope exempt");
+        Eq(false, CloudedCore.KeepStone(true, true, false, false), "stone keep: busy stone not kept");
+        Eq(false, CloudedCore.KeepStone(true, false, true, false), "stone keep: not a stone");
+        Eq(true, CloudedCore.StoneCalm(true, 0), "stone calm: ready / resting, no fog");
+        Eq(false, CloudedCore.StoneCalm(true, 2), "stone calm: fog emitters out = busy");
+        Eq(false, CloudedCore.StoneCalm(true, -1), "stone calm: unread fog = busy");
+        Eq(false, CloudedCore.StoneCalm(false, 0), "stone calm: summoning / after summon = busy");
         f = Open(); Eq(CloudedCore.kCloudable, CloudedCore.RecloudDecide(f), "stone pin: default kNo keeps an open lot cloudable");
         Eq(CloudedCore.kYes, CloudedCore.StoneLotFact(true, 5, 0), "stone fact: live stone on the lot");
         Eq(CloudedCore.kYes, CloudedCore.StoneLotFact(false, 5, 5), "stone fact: pinned lot, stone not loaded");
