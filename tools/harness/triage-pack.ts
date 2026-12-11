@@ -188,7 +188,7 @@ if (import.meta.main) {
       else { const src = resolveInput(arg); packs = packsFor([src.jsonl], job ?? src.job, since, out); }
     }
   } catch (e) { console.error(`triage-pack: ${(e as Error).message}`); process.exit(1); }
-  if (!packs.length) console.log('no failed row');
+  if (!packs.length) console.log(since ? `no failed row at or after --since ${since} (row times are UTC, not PHT)` : 'no failed row');
   for (const p of packs) console.log(summaryLine(p));
   void roots;
   process.exit(packs.some(p => p.needsAgent) ? 2 : 0);

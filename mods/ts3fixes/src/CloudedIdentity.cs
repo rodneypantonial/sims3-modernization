@@ -167,7 +167,7 @@ namespace Ts3Fixes
         // world load (born = the native born list is open) and quit: the native set starts empty; born lots' mark ids go in
         static void CiResWorld(bool born)
         {
-            sCiRes.Clear(); sCiResLive = -1; sCiResAdded = sCiResFull = sCiRemaps = 0;
+            sCiRes.Clear(); sCiTwinDropped.Clear(); sCiResLive = -1; sCiResAdded = sCiResFull = sCiRemaps = 0;
             if (!CiResOn()) return;
             try
             {
@@ -194,6 +194,32 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/370 §211: after a page-in, before the check. A collision pair (old -> new) whose old id is still a live object of the
+        // same class at the same spot on this lot: EA loaded that original before the page-in (France 0xB128002B8215A170 doors,
+        // `before-objects before=4 kept=2`, `differs .. extra DoorDoubleFranceCellar`), so the layer copy is a twin and is destroyed.
+        // Born lots without a household only (a household lot is never touched: the twin stays and the check reads differs).
+        static readonly Dictionary<ulong, bool> sCiTwinDropped = new Dictionary<ulong, bool>();   // copies dropped, until CiResPageIn reads the pair
+        static void CiDropCollisionTwins(Lot lot, ulong id, List<ObjectGuid> dropped)
+        {
+            if (!CiResOn() || lot == null || lot.Household != null) return;
+            int n = 0, twins = 0;
+            try { n = CloudedIc.Reserve(5, 0, 0); } catch (Exception) { return; }
+            for (int k = 0; k < n; k++)
+            {
+                ulong o = CloudedIdentityCore.U64(CloudedIc.Reserve(6, (uint)k, 0), CloudedIc.Reserve(7, (uint)k, 0));
+                ulong nu = CloudedIdentityCore.U64(CloudedIc.Reserve(8, (uint)k, 0), CloudedIc.Reserve(9, (uint)k, 0));
+                GameObject og = GameObject.GetObject<GameObject>(new ObjectGuid(o)), ng = GameObject.GetObject<GameObject>(new ObjectGuid(nu));
+                if (ng == null || ng.HasBeenDestroyed || ng.LotCurrent != lot) continue;
+                bool alive = og != null && !og.HasBeenDestroyed;
+                Vector3 op = alive ? og.Position : Vector3.Empty, np = ng.Position;
+                if (!CloudedIdentityCore.CollisionTwin(alive, alive && og.LotCurrent == lot, alive ? og.GetType().FullName : null, ng.GetType().FullName,
+                    new float[] { op.x, op.y, op.z }, new float[] { np.x, np.y, np.z }, ng.ActorsUsingMe != null && ng.ActorsUsingMe.Count > 0)) continue;
+                try { ng.Destroy(); } catch (Exception) { continue; }
+                sCiTwinDropped[nu] = true; dropped.Add(ng.ObjectId); twins++;
+                CbDiag("clouded-ids: collision twin lot=0x" + id.ToString("X16") + " kept=0x" + o.ToString("X16") + " dropped=0x" + nu.ToString("X16") + " class " + ng.GetType().Name);
+            }
+        }
+
         // page-in: the lot's ids leave the set; every native pair (any lot: ids are unique) rewrites released refs and held urns
         static void CiResPageIn(ulong lot)
         {
@@ -207,6 +233,7 @@ namespace Ts3Fixes
                 {
                     ulong o = CloudedIdentityCore.U64(CloudedIc.Reserve(6, (uint)k, 0), CloudedIc.Reserve(7, (uint)k, 0));
                     ulong nu = CloudedIdentityCore.U64(CloudedIc.Reserve(8, (uint)k, 0), CloudedIc.Reserve(9, (uint)k, 0));
+                    if (sCiTwinDropped.Remove(nu)) continue;   // §211: the copy was dropped, the holders keep the original
                     int h = 0;
                     foreach (List<CloudedIdentityCore.Ref> refs in sCiOut.Values) h += CloudedIdentityCore.Remap(refs, o, nu);
                     foreach (List<CiUrn> urns in sCiUrns.Values) foreach (CiUrn e in urns) if (e.UrnId == o) { e.UrnId = nu; h++; }

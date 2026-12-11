@@ -181,7 +181,7 @@ static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
 static char g_clWorld[128];
-static LONG g_clWhy[14];  // 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
+static LONG g_clWhy[15];  // 14: a deferred keep row (docs/370 §218.1) loads from the save, its manifest row clouds the rest; 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
                                        "source not a DBPF file package", "not listed", "set full", "other world file", "fault", "lot type not listed",
                                        "source not a .world file (a save load: script state binds by save index, V-660-5)"};  // a save load with SaveLoad=1: 11 = not a .nhd, 6 = not on the defer list, 10 = not community
@@ -1134,6 +1134,12 @@ static void ClStemKey(const wchar_t* src, char* out, size_t cap) {
     if (h >= 3 && h <= 18 && !_strnicmp(x, "_0x", 3) && strspn(x + 3, "0123456789abcdefABCDEF") == h - 2) *x = 0;
     ClKey(n, out, cap);
 }
+// docs/370 §218.1: a defer row carries the vacant bit and the keep bit (CL_KEEPS: a born keep lot of this session, kept objects
+// live, the rest out). Before, the stage, the defer file and the load each kept only CL_VACANT, so a keep lot listed at a save was
+// skipped whole at the reload and paged in whole from the save (kept objects only). A keep row is never deferred: it loads from the
+// save (its kept objects) and its manifest row clouds the rest (why 14). A defer file without the bit (older build) defers as before.
+static DWORD ClDeferRowFlags(DWORD flags) { return flags & (CL_VACANT | CL_KEEPS); }
+static int ClDeferKeepWhy(DWORD rowFlags) { return (rowFlags & CL_KEEPS) ? 14 : 0; }
 // 0 = defer; else the refusal (kClWhy). Household guard: community only, never the active lot, only listed lots.
 // A residential lot only when its staged row says vacant (CloudedCore.VacantRow; household never), as the world-file born rule.
 static int ClDeferDecide(bool on, bool nhd, DWORD type, bool active, bool listed, bool vacant) {
@@ -1251,6 +1257,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
         const int dk = ClFind(g_clDefList, g_clDefListN, *id);
         const int why = ClDeferDecide(true, ClNhdFile(src), type, false, dk >= 0, dk >= 0 && (g_clDefList[dk].flags & CL_VACANT));
         if (why) return why;
+        if (const int kw = ClDeferKeepWhy(g_clDefList[dk].flags)) return kw;  // listed (dk >= 0: ClDeferDecide refuses 6 otherwise)
         if (g_clSetN >= CL_MAX) return 7;
         if (g_clDefN && _wcsicmp(src, g_clDefSrc)) return 8;
         return *defer = true, 0;
@@ -1489,6 +1496,10 @@ static bool ClBeforeOk(int before, DWORD allowed) { return before == 0 || (befor
 // CbClearEnsure: native LotCount minus placeholders), while the check above compares the count beside the kept ones: the hint
 // loses the kept count. Fewer hinted than kept: no hint (fail closed, -7 unless the lot holds only its kept objects).
 static DWORD ClHintBeside(DWORD pre, int kept) { return kept <= 0 ? pre : pre > (DWORD)kept ? pre - (DWORD)kept : 0; }
+// docs/370 §210: the row count leaves out what the mark check leaves out (random fruit, effects, ...), the cloud list does not, so
+// count - cloud is the kept count minus those objects. Positive, the hint and the check lose the same number; negative (France
+// Nectary 1774 - 1806 = -32) the check added 32 the hint never had: -7 forever. Below 0 counts as no kept objects.
+static int ClKeptOf(DWORD count, int cloud) { return (int)count > cloud ? (int)count - cloud : 0; }
 // -7 diag: the first refusal per lot per world (a lot flagged foreign by the manifest never logs its ClDoneImpl line). Bounded:
 // CL_B7_MAX distinct lots a world, the rest silent
 static const int CL_B7_MAX = 64;
@@ -1963,11 +1974,13 @@ static int ClImposterImpl(ClU64 id, int op) {  // op 0 note lot+0xBA, 1 put it b
 
 static ClU64 g_clHeld[CL_MAX];
 static int g_clHeldN;
+static LONG g_clSbNet;  // docs/412 §3.2.4: ClSavePre's nets that did work (a save-barrier bug); read as PageInCost(100), always on
 static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for the save (no empty imposter baked), 1 again after
     if (!g_clLive) return;
     CoDrain("native save"), CoSummary("save");  // docs/395: the snapshot copy reads the .nhd the save rewrites; the last prune is done
     __try {
-        if (ClSlFlush("native save")) Log("sliced-pagein: flush at native save");  // docs/384 §13: the last net (ts3fixes flushes first)
+        // docs/412 §3.2.4: the save barrier settles every slice before EA's write; work here is a barrier bug, logged and counted
+        if (ClSlFlush("native save")) Log("save-barrier: native net fired (sliced page-in flushed at native save)"), InterlockedIncrement(&g_clSbNet);
     } __except (ClFault(GetExceptionInformation())) {
     }
     __try {
@@ -1976,7 +1989,7 @@ static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for 
     }
     g_clHeldN = 0;
     __try {
-        if (g_clOut.pkg) Log("clouded: recloud page-out still open at save: aborted"), ClOutAbortImpl();  // EA's save opens its own script save cycle
+        if (g_clOut.pkg) Log("save-barrier: native net fired (recloud page-out still open at save: aborted)"), ClOutAbortImpl(), InterlockedIncrement(&g_clSbNet);  // EA's save opens its own script save cycle
         for (int i = 0; i < g_clSetN; i++) {
             const DWORD lot = ClFindLot(g_clSet[i].id);
             if (lot && CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 0, g_clHeld[g_clHeldN++] = g_clSet[i].id;
@@ -2035,9 +2048,9 @@ static ClLot g_clStage[CL_MAX];
 static int g_clStageN = -1;  // -1 nothing staged
 static wchar_t g_clStageSrc[MAX_PATH];
 static int ClDeferFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, const ClLot* l, int n) {
-    int k = _snprintf_s(out, cap, _TRUNCATE, "# clouded defer 1 guid=%016I64x ticks=%016I64x\n# lot id, objects at save, class census, worth, flags (2 = vacant home)\n", guid, ticks);
+    int k = _snprintf_s(out, cap, _TRUNCATE, "# clouded defer 1 guid=%016I64x ticks=%016I64x\n# lot id, objects at save, class census, worth, flags (2 = vacant home, 16 = keep row)\n", guid, ticks);
     for (int i = 0; i < n && k > 0; i++) {
-        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", l[i].id, l[i].count, l[i].census, l[i].worth, l[i].flags & CL_VACANT);
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu\n", l[i].id, l[i].count, l[i].census, l[i].worth, ClDeferRowFlags(l[i].flags));
         k = m < 0 ? -1 : k + m;
     }
     return k;
@@ -2148,6 +2161,10 @@ static int ClOpenImpl() {
         else gone++;
     }
     InterlockedIncrement(&ts3native_clouded.manifestsRead);
+    int keeps = 0;  // §218.1: a keep row's page-in counts its kept objects from the world file's cloud lines (the save load never read the list)
+    for (int i = 0; i < g_clSetN; i++) keeps += (g_clSet[i].flags & CL_KEEPS) != 0;
+    if (keeps) ClReadList(src);
+    if (keeps || g_clWhy[14]) Log("clouded: saveload keep-rows manifest=%d deferred-refused=%ld cloud=%d (keep row + clouded rest, docs/370 §218.1)", keeps, g_clWhy[14], g_clCloudN);
     for (int i = 0; i < g_clSetN; i++)  // docs/395: each page file read and checked on the worker before its page-in
         if (g_clSet[i].flags & CL_PAGED) CoPostCheck(g_clSet[i].id, g_clSet[i].gen, false);
     Log("clouded: born manifest-read lots=%d of %d (not empty %d, not found %d)%s%s %S", g_clSetN, k, notEmpty, gone, exact ? "" : " nearest earlier",
@@ -2155,10 +2172,11 @@ static int ClOpenImpl() {
     return g_clSetN;
 }
 static void ClSnapDrop();  // docs/370 §10.3
+static void ClSlQuitCancel();  // clouded-sliced-ops.inl
 static int ClQuitImpl() {
     CoDrain("world quit");  // docs/395
     CoQuit();
-    ClSlCancel("quit");  // docs/384 §16: dropped, not finished (no creates during teardown)
+    ClSlQuitCancel();  // docs/384 §16: dropped, not finished (no creates during teardown); always logged (docs/67 §44.2)
     ClSlQuitReset();
     RkQuit();
     ClImpQuit();
@@ -2336,7 +2354,7 @@ static int __cdecl ClIcPrefetch(DWORD lo, DWORD hi) {
     return CoVerHas(g_clSet[k].id, g_clSet[k].gen) || CoPostCheck(g_clSet[k].id, g_clSet[k].gen, true) ? 1 : 0;  // cached: read once per generation
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
-static DWORD __cdecl ClIcPageInCost(int what) { return g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
+static DWORD __cdecl ClIcPageInCost(int what) { return what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
 // docs/389 N1 (a), ic version 8: the row of a lot in one call (what ts3fixes' Count + Id(i) loop answered: the first row
@@ -2817,6 +2835,8 @@ static int __cdecl ClIcDeferStage(int op, DWORD lo, DWORD hi, DWORD count, DWORD
     memset(&g_clStage[g_clStageN], 0, sizeof g_clStage[0]);
     g_clStage[g_clStageN].id = ClU(lo, hi), g_clStage[g_clStageN].count = count, g_clStage[g_clStageN].census = census;
     g_clStage[g_clStageN].worth = worth, g_clStage[g_clStageN].flags = op == 4 ? CL_VACANT : 0;  // op 4: a vacant home (CloudedCore.VacantRow)
+    const int sk = ClFind(g_clSet, g_clSetN, g_clStage[g_clStageN].id);  // §218.1: a born keep row of this session keeps its keep bit
+    if (sk >= 0 && !(g_clSet[sk].defer & CL_SLDEF)) g_clStage[g_clStageN].flags |= g_clSet[sk].flags & CL_KEEPS;
     return ++g_clStageN;
 }
 // 1 = the defer list the load used names this game and clock time; 0 = not (ts3fixes then pages every deferred lot in at once)

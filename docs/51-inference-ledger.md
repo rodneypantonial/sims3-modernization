@@ -9411,7 +9411,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | V-783-7 | 399 §10.1 O4 | `GameObject.AddAlarmDay` puts the timer on the lot manager when the object is on a lot (about 30 classes: Stadium, Theatre, rabbit holes, `SeasonalLotMarker`, ...) | `GameObject.cs:7533-7537`, scan of the decompile | - | - | - | verified |
 | V-783-8 | 399 §10.1 O6 | `FoLotHook` patches `Lot.UpdateReactions` at Apply with no switch gate; WakePark chains on top in ApplyTuned; `FpoReactSkip` runs in either order; no third patch | `EaFixes.cs:125`, `FarObj.cs:87-110/133`, `Fixes.cs:603/3257-3262`, `WakePark.cs:79` | - | - | - | verified |
 | I-783-3 | 399 §10.1 O6 | EA 1.69 script assemblies carry the same `Lot.UpdateReactions` / `AlarmManager` bodies | not diffed | diff 1.69 vs 1.67 DLL members | same | differs | inferred |
-?
+
+?
 ## 779. Careers settle: a rabbit hole is never out (2026-12-10, docs/370 §201, `bugfix/clouded-careers-settle-1210`, static + logs, NOT RUN)
 
 | id | where | claim | evidence | status |
@@ -9470,6 +9471,13 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
   count. Confirm with the native `clouded: keep-assert ... census count N < cloud list M` line on the next keep run.
 - [inferred] Every kept object goes through the create site 0xC71067 at gate 1 (`ClKeptAdd` sees it); objects made outside that
   site (EnsureLotObjects, ponds) are not kept ids and stay counted beside. Check: `keep identity at quit kept=` vs the mark's kept.
+
+## 960. fix2l France rt EA crash: the sim thread ran its own main stack after a nested sliced page-in flush (2026-12-10, triage, queue sv-sliced-nested-flush-1210-ea, not run)
+
+- [verified, log] The crash (xcpt 11:48:08.124 PHT, AV writing 0xFD510035 at eip 0x35A3F85A, thread 6100) came 8 s before the `travel_vacation` step (job log 03:48:16Z): travel and world unload are not involved. It happened in Sunset Valley live mode (third game of the job, born SV after the France trip).
+- [verified, log] eip and esp are on the sim thread's main stack: `mono thread: GC table at first tick ... tid 6100 (sim) base 35A40000`; heapcall's `[stack]` tag reads the current TIB range, and no sliced page-in was in flight (last `sliced-pagein: done` before the fault, no later `begin`). The bytes at eip (`A3 35 00 51 FD` = `mov [0xFD510035], eax`) are stack data run as code; esp 0x35A3C745 and ebp 0x35A3F7A5 are misaligned, so control reached the stack through a corrupt transfer, not a normal call.
+- [verified, log] Right before it: `cloudedborn: venue-missed lot=0x0908001FD5991D50 sim=Keenan Russ` (CloudedVenues H8, `Sim.InternalOnSetLotCurrent`) -> `sliced-pagein: flush lot=0x6C11001CC6D05A30 why=managed` (Papyrus Memorial Library in flight, 143 slices, flush slice 87 ms) -> `done rc=-21` -> one-call `born pagein-native lot=0x0908001FD5991D50 rc=-21` (Fort Gnome Military Base) -> fault. This sequence (a flush plus a second lot's page-in inside the native lot-change callback) is in none of the three passing fix2l jobs (Egypt sweep, Egypt rt, China rt: 0 `venue-missed`), and no earlier capture in any worktree has an eip in `[stack]`.
+- [inferred, medium] Cause = ours: the nested flush / page-in inside `Sim.InternalOnSetLotCurrent` (SlicedPageIn flush, or the CloudedBorn one-call page-in of a rabbit-hole venue with a kept object, `kept=1`). Not EA package-lock (no hang), not MonoJit (eip not in jit), not the GPU driver (igc32 frame is the stack tail). Return addresses Sims3Launcher+0x2B20C4 / +0x3D3D1B / +0x419C4A not mapped (EA 1.69 table has no near rows; capstone unavailable here). Check: queue `sv-sliced-nested-flush-1210-ea` (SlicedPageIn=1 vs 0, 8 rounds of a sync page-in while the Library slices).
 
 ## 782. Native event re-entry audit: our heavy work inside EA native events (2026-12-10, docs/405, static only)
 
@@ -9694,3 +9702,71 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-810-2 | 415 §2 | Only `DailyUpdate -> DoUpdate` harms a born resort; hourly check, bubbles, degradation and NPC feeding are inert without controllable Sims or buffets | decompiled ResortManager [verified] | `ip-resort-daily` | skipped>=1, caught-up>=1 fail 0, `closed=False` | script error, closed=True after catch-up | built |
 | I-810-3 | 415 §2 | One DoUpdate at page-in equals the daily updates a loaded resort would have run (idempotent per day) | DoUpdate body not traced for per-day accumulation [inferred] | catch-up line `rating-before` vs `rating`, `same=` | same=True on an unvisited resort | same=False with no cause | open |
 | I-810-4 | 415 §2 | A household-owned or checked-in resort stays loaded (fact keep, skip False) | code + selftest [verified]; live only in a test world via `resort-own` | `ip-resort-owned` | fact=keep skip=False | fact=born | built |
+
+## 961. EA 1.69 state controller sim slot: the queued-state pop (2026-12-10, docs/67 §44.2, quit crash diagnostics)
+
+- [verified, capstone on the EA 1.69.47 file image and Steam TS3W.exe 1.67] Steam `0xEC5340` = EA `0xEC51B0`, same bytes and layout (EA = Steam - 0x190 through `0xEC52ED`); prologue `56 8B F1 8B 46 10` (push esi; mov esi,ecx; mov eax,[esi+10h]) on both, no relative operand, no jump into the first 6 bytes; thiscall, `ret 8`.
+- [verified, same disassembly] pop branch EA `0xEC52AE..0xEC52E6` (Steam `0xEC543E..0xEC5476`): taken when `[esi+0x10] != 0` and `[esi+0x14] != [esi+0x18]`; `edi = [esi+0x18] - 8`, new current `[esi+0x24] = [edi]`, old current released through its `vtbl[+4]` (EA `0xEC52C6`), `[esi+0x28] = [edi+4]`, `[esi+0x18] -= 8`, null state returns, else `call [[state]+0x18](controller, arg)` at EA `0xEC52E6`.
+- [inferred, from the triage report] this function is the `ServiceList_SimUpdate` state controller sim slot on the crash stack; the stack layout (pairs `{state, arg}`, begin `+0x14`, end `+0x18`) and the meaning of `+0x10` (active flag) are read from the code only. Check: the `StateCtlCheck` detour logs `stateChecks > 0` at world quit on the next run.
+- [inferred] `vtbl[+4]` is a release / delete of the old current state; if the queued state equals the current one it is freed right before its enter call. Check: `ea fix: statectl: ... is the current state` before a crash.
+- [inferred] the crash's freed state came from a stale VbFreeDelay ring entry (address freed by EA, reused for the state, freed again by our quit flush). Check: `ea fix: VbFreeDelay: stale block` before the next quit crash; no crash with that line = the skip prevented it.
+- [dropped 12-10, EA 1208w port `bugfix/ea-1208w-port-1210`] `StateCtlCheck` removed: the ea-quitdiag-1210 run showed only normal re-entry (noise); the stale-entry suspect is covered by Steam's `VqStillOurs` (pin / +0x70 check) and the quit hold in 1208w, so the EA push fingerprint was dropped too. The quit crash itself is the sliced flush at quit (now cancelled, docs/384 §16).
+
+
+## 962. EA 1.69 addresses for the quit cancel (dev bugfix/quit-cancel-stone-pair-1210 @c22ed7ee4, 2026-12-10, static only)
+
+- [verified, byte compare of the decrypted EA 1.69.47 image `probe-out/ts3-ea169.bin` and Steam TS3W.exe 1.67] The only new EA addresses in the quit-cancel commits are the two GC globals of the fiber free gate (`clouded-sliced.inl`): mark state Steam `0x11F3078` = EA `0x124D108`, mark stack base `0x1234338` = EA `0x128E6B8`, top `0x1234340` = EA `0x128E6C0`. `GC_collection_in_progress` `0xE4C060` = EA `0xE4C0B0` (12 bytes equal but the operand), `GC_mark_some` `0xE4D270` = EA `0xE4D2C0` (first 48 bytes equal but pointers and the jump table), MS_NONE store `0xE4D38F` = EA `0xE4D3DF`; each EA pattern occurs once in `.text`. Every absolute reference matches one to one at Steam + 0x50 (mark state 17/17, base 20/20, top 40/40). The pairs were already in `native/ts3native/ts3addr-ea169.h` (generated map); rows added to `docs/data/ea169-overrides.csv` as hand-verified evidence.
+- [verified, code read] `ClQuitImpl` (`clouded.cpp`) is our function, reached through our internal call `Ts3Fixes.CloudedNative::Quit`, and `SaveTravelHook` (`CloudedBorn.cs`) is a managed patch of `LoadSaveManager.SaveTravel` by name: neither carries an EA address. Their native path is the existing save body call: `LoadSaveManager_SaveGame_Impl` call site `0x742A95` = EA `0x743905` (call rel32 to `0xAB1030` = EA `0xAAFB70`, the only E8/E9 caller in EA `.text`; save body prologue `B8 44 31 00 00 E8` equal), already in the header and V-622-1.
+- [inferred] the gate's semantics on EA (state 0 = MS_NONE, empty stack = top < base) carry over, since the Boehm code around each reference is byte-equal. Check: `spFiberFreed > 0` on an EA quit-cancel run.
+
+## 963. China Dragon Springs scholar rock after a save-complete save (2026-12-11, docs/370 §212, `bugfix/ea-china-savemark-1211`)
+
+- [verified, log] Defer list staged before the save-complete page-in on the game save (`mark source=save` line before `pagein .. why=savecomplete`); row 7 vs 45 written. Fixed by order (§212).
+- [inferred] `SculptureScholarRock1` on lot 0xADE500295BB04C30 is missing from the saved lot data (31 bound save indexes vs 32 marked ids; the reload lacks only that class). Alternative: written under another lot. Check: `findclass:SculptureScholarRock1` after the save and after the reload in `ea-1208w-fold-rerun3-1211` (China job).
+
+## 964. Keep-row world-builder data ids come from before EA's StartupComplete (2026-12-11, docs/370 §214, `bugfix/ea-france-tomb-1211`)
+
+- [verified, code] `CbMark` runs at the end of `WbCompleteHook`, after `WbCompleteOrig` (EA's `StartupComplete`, which destroys every world-builder data object); the §213 live query in `CbKeepCloud` therefore found none: `wbd=0` on all 5 France keep rows in foldfd.
+- [verified, native source comment, clouded.cpp §56 block] On a keep row a record whose id is not on the cloud list loads at world load and, at the page-in, is created with a fresh id and destroyed as a twin.
+- [inferred] The data object ids seen just before `StartupComplete` are the world-file record ids the native keep list matches (no `ReplaceWithCorrectInstanceIfNecessary` swap at `StartupBegin` on these lots). Check: foldfe rerun3 must show `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and non-zero data-keyed readers; `wbd>=1` with readers still 0 means the snapshot id is a replacement id (then the native keep list needs a type rule).
+
+## 965. EA's world-start WeatherStone can be in a China first-visit mark (2026-12-11, docs/370 §202.2, `bugfix/ea-stone-repro-1211`)
+
+- [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
+- [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 966. Save barrier: EA yields before every save, our steps can run there (2026-12-11, docs/412 §1, §3; static, nothing run)
+
+- [verified, decompiled Steam 1.67] `OptionsModel.SaveGameSynchronous` calls `Simulator.Sleep(0)` before the second gate and the `LoadSaveManager.SaveGame` forwarder (OptionsModel.cs:1053, :1109); `GameStates.SwitchWorlds` calls `Sleep(0)` right before each `SaveTravel` (GameStates.cs:1642, :1677), `EditOtherTownSwitchWorlds` likewise (:1782). The forwarder's `bIsTravelling` is `HasTravelData || MovingWorldName != null`.
+- [verified, our code] Today the clouding save work is spread over `DisposeSaveHook` (OptionsModel prefix), `CbSaveHook.SaveGameHook` / `SaveTravelHook` (seven calls in a fixed order) and native `ClSavePre` / `ClSavePost`.
+- [inferred] Not every clouding step that can start work during those yields reads a save flag (`sCbSaving` / `sRcSaving` cover born page-in and re-cloud; sliced page-in starts, deferred-lot steps and catch-up scheduling were not checked one by one). Check: grep each step's start condition, or a harness save with `save-barrier: native net fired` counting.
+
+## 967. A referenced managed object of a clouded lot is written as a free record (2026-12-11, docs/412 §1.1 G12, open question 1)
+
+- [verified, decompiled ScriptCore] `PersistWriter.End` serializes roots and every object first reached through a field (`GetObjectIndex` appends on a miss); there is no check for a live script proxy; group affinity only skips objects whose group is not in the save, and in a full save every lot group is added (docs/26 §1.3).
+- [inferred] An object destroyed by a page-out but still referenced from a saved object (Sim, role, alarm) is therefore written as an ordinary record with no native object, and comes back at the save load as a managed object with no proxy. Check: save a world with re-clouded lots, reload, and look for script objects of those lots' classes with no `ObjectId` (harness object diff `kind=orphan` or a read-only finder op).
+
+## 968. End-of-vacation resets can send non-household Sims toward clouded home lots before the travel save (2026-12-11, docs/412 §1.2 T2)
+
+- [verified, decompiled] At travel end `SwitchWorlds` calls `SetToResetAndSendHome` on every Sim living in the world whose `LotHome != LotCurrent` (GameStates.cs:1670-1675), then `Sleep(0)` and `SaveTravel`.
+- [inferred] A non-household Sim whose home is born or re-clouded (NPC home with de-sim) may be reset onto that lot during the yield, i.e. onto an empty lot, and saved there. Household Sims are exported first and their home is never clouded. Check: travel-end repro with an NPC away from a re-clouded home; log the Sim's lot at the save.
+
+## 969. Save barrier build: what is verified and what is not (2026-12-11, docs/370 §218, `feature/clouded-save-barrier-1211`)
+
+- [verified, our code] Both static forwarders run one order (`SaveBarrierCore.Run`): freeze, settle, snapshot, write, rollback on
+  `r != 0`, thaw; the offline model and 7 mutants (`tools/selftest/savebarrier`) check the order, not the game.
+- [inferred] Freezing at the `OptionsModel.SaveGame` prefix (before EA's G3 `Sleep(0)`) and thawing in its `finally` covers every
+  game-save path, including a save cancelled at EA's second gate; NRaas Saver passes the forwarders (docs/353 §1.2). Needs the save
+  matrix.
+- [inferred] Keeping the existing `SaveInProgress()` reads beside `sSaveBarrier` changes nothing in the save window (the flag is set
+  there too) and still covers EA's G1 window before our prefix runs.
+- [inferred] Re-taking re-cloud keep rows every settle pass gives the page-out values of the settled state (§207); not run.
+- [inferred] A settle pass that waits only for unreplayed checks after the first pass keeps save time close to the old single drain
+  (forced checks' tails no longer hold later passes); `save-barrier: passes= ms=` lines will show it.
+- [verified, our code] §218.1: the save-load defer path dropped `CL_KEEPS` at stage, file and load; now carried and refused for
+  deferral (why 14). Selftest + mutant.
+- [inferred] A born keep lot is staged as a defer row at a save (`CbStateMk` counts its live kept objects > 0) and its kept objects
+  keep their ids in the save, so the reload's keep page-in with the world file's cloud lines drops only the clouded rest. Needs
+  `sb-keeprow-defer-sv` (keep-rows line manifest >= 1, no foreign / census differs lines).
+- [inferred] `ClReadList` at a save load reads the world file's list as at a first visit; a changed world file refuses and removes the
+  list (existing behaviour), then the keep page-in counts 0 kept objects and stays born (-7) rather than doubling kept objects.

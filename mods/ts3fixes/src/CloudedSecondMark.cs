@@ -63,7 +63,7 @@ namespace Ts3Fixes
                 bool live = GameStates.IsLiveState && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState
                     && !GameStates.IsPlayFlowState && !GameStates.IsTravelling;
                 due = CloudedCore.SecondPassDue(Cb2On(), sCb2Pending, sCb2Epoch == sCbEpoch && sCbMarkedWorld == GameUtils.GetCurrentWorld().ToString(),
-                    hh != null, hh != null && hh.LotHome != null, live, sCbSaving);
+                    hh != null, hh != null && hh.LotHome != null, live, sSaveBarrier);
             }
             catch (Exception) { due = false; }
             if (sCb2Epoch != sCbEpoch) { sCb2Pending = false; return; }   // the world quit: the native mark belongs to another load
@@ -169,7 +169,7 @@ namespace Ts3Fixes
             try
             {
                 Household hh = Household.ActiveHousehold;
-                due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sCbSaving || SaveInProgress());
+                due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sSaveBarrier || SaveInProgress());
             }
             catch (Exception) { due = false; }
             if (!due) return;

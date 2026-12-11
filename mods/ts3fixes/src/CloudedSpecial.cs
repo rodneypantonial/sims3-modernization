@@ -174,14 +174,14 @@ namespace Ts3Fixes
                 return;
             }
             List<ulong> before = CbLotObjIds(lot);
-            int chests = 0, comps = 0, points = 0;
+            int chests = 0, comps = 0, points = 0, held = 0;
             foreach (TreasureChest c in lot.GetObjects<TreasureChest>()) if (c != null && SpCall(c, typeof(TreasureChest), "ResetTreasureChestSettings")) chests++;
             foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && g.TreasureComponent != null) { g.TreasureComponent.ResetTreasure(); comps++; }
             TreasureSpawnPoint[] sp = lot.GetObjects<TreasureSpawnPoint>();
             if (sp.Length > 0)
             {
                 RelicStatTracking.sCollectableRelicWeightCache = new Dictionary<CollectableRelicGuid, float>();   // as EA's OnTravelComplete
-                try { foreach (TreasureSpawnPoint p in sp) if (p != null) { p.SpawnTreasure(); SpCall(p, typeof(TreasureSpawnPoint), "SetupEventListening"); points++; } }
+                try { foreach (TreasureSpawnPoint p in sp) if (p != null) { if (sSpTreasureF != null && sSpTreasureF.GetValue(p) != null) held++; p.SpawnTreasure(); SpCall(p, typeof(TreasureSpawnPoint), "SetupEventListening"); points++; } }
                 finally { RelicStatTracking.sCollectableRelicWeightCache.Clear(); RelicStatTracking.sCollectableRelicWeightCache = null; }
             }
             // §165 B: what the roll made is EA's TravelComplete roll, not lot-file content: kept beside the layer like a script spawn.
@@ -189,7 +189,7 @@ namespace Ts3Fixes
             // the id diff stays for chests and treasure components
             int made = CbTreasureKeepPoints(sp, lot.LotId, rowFlags, false) + CbTreasureKeepChests(lot.GetObjects<TreasureChest>(), lot.LotId, rowFlags, false);
             foreach (ulong v in CloudedEpCensusCore.Made(before, CbLotObjIds(lot))) { GameObject g = GameObject.GetObject<GameObject>(new ObjectGuid(v)); if (g != null && CbKeepLate(g, lot.LotId, false, true)) made++; }
-            if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points + " made=" + made);
+            if (chests + comps + points > 0) CbDiag("cloudedborn: tomb treasure replay lot=0x" + lot.LotId.ToString("X16") + " chests=" + chests + " treasure=" + comps + " spawn=" + points + " held=" + held + " made=" + made);   // §211 held: points whose treasure was already there (EA's SpawnTreasure keeps it, nothing to make)
         }
 
         // §180: each spawn point's treasure kept by origin (CloudedEpCensusCore.TreasureKeep); returns how many were newly kept

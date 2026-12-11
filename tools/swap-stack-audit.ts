@@ -81,7 +81,7 @@ const TARGET_VARS: Record<string, string> = {
 const kNoStub = new Set<string>();
 // hooks whose OWN body yields while the original does not (the call graph only follows the original): CbSaveFlush drains page-ins with
 // Simulator.Sleep(0) before EA's save runs, on every normal save (docs/370 §53)
-const kHookYields = new Map<string, string>([['CbSaveHook.SaveGameHook', 'hook body: CbSaveFlush > Simulator::Sleep (page-in drain before the save)'], ['CbSaveHook.SaveTravelHook', 'hook body: CbSaveFlush > Simulator::Sleep (page-in drain before the save)']]);
+const kHookYields = new Map<string, string>([['CbSaveHook.SaveGameHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'], ['CbSaveHook.SaveTravelHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)']]);
 
 // top-level commas only
 export function splitArgs(s: string): string[] {

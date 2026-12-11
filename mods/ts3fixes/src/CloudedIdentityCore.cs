@@ -174,6 +174,15 @@ namespace Ts3Fixes
             return n;
         }
 
+        // docs/370 §211: a page-in collision pair whose old id is still a live object of the same class at the same spot on the
+        // paging lot (EA loaded that original before the page-in, France Alexis's Relics doors) made the layer copy a twin: drop the
+        // copy, keep the original (its id is the save's). Anything else (old gone, other lot, class, spot, copy in use) stays as now.
+        public static bool CollisionTwin(bool oldAlive, bool sameLot, string oldCls, string newCls, float[] oldPos, float[] newPos, bool newBusy)
+        {
+            return oldAlive && sameLot && !newBusy && oldCls != null && oldCls == newCls && oldPos != null && newPos != null
+                && Math.Abs(oldPos[0] - newPos[0]) <= 0.05f && Math.Abs(oldPos[1] - newPos[1]) <= 0.05f && Math.Abs(oldPos[2] - newPos[2]) <= 0.05f;
+        }
+
         // native Reserve ops 6..9 answer one 32-bit half each as an int (negative when bit 31 is set)
         public static ulong U64(int lo, int hi) { return (ulong)(uint)lo | (ulong)(uint)hi << 32; }
 

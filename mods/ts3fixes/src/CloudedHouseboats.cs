@@ -182,7 +182,7 @@ namespace Ts3Fixes
                         Gangway pg = h.GetPortGangway();
                         Lot hb = h.GetHouseboatLot();
                         bool good = !h.IsDocked || (pg != null && pg.LotCurrent == h.LotCurrent && pg.GetHouseboat() == h && hb != null && hb.GetHouseboat() == h);
-                        if (good) ok++; else if (bad.Length < 300) bad += " 0x" + h.ObjectId.Value.ToString("X16");
+                        if (good) ok++; else if (bad.Length < 300) bad += " 0x" + h.ObjectId.Value.ToString("X16") + ":" + (pg == null ? "port" : pg.LotCurrent != h.LotCurrent ? "lot" : pg.GetHouseboat() != h ? "backref" : "parent");   // the first failing part
                         if (sHbMoveAlarm == null) sHbMoveAlarm = typeof(Houseboat).GetField("mNpcMoveAlarmHandle", BindingFlags.NonPublic | BindingFlags.Instance);
                         if (sHbMoveAlarm != null && (AlarmHandle)sHbMoveAlarm.GetValue(h) != AlarmHandle.kInvalidHandle) armed++;
                     }

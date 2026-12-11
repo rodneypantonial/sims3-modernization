@@ -7,14 +7,24 @@
 //   node tools/selftest/cloudinggates/run.ts            tests + every mutation (prints killed/total)
 //   node tools/selftest/cloudinggates/run.ts --quick    tests + shape only
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
-const out = join(ROOT, 'build', 'selftest');
+// 2026-12-10: flaked in selftest-all, fine alone. Own folder per process (two runs of one tree shared the .exe names; a locked exe broke csc /out) and
+// retries of the two steps a busy machine fails without meaning anything: csc writing or the OS starting a fresh .exe (virus scanner, load:
+// status null / ENOENT / EBUSY / EPERM). A real compile error or a non-zero exit of the test (status set) is never retried.
+const out = join(ROOT, 'build', 'selftest', `cloudinggates-${process.pid}`);
 mkdirSync(out, { recursive: true });
-const rd = (f: string) => readFileSync(join(SRC, f), 'latin1');
+process.on('exit', () => { try { rmSync(out, { recursive: true, force: true }); } catch { /* a scanner still holds a file: build/ is ignored */ } });
+const transient = (e: any) => e?.status == null || /CS0016|being used by another process|cannot access the file/i.test(String(e?.stderr ?? '') + String(e?.stdout ?? ''));
+function retrying<T>(f: () => T, tries = 4, wait: (ms: number) => void = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)): T {
+  for (let i = 1; ; i++) {
+    try { return f(); } catch (e) { if (i >= tries || !transient(e)) throw e; wait(500 * i); }
+  }
+}
+const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r?\n/g, '\r\n');
 
 const hasCsl = rd('CloudedCore.cs').includes('public static bool HoldObject(');
 const AREAS: Record<string, string[]> = {
@@ -37,12 +47,22 @@ function run(area: string, tag: string, swap?: [string, string]): boolean {
   });
   const exe = join(out, `cloudinggates-${area}${tag ? '-' + tag : ''}.exe`);
   const quiet = !!swap;
-  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/define:${area}`, `/out:${exe}`,
-    join(import.meta.dirname, 'GatesTest.cs'), ...files], { stdio: quiet ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  retrying(() => execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/define:${area}`, `/out:${exe}`,
+    join(import.meta.dirname, 'GatesTest.cs'), ...files], { stdio: quiet ? 'pipe' : 'inherit' }));
+  try { retrying(() => execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit' })); return true; } catch { return false; }
 }
 
 let bad = 0;
+{ // retrying: a spawn failure (no status) is retried, a real non-zero exit or compile error (status set) is not
+  let n = 0;
+  const spawnFail = Object.assign(new Error('spawn EBUSY'), { status: null });
+  if (retrying(() => { if (++n < 3) throw spawnFail; return 7; }, 4, () => {}) !== 7 || n !== 3) bad++, console.log('FAIL retrying: spawn failure not retried');
+  n = 0;
+  try { retrying(() => { n++; throw Object.assign(new Error('exit 1'), { status: 1, stderr: 'error CS1002' }); }, 4, () => {}); bad++; } catch { /* expected */ }
+  if (n !== 1) bad++, console.log('FAIL retrying: a real failure was retried');
+  n = 0;
+  if (retrying(() => { if (++n < 2) throw Object.assign(new Error('x'), { status: 1, stderr: 'fatal error CS0016: Could not write to output file' }); return 1; }, 4, () => {}) !== 1) bad++;
+}
 const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 for (const a of Object.keys(AREAS)) if (!run(a, '')) fail(`area ${a}`);
 if (!hasCsl) console.log('note: CSL area skipped (CloudedCore.HoldObject not in this tree; it comes with docs/389 S4)');

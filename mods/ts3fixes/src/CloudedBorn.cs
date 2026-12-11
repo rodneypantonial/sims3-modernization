@@ -193,7 +193,7 @@ namespace Ts3Fixes
         // the floor's gate on top of the caller's pause gate: live, clock running, no CAS / build-buy / edit town / save (as PlGated)
         static bool SlackFloorLive()
         {
-            return !SimFrozenOrNotLive() && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState && !sCbSaving;
+            return !SimFrozenOrNotLive() && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState && !sSaveBarrier;
         }
 
         static void SlackFloorNote(string who, long now)
@@ -241,6 +241,24 @@ namespace Ts3Fixes
 
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
+        static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
+        // §214: this load's world-builder data objects as EA's StartupComplete found them, before its destroy: {id, lot (0 = none or
+        // the world lot), lot at its position (0 = none)}
+        static readonly List<ulong[]> sCbWbdSnap = new List<ulong[]>();
+        static void CbWbdSnapTake()
+        {
+            sCbWbdSnap.Clear();
+            int off = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) continue;
+                ulong cur = o.LotCurrent == null || o.LotCurrent.IsWorldLot ? 0UL : o.LotCurrent.LotId;
+                Lot at = cur == 0 ? LotManager.GetLotAtPoint(o.Position) : null;
+                if (cur == 0) off++;
+                sCbWbdSnap.Add(new ulong[] { o.ObjectId.Value, cur, at == null ? 0UL : at.LotId });
+            }
+            CbDiag("cloudedborn: wbd-snap objects=" + sCbWbdSnap.Count + " off-lot=" + off);
+        }
         static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
         {
             List<GameObject> objs = new List<GameObject>();
@@ -267,6 +285,17 @@ namespace Ts3Fixes
             if (keep == null) return null;
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
+            // docs/370 §213: the lot's world-builder data object off any lot (§41.11) is not in the lot query; on no list its record
+            // counted as kept at the page-in and the copy went (France Nectary: data-keyed readers objects=0, tomb made=0 of 70).
+            // §214: the mark runs after EA's StartupComplete destroyed every data object, so the live query found none (wbd=0 on
+            // every keep row); the ids come from the snapshot taken before EA's destroy (CbWbdSnapTake).
+            sCbKeepWbd = 0;
+            foreach (ulong[] w in sCbWbdSnap)
+            {
+                ObjectGuid id = new ObjectGuid(w[0]);
+                if (cloud.Contains(id)) continue;
+                if (CloudedCore.KeepCloudWbd(w[1] == lot.LotId, w[1] == 0, w[1] == 0 && w[2] == lot.LotId)) { cloud.Add(id); sCbKeepWbd++; }
+            }
             return cloud;
         }
 
@@ -459,7 +488,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
+            sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkKeepNat.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); CiMarkClear(); CbSnapClear(); sCbPageIn.Clear(); FpClear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
@@ -585,10 +614,11 @@ namespace Ts3Fixes
                             int ok = 0;
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
-                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
+                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count + " wbd=" + sCbKeepWbd);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);
+                        if (cloudIds != null) { Dictionary<ulong, bool> kn = new Dictionary<ulong, bool>(); foreach (ulong v in st.NatIds) kn[v] = true; sCbMarkKeepNat[lot.LotId] = kn; }   // §209: keep rows only
                         FpMark(lot, lot.LotId, markSp);   // docs/370 §145 (kCloudedBornIdentity; nothing when off)
                         if (added <= kCbRefusedLines) CbDiag("cloudedborn: marked lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " random=" + st.Rand + " classes " + CloudedCore.ClassList(st.Classes));
                         if (lot.LotType != LotType.Residential) CbDiag("cloudedborn: marked-venue lot=0x" + lot.LotId.ToString("X16") + " sub=" + lot.CommercialLotSubType + " type=" + lot.GetMetaAutonomyType);   // §43.4
@@ -942,6 +972,7 @@ namespace Ts3Fixes
         // each marked lot's classes (diag only: names what a differing page-in or round trip lacks); bounded by one world's marked
         // lots, kept for the session (the round trip after a reload reads them, docs/370 §35), cleared at the next mark
         static readonly Dictionary<ulong, List<string>> sCbMarkClasses = new Dictionary<ulong, List<string>>();
+        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbMarkKeepNat = new Dictionary<ulong, Dictionary<ulong, bool>>();   // §209: a keep row's native vector ids at the mark (native-only kept originals)
         static readonly Dictionary<ulong, List<ulong>> sCbMarkIds = new Dictionary<ulong, List<ulong>>();   // the same mark's ids (CbPageInTreeMerged)
         // §104 R3: each marked lot's native-only keys (all of them, effects excluded as R1 counts them), same lifetime as sCbMarkClasses
         static readonly Dictionary<ulong, List<string>> sCbMarkNoScript = new Dictionary<ulong, List<string>>();
@@ -998,9 +1029,18 @@ namespace Ts3Fixes
             return true;
         }
 
-        static void CbKeptNote(ulong id, List<GameObject> spKept, int hidden)
+        // §209: rowFlags = the row's flags read before the page-in; on a §56 keep row the mark's own objects still on the lot are the
+        // row's kept originals (lot content the mark counted), never kept spawns. No mark ids (after a reload): all kept, as before.
+        // shortcut: mark ids are lost at a world load, so a keep row born again after a reload still reads its originals as spawns; upgrade with a native cloud-list query
+        static void CbKeptNote(ulong id, List<GameObject> spKept, int hidden, uint rowFlags)
         {
-            spKept = spKept.FindAll(g => !CbKeptIdAssert(id, g.ObjectId, "note"));
+            spKept = spKept.FindAll(g => !CbKeptIdAssert(id, g.ObjectId, "note"));   // §56.5 identity first, then the §209 mark-id split
+            List<ulong> markIds; Dictionary<ulong, bool> inMark = new Dictionary<ulong, bool>();
+            if (sCbMarkIds.TryGetValue(id, out markIds) && markIds != null) foreach (ulong v in markIds) inMark[v] = true;
+            List<GameObject> spawns = new List<GameObject>();
+            foreach (GameObject g in spKept) if (!CloudedEpCensusCore.KeepRowOriginal(rowFlags, inMark.ContainsKey(g.ObjectId.Value))) spawns.Add(g);
+            if (spawns.Count < spKept.Count) CbDiag("cloudedborn: keep-row lot=0x" + id.ToString("X16") + " originals=" + (spKept.Count - spawns.Count) + " spawns=" + spawns.Count + " (lot content, not kept)");
+            spKept = spawns;
             if (spKept.Count + hidden <= 0) return;
             List<ObjectGuid> keep = new List<ObjectGuid>();
             foreach (GameObject g in spKept) keep.Add(g.ObjectId);
@@ -1073,6 +1113,7 @@ namespace Ts3Fixes
                 return -7;
             }
             int hidden = nk - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
+            uint rowFlags = CloudedIc.Expect(Lo(id), Hi(id), 3);   // §209: read while the row is still listed
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
             foreach (GameObject g in e) if (!g.HasBeenDestroyed) { g.Destroy(); PatchCounters()[6012]++; }
             if (CloudedIc.LotCount(Lo(id), Hi(id)) != n - e.Count) { lag = CloudedCore.kLagDestroy; return -7; }
@@ -1100,10 +1141,15 @@ namespace Ts3Fixes
                     if (CloudedCore.NativeOnlyOut(kt) || (Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null)) ruled[hv[i]] = true;
                 }
                 hidIds = CloudedCore.HiddenIds(hv, hn, seen, ruled);
+                // §209: a keep row's native-only objects that were in the mark's vector are kept originals (lot content), not hidden spawns
+                Dictionary<ulong, bool> kn; int was = hidIds.Count;
+                if (sCbMarkKeepNat.TryGetValue(id, out kn) && kn != null)
+                    foreach (ulong v in new List<ulong>(hidIds.Keys)) if (CloudedEpCensusCore.KeepRowOriginal(rowFlags, kn.ContainsKey(v))) hidIds.Remove(v);
+                if (hidIds.Count < was) CbDiag("cloudedborn: keep-row lot=0x" + id.ToString("X16") + " hidden-originals=" + (was - hidIds.Count) + " hidden=" + hidIds.Count + " (lot content, not kept)");
                 hidden = Math.Min(hidden, hidIds.Count);
             }
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
-            if (rc == 0 || rc == -21) { CbKeptNote(id, spKept, hidden); if (hidIds != null) sCbHiddenIds[id] = hidIds; else sCbHiddenIds.Remove(id); }
+            if (rc == 0 || rc == -21) { CbKeptNote(id, spKept, hidden, rowFlags); if (hidIds != null) sCbHiddenIds[id] = hidIds; else sCbHiddenIds.Remove(id); }
             if ((rc == 0 || rc == -21) && arch.Count > 0)
             {
                 sCbArch[id] = arch;
@@ -1223,6 +1269,7 @@ namespace Ts3Fixes
             // §41.11: which pairing ran. defer = the native gates were written (Expect(id, 4) top bit) and the lot had no pre-existing
             // helper, so each record adopted its layer copy by id; position = pre-existing helpers paired by class + spot (fallback)
             uint bits = 0; try { bits = CloudedIc.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
+            CiDropCollisionTwins(lot, id, dropped);   // §211: a layer copy of an original EA already loaded (identity collision pair)
             if (!sCbArch.TryGetValue(id, out ids))
             {
                 CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=" + ((bits & 0x80000000u) != 0 ? "defer" : "none") + " defer=0x" + (bits & 0x7FFFFFFFu).ToString("X"));
@@ -1381,7 +1428,7 @@ namespace Ts3Fixes
                     List<GameObject> hint = spi ? null : CbSpawnHint(id);
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (rc == -7) rc = CbClearEnsure(id, out lag, why == "savecomplete");   // its second native page-in binds too
-                    else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, 0);
+                    else if (hint != null && (rc == 0 || rc == -21)) CbKeptNote(id, hint, 0, k.Flags);
                 }
                 finally { CslAfter(csl); }   // the bound objects post-load, the load statics parked again
                 // docs/370 §64.5: held world-file script state bound as the world load would (kCloudedBornScriptState). -21 is a lot that is
@@ -1485,20 +1532,19 @@ namespace Ts3Fixes
         // yield between it and the write). A page-in's arch twins and world-builder data objects go a few passes after it; a save
         // in between wrote them and the reload kept them. A normal save waits for the pending checks (frames, CbStep starts no new
         // page-in meanwhile); leftovers (travel, wait ceiling) get the replay and the sweep now, the rest of the check follows later.
-        static bool sCbSaving;
-        static void CbSaveFlush(bool travel)
+        // docs/412 §3.2.2c: one settle pass's check drain (the barrier, CloudedSaveBarrier.cs, is frozen around it); returns the work
+        // done (checks finished, forced, swept) so the barrier runs another pass. The first pass waits for every pending check; later
+        // passes wait only for checks that have not had their replay (a forced check's tail does not hold the save again).
+        static int CbSaveFlush(bool travel, bool first)
         {
             CiTreeWatchLog("save");   // docs/370 s118 diag
             sCbFreezeChecks = false;
-            try { SpiFlushAll(travel ? "travel" : "save"); } catch (Exception) { }   // docs/384 §6: hidden flags never saved
             try { CtsTick(); } catch (Exception) { }   // §72: a changed statue holder pages in before the save (the reload takes the load's holders)
-            if (sCbChecks.Count == 0 || !CbLive()) CbSaveSnapAfterFlush(travel);   // nothing to drain: the §82 snapshot now
-            if (sCbChecks.Count == 0 || !CbLive()) return;
+            if (sCbChecks.Count == 0 || !CbLive()) return 0;
             int pending = sCbChecks.Count, frames = 0, forced = 0, swept = 0, late = 0;
-            sCbSaving = true;
             try
             {
-                while (CloudedCore.SaveDrainMore(travel, sCbChecks.Count, frames)) { Simulator.Sleep(0); frames++; }
+                while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { Simulator.Sleep(0); frames++; }
                 if (sCbChecks.Count > 0)
                 {
                     if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign);
@@ -1520,16 +1566,13 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
-            finally { sCbSaving = false; CbSaveSnapAfterFlush(travel); }
             CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : ""));
+            return pending - sCbChecks.Count + forced + swept + late;
         }
 
-        // born-save b2 1208: the manifest is named by native's clock, set only by CbStep frames with born lots left (and CslStage
-        // with cloudedsaveload). A save whose clock moved past the last such frame wrote a manifest the reload reads as "nearest
-        // earlier" (a lot filled at load then not taken: never paged in) or, with a newer one on disk, not at all. Set it at the write.
-        static void CbSaveClock() { try { if (CbLive()) CbClock(); } catch (Exception) { } }
-
         static bool sCbSaveHooked;   // both EA save calls hooked (cloudedsaveload arms only then: its save step rides here)
+        // docs/412 §3.1: EA's two static save forwarders; every game and travel save passes one. Both run the save barrier
+        // (CloudedSaveBarrier.cs): freeze, settle, snapshot, EA's write, commit, thaw.
         public class CbSaveHook
         {
             public static uint SaveGameHook(LoadSaveFileInfo info, bool bIsTravelling)
@@ -1538,28 +1581,13 @@ namespace Ts3Fixes
                 // a travel save (SaveTravel has its own hook). Unknown counts as travel (the old, snapshot-less path).
                 bool travel = bIsTravelling;
                 try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }
-                CslSaveStep(travel ? "travel save" : "save");   // docs/370 §10.2: no lot stays deferred into a save
-                long t0 = CbNowUs();
-                List<ulong> sc = ScPageInAll();   // docs/370 §67 save-complete (off: empty, no-op)
-                CbSaveFlush(travel);
-                double ms = (CbNowUs() - t0) / 1000.0;
-                CbSaveClock();
-                CxDrainAll(travel ? "travel" : "save");   // docs/370 §54.10: no parked catch-up alarm is written
-                uint r = SaveGameOrig(info, bIsTravelling);
-                ScAfterSave(sc, travel, r, ms);
-                return r;
+                return SbRun(travel, travel ? "travel save" : "save", delegate { return SaveGameOrig(info, bIsTravelling); });
             }
             public static uint SaveGameOrig(LoadSaveFileInfo info, bool bIsTravelling) { return 0; } // LoadSaveManager.SaveGame
-            // docs/370 §205: the travel save skips DisposeSaveHook (RecloudSavePageIn), so the re-cloud drop in flight is flushed here and
-            // RcStep held (sRcSaving) until EA's write returns: SaveInProgress is false on this path [verified static, docs/51 §790]
+            // docs/370 §205: the travel save skips DisposeSaveHook; the barrier freezes here and stays frozen until World.OnWorldQuit
             public static uint SaveTravelHook()
             {
-                CslSaveStep("travel save"); long t0 = CbNowUs();
-                bool was = sRcSaving;
-                try { RcSliceFlushAny("travel"); } catch (Exception) { }
-                sRcSaving = true;
-                try { List<ulong> sc = ScPageInAll(); CbSaveFlush(true); double ms = (CbNowUs() - t0) / 1000.0; CbSaveClock(); CxDrainAll("travel"); uint r = SaveTravelOrig(); ScAfterSave(sc, true, r, ms); return r; }
-                finally { sRcSaving = was; }
+                return SbRun(true, "travel save", delegate { return SaveTravelOrig(); });
             }
             public static uint SaveTravelOrig() { return 0; } // LoadSaveManager.SaveTravel
         }
@@ -1584,7 +1612,7 @@ namespace Ts3Fixes
             for (int i = sCbChecks.Count - 1; i >= 0; i--)
             {
                 PcChecks(pk, pt); pk = null;
-                if (SpiOn() && !sCbSaving && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail at most 10 ms a frame
+                if (SpiOn() && !sSaveBarrier && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail at most 10 ms a frame
                 CbCheck k = sCbChecks[i];
                 if (k.Parked) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause)
                 pk = k; pt = CbNowUs();
@@ -1975,7 +2003,7 @@ namespace Ts3Fixes
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job
             BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
-            if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sRcSaving || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
+            if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sSaveBarrier || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
@@ -1999,8 +2027,8 @@ namespace Ts3Fixes
             // stayed "requested" and held (preload-ring-sv-1207 c1207r2f: recloud in why=preload, done=0 for 10 min); with no row
             // PlStep only counts done and releases members (no join, empty seam queue)
             SpiPurgeStale();   // docs/370 stale queued entry: before the early return, so the pipeline clears with no clouded row left
-            if (n <= 0 && !sCbSaving && GameStates.IsLiveState) PlStep(tickMs);
-            if (n <= 0 || sCbSaving) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
+            if (n <= 0 && !sSaveBarrier && GameStates.IsLiveState) PlStep(tickMs);
+            if (n <= 0 || sSaveBarrier) return;   // §53 S3: a save waits for the pending checks; no new page-in starts meanwhile
             CbClock();
             if (GameStates.IsEditTownState) { CbPageAll("edit town", false, null); return; }
             if (GameStates.IsPlayFlowState) { CbPageAll("play flow", true, null); return; }
@@ -2132,6 +2160,7 @@ namespace Ts3Fixes
                 return r;
             }
             if (op.StartsWith("nevforce:")) return NevForce(op.Substring(9));   // docs/405 §7 native-event gate repro (CloudedVenues.cs)
+            if (op.StartsWith("findclass:")) return CslFindClass(op.Substring(10));   // docs/370 §212 harness: where a class lives
             if (op == "roundtrip") return CbRoundTrip();
             if (op == "costflush") { sCxNext = 1; CxTick(CbNowUs()); return "cloudedborn: costflush left " + n; }   // harness: the 60 s cost summaries now (a short job ends before the window)
             if (op == "ids" || op == "idsrefs") return CiCheckOp(op == "idsrefs");   // docs/370 sec. 65 stable ids
@@ -2314,13 +2343,6 @@ namespace Ts3Fixes
         static bool sCbReloaded;
 
         static void CbSnapClear() { sCbSaveHidden.Clear(); sCbSaveSnap.Clear(); sCbLoadSnap.Clear(); sCbSaveBorn.Clear(); sCbReloadIn.Clear(); sCbReloaded = false; sCbSaveGuid = 0; }
-
-        // a game save only (travel keeps its own path); never blocks a save
-        static void CbSaveSnapAfterFlush(bool travel)
-        {
-            if (travel) return;
-            try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { }
-        }
 
         static void CbSaveSnapTake()
         {
@@ -2650,6 +2672,7 @@ namespace Ts3Fixes
             public static void WbCompleteHook()
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
+                try { if (ShortcutOn("cloudedborn")) CbWbdSnapTake(); } catch (Exception) { sCbWbdSnap.Clear(); }   // §214: before EA's destroy
                 WbCompleteOrig();
                 sCbWorldStarted = true;
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }

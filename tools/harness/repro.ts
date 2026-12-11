@@ -21,7 +21,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll } from './fixes-require.ts';
-import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -236,15 +236,23 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
   // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17);
   // "hollow": "<text>": a timed-out poll says the condition under test never happened (FAIL: hollow repro: <text>)
+  // "naOn": {"matches","why","path"?}: see the loop below
   // "failOn": "<path>": a truthy value there is a FAIL at once (the wrong outcome is already known, e.g. compat_visit_status failed)
   if (s.until) {
     const u = s.until, t0 = Date.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
     const ok = (res: any) => res?.ok && u.all.every((c: any) => condMet(c, get(res.result, c.path)));
     let last: any = null, met = true;
-    const seenModal: { title?: string; since?: number } = {};
+    const seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
     let unknownLogged = false;
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}))) {
+      // "naOn": {"matches","why"}: an answer matching it means the precondition does not exist in this world (e.g. no eligible houseboat unit): "N/A: not triggered: <why>: <answer>", cleanup, exit 1 (queue.ts: N/A row, never a FAIL or a hollow PASS)
+      const naTxt = u.naOn ? String(get(last?.result, u.naOn.path ?? '') ?? '') : '';
+      if (u.naOn && new RegExp(u.naOn.matches).test(naTxt)) {
+        console.log(`N/A: not triggered: ${u.naOn.why}: ${naTxt.slice(0, 300)}`);
+        for (const c of r.cleanup ?? []) { const x = await ag(c.cmd, c.args); console.log(`${stamp()} cleanup ${c.cmd}: ${x.ok ? JSON.stringify(x.result).slice(0, c.max ?? 160) : 'ERROR ' + x.error}`); }
+        process.exit(1);
+      }
       const why = await guard();
       if (why) await fail(`${stamp()} FAIL: ${why}`);
       // refusal classes (repro-loop.ts REFUSALS): permanent fails at once with the reason, unknown is logged once and polled on
@@ -256,6 +264,9 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
       // a dialog that stays up fails the wait in ~60 s with its title, not after maxS (c13 sv-smoke: World.OnWorldLoadFailed, 900 s)
       const stuck = s.cmd === 'load_world' || u.modalMaxS ? modalStuck(seenModal, last?.result, Date.now(), u.modalMaxS ?? MODAL_MAX_S) : '';
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
+      // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS
+      const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
+      if (same && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)}: ${same}`)) { met = false; break; }
       // "retryOn": {"path","matches","maxS"}: a failOn answer whose text at path matches is a transient refusal (P1 page-out of a lot a Sim is routing near): re-send the step every everyS until maxS, then FAIL as before; without failOn the text match alone retries (recloud: a final refusal "in use" re-begins the re-cloud)
       const ro = u.retryOn, rt = ro && (!u.failOn || get(last?.result, u.failOn)) ? String(get(last.result, ro.path) ?? '') : '';
       if (ro && rt && new RegExp(ro.matches).test(rt) && Date.now() - t0 <= (ro.maxS ?? 60) * 1000) {

@@ -8815,10 +8815,64 @@ Found in the 1208t IP houseboat-dock run: a lot paged in whole by a unit partner
 ### 202.1 Pairing by id (same branch)
 
 `RecloudCore.HarnessMade` (`sCbHarnessStones`, tagged at spawn) and `SpawnerMade` (`sSpMadeBy`, filled in `CbVacationPreSpawn` by an `mObjectSet` diff, cleared with `sWsTags`, spawner must be live) name who made a kept stone; `RcFinish` calls both; the stone-made diag line carries `=Harness.` / `=ObjectSpawner.`. Regex `STONEMADE` in `clouded-objdiff.ts` (regexCases).
-## 206. China re-clouded vacant home deferred on the save load: page-in reads 0 objects, -21 forever (2026-12-10, `bugfix/ea-china-defer-1210`, built, NOT RUN)
+
+### 202.2 Forced repro `stone-force` on EA 1.69 (2026-12-11, `bugfix/ea-stone-repro-1211`, harness + queue only, NOT RUN)
+
+Why: no China sweep lot held a weather stone, so neither `recloud stone-made` nor `cloudedborn stone-paired` ever matched on EA.
+Trigger conditions [verified, source]:
+- `recloud stone-made lot=.. <id>:<class>=X.spawn|part|fx` (`RcFinish`, CloudedRecloud.cs): at the page-in of a re-clouded lot (`sRcLots`), a census line new since its page-out whose id, FX owner or slot parent is tagged: `sWsTags` (EA's or our spawn made while any lot is out, needs `kCloudedWeatherStone`), `sMtTags` (meteor), `sCbHarnessStones` (`CbForceSpawn`) or `sSpMadeBy` (vacation pre-spawn, spawner live). A stone placed before the page-out is in the page-out census and logs nothing.
+- `cloudedborn stone-paired` (`CbPageInStonePaired`, CbFinish page-in and roundtrip): non-household lot whose first-visit mark (`sCbMarkIds`, kept across world loads, cleared only by a new `CbMark`) holds a `.WeatherStone` id missing now, and a kept spawn (`sCbKept`) that is a live WeatherStone tagged in `sCbHarnessStones` or `sWsTags`. No China world file holds a stone (§202), so the mark holds one only if EA's world-start stone sits on a lot at the mark [inferred, docs/51 §800].
+Repro (`tools/harness/repros.json` `stone-force`, STRESS / FORCED): clouded-integ-china mark trip and born trip (`findclass:WeatherStone` at the mark as evidence), fill to left 0, `recloud` (RcPick, RecloudDecide refuses household / selected / unknown scope), `status left 1`, `spawn` must answer `class WeatherStone left 1` (the only born-index lot is the re-clouded one), `recloud-in`, left 0 within 300 s, save, reload, `findclass` n>=1, `roundtrip differs 0 pending 0`. Fail fast: re-cloud refused, left not 1, stone not placed in 180 s, page-in not done in 300 s.
+Queue `tools/harness/queues/ea-stone-force-1211.json` (set `clouded-1208w-ea169-foldfe`, correctness only): requires `recloud out`, the WeatherStone spawn line, `stone-made` and `recloud in .. census=equal`; forbids `census=differs` and `grew=`. `stone-paired` is not required: no op places the harness stone on the marked-stone lot (a `spawn:<lot>` / `spawn-marked` ts3fixes op would, decision for Rodney).
+
+## 206. Unit hull loses its port after a houseboat unit round trip (2026-12-10, `bugfix/ea-hbdock-triage-1210`, built, NOT RUN)
+
+Found in the EA IP hbdock rerun (`ea-hbdock-rerun-1210`, set clouded-1208t-ea169-natdefer-qd2, SlicedPageIn=1): after `recloud-unit-npc` (unit 1, houseboat lot
+0x3A7A005540D45F10, port 0x08F3005353628460) and `recloud-in`, `pairing hulls=10 ok=9 bad=1` (before the round trip: `ok=10 bad=0`). Both lots paged in whole
+(`born pagein-native ... rc=0`, `pagein unit=1 lots=2 ... ok=True`), so the sliced page-in (§204) is not involved.
+- **Cause** [inferred, logs + EA source]: the hull is not in the port lot's native object vector. The port goes out with `objects=22 ... destroyed=21` while the
+  managed census reads 23 (`fp ... at=recloud-out objects=23`), and `RcHullsOut` never logs `recloud unit hull ... detached` (the §174 expect list wants it x2), so the
+  hull stays live. EA `Gangway.Dispose` calls `Houseboat.OnPortGangwayDisposed`, which clears the live hull's `mPortGangwayId`; the gangway paged back in still names
+  the hull (`mHouseboatId`), but `hull.GetPortGangway()` is null: the pairing check's first condition fails. Which part failed was not logged (the answer had no reason).
+- **Fix**: the unit op remembers hull -> port lot (`sRcHullPort`); `RcHullRebind` (every `RcFinish`) first runs `RcHullRepair`: once the port lot is back, a live
+  hull with no port gets the gangway on that lot that names it, through EA `SetPortGangway` (as `CreateAndDockHouseboat`). Line `recloud unit repair hull=... port
+  gangway=...` (or `no gangway names it` / `FAIL threw`). A hull that was destroyed and paged in keeps its port: no-op. Rides `kCloudedHouseboats` + the unit op
+  (non-household units only: the unit gate refuses household, selected-Sim and unknown scope). The `pairing` answer now names the failing part per bad hull
+  (`:port`, `:lot`, `:backref`, `:parent`).
+- **Queue** `ea-hbdock-rerun2-1210`: requires of ops this repro never calls (npcpick, roundtrip/counters/summary, hold, spawn), world-content arch-twins and the
+  born-unit mark lines (a new-game mark has no active household, `candidates units=0 ... household sails True` by design) dropped; `manifest-written lots=\d+`
+  (the fill empties every born lot before the save); new require on the repair line, forbid on its failure forms.
+- **Open**: while the unit is out the hull stays live and docked with no gangway (visual and EA's move alarm see a hull); whether the hull should go out with the
+  port (Steam: never run past this step either) is a design question, not this fix.
+
+## 207. EA hbdock proof: pose differs after the reload, and six requires this repro cannot fire (2026-12-10, `bugfix/ea-hbdock-pose-1210`, built ts3fixes only, NOT RUN)
+
+`ip-clouded-hbdock-1208w-ea169` (chain ea-1208w-1210): pairing `hulls=10 ok=10 bad=0` three times (the §206 path is healthy), then
+`recloud: status ... reload equal 2 differs 0 ... in-differ 4 ... pose equal 1 differs 1`; the reload line names the houseboat lot `0x3A7A005540D45EF0`:
+`census=equal objects=92/92 ids=same pose=differs pose-was [BookGeneral@-20000.00,-20000.00,-20000.00/0.00,1.00 x3, +5] pose-now []`.
+- **Cause** [verified in the log order, source]: the save pages in the port lot, which pages in its unit partner (`pagein unit=1 lots=2`); the houseboat lot is already
+  native-live when `RcSavePageInOne` reaches it (`recloud save keep lot=0x3A7A... state=-1`) but its page-in check has not run (`oow-cleanup stowed=8` comes after).
+  The keep branch saved the census of the page-out (`r.Census`, 92) but the pose of the live vector (100: the 8 kept items sit at the out-of-world spot until the check
+  reattaches and stows them). After the reload the lot has 92 and the compare is 100 vs 92. Not `RcHullRepair` (no `unit repair` line: the hull was detached with its
+  lot, `recloud unit hull ... detached` x2), not EA re-docking: every `recloud in` line of both round trips has `pose=equal state=equal`.
+- **Fix**: `RecloudCore.KeepPose(r.Pose, live)`: the keep branch saves the page-out pose (the one the pending check compares against), the live one only without it.
+  Selftest case + mutant (tools/selftest/recloud).
+- **`in-differ 4`**: every `recloud in` line (2 lots x 2 round trips) has `census/pose/state equal`, no `nulled`, `Dangling`, `grew` or `problem:`; the only count is
+  `unresolved=26 first 1:08F300545BC74120` (hull-lot refs to port-lot objects whose proxies are not initialised at the read, e.g. LargeParkingSpace, Stairs,
+  lights; `census=out-lot=<port>`). The counter is global per page-in, so both lots print it. Real but harmless so far (no ref stayed null); not changed here, not part of
+  the repro's regexes. [inferred] it is the unit pair's cross-lot refs; a pair-aware unresolved rule needs a run that names whether they resolve later.
+- **`refused 3`**: `a household lives here (desim kept)` and `route cancel in flight 3 (retry)` x2: the guards working (household exemption), retried by the op.
+- **Events not fired** (harness bug, queue only): the repro does save and reload, but the fill empties every born lot first (`CloudedBornLeft` 0), so no
+  `manifest-written` / `manifest-read`; no tomb spawns on IP (`kept ... spawns`); the `unit out` regex had the probe-answer prefix `recloud: recloud unit out`
+  (log: `ts3fixes: recloud unit out`); the repair line fires only when the hull stays live (this run it was detached with the lot); the `departure gate` line is
+  step 26, never reached after the step 25 FAIL. Rerun queue `ea-hbdock-pose-rerun1-1210`.
+- **Unproven**: that the 8 kept books survive the save/reload in place (only their pose line was compared; census lines exclude them); the repair path of §206 (not
+  exercised in this world); the `departure gate` line.
+
+## 208. China re-clouded vacant home deferred on the save load: page-in reads 0 objects, -21 forever (2026-12-10, `bugfix/ea-china-defer-1210`, built, NOT RUN)
 
 Source: EA 1208w proof `china-clouded-roundtrip-1208w-ea169` (set `clouded-1208w-ea169-on`, ts3native 0.36.337-cc1208wea): after the reload of
-`CloudedInteg-china` `CloudedBornLeft` stayed 1 for 1200 s.
+`CloudedInteg-china` `CloudedBornLeft` stayed 1 for 1200 s. (France rc7, first numbered §207, is now §210.)
 
 - **The lot** [verified, log]: 0xADE5002AE71D8B80, an empty China residential lot ("" name, Mailbox + TrashcanOutside), the harness stone lot of
   game 2: born at world load, re-clouded by the harness (`recloud out ... objects=2 ... kept=0`), the harness WeatherStone spawned on it
@@ -8844,32 +8898,238 @@ Source: EA 1208w proof `china-clouded-roundtrip-1208w-ea169` (set `clouded-1208w
 - **Fix** (ts3fixes, behind `kCloudedSaveLoad`): `CslStage` never lists a lot re-clouded this session (`sRcLots` out now or `sRcSaved` paged in
   for this save); it loads whole at the next load, EA's own path. Mark line gains `re-clouded N`. Household / selected / unknown lots were already
   never listed (`DeferListable`). Without it the next save would write the lot empty (`CslBeforeSave` saves a failed deferred lot as loaded).
-- **Checks**: `tools/selftest/cloudedcensus/run.ts` §206 wiring (after `DeferListable`, before `DeferStage`), 3 mutants (check dropped, either set
-  dropped). Build `ts3fixes.package.ea-china-defer-1210` (EA 1.69 assemblies) (EA lineage). Steam: cherry-picked into `merge/clouded-cost-1208x3` (Lenovo fold `fold/ea-1208w-fixes-1211`, PR #3), built in set `clouded-cost-1208x3`.
+- **Checks**: `tools/selftest/cloudedcensus/run.ts` §208 wiring (after `DeferListable`, before `DeferStage`), 3 mutants (check dropped, either set
+  dropped). Build `ts3fixes.package.ea-china-defer-1210` (EA 1.69 assemblies) on top of ts3native 0.36.337-cc1208wrc7 (§210).
+- **Queue** `ea-china-defer-rerun1-1210`: France (§210) + China round trip; China requires `cloudedsaveload: mark source=save .* re-clouded 1`.
 - **Open**: the EA-side cause of the 0-object deferred load (RE of the save-load lot load on a record written after a page-file page-in);
   the stage running before `ScPageInAll` lists born lots with their born count (0xADE500295BB04C30: vanilla=6, 45 loaded) - harmless here
   (objects != 0 leaves the set), not changed.
 
-## 207. EA hbdock proof: pose differs after the reload, and six requires this repro cannot fire (2026-12-10, `bugfix/ea-hbdock-pose-1210`, built ts3fixes only, NOT RUN; Steam: cherry-picked into `merge/clouded-cost-1208x3`)
+## 209. TB Salon 164/171 and OL Lounge 485/511 keep rows: kept originals read as kept spawns and hidden objects (2026-12-10, `bugfix/ea-tb-kept-1210`, built, NOT RUN)
 
-`ip-clouded-hbdock-1208w-ea169` (chain ea-1208w-1210): pairing `hulls=10 ok=10 bad=0` three times (the EA §206 hull-port path is healthy), then
-`recloud: status ... reload equal 2 differs 0 ... in-differ 4 ... pose equal 1 differs 1`; the reload line names the houseboat lot `0x3A7A005540D45EF0`:
-`census=equal objects=92/92 ids=same pose=differs pose-was [BookGeneral@-20000.00,-20000.00,-20000.00/0.00,1.00 x3, +5] pose-now []`.
-- **Cause** [verified in the log order, source]: the save pages in the port lot, which pages in its unit partner (`pagein unit=1 lots=2`); the houseboat lot is already
-  native-live when `RcSavePageInOne` reaches it (`recloud save keep lot=0x3A7A... state=-1`) but its page-in check has not run (`oow-cleanup stowed=8` comes after).
-  The keep branch saved the census of the page-out (`r.Census`, 92) but the pose of the live vector (100: the 8 kept items sit at the out-of-world spot until the check
-  reattaches and stows them). After the reload the lot has 92 and the compare is 100 vs 92. Not `RcHullRepair` (no `unit repair` line: the hull was detached with its
-  lot, `recloud unit hull ... detached` x2), not EA re-docking: every `recloud in` line of both round trips has `pose=equal state=equal`.
-- **Fix**: `RecloudCore.KeepPose(r.Pose, live)`: the keep branch saves the page-out pose (the one the pending check compares against), the live one only without it.
-  Selftest case + mutant (tools/selftest/recloud).
-- **`in-differ 4`**: every `recloud in` line (2 lots x 2 round trips) has `census/pose/state equal`, no `nulled`, `Dangling`, `grew` or `problem:`; the only count is
-  `unresolved=26 first 1:08F300545BC74120` (hull-lot refs to port-lot objects whose proxies are not initialised at the read, e.g. LargeParkingSpace, Stairs,
-  lights; `census=out-lot=<port>`). The counter is global per page-in, so both lots print it. Real but harmless so far (no ref stayed null); not changed here, not part of
-  the repro's regexes. [inferred] it is the unit pair's cross-lot refs; a pair-aware unresolved rule needs a run that names whether they resolve later.
-- **`refused 3`**: `a household lives here (desim kept)` and `route cancel in flight 3 (retry)` x2: the guards working (household exemption), retried by the op.
-- **Events not fired** (harness bug, queue only): the repro does save and reload, but the fill empties every born lot first (`CloudedBornLeft` 0), so no
-  `manifest-written` / `manifest-read`; no tomb spawns on IP (`kept ... spawns`); the `unit out` regex had the probe-answer prefix `recloud: recloud unit out`
-  (log: `ts3fixes: recloud unit out`); the repair line fires only when the hull stays live (this run it was detached with the lot); the `departure gate` line is
-  step 26, never reached after the step 25 FAIL. Rerun queue `ea-hbdock-pose-rerun1-1210`.
-- **Unproven**: that the 8 kept books survive the save/reload in place (only their pose line was compared; census lines exclude them); the EA hull-port repair path (not
-  exercised in this world); the `departure gate` line.
+(France rc7, first numbered §207, is §210.)
+
+Source: EA 1208w proof `tb-clouded-sweep-1208w-ea169`, lot 0x8C41002E4010A0A0 (Salon, `marked-venue sub=kEP2_Salon`), a §56 keep row: `keep lot=.. objects=171 clouded=164/164 kept=7`. At the page-in the first native try returned -7 (the 7 kept objects plus an ensure object were on the lot), `CbClearEnsure` destroyed the ensure object and paged in (`born pagein-native rc=0 objects=171 vanilla=171 census=ok`), then wrote `kept lot=.. spawns=7 hidden=0 classes SculptureTableCombJarx2,SculptureTableStylingTray,StylingStationx3,TattooChairReal`. The check leaves kept spawns out, so it read `objects=164/171 census=differs`, `objdiff .. missing=7` with every missing id still alive (`src=native+script lot=this`), and `kept-settle twins=1` (class rule: the kept StylingTray against the layer's two).
+Cause [verified, source + log]: `CbKeptNote` takes every script object on the lot before the page-in as a spawn (§17). On a keep row those are the row's kept originals: the mark counted them (171), they were never clouded and nothing was destroyed or lost. Not the §207 count case (kept = +7).
+Same cause on OL (`ol-clouded-sweep-1208w-ea169`, lot 0x37020055B4226450 Loel's Lounge, `keep .. objects=511 clouded=499/499 kept=12`): native `born before-objects before=26 kept=12: -7`, then `kept lot=.. spawns=1 hidden=25 classes FutureFoodSynthesizer`, page-in rc=-21 `parts .. noscript=25 residual=-25`, `objects=485/511` = 511 - 1 kept FutureFoodSynthesizer (alive, objdiff `src=native+script lot=this`) - 25 native-only kept originals left out as hidden (the random 14/10 is already out of both sides). Its ids check `differs 1` (`clouded-ids: first .. unpaired=1`) is the same left-out synthesizer. Earlier runs show the same shape on France rows 0xB128002B8215A110 (103/107) and 0xB128002B8215A170 (205/207, census=none at save-complete); keep rows paged in with no `kept` line (China 0xADE50029638144F0, France 0xB128002B8A0AC650, TB 0x6C11003057E91140) were equal.
+Fix: `CbKeptNote` gets the row flags read before the page-in (`CbClearEnsure`, and `k.Flags` for the spawn-hint path) and keeps out of the kept list every object whose id is in the lot's mark when the row has flag 0x10 (`CloudedEpCensusCore.KeepRowOriginal`). A spawn made after the mark (new id) stays kept as before; other rows are unchanged. Log `cloudedborn: keep-row lot=.. originals=N spawns=M (lot content, not kept)`. Native-only: keep rows record their mark vector ids (`sCbMarkKeepNat`, keep rows only, cleared with the mark ids); `CbClearEnsure` drops from the hidden ids every id in it (same rule), log `keep-row lot=.. hidden-originals=N hidden=M`.
+Shortcut: mark ids are not kept across a world load, so a keep row born again after a reload still reads its originals as spawns (old behaviour); a native cloud-list query would close it.
+Household: born keep rows are community lots without a household; the rule only changes what the check counts.
+Checks: `tools/selftest/epcensus` (5 `KeepRowOriginal` cases, 3 core mutants, 7 shape checks with source mutants; 102/102 branch outcomes, 65/65 core, 62/62 shape). Build `ts3fixes.package.clouded-1208w-ea169-tbkept`. Queue `ea-tb-kept-rerun1-1210` (TB + OL sweeps, each requires a `keep-row .. (originals|hidden-originals)=[1-9]` line), dry-run OK, NOT ARMED.
+Steam 1208w TB sweep: no result for it on this laptop (docs/data/results, docs/370), unproven whether it passed.
+Next run: Salon page-in reads `keep-row originals=7`, no `kept-settle twins`, `census=equal` 171/171; Lounge reads `originals=1`, `hidden-originals=25`, 511/511 and ids `differs 0`.
+
+## 210. France Nectary born keep lot -7 forever: negative kept count (2026-12-10, `bugfix/ea-france-rc7-1210`, built, NOT RUN)
+
+Found in the EA 1208w proof (`ea-1208w-proof-1210` job `france-clouded-roundtrip-1208w-ea169`, set clouded-1208w-ea169-on, ts3native 0.36.337-cc1208wea):
+after the mid-fill reload `CloudedBornLeft` stayed 1 for the whole 1200 s wait, `status left 1`, `roundtrip ... pending 1`. The lot is
+0xB128002996900480 "Champs Les Sims Nectary" (`marked-venue ... sub=kEP1_Nectary`, a community venue, no household), a §56 keep row.
+- **rc=-7** [verified, source]: `ClPageInPrep` (`native/ts3native/clouded.cpp`, the `before-objects` check after `-5`): objects already on the lot that
+  are neither the row's kept objects nor the ts3fixes Mark 5 hint: "stays born, flagged foreign" (`ClDoneImpl`). Not the §203 arrival / native-event
+  defer: those lines only queue the page-in; every attempt then ends at this check.
+- **Cause** [verified, log arithmetic]: the mark logged `keep lot=0xB128002996900480 objects=1774 clouded=1806/1806 kept=-32`. The row count leaves out
+  what the mark check leaves out (random fruit, effects: census 1809 vs count 1774), the cloud list holds every object but the 3 kept, so native
+  `kept = count - cloud` = kept - 35 = -32. When positive that bias cancels (check `before - kept`, hint `ClHintBeside(pre, kept)` both lose it);
+  negative, `ClHintBeside` returns `pre` but the check compares `before + 32`: `CbClearEnsure`'s hint (27, later 46 = every object on the lot) never
+  equals it. No `cloudedborn: foreign lot=` line, so `KeepBeside` passed and the second native page-in refused. Permanent: 23 tries over 20 min
+  (`before-objects ... before=27 kept=-32` game 2, `before=46 kept=-32` after the reload), each venue arrival (`venue-missed ... deferred`) one more.
+  Platform independent (any keep lot whose left-out objects outnumber its kept ones); Steam has no France roundtrip since the EP-world jobs left the
+  Steam queues (`d34b4aced`), so no Steam evidence either way.
+- **Fix** (native): `ClKeptOf(count, cloud)` = count - cloud, at least 0, used by `ClPageInPrep`: a negative row counts as no kept objects, so the hint
+  path pages it in like any born lot with objects on it; the census check after the page-in decides as before. Household / selected-Sim / unknown-scope
+  lots are refused earlier (`CbClearEnsure` household rule, unchanged). Selftest `clouded-test.h` (the France numbers); mutant (plain subtraction)
+  fails it. Version 0.36.337-cc1208wrc7.
+- **Harness**: `until.sameMaxS` (`repro-loop.ts` `sameStuck`): the polled value unchanged that long fails the wait. Set to 660 s (two 300 s backoff caps +
+  60 s) on all 109 `CloudedBornLeft == 0` waits; this job would have failed at ~14:00 instead of 14:09:51. Mutant (no reset on change) fails the self-check.
+- **Queue** `ea-france-rc7-rerun1-1210` (France job only, after chain `ea-1208w-1210`); requires `born pagein-native lot=0xB128002996900480 rc=(0|-21)`.
+- **Open**: that the paged-in Nectary reads `census=equal` (kept objects beside the layer); the excluded-object count itself is not recorded native-side.
+- **Not the China stall** [verified, live log of `china-clouded-roundtrip-1208w-ea169`]: 0xADE5002AE71D8B80 is a re-clouded save-load deferred row
+  (`defer=0x507`, `kept=0`, no keep row, no `kept=-`): `born pagein-native ... rc=-21 objects=0 vanilla=3 census=ok defer=0x507`, `saveload in ... bound 0
+  of 0 save indexes`, then the same page-in again with `pairing ... path=defer` repeating. Separate triage; this fix does not touch it.
+
+## 211. France Alexis's Relics born keep lot: two doors twice after the page-in; tomb replay `made=0` read as a failure (2026-12-11, `bugfix/ea-france-born-1211`, built, NOT RUN)
+
+Found in `ea-1208w-fold-rerun1-1210` job `france-clouded-roundtrip-fold-ea169` (set clouded-1208w-ea169-fold, ts3native 0.36.337-cc1208wfold), two forbidden lines.
+- **Doors, lot 0xB128002B8215A170** (`marked-venue sub=kEP1_MarketSmall`, community, no household, §56 keep row `keep .. objects=207 clouded=205/205 kept=2`):
+  after the reload `born before-objects before=4 kept=2: -7`, then `identity collision old=0x6C11002BB3E79C00 new=0xFFD200F630DB75D0` and
+  `old=0x6C11002BB3E7A250 new=0xFFD200F630DB75E0`, `keep-row .. originals=4 spawns=0`, `differs .. objects=209/207 .. extra
+  DoorDoubleAsianGardenArch2x1,DoorDoubleFranceCellar`; objdiff names the new ids (`src=native+script lot=this level=0`).
+- **Cause** [verified, log]: the two doors were on the lot before the page-in with their mark ids (EA loaded them at the world load; which reader
+  is not known [inferred: not the object stream the readslice filters]) and were in the cloud list too, so the layer made them again; EA's reserve
+  refused the taken id and the §65.8 remap gave the copy a new id. Same lines in the 1208w proof (`ea-1208w-proof-1210`), where the old rule read all
+  4 as kept spawns (`kept .. spawns=4 .. CounterIslandCountrySuite,DoorDoubleAsianGardenArch2x1,DoorDoubleFranceCellar,RelicStoreRegister`,
+  `objects=205/207 missing CounterIslandCountrySuite,RelicStoreRegister`); §209 counts the originals as lot content and exposes the twins. Ours.
+- **Fix** (managed, `kCloudedStableIds` + `[Clouded] ReserveIds=1`): `CiDropCollisionTwins` at the start of `CbDropArchTwins` (after the page-in,
+  before the check, both replay paths) reads the native collision pairs (ops 5..9, not cleared) and destroys the new copy when
+  `CloudedIdentityCore.CollisionTwin`: old id a live object on this lot, same class, same spot (0.05), copy not in use. The copy's id goes to
+  `k.Dropped` (the check waits for it) and `CiResPageIn` skips its remap, so holders keep the original. Lots with a household: never (twin stays,
+  check reads differs). Log `clouded-ids: collision twin lot=.. kept=0x.. dropped=0x.. class ..`.
+- **Tomb `made=0`, lot 0xB128002996900480 Nectary** [verified, EA source + log]: `tomb treasure replay .. spawn=70 made=0`. EA's
+  `TreasureSpawnPoint.SpawnTreasure` returns when `mSpawnedTreasure != null`: the layer brought the treasure rolled in game 1 (mark ids), so nothing
+  is made, as in vanilla. Census `rc=0 .. objects=1774 vanilla=1774 census=equal`, `clouded-ids .. remade-classes` holds no treasure class, round
+  trip `equal 10 differs 0`. Harness: the line gains `held=N` (points whose treasure was already there); the forbid regex fails only when
+  `held` differs from `spawn` (`spawn=([1-9]\d*) held=(?!\1 )\d+ made=0$`). Old regexes do not match the new line; queues pinned to this set use the new one.
+- **Checks**: `tools/selftest/cloudedidentity` (7 `CollisionTwin` cases, 5 mutants, 3 shape anchors + order check; 64/64 mutants). The glue
+  `--replay` names neither symptom (no fixture rows for collisions or tomb rolls): no offline replay scenario.
+- **Open**: that the original doors stand at the copies' spot (the twin rule fails closed: differs again); the reader that loads them.
+
+## 212. China Dragon Springs listed at 7 objects, saved with 45: the defer list was staged before the save-complete page-in (2026-12-11, `bugfix/ea-china-savemark-1211`, built ts3fixes only, NOT RUN)
+
+Found in `ea-1208w-fold-rerun1-1210` job `china-clouded-roundtrip-fold-ea169` (set clouded-1208w-ea169-fold): forbidden `cloudedborn: differs
+lot=0xADE500295BB04C30 rc=-21 objects=44/7 .. diff missing SculptureScholarRock1`, plus two requires that could not match.
+- **Order** [verified, log + code]: at save #3 (the mid-fill game save on China) the ts3native.log reads `cloudedborn: left-out .. via=stage`,
+  `cloudedsaveload: mark source=save lots=6 ..` (the stage), and only then `born pagein-native lot=0xADE500295BB04C30 .. objects=48 vanilla=45`,
+  `pagein .. why=savecomplete rc=0 .. objects=45 vanilla=45 .. census=equal`, `save: start #3`, `defer-list-written lots=6 .. China.txt`.
+  `CbSaveHook.SaveGameHook` called `CslSaveStep` (page in the deferred lots, then `CslStage`) before `ScPageInAll` (§67) and `CbSaveFlush`, so
+  the row of a lot that was still born at that moment got its out count (7 native-only objects) while EA wrote it paged in. At the reload
+  `clouded: in lot=0xADE500295BB04C30 .. objects 46 (vanilla 7, at save)` and `bound 31 of 31 save indexes`; the check compared 44 with 7.
+  The post-save re-cloud (`reclouded=`, §67) is not involved: the list row is fixed at the write. §208 (re-clouded lots not listed) acts only at
+  the stage and is unchanged.
+- **Fix** (managed, under `cloudedsaveload` + `cloudedborn`; no new switch): `CslBeforeSave` only pages the deferred lots in; the new
+  `CslStageStep` stages the list right before EA's write, after `ScPageInAll`, `CbSaveFlush`, `CbSaveClock` and `CxDrainAll`, in both the
+  game save and the travel save hook. Rows now hold what EA writes (paged-in count with save-complete on, out count with it off, as before).
+  Household rules unchanged (`CslStage` refuses household, active, selected-near and unknown-scope lots through `CloudedCore.Decide`).
+- **Scholar rock** [inferred, not proven]: 36 of the 37 "missing" were the 7-object basis; one may be real: the reload has no
+  `SculptureScholarRock1` on the lot (mark 45 classes incl. 1 rock; after the reload 44 without it), and the save held 31 script records for
+  the lot against `clouded-ids: mark .. ids=32`. The rock was live on the lot during the write (`mark-destroy .. id=0x6C11002AB4422070
+  class=SculptureScholarRock1` by the post-save re-cloud). The list count does not steer the bind (`ClBindRows` binds every save row of the
+  slot), so this fix does not explain it. Open: written under another lot (outside its footprint), or not written. Check: new harness op
+  `findclass:<Name>` (`CslFindClass`, read-only: id, lot, in-world, spot of every live object of that class); repro `clouded-integ-china` now
+  holds the post-save re-cloud (`savecomplete-hold`), reads the rock after the save, releases it, and reads it again after the reload. The
+  queue requires the rock on lot 0xADE500295BB04C30 both times and forbids `objdiff .. kind=missing`. If it is missing after the reload but
+  was on the lot at the write: save data loss, clouding blocked until fixed (ledger §798).
+- **Harness**: China requires `pagein .. objects=45 vanilla=45 random=\d+ worth=` (the old one missed `passes=61` and `random=0`); the
+  `mark source=save .. re-clouded [1-9]` require dropped (lot 0xADE5002A5306D280 pages back in near the camera before the save in this route;
+  the §208 path stays unproven by this repro) for `mark source=save lots=[1-9]\d* ..`; tomb forbid as France (§211 `held=`): the rerun1 line
+  `tomb treasure replay lot=0xADE50029638144F0 .. spawn=60 made=0` came from the fold build without `held=`; with foldfb+ it reads `held=60`
+  when the treasure came back with the layer, which passes.
+- **Checks**: `tools/selftest/savecomplete` stage-order checks (4) fail on the old tree (all 4) and pass now; 3 source mutants killed
+  (stage before the page-in, travel stage dropped, staging back in `CslBeforeSave`).
+- **Build / queue**: set `clouded-1208w-ea169-foldfc` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
+  `ea-1208w-fold-rerun3-1211` (China, TB sweep, France roundtrip, IP hbdock), not armed. Save path: the full save matrix
+  (memory `save-change-test-matrix`) is pending before this ships.
+
+## 213. France Nectary born keep lot: no world-builder data at the page-in, tomb treasure `made=0` of 70 (2026-12-11, `bugfix/ea-france-tomb-1211`, ran foldfd: FAIL, the fix never fired, see §214)
+
+**Evidence.** `ea-1208w-fold-rerun3-1211` job `france-clouded-roundtrip-foldfc-ea169` (set clouded-1208w-ea169-foldfc), Champs Les
+Sims Nectary `0xB128002996900480` (§56 keep row, `keep ... kept=-34`): `replay ... data-keyed readers ran: objects=0 others=0`,
+`adventure keys ... srcmiss=10`, then `tomb treasure replay ... spawn=70 held=0 made=0` (forbidden). The round-trip census reads
+1811/1813 objects where every other France round trip reads 1995-2011 (arrdefer 1995, natdefer 2003, fix2g 2002, fix2f 2011):
+about 190 objects (treasure, nectar / donatable content) the player never gets [verified, logs]. Not §211's `held` case (`held=0`).
+Same lot on arrdefer / natdefer (ts3native `KeepObjects=0`, no keep load): `data-keyed readers ran: objects=741`, `made=67`/`68`.
+Every France keep row reads `objects=0` since the keep load is on (1208w proof, fold rerun1, foldfc): Alexis's Relics A170 14 -> 0,
+A0D0 4 -> 0, Nectary 741 -> 0; the non-keep tomb lot ADF784A80 still reads 216 and `made=13` [verified, logs].
+
+**Cause [inferred, code + §56.2].** A keep row's cloud list is `CbKeepCloud`: the lot query's objects outside the keep set. The
+lot's world-builder data object is not in it when it sits off any lot at the mark (§41.11: under play flow a data object can sit on
+no lot or the world lot). On no list, the keep load treats its record as a kept object (loaded at world load, then destroyed by EA's
+`StartupComplete`), and the page-in creates its copy flagged as a kept twin and drops it. The replay then finds no data object:
+`DonatableComponent`, `TreasureComponent` and `TombObjectData` readers and the adventure keys read nothing, and EA's
+`SpawnTreasure` has no treasure set to roll. Unverified alternative: the data object was already replaced (new id) at the mark;
+the new `wbd=` count tells the two apart.
+
+**Fix.** `CbKeepCloud` adds every live data object on the lot, or off any lot and standing on it (`CloudedCore.KeepCloudWbd`, the
+§41.11 adopt rule), to the cloud list; the keep line logs `wbd=N` (data objects added off the lot query). Keep rows only
+(`kCloudedKeepObjects` + `[Clouded] KeepObjects=1`), no Sim touched. Offline: cloudedcensus `§213` checks, the on-lot-only mutant
+fails. Rerun: `ea-1208w-fold-france-rerun2-1211` (set clouded-1208w-ea169-foldfd) requires `keep lot=0xB128002996900480 ... wbd=[1-9]`
+and a non-zero `data-keyed readers ran: objects=` on the Nectary; `wbd=0` there means the alternative cause (look at the mark).
+
+**What went wrong (foldfd rerun2, 2026-12-11) [verified, log + code].** `keep lot=0xB128002996900480 objects=1774 clouded=1800/1800
+kept=-26 wbd=0`, and `wbd=0` on all 5 France keep rows (Alexis's Relics A170 / A0D0 / A110, B8A0AC650, Nectary). The fix ran but could
+never add anything: `CbMark` is called at the end of `WbCompleteHook`, after `WbCompleteOrig` (EA's `StartupComplete`, which destroys
+every world-builder data object in the world). At the mark no data object is live, so neither the lot query nor the §213 live query
+sees one. The cause stated above (the data object's record is on no list, so it loads as kept, EA destroys it, the page-in drops its
+copy as a twin) holds; only its premise "off any lot at the mark" was wrong: on or off a lot, it is gone at the mark. Same job:
+`roundtrip listed 10 equal 10 differs 1` is Chateau du Landgraab `0xB128002ADF784A80` (`grew +1`, door fx `D1E6729E` on
+`DoorSingleExteriorCountry` after the save re-cloud), not the Nectary; open, not touched here. The Nectary `rc=-7` before the real
+page-in is the §58 first-try lag (`census=none`); the page-in completed at the save (`rc=0 objects=1774 census=equal`) after the replay
+had already read nothing.
+
+## 214. Keep-row world-builder data ids snapshotted before EA's StartupComplete (2026-12-11, `bugfix/ea-france-tomb-1211`, built ts3fixes, not run)
+
+- **Cause [verified, code + log]**: §213 above. Native side [verified, `clouded.cpp` §56 comment]: on a `CL_KEEPS` row a record not on the
+  cloud list loads at world load; at the page-in it is created with a fresh id and destroyed as a twin. Every keep row loses its data
+  object, so EA's data-keyed readers (Donatable, Treasure, Tomb) and the adventure keys read nothing (`objects=0`, `srcmiss=10`) and
+  `SpawnTreasure` has no set to roll (`made=0` of 70); about 190 Nectary objects the player never gets.
+- **Fix** (managed, under `cloudedborn` + `kCloudedKeepObjects` / `[Clouded] KeepObjects=1`; no new switch): `WbCompleteHook` takes
+  `CbWbdSnapTake` before `WbCompleteOrig`: id, lot (0 = none or the world lot) and lot at its position of every live data object. It logs
+  `cloudedborn: wbd-snap objects=N off-lot=M`. `CbKeepCloud` adds the snapshot ids whose lot is this one, or that are off any lot and
+  stand on it (`CloudedCore.KeepCloudWbd`, the §213 rule), instead of querying live objects. Keep rows only (the snapshot is read
+  nowhere else), no Sim touched, household rules unchanged (keep rows are never household lots: `CloudedCore.Decide`).
+- **Open [inferred, docs/51 §799]**: the snapshot ids are the world-file record ids (no `ReplaceWithCorrectInstanceIfNecessary` swap at
+  `StartupBegin`). `wbd>=1` with readers still `objects=0` would refute it; then the native keep list needs a type rule.
+- **Checks**: `tools/selftest/keepwbd/run.ts` (text checks: snapshot before EA's body, keep list reads the snapshot, no live data-object
+  query there) fails on the §213 tree (4 of 5) and passes now; 3 source mutants killed (snapshot after `WbCompleteOrig`, keep list back
+  to the live query, snapshot dropped).
+- **Build / queue**: set `clouded-1208w-ea169-foldfe` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
+  `ea-1208w-fold-france-rerun3-1211` (France round trip only; requires `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and
+  non-zero data-keyed readers on it), not armed. The Chateau du Landgraab door-fx `differs 1` still fails its roundtrip require.
+
+## 218. Save barrier: one ordered save path replaces the save patch stack (2026-12-11, `feature/clouded-save-barrier-1211`, built, NOT RUN)
+
+Design: docs/412 §3 (root cause: docs/412 §2, three kinds: our work in a save yield, a sidecar row from another moment, a lot
+half-done at the write). Ledger §805-§808. No new switch: `kCloudedSaveComplete` (default on) still picks manifest vs complete mode
+(docs/412 §3.3); the barrier itself is the save order, not an option (docs/412 §3.6: the order is the fix).
+
+- **Where:** `CbSaveHook.SaveGameHook` / `SaveTravelHook` (EA's two static forwarders) only call `SbRun` (`CloudedSaveBarrier.cs`).
+  The order lives in one pure function `SaveBarrierCore.Run`: freeze, `Settle` (fixpoint, cap `kMaxPasses` = 4, never blocks),
+  snapshot, EA's write, rollback unless `r == 0`, thaw (game save only; travel stays frozen until `World.OnWorldQuit` via `ScReset`).
+- **Freeze:** one flag `sSaveBarrier` replaces `sCbSaving` and `sRcSaving`. Read by `CbStep` (no new born / deferred page-in start:
+  deferred lots ride `CbStep`, so `CslStep` of docs/412 is this read), `RcStep` / `CiStaticStep`, `ScStep`, `SpiStep` (returns at once;
+  the settle flushes a flight), `CxSyncNow` (catch-up runs sync, never parks), far parking (`FpGate` GF1), preload, second mark,
+  frozen page-out. The `OptionsModel.SaveGame` prefix (`DisposeSaveHook`) lost `RecloudSavePageIn` and only calls
+  `SaveFreeze("options")` before EA's G3 `Sleep(0)`; its `finally` thaws (a save cancelled at EA's second gate).
+  Existing `SaveInProgress()` reads stay as a second guard (they cover EA's G1 window before our prefix) [inferred harmless].
+- **Settle pass (`SbPass`):** a. `RcSliceFlushAny` + `SpiFlushAll` when a drop / slice is in flight; b. `CslPageInDeferred` (F),
+  `RecloudSavePageIn` (changed R; keep rows for the rest, taken again every pass so they come from the settled state;
+  `RcSaveBegin` clears them once), `ScPageInAll` (B / R, complete mode only); c. `CbSaveFlush(travel, first)` (the first pass
+  waits for every pending check, later passes only for unreplayed ones); d. `CxDrainAll`. A pass that did work runs again, so a
+  spawn made by the drain (§91 / §202) is settled before the snapshot. Cap: `save-barrier: not settled passes=4 left=..`, counter
+  6077 when deferred lots are left (was `CslBeforeSave`'s error).
+- **Snapshot (`SbSnapshot`):** `CbClock` (b2 1208), `CbSaveSnapTake` (§82, game saves), `CslStageStep` (§212), complete-mode list.
+  Rollback on `r != 0`: `CbSnapClear` (the reload takes the row path) and the last good save's `sRcSaved` / pose / guid restored.
+- **Native nets:** `ClSavePre` keeps `CoDrain`, `RkSavePre` and the imposter byte; `ClSlFlush` / `ClOutAbortImpl` work now logs
+  `save-barrier: native net fired (...)` and bumps `g_clSbNet` (read as `PageInCost(100)`, always on). Managed logs
+  `save-barrier: native net fired n=K` when the count moved across the write. No ts3fixes counter slot: the maintainer blocks are full
+  (`tools/registry.ts reserve fixes` refused, 2026-12-11), decision for Rodney.
+- **Per save:** `save-barrier: passes=N ms=M paged=K kind=save|travel save [not-settled] [net=n] r=R` (one DiagLine; nothing on
+  normal frames: only the flag read is on the per-frame path).
+- **Retired:** `sCbSaving`, `sRcSaving`, `CbSaveClock`, `CbSaveSnapAfterFlush`, `CslSaveStep`, `CslBeforeSave`, the one-by-one calls in
+  two hook bodies, `RecloudSavePageIn` in G2. Stays: `TransitionSave`, `RkSavePre`, imposter byte, manifest / defer formats,
+  `ClReloadTakes`, the load side, harness ops (`savecomplete-hold`, `pageinsave` freeze still thawed by the first settle pass).
+- **Household:** the barrier pages in and finishes transitions only; the post-save re-cloud goes through `RcOut` / `RecloudDecide`
+  (household, selected, unknown-scope refuse). No Sim, household or save field changes.
+- **Far (1208y, `feature/far-clouding-1208y-1211`, not in this base):** `FpSaveFlush` stays in the G2 prefix (non-clouding work). On
+  merge, the 1208y keep set must follow the home lot's policy (docs/412 §3.7): pass `sUhNoPh` only in manifest mode
+  (`savePath && ShortcutOn("unloaddesimfarsave") && !ScOn() ? sUhNoPh : null`), so complete mode rebuilds the take with its
+  paged-in home. Travel far flush (`FslTravel`) still runs outside the forwarder (I-803-3, open).
+- **Offline proof:** `tools/selftest/savebarrier` runs `SaveBarrierCore.Run` on a model world per docs/412 §2 class (yield,
+  sidecar moment, half state), each also in the old hook order where it must break; fixpoint, cap and policy; 15 wiring checks;
+  7 mutants (skip settle, snapshot before settle, commit on failure, no freeze, travel thaws, no cap log, policy) all killed.
+- **Queue:** `tools/harness/queues/ea-save-barrier-matrix-1211.json` (correctness, full save matrix, dry-run only, not armed); runs
+  after the v0.3.4 RC.
+
+### 218.1 Deferred keep rows: save-load deferral dropped CL_KEEPS (2026-12-11, built, offline selftest, NOT RUN)
+
+Gap found by the Steam side. A born keep lot (`[Clouded] KeepObjects=1`, §56: rabbit holes / role givers live, the rest out) still
+holds its kept objects at a save, so `CslStage` lists it as a save-load defer row, and its born row also goes into the manifest.
+[verified, our code] The keep bit was dropped at all three steps of the defer path: native stage `ClIcDeferStage` op 1/4 set only
+`CL_VACANT`, `ClDeferFormat` wrote `flags & CL_VACANT`, and the load thunk masked the row to `CL_VACANT`. So the reload skipped the
+lot whole (kept objects missing until the deferred page-in) and then paged it in whole from the save, which holds the kept objects
+only: no keep row + clouded rest. The manifest row itself keeps every flag (`ClFormat`), but nothing on a save load read the world
+file's cloud lines, so its keep page-in counted 0 kept objects.
+
+Fix (native only, no new switch, no managed change):
+- `ClIcDeferStage`: a staged lot that is a born keep row of this session (in the set, not `CL_SLDEF`) keeps `CL_KEEPS`.
+- `ClDeferRowFlags`: the defer file writes `CL_VACANT | CL_KEEPS` (flags column, 16 = keep row). Same `# clouded defer 1` header:
+  an older file has no 16 and defers as before; an older build reading a new file masks to `CL_VACANT` (old behaviour).
+- `ClDeferKeepWhy`: at the save load a listed keep row is never deferred (why 14, `g_clWhy` grew to 15): it loads from the save
+  (its kept objects) and its manifest row clouds the rest (`ClReloadTakes` takes it: objects > 0, written foreign).
+- `ClOpenImpl`: when a manifest row with `CL_KEEPS` is taken, `ClReadList(src)` loads the world file's cloud lines for the keep
+  page-in, and one line `clouded: saveload keep-rows manifest=N deferred-refused=M cloud=C` is logged.
+- Sidecars only (defer file, manifest); nothing in the .sims3. Household: unchanged (the defer list never holds household homes).
+- Proof: native selftest `TestCloudedSaveLoad` round-trips a keep row through `ClDeferFormat` / `ClParseList`, checks why 14 and an
+  older file without the bit; mutant (`ClDeferRowFlags` back to `CL_VACANT`) fails the assert. Build: EA asi
+  `ts3native.asi.clouded-save-barrier-1211-ea169` re-registered (sha256 341efcfe...). Queue job `sb-keeprow-defer-sv` in
+  `ea-save-barrier-matrix-1211.json` (KeepObjects=1, saveload repro, requires the keep-rows line with manifest >= 1); dry-run parses,
+  preflight refuses only the missing kit files (as every job there). Ledger §808.

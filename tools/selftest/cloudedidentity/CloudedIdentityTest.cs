@@ -215,6 +215,17 @@ static class CloudedIdentityTest
         for (int i = 0; same && i < all.Count; i++) same = ReferenceEquals(all[i], walked[i]);
         Check(same, "walk: same non-leaf children in the same order (" + all.Count + " / " + walked.Count + ")");
 
+        // §211 collision twins (France 0xB128002B8215A170 doors: original loaded by EA before the page-in, layer copy re-made)
+        float[] dp = new float[] { 997.5f, 34.7f, 954.5f }, dq = new float[] { 997.52f, 34.7f, 954.47f }, far = new float[] { 999.5f, 34.7f, 954.5f };
+        string door = "Sims3.Gameplay.Objects.Doors.DoorDoubleFranceCellar";
+        Check(CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, dq, false), "twin: live original, same lot, class, spot = twin");
+        Check(!CloudedIdentityCore.CollisionTwin(false, false, null, door, null, dq, false), "twin: original gone = a plain remap, copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(false, true, door, door, dp, dq, false), "twin: original destroyed (stale class and spot) = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, false, door, door, dp, dq, false), "twin: original on another lot = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, true, "Sims3.Gameplay.Objects.Doors.DoorDoubleAsianGardenArch2x1", door, dp, dq, false), "twin: other class = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, far, false), "twin: other spot = copy stays");
+        Check(!CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, dq, true), "twin: copy in use = copy stays");
+
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");
         return 0;

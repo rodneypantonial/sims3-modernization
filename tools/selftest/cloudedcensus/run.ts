@@ -88,7 +88,7 @@ console.log('check waits for data objects after the replay ok');
 const clear = body('static int CbClearEnsure(');
 const drop = checks.indexOf('CbDropArchTwins('), replay2 = checks.indexOf('CbWorldStartReplay(');
 if (!(drop >= 0 && drop < replay2) || !checks.includes('CbStillOnLot(lot, k.Dropped)')) { console.log('FAIL CbRunChecks: drop architecture twins before the replay, wait until they left'); process.exit(1); }
-if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidden)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
+if (!clear.includes('if (CbArchObj(g)) { arch.Add') || !(clear.includes('CbKeptNote(id, spKept, hidden, rowFlags)') && body('static void CbKeptNote(').includes('sCbKept[id] = keep;'))) { console.log('FAIL CbClearEnsure: architecture objects must not be kept spawns'); process.exit(1); }
 console.log('architecture twins dropped before the replay ok');
 
 // docs/370 §33: the check and the round trip count the page-in's native-only objects as the lot holds them now (HiddenNow),
@@ -267,7 +267,7 @@ if (gh.indexOf('CbWildflowerPick(') < 0 || gh.indexOf('CbWildflowerPick(') > gh.
 console.log('wildflower spring pick pages in first ok');
 
 // mutations: each must turn the selftest red (proves the tests see the rule)
-const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8');
+const core = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCore.cs'), 'utf8').replace(/\r?\n/g, '\r\n');
 // docs/370 §54: the catch-up skips the household lot and an unknown scope before it fires anything, fires object alarms only,
 // removes a one-shot before its callback (as AlarmManager.Simulate), never replays a yielding alarm, and is switch-gated.
 const cu = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCatchUp.cs'), 'utf8');
@@ -700,8 +700,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // docs/370 §54.10 catch-up cost: the run over frames and the timer-list cache are wired where a parked alarm can never be saved or
 // paged out, household / unknown scope cancels, the kill switch reaches native q 17, and the cache hit still checks liveness.
 {
-  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
-  const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
+  const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), sb: rd('mods/ts3fixes/src/CloudedSaveBarrier.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
     inst: rd('mods/ts3fixes/src/Instantiator.cs'), xml: rd('tools/setup/build-fixes.ts'), nat: rd('native/ts3native/ts3native.cpp') };
   type S = typeof srcs;
   const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
@@ -711,7 +711,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const iU = slice.indexOf('CxUnpark(j);'), iS = slice.indexOf('CloudedCore.CatchUpStep('), iP = slice.indexOf('if (!done) { CxPark(j, eH); return null; }');
     if (iU < 0 || iS < 0 || iP < 0 || iU > iS || iP < iS) bad.push('CxSlice: unpark before the step, park only an unfinished run');
     if (!slice.includes('bool sync = !j.Cost || CxSyncNow() || CloudedCore.CatchUpMustDrain(eH);') || !slice.includes('if (!sync) more = delegate { return CbNowUs() < end; };')) bad.push('CxSlice: budget only when the cost switch is on and nothing forces a finish');
-    if (!fn(s.cx, 'static bool CxSyncNow()').includes('!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState')) bad.push('CxSyncNow: a save, travel or non-live state must finish the run now');
+    if (!fn(s.cx, 'static bool CxSyncNow()').includes('!sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState')) bad.push('CxSyncNow: a save, travel or non-live state must finish the run now');
     const pump = fn(s.cx, 'static void CxPump()');
     if (!pump.includes('Household.ActiveHousehold == null ? "unknown-scope"') || !pump.includes('j.Lot.Household == Household.ActiveHousehold ? "household"') || !pump.includes('"lot-gone"')) bad.push('CxPump: household / unknown scope / lot gone must cancel');
     const iCan = pump.indexOf('if (cancel != null)'), iSl = pump.indexOf('CxSlice(j, false)');
@@ -726,8 +726,9 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const step = fn(s.born, 'static void CbStep(');
     if (!step.includes('CxPump();')) bad.push('CbStep: no pump');
     if (!fn(s.born, 'static void CbWorldQuit(').includes('CxJobsReset();')) bad.push('world quit: open runs not dropped');
-    const iD = s.born.indexOf('CxDrainAll(travel ? "travel" : "save");'), iW = s.born.indexOf('uint r = SaveGameOrig(info, bIsTravelling);');
-    if (iD < 0 || iW < 0 || iD > iW || !s.born.includes('CxDrainAll("travel"); uint r = SaveTravelOrig();')) bad.push('save / travel: open runs drained before the write');
+    // docs/412 §3.2.2d: the barrier's settle pass drains the open runs (game and travel saves alike), and the settle runs before the write
+    const iD = s.sb.indexOf('CxDrainAll(travel ? "travel" : "save");'), iPs = s.sb.indexOf('return SbPass(travel, paged);'), iW = s.sb.indexOf('write,', s.sb.indexOf('SaveBarrierCore.Run(travel'));
+    if (iD < 0 || iPs < 0 || iW < 0 || iPs > iW || iD < s.sb.indexOf('static bool SbPass(') || !/if \(sCxJobs\.Count > 0\) \{ work \+= sCxJobs\.Count; CxDrainAll\(/.test(s.sb)) bad.push('save / travel: open runs drained before the write');
     if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
     if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');
     if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6197]++;')) bad.push('log: cache size and leak in the catch-up line');
@@ -739,12 +740,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['park before the step', 'cx', 'if (!done) { CxPark(j, eH); return null; }', 'if (!done) { return null; }'],
     ['no unpark on cancel', 'cx', 'sCxJobs.RemoveAt(0);\r\n                CxUnpark(j);', 'sCxJobs.RemoveAt(0);'],
     ['household cancel dropped', 'cx', 'j.Lot.Household == Household.ActiveHousehold ? "household"', 'false ? "household"'],
-    ['save drain dropped', 'born', 'CxDrainAll(travel ? "travel" : "save");', ''],
-    ['travel drain dropped', 'born', 'CxDrainAll("travel"); uint r = SaveTravelOrig();', 'uint r = SaveTravelOrig();'],
+    ['save drain dropped', 'sb', 'CxDrainAll(travel ? "travel" : "save");', ''],
+    ['settle pass never run', 'sb', 'return SbPass(travel, paged);', 'return false;'],
     ['page-out drain dropped', 'fpo', 'CxDrain(id, "recloud");', ''],
     ['no pump', 'born', 'CxPump();', ''],
     ['kill switch ignored', 'cx', 'HcWould(sYieldProbe, 17)', 'false'],
-    ['budget while saving', 'cx', '!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState', '!sCbSaveHooked || GameStates.IsTravelling || !GameStates.IsLiveState'],
+    ['budget while saving', 'cx', '!sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState', '!sCbSaveHooked || GameStates.IsTravelling || !GameStates.IsLiveState'],
     ['cache hit ignores a destroyed owner', 'cx', 'if (co == null || co.Proxy == null) continue;', 'if (co == null) continue;'],
     ['cache always on', 'cx', 'job.Cache = new CloudedCore.CatchUpCache(job.Cost);', 'job.Cache = new CloudedCore.CatchUpCache(true);'],
     ['switch default off', 'inst', '[Tunable] public static bool kCloudedCatchUpCost = true;', '[Tunable] public static bool kCloudedCatchUpCost = false;'],
@@ -762,7 +763,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // catch-ups, the re-cloud day replay) wait for the run's end: a pending run owns them, they run once after the failure verdict
 // (later slice, drain at save / travel / page-out, household / unknown-scope cancel), never for a lot gone, never twice.
 {
-  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8');
+  const rd = (n: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
   const srcs = { cx: rd('CloudedCatchUp.cs'), born: rd('CloudedBorn.cs'), rc: rd('CloudedRecloud.cs') };
   type S = typeof srcs;
   const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
@@ -908,7 +909,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 
 // docs/370 §54.6 catch-up items: each switch ON in source and TUNING_XML, gated in CxAllowed after the §54 lists, CxRun's exits unchanged
 {
-  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8');
+  const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
   const cu = rd('mods/ts3fixes/src/CloudedCatchUp.cs');
   const need: [string, string][] = [
     ['mods/ts3fixes/src/Instantiator.cs', '[Tunable] public static bool kCloudedCatchUpFishingSpots = true;'],
@@ -973,16 +974,16 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   if (!/f\.Set\(name, a\.LeftH, \(AlarmTimerCallback\)cb\);\s*a\.Allowed = false;/.test(cu)) { console.log('FAIL catch-up: fishing alarms still replayed'); process.exit(1); }
   console.log(`catch-up items wiring ok (${items.length})`);
 }
-// docs/370 §206: a re-clouded lot (sRcLots out, sRcSaved paged in at this save) is never staged on the save-load defer list; the
+// docs/370 §208: a re-clouded lot (sRcLots out, sRcSaved paged in at this save) is never staged on the save-load defer list; the
 // check sits after DeferListable and before the stage call. Mutants: the check dropped, or only one of the two sets read.
 {
   const csl = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveLoad.cs'), 'utf8');
   const guard = 'if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }';
   const ok = (s: string) => { const iL = s.indexOf('if (!CloudedCore.DeferListable(d, community, owned, vac))'), iG = s.indexOf(guard), iS = s.indexOf('CloudedIc.DeferStage(vac ? 4 : 1,'); return iL > 0 && iG > iL && iS > iG && s.includes('"re-clouded " + reclouded'); };
-  if (!ok(csl)) { console.log('FAIL §206 CslStage: re-clouded lots not kept off the defer list'); process.exit(1); }
+  if (!ok(csl)) { console.log('FAIL §208 CslStage: re-clouded lots not kept off the defer list'); process.exit(1); }
   const muts = [csl.replace(guard, ''), csl.replace(guard, guard.replace('sRcLots.ContainsKey(lot.LotId) || ', '')), csl.replace(guard, guard.replace(' || sRcSaved.ContainsKey(lot.LotId)', ''))];
-  if (muts.some(ok)) { console.log('FAIL §206 mutant survived'); process.exit(1); }
-  console.log('§206 re-clouded lots off the defer list, 3 mutants killed');
+  if (muts.some(ok)) { console.log('FAIL §208 mutant survived'); process.exit(1); }
+  console.log('§208 re-clouded lots off the defer list, 3 mutants killed');
 }
 // docs/415 §2 (kCloudedResorts): the resort's DoUpdate is skipped only while the lot is out and a known active household does not own it, it
 // runs once at page-in; a resort stays loaded for any check-in, an owning household or no known active household. Each piece is checked on the

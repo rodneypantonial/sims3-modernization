@@ -2050,21 +2050,22 @@ namespace Ts3Fixes
 
         // ---- save (D3) ----
 
-        // DisposeSaveHook, before EA writes: every re-clouded lot whose row is a page is paged in now (native PageIn, then script
-        // init, reattach and the census check); unchanged lots stay clouded as born rows. The census each lot has at the save
-        // is kept for the reload check.
-        static void RecloudSavePageIn()
+        // save barrier (docs/412 §3.2.2b, CloudedSaveBarrier.cs), each settle pass: every re-clouded lot whose row is a page is paged
+        // in (native PageIn, then script init, reattach and the census check); unchanged lots stay clouded and get their keep row
+        // (census, page-out pose) from the current pass. RcSaveBegin clears the rows once per save. Returns the lots paged in.
+        static void RcSaveBegin()
         {
-            RcSliceFlushAny("save");   // docs/370 §114: a save never sees a half-dropped lot
             if (sRcLots.Count == 0 || !RcNative()) return;
             try { sRcSavedGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sRcSavedGuid = 0; }
             sRcSaved.Clear(); sRcSavedPose.Clear();
-            sRcSaving = true;   // R5: RcStep must not page a lot out while this yields (EA sets SaveGameInProgress after the hook)
-            try { foreach (ulong id in new List<ulong>(sRcLots.Keys)) RcSavePageInLot(id); }
-            finally { sRcSaving = false; }
         }
-
-        static bool sRcSaving;
+        static int RecloudSavePageIn()
+        {
+            if (sRcLots.Count == 0 || !RcNative()) return 0;
+            int n = sRcLots.Count;
+            foreach (ulong id in new List<ulong>(sRcLots.Keys)) RcSavePageInLot(id);
+            return n - sRcLots.Count;
+        }
 
         // one lot of RecloudSavePageIn; a check that finished during an earlier lot's yield may have removed this lot already
         // (paged in, R5): skip it; a throw is logged and the next lot still pages in
@@ -2179,7 +2180,7 @@ namespace Ts3Fixes
         static void RcStep()
         {
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
-            if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())) return;
+            if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress())) return;
             if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
             if (sRcSlice != null) { RcSliceStep(); return; }   // docs/370 §114: one slice of the drop per step

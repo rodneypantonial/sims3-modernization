@@ -196,7 +196,8 @@ console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caugh
 
 // docs/370 §66 wiring (the game DLLs are not loadable here, so the call sites are pinned by text; each check is also run on the
 // pre-fix text and must fail there)
-const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8');
+// docs/412: the save wiring lives in the barrier (CloudedSaveBarrier.cs); the checks see it with CloudedBorn.cs as one text
+const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8');
 const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
@@ -223,10 +224,10 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace(' || CloudedCore.Has(h, CloudedCore.kRuleEng), kept)) continue;', ', kept)) continue;'), r]],
   ['R3 CbTask takes its epoch at creation', (b) => b.includes('new CbTask(sCbEpoch)') && b.includes('int ep = mEp;') && b.includes('RecloudCore.TaskRuns(ep, sCbEpoch,'),
     (b, r) => [b.replace('int ep = mEp;', 'int ep = sCbEpoch;'), r]],
-  ['R5 RcStep waits while saving', (_b, r) => r.includes('RecloudCore.StepRuns(sRcJob != null, RcPaused(), sRcSaving || SaveInProgress())'),
-    (b, r) => [b, r.replace('sRcSaving || SaveInProgress()', 'false')]],
-  ['R5 save page-in sets the saving flag around the walk', (_b, r) => /sRcSaving = true;[^]*?RcSavePageInLot\(id\);[^]*?finally \{ sRcSaving = false; \}/.test(r),
-    (b, r) => [b, r.replace('sRcSaving = true;', '')]],
+  ['R5 RcStep waits while saving', (_b, r) => r.includes('RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress())'),
+    (b, r) => [b, r.replace('sSaveBarrier || SaveInProgress()', 'false')]],
+  ['R5 save page-in runs frozen: the barrier flag is set before the settle (no own flag in the walk)', (b, r) => inOrder(b, ['delegate { SaveFreeze(kind);', 'RcSaveBegin();']) && b.includes('static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }') && !/sRcSaving/.test(r),
+    (b, r) => [b.replace('delegate { SaveFreeze(kind);', 'delegate { '), r]],
   ['R5 save page-in skips a lot paged in meanwhile', (_b, r) => r.includes('if (!sRcLots.TryGetValue(id, out r)) {') && !r.includes('RcLot r = sRcLots[id];'),
     (b, r) => [b, r.replace('RcLot r;', 'RcLot r = sRcLots[id];')]],
   ['R2 statics scan cached', (_b, r) => r.includes('List<FieldInfo> fields = sRcScan.Get(') && !/RcBuildStatics\(\)\s*\{[^}]*GetTypes\(\)/.test(r),
@@ -245,14 +246,14 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no)); ', '')]],
   ['§114 sliced drop: RcStep runs one slice per step with the budget', (_b, r) => r.includes('if (sRcSlice != null) { RcSliceStep(); return; }') && r.includes('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }') && r.includes('return RcOut(id, true);'),
     (b, r) => [b, r.replace('RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }', 'RcSliceTick(s, long.MaxValue); return; }')]],
-  ['§114 a save flushes a sliced drop first', (_b, r) => inOrder(r, ['RcSliceFlushAny("save");', 'if (sRcLots.Count == 0 || !RcNative()) return;']),
-    (b, r) => [b, r.replace('RcSliceFlushAny("save");', '')]],
+  ['§114 a save flushes a sliced drop first (barrier pass a, before the re-cloud page-in)', (b, _r) => inOrder(b, ['RcSliceFlushAny(travel ? "travel" : "save");', 'work += RecloudSavePageIn();']),
+    (b, r) => [b.replace('RcSliceFlushAny(travel ? "travel" : "save");', ''), r]],
   ['§114 re-cloud row written resets the clouded-create baseline before the drop', (_b, r) => inOrder(r, ['rc = CloudedIc.OutWrite(', 'CdForget(id);', 'RcStage("detach");']),
     (b, r) => [b, r.replace('CdForget(id);', '')]],
-  ['§205 world quit cancels a sliced drop (no flush at quit), a save flushes it first', (_b, r) => r.includes('RcSliceQuitCancel();   //') && !r.includes('RcSliceFlushAny("quit")') && r.includes('RcSliceFlushAny("save");'),
+  ['§205 world quit cancels a sliced drop (no flush at quit), a save flushes it first', (_b, r) => r.includes('RcSliceQuitCancel();   //') && !r.includes('RcSliceFlushAny("quit")') && _b.includes('RcSliceFlushAny(travel ? "travel" : "save");'),
     (b, r) => [b, r.replace('RcSliceQuitCancel();   //', 'RcSliceFlushAny("quit");   //')]],
-  ['§205 travel save (SaveTravel skips DisposeSaveHook) flushes the drop and holds RcStep until the write', (b, _r) => /SaveTravelHook\(\)\s*\{[\s\S]{0,200}RcSliceFlushAny\("travel"\)[\s\S]{0,80}sRcSaving = true;[\s\S]{0,300}finally \{ sRcSaving = was; \}/.test(b),
-    (b, r) => [b.replace('RcSliceFlushAny("travel")', 'RcSliceFlushAny("x")'), r]],
+  ['§205 travel save (SaveTravel skips DisposeSaveHook) goes through the barrier: flushes the drop, frozen until World.OnWorldQuit', (b, _r) => /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(b) && b.includes('if (travel) sSbTravel = true;') && b.includes('static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }'),
+    (b, r) => [b.replace('SbRun(true, "travel save"', 'SbRun(false, "travel save"'), r]],
   ['GC-7 state captured before the page is written', (_b, r) => inOrder(r, ['Dictionary<string, string> rsState = RsStateOut(vector);', 'int rc = CloudedIc.OutBegin(lo, hi);']),
     (b, r) => [b, r.replace('Dictionary<string, string> rsState = RsStateOut(vector);', 'Dictionary<string, string> rsState = null;')]],
   ['GC-7 state carried to the page-in check', (_b, r) => r.includes('sl.State = rsState;') && r.includes('rl2.State = s.State;') && r.includes('RsStateIn(r.State, k.Id)'),
@@ -291,7 +292,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209 the stage line is logged with the deferral flag', 'CloudedRecloud.cs', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, defer && sCiScan != null,', 'RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, false,'],
     ['1209 the token scan is timed on its own', 'CloudedRecloud.cs', 'long m4 = CbNowUs();', 'long m4 = m3;'],
     ['1209 the world reset drops a pending scan', 'CloudedRecloud.cs', 'sRcSlice = null; sCiScan = null;', 'sRcSlice = null;'],
-    ['1209 the step runs the scan unpaused and not saving', 'CloudedBorn.cs', 'if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sRcSaving || SaveInProgress())) CiStaticStep();', 'if (sCiScan != null) CiStaticStep();'],
+    ['1209 the step runs the scan unpaused and not saving', 'CloudedBorn.cs', 'if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sSaveBarrier || SaveInProgress())) CiStaticStep();', 'if (sCiScan != null) CiStaticStep();'],
     ['1209 the step budget is the drop slice budget', 'CloudedIdentity.cs', 'static bool CiStaticStep() { return CiStaticStep(RecloudCore.kSliceBudgetUs); }', 'static bool CiStaticStep() { return CiStaticStep(long.MaxValue); }'],
     ['1209 the scan resumes through ScanSlice', 'CloudedIdentity.cs', 'j.Next = RecloudCore.ScanSlice(j.Fields.Count, j.Next, budgetUs, CbNowUs,', 'j.Next = RecloudCore.ScanSlice(j.Fields.Count, 0, budgetUs, CbNowUs,'],
     ['1209 a gate finishes a pending scan before its pinned test', 'CloudedIdentity.cs', 'CiFlushScan();   // a deferred scan of an earlier drop ends first (its pins count for this gate)\r\n            if (dropped == null && sCiStaticPinned.Count == 0) return null;', 'if (dropped == null && sCiStaticPinned.Count == 0) return null;\r\n            CiFlushScan();'],

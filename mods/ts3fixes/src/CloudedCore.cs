@@ -702,6 +702,13 @@ namespace Ts3Fixes
         }
         // kFlagKeeps (16, mark row: born with its kept objects, native CL_KEEPS): one definition, the §55 layout above
 
+        // docs/370 §213: a world-builder data object joins a keep row's cloud list when it is on the lot, or off any lot and standing
+        // on it (§41.11 adopt rule): on no list the keep page-in takes its record for a kept object and drops it (no data at the replay)
+        public static bool KeepCloudWbd(bool onThisLot, bool offAnyLot, bool standsHere)
+        {
+            return onThisLot || (offAnyLot && standsHere);
+        }
+
         // The keep set of one lot, or null when the lot cannot be born with a keep set. Per object i: parent[i] = index of its
         // parent on the lot (-1 none, -2 parent off the lot or unknown), keptKind[i], pins[i] (the mark's hook pin). The set is the
         // kept-kind objects closed over parent and child links (a slotted child or a parent loads with the object, never split);
