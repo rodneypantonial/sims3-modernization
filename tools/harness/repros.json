@@ -277809,7 +277809,7 @@
     "bug": "docs/404 rank 5: one weather stone after a save is loaded twice (Bridgeport has Seasons)",
     "fix": "ts3fixes CatchupTimed.cs",
     "save": "menu",
-    "note": "Count WeatherStone objects after new game, after a save + reload, after a second reload. EA made one more per load (sInstance never bound); with kWeatherStoneBind on the count stays 1 and instance=1. NOT RUN, NOT CHAINED.",
+    "note": "SUPERSEDED 2026-12-11 by stone-pin (docs/924 §4): kWeatherStoneBind / weatherstonebind is retired (its drop was a no-op); the patch name no longer exists. | Count WeatherStone objects after new game, after a save + reload, after a second reload. EA made one more per load (sInstance never bound); with kWeatherStoneBind on the count stays 1 and instance=1. NOT RUN, NOT CHAINED.",
     "expect": "stones 1 instance 1 after every load",
     "steps": [
       {
@@ -280868,6 +280868,761 @@
         "note": "back to the main menu"
       }
     ]
+  },
+  {
+    "id": "stone-pin",
+    "bug": "docs/924 \u00a74: the lot holding the world's WeatherStone is never born or re-clouded, so EA never spawns a second stone",
+    "fix": "ts3fixes CloudedWeatherStone.cs (StoneSettle, StonePinLive), CloudedCore StoneLot, native played.cpp op 6",
+    "save": "menu",
+    "note": "Realistic (natural save with a stone, no forced spawn). China game 2 from the skip list, fill, one stone, forced re-cloud (RecloudDecide refuses the stone lot; a refusal line is evidence only), save, reload: same single stone. Buy-mode toggles and the refusal on the stone lot itself have no agent op: the log lines (stonepin: lot= src=, played: stone lot recorded, refusal reason) are checked by queue logRequire. Supersedes stone-force. NOT RUN.",
+    "expect": "findclass WeatherStone n=1 after load, after re-cloud, after reload; stonepin: lot= src=(sidecar|mark|live); roundtrip differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles (born home lots fill)"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "china",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "page-in and re-cloud run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "fill every born lot first: then the born index holds only the lot the next step re-clouds, so the harness spawn can land nowhere else",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:WeatherStone"
+          ]
+        },
+        "mustMatch": "cloudedborn: findclass WeatherStone .*n=1( |$)",
+        "note": "one WeatherStone after load (docs/924 pin: n == 1, its lot not born)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "FORCED: re-cloud the first lot RecloudDecide accepts (RcPick; household home, selected Sim's lot and unknown scope are refused by RecloudDecide)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+        "note": "fail fast: the re-cloud was refused or failed (the answer names why)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:WeatherStone"
+          ]
+        },
+        "mustMatch": "cloudedborn: findclass WeatherStone .*n=1( |$)",
+        "note": "re-cloud never took the stone lot, still one stone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: hold",
+        "note": "docs/370 \u00a7212: hold the post-save re-cloud"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "StoneForce-china"
+        },
+        "waitS": 60,
+        "note": "save with the stone on a live NPC/community lot: the stone is lot content of the save now"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-go"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: go queued"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "StoneForce-china.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload: the saved stone keeps its id (sCbHarnessStones is per session); stone-paired fires only if the lot's mark holds a WeatherStone id (see findclass at the mark)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:WeatherStone"
+          ]
+        },
+        "mustMatch": "cloudedborn: findclass WeatherStone .*n=1( |$)",
+        "note": "after save + reload: same single stone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "census equal for every listed lot after the reload"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: findclass WeatherStone .*n=1( |$)": {
+        "match": [
+          "cloudedborn: findclass WeatherStone lots=1 n=1",
+          "cloudedborn: findclass WeatherStone n=1"
+        ],
+        "noMatch": [
+          "cloudedborn: findclass WeatherStone n=2",
+          "cloudedborn: findclass WeatherStone n=11"
+        ]
+      }
+    },
+    "switches": ["cloudedstonecleanup"]
+  },
+  {
+    "id": "stone-first",
+    "bug": "docs/924 \u00a74.3: first spawn on a new world is pinned and written to the sidecar",
+    "fix": "ts3fixes CloudedWeatherStone.cs StonePinLive, DisposeSpread sidecar write",
+    "save": "menu",
+    "note": "Realistic: new game then China first visit; EA's first stone spawn (src=live(spawn|settle)). Save, reload: same single stone (src=sidecar). Needs no destroy op. NOT RUN.",
+    "expect": "stonepin: lot= src=live(...) at game 1; findclass n=1; after save+reload n=1 src=sidecar|mark",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "china",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 1: first visit of Egypt from a .world file: every lot loads, cloudedborn writes the skip list (mark) and the adventure keys"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in China: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markworld"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "markworld"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "markworld world=China marked=yes"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 90
+        },
+        "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markforce"
+          ]
+        },
+        "mustMatch": "cloudedborn: markworld world=China marked=yes",
+        "note": "the vacation first-visit mark must have run: markforce runs the same mark only when the load asked for it and EA's hook never fired it (the line says forced=yes then; the mark-world log line still is required)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:WeatherStone"
+          ]
+        },
+        "note": "evidence only: where EA's startup stone sits at the mark (a stone on a lot is the stone-paired precondition, docs/370 \u00a7202)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: Egypt has no born lots in game 1",
+        "mustMatch": "cloudedborn: status left 0 marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:WeatherStone"
+          ]
+        },
+        "mustMatch": "cloudedborn: findclass WeatherStone .*n=1( |$)",
+        "note": "first spawn: exactly one stone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: hold",
+        "note": "docs/370 \u00a7212: hold the post-save re-cloud"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "StoneForce-china"
+        },
+        "waitS": 60,
+        "note": "save with the stone on a live NPC/community lot: the stone is lot content of the save now"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-go"
+          ]
+        },
+        "soft": true,
+        "mustMatch": "clouded-savecomplete: go queued"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "StoneForce-china.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload: the saved stone keeps its id (sCbHarnessStones is per session); stone-paired fires only if the lot's mark holds a WeatherStone id (see findclass at the mark)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "the rest fills after the reload",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "findclass:WeatherStone"
+          ]
+        },
+        "mustMatch": "cloudedborn: findclass WeatherStone .*n=1( |$)",
+        "note": "after save + reload: same single stone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
+        "note": "census equal for every listed lot after the reload"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: findclass WeatherStone .*n=1( |$)": {
+        "match": [
+          "cloudedborn: findclass WeatherStone lots=1 n=1",
+          "cloudedborn: findclass WeatherStone n=1"
+        ],
+        "noMatch": [
+          "cloudedborn: findclass WeatherStone n=2",
+          "cloudedborn: findclass WeatherStone n=11"
+        ]
+      }
+    },
+    "switches": ["cloudedstonecleanup"]
+  },
+  {
+    "id": "stone-legacy",
+    "bug": "docs/924 \u00a74.4: a save made by an older clouded build with two stones keeps one",
+    "fix": "ts3fixes CloudedWeatherStone.cs StoneSettle cleanup (kCloudedStoneCleanup)",
+    "save": "menu",
+    "note": "STATIC NOTE, no steps: no two-stone save is known (docs/924 \u00a75.3, docs/370 \u00a7215). The cleanup is covered offline by the cloudinggates LOT mutants; the log lines stonepin: bound / stonecleanup: destroyed have regexCases in the stone-pin queue. Run it only if a two-stone save turns up.",
+    "expect": "after load findclass WeatherStone n=1; stonecleanup: destroyed ... kept= n>=1",
+    "steps": [],
+    "regexCases": {},
+    "switches": ["cloudedstonecleanup"]
   },
   {
     "id": "sweep-ep1",
@@ -284060,7 +284815,7 @@
     "bug": "EA 1.69 stone path never proven: no China sweep lot held a weather stone, so recloud stone-made / cloudedborn stone-paired never matched (docs/370 §194, §202)",
     "fix": "ts3fixes CloudedRecloud.cs RcFinish (StoneMade/HarnessMade), CloudedBorn.cs CbForceSpawn + CbPageInStonePaired",
     "save": "menu",
-    "note": "STRESS / FORCED (memory realistic-gameplay-tests): the stone is placed by the harness op spawn, not by play. Mirrors clouded-integ-china for the mark and born trips; then fill to left 0, re-cloud one NPC/community lot RecloudDecide accepts (never household or selected), place the harness WeatherStone on it while it is out, page it in, save, reload, roundtrip. Fail fast: re-cloud refused, left not 1, stone not placed in 180 s, page-in not done in 300 s. stone-paired needs a WeatherStone id in the lot's first-visit mark; the harness cannot target that lot (no spawn-by-lot op), so it is evidence only.",
+    "note": "SUPERSEDED 2026-12-11 by stone-pin / stone-first (docs/924 §4-§5): a forced spawn on a born lot tests a state the pin design removes (CbForceSpawn and StonePair are retired). Kept for history, do not queue. | STRESS / FORCED (memory realistic-gameplay-tests): the stone is placed by the harness op spawn, not by play. Mirrors clouded-integ-china for the mark and born trips; then fill to left 0, re-cloud one NPC/community lot RecloudDecide accepts (never household or selected), place the harness WeatherStone on it while it is out, page it in, save, reload, roundtrip. Fail fast: re-cloud refused, left not 1, stone not placed in 180 s, page-in not done in 300 s. stone-paired needs a WeatherStone id in the lot's first-visit mark; the harness cannot target that lot (no spawn-by-lot op), so it is evidence only.",
     "expect": "recloud out lot=X; spawn lot=X class WeatherStone left 1; recloud stone-made lot=X ...=(Harness|WeatherStone).spawn; recloud in lot=X census=equal; findclass n>=1 after reload; roundtrip differs 0 pending 0",
     "steps": [
       {

@@ -326,7 +326,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCatchUpCost value="True" />
     <kCloudedCatchUpFrameUs value="2000" />
     <kCloudedGenericCatchUp value="True" />
-    <kWeatherStoneBind value="True" />
+    <kCloudedStoneCleanup value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />

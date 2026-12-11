@@ -75,12 +75,6 @@ static class EpCensusTest
         Check(!CloudedEpCensusCore.KeepRowOriginal(0x00800000u | 0x02u, false), "209: other flags, no mark = spawn");
         Check(CloudedEpCensusCore.KeepRowOriginal(0x00800000u | 0x10u, true), "209: keep bit among other flags");
         // §202: the China roundtrip SV 45/44: the marked stone is gone, the harness stone is kept beside the layer
-        Check(CloudedEpCensusCore.StonePair(1, 1) == 1, "202: one marked stone missing, one tagged kept = paired (45/44 case)");
-        Check(CloudedEpCensusCore.StonePair(1, 0) == 0, "202: an untagged kept stone pairs nothing (still FAIL)");
-        Check(CloudedEpCensusCore.StonePair(1, 3) == 1, "202: never more than the marked ones missing");
-        Check(CloudedEpCensusCore.StonePair(3, 1) == 1, "202: never more than the tagged kept ones");
-        Check(CloudedEpCensusCore.StonePair(0, 2) == 0, "202: no stone lost = a kept stone is an extra");
-        Check(CloudedEpCensusCore.StonePair(-1, 2) == 0 && CloudedEpCensusCore.StonePair(2, -1) == 0, "202: negative counts = 0");
         // §170 3: mark N with a Sim's in-vector item vs a page-in without it (0xF5900029194B7BF0 shape): equal at both ends
         Check(CloudedEpCensusCore.LotCount(24, 2) == CloudedEpCensusCore.LotCount(22, 0), "3: Sim content out of the mark count");
         Check(CloudedEpCensusCore.LotCount(23, 1) == CloudedEpCensusCore.LotCount(24, 2), "3: Sim content out of both ends");
