@@ -178,6 +178,7 @@
  { "file": "CloudedRhAway.cs", "text": "Sims3.Gameplay.Actors.Sim s = Sims3.Gameplay.Actors.Sim.ActiveActor;", "cls": "harness", "test": "pin (harness)" },
  { "file": "CloudedSaveLoad.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "read", "test": "pin (read for the next decision: CldFacts household unknown)" },
  { "file": "CloudedSaveLoad.cs", "text": "Household hh = Household.ActiveHousehold;", "cls": "harness", "test": "pin (harness)" },
+ { "file": "CloudedSaveLoad.cs", "text": "Household act = Household.ActiveHousehold;", "cls": "harness", "test": "pin (harness: CslNpcDigest read-only digest, household homes skipped)" },
  { "file": "CloudedSliced.cs", "text": "bool p = IsPlayerSim(a);", "cls": "exempt", "test": "cloudedsliced QueueAct(player) + householdexempt PlayerSim" },
  { "file": "CloudedSliced.cs", "text": "int act = CloudedSlicedCore.RunAct(IsPlayerSim(a), SpiLoading(lot.LotId), SpiEtaOn());", "cls": "exempt", "test": "cloudedsliced RunAct(player) + householdexempt PlayerSim" },
  { "file": "CloudedSliced.cs", "text": "if (!Instantiator.kCloudedPageInEta || s == null || r == null || !SpiEtaOn() || !IsPlayerSim(s)) return;", "cls": "exempt", "test": "householdexempt PlayerSim (household routes only)" },

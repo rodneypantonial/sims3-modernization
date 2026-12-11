@@ -286,12 +286,26 @@ namespace Ts3Fixes
                 foreach (ulong id in ids) CbPageIn(id, "before " + why);
                 left = CslDeferCount();
             }
-            bool refuse = CloudedCore.SaveRefuse(left, why == "travel save");
-            if (left > 0)
+            bool travel = why == "travel save";
+            // docs/370 §10.2 retry, then refuse (Rodney 12-11): a normal save waits for the lots still out and pages them in synchronously
+            int r0 = System.Environment.TickCount, tries = 0;
+            while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - r0)))
+            {
+                long w0 = CbNowUs(); while (CbNowUs() - w0 < 50000) { }   // no Thread in the game's mscorlib; the flush settle is wall time, a "not yet" page-in goes in once it passed
+                List<ulong> ids = new List<ulong>();
+                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
+                foreach (ulong id in ids) CbPageIn(id, "retry before " + why);
+                left = CslDeferCount(); tries++;
+            }
+            if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - r0));
+            bool refuse = CloudedCore.SaveRefuse(left, travel);
+            if (left != 0)
             {
                 PatchCounters()[6077]++;
-                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
-                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel: saved as loaded; not refused)");
+                string lots = "";
+                for (int i = 0; i < CloudedIc.Count() && lots.Length < 200; i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) lots += " 0x" + id.ToString("X16"); }
+                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why + (tries > 0 ? " after " + tries + " retries" : "")
+                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel: saved as loaded; not refused)") + " lots" + (lots.Length > 0 ? lots : " ?");
                 ShortcutLog(l); DiagLine(l);
             }
             if (!refuse && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage();
