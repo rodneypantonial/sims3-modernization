@@ -978,7 +978,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 {
   const csl = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveLoad.cs'), 'utf8');
   const guard = 'if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }';
-  const ok = (s: string) => { const iL = s.indexOf('if (!CloudedCore.DeferListable(d, community, owned, vac))'), iG = s.indexOf(guard), iS = s.indexOf('CloudedIc.DeferStage(vac ? 4 : 1,'); return iL > 0 && iG > iL && iS > iG && s.includes('"re-clouded " + reclouded'); };
+  const ok = (s: string) => { const iL = s.indexOf('if (!npc && !CloudedCore.DeferListable(d, community, owned, vac))'), iG = s.indexOf(guard), iS = s.indexOf('CloudedIc.DeferStage(vac || npc ? 4 : 1,'); return iL > 0 && iG > iL && iS > iG && s.includes('"re-clouded " + reclouded'); };
   if (!ok(csl)) { console.log('FAIL §206 CslStage: re-clouded lots not kept off the defer list'); process.exit(1); }
   const muts = [csl.replace(guard, ''), csl.replace(guard, guard.replace('sRcLots.ContainsKey(lot.LotId) || ', '')), csl.replace(guard, guard.replace(' || sRcSaved.ContainsKey(lot.LotId)', ''))];
   if (muts.some(ok)) { console.log('FAIL §206 mutant survived'); process.exit(1); }
