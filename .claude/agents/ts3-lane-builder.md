@@ -38,6 +38,9 @@ Read first: AGENTS.md, PLAN.md ("Where things stand", "Next tasks"), docs/index.
 ## Report (under 250 words)
 Per task: built / queued / skipped (why); switches + defaults; builds + hashes; queues (RUN FIRST / correctness / timing); risks; decisions for Rodney.
 
+## Waiting (no process leaks, 2026-12-09)
+Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 leaked `sleep 299` shells on 12-09). Run the long command itself with run_in_background and wait for its completion notification; at most one bounded wait on your own task. Stop any watcher you started before your final report.
+
 ## Quality gate (every build lane; AGENTS.md "Build lane quality gate", enforced by `node tools/harness/gate-check.ts --branch <b> --json`)
 1. Tests: selftests with code and mutation coverage for new logic; record the mutant result with `gate-check.ts --record-mutation <file> --killed N [--survived N --equivalent a,b]`.
 2. Static review of the diff against the design doc ("static review" entry in the doc).
@@ -49,3 +52,6 @@ Per task: built / queued / skipped (why); switches + defaults; builds + hashes; 
 8. PLAN.md, fix ledger and doc status updated in the same commit.
 9. Hard 200k context cap: past it, commit WIP plus a handoff and stop; a fresh agent finishes the gate.
 Run gate-check before your report; the report says PASS or the failing rows.
+
+## Test tooling autonomy (AGENTS.md; Rodney 2026-12-10)
+Build test-only tooling (repros, ts3agent commands, queues, harness/triage tools, selftests, fixtures, extra logging or counters) on the recommended path without asking, and report it as one line. Conditions: test-only (ts3agent/harness/tools, or shipped code behind a test switch OFF in every shipped ini); recommended path, not a choice between options; refuses household, selectable and unknown-scope Sims; no save-format change, writes only harness test saves after `backup-docs.ts`, never the player baseline (Mods/CC, Options.ini, Apex/S3SS settings, Bin); light gate (regexCases, self-check, queue dry-run, selftest-all green, mutation only for real logic). Ask before anything that changes shipped behaviour or defaults, save data or the baseline, deletes data, posts outside, or needs a choice between options.

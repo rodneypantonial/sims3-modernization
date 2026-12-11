@@ -26,12 +26,14 @@ import { acquireLock, changedFiles, selectChanged, sharedDir, writeStamp } from 
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
-const SCAN = ['tools', 'mods'];
+const SCAN = ['tools', 'mods', '.claude/hooks'];
 const EXT = /\.(ts|mts|cts|js|mjs|cjs)$/;
 const SKIP_DIRS = new Set(['node_modules', 'bin', 'obj', 'build', 'out']);
 
 // Self-checks not started with --self-check / --self-test: the args that run them.
 const ARGS: Record<string, string[]> = {
+  '.claude/hooks/orchestrator-guard.ts': ['--self-check'],
+  '.claude/hooks/night-ask-guard.ts': ['--self-check'],
   'tools/local-re/run.ts': ['--selftest'],
   'tools/local-re/coverage.ts': ['--selftest'],
   'tools/local-re/score.ts': ['--selftest'],
@@ -150,6 +152,16 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/weddingcleanup/run.ts': CSC,
   'tools/selftest/actdelay/run.ts': CSC,
   'tools/selftest/ageupabort/run.ts': CSC,
+  'tools/selftest/cloudedcensus/run.ts': CSC,
+  'tools/selftest/rhlive/run.ts': CSC,
+  'tools/selftest/rhquery/run.ts': CSC,
+  'tools/selftest/maptag/run.ts': CSC,
+  'tools/selftest/rhhousehold/run.ts': CSC,
+  'tools/selftest/unloaddesim/run.ts': CSC,
+  'tools/selftest/cloudedhouseboats/run.ts': CSC,
+  'tools/selftest/cloudedidentity/run.ts': CSC,
+  'tools/selftest/recloud/run.ts': CSC,
+  'tools/selftest/savecomplete/run.ts': CSC,
   'tools/selftest/boatgetoutdiag/run.ts': CSC,
   'tools/selftest/reftable/run.ts': { why: 'Windows csc + game ScriptCore.dll', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/selftest/replandefer/run.ts': CSC,
@@ -253,6 +265,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
+  'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
   'tools/autonomy-virtual-closure.ts': ONE_OFF,
   'tools/autshadow-cha-lists.ts': ONE_OFF,
@@ -320,7 +333,9 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/tier2-blockers.ts': 180,
   'tools/harness/cleanup.ts': 180, // ~16 s alone: temp git repos and worktrees, 61 s under load
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
-  'tools/selftest/deadrefs/run.ts': 180, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
+  'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
+  'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
+  'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };
 
 // args that run the self-check, or undefined when the script has none
@@ -460,6 +475,7 @@ async function main() {
   for (const f of bad) console.log(`  COMPILE FAIL ${f}\n${tail(compileErr[sel.indexOf(f)], 8)}`);
 
   const checks = sel.filter(f => args.get(f));
+  const notPass: string[] = []; // named again in the summary, so a FAIL is never only in the middle of the log
   const counts: Record<string, number> = { PASS: 0, FAIL: 0, TIMEOUT: 0, SKIP: 0 };
   // the heavy checks (TIMEOUT_S: cl / csc builds, timing toys) run one at a time in their own lane beside 3 light workers:
   // all 4 in one pool let both overlap each other and 2 more checks, and under load deadrefs passed 180 s (TIMEOUT) and the
@@ -468,11 +484,11 @@ async function main() {
     const a = args.get(f)!, lo = LOCAL_ONLY[f];
     const skip = lo && (values.ci ? `local-only: ${lo.why}` : lo.needs && !existsSync(join(ROOT, lo.needs)) ? `local-only, no ${lo.needs}` : '');
     if (skip) { counts.SKIP++; console.log(`  SKIP    ${f} (${skip})`); return; }
-    if (bad.includes(f)) { counts.FAIL++; console.log(`  FAIL    ${f} (does not compile)`); return; }
+    if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
     const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60);
     // console.assert only prints: count its message as a failure
     const st = r.timedOut ? 'TIMEOUT' : r.code === 0 && !/^Assertion failed/m.test(r.out) ? 'PASS' : 'FAIL';
-    counts[st]++;
+    counts[st]++; if (st !== 'PASS') notPass.push(`${st} ${f}`);
     console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)`);
     if (st !== 'PASS') console.log(tail(r.out));
   };
@@ -480,6 +496,7 @@ async function main() {
   await Promise.all([pool(heavy, 1, check), pool(checks.filter(f => !TIMEOUT_S[f]), 3, check)]);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
+  for (const l of notPass.sort()) console.log(`  NOT PASS ${l}`);
   console.log(`without self-check: ${none.length} listed in NO_SELF_CHECK${unlisted.length ? `, ${unlisted.length} UNLISTED (add a self-check or a NO_SELF_CHECK entry):` : ''}`);
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
