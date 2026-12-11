@@ -3687,14 +3687,6 @@ const BEFORE = join(OUT, 'bin-before');
 // first install goes back at the queue end
 const AGENT_PKG = join(ROOT, 'build', 'ts3agent.package'), AGENT_BAK = join(OUT, 'agent-before.package');
 let agentSaved = false;
-// The pinned agent file against docs/data/builds.json: the entry is found by the file's base name (as asi and ini pins), so
-// game-copy/ts3agent.package.<tag> must be registered as ts3agent.package.<tag>. '' = registered and the bytes match;
-// a registered name with other bytes refuses the job; an unregistered file only warns (older queues).
-export function agentDbProblem(db: Build[], src: string, sha256: string): { text: string; refuse: boolean } {
-  const name = src.replace(/\\/g, '/').split('/').pop()!, e = db.find(b => b.kind === 'ts3agent' && b.name === name);
-  if (!e) return { text: `not registered in builds.json as ${name}`, refuse: false };
-  return e.sha256 === sha256 ? { text: '', refuse: false } : { text: `is not ${name} of builds.json (sha256 ${sha256.slice(0, 12)}, registered ${e.sha256.slice(0, 12)})`, refuse: true };
-}
 function agentDb(src: string) { return agentDbProblem(loadDb(), src, createHash('sha256').update(readFileSync(resolve(ROOT, src))).digest('hex')); }  // a function: the dry run calls it above this line
 function installAgent(src: string): string {
   const p = resolve(ROOT, src);

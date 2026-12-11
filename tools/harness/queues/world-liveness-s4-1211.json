@@ -1,8 +1,8 @@
 {
-  "note": "DO NOT ARM (until world-liveness-abba-1211 PASSes). docs/1002 sec. 4 follow-up: ON stack with S4 unloaddesimfarblock ON vs OFF, ABBA ON/OFF/OFF/ON, same repro and gate. VERDICT: `node tools/harness/liveness-ratio.ts --dir <dir>` where -on- jobs are S4 on, -off- jobs are S4 off; PASS (every gated ratio >= 0.9) lets S4 ship ON. Pin: ts3fixes.package.liveness-g-1211c (2026-12-11). unloaddesimfarblock is NOT in this tree: it needs the far-sim-takeover lane build; repin fixesPackage to that (or a merged) build before arming, else the fixesOn read-back fails.",
+  "note": "DO NOT ARM (until world-liveness-abba-1211 PASSes). docs/1002 sec. 4 follow-up: ON stack with S4 unloaddesimfarblock ON vs OFF, ABBA ON/OFF/OFF/ON, same repro and gate. VERDICT: `node tools/harness/liveness-ratio.ts --dir <dir>` where -on- jobs are S4 on, -off- jobs are S4 off; PASS (every gated ratio >= 0.9) lets S4 ship ON. Pin: ts3fixes.package.liveness-g-1212 (2026-12-11). unloaddesimfarblock is NOT in this tree: it needs the far-sim-takeover lane build; repin fixesPackage to that (or a merged) build before arming, else the fixesOn read-back fails.",
   "stopQueueOnFail": false,
   "gateBranch": "feature/world-liveness-g-1211",
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
   "regexCases": {
     "^ts3fixes: livecensus: on \\(docs/1002\\), radius 60 m, sample 10 min, poll 2 min; read-only$": {
       "match": [
@@ -117,10 +117,9 @@
     {
       "id": "lv-s4-on-a",
       "note": "ON arm: all clouding + far stack + S4 unloaddesimfarblock, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -171,10 +170,9 @@
     {
       "id": "lv-s4-off-a",
       "note": "S4-OFF arm: all clouding + far stack (S4 off), livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -226,10 +224,9 @@
     {
       "id": "lv-s4-off-b",
       "note": "S4-OFF arm: all clouding + far stack (S4 off), livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -281,10 +278,9 @@
     {
       "id": "lv-s4-on-b",
       "note": "ON arm: all clouding + far stack + S4 unloaddesimfarblock, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,

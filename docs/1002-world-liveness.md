@@ -249,3 +249,6 @@ Pre-mortem: CldPinOf runs in other census contexts too, so a non-born lot can be
 lots); the frozen re-check reads lot objects after FpoGlobalRelease (same as RhRecloudGate's refusal); `npcparty-t4` finds no T4 host
 60 s in on a quiet save (REFUSED line, job fails loudly, not hollow); reflection on the private ctor / static field breaks on a
 patch (ERROR line); counters lag the cores by one frame.
+
+### 2026-12-12 gate merge
+Merged bugfix/clouded-1208z-fixes-1212; rebuilt as `ts3fixes.package.liveness-g-1212` (asi/ini/agent = `clouded-1208z-fix-1212`), the three world-liveness queues repinned to it, dry-runs OK.

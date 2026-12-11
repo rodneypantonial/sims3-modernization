@@ -1,8 +1,8 @@
 {
-  "note": "NOT ARMED. docs/1002 sec. 4 world-liveness ABBA OFF/ON/ON/OFF on Bridgeport (Baseline-BP): livecensus counters, ON = clouding + far stack + S4, OFF = vanilla. 4 runs x 40-60 min; a ratio gate, not timing (no quiet machine needed). Pin: ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5; builds.json). ON arm adds farsimfloor, farsimvisitt4, npcpartyhost, clubkeep; OFF arm stays vanilla. S4 unloaddesimfarblock is not in this build (far-sim-takeover lane): left out of the ON arm. Calibration: the OFF arms' livecensus `near` mean (mean of the two OFF jobs' `livecensus end: ... near X`) sets kFarSimFloorCount = round(0.9 x OFF near mean) (docs/1002 §6.1); the ON arms here run the placeholder 8, so rerun the ON arms after calibrating if the ratio gate fails on near.json and copies it to game-copy) and the S4 switch name unloaddesimfarblock in that build. Camera stays on the household lot (no venue tour step exists; the census samples every community lot itself). Festival G6: logForbid on festival-state REFUSED / festival-in MISS (no pinned-season festival repro in BP: add one to assert a running festival lot stays loaded). VERDICT: copy each job's ts3native.log into one dir and run `node tools/harness/liveness-ratio.ts --dir <dir>` (job ids contain -on-/-off-), PASS = every gated ON/OFF ratio >= 0.9 (docs/1002 sec. 4).",
+  "note": "NOT ARMED. docs/1002 sec. 4 world-liveness ABBA OFF/ON/ON/OFF on Bridgeport (Baseline-BP): livecensus counters, ON = clouding + far stack + S4, OFF = vanilla. 4 runs x 40-60 min; a ratio gate, not timing (no quiet machine needed). Pin: ts3fixes.package.liveness-g-1212 (livecensus + G1/G2/G3/G5; builds.json). ON arm adds farsimfloor, farsimvisitt4, npcpartyhost, clubkeep; OFF arm stays vanilla. S4 unloaddesimfarblock is not in this build (far-sim-takeover lane): left out of the ON arm. Calibration: the OFF arms' livecensus `near` mean (mean of the two OFF jobs' `livecensus end: ... near X`) sets kFarSimFloorCount = round(0.9 x OFF near mean) (docs/1002 §6.1); the ON arms here run the placeholder 8, so rerun the ON arms after calibrating if the ratio gate fails on near.json and copies it to game-copy) and the S4 switch name unloaddesimfarblock in that build. Camera stays on the household lot (no venue tour step exists; the census samples every community lot itself). Festival G6: logForbid on festival-state REFUSED / festival-in MISS (no pinned-season festival repro in BP: add one to assert a running festival lot stays loaded). VERDICT: copy each job's ts3native.log into one dir and run `node tools/harness/liveness-ratio.ts --dir <dir>` (job ids contain -on-/-off-), PASS = every gated ON/OFF ratio >= 0.9 (docs/1002 sec. 4).",
   "stopQueueOnFail": false,
   "gateBranch": "feature/world-liveness-g-1211",
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208z",
+  "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
   "regexCases": {
     "^ts3fixes: livecensus: on \\(docs/1002\\), radius 60 m, sample 10 min, poll 2 min; read-only$": {
       "match": [
@@ -133,10 +133,9 @@
     {
       "id": "lv-off-a",
       "note": "OFF arm: vanilla (every clouding + far + S4 switch off, Clouded.Born 0, Far.Surface 0), livecensus only. Same repro.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -182,10 +181,9 @@
     {
       "id": "lv-on-a",
       "note": "ON arm: all clouding + far stack + G1/G2/G3/G5, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -238,10 +236,9 @@
     {
       "id": "lv-on-b",
       "note": "ON arm: all clouding + far stack + G1/G2/G3/G5, livecensus. 45 min window at ultra, 2+ sim days, camera on the household lot. Pass = tools/harness/liveness-ratio.ts.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -294,10 +291,9 @@
     {
       "id": "lv-off-b",
       "note": "OFF arm: vanilla (every clouding + far + S4 switch off, Clouded.Born 0, Far.Surface 0), livecensus only. Same repro.",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
-      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1211c",
-      "pinReason": "newest master set (clouded-cost-1208z native + agent) + ts3fixes.package.liveness-g-1211c (livecensus + G1/G2/G3/G5, docs/1002 §6.1; builds.json)",
+      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
+      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.liveness-g-1212",
       "save": "Baseline-BP",
       "releaseDefaults": true,
       "noiseCheck": false,
