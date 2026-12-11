@@ -67,3 +67,5 @@ Left, in order:
    ts3agent to `game-copy/<file>.clouded-carry-save-1212` (game-copy is a junction here), register them, `node tools/builds.ts check`.
 4. Dry-run the 5 `clouded-carrysave-*-1211.json` queues. Queue d has no carry-held step, because its travel save needs lots that are still out.
 5. Remove the junction with `cleanup.ts` / `worktree-clean.ts` only. docs/51 V-827-11 / V-827-12 and docs/1001 §5 / §7 are still to be written.
+
+Update: the native build compiled; its selftest failed on one old assert (op 2 marked an unprepared lot, now -3). The test is changed to prepare a lot first, NOT rerun: do item 1 (rebuild).
