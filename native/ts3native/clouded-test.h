@@ -241,7 +241,7 @@ static void TestClouded() {
         assert(ClClouds(7, 0xA1) && !ClClouds(7, 0xA3) && !ClClouds(8, 0xA1) && ClCloudCount(7) == 2 && ClCloudCount(8) == 0);
         assert(ClGateAct(1, true, false) == 1 && ClGateAct(1, false, false) == 0 && ClGateAct(1, false, true) == 0);   // born: cloud ids flagged, kept load
         // §219 live-id rule: off-list record twins only when live; a dead id (France Nectary data object) loads with its own id
-        assert(ClGateAct(2, false, true) == 2 && ClGateAct(2, false, false) == 0 && ClGateAct(2, true, false) == 0 && ClGateAct(2, true, true) == 0);
+        assert(ClGateAct(2, false, true) == 2 && ClGateAct(2, false, false) == 0 && ClGateAct(2, true, false) == 0 && ClGateAct(2, true, true) == 2);  // §219.3: live cloud-list id = twin
         assert(ClGateAct(0, true, true) == 0 && ClGateAct(0, false, false) == 0);   // off: EA as is
         {   // §219 live table: per-lot rows, clear compacts only that lot, read-back by index, cap holds
             g_clKeepLiveN = 0;

@@ -9065,3 +9065,8 @@ One rule for twins on keep rows (`CL_KEEPS`, §56) in place of the §209 / §213
 - **Cost**: once per page-in with kept spawns: one product-key read per lot object, a position / level read only for objects of a kept key.
 - **Proof**: `cloudedcensus`: key / level / spot / once cases, the §17 symptom against the retired class rule (`OldClassTwins`), 6 spot-rule mutants, 2 wiring mutants, a guard that `SpawnTwins(` / `ReplayTwins(` stay gone.
 - **Merge note**: `CbSettleKept`'s `lotClasses` argument is unused now; the stone-pin lane's `CbPageInStonePaired` builds it, so the call is left for the hand merge.
+
+### 219.3 Live cloud-list ids twin too (2026-12-11, source only, set `clouded-identity-keep-1211r1-ea169` NOT BUILT)
+
+- **Cause** [verified, log]: France run `ea-identity-keep-1211` 03:48, lot 0xB128002B8215A170: the two doors were on the cloud list and already live (a reader loaded them before the page-in, §211), so gate 2 loaded them with their ids: `identity collision old=0x6C11002BB3E79C00 new=..`, `objects=210 vanilla=207`, `kept-settle .. twins=2`, `differs`. §219 asked `FindById` only for off-list records.
+- **Fix**: `ClGateAct` gate 2 = live ? twin : as is, for every record; `FindById` per record at a keep page-in; `CloudedCore.KeepLiveAct` mirrors it. Tests: native rule table, census symptom row (live cloud-list door), identitykeep mutant (exemption back). Rerun queue `ea-idkeep-france-rerun1-1211.json`.

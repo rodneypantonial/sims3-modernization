@@ -14,14 +14,14 @@ const files = {
 };
 type F = typeof files;
 function checks(f: F): [string, boolean][] {
-  const gate = /static int ClGateAct\(int gate, bool clouds, bool live\) \{ return gate == 1 \? \(clouds \? 1 : 0\) : gate == 2 \? \(clouds \|\| !live \? 0 : 2\) : 0; \}/;
+  const gate = /static int ClGateAct\(int gate, bool clouds, bool live\) \{ return gate == 1 \? \(clouds \? 1 : 0\) : gate == 2 \? \(live \? 2 : 0\) : 0; \}/;
   return [
-    ['native: gate 2 twins only live off-list records', gate.test(f.nat)],
-    ['native: FindById asked only on a keep page-in off-list record', f.nat.includes('const bool live = g_clGate == 2 && !clouds && RkLive(svc, id);')],
+    ['native: gate 2 twins every live record (§219.3: cloud-list too)', gate.test(f.nat)],
+    ['native: FindById asked on every keep page-in record', f.nat.includes('const bool live = g_clGate == 2 && RkLive(svc, id);')],
     ['native: live ids recorded for managed', f.nat.includes('if (live) ClKeepLiveAdd(g_clGateLot, id);')],
     ['native: the lot\'s rows cleared at its keep page-in', f.nat.includes('if (s.keepGate == 2) ClKeepLiveClear(s.id);')],
     ['native: Expect 6 / 0x100+ read the live ids', f.nat.includes('if (what == 6) return (DWORD)ClKeepLiveGet(ClU(lo, hi), -1);')],
-    ['managed: same rule in CloudedCore', /public static int KeepLiveAct\(bool onCloudList, bool live\) \{ return onCloudList \|\| !live \? 0 : 2; \}/.test(f.core)],
+    ['managed: same rule in CloudedCore', /public static int KeepLiveAct\(bool onCloudList, bool live\) \{ return live \? 2 : 0; \}/.test(f.core)],
     ['managed: originals = live ids (kept note)', /foreach \(GameObject g in spKept\) if \(!CloudedCore\.KeepLiveOriginal\(rowFlags, live != null && live\.ContainsKey\(g\.ObjectId\.Value\)\)\) spawns\.Add\(g\);/.test(f.born)],
     ['managed: hidden originals filtered after the page-in', f.born.indexOf('Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;') > f.born.indexOf('int rc = CloudedIc.PageIn(Lo(id), Hi(id));')],
     ['managed: idledger cost line', f.born.includes('CbDiag("idledger: lot=0x" + id.ToString("X16") + " n=" + n + " us=" + (CbNowUs() - t0));')],
@@ -33,12 +33,13 @@ let bad = 0;
 for (const [n, ok] of checks(files)) if (!ok) { console.log('FAIL identitykeep: ' + n); bad++; }
 if (bad) process.exit(1);
 const mutants: [string, (f: F) => F][] = [
-  ['old rule: every off-list record twins (Nectary objects=0)', f => ({ ...f, nat: f.nat.replace('(clouds || !live ? 0 : 2)', '(clouds ? 0 : 2)') })],
-  ['no FindById: live always false', f => ({ ...f, nat: f.nat.replace('!clouds && RkLive(svc, id);', '!clouds && false;') })],
+  ['old rule: every off-list record twins (Nectary objects=0)', f => ({ ...f, nat: f.nat.replace('(live ? 2 : 0)', '(clouds ? 0 : 2)') })],
+  ['no FindById: live always false', f => ({ ...f, nat: f.nat.replace('g_clGate == 2 && RkLive(svc, id);', 'g_clGate == 2 && false;') })],
   ['live ids never recorded', f => ({ ...f, nat: f.nat.replace('if (live) ClKeepLiveAdd(g_clGateLot, id);', '') })],
   ['stale rows kept across page-ins', f => ({ ...f, nat: f.nat.replace('if (s.keepGate == 2) ClKeepLiveClear(s.id);', '') })],
-  ['managed rule inverted', f => ({ ...f, core: f.core.replace('onCloudList || !live ? 0 : 2', 'onCloudList || live ? 0 : 2') })],
+  ['managed rule inverted', f => ({ ...f, core: f.core.replace('return live ? 2 : 0;', 'return live ? 0 : 2;') })],
   ['hidden filter before the page-in', f => ({ ...f, born: f.born.replace('Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;', '').replace('int rc = CloudedIc.PageIn(Lo(id), Hi(id));', 'Dictionary<ulong, bool> live = (rowFlags & CloudedCore.kFlagKeeps) != 0 ? CbKeepLiveRead(id) : null;\n            int rc = CloudedIc.PageIn(Lo(id), Hi(id));') })],
+  ['§219 cloud-list exemption back (France doors collide)', f => ({ ...f, nat: f.nat.replace('(live ? 2 : 0)', '(clouds || !live ? 0 : 2)').replace('g_clGate == 2 && RkLive(svc, id);', 'g_clGate == 2 && !clouds && RkLive(svc, id);') })],
   ['collision twins back on keep rows', f => ({ ...f, born: f.born.replace('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins', 'CiDropCollisionTwins') })],
   ['§214 snapshot back', f => ({ ...f, born: f.born + '\nstatic void CbWbdSnapTake() {}' })],
 ];

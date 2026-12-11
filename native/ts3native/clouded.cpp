@@ -1011,7 +1011,9 @@ static int ClParseKeys(const char* p, size_t n, ClAdvKey* out, int cap) {
 // 1 = flag (destroy in EA's tail), 2 = twin (create with id 0 and flag), 0 = EA as is. Pure: selftest.
 // docs/413 §4 live-id twin rule (docs/370 §219): on a keep-row page-in (gate 2) a record off the cloud list is a twin only when its
 // id is live (FindById); a dead id (EA destroyed it at world start, e.g. the world-builder data object) loads with its own id.
-static int ClGateAct(int gate, bool clouds, bool live) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds || !live ? 0 : 2) : 0; }
+// A cloud-list record whose id is live (a reader loaded it before the page-in, France doors 0xB128002B8215A170) is a twin too:
+// created again it collided in EA's reserve and the remap kept a duplicate (docs/370 §219.3).
+static int ClGateAct(int gate, bool clouds, bool live) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (live ? 2 : 0) : 0; }
 // the ids a keep-row page-in found live (the row's kept originals, docs/1000 role W kept): flat {lot, id} pairs, no allocation.
 // One lot's rows are dropped at its next keep page-in; managed reads them through Expect(6 / 0x100+).
 #define CL_KEEP_LIVE_MAX 4096
@@ -1061,7 +1063,7 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     int act = 0;
     if (g_clGate) {
         const bool clouds = ClClouds(g_clGateLot, id);
-        const bool live = g_clGate == 2 && !clouds && RkLive(svc, id);  // one FindById per off-list record, keep page-in only
+        const bool live = g_clGate == 2 && RkLive(svc, id);  // one FindById per record, keep page-in only (§219.3: cloud-list records too)
         act = ClGateAct(g_clGate, clouds, live);
         if (live) ClKeepLiveAdd(g_clGateLot, id);
         else if (g_clGate == 2 && !clouds) InterlockedIncrement(&g_clKeepDead);

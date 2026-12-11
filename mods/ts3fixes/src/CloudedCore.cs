@@ -697,7 +697,7 @@ namespace Ts3Fixes
         // docs/370 §219, docs/413 §4 live-id twin rule (mirror of native ClGateAct gate 2): at a keep-row page-in a record on the
         // cloud list loads with its id (0); off the list it is a twin of a live kept object (2: id 0, flagged, EA's tail destroys it)
         // only when its id is live, else it loads with its own id (0): what EA destroyed at world start comes back for the replay.
-        public static int KeepLiveAct(bool onCloudList, bool live) { return onCloudList || !live ? 0 : 2; }
+        public static int KeepLiveAct(bool onCloudList, bool live) { return live ? 2 : 0; }  // §219.3: a live cloud-list id twins too
         // §219: on a keep row an object whose id native found live at the page-in is a kept original (lot content), never a spawn
         public static bool KeepLiveOriginal(uint rowFlags, bool live) { return (rowFlags & kFlagKeeps) != 0 && live; }
         // docs/1000 §4 ledger roles: W = id read from the lot's stream (world file, page file, save), S = made while the lot was out

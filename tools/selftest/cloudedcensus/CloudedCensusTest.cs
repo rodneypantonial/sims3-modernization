@@ -1182,7 +1182,7 @@ static class CloudedCensusTest
         Check(!CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins && CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "BarProfessional: its H3 is replayed (§48 RP), so it pins as a role giver on a community lot only");
         // docs/370 §213: France Nectary keep row, its data object off any lot standing on it joins the cloud list (mutant: on-lot only fails)
         // docs/370 §219 live-id twin rule + docs/1000 roles
-        Check(CloudedCore.KeepLiveAct(true, false) == 0 && CloudedCore.KeepLiveAct(true, true) == 0, "§219 cloud-list record loads with its id");
+        Check(CloudedCore.KeepLiveAct(true, false) == 0 && CloudedCore.KeepLiveAct(true, true) == 2, "§219.3 cloud-list record loads with its id unless its id is live");
         Check(CloudedCore.KeepLiveAct(false, true) == 2, "§219 off-list record with a live id = twin of a kept object");
         Check(CloudedCore.KeepLiveAct(false, false) == 0, "§219 off-list record with a dead id (EA destroyed it at world start) loads with its own id");
         Check(CloudedCore.KeepLiveOriginal(0x10u, true), "217: keep row, id live at the page-in = original (TB Salon StylingStation)");
@@ -1201,6 +1201,7 @@ static class CloudedCensusTest
                 new bool[] { false, true, false },   // kept RabbitHole's own record: live -> twin destroyed (no second hole)
                 new bool[] { false, true, false },   // kept Stairs (twin pair): the record's copy is destroyed
                 new bool[] { true, false, true },    // §211 door on the cloud list: loads with its id, once
+                new bool[] { true, true, false },    // §219.3 France door on the cloud list, already loaded by a reader: twin, no collision copy
             };
             int newBad = 0, oldBad = 0;
             foreach (bool[] r in rows)
