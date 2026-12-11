@@ -1115,6 +1115,27 @@ namespace Ts3Fixes
             return off + leftH;
         }
 
+        // docs/418 §4.1 (cloudedsaveload): a save-load deferred lot's object alarms come from the save (absolute times; vH = saved
+        // fire - save clock T0, hours) and are parked while the lot is held. At page-in each goes back to the real time left (from
+        // now, dtH after T0) that puts its CatchUpFirst (off 0) fire at vH: a whole-day alarm keeps its saved hour (saved time plus
+        // whole periods, at or after now), any other counts vH from now. Never < 0: no restored alarm is overdue, so EA's one late
+        // fire (AlarmManager.Simulate) never adds a step to the replay. Due before the save (vH < 0) = due at T0, as EA's first simulate.
+        public static double CslAlarmLeftH(double vH, double periodH, double dtH)
+        {
+            if (vH < 0) vH = 0;
+            if (periodH > 0 && periodH % 24.0 == 0)
+            {
+                double left = vH - dtH;
+                if (left < 0) left += Math.Ceiling(-left / periodH) * periodH;
+                return left;
+            }
+            return vH;
+        }
+
+        // docs/418 §4.1: the catch-up / day-replay T0 of a page-in. A save-load deferred lot holds the save's state: its save clock.
+        // Else a born lot of this session's mark or new game (bornT0), else a save manifest's born lot (world-file state since day 0, 3:00).
+        public static long CatchUpT0(long cslT0, long bornT0, long tph) { return cslT0 >= 0 ? cslT0 : bornT0 >= 0 ? bornT0 : 3 * tph; }
+
         // docs/404 rank 3 (docs/370 §54.9): a missed daily alarm whose effect has an active span (ghost rising 5 h, fireworks show 1 h)
         // fires at page-in only when its last missed fire is at most spanH old; older = skipped, the next fire is vanilla's. next = the
         // first virtual fire (0..dtH), period = its period in hours (> 0, whole days), dtH = hours out. spanH <= 0 = no span known.

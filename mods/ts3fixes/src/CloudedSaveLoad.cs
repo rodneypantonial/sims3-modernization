@@ -143,6 +143,7 @@ namespace Ts3Fixes
                 for (int j = 0; j < tables[i].Length; j++)
                     if (tables[i][j] != null && !sCslHeld.ContainsKey((i << 8) | j)) CslPostLoad(tables[i][j], rename);
             sCslReader = reader; sCslTasks = sCslTasksF.GetValue(null); sCslNative = sCslNativeF.GetValue(null);
+            CslAlarmPark(tables);
             CslPark();
             PatchCounters()[6074]++;
             string l = "cloudedsaveload: hold lots " + CslDeferCount() + " objects " + sCslHeld.Count;
@@ -250,6 +251,7 @@ namespace Ts3Fixes
                 objs.Sort();
                 foreach (int k in objs) { sCslHeld.Remove(k); CslGi(k); CslPostLoad(CslAt(k), rename); }
                 CslGroups(true, rename);
+                CslAlarmBackRaw(false, "leftovers");   // docs/418 §4.1: alarms of held objects on no deferred lot, at their saved time
                 ShortcutLog("cloudedsaveload: finish leftovers " + objs.Count);
             }
             finally { CslDrop(); }
@@ -272,6 +274,106 @@ namespace Ts3Fixes
             try { CslAfterPageIn(); } finally { CslPark(); }
         }
         static void CslAfterDone() { if (sCslReader != null && CslDeferCount() == 0) CslFinish(); }
+
+        // ---- docs/418 §4.1: held objects' alarms and the catch-up T0 of a save-load deferred lot ----
+        // A held object has no proxy; AlarmManager.Simulate drops a due timer whose callback target has none without calling it
+        // (AlarmManager.cs:565-568), repeating ones too, so a plant's daily growth (set only in Plant.OnCreation, Plant.cs:2915) or
+        // a dish's spoil step was lost for good once its time passed while deferred, and the replay counted from day 0. CslHold parks
+        // every lot-manager timer whose callback target is a held non-Sim object kCslParkH later (EA's UpdateAlarmTime, memory only).
+        // CbFinish puts the lot's back before its day replay and catch-up: catch-up on and in scope = CloudedCore.CslAlarmLeftH from
+        // now (the replay fires every step from the save clock; nothing restored is overdue, so EA's one late fire adds no step);
+        // else at the saved time (EA's late fire, once, no replay). No deferred lot: back at CslFinish; the save snapshot puts back
+        // anything still parked first (never written parked). Household lots are never deferred; the model path skips the active
+        // household's lot and an unknown scope; Sim targets are never parked.
+        sealed class CslAl { public AlarmManager Mgr; public AlarmHandle Handle; public ulong Lot; public bool Deferred; public long Saved; public double PeriodH; }
+        static readonly List<CslAl> sCslAl = new List<CslAl>();
+        static readonly Dictionary<ulong, long> sCslT0Of = new Dictionary<ulong, long>();
+        static long sCslT0 = -1;   // the save clock at EndLoadObjects (DeferMatch proved it is the staged save's)
+        const float kCslParkH = 438000f;   // 50 years; the same float back is EA's exact inverse
+
+        static void CslT0Note(ulong id) { if (sCslT0 >= 0) sCslT0Of[id] = sCslT0; }
+        static long CslT0Peek(ulong id) { long t; return sCslT0Of.TryGetValue(id, out t) ? t : -1; }
+        static long CslT0Take(ulong id) { long t = CslT0Peek(id); sCslT0Of.Remove(id); return t; }
+        static void CslAlarmReset() { sCslAl.Clear(); sCslT0Of.Clear(); sCslT0 = -1; }
+
+        static void CslAlarmPark(object[][] tables)
+        {
+            CslAlarmReset();
+            sCslT0 = SimClock.CurrentTicks;
+            if (!CxReflect()) { ShortcutLog("cloudedsaveload: alarms park reflect-failed"); return; }
+            long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours);
+            Dictionary<object, bool> mgrs = new Dictionary<object, bool>(new CslRefEq());
+            List<Lot> lots = new List<Lot>();
+            try { foreach (Lot l in LotManager.AllLots) if (l != null) lots.Add(l); } catch (Exception) { }
+            for (int i = 0; i < tables.Length; i++) for (int j = 0; j < tables[i].Length; j++) { Lot l = tables[i][j] as Lot; if (l != null) lots.Add(l); }
+            foreach (Lot l in lots)
+            {
+                AlarmManager m;
+                try { m = l.AlarmManager; } catch (Exception) { continue; }
+                if (m == null || ReferenceEquals(m, AlarmManager.Global) || mgrs.ContainsKey(m)) continue;
+                mgrs[m] = true;
+                IDictionary timers = sCxTimers.GetValue(m) as IDictionary;
+                if (timers == null) continue;
+                List<CslAl> found = new List<CslAl>();
+                foreach (DictionaryEntry e in timers)
+                {
+                    IList ts = e.Value as IList;
+                    if (ts == null || ts.Count == 0 || (bool)sCxCleared.GetValue(ts[0], null)) continue;
+                    Delegate cb = sCxCb.GetValue(ts[0]) as Delegate;
+                    object tg = cb == null ? null : cb.Target;
+                    if (tg == null || tg is Sim || !sCslIndex.ContainsKey(tg)) continue;
+                    CslAl a = new CslAl(); a.Mgr = m; a.Handle = (AlarmHandle)e.Key; a.Lot = l.LotId; a.Deferred = CslDeferred(l.LotId);
+                    a.Saved = ((DateAndTime)sCxTicks.GetValue(ts[0])).Ticks;
+                    a.PeriodH = (bool)sCxRepeating.GetValue(ts[0], null) ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(ts[0]), (TimeUnit)sCxUnit.GetValue(ts[0], null)) / tph : 0;
+                    found.Add(a);
+                }
+                foreach (CslAl a in found) { m.UpdateAlarmTime(a.Handle, kCslParkH, TimeUnit.Hours); sCslAl.Add(a); }
+            }
+            string ln = "cloudedsaveload: alarms parked " + sCslAl.Count + " managers " + mgrs.Count;
+            ShortcutLog(ln); DiagLine(ln);
+        }
+
+        // CbFinish: the lot's parked alarms back (model = its catch-up replays them from the save clock)
+        static void CslAlarmBack(ulong id, Lot lot, bool model)
+        {
+            if (sCslAl.Count == 0) return;
+            if (model && (lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold)) model = false;   // unknown scope / household: EA's late fire, no replay
+            int n = CslAlarmBackIf(delegate(CslAl a) { return a.Lot == id; }, model);
+            if (n > 0) CbDiag("cloudedsaveload: alarms back lot=0x" + id.ToString("X16") + " n=" + n + " model=" + (model ? "yes" : "no"));
+        }
+
+        // all = the save snapshot (nothing written parked); else the leftovers of no deferred lot (CslFinish); both at the saved time
+        static void CslAlarmBackRaw(bool all, string why)
+        {
+            if (sCslAl.Count == 0) return;
+            int n = CslAlarmBackIf(delegate(CslAl a) { return all || !a.Deferred; }, false);
+            if (n > 0) { string l = "cloudedsaveload: alarms back " + why + " n=" + n + " model=no"; ShortcutLog(l); DiagLine(l); }
+        }
+
+        static int CslAlarmBackIf(Predicate<CslAl> pick, bool model)
+        {
+            long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours), now = SimClock.CurrentTicks;
+            double dtH = (double)(now - sCslT0) / tph;
+            int n = 0;
+            for (int i = sCslAl.Count - 1; i >= 0; i--)
+            {
+                CslAl a = sCslAl[i];
+                if (!pick(a)) continue;
+                sCslAl.RemoveAt(i);
+                try
+                {
+                    a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);   // its saved time (a removed handle: EA's no-op)
+                    if (model && dtH > 0)
+                    {
+                        double want = now + CloudedCore.CslAlarmLeftH((double)(a.Saved - sCslT0) / tph, a.PeriodH, dtH) * tph;
+                        a.Mgr.UpdateAlarmTime(a.Handle, (float)((want - a.Saved) / tph), TimeUnit.Hours);
+                    }
+                    n++;
+                }
+                catch (Exception) { }
+            }
+            return n;
+        }
 
         // save barrier settle pass (docs/412 §3.2.2b): no lot stays deferred into a save (the save writes from memory, as EA's); the
         // barrier repeats the pass and logs what is left at its cap (counter 6077). Returns the lots paged in this pass.

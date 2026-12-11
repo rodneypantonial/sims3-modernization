@@ -492,6 +492,7 @@ namespace Ts3Fixes
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
             CxReset();   // docs/389 S2
             CxJobsReset();   // docs/370 §54.10: open catch-up runs end with their world
+            CslAlarmReset();   // docs/418 §4.1: parked held-object alarms end with their world
             CaReset();   // docs/391 MP-1
             StoneReset();   // docs/924 §4 stone pin
             if (!CbLive()) return;
@@ -1471,6 +1472,7 @@ namespace Ts3Fixes
             try
             {
                 bool csl = !spi && CslDeferred(id);   // docs/370 §10.2: a save-load deferred row binds against the held reader (never sliced: SpiWantLot)
+                if (csl) CslT0Note(id);   // docs/418 §4.1: its catch-up and day replay count from the save clock
                 if (spi) rc = spiRc;
                 else RcBeforePageIn(id);   // re-cloud: token counters start fresh, page rows counted
                 CslBefore(csl);
@@ -1863,6 +1865,7 @@ namespace Ts3Fixes
             if (rc == 0 && lot != null) MgTombPageIn(id);   // docs/402 G2: ids destroyed in D go again (stable ids)   // docs/370 sec. 65: ids against the mark, released holders reattached
             // §54: then the objects' own missed alarms. §54.10 ordering: the time statues (§72, built as the last pass left them) and the
             // spawner catch-ups (docs/380 S5 / S9) add objects and alarms the replay must not see, so they wait for the run's end
+            CslAlarmBack(id, lot, rc == 0 && lot != null && CxOn());   // docs/418 §4.1: a save-load deferred lot's parked alarms, before its replay
             if (rc == 0 && lot != null) { CbDayReplay(lot, id); CxFail cf = delegate { CbCatchUpFailed(id, ok, refill); }; CxThen after = delegate { CtsReplay(lot, id); SwPageIn(lot); }; CxCatchUp(lot, id, cf, after); }
             PcFinish(k, pf0, pf1, pf2, CbNowUs());
         }
