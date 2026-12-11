@@ -390,6 +390,7 @@ namespace Ts3Agent
             if (c.Length > 2044) { r["bookcarry_dropped"] = c[2043]; r["bookcarry_ended"] = c[2044]; } // BookCarry.cs, docs/515
             if (c.Length > 877) { r["bookhand_seen"] = c[876]; r["bookhand_fixed"] = c[877]; } // BookHand.cs, docs/251
             if (c.Length > 2038) { r["ageupabort_seen"] = c[2037]; r["ageupabort_caught"] = c[2038]; } // AgeUpAbort.cs, docs/512
+            if (c.Length > 6288) { r["cloudedcarry_carried"] = c[6285]; r["cloudedcarry_fallback"] = c[6286]; r["cloudedcarry_refused"] = c[6287]; r["cloudedcarry_kb"] = c[6288]; } // CloudedCarry.cs, docs/1001
             if (c.Length > 2045) r["deadrefsweep_dartboards"] = c[2045]; // DeadRefs.cs phase 9, docs/516
             if (c.Length > 2046) r["deadrefsweep_uselists"] = c[2046]; // DeadRefs.cs phase 10, docs/517
             if (c.Length > 2047) r["deadrefsweep_objectowners"] = c[2047]; // DeadRefs.cs phase 11, docs/519

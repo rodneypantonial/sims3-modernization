@@ -1,10 +1,10 @@
 {
   "name": "clouded-carrysave-e-1211",
-  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1211, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Gaps: counters 6285/6286/6287 have no named readback, asserted through their log twins; no step byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A (the census round trip covers objects, not bytes). (e) forced post-pick failure (CarryFailTest=1): save aborts, previous .sims3 byte-identical, .bad present.",
+  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1211, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1211b); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (e) forced post-pick failure (CarryFailTest=1): save aborts, previous .sims3 byte-identical, .bad present.",
   "gateBranch": "feature/clouded-carry-save-1211",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1211",
+  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1211b",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -382,7 +382,7 @@
       "note": "[carrysave-e] CarryFailTest=1: FAIL clouded: carry write, save failed, previous .sims3 sha256 equal, <name>.sims3.bad present. The FAIL log line is expected (logRequire), not a job failure.",
       "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
       "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211b",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

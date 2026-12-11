@@ -300700,6 +300700,12 @@
         "note": "CARRY save: the F lots are not paged in, their cached records are written with patched script / stack indexes"
       },
       {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "(?=.*\"cloudedcarry_carried\":[1-9])(?=.*\"cloudedcarry_refused\":0[,}])",
+        "note": "counter read-back: 6285 carried >= 1, 6287 refused 0"
+      },
+      {
         "cmd": "carry_diff",
         "args": {
           "name": "CloudedCS-a1"
@@ -301112,6 +301118,12 @@
         "note": "carry save for the mod-off load"
       },
       {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "(?=.*\"cloudedcarry_carried\":[1-9])(?=.*\"cloudedcarry_refused\":0[,}])",
+        "note": "counter read-back: 6285 carried >= 1, 6287 refused 0"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -301250,6 +301262,12 @@
         },
         "waitS": 90,
         "note": "mod-off save: every F lot pages in as vanilla clouded"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"cloudedcarry_carried\":0[,}]",
+        "note": "counter read-back: mod off, 6285 carried 0"
       },
       {
         "cmd": "reflect_call",
@@ -301477,6 +301495,12 @@
         "note": "carry save (T0 = save clock of this load, kept in the defer row)"
       },
       {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "(?=.*\"cloudedcarry_carried\":[1-9])(?=.*\"cloudedcarry_refused\":0[,}])",
+        "note": "counter read-back: 6285 carried >= 1, 6287 refused 0"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -301564,6 +301588,17 @@
         "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "carry-t0"
+          ]
+        },
+        "mustMatch": "^clouded-carry: t0 deferred=[1-9][0-9]* rows=[1-9][0-9]* bad=0 ",
+        "note": "T0 read-back: the reload kept each carried lot's defer-row t0, none after the save clock"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -301626,6 +301661,17 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "carry-t0"
+          ]
+        },
+        "mustMatch": "^clouded-carry: t0 deferred=[1-9][0-9]* rows=[1-9][0-9]* bad=0 .* mindays=([2-9]|[1-9][0-9]+)$",
+        "note": "T0 read-back after the jumps: carried lots owe >= 2 whole catch-up days from their T0 (6 jumps from any start hour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "status"
           ]
         },
@@ -301650,6 +301696,12 @@
         },
         "waitS": 90,
         "note": "the rest page in or carry again"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"cloudedcarry_refused\":0[,}]",
+        "note": "counter read-back: 6287 refused 0 after the catch-up save"
       },
       {
         "cmd": "reflect_call",
@@ -301886,6 +301938,12 @@
         },
         "waitS": 90,
         "note": "the touched lot must page in (why=touched) and be written by EA with the stereo; the other F lots carry"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "(?=.*\"cloudedcarry_fallback\":[1-9])(?=.*\"cloudedcarry_refused\":0[,}])",
+        "note": "counter read-back: 6286 fallback page-in >= 1 (touched lot), 6287 refused 0"
       },
       {
         "cmd": "reflect_call",

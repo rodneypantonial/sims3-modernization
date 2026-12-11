@@ -6,6 +6,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Objects.Electronics;
+using Sims3.Gameplay.Utilities;
 using Sims3.Gameplay;
 using Sims3.SimIFace;
 
@@ -187,6 +188,30 @@ namespace Ts3Fixes
             string c = "clouded-carry: touchcheck lot=0x" + lid.ToString("X16") + " wasout=" + (wasOut ? 1 : 0) + " found=" + found;
             DiagLine(c);
             return c;
+        }
+
+        // carry-t0 (queue c, docs/1001 §5): every deferred lot's defer-row t0 against this load's save clock; rows = lots with a
+        // carried row, bad = row t0 after the load clock, mindays = fewest whole catch-up days owed by a carried lot (-1 = none). Test only.
+        static string CarryT0Op()
+        {
+            if (!CslNative()) return "clouded-carry: t0 unavailable";
+            long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours), now = SimClock.CurrentTicks;
+            int deferred = 0, rows = 0, bad = 0, minDays = -1;
+            for (int i = 0; i < CloudedIc.Count(); i++)
+            {
+                ulong id = CloudedIc.Id(i);
+                if (!CslDeferred(id)) continue;
+                deferred++;
+                long row = CslRowT0(id);
+                if (row <= 0) continue;
+                rows++;
+                if (CloudedCarryCore.RowT0Bad(row, sCslT0)) bad++;
+                int d = CloudedCarryCore.Days(CslLotT0(id), now, tph);
+                if (minDays < 0 || d < minDays) minDays = d;
+            }
+            string r = "clouded-carry: t0 deferred=" + deferred + " rows=" + rows + " bad=" + bad + " load=" + sCslT0 + " now=" + now + " mindays=" + minDays;
+            DiagLine(r);
+            return r;
         }
 
         static void CarryReset() { sCarry.Clear(); sCarryTries.Clear(); try { if (CslNative() && CloudedIc.Version() >= 14) CloudedIc.Carry(3, 0, 0); } catch (Exception) { } }

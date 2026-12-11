@@ -65,6 +65,11 @@ static class CloudedCarryTest
         Eq(CloudedCarryCore.Near(0f, 6f, 0f, 5f) ? 1 : 0, 0, "outside on y");
         Eq(CloudedCarryCore.Near(-6f, 0f, 0f, 5f) ? 1 : 0, 0, "outside on -x");
         Eq(CloudedCarryCore.Near(0f, 0f, 0f, -1f) ? 1 : 0, 0, "negative tolerance");
+        // RowT0Bad (queue c t0 read-back): no row never bad, row after the clock bad, equal ok, unknown clock never bad
+        Eq(CloudedCarryCore.RowT0Bad(0, 500) ? 1 : 0, 0, "no row");
+        Eq(CloudedCarryCore.RowT0Bad(501, 500) ? 1 : 0, 1, "row after clock");
+        Eq(CloudedCarryCore.RowT0Bad(500, 500) ? 1 : 0, 0, "row at clock");
+        Eq(CloudedCarryCore.RowT0Bad(501, -1) ? 1 : 0, 0, "unknown clock");
         Console.WriteLine(bad == 0 ? "cloudedcarry: PASS" : "cloudedcarry: " + bad + " FAIL");
         return bad == 0 ? 0 : 1;
     }

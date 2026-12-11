@@ -37,6 +37,8 @@ const mutants: [string, string, string][] = [
   ['Near: y ignored', 'dx * dx + dy * dy + dz * dz', 'dx * dx + dz * dz'],
   ['Near: <= to <', '<= tol * tol', '< tol * tol'],
   ['Near: tol sign unchecked', 'return tol >= 0 && ', 'return '],
+  ['RowT0Bad: > to >=', 'row > loadClock; }', 'row >= loadClock; }'],
+  ['RowT0Bad: unknown clock unchecked', 'return loadClock >= 0 && row', 'return row'],
   ['MapOk: no cap', 'return false;\n        }\n\n        public static string Name', 'return true;\n        }\n\n        public static string Name'],
 ];
 mutants.forEach(([name, from, to], i) => {

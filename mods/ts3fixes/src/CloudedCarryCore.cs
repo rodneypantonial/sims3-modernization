@@ -52,6 +52,8 @@ namespace Ts3Fixes
         }
 
         // harness carry-touchcheck (queue d): the placed object is found again when it lies within tol metres of where it was placed
+        // carry-t0 read-back (queue c): a carried defer row whose t0 is after the load clock is corrupt (unknown clock: never bad)
+        public static bool RowT0Bad(long row, long loadClock) { return loadClock >= 0 && row > loadClock; }
         public static bool Near(float dx, float dy, float dz, float tol) { return tol >= 0 && dx * dx + dy * dy + dz * dz <= tol * tol; }
 
         public delegate int OldAt(int i, bool group);

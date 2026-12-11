@@ -293,12 +293,14 @@ namespace Ts3Fixes
 
         static void CslT0Note(ulong id) { if (sCslT0 >= 0) sCslT0Of[id] = CslLotT0(id); }
         // docs/1001: a carried lot's T0 is its defer row's t0 (the clock its state froze at), else the save clock of this load
-        static long CslLotT0(ulong id)
+        static long CslLotT0(ulong id) { return CloudedCarryCore.LotT0(CslRowT0(id), sCslT0); }
+        // the lot's defer-row t0 (0 = no carried row)
+        static long CslRowT0(ulong id)
         {
             long row = 0;
             try { if (CslNative() && CloudedIc.Version() >= 14) { uint lo = CloudedIc.DeferRow(Lo(id), Hi(id), 2), hi = CloudedIc.DeferRow(Lo(id), Hi(id), 3); if (lo != uint.MaxValue && hi != uint.MaxValue) row = (long)(((ulong)hi << 32) | lo); } }
             catch (Exception) { }
-            return CloudedCarryCore.LotT0(row, sCslT0);
+            return row;
         }
         static long CslT0Peek(ulong id) { long t; return sCslT0Of.TryGetValue(id, out t) ? t : -1; }
         static long CslT0Take(ulong id) { long t = CslT0Peek(id); sCslT0Of.Remove(id); return t; }
