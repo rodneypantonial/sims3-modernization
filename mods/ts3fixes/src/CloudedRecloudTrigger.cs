@@ -25,7 +25,7 @@ namespace Ts3Fixes
         const int kRt = 6265, kRt2 = 6279;
         static bool sRtHarnessOff, sRtNow;
         static long sRtNextScan, sRtFirst, sRtHarnessAt = long.MinValue;
-        static ulong sRtPending;
+        static ulong sRtPending, sRtProbeLot;   // sRtProbeLot: test only (stale-probe)
         static string sRtLast = "none";
         static readonly Dictionary<ulong, long> sRtBusyAt = new Dictionary<ulong, long>();     // lot -> last scan it was busy / skipped (us)
         static readonly Dictionary<ulong, long> sRtCoolUntil = new Dictionary<ulong, long>();  // lot -> not asked again before (us)
@@ -282,19 +282,36 @@ namespace Ts3Fixes
 
         static bool RtSeen(Lot lot) { try { return UfLotSeen(lot); } catch (Exception) { return true; } }
 
+        // harness (test only): household-scope lots (FarLotExempt: home, active lot, selected Sim's lot, a household-scope Sim on it,
+        // unknown) that are re-clouded out now; the correctness queues require 0. -1 = unreadable
+        static int RtHhOut()
+        {
+            try { int n = 0; foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot && RcIsOut(l.LotId) && FarLotExempt(l)) n++; return n; }
+            catch (Exception) { return -1; }
+        }
+
         // harness (CloudedBornCheck "recloud-auto:<op>", test only): off / on (this process), now (one scan on the next step with the
         // idle time and the harness quiet time waived; every other rule stays), status
         static string RtHarness(string op)
         {
             if (op == "off" || op == "on") { sRtHarnessOff = op == "off"; return "recloud-auto: " + op; }
             if (op == "now") { sRtNow = true; return "recloud-auto: now asked"; }
+            // stale-probe (test only, docs/416 §4 C3): no job = ask a scan; a job = move the camera onto its lot once (the camera band
+            // flips while the walk runs: the job must answer "walk stale ... (retry)"); then the status. cam-home: back to the selected Sim
+            if (op == "stale-probe")
+            {
+                if (sRtPending == 0) sRtNow = true;
+                else if (sRtProbeLot != sRtPending) { sRtProbeLot = sRtPending; CameraController.FocusOnLot(sRtPending, 20f, 45f, 0f); }
+                return RtHarness("status");
+            }
+            if (op == "cam-home") { Sim a = Sim.ActiveActor; if (a == null) return "recloud-auto: cam-home no selected Sim"; Camera.FocusOnSim(a); return "recloud-auto: cam-home"; }
             if (op == "status")
             {
                 int[] c = PatchCounters();
                 return "recloud-auto: on=" + (RtOn() ? 1 : 0) + " scans=" + c[kRt] + " starts=" + c[kRt + 1] + " outs=" + c[kRt + 2] + " refused=" + c[kRt + 3]
                     + " cool=" + c[kRt + 4] + " tight=" + c[kRt + 5] + " pre-refused=" + c[kRt2 + 2] + " tight-early=" + c[kRt2 + 3] + " tight-scans=" + c[kRt2 + 4]
                     + " max-step-us=" + c[kRt2] + " job-max-step-us=" + c[kRt2 + 1] + " stale=" + c[kRt2 + 5] + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
-                    + " pending=0x" + sRtPending.ToString("X16") + " last " + sRtLast;
+                    + " pending=0x" + sRtPending.ToString("X16") + " hh-out=" + RtHhOut() + " last " + sRtLast;
             }
             return "recloud-auto: REFUSED unknown op " + op;
         }

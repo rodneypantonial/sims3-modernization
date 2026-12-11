@@ -67,6 +67,7 @@ function shapes(rt: string, born: string, rcl: string, fpo: string, fpoc: string
   ['stamp: route end unreadable or no routing component = its own band', /if \(rc == null\) end = RecloudTriggerCore\.kEndUnknown;/.test(rcl) && /: RecloudTriggerCore\.kEndUnknown;/.test(rcl)],
   ['stamp: queued target and posture container on the lot', /if \(t != null && t\.LotCurrent == lot\) targets = true;/.test(rcl) && /s\.LotCurrent == lot, targets, pc != null && pc\.LotCurrent == lot\)/.test(rcl)],
   ['sliced walk: refs step alone, route then house walk as RcRouteLots / RcHouseLots', /phase = 1; return -1;/.test(rcl) && /new RcReacher\(r, 5, 5000, true, mine\)/.test(rcl) && /new RcReacher\(roots, 6, 60000, false, W\.House\)/.test(rcl)],
+  ['harness status: hh-out counts re-clouded household-scope lots (FarLotExempt)', /" hh-out=" \+ RtHhOut\(\)/.test(rt) && /RcIsOut\(l\.LotId\) && FarLotExempt\(l\)\) n\+\+;/.test(rt)],
   ['Drive: a step that yields false ends the sim step', /if \(!it\.MoveNext\(\)\) return kRunDone;\s*\n\s*if \(!it\.Current\) return kRunMore;/.test(fpoc)],
 ]; }
 const shape = shapes(rt, born, rcl, fpo, fpoc);
@@ -158,6 +159,7 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'budget not 1 ms for our jobs', 'return RtOurs(id) ? RecloudTriggerCore.kSliceUs : us;', 'return us;'],
     ['rt', 'round not sliced', 'long until = now + RecloudTriggerCore.kSliceUs;', 'long until = long.MaxValue;'],
     ['rt', 'household walk cap ignored', 'if (st == 0) p.Complete = false;', ''],
+    ['rt', 'hh-out ignores the exemption', 'RcIsOut(l.LotId) && FarLotExempt(l)) n++;', 'RcIsOut(l.LotId)) n++;'],
     ['rt', 'round cost not counted', 'finally { RtMax(kRt2, CbNowUs() - t0); }', 'finally { }'],
   ];
   for (const [f, n, a, b] of wire) {
