@@ -64,6 +64,20 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/416 §5 generation stamp of a triggered job's sliced walk: FNV-1a over 64-bit words (Mix) and a position cell (Cell,
+        // kStampCellM); a Sim set adds its per-Sim words (order-free). Equal stamps at the walk's start and at the commit = not stale.
+        public const double kStampCellM = 1;        // a household-scope Sim that moved a cell or more since the walk began: stale
+        public static long Mix(long h, long v)
+        {
+            unchecked
+            {
+                ulong x = (ulong)h ^ 14695981039346656037UL;
+                for (int i = 0; i < 8; i++) { x ^= (ulong)(v >> (8 * i)) & 0xFF; x *= 1099511628211UL; }
+                return (long)x;
+            }
+        }
+        public static long Cell(float m) { return (long)Math.Floor(m / kStampCellM); }
+
         // a start that only the memory-tight idle made ready (counter 6282): how often the [inferred] 30 s rule acts
         public static bool TightEarly(bool tight, bool force, double idleS) { return tight && !force && idleS < kIdleS; }
     }

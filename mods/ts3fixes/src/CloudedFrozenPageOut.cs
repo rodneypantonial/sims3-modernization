@@ -526,7 +526,7 @@ namespace Ts3Fixes
         {
             ulong id = sFpoItId; int[] c = PatchCounters(); string why; int steps, run;
             sFpoRunning = true;
-            try { run = FrozenPageOutCore.Drive(sFpoIt, FrozenPageOutCore.kFBudgetUs, delegate { return CbNowUs(); }, FpoFCancelWhy, out why, out steps); }
+            try { run = FrozenPageOutCore.Drive(sFpoIt, RtBudget(id, FrozenPageOutCore.kFBudgetUs), delegate { return CbNowUs(); }, FpoFCancelWhy, out why, out steps); }
             catch (Exception) { sFpoRunning = false; FpoFClear(); FpoCancel(id, "error"); throw; }
             sFpoRunning = false;
             FpoLotSnap(id, SimClock.CurrentTicks);   // sec. 10.3 O4: handles the steps added start now

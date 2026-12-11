@@ -49,11 +49,28 @@ static class TriggerTest
         // cooldown after the job
         Eq(600.0, RecloudTriggerCore.CooldownS(1), "refused: 10 min");
         Eq(30.0, RecloudTriggerCore.CooldownS(2), "retry: 3 scans");
-        // pick: the farthest ready lot, ties to the first
-        Eq(-1, RecloudTriggerCore.Pick(new int[] { W, B, K }, new float[] { 900f, 800f, 700f }), "no ready lot");
-        Eq(2, RecloudTriggerCore.Pick(new int[] { R, W, R }, new float[] { 400f, 999f, 500f }), "farthest ready");
-        Eq(0, RecloudTriggerCore.Pick(new int[] { R, R }, new float[] { 500f, 500f }), "tie: first");
-        Eq(1, RecloudTriggerCore.Pick(new int[] { W, R }, new float[] { 900f, 400f }), "a waiting farther lot is not picked");
+        // rank: ready lots only, farthest first, ties by index
+        Eq("", string.Join(",", RecloudTriggerCore.Rank(new int[] { W, B, K }, new float[] { 900f, 800f, 700f }).ConvertAll(i => i.ToString()).ToArray()), "no ready lot");
+        Eq("2,0", string.Join(",", RecloudTriggerCore.Rank(new int[] { R, W, R }, new float[] { 400f, 999f, 500f }).ConvertAll(i => i.ToString()).ToArray()), "farthest ready first, waiting lot left out");
+        Eq("0,1,2", string.Join(",", RecloudTriggerCore.Rank(new int[] { R, R, R }, new float[] { 500f, 500f, 500f }).ConvertAll(i => i.ToString()).ToArray()), "ties: index order");
+        Eq("1,0,2", string.Join(",", RecloudTriggerCore.Rank(new int[] { R, R, R }, new float[] { 500f, 600f, 500f }).ConvertAll(i => i.ToString()).ToArray()), "tie after a farther lot");
+        // tight-early: only a tight, unforced start under the loose idle
+        Eq(true, RecloudTriggerCore.TightEarly(true, false, I - 1), "tight, 119 s: early");
+        Eq(false, RecloudTriggerCore.TightEarly(true, false, I), "tight, 120 s: not early");
+        Eq(false, RecloudTriggerCore.TightEarly(false, false, T), "loose: never early");
+        Eq(false, RecloudTriggerCore.TightEarly(true, true, 0), "forced: not early");
+        // generation stamp: order-sensitive word mix, every byte counts, position cells of 1 m
+        long m0 = RecloudTriggerCore.Mix(0, 5);
+        Eq(true, m0 == RecloudTriggerCore.Mix(0, 5), "mix is a function");
+        Eq(false, m0 == RecloudTriggerCore.Mix(0, 6), "mix: value low byte");
+        Eq(false, RecloudTriggerCore.Mix(0, 1L << 56) == RecloudTriggerCore.Mix(0, 0), "mix: value high byte");
+        Eq(false, RecloudTriggerCore.Mix(1, 5) == m0, "mix: seed counts");
+        Eq(false, RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(0, 1), 2) == RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(0, 2), 1), "mix: order counts");
+        Eq(false, RecloudTriggerCore.Mix(0, 0x0102) == RecloudTriggerCore.Mix(0, 0x0201), "mix: byte order within a word counts");
+        Eq(1.0, RecloudTriggerCore.kStampCellM, "stamp cell 1 m");
+        Eq(3L, RecloudTriggerCore.Cell(3.99f), "cell floor");
+        Eq(4L, RecloudTriggerCore.Cell(4.0f), "cell edge");
+        Eq(-1L, RecloudTriggerCore.Cell(-0.01f), "cell below zero");
         Eq("ready", RecloudTriggerCore.Name(R), "name");
         if (fails == 0) Console.WriteLine("recloudtrigger rules ok");
         return fails == 0 ? 0 : 1;

@@ -24,12 +24,16 @@ const rt = readFileSync(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8');
 const rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8');
+const fx = readFileSync(join(SRC, 'Fixes.cs'), 'utf8');
+const fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'utf8');
+const fpoc = readFileSync(join(SRC, 'CloudedFrozenPageOutCore.cs'), 'utf8');
 const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
-const shape: [string, boolean][] = [
+function shapes(rt: string, born: string, rcl: string, fpo: string, fpoc: string): [string, boolean][] { return [
   ['switch default on (clouding line) and in TUNING_XML', /kCloudedRecloudAuto = true;/.test(inst) && /<kCloudedRecloudAuto value="True" \/>/.test(xml)],
-  ['switch gate: tuning + harness off + cloudedrecloud', /Instantiator\.kCloudedRecloudAuto && !sRtHarnessOff && RecloudOn\(\)/.test(rt)],
-  ['CbStep: RtStep right after RcStep', /\n\s*RcStep\(\);[^\n]*\n\s*RtStep\(\);/.test(born)],
-  ['ended job read before the switch gate', /if \(sRtPending != 0\) \{ if \(sRcJob != null\) return; RtAfter\(\); \}\s*\n\s*if \(!RtOn\(\)\) return;/.test(rt)],
+  ['switch gate: switch cloudedrecloudauto + harness off + cloudedrecloud', /ShortcutOn\("cloudedrecloudauto"\) && !sRtHarnessOff && RecloudOn\(\)/.test(rt)],
+  ['switch default from the tuning', /case "cloudedrecloudauto": return Instantiator\.kCloudedRecloudAuto;/.test(fx)],
+  ['CbStep: RtStep right after RcStep', /\n\s*RcStep\(\);[^\n]*\n\s*if \(rt0 != 0\) RtJobCost\(CbNowUs\(\) - rt0\);\s*\n\s*RtStep\(\);/.test(born)],
+  ['ended job read before the switch gate', /if \(sRtPending != 0\) \{ if \(sRcJob != null\) return; RtAfter\(\); \}\s*\n\s*if \(!RtOn\(\)\) \{ sRtRound = null; return; \}/.test(rt)],
   ['unknown scope: no active household or selected Sim = no run', /Household\.ActiveHousehold != null && Sim\.ActiveActor != null/.test(rt)],
   ['busy covers job, slice, F iterator and freeze', /sRcJob != null \|\| sRcSlice != null \|\| sFpoIt != null \|\| sFpoId != 0/.test(rt)],
   ['save gate', /sRcSaving \|\| sCbSaving \|\| SaveInProgress\(\)/.test(rt)],
@@ -38,12 +42,31 @@ const shape: [string, boolean][] = [
   ['no anchor = no candidates', /if \(anchors == null\) return;/.test(rt) && /return l\.Count > 0 \? l : null;/.test(rt)],
   ['an unreadable lot is skipped', /catch \(Exception\) \{ v = RecloudTriggerCore\.kSkip; \}/.test(rt)],
   ['camera seen: exception = seen', /try \{ return UfLotSeen\(lot\); \} catch \(Exception\) \{ return true; \}/.test(rt)],
-  ['the job is the existing re-cloud op (frozen sliced page-out)', /sRcJob = "recloud:0x" \+ pick\.ToString\("X16"\);/.test(rt)],
+  ['the job is the existing re-cloud op (frozen sliced page-out)', /sRcJob = "recloud:0x" \+ id\.ToString\("X16"\);/.test(rt)],
   ['job answer read with SaveAllCore.After', /SaveAllCore\.After\(sRcJobAnswer, sRtFirst, now\)/.test(rt)],
   ['harness ops mark the quiet time (not recloud-auto)', /if \(!op\.StartsWith\("recloud-auto:"\)\) sRtHarnessAt = CbNowUs\(\);/.test(rcl)],
   ['harness dispatch', /if \(op\.StartsWith\("recloud-auto:"\)\) return RtHarness\(op\.Substring\(13\)\);/.test(rcl)],
   ['world load resets the clocks', /sRcNative = -1;\s*\n\s*RtReset\(\);/.test(rcl)],
-];
+  // docs/416 §5 stutter: sliced round, sliced job walk, stale abort, 1 ms budget for our jobs
+  ['round: one slice per step, the scan reads the clock every 4 lots', /long until = now \+ RecloudTriggerCore\.kSliceUs;/.test(rt) && /\(p\.At & 3\) == 0 && p\.At > 0 && CbNowUs\(\) >= until/.test(rt)],
+  ['round: a household walk past its cap = no lot this round', /if \(!p\.Complete\) \{ c\[kRt2 \+ 2\]\+\+; RtEnd\(/.test(rt) && /if \(st == 0\) p\.Complete = false;/.test(rt)],
+  ['round: a routing household Sim without a routing component = unknown', /if \(rc == null\) \{ p\.Complete = false; continue; \}/.test(rt)],
+  ['round: dropped when the gate closes', /if \(!RtGate\(now, p\.Force\)\) \{ sRtRound = null; return; \}/.test(rt)],
+  ['pre-check: one lot per step, threw = refused', /int i = p\.Order\[p\.Next\+\+\];/.test(rt) && /catch \(Exception x\) \{ why = "check threw "/.test(rt)],
+  ['pre-check: RecloudDecide + HeldGate', /r = CloudedCore\.HeldGate\(r, CldHeld\(lot, hh\)\);\s*\n\s*return r == CloudedCore\.kCloudable \? null/.test(rt)],
+  ['round cost counter 6279 in finally', /finally \{ RtMax\(kRt2, CbNowUs\(\) - t0\); \}/.test(rt)],
+  ['job cost counter 6280 around RcStep', /long rt0 = sRtPending != 0 \? CbNowUs\(\) : 0;[^\n]*\n\s*RcStep\(\);[^\n]*\n\s*if \(rt0 != 0\) RtJobCost\(CbNowUs\(\) - rt0\);/.test(born)],
+  ['our jobs: 1 ms budget for the F steps and the drop slices', /static long RtBudget\(ulong id, long us\) \{ return RtOurs\(id\) \? RecloudTriggerCore\.kSliceUs : us; \}/.test(rt) && /Drive\(sFpoIt, RtBudget\(id, FrozenPageOutCore\.kFBudgetUs\)/.test(fpo) && /RcSliceTick\(s, RtBudget\(s\.Id, RecloudCore\.kSliceBudgetUs\)\)/.test(rcl)],
+  ['job walk: sliced for our stepped jobs, yield false ends the step', /if \(stepped && RtOurs\(id\)\)[\s\S]{0,200}?swGen = RcGen\(\);[\s\S]{0,120}?while \(\(ws = sw\.Step\(CbNowUs\(\) \+ RecloudTriggerCore\.kSliceUs\)\) < 0\) yield return false;/.test(rcl)],
+  ['job walk: threw = refused', /if \(ws != 1\) \{ c\[kRcRefused\]\+\+;/.test(rcl)],
+  ['job walk: pre-decide and facts read the walk, sRcOp restored', /if \(sw != null\) sRcOp = sw\.W;\s*\n\s*try \{ pre = RcPreDecide/.test(rcl) && /finally \{ sRcOp = keepF; \}/.test(rcl) && /RcWalk keepF = sRcOp; if \(sw != null\) sRcOp = sw\.W;/.test(rcl)],
+  ['stale check before the facts act and at the commit', (rcl.match(/string st = RcStale\(id, vector, swGen\);\s*\n\s*if \(st != null\) \{ ans\[0\] = st; yield break; \}/g) || []).length === 2],
+  ['stale: lot ids vs census, unreadable stamp = stale, counter 6284, retry answer', /!FrozenPageOutCore\.SameIds\(census, now\)/.test(rcl) && /g == 0 \|\| g != gen/.test(rcl) && /c\[kRt2 \+ 5\]\+\+;/.test(rcl) && /changed since the walk began \(retry\)"/.test(rcl)],
+  ['stamp: household-scope Sims by UdPlayer, Sim set order-free', /if \(UdPlayer\(s\)\) k = RcGenSim\(s, k\);/.test(rcl) && /set \+= k;/.test(rcl)],
+  ['sliced walk: refs step alone, route then house walk as RcRouteLots / RcHouseLots', /phase = 1; return -1;/.test(rcl) && /new RcReacher\(r, 5, 5000, true, mine\)/.test(rcl) && /new RcReacher\(roots, 6, 60000, false, W\.House\)/.test(rcl)],
+  ['Drive: a step that yields false ends the sim step', /if \(!it\.MoveNext\(\)\) return kRunDone;\s*\n\s*if \(!it\.Current\) return kRunMore;/.test(fpoc)],
+]; }
+const shape = shapes(rt, born, rcl, fpo, fpoc);
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
 
@@ -71,9 +94,17 @@ if (process.argv.includes('--mutate')) {
     ['tight idle', '(tight ? kIdleTightS : kIdleS)', 'kIdleS'],
     ['tight idle value', 'kIdleTightS = 30;', 'kIdleTightS = 0;'],
     ['cooldown retry', 'after == 2 ? 3 * kScanS : kCooldownS', 'kCooldownS'],
-    ['pick farthest', 'dAnchor[i] > dAnchor[best]', 'dAnchor[i] < dAnchor[best]'],
-    ['pick ready only', 'verdicts[i] == kReady &&', 'verdicts[i] != kSkip &&'],
-    ['pick ties first', 'dAnchor[i] > dAnchor[best]', 'dAnchor[i] >= dAnchor[best]'],
+    ['rank farthest first', 'dAnchor[b].CompareTo(dAnchor[a])', 'dAnchor[a].CompareTo(dAnchor[b])'],
+    ['rank ready only', 'if (verdicts[i] == kReady) r.Add(i);', 'if (verdicts[i] != kSkip) r.Add(i);'],
+    ['rank ties by index', 'c != 0 ? c : a.CompareTo(b)', 'c != 0 ? c : b.CompareTo(a)'],
+    ['tight-early tight', 'return tight && !force &&', 'return !force &&'],
+    ['tight-early force', 'tight && !force && idleS', 'tight && idleS'],
+    ['tight-early boundary', 'idleS < kIdleS; }', 'idleS <= kIdleS; }'],
+    ['mix seed', 'ulong x = (ulong)h ^ 14695981039346656037UL;', 'ulong x = 14695981039346656037UL;'],
+    ['mix high bytes', 'i < 8; i++', 'i < 4; i++'],
+    ['mix order', 'x ^= (ulong)(v >> (8 * i)) & 0xFF; x *= 1099511628211UL;', 'x += (ulong)(v >> (8 * i)) & 0xFF;'],
+    ['cell size', 'kStampCellM = 1;', 'kStampCellM = 4;'],
+    ['cell floor', '(long)Math.Floor(m / kStampCellM)', '(long)(m / kStampCellM)'],
   ];
   let survived = 0;
   muts.forEach(([n, a, b], i) => {
@@ -83,7 +114,38 @@ if (process.argv.includes('--mutate')) {
     console.log(`${ok ? 'SURVIVED' : 'killed'} mutation: ${n}`);
     if (ok) survived++;
   });
-  console.log(`mutations: ${muts.length - survived} killed, ${survived} survived`);
+  // wiring mutants (docs/416 §5 slicing + stale abort): each must break a source-shape check
+  const wire: [string, string, string, string][] = [
+    ['rcl', 'job walk not sliced', 'if (stepped && RtOurs(id))', 'if (false && stepped && RtOurs(id))'],
+    ['rcl', 'walk slice does not end the step', ') < 0) yield return false;', ') < 0) yield return true;'],
+    ['rcl', 'walk threw accepted', 'if (ws != 1) { c[kRcRefused]++;', 'if (ws == 3) { c[kRcRefused]++;'],
+    ['rcl', 'facts ignore the walk', 'RcWalk keepF = sRcOp; if (sw != null) sRcOp = sw.W;', 'RcWalk keepF = sRcOp;'],
+    ['rcl', 'sRcOp not restored', 'finally { sRcOp = keepF; }', ''],
+    ['rcl', 'no stale check', 'string st = RcStale(id, vector, swGen);', 'string st = null;'],
+    ['rcl', 'stale ignores the lot ids', '!FrozenPageOutCore.SameIds(census, now)', 'false'],
+    ['rcl', 'unreadable stamp not stale', 'g == 0 || g != gen', 'g != gen'],
+    ['rcl', 'stale not counted', 'c[kRt2 + 5]++;', ''],
+    ['rcl', 'stale answer not a retry', 'changed since the walk began (retry)"', 'changed since the walk began"'],
+    ['rcl', 'stamp skips household Sims', 'if (UdPlayer(s)) k = RcGenSim(s, k);', ''],
+    ['rcl', 'refs share a step with the walks', 'phase = 1; return -1;', 'phase = 1;'],
+    ['rcl', 'drop slices keep 10 ms for our jobs', 'RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs))', 'RcSliceTick(s, RecloudCore.kSliceBudgetUs)'],
+    ['fpo', 'F steps keep 10 ms for our jobs', 'RtBudget(id, FrozenPageOutCore.kFBudgetUs)', 'FrozenPageOutCore.kFBudgetUs'],
+    ['fpoc', 'Drive ignores yield false', 'if (!it.Current) return kRunMore;', ''],
+    ['rt', 'budget not 1 ms for our jobs', 'return RtOurs(id) ? RecloudTriggerCore.kSliceUs : us;', 'return us;'],
+    ['rt', 'round not sliced', 'long until = now + RecloudTriggerCore.kSliceUs;', 'long until = long.MaxValue;'],
+    ['rt', 'household walk cap ignored', 'if (st == 0) p.Complete = false;', ''],
+    ['rt', 'round cost not counted', 'finally { RtMax(kRt2, CbNowUs() - t0); }', 'finally { }'],
+  ];
+  for (const [f, n, a, b] of wire) {
+    const S: Record<string, string> = { rt, born, rcl, fpo, fpoc };
+    if (!S[f].includes(a)) { console.log(`FAIL wiring mutation anchor missing: ${n}`); survived++; continue; }
+    S[f] = S[f].replace(a, b);
+    const caught = shapes(S.rt, S.born, S.rcl, S.fpo, S.fpoc).some(([, ok]) => !ok);
+    console.log(`${caught ? 'killed' : 'SURVIVED'} wiring mutation: ${n}`);
+    if (!caught) survived++;
+  }
+  const total = muts.length + wire.length;
+  console.log(`mutations: ${total - survived} killed, ${survived} survived`);
   process.exit(survived ? 1 : 0);
 }
 

@@ -538,6 +538,143 @@ namespace Ts3Fixes
             }
         }
 
+        // docs/416 §5: RcFacts' lot-independent reads (Sims, refs, RcRouteLots, RcHouseLots) as a resumable walk for a triggered job.
+        // Step(untilUs): -1 = more (end the sim step), 1 = done, 2 = threw (refuse). The refs read is one unsliced step of its own.
+        sealed class RcSlicedWalk
+        {
+            public readonly RcWalk W = new RcWalk();
+            public long Us;   // sim-thread us spent, all steps
+            int phase, ri; List<Sim> routers; RcReacher cur; Dictionary<object, bool> mine;
+            public int Step(long untilUs)
+            {
+                long t0 = CbNowUs();
+                try { return Run(untilUs); }
+                catch (Exception) { return 2; }
+                finally { Us += CbNowUs() - t0; }
+            }
+            int Run(long untilUs)
+            {
+                if (phase == 0)
+                {
+                    W.Sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                    W.Refs = CldSimRefs(W.Sims, out W.RefsKnown); W.ScriptRefs = CldScriptRefs(out W.ScriptKnown);
+                    W.Route = new Dictionary<object, bool>(new RcByRef()); W.RouteBy = new Dictionary<object, List<Sim>>(new RcByRef()); W.RouteUnread = new List<Sim>(); W.RouteComplete = true;
+                    routers = new List<Sim>();
+                    foreach (Sim s in W.Sims)
+                    {
+                        if (s == null || s.HasBeenDestroyed) continue;
+                        SimRoutingComponent rc = s.SimRoutingComponent;
+                        if (rc != null && rc.IsRouting) routers.Add(s);
+                    }
+                    phase = 1; return -1;
+                }
+                while (phase == 1)   // RcRouteLots, one routing Sim at a time
+                {
+                    if (cur == null)
+                    {
+                        if (ri >= routers.Count) { phase = 2; break; }
+                        Sim sim = routers[ri];
+                        SimRoutingComponent rc = sim.HasBeenDestroyed ? null : sim.SimRoutingComponent;
+                        if (rc == null) { ri++; continue; }   // gone since the refs step: as RcRouteLots, a Sim without routing walks nothing
+                        List<object> r = new List<object>();
+                        r.Add(rc); if (sim.InteractionQueue != null) r.Add(sim.InteractionQueue);
+                        mine = new Dictionary<object, bool>(new RcByRef());
+                        cur = new RcReacher(r, 5, 5000, true, mine);
+                    }
+                    int st = cur.Step(untilUs);
+                    if (st < 0) return -1;
+                    Sim who0 = routers[ri++]; cur = null;
+                    if (st == 0) { W.RouteComplete = false; W.RouteUnread.Add(who0); }
+                    foreach (object l in mine.Keys)
+                    {
+                        W.Route[l] = true;
+                        List<Sim> who; if (!W.RouteBy.TryGetValue(l, out who)) W.RouteBy[l] = who = new List<Sim>();
+                        who.Add(who0);
+                    }
+                }
+                if (phase == 2)   // RcHouseLots
+                {
+                    Household hh = Household.ActiveHousehold;
+                    W.House = new Dictionary<object, bool>(new RcByRef());
+                    if (hh == null) { W.HouseComplete = false; phase = 4; return 1; }   // RcFacts refuses on no household before it reads House
+                    List<object> roots = new List<object>();
+                    roots.Add(hh);
+                    foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
+                    foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
+                    cur = new RcReacher(roots, 6, 60000, false, W.House);
+                    phase = 3;
+                }
+                if (phase != 3) return 1;
+                int h = cur.Step(untilUs);
+                if (h < 0) return -1;
+                W.HouseComplete = h == 1;
+                RcCost("rcwalk-house", 0, cur.Count, 0, Us);   // docs/389 R2 (us of the earlier slices; the last slice is added after)
+                cur = null; phase = 4; return 1;
+            }
+        }
+
+        // docs/416 §5 generation stamp: the active household and selected Sim, the Sim set, and per household-scope Sim (UdPlayer:
+        // household, selected, unknown) its position cell, lot, route end cell and queue head / posture targets. 0 = unreadable (stale).
+        static long RcGen()
+        {
+            try
+            {
+                Household hh = Household.ActiveHousehold; Sim sel = Sim.ActiveActor;
+                long h = RecloudTriggerCore.Mix(0, hh == null ? 0 : (long)hh.HouseholdId);
+                h = RecloudTriggerCore.Mix(h, sel == null ? 0 : (long)sel.ObjectId.Value);
+                long set = 0;
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.HasBeenDestroyed) continue;
+                    long k = RecloudTriggerCore.Mix(1, (long)s.ObjectId.Value);
+                    if (UdPlayer(s)) k = RcGenSim(s, k);
+                    unchecked { set += k; }   // order-free
+                }
+                h = RecloudTriggerCore.Mix(h, set);
+                return h == 0 ? 1 : h;
+            }
+            catch (Exception) { return 0; }
+        }
+
+        static long RcGenSim(Sim s, long k)
+        {
+            Vector3 p = s.Position;
+            k = RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(k, RecloudTriggerCore.Cell(p.x)), RecloudTriggerCore.Cell(p.z));
+            k = RecloudTriggerCore.Mix(k, s.LotCurrent == null ? 0 : (long)s.LotCurrent.LotId);
+            SimRoutingComponent rc = s.SimRoutingComponent;
+            Vector3 end = new Vector3();
+            bool routing = rc != null && rc.IsRouting;
+            Route r = routing ? rc.GetCurrentRoute() : null;
+            uint n = r == null ? 0 : r.GetNumSegments();
+            bool hasEnd = n > 0 && r.GetSegmentEndPoint(n - 1, out end);
+            k = RecloudTriggerCore.Mix(k, rc == null ? 2 : routing ? 1 : 0);
+            if (hasEnd) k = RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(k, RecloudTriggerCore.Cell(end.x)), RecloudTriggerCore.Cell(end.z));
+            InteractionQueue q = s.InteractionQueue;
+            int qn = 0; InteractionInstance head = null;
+            if (q != null) foreach (InteractionInstance i in q.InteractionList) { if (qn++ == 0) head = i; }
+            k = RecloudTriggerCore.Mix(k, q == null ? -1 : qn);
+            GameObject t = head == null ? null : head.Target as GameObject;
+            k = RecloudTriggerCore.Mix(k, t == null ? 0 : (long)t.ObjectId.Value);
+            GameObject pc = s.Posture == null ? null : s.Posture.Container as GameObject;
+            return RecloudTriggerCore.Mix(k, pc == null ? 0 : (long)pc.ObjectId.Value);
+        }
+
+        // docs/416 §5: null = the sliced walk still holds (same stamp, the lot's objects as the census took them); else the refusal answer
+        static string RcStale(ulong id, List<ulong> census, long gen)
+        {
+            List<ulong> now = new List<ulong>();
+            int nn = CloudedIc.LotCount(Lo(id), Hi(id));
+            for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
+            long g = RcGen();
+            string what = !FrozenPageOutCore.SameIds(census, now) ? "the lot's objects" : g == 0 || g != gen ? "a household-scope Sim, the Sim set or the selected Sim" : null;
+            if (what == null) return null;
+            int[] c = PatchCounters();
+            c[kRcRefused]++; c[kRt2 + 5]++;
+            string l = "recloud refused lot=0x" + id.ToString("X16") + ": walk stale, " + what + " changed since the walk began (retry)";
+            DiagLine(l);
+            return "recloud: " + l;
+        }
+
         // everything reachable from the household: owned vehicles, placed and carried objects, career and opportunity targets
         static Dictionary<object, bool> RcHouseLots(Household hh, out bool complete)
         {
@@ -1152,6 +1289,21 @@ namespace Ts3Fixes
             if (spi != null) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " " + spi; yield break; }
             if (PlHeld(id)) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " is held by the preload ring (docs/384 sec. 4)"; yield break; }
             if (stepped) yield return true;   // docs/399 S2: F step 1 = the gates; each yield below ends a sim step of the frozen lot
+            // docs/416 §5: a job the in-play trigger queued reads the Sims, their references and the household / route walks in slices of
+            // RecloudTriggerCore.kSliceUs (yield false ends the sim step) before the census; every RcFacts below reads this walk. Its
+            // generation stamp (RcGen) is read again before the facts act and at the commit: changed = no page-out (stale, retry later).
+            RcSlicedWalk sw = null; long swGen = 0;
+            if (stepped && RtOurs(id))
+            {
+                RcStage("walk-sliced");
+                swGen = RcGen();
+                sw = new RcSlicedWalk();
+                int ws;
+                while ((ws = sw.Step(CbNowUs() + RecloudTriggerCore.kSliceUs)) < 0) yield return false;
+                RcStage("walk-sliced-end us=" + sw.Us + " house-complete=" + sw.W.HouseComplete + " route-complete=" + sw.W.RouteComplete);
+                if (ws != 1) { c[kRcRefused]++; string tl = "recloud refused lot=0x" + id.ToString("X16") + ": sliced walk threw (unknown scope)"; DiagLine(tl); ans[0] = "recloud: " + tl; yield break; }
+                yield return false;   // the census and the pre-decide start a fresh step
+            }
             RcStage("census lot=0x" + id.ToString("X16"));
             try { TlLightsOut(lot); } catch (Exception) { }   // docs/404 rank 2: log-only check of the holiday lights at page-out
             List<ulong> vector = new List<ulong>();
@@ -1161,8 +1313,10 @@ namespace Ts3Fixes
                 // docs/399 sec. 10.2 O1-a: the household facts decide before the freeze acts (Global hold, reset, NPC user cancels): a household
                 // property, home, active, held or near lot (or one of unknown scope) is refused here, untouched. The full decide below still runs.
                 string pre = null;
+                RcWalk keep = sRcOp; if (sw != null) sRcOp = sw.W;
                 try { pre = RcPreDecide(lot, vector); }
                 catch (Exception x) { pre = "check threw " + x.GetType().Name + " (unknown scope)"; }
+                finally { sRcOp = keep; }
                 if (pre != null)
                 {
                     c[kRcRefused]++; c[kFpoGap]++;
@@ -1192,6 +1346,12 @@ namespace Ts3Fixes
             }
             string why = null;
             RcStage("facts objects=" + vector.Count);
+            if (sw != null)
+            {
+                string st = RcStale(id, vector, swGen);
+                if (st != null) { ans[0] = st; yield break; }
+            }
+            RcWalk keepF = sRcOp; if (sw != null) sRcOp = sw.W;
             try
             {
                 CloudedCore.LotFacts rf = RcFacts(lot, vector);
@@ -1213,6 +1373,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
+            finally { sRcOp = keepF; }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
             if (why == null && SgClear(lot, null, "recloud") > 0) { vector.Clear(); before = RcCensus(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); }
@@ -1232,6 +1393,11 @@ namespace Ts3Fixes
                     c[kRcRefused]++; c[kFpo + 14]++; MgMovedNote(id);
                     DiagLine("recloud: frozen lot=0x" + id.ToString("X16") + " census moved " + vector.Count + " -> " + now.Count);
                     ans[0] = "recloud: REFUSED lot changed while frozen (census moved, retry in flight)"; yield break;
+                }
+                if (sw != null)   // docs/416 §5: the commit never runs on a stale walk
+                {
+                    string st = RcStale(id, vector, swGen);
+                    if (st != null) { ans[0] = st; yield break; }
                 }
                 FpoGlobalRelease(id, true);
             }
@@ -2235,7 +2401,7 @@ namespace Ts3Fixes
                 if (sFpoArriveWho != 0 && FpoFrozen(s.Id)) FpoArriveRun(false);   // docs/399 S4 harness: F ended in one step, the arrival goes before the first slice
                 string fw = FpoDropGate(s);   // docs/399: the freeze cap ran out, or the lot became household scope: the rest drops now
                 if (fw != null) { RcSliceFlush(s.Id, fw); return; }
-                if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RecloudCore.kSliceBudgetUs); return; }
+                if (s.Next < s.Vector.Count + s.NativeOnly.Count) { RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs)); return; }
                 sRcSlice = null;
                 RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's
                 r = RcSliceEnd(s, true);

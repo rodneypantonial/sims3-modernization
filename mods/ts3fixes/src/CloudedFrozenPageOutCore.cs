@@ -247,6 +247,7 @@ namespace Ts3Fixes
 
         // drives an F iterator (one MoveNext = one step; it ends after the answer is stored by the iterator itself). cancel is read before
         // every step (household / selected / unknown-scope Sim on the lot): a non-null answer stops the run before that step.
+        // A step that yields false used its own slice (docs/416 §5, the sliced walk): the sim step ends there, budget left or not.
         public static int Drive(IEnumerator<bool> it, long budgetUs, FNow nowUs, FCancel cancel, out string cancelWhy, out int steps)
         {
             long t0 = nowUs();
@@ -257,6 +258,7 @@ namespace Ts3Fixes
                 if (cancelWhy != null) return kRunCancel;
                 steps++;
                 if (!it.MoveNext()) return kRunDone;
+                if (!it.Current) return kRunMore;
             }
             return kRunMore;
         }

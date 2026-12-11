@@ -16,7 +16,7 @@ namespace Ts3Fixes
     // scope (FarLotExempt) are never candidates; household-scope Sims and their route ends are the distance anchors.
     // Counters 6265-6270: scans, starts, outs, refused, cooldown waits, starts under memory pressure. 6279-6283 (docs/416 §5): max us of
     // one step of a trigger round, max us of one step of a job the trigger queued, pre-check refusals, starts only the memory-tight idle
-    // made ready, scans while memory was tight.
+    // made ready, scans while memory was tight; 6284: a triggered job's sliced walk found stale at a check (no page-out, retry).
     // Stutter (docs/416 §5): a round is sliced, RecloudTriggerCore.kSliceUs of sim-thread time per step: the lot scan, then the household
     // reference walk and each household-scope routing Sim's walk (RcReacher, the page-out's own walks), then one ready lot per step is
     // pre-checked with the page-out's refusal rules, read-only (RtPreRefusal). Only a lot that passes is queued; the job re-checks all.
@@ -52,6 +52,10 @@ namespace Ts3Fixes
         static void RtReset() { sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPending = 0; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
 
         static void RtMax(int slot, long us) { int[] c = PatchCounters(); int v = us > int.MaxValue ? int.MaxValue : (int)us; if (v > c[slot]) c[slot] = v; }
+
+        // docs/416 §5: a job the trigger queued (sRtPending) runs its F steps, its sliced walk and its drop slices at kSliceUs per sim step
+        static bool RtOurs(ulong id) { return id != 0 && sRtPending == id; }
+        static long RtBudget(ulong id, long us) { return RtOurs(id) ? RecloudTriggerCore.kSliceUs : us; }
 
         // CbStep around RcStep while a job of ours is pending: the job's own sim-thread cost per step (counter 6280)
         static void RtJobCost(long us) { RtMax(kRt2 + 1, us); }
@@ -92,7 +96,7 @@ namespace Ts3Fixes
                 p = new RtRound(); p.Force = force; p.Tight = HpTight(); p.Anchors = anchors;
                 if (p.Tight) c[kRt2 + 4]++;
                 p.Cam = CameraController.GetTarget(); p.Eye = CameraController.GetPosition();
-                p.Lots = new List<Lot>(LotManager.AllLots);
+                p.Lots = new List<Lot>(); foreach (Lot l in LotManager.AllLots) p.Lots.Add(l);
                 sRtRound = p;
                 return;   // the scan runs from the next step
             }
@@ -289,7 +293,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 return "recloud-auto: on=" + (RtOn() ? 1 : 0) + " scans=" + c[kRt] + " starts=" + c[kRt + 1] + " outs=" + c[kRt + 2] + " refused=" + c[kRt + 3]
                     + " cool=" + c[kRt + 4] + " tight=" + c[kRt + 5] + " pre-refused=" + c[kRt2 + 2] + " tight-early=" + c[kRt2 + 3] + " tight-scans=" + c[kRt2 + 4]
-                    + " max-step-us=" + c[kRt2] + " job-max-step-us=" + c[kRt2 + 1] + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
+                    + " max-step-us=" + c[kRt2] + " job-max-step-us=" + c[kRt2 + 1] + " stale=" + c[kRt2 + 5] + " round=" + (sRtRound == null ? "none" : sRtRound.Order == null ? "scan" : sRtRound.W < sRtRound.Walks.Count ? "walk" : "check")
                     + " pending=0x" + sRtPending.ToString("X16") + " last " + sRtLast;
             }
             return "recloud-auto: REFUSED unknown op " + op;
