@@ -86,11 +86,11 @@ Update: the native build compiled; its selftest failed on one old assert (op 2 m
 - Why it is safe [verified, Steam 1.67]: on an error 0xAB1030 skips the backup 0xAB0F80 and the copy over the save (0xAB1329 to 0xAB1375) and
   only copies the working file to `<name>.sims3.bad`; only OptionsModel.SaveGame shows an error, after `LoadSaveManager.SaveGame` returned;
   `BeginSaveObjects` makes a new writer and task collection each time; page-ins read the mod's own snapshot or the pinned original. Not run yet.
-- Native selftest of bb4e65c11 + the merge: running in this worktree, log `build/native.log` (it must end in "built"). clouded-carry.inl did
+- Native selftest PASS on the merge (native code = this head), asi in `build/native`. clouded-carry.inl did
   change after 211dd9a23, so carry-records must be rerun.
 
 Left, in order:
-1. Read `build/native.log`. Record the native mutants (Step 3 item 2 above).
+1. Record the native mutants (Step 3 item 2 above).
 2. `node tools/carry-records.ts <SV|IP|BP|FAR>.nhd --mutants` (copies: `carry1212` in the session scratchpad).
 3. Queue e and its repro `clouded-carrysave-e-bp` still expect the save to fail. CarryFailTest=1 must now give: `FAIL clouded: carry write`, then
    `clouded carry: save written again r=0` (logRequire + regexCases), `.bad` present, the save loads, `carry-held` / census clean. Its `same=prev` check
