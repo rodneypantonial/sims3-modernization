@@ -9938,3 +9938,15 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   born deck, cleared mid-trip if the link does not follow.
 - I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
   under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.
+
+## 835. Direct Sim save (2026-12-11, docs/1004; static, nothing built)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| V-835-1 | 1004 §0 | `SimDescription.SendSimHome` (no arguments) makes a missing Sim at its home lot; with a Sim present it makes none | SimDescription.cs:5234-5267 | - | - | - | verified (read) |
+| V-835-2 | 1004 §0 | EA itself saves an `AlwaysPersisted` world alarm owned by a SimDescription whose callback makes that Sim | SimDescription.cs:5316, :5337; AlarmManager.cs:997 | - | - | - | verified (read) |
+| V-835-3 | 1004 §3 | EA and NRaas sources never add an alarm with `SendSimHome` as callback, so any such alarm is ours | search of `game-copy/decompiled` and `nraas-src` | - | - | - | verified (search) |
+| V-835-4 | 1004 §4 | The working copy is closed at `0xAB12FD`; a false result of the call at `0xAB1363` leads to `0xAB1375` without the old save replaced | disassembly `0xAB12AF`-`0xAB13E2` | - | - | - | verified (read) |
+| I-835-1 | 1004 §0 | A save with these alarms, loaded without our mod, has every held NPC back within 30 sim-min | V-835-1, V-835-2 | docs/1004 stage 1 | every NPC exists once | one missing | open |
+| I-835-2 | 1004 §2 | A script Sim record with no native row loads as a Sim with no object | bind path, docs/26 §1.2 | none planned (way b dropped) | - | - | open |
+| I-835-3 | 1004 §6 | The fallback costs enough (300 ms and 5% of a save) to be worth replacing | one run: 1 held NPC, save 31.3 s | docs/1004 stage 0 | over both | under either: keep the fallback | open |
