@@ -198,7 +198,7 @@ const SHAPES: Shape[] = [
   ['CloudedIdentity.cs', 'E: station records cleared with the mark', /static void CiMarkClear\(\) \{ sCiMark\.Clear\(\); sCiMarkSet\.Clear\(\); sCbStations\.Clear\(\);/],
   ['CloudedEpCensus.cs', 'E: lot piece count from every MultiGameObjectPiece of the lot', /foreach \(ulong v in ids\) if \(GameObject\.GetObject\(new ObjectGuid\(v\)\) is MultiGameObjectPiece\) pieces\+\+;/],
   ['CloudedBorn.cs', '217: kept note leaves a keep row\'s live ids (native page-in) as lot content', /foreach \(GameObject g in spKept\) if \(!CloudedCore\.KeepLiveOriginal\(rowFlags, live != null && live\.ContainsKey\(g\.ObjectId\.Value\)\)\) spawns\.Add\(g\);/],
-  ['CloudedBorn.cs', '209: clear-ensure reads the row flags before its page-in', /int hidden = n - e\.Count - p\.Count - sp\.Count;[^\n]*\r?\n\s*uint rowFlags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\);/],
+  ['CloudedBorn.cs', '209: clear-ensure reads the row flags before its page-in', /int hidden = nk? - e\.Count - p\.Count - sp\.Count;[^\n]*\r?\n\s*uint rowFlags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\);/],
   ['CloudedBorn.cs', '217: clear-ensure notes kept spawns with the row flags and live ids', /CbKeptNote\(id, spKept, hidIds, rowFlags, live\);/],
   ['CloudedBorn.cs', '217: a keep row\'s live native-only ids leave the hidden ids', /foreach \(ulong v in new List<ulong>\(hidIds\.Keys\)\) if \(CloudedCore\.KeepLiveOriginal\(rowFlags, live\.ContainsKey\(v\)\)\) hidIds\.Remove\(v\);/],
   ['CloudedBorn.cs', '217: spawn hint note passes the row flags and the live ids read after the page-in', /CbKeptNote\(id, hint, null, k\.Flags, \(k\.Flags & CloudedCore\.kFlagKeeps\) != 0 \? CbKeepLiveRead\(id\) : null\);/],

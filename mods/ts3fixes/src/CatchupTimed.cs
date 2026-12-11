@@ -23,12 +23,10 @@ namespace Ts3Fixes
     //                                             logged at page-out and page-in, re-applied at page-in only if the engine reports them lost
     //   rank 3  kCloudedCatchUpStaleOnce          (CloudedCore.OnceStale, CloudedCatchUp.cs) a missed daily alarm with an active span
     //   rank 4  kCloudedProtestPage               StartImprovedProtest.Run pages its born lot in before the podium and signs are placed
-    //   rank 5  kWeatherStoneBind (EA bug fix)    WeatherStone.OnStartup binds sInstance to the loaded stone, a second saved stone is destroyed
     // Counters 6162-6169 (docs/registry.md fixes-6162): gift piles paged, protest lots paged, lights re-applied, lights found lost,
-    // stale once-fires skipped, stones bound, second stones destroyed, light records.
+    // stale once-fires skipped, (6167-6168 retired 2026-12-11 with kWeatherStoneBind, docs/924 §4), light records.
     // Household: a lot page-in only brings the vanilla lot back (born lots hold no household home). Lights are never re-applied to the
-    // active household's lot, an unknown scope counts as household. A stone is never destroyed while in use, summoning or on a
-    // household lot.
+    // active household's lot, an unknown scope counts as household.
     public static partial class Fixes
     {
         static bool TlOn(bool sub) { return sub && ShortcutOn("cloudedborn"); }
@@ -41,12 +39,6 @@ namespace Ts3Fixes
             if (st != null) Patch(st, "Run", Type.EmptyTypes, typeof(TlProtestHook), "RunHook", "RunOrig");
             Patch(typeof(Lot), "SetHolidayHouseLightsColor", new Type[] { typeof(bool), typeof(bool), typeof(ushort), typeof(float), typeof(float), typeof(float) },
                 typeof(TlHooks), "LightsHook", "LightsOrig");
-        }
-
-        // not under cloudedborn: the stone EA never binds after a load is an EA bug on every world
-        static void ApplyStoneBind()
-        {
-            Patch(typeof(WeatherStone), "OnStartup", Type.EmptyTypes, typeof(TlHooks), "StoneHook", "StoneOrig");
         }
 
         static void TlWorldQuit() { sTlLights.Clear(); }
@@ -117,20 +109,6 @@ namespace Ts3Fixes
             return k != null ? "ok lot=0x" + sTlCheckLot.ToString("X16") + " engine=" + (k.AreHolidayHouseLightsEnabled ? 1 : 0) : "FAIL no lot";
         }
 
-        // ---- rank 5: weather stone
-        static readonly FieldInfo sTlStoneInst = typeof(WeatherStone).GetField("sInstance", BindingFlags.NonPublic | BindingFlags.Static);
-
-        static void TlStone(WeatherStone self)
-        {
-            if (sTlStoneInst == null || self == null) return;
-            WeatherStone inst = sTlStoneInst.GetValue(null) as WeatherStone;
-            bool alive = inst != null && !inst.HasBeenDestroyed;
-            bool busy = self.IsSummoning || self.InUse || (self.LotCurrent != null && (self.LotCurrent.Household != null || TlHousehold(self.LotCurrent)));
-            int act = CatchupTimedCore.StoneBind(ShortcutOn("weatherstonebind"), alive, ReferenceEquals(inst, self), busy);
-            if (act == CatchupTimedCore.kStoneBind) { sTlStoneInst.SetValue(null, self); PatchCounters()[6167]++; DiagLine("weatherstonebind: bound the loaded stone n=" + PatchCounters()[6167]); }
-            else if (act == CatchupTimedCore.kStoneDrop) { self.SetToDestroy(); PatchCounters()[6168]++; DiagLine("weatherstonebind: second stone destroyed n=" + PatchCounters()[6168]); }
-        }
-
         public class TlHooks
         {
             // NpcParty.OnHappening (base, also reached by the overrides through base): costume, house, pool, feast and the rest
@@ -155,13 +133,6 @@ namespace Ts3Fixes
                 LightsOrig(bEnable, bMultiColored, lightsType, red, green, blue);
             }
             public void LightsOrig(bool bEnable, bool bMultiColored, ushort lightsType, float red, float green, float blue) { } // receives Lot.SetHolidayHouseLightsColor's original body
-
-            public void StoneHook()
-            {
-                StoneOrig();
-                try { TlStone((WeatherStone)(object)this); } catch (Exception) { }
-            }
-            public void StoneOrig() { } // receives WeatherStone.OnStartup's original body
         }
 
         // ---- rank 4: StartImprovedProtest.Run: `Target` is the protest lot (a park or the City Hall lot)

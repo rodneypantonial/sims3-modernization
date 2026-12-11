@@ -9805,6 +9805,22 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 
 ## 974. Clouding pins: away-readers of the pinned classes (2026-12-11, docs/990, `docs/clouding-pins-re-1211`, static only)
 
+## 987. WeatherStone lifecycle (2026-12-11, docs/924, `docs/weatherstone-re-1211`, static only)
+
+- [verified, decompiled] `WeatherStone.sInstance` is `[PersistableStatic(false)]`; `PersistStatic.Read` restores it with `ReadReference` on every load (`LoadFromMainMenuOnly` false). Refutes docs/370 §17.4 / §33 / §91 and docs/404 O14 ("never set on load") and the premise of `kWeatherStoneBind`.
+- [verified, decompiled] `TrySpawnWeatherStone` is reached only from `LiveModeState.Startup` (selected Sim present) and the intro tutorial end, through `Responder.TrySpawnWeatherStone` reflection; no world-start, alarm, season or travel caller. Corrects §800's "EA's world-start WeatherStone": the marked stone is the save's persisted stone.
+- [verified, decompiled] `WeatherStone.Dispose` nulls `sInstance` for the bound stone, so a re-cloud page-out of the stone's lot unbinds the singleton.
+- [verified, decompiled] `WeatherStone.SetToDestroy` acts only when EP7 is not installed, and `ShouldSpawn` requires EP7: `kWeatherStoneBind`'s drop branch (counter 6168) destroys nothing in any setup that spawns stones.
+- [inferred] When the born skip leaves the saved stone uncreated, `ReadReference` yields null, `sInstance` stays null and the first live-mode entry spawns a second stone (docs/370 §17). Check: clouded load of a save with a stone on a born lot: log `WeatherStone.Instance` before live mode (null) and the stone count after page-in (2).
+- [inferred] The `existing` answer of `CbForceSpawn` on China `0xADE5002A5306D280` was the world's single stone (EA's load-time replacement or a kept spawn) already beside the re-clouded lot's layer. Check: log the existing stone's id against the save's stone id and `sWsTags`.
+- [inferred] Meteor space rocks and spawner spawns are not singletons; tag/id attribution (§186, §196) is sufficient, pinning not needed (docs/924 §7.4).
+
+## 988. WeatherStone pin sources (docs/370 §215, docs/924 §4)
+- [verified, our code] No pre-skip native row reader exists in ts3native, so the docs/924 §4.1 class scan of layer rows is not built. A save whose stone lot is born with no sidecar and no mark falls back to an EA second spawn, which `cloudedstonecleanup` then removes.
+- [inferred] A stone paged in at live-mode entry (`CbPageIn` on the pin lot) has its script object before `StoneSettle` lists stones in the same call. If not, EA spawns one, and the next live-mode entry drops the extra idle one. Check: `stone-legacy` / `stone-pin` log order of `stonepin: paged` and `stonepin: bound`.
+
+## 989. Clouding pins: away-readers of the pinned classes (2026-12-11, docs/990, `docs/clouding-pins-re-1211`, static only)
+
 - [verified, decompiled 1.67] `Sim.GetOwnedAndUsableVehicle` falls back to the parked vehicles of `LotHome` from any lot (`GetMostExpensiveUsableParkedVehicle(LotHome)`); with nothing found an NPC gets `GetNpcVehicle()` in `Sim.GetVehicle`. A resident's car on a clouded home is replaced by a generic NPC car.
 - [inferred] A keep row of each vehicle + its holder (ParkingSpace / BikeRack / BroomStand) answers every away-reader as vanilla. Check: a keep-row resident leaving a venue drives the same car id as in a vanilla control.
 
@@ -9866,3 +9882,10 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 ## 986. Paged objects that referenced a kept object get the page copy of the reference (2026-12-11, docs/370 §217.6)
 
 - [inferred] A paged-out object that held a reference to a kept (live) object reads, after page-in, the page stream's copy of that reference, not the live object. Harmless only if no such reference exists on the kinds 1, 2, 4 lots (vehicle holder, urn, gangway) or the dangling-ref walk repairs it. Check: `ea-pins-recloud-1211` page-in census, dangling-ref walk and roundtrip census after the save + reload.
+
+## 820. WeatherStone keep row (2026-12-11, docs/370 §215.1, docs/414)
+
+- [verified, decompiled 1.67] `WeatherStone.CurrentWeatherStoneState` is public (`=> mWeatherStoneState`); `mFogEmitters` is a private `List<IGameObject>` (read by reflection; an unread field counts as busy).
+- [inferred] A stone record not on a keep row's cloud list loads at a born load and `PersistStatic` binds `sInstance` to it as vanilla (docs/414 I-809-1); first live check: `findclass WeatherStone n=1` after reload in `stone-keep`.
+- [inferred] The stone's slotted effects are script children (KeepPlan closure keeps them); native-only effect rows next to it are not on the lot query, so they load (fail-safe, §56.2).
+- [inferred] The §56.2 destination rule (SimRefers live scan) pages the stone lot in before a Sim summoning the stone needs the rest of the lot; the docs/414 §3.3 queue-time trigger would make it synchronous (not built).

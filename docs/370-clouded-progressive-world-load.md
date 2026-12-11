@@ -9065,6 +9065,63 @@ had already read nothing.
   `ea-1208w-fold-france-rerun3-1211` (France round trip only; requires `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and
   non-zero data-keyed readers on it), not armed. The Chateau du Landgraab door-fx `differs 1` still fails its roundtrip require.
 
+## 215. WeatherStone pin: the stone's lot never clouds (2026-12-11, `feature/clouded-stone-pin-1211`, built, NOT RUN)
+
+Builds docs/924 §4. Static only; no game run.
+- **Rule** [verified in our code]: `CloudedCore.LotFacts.StoneLot` (default `kNo`; only a named source sets `kYes`) and reason
+  `kWeatherStoneLot` = 28 (`kReasonCount` 29, `kApiVersion` 21). `Decide` and `RecloudDecide` return it right after the household-known
+  check, so the household rules still come first. `CldFacts` (every mark / save-row fact builder) and `RcFacts` fill it via
+  `CbStoneLotFact`: a live `WeatherStone` on the lot, or the pinned lot id. A lot walk that throws counts as `kYes` (refuse).
+- **Lot sources** (`CloudedCore.StonePinLot`): per-save sidecar first, then first-visit mark (`sCbMarkClasses` `.WeatherStone`). The sidecar
+  is a `# stone <lot>` comment line in the ts3native played-household file (`played.cpp`, lines `played: stone <lot>` / `played: stoneis <lot>`,
+  answer on op 6; the household parser skips comment lines). It is written after each successful save from `WeatherStone.Instance.LotCurrent`
+  (`DisposeSpread`), never inside the .sims3. **Native pre-skip row scan: not built**, because no pre-skip row reader exists. Fallback:
+  with no source, behaviour is as before (EA may spawn a second stone, and the cleanup below removes the extra one at the next live-mode entry).
+- **Live-mode entry** (`CbStoneHook.SpawnHook`, before EA decides whether to spawn): resolve the pin, page the pin lot in if it is born
+  (counter 6167), bind `sInstance` to the first idle stone if it is unbound (6167), then run the old-save cleanup. The §63 first spawn
+  (page the drawn lot in, then EA's placement) is unchanged; afterwards the live stone's lot becomes the pin (`stonepin: lot=... src=live(spawn)`).
+- **Old-save cleanup** `kCloudedStoneCleanup` (switch `cloudedstonecleanup`, default ON, needs `cloudedborn`): `CloudedCore.StoneKeep` /
+  `StoneDrops` keep the bound stone (else the first idle one) and `Destroy()` every other stone that is idle (not summoning, not in use,
+  no users) and on a known non-household lot. Never touched: household lots, the active lot, the active household's home, a lot with a
+  `HouseholdExempt` or player Sim on it, and unknown scope (no active household). With no keepable stone, nothing is dropped.
+  Counter 6168, line `stonecleanup: destroyed stone=... lot=... kept=...`.
+- **Retired** (deleted): `kWeatherStoneBind` (CatchupTimed rank 5, its `CatchupTimedCore.StoneBind`, CheckLiveMap case; counters 6167/6168
+  reassigned in docs/registry.md), the §194 `sWsTags` stone-made tagging, the §202 `StonePair` / `CbPageInStonePaired` / `StonePairedLine`,
+  the harness stone tag `sCbHarnessStones` and `RecloudCore.HarnessMade`, and the §90 `CbKeepLate` call for stones. `CbKeepLate` stays for its
+  other callers. The §186/§188 hidden carry has no stone-specific code: it stays, and a pinned lot never pages, so it never runs there.
+  Meteor (§196, `sMtTags`) and ObjectSpawner (`sSpMadeBy`) handling are unchanged (docs/924 §7.4).
+- **Offline proof**: `tools/selftest/cloudinggates` LOT area has the pin and refusal gates, source order, keep and drops cases, and 11 new
+  mutants (all killed, 131/131). The native `played-test.h` covers the `# stone` line parse.
+- **Builds**: `ts3fixes.package.clouded-stone-pin-1211-ea169` (against assemblies-ea169) and `ts3native.asi.clouded-stone-pin-1211-ea169`
+  (portable MSVC `build.cmd`), both parked in game-copy and listed in builds.json.
+- Repros (repros.json) `stone-pin` (China game 2, one stone, forced re-cloud, save + reload), `stone-first` (first spawn, save + reload) and `stone-legacy` (static note, no steps: no two-stone save known); `stone-force` and `clouded-timed-stone` (weatherstonebind) marked SUPERSEDED. No agent op exists for buy-mode toggles or a debug delete of the stone, so the pin / refusal / sidecar lines are checked by queue logRequire (regexes with regexCases in the queue). Queue `tools/harness/queues/ea-stone-pin-1211.json`: stone-pin, stone-first, 10 min BP; dry-run ok, NOT ARMED. `clouded-catchup-timed-1210*.json` still name `weatherstonebind` and carry a note (valid only against their older pinned builds). Builds registered in builds.json (commit c4de5b063).
+### 215.1 Rework: the stone lot clouds as a keep row (2026-12-11, Rodney's decision, built ts3fixes only, NOT RUN)
+
+**Design change.** Rodney (12-11, dev PR #3) overruled the whole-lot pin: the stone's lot clouds, the stone stays loaded in place
+through a keep row (§56, docs/413, docs/414 §3). Why it still fixes the root cause of docs/924: the stone never leaves the world,
+so `WeatherStone.sInstance` stays bound, `TrySpawnWeatherStone` returns at its guard on every live-mode entry and EA never spawns a
+second stone; the alarm, the listener, the map tags and the EP11 `InWorld` gate read the same live object as vanilla.
+
+- **Keep kind "weather stone"** (`CbKeepKind`, `CloudedCore.KeepStone`, own switch `kCloudedKeepWeatherStone`, ON with clouding,
+  needs `kCloudedKeepObjects`): the stone and its slotted children (KeepPlan parent closure) stay, the rest of the lot clouds; one
+  `keepkind: lot=.. kind=weather stone kept=k clouded=c` line per row. Only a calm stone (`StoneCalm`: ReadyForSummoning or Resting,
+  no `mFogEmitters`; an unread field is busy) on a lot that is not exempt (`hhExempt`: active household's home or household
+  unknown). A busy / exempt / switched-off stone keeps the lot whole through the StoneLot fact (the §215 pin, unchanged).
+- **Born path**: Decide's `kWeatherStoneLot` now enters the keep branch like `kPinned`; `CloudedCore.StoneKeptLift` clears the
+  StoneLot fact only when the row's kinds include the stone; Decide then runs every other rule again (household rules still refuse).
+- **Re-cloud**: `RecloudDecide` still refuses the stone lot (`kWeatherStoneLot`): a page-out destroys every lot object, the stone
+  with it, until the native re-cloud keep set exists (gap K3, §56.4, docs/414 §3.5, ~5-6 h native, shared with rabbit holes).
+  A paged-in stone lot therefore stays in until the next load, where its mark makes it a keep row again. Not the brief's
+  "re-cloud keeps the stone row": decision for Rodney (build K3 or accept).
+- **Kept from §215**: lot source (sidecar `# stone <lot>`, then mark), first-spawn `SpawnHook`, old-save cleanup
+  (`kCloudedStoneCleanup`), retirement of kWeatherStoneBind / StonePair / stone tags. `StoneSettle` pages the stone lot in only when
+  no stone is bound (a kept stone is live: no needless page-in at every live-mode entry).
+- **Household**: the stone is never changed; Sims summoning or using it page the lot in through the §56.2 destination rule
+  (SimRefers live scan, Sims on the lot). docs/414 §3.3's queue-time trigger is not built (open).
+- **Offline**: cloudinggates LOT 138/138 mutants killed (lift, busy, household, switch, fog); keepkinds stone glue scenarios (lot
+  born with stone + effect, rest clouded, 3 live-mode entries n == 1, busy / household / switch-off lots whole) + 4 mutants killed.
+- Repro `stone-keep` and queue `ea-stone-keep-1211` (dry-run, not armed); set `clouded-stone-keep-1211-ea169`.
+
 ## 217. Keep kinds from docs/990: resident vehicles (2026-12-11, `feature/clouded-pins-keep-1211`, built ts3fixes only, NOT RUN)
 
 docs/990 §3.3 / §4 rank 1 (155 lots held, 116 sole, all worlds). An NPC home pinned only by its resident vehicles becomes a §56 keep

@@ -440,7 +440,6 @@ namespace Ts3Fixes
             ApplyUnicornSpawnFail();   // docs/614 §4 (Scan84.cs)
             ApplyDataDiscPutBack();   // docs/614 §5 (Scan84.cs)
             ApplySpoilBroadcast();   // docs/615 §1 (Scan85.cs)
-            ApplyStoneBind();   // docs/404 rank 5 (CatchupTimed.cs)
             ApplyWeatherStoneRelisten();   // docs/615 §2 (Scan85.cs)
             ApplyBirthdayAgeRecord();   // docs/615 §3 (Scan85.cs)
             ApplyUnseenService();   // docs/628 (UnseenService88.cs)
@@ -2672,7 +2671,7 @@ namespace Ts3Fixes
                 case "unicornspawnfail": return Instantiator.kUnicornSpawnFail;  // docs/614 §4 (Scan84.cs), EA bug fix, off
                 case "datadiscputback": return Instantiator.kDataDiscPutBack;  // docs/614 §5 (Scan84.cs), EA bug fix, off
                 case "spoilbroadcast": return Instantiator.kSpoilBroadcast;  // docs/615 §1 (Scan85.cs), EA bug fix, off
-                case "weatherstonebind": return Instantiator.kWeatherStoneBind;  // docs/404 rank 5 (CatchupTimed.cs), EA bug fix, on
+                case "cloudedstonecleanup": return Instantiator.kCloudedStoneCleanup;  // docs/924 §4.4 (CloudedWeatherStone.cs), needs cloudedborn, on
                 case "weatherstonerelisten": return Instantiator.kWeatherStoneRelisten;  // docs/615 §2 (Scan85.cs), EA bug fix, off
                 case "unseenservice": return Instantiator.kUnseenService;  // docs/628 (UnseenService88.cs), unseen bar orders served at once, off
                 case "unseenloopskip": return Instantiator.kUnseenLoopSkip;  // docs/632 (LoopSkip632.cs), unseen allow-listed loops end early / step, off

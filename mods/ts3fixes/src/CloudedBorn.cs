@@ -240,6 +240,8 @@ namespace Ts3Fixes
         static bool CbKeepSetsOn() { return CbKeepOn() && Instantiator.kCloudedKeepRoleSets; }
         // docs/990 §3.4: empty-port gangways (own off switch kCloudedKeepGangways); a hull bound to a kept gangway pages the port in (PortHook)
         static bool CbKeepGwOn() { return CbKeepOn() && Instantiator.kCloudedKeepGangways; }
+        // docs/414 / docs/370 §215: the WeatherStone (own off switch kCloudedKeepWeatherStone); off = its lot stays whole (StoneLot fact)
+        static bool CbKeepStoneOn() { return CbKeepOn() && Instantiator.kCloudedKeepWeatherStone; }
         static string[] CbChain(GameObject g)
         {
             List<string> c = new List<string>();
@@ -259,6 +261,8 @@ namespace Ts3Fixes
             }
             if (CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)) return "vehicle";
             if (CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)) return "urnstone";
+            Sims3.Gameplay.Objects.Environment.WeatherStone ws = g as Sims3.Gameplay.Objects.Environment.WeatherStone;   // docs/414 §3.1: the stone stays live in place, sInstance stays bound
+            if (ws != null && CloudedCore.KeepStone(CbKeepStoneOn(), true, StoneCalmNow(ws), hhExempt)) return "weather stone";
             Sims3.Gameplay.Objects.Island.Gangway gw = g as Sims3.Gameplay.Objects.Island.Gangway;
             if (gw != null && CloudedCore.KeepGangway(CbKeepGwOn(), true, gw.GetHouseboat() != null, GameUtils.GetCurrentWorld() == WorldName.IslaParadiso, hhExempt || HbHouseholdSails())) return "gangway";
             return CloudedCore.KeepRoleKind(CbKeepSetsOn(), g is Sims3.Gameplay.Interfaces.IRoleGiver, CbChain(g), partners, hhExempt || !lot.IsCommunityLot);   // role sets: community lots only (the role-giver pin rule, CldHookPin)
@@ -488,6 +492,7 @@ namespace Ts3Fixes
             CxReset();   // docs/389 S2
             CxJobsReset();   // docs/370 §54.10: open catch-up runs end with their world
             CaReset();   // docs/391 MP-1
+            StoneReset();   // docs/924 §4 stone pin
             if (!CbLive()) return;
             CslArm();
             CdQuit();
@@ -571,12 +576,13 @@ namespace Ts3Fixes
                     // docs/370 sec. 56 kCloudedKeepObjects: a lot pinned only by kept kinds is born with them loaded. Sims on or bound
                     // for it page it in (SimRefers / SimsOn), never de-simmed: the desim lift is dropped for these lots.
                     List<ObjectGuid> cloudIds = null;
-                    if (r == CloudedCore.kPinned && hbUnit == 0 && CbKeepOn())
+                    if ((r == CloudedCore.kPinned || r == CloudedCore.kWeatherStoneLot) && hbUnit == 0 && CbKeepOn())   // §215: the stone lot tries its keep row
                     {
                         cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet);
                         if (cloudIds != null)
                         {
-                            f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;   // docs/990 §3.3: an NPC home's vehicle row keeps the §42 de-sim lift
+                            f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;
+                            f.StoneLot = CloudedCore.StoneKeptLift(f.StoneLot, sCbKeepKinds);   // a row without the stone keeps the lot whole   // docs/990 §3.3: an NPC home's vehicle row keeps the §42 de-sim lift
                             r = CloudedCore.Decide(f, vacantOn, VnOn());
                             if (r != CloudedCore.kCloudable) cloudIds = null;
                         }
@@ -1800,11 +1806,8 @@ namespace Ts3Fixes
             List<CloudedCore.FpRec> fpMark, fpNow = FpPageIn(lot, id, out fpMark);   // docs/370 §145: null unless kCloudedBornIdentity and a mark set
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
-            List<string> stonePaired = new List<string>(); CbPageInStonePaired(id, st, stonePaired);   // §202: the kept (harness / tagged) stone stands in for the marked one
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited
-            List<string> settleCls = st.Classes;
-            if (stonePaired.Count > 0) { settleCls = new List<string>(st.Classes); foreach (string c0 in stonePaired) settleCls.Remove(c0); }   // the paired stone is the kept one: no twin of itself
-            int twins = CbSettleKept(lot, id, settleCls, st.Ids);
+            int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
             int count = st.Count;
             uint census = lot != null ? st.Census : 0, worth = st.Worth;
             bool refill = (k.Flags & 4) != 0;
@@ -2364,7 +2367,6 @@ namespace Ts3Fixes
                 // rerun14: without this the saved stone was out of the world and NRaas ErrorTrap destroyed it on the reload (§22)
                 try { o.AddToWorld(); } catch (Exception) { }
                 if (!o.InWorld) { try { o.Destroy(); } catch (Exception) { } skips.Add(id.ToString("X16") + " not in world after add"); continue; }
-                if (cls == "WeatherStone" && sCbHarnessStones.Count < 64) sCbHarnessStones[o.ObjectId.Value] = true;   // §202: this stone is the harness's, not lot content
                 string r = "cloudedborn: spawn lot=0x" + id.ToString("X16") + " class " + cls + " left " + CbCount();
                 DiagLine(r);
                 return r;
@@ -2466,7 +2468,6 @@ namespace Ts3Fixes
                 listed++;
                 if (CbNotDone(lot.LotId)) { pending++; continue; }
                 CbLotState st = CbStateMk(lot, lot.LotId, rtSp ?? (rtSp = CbSpawned()), "roundtrip");   // without the random fruit and §104 R2 spawns, as marked
-                CbPageInStonePaired(lot.LotId, st, null);   // §202
                 CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");   // docs/370 sec. 65
                 int via = CloudedCore.RoundTripBase(sCbReloaded, sCbLoadSnap.ContainsKey(lot.LotId), sCbReloadIn.ContainsKey(lot.LotId), sCbPageIn.ContainsKey(lot.LotId));
                 if (via == CloudedCore.kRtSave)
@@ -2569,46 +2570,6 @@ namespace Ts3Fixes
                 if (j < 0) continue;
                 st.Classes.Add(st.Classes[j]); st.Lv.Add(st.Lv[j]); st.Ids.Add(merged[t]); st.Count++; n++;
                 CbDiag(CloudedCore.TreeLeftOutLine(id, merged[t], twins[t]) + " at=pagein");
-            }
-            if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
-            return n;
-        }
-
-        // docs/370 §202 (China roundtrip, SV 45/44): the harness stone (CbForceSpawn) or a TrySpawnWeatherStone one (sWsTags) kept beside
-        // the layer stands in for the marked stone the page-in no longer has (the test save's stone; no world file holds one, §202).
-        // Each marked stone id missing now is added back with its class and level, as many as tagged kept stones (each used once). An
-        // untagged kept stone, or more stones than tagged ones, pair nothing: the check still fails. Clouded, household-free lots only.
-        // shortcut: ids kept for the session (64), not cleared at a reload (the saved stone keeps its id); a miss only keeps the FAIL.
-        static readonly Dictionary<ulong, bool> sCbHarnessStones = new Dictionary<ulong, bool>();
-        static int CbPageInStonePaired(ulong id, CbLotState st, List<string> paired)
-        {
-            List<ulong> mark; List<string> cls, lv;
-            if (!sCbMarkIds.TryGetValue(id, out mark) || mark == null || !sCbMarkClasses.TryGetValue(id, out cls) || cls == null || cls.Count != mark.Count) return 0;
-            Lot lot = LotManager.GetLot(id);
-            if (lot == null || lot.Household != null) return 0;   // household and unknown scope: never touched
-            List<ObjectGuid> keep;
-            if (!sCbKept.TryGetValue(id, out keep) || keep == null || keep.Count == 0) return 0;
-            sCbMarkLv.TryGetValue(id, out lv);
-            Dictionary<ulong, bool> now = new Dictionary<ulong, bool>(); foreach (ulong v in st.Ids) now[v] = true;
-            List<int> missing = new List<int>();
-            for (int i = 0; i < mark.Count; i++) if (!now.ContainsKey(mark[i]) && cls[i].EndsWith(".WeatherStone")) missing.Add(i);
-            List<GameObject> tagged = new List<GameObject>();
-            foreach (ObjectGuid o in keep)
-            {
-                if (!sCbHarnessStones.ContainsKey(o.Value) && !sWsTags.ContainsKey(o.Value)) continue;
-                GameObject g = GameObject.GetObject<GameObject>(o);
-                if (g != null && !g.HasBeenDestroyed && g.GetType().Name == "WeatherStone") tagged.Add(g);
-            }
-            int n = CloudedEpCensusCore.StonePair(missing.Count, tagged.Count);
-            for (int t = 0; t < n; t++)
-            {
-                int i = missing[t];
-                bool live = false;
-                try { GameObject m = GameObject.GetObject<GameObject>(new ObjectGuid(mark[i])); live = m != null && !m.HasBeenDestroyed; } catch (Exception) { }
-                Vector3 p = tagged[t].Position;
-                st.Classes.Add(cls[i]); st.Lv.Add(lv != null && lv.Count == mark.Count ? lv[i] : cls[i] + "@L0"); st.Ids.Add(mark[i]); st.Count++;
-                if (paired != null) paired.Add(cls[i]);
-                CbDiag(CloudedCore.StonePairedLine(id, tagged[t].ObjectId.Value, mark[i], live, p.x, p.y, p.z));
             }
             if (n > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
             return n;

@@ -50,9 +50,6 @@ static class RecloudRandom
         {   // §202 harness stone and vacation pre-spawn objects: same proof, own reasons; a spawner's objects only while it is live
             ulong[] tg = new ulong[] { 0xAB };
             Converter<ulong, ulong> par = delegate (ulong id) { return id == 0xCD ? 0xABUL : 0UL; };
-            Chk(RecloudCore.HarnessMade("00000000000000AB:WeatherStone", tg, par) == "Harness.spawn", "202 harness: the tagged stone is made");
-            Chk(RecloudCore.HarnessMade("00000000000000CD:X", tg, par) == "Harness.part" && RecloudCore.HarnessMade("FX00000000000000AB.0000CDEF:X", tg, par) == "Harness.fx", "202 harness: its parts and effects");
-            Chk(RecloudCore.HarnessMade("00000000000000DD:WeatherStone", tg, par) == null, "202 harness: an untagged duplicate stone is growth (still FAIL)");
             Dictionary<ulong, ulong> mb = new Dictionary<ulong, ulong>(); mb[0xAB] = 0x51; mb[0xEE] = 0x52;
             Predicate<ulong> live = delegate (ulong sp) { return sp == 0x51; };
             Chk(RecloudCore.SpawnerMade("00000000000000AB:WeatherStone", mb, par, live) == "ObjectSpawner.spawn", "202 spawner: made by a live spawner");

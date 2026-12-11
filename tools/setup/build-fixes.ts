@@ -327,7 +327,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCatchUpCost value="True" />
     <kCloudedCatchUpFrameUs value="2000" />
     <kCloudedGenericCatchUp value="True" />
-    <kWeatherStoneBind value="True" />
+    <kCloudedStoneCleanup value="True" />
     <kCloudedAlarmPark value="True" />
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
@@ -340,6 +340,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedKeepRoleSets value="True" />
     <kCloudedKeepGangways value="True" />
     <kCloudedRecloudKeep value="True" />
+    <kCloudedKeepWeatherStone value="True" />
     <kCloudedNamedWarpTargets value="True" />
     <kCloudedReaderProxy value="True" />
     <kCloudedRabbitHoleHold value="True" />

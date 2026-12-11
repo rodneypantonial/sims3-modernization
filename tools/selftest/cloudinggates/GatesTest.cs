@@ -259,6 +259,45 @@ static class GatesTest
         f = Open(); f.Houseboat = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; Eq(CloudedCore.kHouseboat, CloudedCore.RecloudDecide(f), "re-cloud: household houseboat never");
         f = Open(); f.Occupied = CloudedCore.kYes; Eq(CloudedCore.kOccupied, CloudedCore.RecloudDecide(f), "re-cloud: NPC home stays without de-sim");
         f = Open(); f.ObjectsInUse = CloudedCore.kYes; Eq(CloudedCore.kObjectsInUse, CloudedCore.RecloudDecide(f), "re-cloud: objects in use");
+        // docs/924 §4 stone pin: the stone lot is never born (Decide) and never re-clouded (RecloudDecide); household rules still first
+        f = Open(); f.StoneLot = CloudedCore.kYes; Eq(CloudedCore.kWeatherStoneLot, CloudedCore.Decide(f), "stone pin: never born");
+        f = Open(); f.StoneLot = CloudedCore.kYes; Eq(CloudedCore.kWeatherStoneLot, CloudedCore.RecloudDecide(f), "stone pin: re-cloud refuses");
+        f = Open(); f.StoneLot = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; Eq(CloudedCore.kWeatherStoneLot, CloudedCore.RecloudDecide(f), "stone pin: de-sim never lifts it");
+        f = Open(); f.StoneLot = CloudedCore.kYes; Eq(true, CloudedCore.AllReasons(f, false).Contains(CloudedCore.kWeatherStoneLot), "stone pin: listed in AllReasons");
+        f = Open(); f.StoneLot = CloudedCore.kYes; f.HouseholdKnown = CloudedCore.kUnknown; Eq(CloudedCore.kUnknownFact, CloudedCore.RecloudDecide(f), "stone pin: unknown household still first");
+        // docs/414 / docs/370 §215 stone keep row: a row that keeps the stone lifts the StoneLot fact at birth; any other row does not
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, "rabbit hole+weather stone"); Eq(CloudedCore.kCloudable, CloudedCore.Decide(f), "stone keep: the kept stone lifts the stone lot at birth");
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, "vehicle"); Eq(CloudedCore.kWeatherStoneLot, CloudedCore.Decide(f), "stone keep: a row without the stone keeps the lot whole");
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, null); Eq(CloudedCore.kWeatherStoneLot, CloudedCore.Decide(f), "stone keep: no row keeps the lot whole");
+        f = Open(); f.StoneLot = CloudedCore.StoneKeptLift(CloudedCore.kYes, "weather stone"); f.HouseholdHome = CloudedCore.kYes; Eq(CloudedCore.kHome, CloudedCore.Decide(f), "stone keep: household rules still refuse after the lift");
+        Eq(true, CloudedCore.KeepStone(true, true, true, false), "stone keep: calm stone on a non-exempt lot is kept");
+        Eq(false, CloudedCore.KeepStone(false, true, true, false), "stone keep: switch off");
+        Eq(false, CloudedCore.KeepStone(true, true, true, true), "stone keep: household / unknown scope exempt");
+        Eq(false, CloudedCore.KeepStone(true, true, false, false), "stone keep: busy stone not kept");
+        Eq(false, CloudedCore.KeepStone(true, false, true, false), "stone keep: not a stone");
+        Eq(true, CloudedCore.StoneCalm(true, 0), "stone calm: ready / resting, no fog");
+        Eq(false, CloudedCore.StoneCalm(true, 2), "stone calm: fog emitters out = busy");
+        Eq(false, CloudedCore.StoneCalm(true, -1), "stone calm: unread fog = busy");
+        Eq(false, CloudedCore.StoneCalm(false, 0), "stone calm: summoning / after summon = busy");
+        f = Open(); Eq(CloudedCore.kCloudable, CloudedCore.RecloudDecide(f), "stone pin: default kNo keeps an open lot cloudable");
+        Eq(CloudedCore.kYes, CloudedCore.StoneLotFact(true, 5, 0), "stone fact: live stone on the lot");
+        Eq(CloudedCore.kYes, CloudedCore.StoneLotFact(false, 5, 5), "stone fact: pinned lot, stone not loaded");
+        Eq(CloudedCore.kNo, CloudedCore.StoneLotFact(false, 5, 6), "stone fact: another lot");
+        Eq(CloudedCore.kNo, CloudedCore.StoneLotFact(false, 0, 0), "stone fact: no pin, lot 0");
+        int src;
+        Eq(7UL, CloudedCore.StonePinLot(7, 9, out src), "stone source: sidecar first"); Eq(CloudedCore.kStoneSrcSidecar, src, "stone source: sidecar named");
+        Eq(9UL, CloudedCore.StonePinLot(0, 9, out src), "stone source: mark second"); Eq(CloudedCore.kStoneSrcMark, src, "stone source: mark named");
+        Eq(0UL, CloudedCore.StonePinLot(0, 0, out src), "stone source: none"); Eq(CloudedCore.kStoneSrcNone, src, "stone source: none named");
+        // docs/924 §4.4 old-save cleanup: keep the bound stone (else the first idle), drop only idle stones on known non-household lots
+        int N = CloudedCore.kNo, Y = CloudedCore.kYes, U = CloudedCore.kUnknown;
+        Eq(1, CloudedCore.StoneKeep(1, new bool[] { true, false, true }), "stone keep: the bound one, even busy");
+        Eq(2, CloudedCore.StoneKeep(-1, new bool[] { false, false, true }), "stone keep: first idle when unbound");
+        Eq(-1, CloudedCore.StoneKeep(-1, new bool[] { false, false }), "stone keep: none idle");
+        Eq("0,3", string.Join(",", CloudedCore.StoneDrops(1, new bool[] { true, true, true, true }, new int[] { N, N, Y, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: never the kept one, never a household lot");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(0, new bool[] { true, true }, new int[] { N, U }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: unknown scope never");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(0, new bool[] { true, false }, new int[] { N, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: busy never");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(-1, new bool[] { true, true }, new int[] { N, N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: none kept = none dropped");
+        Eq("", string.Join(",", CloudedCore.StoneDrops(0, new bool[] { true, true }, new int[] { N }).ConvertAll(i => i.ToString()).ToArray()), "stone drops: mismatched lists = none");
         // NPC home row (flag 2): only with a known household state and no household / active claim
         f = Open(); f.Residential = CloudedCore.kYes; f.Occupied = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; Eq(true, CloudedCore.VacantRow(f, false), "vacant row: NPC home under de-sim");
         f = Open(); f.Residential = CloudedCore.kYes; f.Occupied = CloudedCore.kYes; f.DesimClear = CloudedCore.kYes; f.HouseholdKnown = CloudedCore.kUnknown; Eq(false, CloudedCore.VacantRow(f, false), "vacant row: household state unknown");
