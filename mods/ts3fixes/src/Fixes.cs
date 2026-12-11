@@ -3154,6 +3154,7 @@ namespace Ts3Fixes
                 case "farobjshadow": return Instantiator.kFarObjShadow;  // docs/358 diagnostic, off
                 case "farobjlot": return Instantiator.kFarObjLot;  // docs/358 §9 (FO-4), off
                 case "farobjapply": return Instantiator.kFarObjApply;  // docs/358 section 12 (FO-7), off
+                case "fo6oracle": return Instantiator.kFarFo6Oracle;  // docs/385 §9 (far-stack step 3) diagnostic, off
                 case "farobjfire": return Instantiator.kFarObjFire;  // docs/358 section 18 (FO-11), off
                 case "farobjlotshadow": return Instantiator.kFarObjLotShadow;  // docs/358 section 10 (FO-5) diagnostic, off
                 case "farobjpulseprobe": return Instantiator.kFarObjPulseProbe;  // docs/358 diagnostic, off

@@ -165,6 +165,7 @@ namespace Ts3Fixes
             public bool Sj, Cost;
             public int NeverSkip, Threw, SjSkip, SjGrow, SjUpd, ObjsIn, FiresOut, FishFires, Stale, Timers, ParkMax;
             public readonly List<object> Parked = new List<object>();
+            public List<object[]> Fo6; public int Fo6Refused;   // docs/385 §9 FO-6 oracle (FarFo6Oracle.cs): rows read before the replay
         }
         static readonly List<CxJob> sCxJobs = new List<CxJob>();
         static int sCxCostKill = -1;   // ts3native [Clouded] CatchUpCost=0 (q 17), asked once a session; an older ts3native answers 0
@@ -198,6 +199,7 @@ namespace Ts3Fixes
             job.Cost = CxCostOn();
             job.Cache = new CloudedCore.CatchUpCache(job.Cost);
             job.ObjsIn = objs.Length;
+            Fo6Pre(job, mgr, now);   // docs/385 §9: check-only oracle, debug switch fo6oracle (off); after the scope exits, before the replay
             job.FiresOut = Instantiator.kCloudedCatchUpFireDamp ? CxFireDamp(lot) : 0;   // §54.7: before the replay, so no fire alarm once-fires
             Dictionary<object, AlarmTimerCallback> cbs = new Dictionary<object, AlarmTimerCallback>();
             Dictionary<string, int> fired = job.Fired;
@@ -374,6 +376,7 @@ namespace Ts3Fixes
             foreach (KeyValuePair<string, int> f in j.Fired) mech.Add(f.Key + ":" + f.Value);
             mech.Sort(StringComparer.Ordinal);
             int fires = j.St.Fires + j.FishFires;
+            Fo6Post(j);   // docs/385 §9: compares the state after the replay with FO-6's prediction, log only
             return "mechanisms=" + (mech.Count > 0 ? string.Join(",", mech.ToArray()) : "none") + " " + j.Head + " fires=" + fires + " moved=" + shifts.Count
                 + " plants=" + plants + " plants-without-alarm=" + noAlarm + " objs=" + j.ObjsIn + "->" + objsNow + " lost=" + Math.Max(0, j.ObjsIn - objsNow)
                 + (j.Sj ? " season-skip=" + j.SjSkip + " season-grow=" + j.SjGrow + " season-upd=" + j.SjUpd : "") + (j.FiresOut > 0 ? " fires-out=" + j.FiresOut : "") + (j.NeverSkip > 0 ? " never-skip=" + j.NeverSkip : "") + (j.Stale > 0 ? " stale-skipped=" + j.Stale : "") + (j.St.Capped ? " capped" : "") + (j.Threw > 0 ? " threw=" + j.Threw : "") + CeTail(j.Coops.Count, j.Fired)
