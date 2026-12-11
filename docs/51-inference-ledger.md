@@ -9938,3 +9938,15 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   born deck, cleared mid-trip if the link does not follow.
 - I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
   under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.
+
+## 836. Additions 2026-12-11 (docs/handoff/desimsave-1211.md, NPCs made before a save)
+
+- V-836-1 [verified, decompiled] A leftover fade alarm cannot destroy the remade Sim: the timer's callback is bound to the OLD Sim
+  object and destroys that object's own id; `GameObject.Dispose` clears it (`AlarmManager.OnDispose` nulls the callback),
+  `AlarmManager.Write` skips null callbacks, and `Simulate` drops a timer whose target has no proxy.
+- V-836-2 [verified, V-631-10 + decompiled] `Sim.Destroy` leaves `SimDescription.CreatedSim` set until the next script tick's drain,
+  and `SimDescription.Instantiate` returns a non-null `CreatedSim` as it is. So destroy + remake in one frame remakes nothing.
+- I-836-1 [inferred] `Simulator.Sleep(0)` inside the save forwarders runs that drain before it returns (EA itself sleeps there before
+  `SaveTravel`, GameStates.cs:1642). Test: mid-fade save repro logs `desimsave: ... refused 0 simless-by-us 0`, N > 0.
+- I-836-2 [inferred] `Objects.IsValid` is false right after `Destroy` (native map only, V-660-60c) and true for every live Sim.
+  Test: no `save REFUSED` line in the same repro.
