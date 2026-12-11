@@ -9606,3 +9606,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 - [verified, code] `CbMark` runs at the end of `WbCompleteHook`, after `WbCompleteOrig` (EA's `StartupComplete`, which destroys every world-builder data object); the §213 live query in `CbKeepCloud` therefore found none: `wbd=0` on all 5 France keep rows in foldfd.
 - [verified, native source comment, clouded.cpp §56 block] On a keep row a record whose id is not on the cloud list loads at world load and, at the page-in, is created with a fresh id and destroyed as a twin.
 - [inferred] The data object ids seen just before `StartupComplete` are the world-file record ids the native keep list matches (no `ReplaceWithCorrectInstanceIfNecessary` swap at `StartupBegin` on these lots). Check: foldfe rerun3 must show `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and non-zero data-keyed readers; `wbd>=1` with readers still 0 means the snapshot id is a replacement id (then the native keep list needs a type rule).
+
+## 800. EA's world-start WeatherStone can be in a China first-visit mark (2026-12-11, docs/370 §202.2, `bugfix/ea-stone-repro-1211`)
+
+- [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
+- [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.

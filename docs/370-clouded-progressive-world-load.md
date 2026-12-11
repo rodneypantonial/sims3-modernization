@@ -8783,6 +8783,15 @@ Found in the 1208t IP houseboat-dock run: a lot paged in whole by a unit partner
 
 `RecloudCore.HarnessMade` (`sCbHarnessStones`, tagged at spawn) and `SpawnerMade` (`sSpMadeBy`, filled in `CbVacationPreSpawn` by an `mObjectSet` diff, cleared with `sWsTags`, spawner must be live) name who made a kept stone; `RcFinish` calls both; the stone-made diag line carries `=Harness.` / `=ObjectSpawner.`. Regex `STONEMADE` in `clouded-objdiff.ts` (regexCases).
 
+### 202.2 Forced repro `stone-force` on EA 1.69 (2026-12-11, `bugfix/ea-stone-repro-1211`, harness + queue only, NOT RUN)
+
+Why: no China sweep lot held a weather stone, so neither `recloud stone-made` nor `cloudedborn stone-paired` ever matched on EA.
+Trigger conditions [verified, source]:
+- `recloud stone-made lot=.. <id>:<class>=X.spawn|part|fx` (`RcFinish`, CloudedRecloud.cs): at the page-in of a re-clouded lot (`sRcLots`), a census line new since its page-out whose id, FX owner or slot parent is tagged: `sWsTags` (EA's or our spawn made while any lot is out, needs `kCloudedWeatherStone`), `sMtTags` (meteor), `sCbHarnessStones` (`CbForceSpawn`) or `sSpMadeBy` (vacation pre-spawn, spawner live). A stone placed before the page-out is in the page-out census and logs nothing.
+- `cloudedborn stone-paired` (`CbPageInStonePaired`, CbFinish page-in and roundtrip): non-household lot whose first-visit mark (`sCbMarkIds`, kept across world loads, cleared only by a new `CbMark`) holds a `.WeatherStone` id missing now, and a kept spawn (`sCbKept`) that is a live WeatherStone tagged in `sCbHarnessStones` or `sWsTags`. No China world file holds a stone (§202), so the mark holds one only if EA's world-start stone sits on a lot at the mark [inferred, docs/51 §800].
+Repro (`tools/harness/repros.json` `stone-force`, STRESS / FORCED): clouded-integ-china mark trip and born trip (`findclass:WeatherStone` at the mark as evidence), fill to left 0, `recloud` (RcPick, RecloudDecide refuses household / selected / unknown scope), `status left 1`, `spawn` must answer `class WeatherStone left 1` (the only born-index lot is the re-clouded one), `recloud-in`, left 0 within 300 s, save, reload, `findclass` n>=1, `roundtrip differs 0 pending 0`. Fail fast: re-cloud refused, left not 1, stone not placed in 180 s, page-in not done in 300 s.
+Queue `tools/harness/queues/ea-stone-force-1211.json` (set `clouded-1208w-ea169-foldfe`, correctness only): requires `recloud out`, the WeatherStone spawn line, `stone-made` and `recloud in .. census=equal`; forbids `census=differs` and `grew=`. `stone-paired` is not required: no op places the harness stone on the marked-stone lot (a `spawn:<lot>` / `spawn-marked` ts3fixes op would, decision for Rodney).
+
 ## 206. Unit hull loses its port after a houseboat unit round trip (2026-12-10, `bugfix/ea-hbdock-triage-1210`, built, NOT RUN)
 
 Found in the EA IP hbdock rerun (`ea-hbdock-rerun-1210`, set clouded-1208t-ea169-natdefer-qd2, SlicedPageIn=1): after `recloud-unit-npc` (unit 1, houseboat lot
