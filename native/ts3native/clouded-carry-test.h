@@ -155,11 +155,17 @@ static void TestClCarryFail() {  // a post-pick failure: EA's own write runs onc
     c.id = id, c.rec = rec, c.size = 8, c.tab.n = 0;
     const int markN = g_clCarryMarkN, lotN = g_clCarryLotN, ft = g_clCarryFailTest;
     g_clCarryMark[0] = id, g_clCarryMarkN = 1, g_clCarryLot[0] = &c, g_clCarryLotN = 1, g_clCarryFailTest = 1;
+    const ClLot set0 = g_clSet[0];
+    const int setN = g_clSetN;
+    g_clSet[0].id = id, g_clSetN = 1;
     ctx[0x14 / 4] = 1, g_clCarryFakeWrites = 0;
     ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);
     assert(g_clCarryFakeWrites == 1 && (ctx[0x14 / 4] & 0xFF) == 0);
     g_clCarryMarkN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // not marked: EA's write, flag kept
     assert(g_clCarryFakeWrites == 2 && (ctx[0x14 / 4] & 0xFF) == 1);
+    g_clCarryMarkN = 1, g_clSetN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // marked but paged in since (docs/1005 section 1): EA's write, flag kept
+    assert(g_clCarryFakeWrites == 3 && (ctx[0x14 / 4] & 0xFF) == 1);
+    g_clSet[0] = set0, g_clSetN = setN;
     g_clCarryMarkN = markN, g_clCarryLotN = lotN, g_clCarryFailTest = ft, g_clCarryCur = NULL;
 }
 static void TestClCarryFile() {  // ClCarryFileRes: header + index + the one resource read from saveload-source.nhd (temp root)

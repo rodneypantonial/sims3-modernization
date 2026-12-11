@@ -337,7 +337,7 @@ static void __fastcall ClCarryWrite(DWORD lot, DWORD, DWORD ctx, DWORD keytab, D
     ClU64 id = 0;
     bool marked = false;
     __try { id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32; } __except (EXCEPTION_EXECUTE_HANDLER) { id = 0; }
-    for (int i = 0; id && i < g_clCarryMarkN; i++) if (g_clCarryMark[i] == id) marked = true;
+    for (int i = 0; id && i < g_clCarryMarkN; i++) if (g_clCarryMark[i] == id) marked = ClFind(g_clSet, g_clSetN, id) >= 0;  // paged in after the pick: EA writes the live lot
     ClCarryLot* c = marked ? ClCarryGet(id) : NULL;
     bool emit = false, keysOk = false;
     int rc = -1;

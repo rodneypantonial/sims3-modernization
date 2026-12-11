@@ -70,7 +70,19 @@ Born and re-clouded lots have no managed objects while out, so `PersistWriter.Ad
 - Key-table bucket order (I-827-4): byte-equal only with the same local=1 inserts; the replay redoes them. Round-trip diff.
 - Untested code live: closed by `[Clouded] CarrySaveArmed` (default 0 everywhere): without it no thunk and op 0 answers 0.
 
+Added 2026-12-11 (seventh / eighth agent):
+- Save-complete (`kCloudedSaveComplete`, ON) pages every out lot in at every save and would cancel the carry: fixed in §9, the
+  five queues forbid `clouded carry: carried lot paged in`.
+- A lot that pages in after the pick by any path must not be written from its old record: `SbPagedNote` drops the managed mark and
+  native `ClCarryWrite` honours a mark only while the lot is still in the out set.
+- Round trip after a carry save: the carried lots stay out, so "pending 0" can only hold after a save without carry (b2).
+
 ## 6. Static review
+
+Save-complete skip (2026-12-11, read against docs/1005 §1): `CslPageInDeferred` (the pick) runs before `ScPageInAll` in every pass of
+`SbPass`; the skip reads the same `sCarry` the pick fills; a lot carry refused is not in `sCarry`, so it pages in as before.
+`g_clSet` loses a row only when the native page-in took (`rc == 0 || now != 0`), so the thunk's set check matches the live state.
+Household, selected and unknown scope are untouched: `CarryExempt` still decides the pick, the skip only follows it.
 
 Diff vs this doc (2026-12-11, writer built): `ClCarryWrite` matches §7 and docs/51 §827: `__fastcall(lot, edx, ctx, keytab, ioset)`
 cleans 3 stack args (`ret 0xC`, EA pushes ecx, edx, edi = ioset, keytab, ctx); key replay order {instLo, instHi, type, group}
@@ -137,3 +149,16 @@ Effort: a re-serializer, not an append. ~2-3 agent days of build (walker ~1 day,
 Original idea, for the record: for born / re-clouded lots, rebuild held managed objects from the cached blob with `PersistReader` at save (a read-only dry load,
 no world objects) and feed them to `AddObject` as in v1: reuses EA's own serializer for relocation; needs a proof that a
 dry-deserialized object can be written without a proxy (static check of `PersistWriter.AddObject` paths).
+
+## 9. Save-complete and the save numbers (2026-12-11, built, NOT RUN)
+
+- Fix (docs/1005 §1): `ScPageInAll` skips a lot carry took for this save. Selftest savecomplete: 4/4 carry-skip mutants killed;
+  native `TestClCarryFail`: a marked lot that paged in since gets EA's own write and the save is not failed.
+- Report-only numbers, two log lines, shown in the verdict of a job with `memAtLoad: true`:
+  `save-report: kind=<save|travel save> carried= pagedin= sims=A>B r= <lot:why/carry reason>` (ts3fixes) and
+  `save: memory peak: free before > worst > after ...` (ts3native `[UserDiag] SaveMemPeakMs`, default 0; the queues set 250).
+  `pagedin` still counts born and re-clouded lots: v1 carries only save-load deferred ones.
+- Queues: (a) also overwrites a1 back to back and runs a second world (Sunset Valley); its round trip counts the carried lots as
+  pending. (b) also loads the carry save with neither ts3native nor ts3fixes (b3). (d) no longer forbids a carry write at d1 (the
+  untouched lots are carried there); it forbids a carry at the travel save.
+- Still not covered: memory comparison by number (b1 against b2 is report only).

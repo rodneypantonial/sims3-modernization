@@ -1,10 +1,10 @@
 {
   "name": "clouded-carrysave-d-1211",
-  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1211, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1211b); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (d) fallback: travel save pages every F lot in (why=travel, counter 6286 twin), never a carry write. Touched-lot fallback: carry-touch / carry-touchcheck.",
+  "note": "Clouded carry-save (docs/1001, builds asi|ini|fixes|agent.clouded-carry-save-1211, Apex + bridge Bin state apex). Correctness only (switch read-back, scriptErrorsMax 0, household deferred 0). NOT RUN. Switches: [Clouded] CarrySave=1 and CarrySaveArmed=1 (ini overrides; shipped default of Armed is 0), ts3fixes shortcut cloudedcarrysave (kCloudedCarrySave, on in the package). Read-backs: counters 6285-6288 via patches (cloudedcarry_carried/fallback/refused/kb, ts3agent .clouded-carry-save-1211d); (a) carry_diff byte-diffs the carried 0x4D1A5589 record / 0x05ED1226 / 0xB125533A; (c) carry-t0 T0 read-back. (d) fallback: travel save pages every F lot in (why=travel, counter 6286 twin), never a carry write. Touched-lot fallback: carry-touch / carry-touchcheck. 2026-12-11: save-complete skips carried lots (docs/1005 section 1); a carried lot that pages in during a save fails the job.",
   "gateBranch": "feature/clouded-carry-save-1211",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1211b",
+  "agentPackage": "game-copy/ts3agent.package.clouded-carry-save-1211d",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
       "match": [
@@ -436,15 +436,32 @@
       "noMatch": [
         "{\"cloudedcarry_fallback\":0,\"cloudedcarry_refused\":0}"
       ]
+    },
+    "clouded carry: carried lot paged in lot=": {
+      "match": [
+        "clouded carry: carried lot paged in lot=0x0908001D21C2C960 why=savecomplete"
+      ],
+      "noMatch": [
+        "clouded carry: page in lot=0x0908001D21C2C960 why=travel try=1"
+      ]
+    },
+    "save-report: kind=travel.* carried=[1-9]": {
+      "match": [
+        "ts3fixes: save-report: kind=travel save carried=2 pagedin=0 sims=40>40 r=0"
+      ],
+      "noMatch": [
+        "ts3fixes: save-report: kind=travel save carried=0 pagedin=3 sims=40>40 r=0",
+        "ts3fixes: save-report: kind=save carried=2 pagedin=0 sims=40>40 r=0"
+      ]
     }
   },
   "jobs": [
     {
       "id": "bp-carrysave-fallback-travel",
       "note": "[carrysave-d] travel save: page in why=travel, no carry write. + touched lot: carry-touch places a stereo on a held lot, save d1 pages it in (why=touched), reload, carry-touchcheck finds the stereo (found=1).",
-      "asi": "game-copy/ts3native.asi.clouded-carry-save-1211",
-      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211c",
+      "asi": "game-copy/ts3native.asi.clouded-carry-save-1211d",
+      "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1211d",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1211d",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -462,7 +479,8 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Clouded.SaveLoad": 1,
         "Clouded.CarrySave": 1,
-        "Clouded.CarrySaveArmed": 1
+        "Clouded.CarrySaveArmed": 1,
+        "UserDiag.SaveMemPeakMs": 250
       },
       "run": {
         "repro": "clouded-carrysave-d-bp"
@@ -517,11 +535,13 @@
         "^FAIL clouded: carry write lot=0x[0-9A-F]{16} ": 0,
         "clouded carry: refuse lot=": 0,
         "clouded carry: pick threw": 0,
-        "clouded: carry write lot=": 0
+        "clouded carry: carried lot paged in lot=": 0,
+        "save-report: kind=travel.* carried=[1-9]": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
-      ]
+      ],
+      "memAtLoad": true
     }
   ]
 }

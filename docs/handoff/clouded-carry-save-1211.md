@@ -112,3 +112,8 @@ NOT covered: second world, good overwrite, back-to-back saves. Memory: no number
   fold put the op 10 start, `sSbPagedIn.Clear()` and the first Sim count BEFORE DsBeforeSave (so "sims=" counts the made NPCs), and call
   `CloudedIc.Carry(10, 1, 0)` on the refuse path (else the sampler runs 10 min).
 - Double work: none on lots. Cost adds up: every remade NPC is a Sim built at the save, against the low-memory goal; measure it.
+
+## Eighth agent (2026-12-11)
+- Save-complete skip built (docs/1001 §9), builds `.clouded-carry-save-1211d`, the five queues repinned with the save numbers, extra
+  jobs: overwrite / back-to-back (a), second world (a, `sv-carrysave-roundtrip`), load without our mods (b3).
+- "What must PASS" stays as above; the second world, overwrite, back-to-back and no-mod rows are now jobs of (a) and (b).

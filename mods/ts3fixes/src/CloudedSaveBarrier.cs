@@ -84,7 +84,15 @@ namespace Ts3Fixes
 
         // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
         static readonly Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
-        static void SbPagedNote(ulong id, string why) { if (!sSbPagedIn.ContainsKey(id)) sSbPagedIn[id] = why + CarryWhyOf(id); }
+        static void SbPagedNote(ulong id, string why)
+        {
+            if (!sSbPagedIn.ContainsKey(id)) sSbPagedIn[id] = why + CarryWhyOf(id);
+            if (sCarry.Remove(id))   // docs/1001: live now, so EA writes it (native: no longer in the set); never expected, the queues forbid this line
+            {
+                string l = "clouded carry: carried lot paged in lot=0x" + id.ToString("X16") + " why=" + why;
+                ShortcutLog(l); DiagLine(l);
+            }
+        }
         static int SbSims() { try { return Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>().Length; } catch (Exception) { return -1; } }
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }

@@ -298436,8 +298436,8 @@
     "bug": "docs/1001 clouded carry-save (LAZY): a save keeps save-load deferred lots out, record carried with patched indexes",
     "fix": "ts3native clouded-carry.inl (0xAB4A06 thunk) + ts3fixes CloudedCarry.cs kCloudedCarrySave (cloudedcarrysave)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-11). Bridgeport (docs/370 §10.3 second Steam world, many community lots): plain save -> reload (F lots) -> CARRY save a1 (no page-in) -> reload a1 -> page one lot in (equal to census) -> save a2 (all in) -> round trip vs the vanilla census (object count per carried lot, differs 0) -> reload a2.",
-    "expect": "carry lot ready; carry write OK; saved lots>0; after the carry save deferred still >0; reload pages the carried lots in equal to the census; round trip differs 0 pending 0; deferred 0 after a2; household deferred 0",
+    "note": "NOT RUN (2026-12-11). Bridgeport (docs/370 §10.3 second Steam world, many community lots): plain save -> reload (F lots) -> CARRY save a1 (no page-in) -> reload a1 -> page one lot in (equal to census) -> save a1 again (overwrite, back to back) -> save a2 (the rest carried again) -> round trip vs the vanilla census (object count per carried lot, differs 0) -> reload a2.",
+    "expect": "carry lot ready; carry write OK; saved lots>0; after the carry save deferred still >0; reload pages the carried lots in equal to the census; round trip differs 0 (pending = lots still carried, not paged in); household deferred 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -298648,6 +298648,22 @@
         "note": "byte-diff gate (docs/1001 §5): every carried lot's record, key table and lot data in the new save equal the page-out cache (saveload-source.nhd) except the patched index fields"
       },
       {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-a1"
+        },
+        "waitS": 90,
+        "note": "normal overwrite of the same save, back to back with the carry save: the F lots are carried again"
+      },
+      {
+        "cmd": "carry_diff",
+        "args": {
+          "name": "CloudedCS-a1"
+        },
+        "mustMatch": "^carrydiff CloudedCS-a1 lots=([1-9][0-9]*) rec=\\1/\\1 keys=\\1/\\1 lotdata=\\1/\\1 patched=[0-9]+$",
+        "note": "byte-diff gate again on the overwritten save"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -298752,7 +298768,7 @@
           "name": "CloudedCS-a2"
         },
         "waitS": 90,
-        "note": "all remaining carried lots page in at this save (no carry: the lots are the F lots of a1 re-saved; carry may repeat, counted in the log)"
+        "note": "the remaining lots are carried again, the paged-in lot is written live"
       },
       {
         "cmd": "reflect_call",
@@ -298762,7 +298778,7 @@
             "saveload-roundtrip"
           ]
         },
-        "mustMatch": "cloudedborn: saveload-roundtrip listed ([1-9][0-9]*) equal \\1 differs 0 pending 0",
+        "mustMatch": "cloudedborn: saveload-roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+",
         "note": "object count and content per carried lot equal to the census"
       },
       {
@@ -298785,6 +298801,441 @@
         "cmd": "load_save",
         "args": {
           "file": "CloudedCS-a2.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload a2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "live play with the carried lots"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left \\d+ .* loadnow 0 savefail 0"
+      }
+    ]
+  },
+  {
+    "id": "clouded-carrysave-a-sv",
+    "switches": ["cloudedcarrysave"],
+    "bug": "docs/1001 clouded carry-save (LAZY): a save keeps save-load deferred lots out, record carried with patched indexes",
+    "fix": "ts3native clouded-carry.inl (0xAB4A06 thunk) + ts3fixes CloudedCarry.cs kCloudedCarrySave (cloudedcarrysave)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-11). Sunset Valley, the second world of the carry-save matrix: plain save -> reload (F lots) -> CARRY save a1 (no page-in) -> reload a1 -> page one lot in (equal to census) -> save a1 again (overwrite, back to back) -> save a2 (the rest carried again) -> round trip vs the vanilla census (object count per carried lot, differs 0) -> reload a2.",
+    "expect": "carry lot ready; carry write OK; saved lots>0; after the carry save deferred still >0; reload pages the carried lots in equal to the census; round trip differs 0 (pending = lots still carried, not paged in); household deferred 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): every lot loads; cloudedborn marks the skip list, nothing born"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "first visit: no born lots"
+      },
+      {
+        "cmd": "vacate_home",
+        "args": {
+          "count": 2,
+          "force": true
+        },
+        "waitS": 20,
+        "note": "two NPC households move out: vacant deferrable lots (never household / selectable / unknown scope)",
+        "mustMatch": "\"moved\":[1-9]\\d*,\"homes\":\\[\\{.*\"vacant\":true"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "censusdump"
+          ]
+        },
+        "mustMatch": "cloudedborn: censusdump lots [1-9][0-9]* written",
+        "note": "vanilla reference of every lot (lw/clouded/census/<world>.txt)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-s0"
+        },
+        "waitS": 60,
+        "note": "plain save with no F lot yet: writes the defer list (no carry possible)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-s0.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "save load: the listed lots are deferred (empty), their reader objects held"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]",
+        "note": "deferred lots right after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
+        "note": "household untouched: no household lot deferred"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-s1"
+        },
+        "waitS": 90,
+        "note": "CARRY save: the F lots are not paged in, their cached records are written with patched script / stack indexes"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "(?=.*\"cloudedcarry_carried\":[1-9])(?=.*\"cloudedcarry_refused\":0[,}])",
+        "note": "counter read-back: 6285 carried >= 1, 6287 refused 0"
+      },
+      {
+        "cmd": "carry_diff",
+        "args": {
+          "name": "CloudedCS-s1"
+        },
+        "mustMatch": "^carrydiff CloudedCS-s1 lots=([1-9][0-9]*) rec=\\1/\\1 keys=\\1/\\1 lotdata=\\1/\\1 patched=[0-9]+$",
+        "note": "byte-diff gate (docs/1001 §5): every carried lot's record, key table and lot data in the new save equal the page-out cache (saveload-source.nhd) except the patched index fields"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-s1"
+        },
+        "waitS": 90,
+        "note": "normal overwrite of the same save, back to back with the carry save: the F lots are carried again"
+      },
+      {
+        "cmd": "carry_diff",
+        "args": {
+          "name": "CloudedCS-s1"
+        },
+        "mustMatch": "^carrydiff CloudedCS-s1 lots=([1-9][0-9]*) rec=\\1/\\1 keys=\\1/\\1 lotdata=\\1/\\1 patched=[0-9]+$",
+        "note": "byte-diff gate again on the overwritten save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left \\d+ .* deferred [1-9][0-9]* holds [1-9]\\d* heldpost \\d+ loadnow 0 savefail 0",
+        "note": "carried lots stay deferred after the save (savefail 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*",
+        "note": "household untouched after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-s1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload the carry save: the carried lots are deferred again, objects held"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-hh"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: household deferred 0 of [1-9][0-9]*"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-pageone"
+          ]
+        },
+        "mustMatch": "cloudedsaveload: pageone lot=0x[0-9A-F]{16} in yes equal yes",
+        "note": "one carried lot pages in on demand with its objects equal to the vanilla census"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedCS-s2"
+        },
+        "waitS": 90,
+        "note": "the remaining lots are carried again, the paged-in lot is written live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveload-roundtrip"
+          ]
+        },
+        "mustMatch": "cloudedborn: saveload-roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending [0-9]+",
+        "note": "object count and content per carried lot equal to the census"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-s2.sims3"
         },
         "waitS": 10,
         "until": {
@@ -299223,6 +299674,76 @@
           ]
         },
         "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
+      }
+    ]
+  },
+  {
+    "id": "clouded-carrysave-b3-nomods-bp",
+    "bug": "docs/1001: a carry save must load in a game without our mods",
+    "fix": "ts3native clouded-carry.inl (EA-format records in the save)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-11). ourMods false: loads CloudedCS-b1 (a carry save, job 1) with neither ts3native nor ts3fixes and plays one minute.",
+    "expect": "the save loads, live mode, no script error, no crash",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedCS-b1.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "load the carry save without our mods"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one minute of play"
+      },
+      {
+        "cmd": "game_state"
       }
     ]
   },

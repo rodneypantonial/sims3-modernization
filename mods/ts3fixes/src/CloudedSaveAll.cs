@@ -59,14 +59,14 @@ namespace Ts3Fixes
             if (!ScOn() || CbCount() <= 0) return 0;
             int n0 = done.Count;
             List<ulong> ids = new List<ulong>();
-            for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
+            for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (!sCarry.ContainsKey(id)) ids.Add(id); }   // docs/1001: a lot carry took for this save stays out
             foreach (ulong id in ids)
             {
                 try { if (CbIndex(id) >= 0 && CbPageIn(id, "savecomplete") && CbIndex(id) < 0) done.Add(id); }
                 catch (Exception x) { ShortcutLog("clouded-savecomplete: pagein lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
             }
             if (n0 == 0) sScLots = ids.Count;
-            sScLeft = CbCount();
+            sScLeft = Math.Max(0, CbCount() - sCarry.Count);
             return done.Count - n0;
         }
 
