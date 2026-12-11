@@ -3212,7 +3212,12 @@ static bool ApplyClouded(const wchar_t* ini) {
         Log("%s clouded: saveload source recorder (DBPF vtable 0x00FB2600 slot +0x18 -> .nhd open): %s", sw ? "SKIP" : "OK  ", sw ? sw : "read back ok");
     }
     g_clCarryOn = g_clSaveLoad && GetPrivateProfileIntW(L"Clouded", L"CarrySave", 0, ini) == 1 ? 1 : 0;  // docs/1001, needs SaveLoad; default 0 (shipped ini 1)
-    Log("%s clouded: carry-save CarrySave=%d (writer not built: every deferred lot pages in at a save)", g_clCarryOn ? "OK  " : "SKIP", g_clCarryOn);
+    if (g_clCarryOn) {  // docs/1001 §7: the per-lot write thunk; without it ready (op 0) answers 0 and every deferred lot pages in
+        const char* cw = ClCarryInstall();
+        g_clCarryHook = cw ? 0 : 1;
+        Log("%s clouded: carry-save CarrySave=1, per-lot write 0x00AB4A06 (lot vt +0x28) -> carry thunk: %s", cw ? "SKIP" : "OK  ", cw ? cw : "read back ok");
+    } else
+        Log("SKIP clouded: carry-save CarrySave=0 (every deferred lot pages in at a save)");
     Log("%s clouded: born version %d Born=%d SaveLoad=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clSaveLoad, g_clVerbose, g_clKeepOn ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;

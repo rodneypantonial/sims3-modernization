@@ -54,6 +54,12 @@ static void TestClCarryBuild() {
     TcPut(kt, 25, 0xDD), TcPut(kt, 29, 0xEE), TcPut(kt, 33, 0xF1), TcPut(kt, 37, 0xF2), kt[41] = 0;
     TcPut(kt, 43, 1), kt[47] = 0;
     assert(ClCarryKeys(kt, 49, keys, 4) == 2 && keys[0] == 0xDD && keys[3] == 0xF2 && keys[4] == 0xAA && keys[7] == 0xC2);
+    {   // the m-list marks local handles (I-827-4); an entry out of range refused
+        u8 loc[4] = {9, 9, 9, 9};
+        assert(ClCarryKeys(kt, 49, keys, 4, loc) == 2 && loc[0] == 1 && loc[1] == 0 && loc[2] == 9);
+        kt[47] = 1, assert(ClCarryKeys(kt, 49, keys, 4, loc) == 2 && loc[0] == 0 && loc[1] == 1);
+        kt[47] = 2, assert(ClCarryKeys(kt, 49, keys, 4, loc) == -3 && ClCarryKeys(kt, 49, keys, 4) == 2), kt[47] = 0;
+    }
     assert(ClCarryKeys(kt, 48, keys, 4) == -2 && ClCarryKeys(kt, 49, keys, 1) == -1);
     kt[41] = 1, assert(ClCarryKeys(kt, 49, keys, 4) == -3);
     kt[41] = 2, assert(ClCarryKeys(kt, 49, keys, 4) == -3), kt[41] = 0;
@@ -72,8 +78,73 @@ static void TestClCarryBuild() {
     q[8] = 0x10005, assert(ClCarryRes(pk, 156, CL_T_OBJECTS, 0x31, outb, 16) == -3);   // unknown packing
     q[8] = 0x1FFFF, assert(ClCarryRes(pk, 156, CL_T_OBJECTS, 0x31, outb, 16) == -3);   // RefPack flag on plain bytes
 }
+// a record with real object headers (V-827-5): u64 id, 0xA, nComp, type ids, 3 u16 handles, then the bodies (script chain inside)
+static int TcObjH(u8* r, int o, ClU64 id, int idx, bool script = true) {
+    TcPut64(r, o, id), TcPut(r, o + 8, 0xA), TcPut(r, o + 12, 2), TcPut(r, o + 16, 0x11111111), TcPut(r, o + 20, script ? 0x23177498 : 0x22222222);
+    memset(r + o + 24, 0, 6), o += 30;
+    memset(r + o, 0x11, 3), o += 3;
+    TcPut(r, o, 6), TcPut(r, o + 4, 4), memset(r + o + 8, 0x22, 4), r[o + 12] = 1, o += 13;
+    TcPut(r, o, idx), TcPut(r, o + 4, -1);
+    return o + 8;
+}
+static void TestClCarryWriter() {
+    static u8 rec[400];
+    static ClU64 ids[8], tid[8];
+    static ClCarryTab t;
+    const ClU64 A = 0x00000077000000AAull, B = 0x0000007700000055ull;
+    memset(rec, 0x44, sizeof rec), TcPut(rec, 0, 0x14);
+    int e = TcObjH(rec, 60, A, 300);
+    e = TcObjH(rec, e, B, 301);
+    TcPut(rec, 48, 0), TcPut(rec, 52, e - 56), TcPut(rec, 56, 2);  // group index 0 at 48, section size at 52, count at 56, objects from 60
+    assert(ClCarryIds(rec, e + 8, ids, 8) == 2 && ids[0] == B && ids[1] == A);          // ascending
+    assert(ClCarryBuild(rec, e + 8, ids, 2, &t, tid) == 0 && t.groupOff == 48 && tid[0] == A && ClCarryRd(rec + t.off[0]) == 300 && ClCarryRd(rec + t.off[1]) == 301);
+    assert(ClCarryIds(rec, e + 8, ids, 1) == -3 && ClCarryIds(NULL, 99, ids, 8) == -1 && ClCarryIds(rec, 23, ids, 8) == -1 && ClCarryIds(rec, e + 8, ids, 0) == -1);
+    TcPut(rec, 56, 3), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);   // count says 3, two headers
+    TcPut(rec, 56, 1), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);   // a third (header-looking) run: refused
+    TcPut(rec, 56, 0), assert(ClCarryIds(rec, e + 8, ids, 8) == -2);   // count 0: no section
+    TcPut(rec, 56, 2), TcPut(rec, 52, e - 56 + 400), assert(ClCarryIds(rec, e + 8, ids, 8) == -2);  // section past the end
+    TcPut(rec, 52, e - 56);
+    {   // the second object without the script type, or nComp out of range: no header there
+        u8 keep[400];
+        memcpy(keep, rec, sizeof keep);
+        TcPut(rec, 60 + 54 + 20, 0x22222222), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);
+        memcpy(rec, keep, sizeof keep), TcPut(rec, 60 + 54 + 12, 65), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);
+        memcpy(rec, keep, sizeof keep), TcPut(rec, 60 + 54 + 20, 0x23177498), TcPut(rec, 60 + 54 + 16, 0x23177498), assert(ClCarryIds(rec, e + 8, ids, 8) == -3);  // script type twice
+        memcpy(rec, keep, sizeof keep), TcPut(rec, 60 + 54 + 12, 1), TcPut(rec, 60 + 54 + 16, 0x23177498), assert(ClCarryIds(rec, e + 8, ids, 8) == 2);           // nComp 1 is a header
+        memcpy(rec, keep, sizeof keep), TcPut64(rec, 60 + 54, A), assert(ClCarryIds(rec, e + 8, ids, 8) == -4);                                                  // an id twice
+        memcpy(rec, keep, sizeof keep);
+    }
+    // the thunk's plan: not marked or not prepared = EA's write; a failure after the pick = EA's write and the save marked failed
+    assert(ClCarryWritePlan(false, true, true, 0) == 1 && ClCarryWritePlan(true, false, true, 0) == 1 && ClCarryWritePlan(true, true, true, 0) == 0);
+    assert(ClCarryWritePlan(true, true, false, 0) == 2 && ClCarryWritePlan(true, true, true, -5) == 2 && ClCarryWritePlan(false, false, false, -1) == 1);
+    {   // ops 7 / 8 on a lot: old indexes, the group, the end mark; new indexes set by object or 0x7FFFFFFF (group), negatives refused
+        ClCarryLot c;
+        int idx[4] = {300, -1, 0, 0};
+        memset(&c, 0, sizeof c), c.tab.n = 2, c.oldIdx = idx, c.newIdx = idx + 2, c.oldGroup = 7, c.newGroup = -1;
+        assert(ClCarryOld(&c, 0, false) == 300 && ClCarryOld(&c, 1, false) == -1 && ClCarryOld(&c, 2, false) == CL_CARRY_END && ClCarryOld(&c, -1, false) == CL_CARRY_END);
+        assert(ClCarryOld(&c, 5, true) == 7 && ClCarryOld(NULL, 0, false) == CL_CARRY_END);
+        assert(ClCarrySetNew(&c, 1, 0) == 1 && idx[3] == 0 && ClCarrySetNew(&c, 0x7FFFFFFF, 0) == 1 && c.newGroup == 0);
+        assert(ClCarrySetNew(&c, 2, 5) == 0 && ClCarrySetNew(&c, 0, -1) == 0 && ClCarrySetNew(NULL, 0, 1) == 0 && idx[2] == 0);
+    }
+    {   // the emitter handle: a MonoMethod whose name (+0x10) is exactly CarryEmit
+        static const char nm[] = "CarryEmit", other[] = "CarryEmitX";
+        DWORD m[5] = {0, 0, 0, 0, (DWORD)(uintptr_t)nm};
+        assert(ClCarryMethodIs((DWORD)(uintptr_t)m, "CarryEmit") && !ClCarryMethodIs(0, "CarryEmit"));
+        m[4] = (DWORD)(uintptr_t)other, assert(!ClCarryMethodIs((DWORD)(uintptr_t)m, "CarryEmit"));
+        m[4] = 0, assert(!ClCarryMethodIs((DWORD)(uintptr_t)m, "CarryEmit"));
+    }
+    {   // ready (op 0) answers 0 without the thunk or the emitter
+        const int on = g_clCarryOn, sl = g_clSaveLoad, hk = g_clCarryHook;
+        const DWORD em = g_clCarryEmit;
+        g_clCarryOn = 1, g_clSaveLoad = 1, g_clCarryHook = 0, g_clCarryEmit = 1;
+        assert(ClCarryPrepare(0x55) == 0);
+        g_clCarryHook = 1, g_clCarryEmit = 0, assert(ClCarryPrepare(0x55) == 0);
+        g_clCarryOn = on, g_clSaveLoad = sl, g_clCarryHook = hk, g_clCarryEmit = em;
+    }
+}
 static void TestClCarry() {
     TestClCarryBuild();
+    TestClCarryWriter();
     {   // Carry icall gate: needs both CarrySave and SaveLoad; mark / clear when on
         const int on = g_clCarryOn, sl = g_clSaveLoad;
         g_clCarryOn = 1, g_clSaveLoad = 0, assert(ClCarryImpl(3, 0) == -1);

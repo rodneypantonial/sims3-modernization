@@ -39,6 +39,25 @@ static class CloudedCarryTest
         Eq(CloudedCarryCore.Days(0, 3 * 24 * 10, 10), 3, "3 days");
         Eq(CloudedCarryCore.Days(0, 3 * 24 * 10 - 1, 10), 2, "just under 3 days");
         Eq(CloudedCarryCore.Days(50, 50, 10), 0, "no time");
+        // MapOk: group held as a group, every object index >= 0 held, -1 allowed, int.MinValue ends the list, no objects = refused
+        int[] objs = { 256, -1, 257 };
+        int grp = 3;
+        System.Predicate<int> held = delegate(int k) { return k == 256 || k == 257; };
+        System.Predicate<int> heldG = delegate(int k) { return k == 3; };
+        CloudedCarryCore.OldAt at = delegate(int i, bool g) { return g ? grp : i < objs.Length ? objs[i] : int.MinValue; };
+        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 1, "map ok");
+        objs = new int[] { 256, 258 };
+        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "object not held");
+        objs = new int[] { 256 }; grp = 2;
+        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "group not held");
+        grp = -1;
+        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "no group");
+        grp = 3; objs = new int[0];
+        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 0, "no objects");
+        objs = new int[] { -1 };
+        Eq(CloudedCarryCore.MapOk(held, heldG, at) ? 1 : 0, 1, "only a no-script object");
+        CloudedCarryCore.OldAt endless = delegate(int i, bool g) { return g ? 3 : 256; };
+        Eq(CloudedCarryCore.MapOk(held, heldG, endless) ? 1 : 0, 0, "over kMaxObjects refused");
         if (CloudedCarryCore.Name(CloudedCarryCore.kWhyExempt) != "household" || CloudedCarryCore.Name(0) != "carry") { Console.WriteLine("FAIL names"); bad++; }
         Console.WriteLine(bad == 0 ? "cloudedcarry: PASS" : "cloudedcarry: " + bad + " FAIL");
         return bad == 0 ? 0 : 1;

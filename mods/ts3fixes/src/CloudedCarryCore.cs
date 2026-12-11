@@ -51,6 +51,25 @@ namespace Ts3Fixes
             return (int)((now - t0) / (24 * tph));
         }
 
+        public delegate int OldAt(int i, bool group);
+        public const int kMaxObjects = 4096;   // = native CL_CARRY_MAXOBJ
+
+        // the old -> held map of a lot, checked before the pick (docs/1001 §7: never inside the save's write): the group index must be
+        // a held group, every object index >= 0 a held object (-1 = EA wrote no script object). at(i, false) answers int.MinValue
+        // past the last object; more than kMaxObjects or no object at all = not ready.
+        public static bool MapOk(Predicate<int> held, Predicate<int> heldGroup, OldAt at)
+        {
+            int g = at(0, true);
+            if (g < 0 || !heldGroup(g)) return false;
+            for (int i = 0; i <= kMaxObjects; i++)
+            {
+                int old = at(i, false);
+                if (old == int.MinValue) return i > 0;
+                if (old >= 0 && !held(old)) return false;
+            }
+            return false;
+        }
+
         public static string Name(int why)
         {
             switch (why)
