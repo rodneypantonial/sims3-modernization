@@ -56,7 +56,9 @@ If main picks §2.4 instead: T1 path recorder, T3 per-frame driver, T4, T5 + I-7
 already has the path/ETA rules.
 
 ## Session 3 (12-11): steps 1-4 + H0 probe BUILT (docs/394 §15.6), compiled; stopped at the context cap. TODO next agent, in order:
-1. Selftests: `node tools/selftest-all.ts --changed` (was running at the stop, unread), then the full locked run (no pipe into tail).
+1. Selftests: `--changed` timed out at 590 s with 2 FAIL to fix first: `tools/selftest/keepidentity/run.ts` ("IC version 12 both sides":
+   bump its expectation to 13) and `tools/apply-tuning-gate.ts --self-check` (likely the two new tunables need gate rows). Rerun, then
+   the full locked run (no pipe into tail).
 2. Rebuild in the worktree (managed `node tools/setup/build-fixes.ts`; native via a .cmd wrapper with `Start-Process` + BelowNormal
    into `build/native-hbs1211`), register `ts3native.asi.clouded-hb-sailing-1211` / `ts3fixes.package.clouded-hb-sailing-1211` with
    `node tools/builds.ts add` (ini + agent: reuse `*.clouded-cost-1208y`).
