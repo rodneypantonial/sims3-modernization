@@ -226,6 +226,16 @@ static class CloudedIdentityTest
         Check(!CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, far, false), "twin: other spot = copy stays");
         Check(!CloudedIdentityCore.CollisionTwin(true, true, door, door, dp, dq, true), "twin: copy in use = copy stays");
 
+        // §220.1 career site: Bridgeport "Steve's Business Complex" 0xF59000345CBEA870, hidden Business piece reads the world lot
+        const ulong cLot = 0xF59000345CBEA870, cWorld = 0xFFFFFFFFFFFFFFFF, cOther = 0x1234, cPiece = 0x500, cCombo = 0x600;
+        Check(CloudedIdentityCore.CareerSite(cLot, cLot, 0x700, cLot, 0x700) == 0x700, "career: own building on the lot = the building");
+        Check(CloudedIdentityCore.CareerSite(cLot, cLot, 0x700, 0, 0) == 0x700, "career: own building, no proxy = the building");
+        Check(CloudedIdentityCore.CareerSite(cLot, cWorld, cPiece, cLot, cCombo) == cCombo, "career: hidden piece on the world lot, combo on the lot = the combo (refused for household)");
+        Check(CloudedIdentityCore.CareerSite(cLot, cLot, cPiece, cLot, cCombo) == cCombo, "career: hidden piece reading the combo lot = the combo (kept id)");
+        Check(CloudedIdentityCore.CareerSite(cLot, cWorld, cPiece, cOther, cCombo) == 0, "career: hidden piece of a combo elsewhere = not on the lot");
+        Check(CloudedIdentityCore.CareerSite(cLot, cOther, 0x700, cOther, 0x700) == 0, "career: building elsewhere = not on the lot");
+        Check(CloudedIdentityCore.CareerSite(cLot, 0, 0x700, 0, 0) == 0, "career: building with no lot = not on the lot");
+
         if (fails > 0) { Console.WriteLine(fails + " checks FAILED"); return 1; }
         Console.WriteLine("cloudedidentity: all checks ok");
         return 0;

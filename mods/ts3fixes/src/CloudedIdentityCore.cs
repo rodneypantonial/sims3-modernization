@@ -265,6 +265,17 @@ namespace Ts3Fixes
         // Mark: a dead description with no household and no live Sim can never be a household or selected Sim, and a born urn only
         // holds it unchanged (served by the §65.9 lookups) until its lot pages in, so it is known non-player even before a household
         // is active. Any other shape: DeadDescPlayer (unknown = household, refused).
+        // docs/370 §220.1: the building of a career on a lot being released, 0 = not on the lot. A combo building's piece is a hidden
+        // rabbit hole made out of world (EA ComboRabbitHole.AddComboPiece; its LotCurrent can read the world lot) whose RabbitHoleProxy
+        // is the visible combo building: it counts when either lot is the released one, and the site is the combo building (a lot
+        // object, kept id; the piece itself is re-made with the combo). Lot ids: 0 = no lot. proxyId 0 or == ownerId = not a piece.
+        public static ulong CareerSite(ulong lot, ulong ownerLot, ulong ownerId, ulong proxyLot, ulong proxyId)
+        {
+            bool piece = proxyId != 0 && proxyId != ownerId;
+            if (ownerLot == lot || (piece && proxyLot == lot)) return piece ? proxyId : ownerId;
+            return 0;
+        }
+
         public static bool BornDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)
         {
             if (isDead && !hasHousehold && !hasCreatedSim) return activeKnown && playerCheck;
