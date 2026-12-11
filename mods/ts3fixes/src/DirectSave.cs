@@ -104,9 +104,11 @@ namespace Ts3Fixes
         static void DvClear()
         {
             if (sDv.Ids.Count == 0) return;
+            int built = 0;   // Sims made during the save for an NPC whose alarm is in the file: must read 0
+            foreach (ulong id in sDv.Ids) { SimDescription d = SimDescription.Find(id); if (d != null && DsHasSim(d)) built++; }
             int n = sDv.Ids.Count, left = sDv.Clear(DvRemove, DvArmed);
             sFcDue = true;   // the careers handed back for the file go far again
-            string l = "directsave: alarms removed " + (n - left) + " left " + left;
+            string l = "directsave: alarms removed " + (n - left) + " left " + left + " built " + built;
             ShortcutLog(l); DiagLine(l);
         }
 

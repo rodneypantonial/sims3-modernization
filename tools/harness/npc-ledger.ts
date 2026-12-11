@@ -8,10 +8,11 @@
 //   {action:"who", who, job, sim}     a kept save without a ledger: each named resident exists, job matches, sim: has a Sim
 //   {action:"report", name}           the differences, never a failure
 //   {action:"check", name}            after the load and page-ins: every held NPC has a Sim, every resident reads back the same
-//                                     (args.skip: fields not compared, e.g. age_days over a trip)
+//                                     (args.skip: fields not compared, e.g. age_days over a trip; sim = an NPC may still have no Sim, clouding holds it)
 //   {action:"fade-save", name, fade, doom, save}   the agent's desim_save: doom NPCs destroyed but not disposed, fade NPCs fading out, then the
 //                                     save in the same step; both kinds go in the ledger as held; none of either = FAIL
-//   {action:"timed-save", save} / {action:"fade", fade}   one half of it: save_ms, or NPCs faded out (the cost job)
+//   {action:"timed-save", save} / {action:"fade", fade}   one half of it: save_ms, or NPCs faded out (the cost job);
+//                                     timed-save also reads the address space every 200 ms: mem = before / lowest during / after the save
 // Needs are only reported (a held Sim's needs move as it lives on).
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,7 +39,7 @@ export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string
     const a = now.get(key(b)), who = `${b.name} (${b.active ? 'household' : held.has(key(b)) ? 'held' : 'npc'})`;
     if (!a) { out.push(`${who}: record lost`); continue; }
     const mustBeIn = held.has(key(b)) || b.sim;
-    if (mustBeIn && !a.sim) out.push(`${who}: record but no Sim, home ${a.home}`);
+    if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
     for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (!skip.includes(f) && a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
     if (!held.has(key(b)) && !b.active) continue;
     for (const [o, v] of Object.entries(b.rel)) {
@@ -68,6 +69,15 @@ export function fadeFails(r: any, a: { fade?: number; doom?: number; save?: stri
   return r.error ? r.error : a.fade && !(r.mid > 0) ? 'hollow: no Sim mid-fade' : a.doom && !(r.doomed > 0) ? 'hollow: no Sim destroyed and not disposed'
     : r.remade < r.doomed ? `${r.doomed - r.remade} destroyed Sim(s) not remade` : a.save && r.saved !== true ? 'the game did not save' : '';
 }
+
+export type Mem = { freeMB: number; largestFreeMB: number };
+// before / lowest during / after the save; '' = no sample (reported, never a failure)
+export function memLine(m: Mem[]): string {
+  if (!m.length) return 'no memory sample';
+  const f = (x: Mem) => `${x.freeMB}/${x.largestFreeMB}`, low = { freeMB: Math.min(...m.map(x => x.freeMB)), largestFreeMB: Math.min(...m.map(x => x.largestFreeMB)) };
+  return `free/largest MB before ${f(m[0])} lowest ${f(low)} after ${f(m[m.length - 1])} (${m.length} samples)`;
+}
+const readMem = async (): Promise<Mem | null> => fetch('http://127.0.0.1:47891/memory', { signal: AbortSignal.timeout(8000) }).then(r => r.json() as Promise<any>).then(m => ({ freeMB: m.freeMB, largestFreeMB: m.largestFreeMB })).catch(() => null);
 
 type Ag = (cmd: string, args?: any) => Promise<any>;
 async function desimSave(ag: Ag, a: any, everyMs = 2000): Promise<any> {
@@ -117,7 +127,12 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
       return { ok: true, result: args.action === 'homes-in' ? `homes-in: ${await pageIn(ag, mine.map(r => r.home))}` : mine.map(r => `${r.name}: ${r.job}, ${r.age}, home ${r.home}, household ${r.household}, Sim ${r.sim}`).join('; ') };
     }
     if (['fade-save', 'timed-save', 'fade'].includes(args.action)) {
-      const before = args.action === 'fade-save' ? await readRows(ag) : [], r = await desimSave(ag, args), e = fadeFails(r, args);
+      const mem: Mem[] = [];
+      let sampling = args.action === 'timed-save';
+      const sampler = (async () => { while (sampling) { const m = await readMem(); if (m) mem.push(m); await new Promise(x => setTimeout(x, 200)); } })();
+      if (sampling) await new Promise(x => setTimeout(x, 1000)); // the first sample is before the save
+      const before = args.action === 'fade-save' ? await readRows(ag) : [], r = await desimSave(ag, args).finally(async () => { if (sampling) await new Promise(x => setTimeout(x, 1000)); sampling = false; await sampler; }), e = fadeFails(r, args);
+      if (args.action === 'timed-save') { r.mem = memLine(mem); console.log(`memory ${args.save}: ${r.mem}`); }
       if (e) return { ok: false, error: `FAIL: ${e}: ${JSON.stringify(r)}`.slice(0, 1000) };
       if (before.length) {
         const l: Ledger = { marked: {} };
@@ -127,7 +142,7 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
         mkdirSync(dirname(f), { recursive: true });
         writeFileSync(f, JSON.stringify(l));
       }
-      return { ok: true, result: JSON.stringify(r).slice(0, 2000) };
+      return { ok: true, result: JSON.stringify({ ...r, ids: undefined }).slice(0, 2000) };
     }
     if (args.action !== 'mark' && !existsSync(f)) throw new Error(`hollow: no ledger ${args.name} (the job that makes the save did not get that far)`);
     const l: Ledger = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { marked: {} };
@@ -176,6 +191,8 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.match((await st('who', { who: ['b'], sim: true, job: 'Cook L2' })).result, /^b: Cook L2, Adult, home A/);
     assert.match((await st('who', { who: [] })).error!, /hollow/);
     assert.deepEqual(check(led(), sw({ age_days: 9 }), [], ['age_days']), []);
+    assert.deepEqual(check(led(), sw({ sim: false }), [], ['sim']), [], 'held by the clouding'); assert.notDeepEqual(check(led(), sw({ sim: false, home: 'x' }), [], ['sim']), []);
+    assert.equal(memLine([{ freeMB: 9, largestFreeMB: 5 }, { freeMB: 4, largestFreeMB: 3 }, { freeMB: 8, largestFreeMB: 2 }]), 'free/largest MB before 9/5 lowest 4/2 after 8/2 (3 samples)'); assert.equal(memLine([]), 'no memory sample');
     assert.match((await st('report')).result, /^report: 1 difference/);
     assert.match((await st('homes-in')).result, /1 home\(s\) of missing Sims, 1 were clouded, 0 now/); assert.deepEqual(asked, ['recloud-in:F']);
     rows[0] = R('a', { home: 'F' });
