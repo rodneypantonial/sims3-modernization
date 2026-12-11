@@ -1,34 +1,41 @@
-# Handoff: clouded carry-save LAZY (2026-12-11, PARTIAL, third agent stopped at the context cap)
+# Handoff: clouded carry-save LAZY (2026-12-11, fourth agent, stopped at the context cap)
 
-Branch `feature/clouded-carry-save-1211` (dev remote), worktree `.claude/worktrees/clouded-carry-save-1211`. Design: docs/1001
-(§7 writer, §8 v2). RE: docs/51 §827. Reserved: doc 1001, §827, fixes 6285-6288. CL_IC_VERSION 14.
+Branch `feature/clouded-carry-save-1211` (dev remote), worktree `.claude/worktrees/clouded-carry-save-1211`. Design: docs/1001.
+RE: docs/51 §827. Reserved: doc 1001, §827, fixes 6285-6288. CL_IC_VERSION 14.
 
-## Done (this agent)
-- Step 1: native mutation rerun `--only carry` 6/6 killed, recorded (gate-check); managed CloudedCarryCore 14/14 killed, recorded.
-- Step 2 code (compiles; `selftest.exe --clouded` PASS; ts3native.cpp /W4 /WX compile ok; managed `build-fixes.ts` ok):
-  - native clouded-carry.inl: `ClCarryUnpack` (ClCarryRes split), `ClCarryIds` (held ids from the record itself: managed knows no
-    id for a proxy-less held object), `ClCarryKeys` local flags from the m-list (I-827-4, new inference), `ClCarryFileRes` (reads
-    only header + index + the resource from saveload-source.nhd), `ClCarryPrepare` (op 0: record, ids, table, keys BEFORE the
-    pick), ops 6 (bind MonoMethod*, name checked at +0x10), 7 (old index / group / int.MinValue end), 8 (new index; 0x7FFFFFFF =
-    group), 9 (record KB), `ClCarryWrite` thunk (emit via mono_runtime_invoke 0xEA1090 -> patch -> key replay -> 0x7D8290 /
-    0x4DDAB0 / 0x7D7840), failure after the pick = EA's write + `ctx+0x14 = 0` (save marked failed, I-827-5: EA aborts on it,
-    inferred), `ClCarryInstall` (B8 imm32 over `8B 06 8B 40 28`, 12-byte check) wired in clouded.cpp init.
-  - managed CloudedCarry.cs: `CarryBind` (reflection on LoadSaveManager.mObjectGroupWriter / sInstance / ObjectGroupSaving,
-    ScriptObjectGroup.PreSave, CarryEmit MethodHandle -> op 6), `CarryMapOk` (CloudedCarryCore.MapOk, before the pick),
-    `CarryEmit` (group: AddGroup, event, PreSave, AddObject; then each held object AddObject; op 8).
-  - tests: TestClCarryWriter (ids, plan, ops 7/8, method name, ready gate), key local flags; cloudedcarry MapOk + 5 mutants.
+## End state (Rodney 2026-12-11: test carry-save, turn it ON if it passes)
+1. `[Clouded] CarrySaveArmed` stays 0 (ts3native.ini, code default 0) until ALL pass: static ctx+0x14 verify (DONE), the forced
+   post-pick-failure live test (queue e) proving the previous save untouched, native mutants (DONE), gate-check PASS.
+2. Queues (a)-(e) written, each sets CarrySaveArmed=1 itself; (e) sets CarryFailTest=1.
+3. Arm them as ONE backlog item: copy a recent `probe-out/queue/backlog/NN-*.sh` (e.g. 31-stairnear-rerun1.sh), keep its wait
+   loop, take the next free NN (33 at writing), QS = the five queues, PINS = the four builds below, run FROM this worktree, create
+   its ready file. Never edit a running .sh. Runs after the current chains.
+4. When the backlog finishes: (a)-(e) all PASS by `verdict.ts` (HOLLOW = not passed) -> set `CarrySaveArmed=1` in
+   native/ts3native/ts3native.ini (and build-fixes if a managed twin is added), commit "ON after live PASS" with the queue result
+   links, push, one-line note on dev PR #3. Any FAIL: keep it OFF, report the failure.
 
-## Left, in order
-1. Rerun native mutation (`node tools/mutate-clouding-native.ts --tree <wt> --n 8 --only carry`, BelowNormal) on the new inl and
-   record it; managed already recorded for this CloudedCarryCore version.
-2. Static review of ClCarryWrite vs docs/51 §827 (ret 0xC via __fastcall 5-arg; 0x7D6E40 key order {instLo, instHi, type,
-   group}; 0x4DDAB0 return in al). Add ledger entries I-827-4 (m-list = local handles) and I-827-5 (ctx+0x14 = 0 aborts the save)
-   to docs/51 §827 and doc 1001 §5 pre-mortem (+ held group ObjectGroupSaving event fired by reflection; 0xB125533A from the live
-   lot before the call, V-827-1, round-trip diff must cover it).
-3. Counter 6288 (op 9 KB) not wired in CarryPick yet. Ready check is live now (op 0 real) but only when the thunk installed and the
-   emitter bound: say so in doc 1001 §6/§7 and PLAN.
-4. v2 probe (prompt step 4): dry `PersistReader` read of a cached blob into a detached object then AddObject; answer in §8.
-5. Merge reserve-ids lane and SaveRefuse parts if their gate-check passed; else note.
-6. Builds (4) + builds.json `asi|ini|fixes|agent.clouded-carry-save-1211`; queues (a)-(d) with gateBranch, regexCases, dry-run;
-   no chain.
-7. Docs 1001/51/index, PLAN, fix-ledger; `selftest-all --changed` (not run by this agent), gate-check.
+## Done
+- Arm gate `CarrySaveArmed` (thunk installs and op 0 answers 1 only when armed) + test-only `CarryFailTest` (fails every carried
+  emit after the pick). Selftests: not armed = never ready; `TestClCarryFail` (post-pick failure = EA's write once + ctx+0x14 = 0);
+  `TestClCarryFile` (ClCarryFileRes on a temp .nhd); old script index 0 patched.
+- I-827-5 [verified] ctx+0x14 = 0 aborts the save to 0xAB1375: previous save kept, working copy -> `<name>.sims3.bad`, error 0xC.
+  I-827-4 [verified] key m-list = local=1 handles, handles start at 0. V-827-9: SaveRefuse refuses before the write only (not
+  merged, not needed). V-827-10: v2 cheap probe NOT feasible. Doc 1001 §5-§8, PLAN, fix-ledger, index updated.
+- Counter 6288 = carried KB (op 9) in CarryPick.
+- Native mutation: 7 killed / 1 equivalent (recorded). Managed CloudedCarryCore 14/14 (earlier).
+- Reserve-ids lane NOT merged: its gate-check did not finish within 400 s (no verdict); rerun it, merge only on PASS.
+- Builds: native out `native/ts3native/out-carry1211` (first run hit the rwait-test timing flake at BelowNormal; rerun),
+  `build/ts3fixes.package` (tag fixes.clouded-carry-save-1211), `build/ts3agent.package`. Registration: see the commit after this
+  handoff; if missing: copy each to `game-copy/<name>` and `node tools/builds.ts add game-copy/<name> --name <name>` for
+  ts3native.asi.clouded-carry-save-1211, ts3native.ini.clouded-carry-save-1211, ts3fixes.package.clouded-carry-save-1211,
+  ts3agent.package.clouded-carry-save-1211, then fix the queue pins to these names.
+
+## Left
+1. Queues `tools/harness/queues/clouded-carrysave-{a..e}-1211.json` (uncommitted harness work by the queue agent:
+   `tools/harness/save-hash.ts` save_hash/save_check steps + selftest, repro.ts, reach-check.ts LOCAL_OPS, 6 repros in
+   repros.json): dry-run each green once the builds are in game-copy; add the asi version regex (+ regexCases).
+2. Gaps before the backlog (else (a)/(d) risk HOLLOW): no byte-diff step for the carried 0x4D1A5589 record, 0x05ED1226 key
+   table and 0xB125533A; no touched-lot repro for (d) (needs an op placing a live object on a deferred lot, e.g. a
+   CloudedBornCheck "saveload-touch"); no read-back for counters 6285-6287 (log twins used); (c) has no T0 read-back.
+3. `node tools/selftest-all.ts --changed`, then `node tools/harness/gate-check.ts --branch feature/clouded-carry-save-1211 --json`.
+4. Backlog item and the ON flip per the end state above.
