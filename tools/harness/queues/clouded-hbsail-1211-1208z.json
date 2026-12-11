@@ -737,6 +737,7 @@
     },
     {
       "id": "ip-hbsail-trip",
+      "rewind": false,
       "note": "docs/394 §15 sail (NOT RUN, after H0): forced trip to a live free port to completion, double-book guard, mid-trip save snap, reload, pairing. census=differs at an old dock is allowed in these jobs (no keep kind 4).",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",

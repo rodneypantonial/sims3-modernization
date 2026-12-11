@@ -23,6 +23,11 @@ const need: [string, string, string][] = [
   [glue, 'if (!CiOn()) return null;', 'off: page-out unchanged'],
   [glue, 'if (IsPlayerDesc(d)) return "household or unknown Sim works here";', 'household / selected / unknown never released'],
   [glue, 'if (d.CreatedSim != null) return "a live Sim works here";', 'live Sim never released'],
+  [glue, 'ulong site = CloudedIdentityCore.CareerSite(lot.LotId, CiLotId(o), o.ObjectId.Value, CiLotId(px), px == null ? 0 : px.ObjectId.Value);', 'hidden combo piece matched by its combo building (§220.1)'],
+  [glue, 'return new Career[] { cm.Occupation as Career, cm.School, cm.RetiredCareer as Career, cm.GraduatedSchool };', 'every career link scanned (§220.1)'],
+  [glue, 'foreach (Career c in CiJobs(d.CareerManager))', 'release and reattach scan the same careers'],
+  [src('CloudedProxy.cs'), 'bool piece = px != null && px != owner && px.LotCurrent != null;', 'careers compare keys a hidden piece by its combo building (§220.1)'],
+  [glue, 'foreach (RabbitHole p in combo.ContainedRabbitholes.Keys)', 'reattach finds the piece through its combo building'],
   [glue, 'foreach (Career c in careers) sCiCareerLoc.SetValue(c, null);', 'release after the plan passed (all or nothing)'],
   [born, 'CiMark(lot.LotId, st.Ids);', 'ids recorded at the mark'],
   [glue, 'else if (when == "op" && CiOpChurn(id, want, ids, classes, d)) sCiEqual++;', 'only the harness op tolerates live play; page-in and round trip stay exact'],
@@ -201,6 +206,13 @@ const mutants: [string, string, string][] = [
   ['S3 delegate fields walked', 'return typeof(Delegate).IsAssignableFrom(ft) ||', 'return false &&'],
   ['deadrel held alarms ignored', 'int lost = reference - liveAlarms - heldAlarms;', 'int lost = reference - liveAlarms;'],
   ['deadrel lost goes negative', 'return lost > 0 ? lost : 0;', 'return lost;'],
+  ['§220.1 hidden combo piece ignored', 'if (ownerLot == lot || (piece && proxyLot == lot)) return', 'if (ownerLot == lot) return'],
+  ['§220.1 piece keyed by its own id', 'return piece ? proxyId : ownerId;', 'return ownerId;'],
+  ['§220.1 key: piece type dropped', '+ "," + (int)Math.Round(pz) + "#" + pieceType;', '+ "," + (int)Math.Round(pz);'],
+  ['§220.1 key: piece by its owner lot', 'if (piece) return proxyLot.ToString("X16")', 'if (piece) return ownerLot.ToString("X16")'],
+  ['§220.1 key: combo position dropped', 'return proxyLot.ToString("X16") + "/" + (int)Math.Round(px) + "," + (int)Math.Round(pz) + "#"', 'return proxyLot.ToString("X16") + "#"'],
+  ['§220.1 key: lot dropped', 'return ownerLot.ToString("X16") + "/" + (int)Math.Round(ox)', 'return "/" + (int)Math.Round(ox)'],
+  ['§220.1 any combo counts', 'if (ownerLot == lot || (piece && proxyLot == lot)) return', 'if (ownerLot == lot || piece) return'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

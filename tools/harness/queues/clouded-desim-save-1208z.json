@@ -822,6 +822,7 @@
   "jobs": [
     {
       "id": "bp-desimsave-save",
+      "rewind": false,
       "note": "docs/410 S2: far take, paused save keeps the take held (no page-in in the save), load reinstates [clouded-cost-1208y]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
@@ -946,6 +947,7 @@
     },
     {
       "id": "bp-desimsave-travel",
+      "rewind": false,
       "note": "docs/410 S2 travel: far take, vacation and back, takes kept held through the travel flush [clouded-cost-1208y]",
       "asi": "game-copy/ts3native.asi.clouded-cost-1208z",
       "iniBase": "game-copy/ts3native.ini.clouded-cost-1208z",
