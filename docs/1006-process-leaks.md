@@ -66,3 +66,6 @@ Goal (Rodney): the exclusive lock covers only real timing checks, and real timin
   (2) a timing queue on a tree with no stamp at all is not refused (only a deferred stamp is). (3) merging with bugfix/selftest-scope-1212: both edit
   checkSelftest and selftest-all's stamp; its `want` count must exclude the deferred checks or every lane stamp FAILs "stamp misses checks".
   (4) a lane whose changed checks are all TIMING gets a green gate without running them; the fold's full run is the backstop.
+- After run (full, `--timing`): 318 PURE / 168 SLOW / 39 TIMING, 519 PASS 0 FAIL, 0 SELFTEST-CLOCK hits (so no demotion), 569 s total (includes waiting for another run's lock; before: 389.9 s with 141 TIMING and no waiting). [verified]
+- Risk closed: the trap now also patches child_process (spawn, spawnSync, exec*, fork) to re-add `--import=<trap>` and `SELFTEST_CLOCK_FILE` to any explicit `env`, so a node child built with a fresh env is trapped (self-check: spawnSync, execFileSync, spawn; mutant: patch removed, self-check fails).
+- Risk closed: queue.ts preflight refuses a timing queue on a tree with no selftest stamp at all (`no selftest stamp for this tree: run node tools/selftest-all.ts --timing`); queues without timing jobs still pass (mutant: old behaviour, self-check fails).

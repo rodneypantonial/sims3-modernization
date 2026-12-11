@@ -17,3 +17,19 @@ wrap(process, 'hrtime', 'process.hrtime');
 wrap(process.hrtime, 'bigint', 'process.hrtime.bigint');
 for (const k of ['setTimeout', 'setInterval']) wrap(globalThis, k, k, a => Number(a[1]) > 0);
 wrap(Atomics, 'wait', 'Atomics.wait', a => !(Number(a[3]) <= 0));   // a blocking wait with a timeout (or none) is a sleep
+// A child built with a fresh `env` would drop NODE_OPTIONS and escape the trap: re-add the trap (and the hit file) to any explicit env of a spawn.
+import cp from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+const SELF = import.meta.url;
+const fixEnv = (args) => {
+  for (const o of args) {
+    if (!o || typeof o !== 'object' || Array.isArray(o) || !o.env || typeof o.env !== 'object') continue;
+    const env = { ...o.env }, key = Object.keys(env).find(k => k.toUpperCase() === 'NODE_OPTIONS') ?? 'NODE_OPTIONS';
+    if (!String(env[key] ?? '').includes(SELF)) env[key] = `${env[key] ?? ''} --import=${SELF}`.trim();
+    if (process.env.SELFTEST_CLOCK_FILE && !env.SELFTEST_CLOCK_FILE) env.SELFTEST_CLOCK_FILE = process.env.SELFTEST_CLOCK_FILE;
+    Object.assign(o, { env });
+  }
+  return args;
+};
+for (const k of ['spawn', 'spawnSync', 'execFile', 'execFileSync', 'exec', 'execSync', 'fork']) { const f = cp[k]; cp[k] = function (...a) { return f.apply(this, fixEnv(a)); }; }
+syncBuiltinESMExports();

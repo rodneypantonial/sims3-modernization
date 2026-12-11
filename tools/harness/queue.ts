@@ -1254,8 +1254,8 @@ export const countsNote = (row: { rerun?: string; rerunOf?: string; noise?: stri
 export const SMOKE_OVER_MIN = 60, SMOKE_MIN = 10;
 export const isTimingJob = (j: Job) => !!j.run.profile && j.noiseCheck !== false;
 const profMinutes = (p: any): number => p.repros?.length ? p.repros.reduce((s: number, r: any) => s + Number((typeof r === 'object' && r.minutes) || p.minutes), 0) : Number(p.minutes);
-// a queue with timing jobs (profile / ABBA / hitch arms) refuses a tree whose selftest stamp deferred its TIMING checks ('' = ok; no stamp = ok)
-export const timingStampProblem = (jobs: Job[], stamp: { timing?: string; deferred?: string[] } | undefined) => jobs.some(isTimingJob) ? timingDeferredProblem(stamp) : '';
+// a queue with timing jobs (profile / ABBA / hitch arms) refuses a tree whose selftest stamp deferred its TIMING checks or that has no stamp at all ('' = ok)
+export const timingStampProblem = (jobs: Job[], stamp: { timing?: string; deferred?: string[] } | undefined) => jobs.some(isTimingJob) ? (stamp ? timingDeferredProblem(stamp) : 'no selftest stamp for this tree: run node tools/selftest-all.ts --timing') : '';
 export const timingMinutes = (jobs: Job[]) => jobs.filter(isTimingJob).reduce((s, j) => s + profMinutes(j.run.profile), 0);
 export function smokeJob(q: unknown, jobs: Job[]): Job | null {
   const declared = !Array.isArray(q) && (q as any)?.smoke;
@@ -1977,8 +1977,9 @@ if (values['self-check']) {
     // a timing queue refuses a TIMING-deferred selftest stamp and names the command; full / old / missing stamps and non-timing queues pass
     const dst = { timing: 'deferred', deferred: ['tools/a.ts', 'tools/b.ts'] };
     assert.match(timingStampProblem([pj({})], dst), /TIMING deferred \(2 checks\): run node tools\/selftest-all\.ts --timing/);
+    assert.match(timingStampProblem([pj({})], undefined), /no selftest stamp for this tree: run node tools\/selftest-all\.ts --timing/, 'no stamp at all: refused too');
     assert.equal(timingStampProblem([pj({}), { ...pj({}), run: {} } as Job], { timing: 'run' }), '');
-    assert.equal(timingStampProblem([pj({})], undefined), ''); assert.equal(timingStampProblem([pj({})], {}), '');
+    assert.equal(timingStampProblem([{ ...pj({}), run: {} } as Job], undefined), '', 'no timing job, no stamp: fine'); assert.equal(timingStampProblem([pj({})], {}), '');
     assert.equal(timingStampProblem([{ ...pj({}), run: {} } as Job], dst), '', 'no timing job: deferred stamp is fine');
     assert.equal(timingStampProblem([{ ...pj({}), noiseCheck: false } as Job], dst), '', 'noiseCheck false is not a timing job');
     assert.equal(dogfoodOn(nc({})), !!DOGFOOD); assert.equal(dogfoodOn(cj({})), !!DOGFOOD, 'soak/script jobs are correctness');
