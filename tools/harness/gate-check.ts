@@ -40,7 +40,7 @@ const live = (c: Change) => !c.status.startsWith('D');
 export function checkSelftest(c: Ctx): Row {
   const s = c.stamp('selftest', c.tree);
   if (!s) return { check: 'selftest', status: 'FAIL', detail: [`no probe-out/selftest/${c.tree.slice(0, 10)}.json (tree of ${c.head.slice(0, 10)}): run node tools/selftest-all.ts on exactly this content (an older tree = stale)`] };
-  if (s.fail || s.timeout || s.unlisted || s.partial) return { check: 'selftest', status: 'FAIL', detail: [`stamp for head: ${JSON.stringify({ fail: s.fail, timeout: s.timeout, unlisted: s.unlisted, partial: s.partial })}`] };
+  if (s.fail || s.timeout || s.unlisted || s.partial || s.pureViolations) return { check: 'selftest', status: 'FAIL', detail: [`stamp for head: ${JSON.stringify({ fail: s.fail, timeout: s.timeout, unlisted: s.unlisted, partial: s.partial, pureViolations: s.pureViolations })}`] };
   return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}`] };
 }
 
@@ -165,6 +165,7 @@ function selfCheck() {
   ok(checkSelftest(mk()).status === 'FAIL', 'no stamp fails');
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 1 }) })).status === 'FAIL', 'fail stamp fails');
   ok(checkSelftest(mk({ stamp: (k, key) => key === 'tree1234567' ? { pass: 90, fail: 0 } : undefined })).status === 'PASS', 'green stamp passes');
+  ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, pureViolations: 1 }) })).status === 'FAIL', 'pure violation stamp fails');
   // 2 mutation
   ok(isCore('mods/ts3fixes/src/FooCore.cs') && isCore('tools/a.ts') && !isCore('tools/selftest/x/run.ts') && !isCore('mods/ts3fixes/src/Fixes.cs'), 'isCore');
   const core = ch('mods/ts3fixes/src/FooCore.cs');
