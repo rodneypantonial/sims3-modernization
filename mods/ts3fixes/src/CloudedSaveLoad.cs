@@ -356,11 +356,28 @@ namespace Ts3Fixes
         static void CslAlarmBackRaw(bool all, string why)
         {
             if (sCslAl.Count == 0) return;
-            int n = CslAlarmBackIf(delegate(CslAl a) { return all || !a.Deferred; }, false);
+            List<CslAl> got = all ? new List<CslAl>() : null;
+            int n = CslAlarmBackIf(delegate(CslAl a) { return all || !a.Deferred; }, false, got);
+            if (got != null) sCslSaveBack = got;   // CslAlarmRepark puts these back after the write
             if (n > 0) { string l = "cloudedsaveload: alarms back " + why + " n=" + n + " model=no"; ShortcutLog(l); DiagLine(l); }
         }
 
-        static int CslAlarmBackIf(Predicate<CslAl> pick, bool model)
+        // the save snapshot's restored alarms, parked again once the write is done (SaveBarrier finally): EA deletes a still-parked
+        // alarm of a held object without a proxy, so the memory state after the save must equal the one before it
+        static List<CslAl> sCslSaveBack;
+        static void CslAlarmRepark()
+        {
+            List<CslAl> got = sCslSaveBack; sCslSaveBack = null;
+            if (got == null || got.Count == 0) return;
+            int n = 0;
+            foreach (CslAl a in got)
+            {
+                try { a.Mgr.UpdateAlarmTime(a.Handle, kCslParkH, TimeUnit.Hours); sCslAl.Add(a); n++; } catch (Exception) { }
+            }
+            if (n > 0) { string l = "cloudedsaveload: alarms re-parked after save n=" + n; ShortcutLog(l); DiagLine(l); }
+        }
+
+        static int CslAlarmBackIf(Predicate<CslAl> pick, bool model, List<CslAl> into = null)
         {
             long tph = SimClock.ConvertToTicks(1f, TimeUnit.Hours), now = SimClock.CurrentTicks;
             double dtH = (double)(now - sCslT0) / tph;
@@ -370,6 +387,7 @@ namespace Ts3Fixes
                 CslAl a = sCslAl[i];
                 if (!pick(a)) continue;
                 sCslAl.RemoveAt(i);
+                if (into != null) into.Add(a);
                 try
                 {
                     a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);   // its saved time (a removed handle: EA's no-op)

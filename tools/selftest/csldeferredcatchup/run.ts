@@ -40,13 +40,25 @@ if (net < 0 || net > snap.indexOf('CbClock()') || net > snap.indexOf('CbSaveSnap
 if (!/snapshot\(\);\s*uint r = 1;\s*try \{ r = write\(\); \}/.test(sb)) fail('SaveBarrierCore.Run: snapshot right before the write');
 const backIf = body(csl, 'static int CslAlarmBackIf(');
 if (!backIf.includes('a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);') || !/if \(model && dtH > 0\)/.test(backIf)) fail('raw back = the exact inverse of the park (saved time), the model move only when model');
-if (!body(csl, 'static void CslAlarmBackRaw(').includes('CslAlarmBackIf(delegate(CslAl a) { return all || !a.Deferred; }, false)')) fail('raw back never moves an alarm (model false)');
+if (!body(csl, 'static void CslAlarmBackRaw(').includes('CslAlarmBackIf(delegate(CslAl a) { return all || !a.Deferred; }, false, got)')) fail('raw back never moves an alarm (model false)');
 if (!/const float kCslParkH = 438000f;/.test(csl)) fail('park offset constant');
 if (!backIf.includes('if (CloudedCore.CslDueAtT0(vH, a.PeriodH)) sCslAtOff[a.Handle] = a.Lot;')) fail('model back must tag a day alarm due at the save (AtOff)');
 if (!/a\.AtOff = CslAtOff\(e\.Key\);/.test(cx) || !/CloudedCore\.CatchUpBegin\(job\.St, snap\);\s*CslAtOffDrop\(id\);/.test(cx)) fail('catch-up snapshot reads the AtOff tag and drops it after Begin');
 if (!/CslT0Take\(id\)/.test(cx) || !/CslT0Peek\(id\)/.test(dr)) fail('catch-up takes, day replay peeks the save clock T0');
 // household / unknown scope: no model move (EA's late fire, as the alarm was saved)
 if (!body(csl, 'static void CslAlarmBack(').includes('lot == null || Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold')) fail('household / unknown scope never model-moved');
+// re-park after the write: the snapshot's restored alarms are remembered, parked again (+kCslParkH, back into the list) in the barrier's finally
+const reparkOk = (sbT: string, cslT: string) =>
+  /try \{ CslAlarmRepark\(\); \} catch \(Exception\) \{ \}/.test(sbT) && sbT.indexOf('CslAlarmRepark();') < sbT.indexOf('ScAfterSave(paged')
+  && /sCslSaveBack = got;/.test(cslT) && /into\.Add\(a\);/.test(cslT)
+  && /a\.Mgr\.UpdateAlarmTime\(a\.Handle, kCslParkH, TimeUnit\.Hours\); sCslAl\.Add\(a\);/.test(cslT);
+if (!reparkOk(sb, csl)) fail('the save must re-park the restored alarms after the write (CslAlarmRepark in the barrier finally)');
+const wmut: [string, string, string][] = [
+  ['no re-park after save', sb.replace('try { CslAlarmRepark(); } catch (Exception) { }', ''), csl],
+  ['re-park does not re-list', sb, csl.replace('sCslAl.Add(a); n++;', 'n++;')],
+  ['snapshot keeps no restored list', sb, csl.replace('sCslSaveBack = got;', '')],
+];
+for (const [n, a, b] of wmut) if (reparkOk(a, b)) fail('wiring mutant survived: ' + n);
 console.log('csldeferredcatchup wiring ok');
 
 // mutants of the core: each must fail the test
@@ -70,5 +82,6 @@ for (const [name, from, to] of mutants) {
   try { csc(me, mf, 'ignore'); } catch { killed++; continue; }
   try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
 }
-if (killed !== mutants.length) process.exit(1);
-console.log(`mutations killed ${killed}/${mutants.length}`);
+killed += wmut.length;
+if (killed !== mutants.length + wmut.length) process.exit(1);
+console.log(`mutations killed ${killed}/${mutants.length + wmut.length}`);

@@ -128,6 +128,7 @@ namespace Ts3Fixes
                 int net = SbNet() - net0;
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
+                try { CslAlarmRepark(); } catch (Exception) { }   // docs/418 §4.1: parked again after the write
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
             }
             return r;

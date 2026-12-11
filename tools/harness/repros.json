@@ -254175,7 +254175,7 @@
         ]
       }
     },
-    "note": "NOT RUN (2026-12-11). Harness save made in the job: new game Sunset Valley, save, reload (deferred, alarms parked), clock forward 60+ sim h, page in the deferred lot with the most parked alarms (catch-up from the save clock), save (parked net), then reload with cloudedsaveload off.",
+    "note": "NOT RUN (2026-12-11). Harness save made in the job: new game Sunset Valley, save, reload (deferred, alarms parked), clock forward 60+ sim h, page in the deferred lot with the most parked alarms (catch-up from the save clock), save (parked net), then reload with cloudedsaveload off. After the save the clock runs 24 sim h more and catchupstate is read again; the re-park after an unsettled save (lot still deferred at the write) is covered by the csldeferredcatchup selftest, the barrier settles every lot here.",
     "expect": "parked > 0 while deferred; alarms back model=yes; catch-up Plant.EvaluatePlantGrowth fires = days x plants on the lot; parked 0 far 0 after the save and on the mod-off load",
     "steps": [
       {
@@ -254490,6 +254490,33 @@
         },
         "mustMatch": "cloudedsaveload: parked 0 far 0 ",
         "note": "data-loss guard: nothing parked, no lot timer 50 years out after the save"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 20
+        },
+        "waitS": 2,
+        "note": "after the save: keep playing past the parked alarms' original times (a re-park after the write keeps the in-memory state as before the save; EA must not delete them)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 8
+        },
+        "waitS": 2,
+        "note": "after the save: keep playing past the parked alarms' original times (a re-park after the write keeps the in-memory state as before the save; EA must not delete them)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "catchupstate"
+          ]
+        },
+        "mustMatch": "clouded-catchup: state lot=0x[0-9A-F]{16} plants=\\d+ ",
+        "note": "the N steps are still caught up after the save and 24 more sim h (compare with the first catchupstate in triage)"
       },
       {
         "cmd": "reflect_set",
