@@ -64,9 +64,12 @@ namespace Ts3Fixes
             return r;
         }
 
-        // docs/416 §5 generation stamp of a triggered job's sliced walk: FNV-1a over 64-bit words (Mix) and a position cell (Cell,
-        // kStampCellM); a Sim set adds its per-Sim words (order-free). Equal stamps at the walk's start and at the commit = not stale.
-        public const double kStampCellM = 1;        // a household-scope Sim that moved a cell or more since the walk began: stale
+        // docs/416 §5 generation stamp of a triggered job's sliced walk: FNV-1a over 64-bit words (Mix). It stamps the INPUTS of the
+        // refusal rules for the job's lot, not raw positions (main 12-11): per household-scope Sim its distance band, route-end band,
+        // on-lot / queued-target / posture-container flags (SimWord), the camera band, the lot's object ids and in-use set. A band flips
+        // kStampMarginM inside the release radius: the trigger picked the lot from at least OutM away, so only a crossing toward the
+        // lot flips it; walking about far away never aborts the walk. Equal stamps at the walk's start and at the commit = not stale.
+        public const float kStampMarginM = 20;
         public static long Mix(long h, long v)
         {
             unchecked
@@ -76,7 +79,19 @@ namespace Ts3Fixes
                 return (long)x;
             }
         }
-        public static long Cell(float m) { return (long)Math.Floor(m / kStampCellM); }
+        public static bool Near(float d, float farM) { return d < PreloadCore.OutM(farM) - kStampMarginM; }
+        public static bool CamNear(float dCam, float dEye, float farM)
+        {
+            float c = PreloadCore.OutM(farM) + PreloadCore.kCamExtraM - kStampMarginM;
+            return dCam < c || dEye < c;
+        }
+        public const int kEndNone = 0, kEndFar = 1, kEndNear = 2, kEndUnknown = 3;   // routeEnd: not routing / band / unreadable
+        public static long SimWord(long simId, bool near, int routeEnd, bool onLot, bool targetsLot, bool postureOnLot)
+        {
+            long k = Mix(1, simId);
+            k = Mix(k, (near ? 1 : 0) | (onLot ? 2 : 0) | (targetsLot ? 4 : 0) | (postureOnLot ? 8 : 0));
+            return Mix(k, routeEnd);
+        }
 
         // a start that only the memory-tight idle made ready (counter 6282): how often the [inferred] 30 s rule acts
         public static bool TightEarly(bool tight, bool force, double idleS) { return tight && !force && idleS < kIdleS; }

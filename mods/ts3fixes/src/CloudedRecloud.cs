@@ -613,50 +613,60 @@ namespace Ts3Fixes
             }
         }
 
-        // docs/416 §5 generation stamp: the active household and selected Sim, the Sim set, and per household-scope Sim (UdPlayer:
-        // household, selected, unknown) its position cell, lot, route end cell and queue head / posture targets. 0 = unreadable (stale).
-        static long RcGen()
+        // docs/416 §5 generation stamp = the inputs of the job lot's refusal rules (main 12-11, RecloudTriggerCore.SimWord): the active
+        // household and selected Sim; per household-scope Sim (UdPlayer: household, selected, unknown) its distance band, route-end band,
+        // on the lot, a queued interaction targeting the lot, posture container on the lot; any other Sim on the lot; the camera band;
+        // the lot's objects in use. The lot's object ids are checked against the census in RcStale. 0 = unreadable (stale).
+        static long RcGen(ulong id)
         {
             try
             {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null) return 0;
                 Household hh = Household.ActiveHousehold; Sim sel = Sim.ActiveActor;
                 long h = RecloudTriggerCore.Mix(0, hh == null ? 0 : (long)hh.HouseholdId);
                 h = RecloudTriggerCore.Mix(h, sel == null ? 0 : (long)sel.ObjectId.Value);
+                h = RecloudTriggerCore.Mix(h, RecloudTriggerCore.CamNear(CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), kCldFarM) ? 1 : 0);
                 long set = 0;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
-                    long k = RecloudTriggerCore.Mix(1, (long)s.ObjectId.Value);
-                    if (UdPlayer(s)) k = RcGenSim(s, k);
+                    long k = UdPlayer(s) ? RcGenSim(s, lot) : s.LotCurrent == lot ? RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value) : 0;
                     unchecked { set += k; }   // order-free
                 }
                 h = RecloudTriggerCore.Mix(h, set);
+                long used = 0;
+                int nn = CloudedIc.LotCount(Lo(id), Hi(id));
+                for (int i = 0; i < nn; i++)
+                {
+                    ulong oid = CloudedIc.LotObject(Lo(id), Hi(id), i);
+                    GameObject g = RcObj(oid);
+                    if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
+                }
+                h = RecloudTriggerCore.Mix(h, used);
                 return h == 0 ? 1 : h;
             }
             catch (Exception) { return 0; }
         }
 
-        static long RcGenSim(Sim s, long k)
+        static long RcGenSim(Sim s, Lot lot)
         {
-            Vector3 p = s.Position;
-            k = RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(k, RecloudTriggerCore.Cell(p.x)), RecloudTriggerCore.Cell(p.z));
-            k = RecloudTriggerCore.Mix(k, s.LotCurrent == null ? 0 : (long)s.LotCurrent.LotId);
+            bool near = RecloudTriggerCore.Near(CldDist(s.Position, lot), kCldFarM);
             SimRoutingComponent rc = s.SimRoutingComponent;
-            Vector3 end = new Vector3();
-            bool routing = rc != null && rc.IsRouting;
-            Route r = routing ? rc.GetCurrentRoute() : null;
-            uint n = r == null ? 0 : r.GetNumSegments();
-            bool hasEnd = n > 0 && r.GetSegmentEndPoint(n - 1, out end);
-            k = RecloudTriggerCore.Mix(k, rc == null ? 2 : routing ? 1 : 0);
-            if (hasEnd) k = RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(k, RecloudTriggerCore.Cell(end.x)), RecloudTriggerCore.Cell(end.z));
+            int end = RecloudTriggerCore.kEndNone;
+            if (rc == null) end = RecloudTriggerCore.kEndUnknown;
+            else if (rc.IsRouting)
+            {
+                Route r = rc.GetCurrentRoute();
+                uint n = r == null ? 0 : r.GetNumSegments();
+                Vector3 e;
+                end = n > 0 && r.GetSegmentEndPoint(n - 1, out e) ? (RecloudTriggerCore.Near(CldDist(e, lot), kCldFarM) ? RecloudTriggerCore.kEndNear : RecloudTriggerCore.kEndFar) : RecloudTriggerCore.kEndUnknown;
+            }
+            bool targets = false;
             InteractionQueue q = s.InteractionQueue;
-            int qn = 0; InteractionInstance head = null;
-            if (q != null) foreach (InteractionInstance i in q.InteractionList) { if (qn++ == 0) head = i; }
-            k = RecloudTriggerCore.Mix(k, q == null ? -1 : qn);
-            GameObject t = head == null ? null : head.Target as GameObject;
-            k = RecloudTriggerCore.Mix(k, t == null ? 0 : (long)t.ObjectId.Value);
+            if (q != null) foreach (InteractionInstance i in q.InteractionList) { GameObject t = i == null ? null : i.Target as GameObject; if (t != null && t.LotCurrent == lot) targets = true; }
             GameObject pc = s.Posture == null ? null : s.Posture.Container as GameObject;
-            return RecloudTriggerCore.Mix(k, pc == null ? 0 : (long)pc.ObjectId.Value);
+            return RecloudTriggerCore.SimWord((long)s.ObjectId.Value, near, end, s.LotCurrent == lot, targets, pc != null && pc.LotCurrent == lot);
         }
 
         // docs/416 §5: null = the sliced walk still holds (same stamp, the lot's objects as the census took them); else the refusal answer
@@ -665,8 +675,8 @@ namespace Ts3Fixes
             List<ulong> now = new List<ulong>();
             int nn = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
-            long g = RcGen();
-            string what = !FrozenPageOutCore.SameIds(census, now) ? "the lot's objects" : g == 0 || g != gen ? "a household-scope Sim, the Sim set or the selected Sim" : null;
+            long g = RcGen(id);
+            string what = !FrozenPageOutCore.SameIds(census, now) ? "the lot's objects" : g == 0 || g != gen ? "a refusal input (household-scope Sim band, route end, target, Sim on the lot, camera band or objects in use)" : null;
             if (what == null) return null;
             int[] c = PatchCounters();
             c[kRcRefused]++; c[kRt2 + 5]++;
@@ -1296,7 +1306,7 @@ namespace Ts3Fixes
             if (stepped && RtOurs(id))
             {
                 RcStage("walk-sliced");
-                swGen = RcGen();
+                swGen = RcGen(id);
                 sw = new RcSlicedWalk();
                 int ws;
                 while ((ws = sw.Step(CbNowUs() + RecloudTriggerCore.kSliceUs)) < 0) yield return false;

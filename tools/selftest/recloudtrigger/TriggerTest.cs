@@ -59,7 +59,7 @@ static class TriggerTest
         Eq(false, RecloudTriggerCore.TightEarly(true, false, I), "tight, 120 s: not early");
         Eq(false, RecloudTriggerCore.TightEarly(false, false, T), "loose: never early");
         Eq(false, RecloudTriggerCore.TightEarly(true, true, 0), "forced: not early");
-        // generation stamp: order-sensitive word mix, every byte counts, position cells of 1 m
+        // generation stamp: order-sensitive word mix, every byte counts
         long m0 = RecloudTriggerCore.Mix(0, 5);
         Eq(true, m0 == RecloudTriggerCore.Mix(0, 5), "mix is a function");
         Eq(false, m0 == RecloudTriggerCore.Mix(0, 6), "mix: value low byte");
@@ -67,10 +67,26 @@ static class TriggerTest
         Eq(false, RecloudTriggerCore.Mix(1, 5) == m0, "mix: seed counts");
         Eq(false, RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(0, 1), 2) == RecloudTriggerCore.Mix(RecloudTriggerCore.Mix(0, 2), 1), "mix: order counts");
         Eq(false, RecloudTriggerCore.Mix(0, 0x0102) == RecloudTriggerCore.Mix(0, 0x0201), "mix: byte order within a word counts");
-        Eq(1.0, RecloudTriggerCore.kStampCellM, "stamp cell 1 m");
-        Eq(3L, RecloudTriggerCore.Cell(3.99f), "cell floor");
-        Eq(4L, RecloudTriggerCore.Cell(4.0f), "cell edge");
-        Eq(-1L, RecloudTriggerCore.Cell(-0.01f), "cell below zero");
+        // stamp bands (refusal inputs, not positions): anchors flip at 350 m, camera target / eye at 370 m (release radii - 20 m)
+        Eq(20f, RecloudTriggerCore.kStampMarginM, "stamp margin 20 m");
+        Eq(true, RecloudTriggerCore.Near(349.9f, F), "anchor 349.9 m: near");
+        Eq(false, RecloudTriggerCore.Near(350f, F), "anchor 350 m: band edge, far");
+        Eq(RecloudTriggerCore.Near(360f, F), RecloudTriggerCore.Near(1000f, F), "walking about between 360 m and 1 km: no flip");
+        Eq(true, RecloudTriggerCore.CamNear(369.9f, X, F), "camera target 369.9 m: near");
+        Eq(true, RecloudTriggerCore.CamNear(X, 369.9f, F), "camera eye 369.9 m: near");
+        Eq(false, RecloudTriggerCore.CamNear(370f, 370f, F), "camera band edge: far");
+        long w = RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, false, false);
+        Eq(true, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, false, false), "sim word is a function");
+        Eq(false, w == RecloudTriggerCore.SimWord(8, false, RecloudTriggerCore.kEndFar, false, false, false), "sim word: Sim id");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, true, RecloudTriggerCore.kEndFar, false, false, false), "sim word: distance band");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndNear, false, false, false), "sim word: route end band");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndNone, false, false, false), "sim word: route ended");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndUnknown, false, false, false), "sim word: route end unreadable");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, true, false, false), "sim word: on the lot");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, true, false), "sim word: queued target on the lot");
+        Eq(false, w == RecloudTriggerCore.SimWord(7, false, RecloudTriggerCore.kEndFar, false, false, true), "sim word: posture container on the lot");
+        Eq(false, RecloudTriggerCore.SimWord(7, true, 0, false, false, false) == RecloudTriggerCore.SimWord(7, false, 0, true, false, false), "sim word: flags distinct");
+        Eq(false, RecloudTriggerCore.SimWord(7, false, 0, false, true, false) == RecloudTriggerCore.SimWord(7, false, 0, false, false, true), "sim word: target vs posture distinct");
         Eq("ready", RecloudTriggerCore.Name(R), "name");
         if (fails == 0) Console.WriteLine("recloudtrigger rules ok");
         return fails == 0 ? 0 : 1;
