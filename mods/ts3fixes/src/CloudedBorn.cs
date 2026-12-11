@@ -1090,7 +1090,7 @@ namespace Ts3Fixes
                 RabbitHole px = rh == null || rh.HasBeenDestroyed ? null : rh.RabbitHoleProxy ?? rh;
                 if (px == null || px.SlotToSlotInfo == null) continue;
                 foreach (RabbitHole.SlotInfo si in px.SlotToSlotInfo.Values)
-                    if (si != null && si.Footprint is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig && !si.Footprint.HasBeenDestroyed) d[si.Footprint.ObjectId.Value] = true;
+                    if (si.Footprint is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig && !si.Footprint.HasBeenDestroyed) d[si.Footprint.ObjectId.Value] = true;
             }
             return d;
         }
