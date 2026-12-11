@@ -9802,3 +9802,67 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 - a [inferred] At a born page-in the native-only count (`n - e.Count - p.Count - sp.Count`) and the id set `HiddenIds` (vector minus script-seen minus effects / Sims) hold the same objects, so taking every id as an N row (the old rule capped the subtraction at the count) changes no verdict. Confirm: an EA run whose `kept ... hidden=` line equals the earlier builds' on the same lot.
 - b [inferred] An N row that the lot query lists later has become script content and must count; the retired `HiddenNow` clamp (native minus visible) covered the same case by number. No run has shown such an object.
 - c [inferred] Resource key + level + spot (0.05 m) never pairs two distinct real objects on a born lot; same-model decorations placed on one spot are the only false-pair case, and a pair only feeds the `twins=` diag and a ledger alias (nothing is destroyed by this rule).
+
+## 974. Clouding pins: away-readers of the pinned classes (2026-12-11, docs/990, `docs/clouding-pins-re-1211`, static only)
+
+- [verified, decompiled 1.67] `Sim.GetOwnedAndUsableVehicle` falls back to the parked vehicles of `LotHome` from any lot (`GetMostExpensiveUsableParkedVehicle(LotHome)`); with nothing found an NPC gets `GetNpcVehicle()` in `Sim.GetVehicle`. A resident's car on a clouded home is replaced by a generic NPC car.
+- [inferred] A keep row of each vehicle + its holder (ParkingSpace / BikeRack / BroomStand) answers every away-reader as vanilla. Check: a keep-row resident leaving a venue drives the same car id as in a vanilla control.
+
+## 975. Change-port social reads every port while no household Sim is on a houseboat (2026-12-11, docs/990 §3.4)
+
+- [verified, decompiled 1.67] `SocialCallback.OnAskToChangePort` calls `Helm.GetRandomValidPortForHousehold(target.Household)`, which lists ports through `Lot.IsUnoccupiedPortLot` (live `Gangway`). The §44.2 / §172.2 port gate covers only a household on or living on a houseboat.
+- [inferred] With a clouded empty port the social can answer `AskToChangePortNoneAvailable` or pick another port. Check: forced repro (household Sim asks an NPC houseboat owner, one empty port clouded vs loaded).
+
+## 976. World-wide urnstone readers not served by the held set (2026-12-11, docs/990 §2)
+
+- [verified, grep] 18 `Queries.GetObjects<Urnstone/IUrnstone>()` world-wide sites, among them the resurrection / ghost pickers of PhilosopherStone, MagicWand, SpellBook, CrystalBall, BabyDragon, HauntedGnome and BuffHaunted.
+- [inferred] None of these is served by the §65.9 / §135 hooks (no clouded hook names them): a dead Sim whose urn is clouded is missing from these pickers. A keep row with the urn closes all 18. Check: Philosopher's Stone picker lists the same dead Sims with the cemetery born-keep vs vanilla.
+
+## 977. Named-warp targets are matched by name; closest-type wells are lot-local (2026-12-11, docs/990 §3.6)
+
+- [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` query every `DiveWell` / `IUnderwaterCaveDestination` in the world and keep those whose name equals the source's link name; `DiveWell.GetClosestWarpWell` reads only `LotCurrent`.
+- [inferred] Only lots holding a named target need the pin; sources and closest-type wells pin for nothing today. Check: census of targets vs all wells / caves per world.
+
+## 978. Role-giver world query and role drop (2026-12-11, docs/990 §3.2)
+
+- [verified, decompiled 1.67] `RoleManagerTask.FillRoleGiverObjects` reads `Queries.GetObjects<IRoleGiver>()`; `RoleManager.VerifyRoleGivingObjectRoles` removes a merchant role whose giver is null or destroyed.
+- [inferred] A kept giver (keep row) gets its role Sim as vanilla and the Sim's route pages the lot in before arrival (§56.4 K2 timing). Check: keep-tier role-giver job, role start time vs vanilla.
+
+## 979. One keep-row design for all away-read pins (2026-12-11, docs/990 §1)
+
+- [inferred, design] Every pinned class of docs/990 is read from away only through the object itself (type query or owner link), so a §56 keep row with the class's object set is exact for every EA path in docs/990 §2. Exceptions needing a trigger: a hull sent to a clouded port, a named-warp teleport. Check: keep-tier jobs per class (careers-settle-keep first).
+
+## 980. Resident-vehicle keep row answers EA's away readers as vanilla (2026-12-11, docs/370 §217, docs/990 §3.3)
+
+- [verified, decompiled 1.67] `Vehicle.OnStartupFogSnow` only sets or clears a visual override (idempotent); `CreateHoverEffectHelper` makes a new helper on every call (not idempotent, now guarded in `CbOwnablesReplay`).
+- [inferred] With every vehicle of an NPC home and its holder kept, `GetMostExpensiveUsableParkedVehicle(LotHome)`, preferred / reserved picks and boasts answer as vanilla; the de-simmed residents page the home in when instantiated on it or bound for it. Check: `ea-pins-keep-1211` (keepkind rows, roundtrip differs 0), then a resident-drives-own-car reader check.
+- [inferred] A kept car driven away and back while its home is a keep row re-parks on the live space as vanilla (docs/990 §3.3 risk). Check: same queue, roundtrip census of the home after the sweep.
+
+## 981. Urnstone keep row answers the world-wide urn readers as vanilla (2026-12-11, docs/370 §217.1, docs/990 §3.5)
+
+- [inferred] A kept urn's world-file script half binds to its live native object as at any world load, so the 18 `GetObjects<Urnstone>` readers (docs/990 §2) and `SimDescription` lookups answer as vanilla without the §71.4 park / held set. Check: `ea-pins-keep-1211` TB job (keepkind urnstone rows, roundtrip census differs 0, scriptErrorsMax 0), then a resurrection-picker reader check.
+- [inferred] A ghost spawned by a kept urn's `mGhostAlarm` is a Sim on the lot and pages the rest of the cemetery in before it needs any other object (one pass). Check: a night on TB with a kept cemetery, page-in line before the ghost routes.
+
+## 982. Role-giver M5 partner sets are the only away reads of their lots (2026-12-11, docs/370 §217.2, docs/990 §3.2)
+
+- [verified, decompiled 1.67] Partner reads of M5 givers: `Piano.PushRoleStartingInteraction` (room `BandInstrument`s), `BarAdvanced.GetReviewText` (`mOwnerLot.GetObjects<BarAdvanced>`), `ShowStage.FindNearestShowFloor` (`ShowFloor`), `VelvetRopes.PostWorldLoad` (world-wide ropes); `BarProfessional` is an `IExtendableObject` (`BarExtender`).
+- [inferred] The other partner reads (bar room surfaces, `CounterIsland`, show lights, jukebox / DJ) run only while a Sim uses the giver, i.e. on a paged-in lot, so giver + `KeepPartners` set answers every away reader as vanilla. Check: `ea-pins-keep-1211` OL / BP jobs (role-set keepkind rows, census differs 0), then a bartender / pianist role-start check on a kept lot.
+
+## 983. Empty-port gangway keep row and the hull-to-port page-in (2026-12-11, docs/370 §217.3, docs/990 §3.4)
+
+- [verified, decompiled 1.67] `Lot.GetGangway` / `IsUnoccupiedPortLot` read only the port lot's first `Gangway` and its bound hull; the hull docks at the gangway's own `DockingSlot` (`Gangway.CreateAndDockHouseboat`); every hull-to-port bind goes through `Houseboat.SetPortGangway` (`Helm.MoveToPort.Run`, `Gangway.CreateAndDockHouseboat`, `Houseboat.cs:789/1424`).
+- [inferred] Paging the port in at `SetPortGangway` lands before the hull reaches the dock (it sails after `ReturnToPort` starts), and no other non-Sim moves onto an empty port lot. Check: `ip-pins-keep-gangway-ea169` (gangway keepkind rows, census differs 0), then a forced helm move to a kept port (`cloudedborn: pagein ... why=hull to port`, hull docked, pairing ok).
+
+## 984. Named-warp step 1: only objects with a name of their own are read from away (2026-12-11, docs/370 §217.4, docs/990 §3.6)
+
+- [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` return a random object whose own name (`mDiveWellName`, `IUnderwaterCaveDestination.Name`) equals the source link, over the whole world; closest-type wells read `LotCurrent` only; link and name are set by build-buy interactions (`AddBuildBuyInteractions`).
+- [inferred] Holding every object with a set name (not only names linked at the mark) keeps every named pick equal to vanilla, also after a build-mode link edit, and no other away path reads a link-only source or an unnamed well. Check: `egypt-pins-keep-warp-ea169` (named-warp lines, census differs 0), then a named dive on a world with links (target found, same pick list).
+
+## 985. Kept record in a keep re-cloud page stream: the twin binds no second script instance (2026-12-11, docs/370 §217.6)
+
+- [verified, code] `OutWrite` writes EA's whole-lot save, kept objects included; at page-in `ClClouds` reads the lot's session-only `g_clRck` ids, so a record not on them is created with id 0, flagged and destroyed in EA's tail (`clouded-test.h` twin case).
+- [inferred] The kept object's script half in the page stream lands on that flagged placeholder only, so no second script instance binds to the live kept object (same path as born keep page-ins from world files). Check: `ea-pins-recloud-1211` (keepkind ... recloud, page-in census equal, no `FAIL keep set lost`, script errors 0).
+
+## 986. Paged objects that referenced a kept object get the page copy of the reference (2026-12-11, docs/370 §217.6)
+
+- [inferred] A paged-out object that held a reference to a kept (live) object reads, after page-in, the page stream's copy of that reference, not the live object. Harmless only if no such reference exists on the kinds 1, 2, 4 lots (vehicle holder, urn, gangway) or the dangling-ref walk repairs it. Check: `ea-pins-recloud-1211` page-in census, dangling-ref walk and roundtrip census after the save + reload.

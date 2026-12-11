@@ -1248,6 +1248,37 @@ static class CloudedCensusTest
         Check(CloudedCore.KeepPlan(new[] { -1, 0 }, new[] { true, false }, new[] { true, false }) == null, "the whole lot kept = no gain, stays loaded");
         Check(CloudedCore.KeepPlan(new[] { -1, -1 }, new[] { false, false }, new[] { false, false }) == null, "no kept kind = no keep set");
         Check(CloudedCore.KeepPlan(new[] { -1 }, new[] { true, false }, new[] { true, false }) == null, "length mismatch refuses");
+        // docs/990 §3.3 keep kind "vehicle": NPC homes only, own switch, household / unknown scope exempt
+        Check(CloudedCore.KeepVehicle(true, true, true, false), "vehicle on an NPC home is a kept kind");
+        Check(!CloudedCore.KeepVehicle(false, true, true, false), "kCloudedKeepVehicles off: no vehicle kind");
+        Check(!CloudedCore.KeepVehicle(true, true, true, true), "household / unknown-scope home: never a vehicle keep row");
+        Check(!CloudedCore.KeepVehicle(true, true, false, false) && !CloudedCore.KeepVehicle(true, false, true, false), "no resident home or no vehicle: no kind");
+        // car parented to its ParkingSpace (index 1), a pinning resident-vehicle hold on the car: car + space kept, the rest clouds
+        kp = CloudedCore.KeepPlan(new[] { 1, -1, -1, -1 }, new[] { true, false, false, false }, new[] { true, false, false, false });
+        Check(kp != null && kp[0] && kp[1] && !kp[2] && !kp[3], "vehicle keeps its holder, the home clouds");
+        Check(CloudedCore.KeepPlan(new[] { -2, -1 }, new[] { true, false }, new[] { true, false }) == null, "vehicle parented off the lot refuses");
+        Check(CloudedCore.KeepDesim("vehicle") && !CloudedCore.KeepDesim("role giver") && !CloudedCore.KeepDesim("vehicle+role giver") && !CloudedCore.KeepDesim(null), "only a vehicle-only row keeps the de-sim lift");
+        // docs/990 §3.5 keep kind "urnstone"
+        Check(CloudedCore.KeepUrn(true, true, false) && !CloudedCore.KeepUrn(false, true, false) && !CloudedCore.KeepUrn(true, true, true) && !CloudedCore.KeepUrn(true, false, false), "urn kind: switch, household / unknown scope, urns only");
+        Check(CloudedCore.KeepDesim("urnstone") && CloudedCore.KeepDesim("vehicle+urnstone") && !CloudedCore.KeepDesim("urnstone+role giver"), "urn rows keep the de-sim lift, role-giver rows drop it");
+        // docs/990 §3.2 keep kind "role set" (M5 givers + partners)
+        {
+            List<string> part = new List<string>();
+            CloudedCore.KeepAddPartners(new[] { "PianoGrand", "Piano", "BandInstrument" }, part);
+            CloudedCore.KeepAddPartners(new[] { "BarProfessional", "BarAdvanced" }, part);
+            Check(part.Contains("BandInstrument") && part.Contains("BarExtender") && part.Contains("BarAdvanced") && part.Count == 3, "M5 partners: piano instruments, bars + extenders");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "Register" }, part, false) == "role giver" && CloudedCore.KeepRoleKind(false, true, new[] { "Register" }, part, true) == "role giver", "plain giver unchanged (switch / exempt do not matter)");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "PianoGrand", "Piano" }, part, false) == "role set" && CloudedCore.KeepRoleKind(false, true, new[] { "PianoGrand", "Piano" }, part, false) == null, "M5 giver: role set on, refused off");
+            Check(CloudedCore.KeepRoleKind(true, false, new[] { "GuitarElectric", "BandInstrument" }, part, false) == "role set" && CloudedCore.KeepRoleKind(true, false, new[] { "Bench" }, part, false) == null, "partner kept, other objects not");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "VelvetRopes" }, part, true) == null && CloudedCore.KeepRoleKind(true, false, new[] { "BarExtender" }, part, true) == null, "exempt lot: no role set");
+            Check(CloudedCore.KeepPartners("Bench") == null && !CloudedCore.KeepDesim("role set"), "non-M5 has no partners; role-set rows drop the de-sim lift");
+        }
+        // docs/990 §3.4 keep kind "gangway"
+        Check(CloudedCore.KeepGangway(true, true, false, true, false) && !CloudedCore.KeepGangway(false, true, false, true, false) && !CloudedCore.KeepGangway(true, true, true, true, false) && !CloudedCore.KeepGangway(true, true, false, false, false) && !CloudedCore.KeepGangway(true, true, false, true, true) && !CloudedCore.KeepGangway(true, false, false, true, false), "gangway kind: switch, hull bound, Isla Paradiso, household / houseboat scope, gangways only");
+        Check(!CloudedCore.KeepDesim("gangway"), "gangway rows drop the de-sim lift");
+        // docs/990 §3.6 named-warp step 1
+        Check(CloudedCore.WarpHolds(true, true, true, false) && !CloudedCore.WarpHolds(true, true, false, false) && CloudedCore.WarpHolds(false, true, false, false) && CloudedCore.WarpHolds(true, true, false, true) && !CloudedCore.WarpHolds(true, false, true, false), "named warp: named targets hold, sources stop; switch off / exempt lot hold as before; no link no hold");
+        Check(CloudedCore.KeepKindLine(0x1AUL, "vehicle", 3, 40) == "keepkind: lot=0x000000000000001A kind=vehicle kept=3 clouded=40" && CloudedCore.KeepKindLine(1, null, 0, 0).Contains("kind=-"), "keepkind line");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";

@@ -88,6 +88,7 @@ namespace Ts3Fixes
         // docs/395 (ic version >= 11; 10 = CallerFrames): preload names a lot it is about to page in; native reads and checks a paged row's page file on its
         // file worker ([Clouded] Offload). 1 posted, 0 not a paged row / one in flight, -1 off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Prefetch(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi);   // docs/370 §217.6 (ic version 12)
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -156,6 +157,8 @@ namespace Ts3Fixes
         public static uint Gen() { return Fixes.CbLive() && IcV8() ? CloudedNative.Gen() : 0; }
         public static int LotObjects(uint lo, uint hi, ulong[] buf) { return Fixes.CbLive() && IcV8() && buf != null ? CloudedNative.LotObjects(lo, hi, buf) : -1; }
         public static int CallerFrames(char[] buf) { return Fixes.CbLive() && buf != null && CloudedNative.Version() >= 10 ? CloudedNative.CallerFrames(buf) : -1; }   // docs/370 §159.3: -1 = no answer, read StackTrace
+        // docs/370 §217.6: 0 probe (1 = keep re-cloud live), 1 clear, 2 add a dropped id, 3 count, 4 kept count; -1 = off or older ts3native
+        public static int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? CloudedNative.RcKeep(op, lo, hi, objLo, objHi) : -1; }
         public static int Prefetch(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 11 ? CloudedNative.Prefetch(lo, hi) : -1; }   // docs/395: -1 = off or older ts3native
     }
 
@@ -229,18 +232,41 @@ namespace Ts3Fixes
         // The careers-settle 1210 triage dropped RabbitHole for two keep-load bugs that hit every kept kind (page-in read kept objects
         // as script spawns; kept = census count - cloud list went negative); both are fixed at the source (sec. 56.5 keep identity),
         // so the rabbit hole is kept again: loaded at world load, its CareerLocations registered as vanilla (sec. 201 rule 1).
-        static bool CbKeepKind(GameObject g)
+        // docs/990 §3.3: keep kind "vehicle" (own off switch kCloudedKeepVehicles) on an NPC home; null = not kept
+        static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }
+        // docs/990 §3.5: keep kind "urnstone" (own off switch kCloudedKeepUrns); on, it replaces the born-urn park path (BuOn off)
+        static bool CbKeepUrnOn() { return CbKeepOn() && Instantiator.kCloudedKeepUrns; }
+        // docs/990 §3.2: M5 givers keep their partner set (own off switch kCloudedKeepRoleSets)
+        static bool CbKeepSetsOn() { return CbKeepOn() && Instantiator.kCloudedKeepRoleSets; }
+        // docs/990 §3.4: empty-port gangways (own off switch kCloudedKeepGangways); a hull bound to a kept gangway pages the port in (PortHook)
+        static bool CbKeepGwOn() { return CbKeepOn() && Instantiator.kCloudedKeepGangways; }
+        static string[] CbChain(GameObject g)
         {
-            if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return false;
+            List<string> c = new List<string>();
+            for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) c.Add(t.Name);
+            return c.ToArray();
+        }
+        static string CbKeepKind(GameObject g, Lot lot, bool hhExempt, List<string> partners)
+        {
+            if (Array.IndexOf(kCldGameplay, g.GetType().Assembly.GetName().Name) < 0) return null;
             // the rabbit hole's door jigs (RabbitHole.SlotToSlotInfo footprints, not slotted children) load with it: clouded, the
             // page-in census missed every one (careers-settle keep tier 1208x, 14 of 14 rabbit-hole lots "missing RabbitHoleDoorJig")
-            if (!CbKeepOn() || !(g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig || g is Sims3.Gameplay.Interfaces.IRoleGiver)) return false;
-            for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return false;
-            return true;
+            if (!CbKeepOn()) return null;
+            if (g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig)
+            {
+                for (Type t = g.GetType(); t != null && t != typeof(object); t = t.BaseType) if (CloudedCore.KeepNeedsOthers(t.Name)) return null;
+                return "rabbit hole";   // merge 1208z: §56.5 keeps it again (Steam); not a §217.6 re-cloud kind
+            }
+            if (CloudedCore.KeepVehicle(CbKeepVehOn(), g is Sims3.Gameplay.Objects.Vehicles.Vehicle, lot.Household != null && !lot.IsWorldLot, hhExempt)) return "vehicle";
+            if (CloudedCore.KeepUrn(CbKeepUrnOn(), g is Sims3.Gameplay.Objects.Urnstone, hhExempt)) return "urnstone";
+            Sims3.Gameplay.Objects.Island.Gangway gw = g as Sims3.Gameplay.Objects.Island.Gangway;
+            if (gw != null && CloudedCore.KeepGangway(CbKeepGwOn(), true, gw.GetHouseboat() != null, GameUtils.GetCurrentWorld() == WorldName.IslaParadiso, hhExempt || HbHouseholdSails())) return "gangway";
+            return CloudedCore.KeepRoleKind(CbKeepSetsOn(), g is Sims3.Gameplay.Interfaces.IRoleGiver, CbChain(g), partners, hhExempt || !lot.IsCommunityLot);   // role sets: community lots only (the role-giver pin rule, CldHookPin)
         }
 
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
+        static string sCbKeepKinds;   // docs/990: the kept kinds of the last CbKeepCloud (keepkind line)
         static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
         {
             List<GameObject> objs = new List<GameObject>();
@@ -248,6 +274,11 @@ namespace Ts3Fixes
             int n = objs.Count;
             int[] parent = new int[n];
             bool[] kind = new bool[n], pins = new bool[n];
+            List<string> kinds = new List<string>();
+            // docs/990 rules: the active household's home, or any home while the active household is not known, is never a keep row
+            bool hhExempt = Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold;
+            List<string> partners = new List<string>();   // docs/990 §3.2: partner classes of the lot's M5 givers
+            if (CbKeepSetsOn() && !hhExempt && lot.IsCommunityLot) foreach (GameObject g in objs) if (g is Sims3.Gameplay.Interfaces.IRoleGiver) CloudedCore.KeepAddPartners(CbChain(g), partners);
             sCldLiftWb = wbKnown ? 1 : 0; sCldLiftSpawner = spawnerQuiet ? 1 : 0;
             try
             {
@@ -256,7 +287,15 @@ namespace Ts3Fixes
                     GameObject g = objs[i];
                     string key;
                     pins[i] = CldHookPin(g, false, out key) != null;   // no apartment-unit lift on a keep lot (shell pins stay: conservative)
-                    kind[i] = CbKeepKind(g);
+                    // docs/990 §3.3: a lifted vehicle's §50 hold (CldFacts) pins too, so a vehicle the kind does not keep still refuses
+                    if (!pins[i] && CloudedCore.OwnablesLift && g is Sims3.Gameplay.Objects.Vehicles.Vehicle)
+                    {
+                        Lot owner = g.GetOwnerLot();
+                        pins[i] = CloudedCore.OwnableHold(lot.Household != null, owner != null && owner != lot, sCldVehPicks.ContainsKey(g.ObjectId)) != null;
+                    }
+                    string k = CbKeepKind(g, lot, hhExempt, partners);
+                    kind[i] = k != null;
+                    if (k != null && !kinds.Contains(k)) kinds.Add(k);
                     GameObject p = g.Parent as GameObject;
                     int at = p == null ? -1 : objs.IndexOf(p);
                     parent[i] = g.Parent == null ? -1 : at >= 0 ? at : -2;   // a parent off the lot (or not a GameObject): -2
@@ -265,6 +304,7 @@ namespace Ts3Fixes
             finally { sCldLiftWb = sCldLiftSpawner = -1; }
             bool[] keep = CloudedCore.KeepPlan(parent, kind, pins);
             if (keep == null) return null;
+            sCbKeepKinds = string.Join("+", kinds.ToArray());
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
             // docs/370 §219 (docs/413 §4): no data-object ids here; the keep page-in loads every off-list record whose id is dead
@@ -284,6 +324,9 @@ namespace Ts3Fixes
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
+            // docs/990 §3.4 / docs/370 §217.3: a hull bound to a port (helm pick, NPC move, change-port social, a hull created at the gangway)
+            // moves a non-Sim onto the port lot; the §56 destination rule sees only Sims, so the port pages in here
+            Patch(typeof(Sims3.Gameplay.Objects.Island.Houseboat), "SetPortGangway", new Type[] { typeof(Sims3.Gameplay.Objects.Island.Gangway) }, typeof(CbPortHook), "PortHook", "PortOrig");
             sCbWbHooked |= Patch(typeof(Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData), "StartupComplete", null, typeof(CbHooks), "WbCompleteHook", "WbCompleteOrig");
             // docs/370 §65.7 urn lookups (kCloudedStableIds): ApplyCloudedIdentity runs in Fixes.ApplyTuned, here it read the C# default
             ApplyCloudedTimeStatue();   // docs/370 §72 (CloudedTimeStatue.cs), inert while kCloudedTimeStatue is off
@@ -533,7 +576,7 @@ namespace Ts3Fixes
                         cloudIds = CbKeepCloud(lot, wbKnown, spawnerQuiet);
                         if (cloudIds != null)
                         {
-                            f.PinnedObject = null; f.DesimClear = CloudedCore.kUnknown;
+                            f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;   // docs/990 §3.3: an NPC home's vehicle row keeps the §42 de-sim lift
                             r = CloudedCore.Decide(f, vacantOn, VnOn());
                             if (r != CloudedCore.kCloudable) cloudIds = null;
                         }
@@ -553,6 +596,7 @@ namespace Ts3Fixes
                     }
                     r = CbHomeGate(lot, r, markHh, ref hhDeferred, ref hhHeld);   // docs/370 §167 household rule
                     if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);   // §187: read now, offered again once the household is known
+                    else if (r == CloudedCore.kPinned && hbUnit == 0 && markHh == null && RkOn()) Cb2Defer(lot, markSp);   // §217.5 (a): pinned, maybe by keep kinds the unknown household blocked
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
@@ -587,6 +631,7 @@ namespace Ts3Fixes
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
                             CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
+                            CbDiag(CloudedCore.KeepKindLine(lot.LotId, sCbKeepKinds, st.Count - ok, ok));   // docs/990: once per keep row
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);
@@ -2643,6 +2688,17 @@ namespace Ts3Fixes
             public void IceOrig() { } // receives IceCreamTruck.OneShotRouteToLot's original body
         }
 
+        public class CbPortHook
+        {
+            public void PortHook(Sims3.Gameplay.Objects.Island.Gangway gangway)
+            {
+                // before world start only EA's world-builder docking binds a hull, the same one the mark saw (a bound gangway is never kept)
+                try { if (CbKeepGwOn() && sCbWorldStarted && gangway != null && gangway.LotCurrent != null) CbFirst(gangway.LotCurrent, "hull to port"); }
+                catch (Exception x) { ShortcutLog("cloudedborn: hull to port threw " + x.GetType().Name); }
+                PortOrig(gangway);
+            }
+            public void PortOrig(Sims3.Gameplay.Objects.Island.Gangway gangway) { } // receives Houseboat.SetPortGangway(Gangway)'s original body
+        }
         public class CbHooks
         {
             // EA's own structural filter of the pick, so only lots it could return load
