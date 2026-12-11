@@ -414,6 +414,7 @@ Static review (ts3-rule-reviewer rules, diff read, not run):
 - Household exemption [verified]: the shims use `HouseholdExempt` / the player-scope flag (`NraasCompat.cs:31`, anyPlayer for L4); unknown
   scope counts as player; counter 9233 (household parked) must stay 0, 9235 counts kept household inspections.
 - Regex cases [verified]: queue `nraas-compat-1211` carries `regexCases`, `gateBranch` = this branch; dry-run green.
+- Fold 2026-12-12 [verified]: merged `bugfix/clouded-1208z-fixes-1212` (real 3-way, 6 source conflicts). The barrier (docs/412) replaces CslBeforeSave: the lane retry-then-refuse is carried into it (`CslPageInDeferred` retries synchronously up to kSaveRetryMs, `CslSaveRefused` refuses the write step with 11 for a normal save, never a travel save; unknown count refuses). Rebuilt `ts3fixes.package.nraas-compat-1212` + `ts3agent.package.nraas-compat-1212` (asi/ini `clouded-1208z-fix-1212`); queue repinned (asi 0.36.344-cc1208zf read-back), dry-run green.
 - NRaas [verified]: read and cited only (file:line above); no NRaas code copied, the shims are prefixes by name on its public methods.
 - No EA content, personal paths or saves in the diff; selftests `tools/selftest/nraascompat` with mutation 3/0 recorded.
 
