@@ -121,7 +121,7 @@
       "pinReason": "native.clouded-cost-1208y (0.36.341-cc1208y, the far-clouding-1208y line this branch is built on) + ts3fixes.recloud-trigger-1211 (builds.json; docs/416 trigger + sliced walk + refusal-input stale stamp + test ops)",
       "releaseDefaults": true,
       "noiseCheck": true,
-      "save": "Baseline-BP",
+      "save": "Baseline-BP-Spring",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -171,7 +171,7 @@
       "pinReason": "native.clouded-cost-1208y (0.36.341-cc1208y, the far-clouding-1208y line this branch is built on) + ts3fixes.recloud-trigger-1211 (builds.json; docs/416 trigger + sliced walk + refusal-input stale stamp + test ops)",
       "releaseDefaults": true,
       "noiseCheck": true,
-      "save": "Baseline-BP",
+      "save": "Baseline-BP-Spring",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -219,7 +219,7 @@
       "pinReason": "native.clouded-cost-1208y (0.36.341-cc1208y, the far-clouding-1208y line this branch is built on) + ts3fixes.recloud-trigger-1211 (builds.json; docs/416 trigger + sliced walk + refusal-input stale stamp + test ops)",
       "releaseDefaults": true,
       "noiseCheck": true,
-      "save": "Baseline-BP",
+      "save": "Baseline-BP-Spring",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -267,7 +267,7 @@
       "pinReason": "native.clouded-cost-1208y (0.36.341-cc1208y, the far-clouding-1208y line this branch is built on) + ts3fixes.recloud-trigger-1211 (builds.json; docs/416 trigger + sliced walk + refusal-input stale stamp + test ops)",
       "releaseDefaults": true,
       "noiseCheck": true,
-      "save": "Baseline-BP",
+      "save": "Baseline-BP-Spring",
       "gameArgs": [
         "-disablestoryprogression"
       ],
