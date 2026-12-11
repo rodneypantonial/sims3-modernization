@@ -414,10 +414,12 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
-  'tools/selftest/cloudedidentity/run.ts': 75, // 25 s alone
-  'tools/selftest/rhlive/run.ts': 30, // 6 s alone (floor 30)
-  'tools/selftest/rhquery/run.ts': 30, // 8 s alone (floor 30)
-  'tools/selftest/typecache/run.ts': 36, // 12 s alone
+  'tools/selftest/cloudedidentity/run.ts': 180, // 25 s alone
+  'tools/selftest/rhhousehold/run.ts': 180, // 15-44 s alone (139 mutants)
+  'tools/selftest/rhlive/run.ts': 120, // 6 s alone (floor 30)
+  'tools/selftest/rhquery/run.ts': 120, // 8 s alone (floor 30)
+  'tools/selftest/typecache/run.ts': 120, // 12 s alone
+  'tools/selftest-all.ts': 600, // spawns --only runs of itself; 60-220 s beside a game and another lane's run
   'tools/offload3-closure.ts': 180,
   'tools/autonomy-tier2.ts': 180,
   'tools/tier2-blockers.ts': 180,
