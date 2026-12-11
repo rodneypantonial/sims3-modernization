@@ -9971,3 +9971,27 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   `ClCarryBuild` refuses the lot otherwise. Test: table census on real saves (queue (a)), refusals per lot logged.
 - I-827-3 [inferred] A false script chain (u32 6 + fitting length inside another component's bytes) is rare enough that refusing on
   two chains costs few lots. Test: same census, refusal reason -4 count.
+- I-827-4 [verified] Key table 0x05ED1226 (arg2) is a fresh per-lot local: ctor 0x7D69B0 at 0xACBA85 zeroes the key count +0xC
+  (0x7D69D5) and the local set count +0x4C (0x7D6A1D). 0x7D6E40: a miss gets handle [tbl+0xC] (0x7D6E73), count +1 in 0x733540
+  (0x7335CF); a hit returns the node's handle; local=1 adds the handle to the set at +0x40 (0x7D6530, also on a hit). 0x7D6710
+  writes n (0x7D6793) then m = [+0x4C] (0x7D688A) and each u16 handle (0x7D68D0): the trailing m-list is exactly the local=1
+  handles. So I-827-1 holds by mechanism (distinct keys replayed in handle order: handle == index) [verified]. Open [inferred]:
+  entries and m-list come out in hash-bucket order; a byte-equal table needs the same keys and the same local=1 inserts (the
+  replay does both); whether 0x7D6530 dedupes is not read. Test: round-trip byte-diff of 0x05ED1226 in queue (a).
+- I-827-5 [verified] ctx+0x14 = 0 aborts the save and keeps the old file: ctx built per lot in 0xACB8A0 (0x7D76F0 at 0xACB8C7 sets
+  +0x14 = 1); 0xAB49C0 skips vt+0x28 when it is 0; 0xACBAD5/0xACBAF0 skip the tail writers; the lot returns `bl & [ctx+0x14]`
+  (0xACBB3A-0xACBB71); 0xC62860 ANDs every lot's result (0xC62915/0xC6293E) but keeps writing the other lots, returns it at
+  0xC62AB0; 0xC6D460 passes it up (0xC6D549); 0xAAC110 returns error 0xC at 0xAAC325 and skips the post-save listeners; 0xAB1030
+  still commits/closes the working copy (0xAB12C1) but jumps past the backup 0xAB0F80 and the copy 0xAB0E80 (0xAB1329), copies the
+  working copy to `Saves\<name>.sims3.bad` (".bad" 0x10649D4), restores `.legacy`, returns 0xC (0xAB1375). The old save is only
+  replaced by 0xAB0E80 after a full success (EA writes a working copy, never the save in place). [inferred]: the lot write reaches
+  0xACB8A0 through vt+0x1C 0xACBF50 (arg+0x11 branch) on every game save; the player sees save error 12; the world+0x45 branch of
+  0xC62860 (returns 0 at 0xC62A7D) not mapped. Test: queue (e) CarryFailTest=1, previous .sims3 byte-identical, a .bad left.
+- V-827-9 [verified] SaveRefuse (feature/far-sim-takeover-1211) is managed only: `CbSaveHook.SaveGameHook` -> `CslSaveStep` ->
+  `CslBeforeSave` (SaveRetry loop, then SaveRefuse) returns 11 before `SaveGameOrig`, strictly before any file opens; it cannot
+  abort inside the per-lot loop, so ctx+0x14 = 0 is the only in-loop abort.
+- V-827-10 [verified] v2 cheap probe (dry `PersistReader` read of a cached blob, then `AddObject`) is NOT feasible: no
+  single-record read (`Load` needs key / class / offset tables, `ReadObjects` materializes all, `LoadObject(int, mode)` private);
+  `SharedObjectMarshaler.Read` needs the static table that exists only between ObjectGroupsPreLoad/PostLoad (dry read: refs null);
+  `Sim.PersistGroup` returns this with no proxy; `IPersistPreSave.PersistPreSave` runs game code on detached objects. [inferred]
+  references to world objects would be re-serialized as detached copies. v2 stays the relocating re-serializer (docs/1001 §8).

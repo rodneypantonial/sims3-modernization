@@ -60,10 +60,26 @@ Born and re-clouded lots have no managed objects while out, so `PersistWriter.Ad
 - Key-table handles differ after replay (I-827-1): a carried object points at the wrong resource. Mitigation: byte-diff of the
   0x05ED1226 resource in the round trip job.
 - v2 raw appends tempting as a shortcut: refused, records carry per-save indexes (V-827-8).
+- A failure after the pick (emit, patch or key replay): the live lot is empty, EA's own write would drop its objects. The thunk
+  sets ctx+0x14 = 0: EA aborts the whole save, keeps the previous save and leaves `<name>.sims3.bad` (I-827-5, verified to
+  0xAB1375); the player sees a save error. Other lots are still written before the abort (full save time). Proof: queue (e).
+- The held group's `ObjectGroupSaving` event is fired by reflection in `CarryEmit`: a listener that touches world state could
+  misbehave on a held group. Watch: queue (a)/(b) script errors 0.
+- 0xB125533A (lot+0x2D0 data) is written by 0xC6DA40 from the live lot before our call (V-827-1): the round-trip diff of
+  queue (a) must cover it.
+- Key-table bucket order (I-827-4): byte-equal only with the same local=1 inserts; the replay redoes them. Round-trip diff.
+- Untested code live: closed by `[Clouded] CarrySaveArmed` (default 0 everywhere): without it no thunk and op 0 answers 0.
 
 ## 6. Static review
 
-Diff vs this doc (2026-12-11): pick, stage, T0 and the pure writer pieces match §3 and §7; `ClCarryTabReady` still answers 0 (documented shortcut), so behaviour equals today (page-in at save). Exemption: `CarryExempt` uses `Fixes.HouseholdExempt`, household home and unknown scope (no active household) fail closed; source-checked in tools/selftest/cloudedcarry.
+Diff vs this doc (2026-12-11, writer built): `ClCarryWrite` matches §7 and docs/51 §827: `__fastcall(lot, edx, ctx, keytab, ioset)`
+cleans 3 stack args (`ret 0xC`, EA pushes ecx, edx, edi = ioset, keytab, ctx); key replay order {instLo, instHi, type, group}
+from the table's {type, group, instLo, instHi} (V-827-6); 0x4DDAB0's result taken from al (`(u8)`) and ANDed into ctx+0x14;
+handles checked == index (I-827-4). Post-pick failure = EA's write + ctx+0x14 = 0 (plan 2, `TestClCarryFail`), verified abort
+(I-827-5). Arm gate: `[Clouded] CarrySaveArmed=1` (default 0 in every ini; queues set it) installs the thunk and lets op 0 answer
+1; `CarryFailTest=1` (test only) fails every emit after the pick. Exemption: `CarryExempt` uses `Fixes.HouseholdExempt`, household
+home and unknown scope fail closed. Counters: 6285 carried, 6286 fallback page-in, 6287 refuse, 6288 carried KB (op 9).
+SaveRefuse (far-sim-takeover) not merged: it refuses before the write only (V-827-9); the in-loop abort is ctx+0x14.
 
 ## 7. Writer (v1): what is built, what is left
 
@@ -75,15 +91,11 @@ RE: docs/51 §827 (V-827-1..8). Built (pure, `clouded-carry.inl`, `TestClCarry` 
 - `ClCarryKeys`: the lot's 0x05ED1226 key-table resource parsed into handle order, for the replay into arg2 via `0x7D6E40`.
 - `ClCarryPatch`: all-or-nothing index patch (unchanged).
 
-Left (next agent; handoff docs/handoff/clouded-carry-save-1211.md):
-1. Thunk at 0xAB4A06: `mov eax, thunk` over `8B 06 8B 40 28`; thiscall (ecx = lot, 3 args, `ret 0xC`). Carried lot: patch the cached
-   record, `0x7D8290(&key{lotLo, lotHi, 0x4D1A5589, 0}, 1)` (ecx = ctx), `0x4DDAB0([ctx+8], buf, len)` cdecl then
-   `and [ctx+0x14], al`, `0x7D7840` (ecx = ctx); replay keys with `0x7D6E40(&key, local)` in handle order. Else jump to vt+0x28.
-2. Managed re-emit inside the writer session: the thunk calls ts3fixes (mono invoke, as taskseam.cpp does) which runs
-   `PersistWriter.AddObject(held object)` (ScriptCore `LoadSaveManager` writer, live only between Begin/EndSaveObjects; a held
-   object has no proxy, so `SaveObject(guid)` would give -1, V-827-7) and `SaveObjectGroup` for the new group index; it returns
-   old -> new pairs (old = the held save index, `sCslHeld` key).
-3. `ClCarryTabReady` from (1)+(2); then builds, queues (a)-(d) of the handoff.
+Built 2026-12-11 (writer): `ClCarryPrepare` (op 0, before the pick: record, ids, patch table, keys from the held .nhd),
+ops 6-9, `ClCarryWrite` thunk (managed `CarryEmit` via mono_runtime_invoke 0xEA1090 -> patch -> key replay -> 0x7D8290 /
+0x4DDAB0 / 0x7D7840), `ClCarryInstall`. Live only with `[Clouded] CarrySaveArmed=1` (default 0 in every ini until queues (a)-(e)
+PASS; then ON per Rodney 2026-12-11). Queues: (a) round trip + census, (b) mod-off load, (c) 3-day catch-up, (d) fallback
+(touched lot, travel save), (e) forced post-pick failure (`CarryFailTest=1`): previous .sims3 byte-identical, `.bad` left.
 
 ## 8. v2 design: carry born and re-clouded lots (cached script blobs)
 
@@ -106,7 +118,8 @@ Needed for v2:
    appended yet.
 
 Effort: a re-serializer, not an append. ~2-3 agent days of build (walker ~1 day, relocation + End hook ~1 day, tests ~0.5 day) plus
-~4-6 live jobs (round trip byte-diff, mod-off load, 3-day catch-up, census) and 1-2 clean nights. Cheaper alternative to weigh first:
-for born / re-clouded lots, rebuild held managed objects from the cached blob with `PersistReader` at save (a read-only dry load,
+~4-6 live jobs (round trip byte-diff, mod-off load, 3-day catch-up, census) and 1-2 clean nights. Cheaper alternative checked statically
+(V-827-10): NOT feasible (no single-record `PersistReader` read, shared refs null on a dry read, `Sim.PersistGroup` without proxy).
+Original idea, for the record: for born / re-clouded lots, rebuild held managed objects from the cached blob with `PersistReader` at save (a read-only dry load,
 no world objects) and feed them to `AddObject` as in v1: reuses EA's own serializer for relocation; needs a proof that a
 dry-deserialized object can be written without a proxy (static check of `PersistWriter.AddObject` paths).

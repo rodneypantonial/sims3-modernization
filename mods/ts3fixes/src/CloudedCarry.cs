@@ -105,7 +105,7 @@ namespace Ts3Fixes
             int why = CloudedCarryCore.Why(on, exempt, cache, on && !exempt && CarryTouched(lot), on && cache && CloudedIc.Carry(1, Lo(id), Hi(id)) > 0, travel);
             if (CloudedCarryCore.Plan(why) == CloudedCarryCore.kCarry)
             {
-                if (!sCarry.ContainsKey(id)) { sCarry[id] = CslLotT0(id); CloudedIc.Carry(2, Lo(id), Hi(id)); PatchCounters()[6285]++; }
+                if (!sCarry.ContainsKey(id)) { sCarry[id] = CslLotT0(id); CloudedIc.Carry(2, Lo(id), Hi(id)); PatchCounters()[6285]++; PatchCounters()[6288] += Math.Max(0, CloudedIc.Carry(9, Lo(id), Hi(id))); }
                 return true;
             }
             if (on) { int t; sCarryTries.TryGetValue(id, out t); sCarryTries[id] = t + 1; PatchCounters()[6286]++; CbDiag("clouded carry: page in lot=0x" + id.ToString("X16") + " why=" + CloudedCarryCore.Name(why) + " try=" + (t + 1)); }
