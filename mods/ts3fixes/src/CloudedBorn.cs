@@ -235,6 +235,25 @@ namespace Ts3Fixes
 
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
+        static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
+        // §214 / §219.7: this load's world-builder data objects as EA's StartupComplete found them, before its destroy: {id, lot (0 = none
+        // or the world lot), lot at its position (0 = none)}. Their records must be on the keep cloud list (flagged at the world load): a
+        // record that loads at the world load comes back empty at the page-in (§219.7: every France keep row old-instance=1, readers 0).
+        static readonly List<ulong[]> sCbWbdSnap = new List<ulong[]>();
+        static void CbWbdSnapTake()
+        {
+            sCbWbdSnap.Clear();
+            int off = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) continue;
+                ulong cur = o.LotCurrent == null || o.LotCurrent.IsWorldLot ? 0UL : o.LotCurrent.LotId;
+                Lot at = cur == 0 ? LotManager.GetLotAtPoint(o.Position) : null;
+                if (cur == 0) off++;
+                sCbWbdSnap.Add(new ulong[] { o.ObjectId.Value, cur, at == null ? 0UL : at.LotId });
+            }
+            CbDiag("cloudedborn: wbd-snap objects=" + sCbWbdSnap.Count + " off-lot=" + off);
+        }
         static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
         {
             List<GameObject> objs = new List<GameObject>();
@@ -261,7 +280,16 @@ namespace Ts3Fixes
             if (keep == null) return null;
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
-            // docs/370 §219 (docs/413 §4): no data-object ids here; the keep page-in loads every off-list record whose id is dead
+            // docs/370 §213/§214, back in §219.7: the lot's world-builder data objects join the cloud list (ids from the snapshot taken
+            // before EA's StartupComplete destroy), so the world load flags their records and the keep page-in creates them with their data.
+            // §219's dead-id rule alone loaded them at the world load; EA's start used them up and the page-in copy came back empty.
+            sCbKeepWbd = 0;
+            foreach (ulong[] w in sCbWbdSnap)
+            {
+                ObjectGuid id = new ObjectGuid(w[0]);
+                if (cloud.Contains(id)) continue;
+                if (CloudedCore.KeepCloudWbd(w[1] == lot.LotId, w[1] == 0, w[1] == 0 && w[2] == lot.LotId)) { cloud.Add(id); sCbKeepWbd++; }
+            }
             return cloud;
         }
 
@@ -579,7 +607,7 @@ namespace Ts3Fixes
                             int ok = 0;
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
-                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok));
+                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " kept=" + (st.Count - ok) + " wbd=" + sCbKeepWbd);
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);
@@ -2676,6 +2704,7 @@ namespace Ts3Fixes
             public static void WbCompleteHook()
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
+                try { if (ShortcutOn("cloudedborn")) CbWbdSnapTake(); } catch (Exception) { sCbWbdSnap.Clear(); }   // §214 / §219.7: before EA's destroy
                 WbCompleteOrig();
                 sCbWorldStarted = true;
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }

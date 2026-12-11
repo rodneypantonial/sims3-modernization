@@ -27,7 +27,12 @@ function checks(f: F): [string, boolean][] {
     ['managed: idledger cost line', f.born.includes('CbDiag("idledger: lot=0x" + id.ToString("X16") + " n=" + n + " us=" + (CbNowUs() - t0));')],
     ['managed: §211 collision twins skip keep rows', f.born.includes('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);')],
     ['managed: sliced keep page-in reads the live ids (§219.4)', f.born.includes('else if (spi && (k.Flags & CloudedCore.kFlagKeeps) != 0 && (rc == 0 || rc == -21))') && f.born.includes('foreach (ulong v in CbKeepLiveRead(id).Keys) lw.Set(v, CloudedCore.kRoleW);')],
-    ['retired: §213/§214/§209 mark stores gone', !/sCbWbdSnap|CbWbdSnapTake|KeepCloudWbd|sCbMarkKeepNat|KeepRowOriginal/.test(f.born + f.core)],
+    ['retired: §209 mark stores gone', !/sCbMarkKeepNat|KeepRowOriginal/.test(f.born + f.core)],
+    // §219.7: the dead-id rule alone brought the data object back empty (France r1 Nectary readers objects=0, tomb made=0 of 70, every
+    // keep row old-instance=1): its record must be flagged at the world load, so the §214 snapshot is back on the keep cloud list
+    ['§219.7: data-object snapshot before EA StartupComplete', (() => { const h = f.born.indexOf('public static void WbCompleteHook()'); const s1 = f.born.indexOf('CbWbdSnapTake();', h), o = f.born.indexOf('WbCompleteOrig();', h); return h >= 0 && s1 > h && o > s1; })()],
+    ['§219.7: keep cloud list adds the snapshot ids', f.born.includes('foreach (ulong[] w in sCbWbdSnap)') && f.born.includes('if (CloudedCore.KeepCloudWbd(w[1] == lot.LotId, w[1] == 0, w[1] == 0 && w[2] == lot.LotId)) { cloud.Add(id); sCbKeepWbd++; }')],
+    ['§219.7: on-lot or off-lot-standing-here rule', /public static bool KeepCloudWbd\(bool onThisLot, bool offAnyLot, bool standsHere\)\s*\{\s*return onThisLot \|\| \(offAnyLot && standsHere\);/.test(f.core)],
   ];
 }
 let bad = 0;
@@ -43,7 +48,10 @@ const mutants: [string, (f: F) => F][] = [
   ['§219 cloud-list exemption back (France doors collide)', f => ({ ...f, nat: f.nat.replace('(live ? 2 : 0)', '(clouds || !live ? 0 : 2)').replace('g_clGate == 2 && RkLive(svc, id);', 'g_clGate == 2 && !clouds && RkLive(svc, id);') })],
   ['collision twins back on keep rows', f => ({ ...f, born: f.born.replace('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins', 'CiDropCollisionTwins') })],
   ['sliced keep page-in without the live read (China Shang Simla Market tomb made=0)', f => ({ ...f, born: f.born.replace('else if (spi && (k.Flags & CloudedCore.kFlagKeeps) != 0 && (rc == 0 || rc == -21))', 'else if (false)') })],
-  ['§214 snapshot back', f => ({ ...f, born: f.born + '\nstatic void CbWbdSnapTake() {}' })],
+  ['§219 as run in r1: no data-object snapshot (France Nectary readers 0)', f => ({ ...f, born: f.born.replace(/\n\s+try \{ if \(ShortcutOn\("cloudedborn"\)\) CbWbdSnapTake\(\);[^\n]*/, '') })],
+  ['snapshot after EA destroy (the §213 foldfd bug)', f => ({ ...f, born: f.born.replace(/(\n\s+try \{ if \(ShortcutOn\("cloudedborn"\)\) CbWbdSnapTake\(\);[^\n]*)(\n\s+WbCompleteOrig\(\);)/, '$2$1') })],
+  ['keep list ignores the snapshot', f => ({ ...f, born: f.born.replace('{ cloud.Add(id); sCbKeepWbd++; }', '{ sCbKeepWbd++; }') })],
+  ['off-lot data object not adopted', f => ({ ...f, core: f.core.replace('return onThisLot || (offAnyLot && standsHere);', 'return onThisLot;') })],
 ];
 for (const [name, m] of mutants) {
   const f2 = m(files);
