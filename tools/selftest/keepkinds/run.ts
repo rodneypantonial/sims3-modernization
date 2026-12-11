@@ -59,6 +59,7 @@ for (const [name, from, to] of mutants) {
 // a vehicle row keeps the de-sim lift, one keepkind line per row, the hover replay never doubles a kept vehicle's helper
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
+const tuning = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 const replay = readFileSync(join(SRC, 'CloudedReplay.cs'), 'utf8');
 // docs/370 §217.5 (a) / §217.6 hook shape: switch on with clouding, second pass feeds keep lots (no row), the op re-reads the set,
 // kept objects stay off the drop and the objects refusal, native ids before the cycle opens, the keepkind recloud line
@@ -77,7 +78,6 @@ must(rc.indexOf('RkRegister(id, rkDrop, rkKept.Count)') > 0 && rc.indexOf('RkReg
 must(rc.includes('CloudedCore.RecloudOutSame(same, rkKept != null)'), 'OutWrite carries the keep bit');
 must(rc.includes('CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");'), 'one keepkind recloud line per keep re-cloud');
 must(rc.includes('FAIL keep set lost'), 'a lost kept object fails the drop');
-const tuning = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 must(/kCloudedKeepVehicles = true;/.test(inst) && tuning.includes('<kCloudedKeepVehicles value="True" />'), 'kCloudedKeepVehicles on with clouding (switch + tuning XML)');
 must(born.includes('static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }'), 'vehicle kind needs kCloudedKeepObjects and its own switch');
 must(born.includes('bool hhExempt = Household.ActiveHousehold == null || lot.Household == Household.ActiveHousehold;'), 'household / unknown-scope home exempt');

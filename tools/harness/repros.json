@@ -284607,5 +284607,643 @@
         "note": "census equal for every listed lot after the reload"
       }
     ]
+  },
+  {
+    "id": "clouded-recloudkeep-sv",
+    "bug": "docs/370 §217.5: the household-exempt keep kind vehicle never fires at a new-game mark (household unknown)",
+    "fix": "docs/370 §217.5 (a) + §217.6 K3: live keep re-cloud in the §187 second pass (kCloudedRecloudKeep + [Clouded] RecloudKeep=1)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-12-11). New game Sunset Valley, Play on the first family, wait for the second pass, then the vehicle keep re-cloud line(s); safety interaction, save, reload, status left 0. PASS = keepkind ... kind=..vehicle.. recloud, recloud keep row, no keep set lost / keep refused, household untouched.",
+    "expect": "secondpass done=True, keepkind vehicle recloud, save ok, reload status left 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "re-clouded lots of this load (read-back)"
+      },
+      {
+        "cmd": "do_interaction",
+        "optional": true,
+        "args": {
+          "target": "@type:Vehicle",
+          "interaction": "drive"
+        },
+        "waitS": 30,
+        "note": "vehicle-use safety: the selected Sim uses the nearest vehicle after the keep re-cloud (a kept NPC vehicle stays live; its holder lot is paged out). Optional: the nearest may be the household car; the bar is no fault / script error"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "keep re-clouded lots still out after the safety step (read-back)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RecloudKeep-sv"
+        },
+        "waitS": 60,
+        "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "SV after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "RecloudKeep-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "world runs after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload (no keep row survived)"
+      }
+    ]
+  },
+  {
+    "id": "clouded-recloudkeep-tb",
+    "bug": "docs/370 §217.5: the household-exempt keep kind urnstone never fires at a new-game mark (household unknown)",
+    "fix": "docs/370 §217.5 (a) + §217.6 K3: live keep re-cloud in the §187 second pass (kCloudedRecloudKeep + [Clouded] RecloudKeep=1)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-12-11). New game Twinbrook, Play on the first family, wait for the second pass, then the urnstone keep re-cloud line(s); safety interaction, save, reload, status left 0. PASS = keepkind ... kind=..urnstone.. recloud, recloud keep row, no keep set lost / keep refused, household untouched.",
+    "expect": "secondpass done=True, keepkind urnstone recloud, save ok, reload status left 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Twinbrook.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Twinbrook (first visit, household unknown): the mark defers the urnstone-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "re-clouded lots of this load (read-back)"
+      },
+      {
+        "cmd": "do_interaction",
+        "optional": true,
+        "args": {
+          "target": "@type:Urnstone",
+          "interaction": "mourn"
+        },
+        "waitS": 30,
+        "note": "urn-mourn safety: the selected Sim mourns at the nearest urnstone after the keep re-cloud (kept urns stay live; ghosts and mourn callbacks read them through queries). Optional: the nearest may be on a loaded lot; the bar is no fault / script error"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "keep re-clouded lots still out after the safety step (read-back)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RecloudKeep-tb"
+        },
+        "waitS": 60,
+        "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "SV after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "RecloudKeep-tb.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "world runs after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload (no keep row survived)"
+      }
+    ]
+  },
+  {
+    "id": "clouded-recloudkeep-ip",
+    "bug": "docs/370 §217.5: the household-exempt keep kind gangway never fires at a new-game mark (household unknown)",
+    "fix": "docs/370 §217.5 (a) + §217.6 K3: live keep re-cloud in the §187 second pass (kCloudedRecloudKeep + [Clouded] RecloudKeep=1)",
+    "save": "menu",
+    "note": "UNVERIFIED (static only, 2026-12-11). New game Isla Paradiso, Play on the first family, wait for the second pass, then the gangway keep re-cloud line(s); save, reload, status left 0. PASS = keepkind ... kind=..gangway.. recloud, recloud keep row, no keep set lost / keep refused, household untouched.",
+    "expect": "secondpass done=True, keepkind gangway recloud, save ok, reload status left 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Isla Paradiso (first visit, household unknown): the mark defers the gangway-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family. IP: a houseboat family keeps every port loaded (docs/370 houseboat rule); the gangway lots of other NPC families still re-cloud. If the first family is a houseboat family and no gangway line prints, rerun with picker_play name of a land family"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "re-clouded lots of this load (read-back)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "keep re-clouded lots still out after the safety step (read-back)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RecloudKeep-ip"
+        },
+        "waitS": 60,
+        "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "SV after the save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "RecloudKeep-ip.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "world runs after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload (no keep row survived)"
+      }
+    ]
   }
 ]
