@@ -83,7 +83,7 @@ function rules(s: Src, tuning: string): string[] {
   if (s.sr.includes('cloudedborn') || s.sr.includes('MrpOn()')) e.push('speaker reload must not need clouding');
   // exact EA bug fix (docs/370 §173.2): household lots included, so no scope refusal and no deferral may come back
   if (s.sr.includes('MrpScope(') || s.sr.includes('kScopeHousehold') || s.sr.includes('kScopeLater')) e.push('speaker reload: no household / unknown-scope skip (exact EA bug fix)');
-  if (!srl.includes('if (lot.Household != null) household++;')) e.push('speaker reload: household lots counted (6116)');
+  if (!srl.includes('if (lot.Household != null) household++;')) e.push('speaker reload: household lots counted (6512)');
   if (!s.mp.includes('MrpPushLot(lot, id, ref pushed, ref listFx, ref noMaster);')) e.push('page-in re-push and reload share MrpPushLot');
   return e;
 }

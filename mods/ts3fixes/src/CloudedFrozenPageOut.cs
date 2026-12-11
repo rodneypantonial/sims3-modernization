@@ -34,16 +34,16 @@ namespace Ts3Fixes
     // it), HpCloudedNpc answers yes for the spawn gate from the freeze. A census that moved while F waited refuses the op (retry).
     // S3 (docs/399 sec. 13): F step 6 resets the transient lot objects (users cancelled first; a household / selected / unknown-scope user refuses
     // the pass; a seen NPC is never reset; CowPlant / BabyDragon / MarineLifeBase / MinorPet never), the Global hold goes on to the end of the drop,
-    // CaState / TgState see a frozen lot as Unloading and a household-scope Sim ends F. Counters [6145-6152] (fixes-6145).
+    // CaState / TgState see a frozen lot as Unloading and a household-scope Sim ends F. Counters [6533-6540] (fixes-6533).
     // Limits (docs/399 sec. 10): dirty / clean path (S5, sec. 8); no native write split (S7). One lot at a time (sRcSlice / sRcJob are single).
-    // Counters [6125-6136] S1, [6137-6144] S2 (fixes-6125): started, done, cancelled in F (refused / error), flushed in D by a household-scope reader or a
+    // Counters [6513-6524] S1, [6525-6532] S2 (fixes-6513): started, done, cancelled in F (refused / error), flushed in D by a household-scope reader or a
     // page-in, flushed by save / quit / travel, flushed by the cap, NPC inserts refused, NPC runs refused, alarm managers skipped
-    // (Hook A), timers shifted, end-check FAIL, end-check ok. S2 [6137-6144]: F steps run, F cancelled by an arrival / save / cap,
+    // (Hook A), timers shifted, end-check FAIL, end-check ok. S2 [6525-6532]: F steps run, F cancelled by an arrival / save / cap,
     // F refused by a moved census, Global timers held, Global timers brought back, reactions skipped, spawn-gate answers yes only for
     // the freeze (HpCloudedNpc), sliced F ops started.
     public static partial class Fixes
     {
-        const int kFpo = 6125;
+        const int kFpo = 6513;
         // docs/399 sec. 10.2 gap fixes, counters [6201-6205] (fixes-6201): +0 refused by the household facts before the freeze acts (O1-a), +1 household-linked
         // NPC sent to the household path (O1-b), +2 blocked spawns replayed after an F cancel (O1-c), +3 F cancelled by a CbFirst reader (O3-a), +4 day-period
         // timer handles kept on their phase (O4)
@@ -75,7 +75,7 @@ namespace Ts3Fixes
         }
         // S6 Edit Town (docs/399 sec. 8.1): the lot the player actually changed. Hooks EditTownModel.EndPlaceLotContents (place; mPlacementLot), EndMoveRotateLotContents (move / rotate:
         // the target mPlacementLot and the source lot of mPlacementInfo.LotId), ChangeLotType(ulong ..) (lot type, marked when it returned true) and the static BinCommon.BulldozeLot(Lot, ..); the types are internal, found by name
-        // (bulldoze, and the clear of a move source; over-marking only makes a lot exact). Counter 34 (6159) as Build/Buy. Never changes a Sim or the call.
+        // (bulldoze, and the clear of a move source; over-marking only makes a lot exact). Counter 34 (6547) as Build/Buy. Never changes a Sim or the call.
         static void FpoEtMark(Lot lot) { if (FrozenPageOutCore.EditTownMarks(Instantiator.kCloudedFrozenPageOut, lot != null, true)) FpoMarkDirty(lot, 34); }
         // EditTownModel / BinCommon / UIBinInfo are internal: looked up by name in the assembly that holds Lot
         static readonly Type sFpoEtModel = typeof(Lot).Assembly.GetType("Sims3.Gameplay.EditTownModel"), sFpoBinCommon = typeof(Lot).Assembly.GetType("Sims3.Gameplay.BinCommon");
@@ -457,7 +457,7 @@ namespace Ts3Fixes
         }
 
         // S4 (docs/399 sec. 5): census ids the GAME destroyed (destroy-ring flag 0) since the freeze. null = not checked: ring off (older ts3native) or
-        // the records since the freeze are gone (counted 6154, one line)
+        // the records since the freeze are gone (counted 6542, one line)
         static List<ulong> FpoGameDestroyed(ulong id, List<ulong> census, int seq0, List<ulong> kill)
         {
             if (sFpoRing0 < 0) return null;
@@ -791,7 +791,7 @@ namespace Ts3Fixes
         // S4 harness op recloud-farrive:<npc|household>[:<lot>|*] (CloudedBornCheck): re-clouds the lot like recloud:<lot> and, between two F steps
         // (or, when F ended in one step, before the first drop slice), sends one Sim to it: a Sim of that kind is asked to visit the lot (queue
         // insert) and the arrival gate is asked directly (TgHold: a household, selected or unknown-scope Sim ends F, an NPC is held as Unloading).
-        // Test code only: it picks the Sim by kind on purpose, it never exempts or changes a Sim. Off unless the op is called. Counters 6155 (F), 6156 (D).
+        // Test code only: it picks the Sim by kind on purpose, it never exempts or changes a Sim. Off unless the op is called. Counters 6543 (F), 6544 (D).
         static string FpoArriveOp(string arg)
         {
             string[] p = arg.Split(':');
