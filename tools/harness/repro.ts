@@ -22,7 +22,7 @@ import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry } from './fixes-require.ts';
 import { classifyRefusal, condMet, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, sameStuck, softGate, loadNotSent, softVerdict, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
-import { deleteScratch } from './scratch-files.ts';
+import { deleteScratch, stageSave } from './scratch-files.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -203,6 +203,7 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
     : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
+    : s.cmd === 'stage_save' ? (() => { try { return { ok: true, result: stageSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), join(ROOT, 'game-copy'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : await ag(s.cmd, args);

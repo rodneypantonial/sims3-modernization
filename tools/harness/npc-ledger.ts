@@ -4,8 +4,11 @@
 //   {action:"save", name, minHeld}    just before the save: held = NPCs without a Sim now; fewer than minHeld fails (hollow)
 //   {action:"list", name}             list the held NPCs' homes
 //   {action:"homes-in", name}         after the load: page in the clouded home of every resident who had a Sim before and has none now
+//                                     (args.who: the homes of these named residents instead, no ledger needed)
+//   {action:"who", who, job, sim}     a kept save without a ledger: each named resident exists, job matches, sim: has a Sim
 //   {action:"report", name}           the differences, never a failure
 //   {action:"check", name}            after the load and page-ins: every held NPC has a Sim, every resident reads back the same
+//                                     (args.skip: fields not compared, e.g. age_days over a trip)
 // Needs are only reported (a held Sim's needs move as it lives on).
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,7 +26,7 @@ export function hold(l: Ledger, rows: Row[], minHeld: number): string {
   l.held = rows.filter(r => !r.active && !r.sim && l.marked[key(r)]).map(key);
   return l.held.length < Math.max(1, minHeld) ? `FAIL: hollow: ${l.held.length} NPC(s) held at the save, want ${Math.max(1, minHeld)}` : '';
 }
-export function check(l: Ledger, rows: Row[], notes: string[] = []): string[] {
+export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string[] = []): string[] {
   if (!l.saved?.length || !l.held?.length) return ['hollow: no held NPC in the ledger'];
   if (!rows.length) return ['hollow: no resident read back'];
   const out: string[] = [], now = new Map(rows.map(r => [key(r), r])), held = new Set(l.held);
@@ -33,7 +36,7 @@ export function check(l: Ledger, rows: Row[], notes: string[] = []): string[] {
     if (!a) { out.push(`${who}: record lost`); continue; }
     const mustBeIn = held.has(key(b)) || b.sim;
     if (mustBeIn && !a.sim) out.push(`${who}: record but no Sim, home ${a.home}`);
-    for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
+    for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (!skip.includes(f) && a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
     if (!held.has(key(b)) && !b.active) continue;
     for (const [o, v] of Object.entries(b.rel)) {
       const w = a.rel[o], [s, n] = v.split(' '), [s2, n2] = (w ?? '').split(' ');
@@ -45,6 +48,12 @@ export function check(l: Ledger, rows: Row[], notes: string[] = []): string[] {
   return out;
 }
 
+export function whoFails(rows: Row[], args: { who: string[]; job?: string; sim?: boolean }): string[] {
+  return args.who.flatMap(n => {
+    const r = rows.find(x => x.name === n);
+    return !r ? [`${n}: record lost`] : [...(args.sim && !r.sim ? [`${n}: record but no Sim, home ${r.home}`] : []), ...(args.job && r.job !== args.job ? [`${n}: job ${r.job}, want ${args.job}`] : [])];
+  });
+}
 // homes to page in: every resident with a Sim before (marked or saved) and none now
 export const homesToPageIn = (l: Ledger, rows: Row[]): string[] => {
   const had = new Set([...Object.keys(l.marked), ...(l.saved ?? []).filter(r => r.sim).map(key)]);
@@ -83,11 +92,17 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
     if (!/^[\w-]+$/.test(args?.name ?? '')) throw new Error('npc_ledger needs a name');
     const f = join(dir, `${args.name}.json`);
     if (args.action === 'clear') { rmSync(f, { force: true }); return { ok: true, result: 'cleared' }; }
+    if (args.who) {
+      const rows = await readRows(ag), e = whoFails(rows, args.action === 'who' ? args : { who: args.who });
+      if (e.length || !args.who.length) return { ok: false, error: e.join('; ') || 'hollow: nobody named' };
+      const mine = rows.filter(r => args.who.includes(r.name));
+      return { ok: true, result: args.action === 'homes-in' ? `homes-in: ${await pageIn(ag, mine.map(r => r.home))}` : mine.map(r => `${r.name}: ${r.job}, ${r.age}, home ${r.home}, household ${r.household}, Sim ${r.sim}`).join('; ') };
+    }
     if (args.action !== 'mark' && !existsSync(f)) throw new Error(`hollow: no ledger ${args.name} (the job that makes the save did not get that far)`);
     const l: Ledger = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { marked: {} };
     if (args.action === 'list') return { ok: true, result: (l.saved ?? []).filter(r => l.held?.includes(key(r))).map(r => `${r.name} ${r.home}`) };
     const rows = await readRows(ag);
-    if (args.action === 'check') { const notes: string[] = [], e = check(l, rows, notes), need = notes.length ? `; needs moved (report only): ${notes.join('; ')}`.slice(0, 1000) : ''; return e.length ? { ok: false, error: `${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) + need } : { ok: true, result: `same: ${rows.length} residents, held ${l.held!.length}, missing 0${need}` }; }
+    if (args.action === 'check') { const notes: string[] = [], e = check(l, rows, notes, args.skip), need = notes.length ? `; needs moved (report only): ${notes.join('; ')}`.slice(0, 1000) : ''; return e.length ? { ok: false, error: `${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) + need } : { ok: true, result: `same: ${rows.length} residents, held ${l.held!.length}, missing 0${need}` }; }
     if (args.action === 'report') { const e = check(l, rows); return { ok: true, result: `report: ${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) }; }
     if (args.action === 'homes-in') return { ok: true, result: `homes-in: ${await pageIn(ag, homesToPageIn(l, rows))}` };
     const why = args.action === 'save' ? hold(l, rows, args.minHeld ?? 1) : args.action === 'mark' ? (mark(l, rows), '') : `unknown action ${args.action}`;
@@ -126,6 +141,10 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     rows = [R('a', { home: 'F', sim: false }), R('b', { home: 'A' })];
     assert.match((await st('save', { minHeld: 1 })).result, /^save: 2 residents, held 1: a$/);
     assert.match((await st('check')).error!, /^1 difference\(s\): a \(held\): record but no Sim, home F$/);
+    assert.match((await st('who', { who: ['a', 'zz'], sim: true, job: 'Chef L1' })).error!, /^a: record but no Sim, home F; a: job Cook L2, want Chef L1; zz: record lost$/);
+    assert.match((await st('who', { who: ['b'], sim: true, job: 'Cook L2' })).result, /^b: Cook L2, Adult, home A/);
+    assert.match((await st('who', { who: [] })).error!, /hollow/);
+    assert.deepEqual(check(led(), sw({ age_days: 9 }), [], ['age_days']), []);
     assert.match((await st('report')).result, /^report: 1 difference/);
     assert.match((await st('homes-in')).result, /1 home\(s\) of missing Sims, 1 were clouded, 0 now/); assert.deepEqual(asked, ['recloud-in:F']);
     rows[0] = R('a', { home: 'F' });
