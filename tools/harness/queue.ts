@@ -66,7 +66,8 @@
 // (the dump says maxReset: true).
 // nativeRequire: "name>=n,..." over the /native after - before of the job (arrays as name.i, e.g. sypPlans.1 = failed sync plans;
 // "@name>=n" reads the after value: required for values set at startup, fixes-require.ts STARTUP_COUNTERS, refused as deltas);
-// logRequire: { "<regex>": min lines } over the job's ts3native.log copy. Either failing turns the row FAIL (repro event checks, docs/169).
+// logRequire: { "<regex>": min lines } over the job's ts3native.log copies (ruleLogs: a profile.repros window that a reload
+// followed counts through its slice). Either failing turns the row FAIL (repro event checks, docs/169).
 // On a profile job with a repro, logRequire is also checked early (earlyLogFails): after each step with "expectLog" and at the
 // repro end; a miss stops the job (FAIL early). checkAt: "end" | { "<regex>": "end" } keeps rules for the end check only.
 // expectFail: true: a FAIL row is a PASS as expected, a PASS row a FAIL (expectedFail). agentPackage (queue or job): the
@@ -94,8 +95,8 @@
 // gate) and the crash / baseline-save / harness-void stops stay.
 // crashHunt: true (job or queue level, crash bisects): crashes are the expected signal, so 'same job crashed twice' /
 // 'two jobs in a row crashed' do not stop the queue (stopQueueOnFail still applies).
-// scriptErrorsMax: N = at most N new ScriptError_*.xml in the user folder since the job start (known EA errors, known-script-errors.json,
-// not counted); more turns the row FAIL (docs/191 bp-cc-load-smoke: synthetic CC loads, places and wears without script errors).
+// scriptErrorsMax: N = at most N new ScriptError_*.xml in the user folder since the job start (known EA errors and mod report dumps such as
+// WishVariety's status file, known-script-errors.json "errors" / "dumps", not counted; REPORT lines name the dumps and group yield refusals); more turns the row FAIL (docs/191 bp-cc-load-smoke: synthetic CC loads, places and wears without script errors).
 // Any ScriptError xml whose only section is 'Correction Logs' with no exception/stack/Ts3Fixes line is never counted (correctionOnly, all queues).
 // scriptErrorsAllow: [regex, ...] = a new ScriptError_*.xml that is a correction-only NRaas ErrorTrap report (no stack frames) and whose every
 // content line before 'Loaded Assemblies:' (section headers '-- x --' and blanks aside) matches one of the regexes is not counted, like a known EA error.
@@ -251,7 +252,7 @@ import { CSV_HEADER, csvLine, summarize, type AgeRow } from './age-report.ts';
 import { ledgerReport } from './mono-ledger-report.ts';
 import { saveStats } from './save-stats.ts';
 import { checkRecordGif, startRecorder, type RecordGif } from './repro-gif.ts';
-import { matchKnown } from './known-script-errors.ts';
+import { matchDump, matchKnown, triage as scriptErrorTriage, triageLines } from './known-script-errors.ts';
 import { KC_SUFFIX, matchCause, voidRow } from './known-causes.ts';
 import { abSummary, armSummary, type ArmSummary } from './arm-ms.ts';
 // correction-only report: every content line (headers, blanks and the Loaded Assemblies tail aside) matches an allow regex; a stack frame never does
@@ -320,7 +321,7 @@ import { checkAtlasSet, install as atlasSetInstall, planLine as atlasSetPlan, se
 import { BLOCKED as EXTRA_BLOCKED, extraAsiInstall, extraIni, extraLog, extraMarker, extraOwned, extraPending, extraSweep, strayAsi, INI_BAK, iniBackupRestore, iniBackupWrite, iniLine, selfCheck as extraAsiSelfCheck } from './extra-asi.ts';
 import { BIN, configBin, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
-import { checkRequire, flatDelta, parseRequire, startupDeltaLint } from './fixes-require.ts';
+import { checkRequire, flatDelta, parseRequire, startupDeltaLint, sumDeltas } from './fixes-require.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
 import { parseRule } from './frame-lead.ts';
@@ -1455,9 +1456,16 @@ export const jobFixesCfg = (p: any) => {
 };
 // ts3native.log copies to merge into the call-site DB: each repro slice (own game start after a reload) and the row's copy;
 // mergeLog is idempotent per run, so slices of one start add only their growth
-// the log copies the job's log rules read: phase copies (save matrix before its reload restarts), then the final copy
-export const ruleLogs = (row: any): string[] => [...(row.phaseLogs ?? []), row.nativeLog].filter((f: string) => f && existsSync(f));
-export const callsiteLogs = (row: any): string[] => [...new Set<string>([...(row.repros ?? []).map((r: any) => r.nativeLog), row.nativeLog].filter(Boolean))];
+// the log copies the job's log rules read: phase copies (save matrix before its reload restarts), the slices of the repro
+// windows up to the last one a reload followed and of the rewind games before the last reloaded one (that game's log is gone;
+// the final copy only has the load after it), then the final copy. Later windows are in the final copy only: no line twice.
+export const ruleLogs = (row: any): string[] => {
+  const w: any[] = row.repros ?? [], last = w.map((r: any) => !!r.reloadedAfter).lastIndexOf(true);
+  const g: any[] = row.games ?? [], gLast = g.map((x: any) => !!x.reloaded).lastIndexOf(true); // a game's reload comes before it
+  return [...(row.phaseLogs ?? []), ...w.slice(0, last + 1).map((r: any) => r.nativeLog), ...g.slice(0, Math.max(gLast, 0)).map((x: any) => x.nativeLog),
+    row.nativeLog].filter((f: string) => f && existsSync(f));
+};
+export const callsiteLogs = (row: any): string[] => [...new Set<string>([...(row.repros ?? []).map((r: any) => r.nativeLog), ...(row.games ?? []).map((x: any) => x.nativeLog), row.nativeLog].filter(Boolean))];
 // profile.fixesOn: profile-world.ts prints `fixes on: <names> (verified)` after reading the switches back; '' when it did
 export const fixesOnFail = (fixesOn: string | undefined, out: string) => !fixesOn || out.includes(`fixes on: ${fixesOn} (verified)`) ? ''
   : `self check: profile.fixesOn ${fixesOn} without its 'fixes on: ... (verified)' line, run void`;
@@ -2221,6 +2229,16 @@ if (values['self-check']) {
   assert.deepEqual([afR.counters, afR.lists], [{ autoff_lot_a4: { before: null, after: 7 } }, { autoff_reasons: [0, 3] }]);
   assert.deepEqual(callsiteLogs({ nativeLog: 'm', repros: [{ nativeLog: 'a' }, {}, { nativeLog: 'm' }] }), ['a', 'm']);
   assert.deepEqual(ruleLogs({ nativeLog: import.meta.filename, phaseLogs: ['no-such-file', import.meta.filename] }), [import.meta.filename, import.meta.filename]);
+  { const f = import.meta.filename;
+    assert.deepEqual(ruleLogs({ nativeLog: f, repros: [{ nativeLog: f }, { nativeLog: f }] }), [f], 'no reload: the final copy has every window');
+    assert.deepEqual(ruleLogs({ nativeLog: f, repros: [{ nativeLog: f }, { nativeLog: f, reloadedAfter: true }, { nativeLog: f }] }), [f, f, f],
+      'the windows up to the last reload, then the final copy (the window after the reload is in it)');
+    assert.deepEqual(ruleLogs({ nativeLog: f, games: [{ nativeLog: f }, { nativeLog: f, reloaded: true }, { nativeLog: f }] }), [f, f],
+      'rewind games: the ones before the reloaded game, then the final copy');
+    assert.deepEqual(ruleLogs({ nativeLog: f, games: [{ nativeLog: f }, { nativeLog: f }] }), [f], 'rewind games, no reload');
+    assert.deepEqual(callsiteLogs({ nativeLog: 'm', games: [{ nativeLog: 'g' }] }), ['g', 'm']);
+    assert.deepEqual(sumDeltas([flatDelta({ a: 1, xReady: 1 }, { a: 4, xReady: 1 }), flatDelta({ a: 0, xReady: 3 }, { a: 2, xReady: 3 })]),
+      { '@a': 2, a: 5, '@xReady': 3, xReady: 3 }, 'per-game deltas add up; @ and *Ready keep the last game\'s value'); }
   assert.deepEqual(featureIdle(fIni.replace('DeferFootprint=1', 'DeferFootprint=0').replace('Mode=1', 'Mode=0'), {}, { rgEntries: 3, usfDeferred: 0, rcDeferred: 0, rcWould: 0 }), []);
   assert.equal(featureIdle(fIni, null, null).length, 3); assert.match(featureIdle(fIni, null, null)[0], /missing from \/native \(no answer\)/);
   assert.match(asyncIdle(raOn, {}, null), /^UNKNOWN: \[RouteAsync\] on but \/native did not answer/); assert.match(asyncIdle(raOn, {}, { invokeHook: 1 }), /has no asyncStarted/);
@@ -3675,6 +3693,7 @@ function installAgent(src: string): string {
   if (dbp.refuse) throw new Error(`agentPackage ${src} ${dbp.text} (refused before touching the game)`);
   if (dbp.text) console.log(`WARN: agentPackage ${src} ${dbp.text}`);
   if (!agentSaved && existsSync(AGENT_PKG)) { copyFileSync(AGENT_PKG, AGENT_BAK); agentSaved = true; }
+  mkdirSync(join(ROOT, 'build'), { recursive: true }); // a fresh worktree has no build/ (2026-12-04: ENOENT stopped a queue at its first job)
   if (sha(AGENT_PKG) !== sha(p)) copyFileSync(p, AGENT_PKG);
   if (sha(AGENT_PKG) !== sha(p)) throw new Error(`agentPackage ${src}: build/ts3agent.package read-back differs`);
   return sha(p);
@@ -3712,7 +3731,7 @@ process.on('exit', () => { // a throw outside the job's try, a signal: with the 
 });
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => process.exit(130));
 // tail/grep watchers of this queue's logs that outlived their Monitor (87 piled up 2026-11-29): reaped by pid on exit, count logged (watch.ts is the way to follow logs)
-if (!values['dry-run']) process.on('exit', () => { try { const o = execFileSync(process.execPath, [join(import.meta.dirname, 'track.ts'), 'reap-watchers', '--log', queueName], { windowsHide: true, encoding: 'utf8', timeout: 40000 }).trim(); if (!/killed 0 /.test(o)) log(o); } catch { /* best effort */ } });
+if (!values['dry-run']) process.on('exit', () => { try { const o = execFileSync(process.execPath, [join(import.meta.dirname, 'track.ts'), 'reap-watchers', '--log', queueName], { windowsHide: true, encoding: 'utf8', timeout: 40000 }).trim(); if (!/killed 0 /.test(o)) log(o); } catch { /* best effort */ } try { const r = execFileSync(process.execPath, [join(import.meta.dirname, 'reap-watchers.ts'), '--runs', '--kill'], { windowsHide: true, encoding: 'utf8', timeout: 60000 }).trim(); if (!/ 0 stale run/.test(r)) log(r); } catch { /* best effort */ } });
 mkdirSync(BEFORE, { recursive: true });
 // a d3d9Dll job of a killed queue left the proxy in Bin: the DXVK dll is in d3d9.dll.dxvk-bak, put it back before anything starts
 if (!values['dry-run'] && existsSync(D3D9_BAK)) {
@@ -3736,7 +3755,7 @@ if (!values['dry-run'] && (extraPending(BIN) || DEFAULT_INIS.some(f => existsSyn
   log('removed the extraAsi files / put back Default.ini of an earlier queue that was killed (extra-asi.queue.json, Default.ini.queue-bak)');
 }
 // an .asi no Bin state and no marker accounts for (a killed queue of an older harness, a hand copy): every job would load it
-if (!values['dry-run'] && strayAsi(BIN).length) { console.error(`refusing to start: Bin holds ${strayAsi(BIN).join(', ')}, not a Bin-state module and not named by Bin/extra-asi.queue.json: remove it (and its .ini) first`); process.exit(4); }
+if (!values['dry-run'] && strayAsi(BIN).length) { console.error(`refusing to start: Bin holds ${strayAsi(BIN).join(', ')}, not a Bin-state module and not named by Bin/extra-asi.queue.json: remove it (and its .ini) first (your own module that stays in Bin: name it in TS3_STATE_ASI or tools/harness/local-state-asi.json, extra-asi.ts)`); process.exit(4); }
 for (const f of ['ts3native.asi', 'ts3native.ini', 'Default.ini', 'Sims3Performance.ini', 'dxvk.conf']) if (existsSync(join(BIN, f)) && !(f === 'Default.ini' && existsSync(DEFAULT_INI + INI_BAK))) copyFileSync(join(BIN, f), join(BEFORE, f));
 // Mods packages: a killed queue's record goes back first (else this run would record its job's packages as the start state), then record
 if (!values['dry-run'] && !VANILLA) {
@@ -4318,6 +4337,17 @@ for (const [n, j] of jobs.entries()) {
     const c0 = await get(resetMax ? 'native?vfresetmax=1' : 'native'); // read first, then the [Verify] maxima start again
     const gate = counterGate(c0, j.minCounters);
     if (gate) throw new Error(`${gate}; refused, nothing run`);
+    // a reload mid-job (repro windows, rewind games) starts a new game: fresh /native counters and a rewritten ts3native.log.
+    // nativeRequire adds up each game's own delta; the final log copy starts at the new load (ruleLogs reads the slices before)
+    const nSegs: Record<string, number>[] = [];
+    let nFrom = c0;
+    const reloadJob = async (why: string) => {
+      if (j.nativeRequire) { const n = await get('native'); if (!n) row.nativeSegLost = true; nSegs.push(flatDelta(nFrom, n)); }
+      await reloadGame(j, logFile, deadline, why);
+      if (j.nativeRequire) nFrom = await get('native');
+      jobLogOff = sess!.logOff;
+      if (rwOffs) rwOffs.sh = 0; // ts3native-shadow.jsonl is made anew at each game start (p4.cpp CREATE_ALWAYS); autshadow appends
+    };
     const fixRead = async () => ({ p: (await agent('patches'))?.result, t: (await agent('time'))?.result }); // ts3fixes rows of ACTIVITY
     const fx0 = !VANILLA && (j.run.profile || j.run.soak || j.ourMods === false) ? await fixRead() : null;
     // rewound after this run (docs/270 §36): no kept frames session and no repro save
@@ -4341,7 +4371,8 @@ for (const [n, j] of jobs.entries()) {
         if (prev && !prev.reloadedAfter) {
           const c = await carryCheck(o, { windows: sess!.windows, stuck: prev.stuck, cleanupFailed: prev.cleanupFailed });
           prev.carry = c.line; log(`${j.id}: after ${prev.id}: ${c.line}`);
-          if (c.reasons.length) await reloadGame(j, logFile, deadline, c.reasons.join('; '));
+          // a fresh game rewrites ts3native.log: the windows so far live on in their slices only (ruleLogs)
+          if (c.reasons.length) { await reloadJob(c.reasons.join('; ')); prev.reloadedAfter = true; }
         }
         const tag = subTag(profileTag(j), it.id), p = { ...j.run.profile, ...it, repro: it.id }, sinceLoad = sess!.windows;
         const n0 = await get('native'), from = logSize();
@@ -4365,7 +4396,7 @@ for (const [n, j] of jobs.entries()) {
         if (rr.exitCode !== 0 || r.timedOut) {
           if (!gameRunning() || r.timedOut || k === items.length - 1) break; // crash or deadline: the job ends, the crash rules decide
           if (stopOnFail) { row.verdict.push(`STOP: ${it.id} failed: ${items.length - k - 1} repros not run (daytime rule; TS3_NIGHT=1 or reuseSession.onFail "restart" reloads and goes on)`); stopWhy ||= `repro ${it.id} of ${j.id} failed (daytime rule)`; break; }
-          await reloadGame(j, logFile, deadline, `repro ${it.id} failed (night rule: fresh start, go on)`);
+          await reloadJob(`repro ${it.id} failed (night rule: fresh start, go on)`);
           rr.reloadedAfter = true;
         }
       }
@@ -4398,7 +4429,7 @@ for (const [n, j] of jobs.entries()) {
             if (!r || r.code !== 0) { // refused (2), target ended (3) or no snapshot: a fresh load and a new snapshot instead
               if (s) await (s as ReturnType<typeof rewindSession>).quit();
               s = null;
-              await reloadGame(j, logFile, deadline, r ? `rewind code ${r.code}: ${r.why.join('; ') || 'no reason given'}` : 'no snapshot to rewind to');
+              await reloadJob(r ? `rewind code ${r.code}: ${r.why.join('; ') || 'no reason given'}` : 'no snapshot to rewind to');
               gr.reloaded = true; gr.load = sess!.load;
               row.rewindSnapshots.push(await snap());
             }
@@ -4543,7 +4574,7 @@ for (const [n, j] of jobs.entries()) {
     }
     row.memory.after = afterRun?.mem ?? await get('memory');
     const c1 = afterRun?.native ?? await get('native');
-    if (j.nativeRequire) row.nativeDelta = flatDelta(c0, c1);
+    if (j.nativeRequire) row.nativeDelta = nSegs.length ? sumDeltas([...nSegs, flatDelta(nFrom, c1)]) : flatDelta(c0, c1);
     // no world loaded (save "menu", e.g. the dxdiag-cache menu arms 11-17): no route plan can run, so 0 async jobs is no void
     const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || !j.save || j.save === 'menu' ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
@@ -4680,6 +4711,7 @@ for (const [n, j] of jobs.entries()) {
   if (logGone) { row.verdict.push('FAIL: UNKNOWN: no ts3native.log copy, log rules not checked'); row.pass = false; } // docs/236: absent log is not "no lines"
   if (j.nativeRequire || j.logRequire) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
+      ...(j.nativeRequire && row.nativeSegLost ? ['nativeRequire: /native not read before a mid-job reload, that game\'s counts are missing'] : []),
       ...(j.logRequire ? logFails(ruleLog, j.logRequire) : [])];
     row.verdict.push(fails.length ? `FAIL: events not fired: ${fails.join('; ')}` : 'PASS: repro events fired');
     if (fails.length) row.pass = false;
@@ -4702,12 +4734,16 @@ for (const [n, j] of jobs.entries()) {
     if (j.scriptErrorsReportBefore !== undefined) { try { before = reproStepStart(readFileSync(join(OUT, `${queueName}-${date}-${j.id}.log`), 'utf8'), j.scriptErrorsReportBefore); } catch { before = null; } }
     const studied = news.filter(f => { try { return studiedError(readFileSync(join(USER, f), 'utf8'), j.scriptErrorsReport ?? [], before); } catch { return false; } });
     if (j.scriptErrorsReport) row.verdict.push(`REPORT: ${studied.length} script errors matching ${j.scriptErrorsReport.join(' | ')}${studied.length ? `: ${studied.slice(0, 3).join(', ')}` : ''}`);
-    const unknown = news.filter(f => { try { const x = readFileSync(join(USER, f), 'utf8'); return !studied.includes(f) && !matchKnown(x) && !allowedCorrection(x, j.scriptErrorsAllow ?? []); } catch { return true; } });
+    const unknown = news.filter(f => { try { const x = readFileSync(join(USER, f), 'utf8'); return !studied.includes(f) && !matchKnown(x) && !matchDump(x) && !allowedCorrection(x, j.scriptErrorsAllow ?? []); } catch { return true; } });
     row.scriptErrors = unknown;
+    // triage (known-script-errors.ts): mod report dumps are not script errors; yield refusals grouped with their yieldrefuse line. No xml text is printed (names).
+    const tri = scriptErrorTriage(news.flatMap(f => { try { return [readFileSync(join(USER, f), 'utf8')]; } catch { return []; } }), (() => { try { return ruleLogs(row).map(ruleLogText).join('\n'); } catch { return ''; } })());
+    const dumpN = Object.values(tri.dumps).reduce((a, b) => a + b, 0), knownN = news.length - unknown.length - dumpN;
+    for (const l of triageLines(tri)) row.verdict.push(`REPORT: ${l}`);
     { const loss = news.filter(f => !unknown.includes(f)).map(f => { try { return { f, ...correctionLoss(readFileSync(join(USER, f), 'utf8')) }; } catch { return { f, sims: 0, destroyed: 0, outOfWorld: 0 }; } }).filter(x => x.sims + x.destroyed + x.outOfWorld > 0);
       if (loss.length) row.verdict.push(`REPORT: ErrorTrap correction lines (not a FAIL, data loss to review): ${loss.reduce((a, x) => a + x.sims, 0)} SimDescription Removed, ${loss.reduce((a, x) => a + x.destroyed, 0)} Destroyed: Sims3, ${loss.reduce((a, x) => a + x.outOfWorld, 0)} Out of World in ${loss.slice(0, 3).map(x => x.f).join(', ')}`); }
     const bad = unknown.length > j.scriptErrorsMax;
-    row.verdict.push(`${bad ? 'FAIL' : 'PASS'}: ${unknown.length} new script errors (max ${j.scriptErrorsMax}${news.length > unknown.length ? `, ${news.length - unknown.length} known EA ignored` : ''})${unknown.length ? `: ${unknown.slice(0, 3).join(', ')}` : ''}`);
+    row.verdict.push(`${bad ? 'FAIL' : 'PASS'}: ${unknown.length} new script errors (max ${j.scriptErrorsMax}${knownN > 0 ? `, ${knownN} known EA ignored` : ''}${dumpN ? `, ${dumpN} mod report dump(s) not counted` : ''})${unknown.length ? `: ${unknown.slice(0, 3).join(', ')}` : ''}`);
     if (bad) row.pass = false;
   }
   if (noOurs(j)) { // safe-default clicks: WARN, never FAIL (no safe button still stops the run in the mode guard)
