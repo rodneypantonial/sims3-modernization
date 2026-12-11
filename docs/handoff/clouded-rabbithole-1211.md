@@ -7,7 +7,7 @@ hole + door jigs live, page out the rest; NPCs inside stay inside; household / s
 NPCs inside stay inside the kept rabbit hole: no cancel, no far step. `WorkInRabbitHole.cs:277-281` (decompile): `DoLoop` false on a
 cancel, `FinishWorking()` still runs (pays the hours worked), then `kWorkCanceled`. No cancel = EA pays the shift once at its end.
 
-## Done (uncommitted build, not compiled yet)
+## Done (agents 1-2)
 - Native `clouded.cpp`: `[Clouded] RabbitHoleCloud` (needs KeepObjects=1, default 0, read-back in the "born version" log line);
   Mark op 14 = `ClRhKeepArm` (kept id into the §56.5 identity set, only for the lot of the open page-out), op 15 = switch read-back;
   `ClPageRowFlags(keeps)`: page row gets CL_KEEPS -> its page-in runs keep gate 2 (kept record = twin, EA tail destroys it; the rest
@@ -37,6 +37,16 @@ cancel, `FinishWorking()` still runs (pays the hours worked), then `kWorkCancele
 - ts3fixes + native compiled (native selftest passed inside build.cmd); logs build/rhc-*.log. `cmd start /low /wait` returns 0 even on
   failure: read the log (`selftest ok`, `built`), never its exit code.
 
+## State at stop (agent 3)
+- Builds (code commit bf7d4eba8, `builds.ts check` OK): `ts3fixes.package.clouded-rabbithole-1211`
+  3da2136cc3de407a985507083b37147eeaf8597089623c38d87893ea59346498; `ts3native.asi.clouded-rabbithole-1211`
+  bc22996faa9dbe97976cd6eda8d5fd4e1a793d795184697c32838ee253c22839 (version string still 0.36.341-cc1208yhb1, shared with
+  older builds: pin by sha, not version).
+- Slots 9236-9243: no overlap with 9200-9235 (liveness, nraas); `registry.ts check --worktrees` names none of them.
+- selftest-all STILL RUNNING at stop: log build/rhc-selftest-all.log, node pid 43824; 382 PASS, 0 FAIL so far. Slow because it
+  waits on the shared selftest lock. It started before the last edits (Fixes.cs line endings, builds.json), so its stamp is not
+  for the head: use it to classify FAILs, then do a full run on the head. Agent 3's monitor expires by itself in 30 min.
+
 ## Next (agent 4)
 0. LIKELY DESIGN GAP [inferred], settle before the queue: CbScan passes the unfiltered Sims to `CldFacts`, so an NPC working
    inside gives SimsOn / SimRefers, and a `keeps` row skips `UdLive` (CloudedBorn.cs CbScan). A lot paged out with NPCs inside
@@ -47,7 +57,7 @@ cancel, `FinishWorking()` still runs (pays the hours worked), then `kWorkCancele
    page-out/in (level, pay, hours); rabbit hole survives (same id); no duplicate objects; liveness; read-back regex
    `RabbitHoleCloud=1`, counter regexes for 9236 (>0) / 9241 (=0) / 9243 (=0), each with regexCases.
 2. docs/1003 (design, static review, pre-mortem, counters), docs/51 §831, PLAN.md, fix ledger, docs/registry.md row text.
-3. selftest-all on the head, gate-check `--branch feature/clouded-rabbithole-1211 --json`.
+3. Classify any selftest FAIL, selftest-all on the head, gate-check `--branch feature/clouded-rabbithole-1211 --json`.
 
 ## Pre-mortem / risks [inferred]
 - Sims inside a rabbit hole may be in the native lot vector: RcObjectsRefusal "a Sim" then refuses (lot stays, safe).
