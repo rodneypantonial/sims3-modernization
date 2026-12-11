@@ -9938,3 +9938,7 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   born deck, cleared mid-trip if the link does not follow.
 - I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
   under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.
+## 833. EA hull-to-port: the destination lot of a queued move is readable and the hook runs before the hull sails (2026-12-11, docs/370 §217.7)
+
+- [verified, decompiled 1.67] `Helm.MoveToPort.Definition.DestinationPort` is a public `Lot`; `MoveToPortLotProxy` pushes `MoveToPort` with its target lot; `MoveToPort.Run` writes `SetPortGangway(lot.GetGangway())` before the hull sails.
+- [inferred] Reading the queued destinations of all Sims is enough to know which empty port a boat is heading to; a boat that is not bound to or queued for a port never reaches it. Check: `ea-ip-gangway-r2-1211` (no `heading` refusal on a port with another boat sailing, no clouded lot reached by a hull).

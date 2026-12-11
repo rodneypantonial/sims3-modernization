@@ -268,6 +268,50 @@ namespace Ts3Fixes
             return p == CloudedHouseboatsCore.kPairBackRef ? back : claim;
         }
 
+        // docs/370 §217.7 r2: the lots queued Sims send a hull to (Helm.MoveToPort.Definition.DestinationPort, or the target lot of the
+        // MoveToPortLotProxy; key 0 = a port move naming no lot, which reads as unknown). null = the queues are unreadable.
+        static Dictionary<ulong, bool> HbPortHeading()
+        {
+            Dictionary<ulong, bool> q = new Dictionary<ulong, bool>();
+            try
+            {
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.InteractionQueue == null) continue;
+                    foreach (InteractionInstance i in s.InteractionQueue.InteractionList)
+                    {
+                        if (i == null) continue;
+                        Helm.MoveToPort.Definition d = i.InteractionDefinition as Helm.MoveToPort.Definition;
+                        Lot dest = d != null ? d.DestinationPort : i is Helm.MoveToPortLotProxy ? i.Target as Lot : null;
+                        if (d != null || i is Helm.MoveToPortLotProxy) q[dest == null ? 0UL : dest.LotId] = true;
+                    }
+                }
+            }
+            catch (Exception) { return null; }
+            return q;
+        }
+
+        // docs/370 §217.7: CloudedHouseboatsCore.EmptyPort on the live world; a read that throws reaches the caller's catch (unit: refused).
+        // The hull list is read whatever kCloudedHouseboats says, so a hull that claims this port always counts. A hull bound to this
+        // port is the hull input (docked, leaving or returning); a boat elsewhere only counts when it is heading here or unreadable.
+        static bool HbEmptyPort(Lot dock, Dictionary<ulong, bool> kept)
+        {
+            Gangway g = dock.GetGangway();
+            if (g == null || kept == null) return false;
+            Dictionary<ulong, bool> heading = HbPortHeading();
+            bool hull = g.GetHouseboat() != null, movingUnbound = false;
+            int claims = 0;
+            foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
+            {
+                if (h == null || h.HasBeenDestroyed) continue;
+                Gangway hp = h.GetPortGangway();
+                if (hp == g) { hull = true; claims++; }
+                if (hp == null && (h.GetDriver() != null || h.InUse)) movingUnbound = true;
+            }
+            bool underway = CloudedHouseboatsCore.PortHeading(heading == null, heading != null && heading.ContainsKey(0UL), heading != null && heading.ContainsKey(dock.LotId), movingUnbound);
+            return CloudedHouseboatsCore.EmptyPort(kept.ContainsKey(g.ObjectId.Value), hull, claims > 1, underway, HbHouseholdSails(), HbPortHousehold(dock));
+        }
+
         static int HbUnitAtMark(ulong id) { int u; return sHbUnit.TryGetValue(id, out u) ? u : 0; }
 
         // a unit member's decision, as a static lot's (docs/370 §174): the houseboat-lot rule is the unit's (lifted); NPC homes as

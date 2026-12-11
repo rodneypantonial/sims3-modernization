@@ -112,6 +112,15 @@ static class CloudedHouseboatsTest
         Check(CloudedHouseboatsCore.Fallback(live[2], pre[2]) == "gangwayLive", "a live proxy wins over pre-init");
         Check(CloudedHouseboatsCore.Fallback<string>(null, null) == null, "neither: unresolved stays null (counted, fails the page-in check)");
 
+        // docs/370 §217.7 EmptyPort(gangwayKept, hull, twoHulls, boatUnderway, householdSails, portHousehold): each input alone refuses
+        Check(CloudedHouseboatsCore.EmptyPort(true, false, false, false, false, false), "empty port, gangway kept: re-clouds");
+        Check(!CloudedHouseboatsCore.EmptyPort(false, false, false, false, false, false), "gangway not kept: refused");
+        for (int i = 0; i < 5; i++)
+            Check(!CloudedHouseboatsCore.EmptyPort(true, i == 0, i == 1, i == 2, i == 3, i == 4), "empty port input " + i + " refuses");
+        // docs/370 §217.7 r2 PortHeading(queueUnreadable, destUnknown, destIsThisPort, movingUnbound): a boat elsewhere does not block
+        Check(!CloudedHouseboatsCore.PortHeading(false, false, false, false), "no boat heading here: port may re-cloud");
+        for (int i = 0; i < 4; i++)
+            Check(CloudedHouseboatsCore.PortHeading(i == 0, i == 1, i == 2, i == 3), "heading input " + i + " blocks");
         Console.WriteLine(fails == 0 ? "cloudedhouseboats ok" : fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
