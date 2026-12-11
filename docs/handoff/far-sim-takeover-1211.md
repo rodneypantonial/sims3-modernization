@@ -56,3 +56,21 @@ the two repros are still to run. The inventory row 5 was stale.
   non-YA/adult resident stays de-simmed as today; save-path change: full save matrix before ON in a release.
 - `farfirst` reads farsimt3/farsimt4 through SwDefault: CheckLiveMap / hook apply paths that read those at app start must see the
   tuned value (check apply-tuning-gate order) [inferred].
+
+## Update 2026-12-11 (second agent, stopped at the context cap) - head after this commit
+Done: (1) no-mod-data check: the NPC-home list is an op-4 row in the native defer SIDECAR (`lw\clouded\defer\<stem>.txt`,
+ClDeferPath), held residents are memory-only (`sFt4*`); nothing of ours enters the `.sims3`; no redesign needed.
+(2a) [verified] a save-load deferred lot sits in `g_clSet` from object load until its page-in (`ClDoneImpl` removes it),
+so `CbIndex >= 0` -> `kRsClouded` at the reinstate pass. (2b) [verified] farsim/farsimt3/farsimt4/farhold/farsimoneinst
+are read at runtime / world load (patches unconditional, FhRefresh per switch gen, SwitchCache off until tuning set);
+FIX: `farfirst` now also defaults `farsim` ON (else FsOn never starts the driver, UhGate 11). Mark line field moved to
+the end (`; npc-homes=N`) so 58 old regexes match. Tunables added to TUNING_XML; agent names list updated.
+Selftests: unloaddesim 58 mutants killed / 0 survived (recorded). Builds registered + staged in game-copy:
+ts3fixes 495cee84, ts3agent 95c49eb8 (native = clouded-cost-1208y-hb1). Queues dry-run green (0 fail):
+clouded-far-gate-fst1211, clouded-desim-save-fst1211, clouded-savematrix-fst1211 (8 jobs), 4 new repros. Not armed.
+
+Left (next agent): step 5 docs (docs/385 §9 S3/S4/S6 built + static review + pre-mortem from the list above; docs/370
+§10.2 note: NPC homes now listed with farfirst, sidecar only; docs/index line 660; docs/51 §815 I-815-1..4 from the
+pre-mortem; docs/registry.md rows 6275-6278 after line 991; PLAN.md line under 2287; fix-ledger.jsonl entry), then
+`selftest-all --changed`, full locked run in background, `gate-check.ts --branch feature/far-sim-takeover-1211 --json`;
+step 6 post the FarSimT4.cs Ft4Frame diff on public PR #977 ending "🤖 Assisted with AI together with @rodneypantonial".
