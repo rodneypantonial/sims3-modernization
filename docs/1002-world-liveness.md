@@ -236,6 +236,8 @@ built; counters live in own arrays (maintainer counter blocks full, decision for
    (memory clouding-all-on-1210). Not changed here.
 Build `ts3fixes.package.liveness-g-1211b` (sha256 6beb114a..., builds.json, commit e41838601); the three queues repinned to it, dry-run
 preflight OK on every job (18 checks on lv-g-correct-party), only the Baseline-BP reach miss left.
+Superseded 2026-12-11 by `ts3fixes.package.liveness-g-1211c` (sha256 363ad7fc..., the same switches rebuilt at f078f58db after the v0.3.4
+merge); the three queues are repinned to it, dry-run OK on every job, reach 0 errors. NOT run.
 
 5. Baseline-BP saves: backlog 32-restore-baseline-bp-saves.sh restores them at the next chain gap; dry-runs re-run after that
    (until then the only preflight miss is "save Baseline-BP missing in Saves/").
