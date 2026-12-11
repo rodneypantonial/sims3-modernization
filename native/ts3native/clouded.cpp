@@ -1004,6 +1004,13 @@ static int ClKeptCount(ClU64 lot) {
     for (int i = 0; i < g_clKeptN; i++) n += g_clKept[i].lot == lot;
     return n;
 }
+// docs/1003: the lot's identity starts over (an id kept by an earlier load or page-out that is paged now must load, not twin)
+static void ClKeptForget(ClU64 lot) {
+    int n = 0;
+    for (int i = 0; i < g_clKeptN; i++)
+        if (g_clKept[i].lot != lot) g_clKept[n++] = g_clKept[i];
+    g_clKeptN = n, g_clKeptGen++;
+}
 static void ClKeptReset() { g_clKeptN = 0, g_clKeptFull = false, g_clKeptGen++; }
 // ---- docs/1003 partial re-cloud of a rabbit-hole lot ([Clouded] RabbitHoleCloud=1, default 0; needs KeepObjects=1) ----
 // ts3fixes names the kept objects (rabbit holes + door jigs by type, closed over parent links) after OutBegin (op 14). They join
@@ -1014,8 +1021,11 @@ static bool g_clRhCloud;
 static ClU64 g_clOutKeep;  // the lot whose next OutWrite carries kept objects (armed by op 14, consumed by OutWrite, cleared by OutBegin)
 static int ClRhKeepArm(bool on, ClU64 outLot, ClU64 lot, ClU64 obj) {  // Sim thread
     if (!on || !lot || !obj || lot != outLot) return -1;
+    // refused before ClKeptAdd can set g_clKeptFull: that rule twins every record of a keep row's page, and nothing would come back
+    if (g_clKeptFull) return -2;
+    if (g_clOutKeep != lot) ClKeptForget(lot);
+    if (!ClKept(lot, obj) && g_clKeptN >= CL_CLOUD_MAX) return -2;
     ClKeptAdd(lot, obj);
-    if (!ClKept(lot, obj)) return -2;
     g_clOutKeep = lot;
     return ClKeptCount(lot);
 }
@@ -1071,6 +1081,9 @@ static int ClParseKeys(const char* p, size_t n, ClAdvKey* out, int cap) {
 // neither list and not live (a lot object the born load never created) loads as EA's own load would; a kept object the game
 // destroyed since stays destroyed (twin), as in vanilla.
 static int ClGateAct(int gate, bool clouds, bool kept) { return gate == 1 ? (clouds ? 1 : 0) : gate == 2 ? (clouds ? 0 : kept ? 2 : 0) : 0; }
+// docs/1003: on a page-in the kept identity beats the mark's cloud list (an object the mark clouded may be kept by a later page-out; made
+// with its own live id it would desync the stream, see above). A born row's identity holds no cloud-list id, so nothing changes there.
+static bool ClCloudsHere(int gate, ClU64 lot, ClU64 id) { return gate && ClClouds(lot, id) && !(gate == 2 && ClKept(lot, id)); }
 static void ClFlagObj(DWORD obj) {  // as EA's placeholder path 0x93A170..0x93A18B
     *(volatile DWORD*)(uintptr_t)(obj + 0x28) |= 0x400000;
     const DWORD comp = ((DWORD(__cdecl*)(DWORD))(uintptr_t)CL_SCRIPT_COMP)(obj);
@@ -1096,7 +1109,7 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     const ClU64 id = lo | (ClU64)hi << 32;
     int start = -1, rs = 0;
     if (g_rkMode && (rs = RkBefore(svc, a1, id, (u8*)(uintptr_t)a10, &start)) == 1) return 0;  // §57: stepped over, never created
-    const bool clouds = g_clGate && ClClouds(g_clGateLot, id);
+    const bool clouds = ClCloudsHere(g_clGate, g_clGateLot, id);
     int act = g_clGate ? ClGateAct(g_clGate, clouds, g_clGate == 2 && !clouds && (g_clKeptFull || ClKept(g_clGateLot, id) || RkLive(svc, id))) : 0;
     if (rs == 2) act = 2;  // §57 page-in: a record that cannot be stepped over loads as a twin and is destroyed in EA's tail
     if (act == 2) lo = hi = 0;

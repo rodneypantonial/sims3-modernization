@@ -34,6 +34,9 @@ namespace Ts3Fixes
         // the Sim counts as outside from the walk-out on (Hidden false) and the scan's rules answer. Player scope never waits for the scan.
         public static bool ExitPagesIn(bool rowOut, bool player, bool seen) { return rowOut && (player || seen); }
 
+        // churn: was this page-in for a Sim on the lot or on its way? why names the rule that paged the lot in
+        public static bool InForSim(string why, string simsOn, string simRefers) { return why != null && (why.Contains(simsOn) || why.Contains(simRefers)); }
+
         // the page-out vector without the kept ids (kept objects are never reset, judged, detached or destroyed); returns how many left it
         public static int Trim(List<ulong> vector, Dictionary<ulong, bool> keep)
         {

@@ -90,7 +90,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; }
+        sealed class RcLot { public ulong Id; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public bool RkKept; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -1515,7 +1515,7 @@ namespace Ts3Fixes
             int outByDrop = outNames.Count, keptGone = 0;
             foreach (RcKept k in kept) if (k.Item.HasBeenDestroyed) keptGone++;
             CloudedIc.Imposter(lo, hi, 1);
-            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State;
+            RcLot rl2 = new RcLot(); rl2.Id = id; rl2.Census = s.Before; rl2.Kept = kept; rl2.KeptLayout = s.KeptLayout; rl2.Same = same; rl2.Pose = s.Pose; rl2.Refs = s.Refs; rl2.State = s.State; rl2.RkKept = s.RkKept;
             rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // docs/370 §54.3: the catch-up at page-in counts from here (memory only); a frozen lot from its freeze (docs/399 sec. 4)
             sRcLots[id] = rl2;
             c[kRcOuts]++;
@@ -1646,6 +1646,7 @@ namespace Ts3Fixes
             RcLot r;
             if (!sRcLots.TryGetValue(k.Id, out r)) return;
             sRcLots.Remove(k.Id);
+            if (r.RkKept) RkIn(k.Why);   // docs/1003
             int[] c = PatchCounters();
             string why = null;
             int keptOk = 0;
@@ -2399,9 +2400,24 @@ namespace Ts3Fixes
         // a lot a re-cloud would refuse on its facts or objects (rabbit hole and every other pin, RcObjectsRefusal); one predicate for the harness picks
         static bool RcWouldRefuse(Lot lot)
         {
+            int d; string obj;
+            return !RcPickOk(lot, out d, out obj);
+        }
+        // the harness picks read a lot as RcOut does: with RabbitHoleCloud=1 the kept rabbit hole is left out first (docs/1003), off it refuses.
+        // The keep state is put back: a pick only asks, and a drop in progress may own it.
+        static bool RcPickOk(Lot lot, out int d, out string obj)
+        {
             List<ulong> ids = new List<ulong>();
             RcCensus(lot.LotId, ids);
-            return CloudedCore.RecloudDecide(RcFacts(lot, ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lot, ids) != null;
+            Dictionary<ulong, bool> keep = sRkKeep; Dictionary<Sim, bool> inside = sRkInside; ulong rk = sRkLot;
+            try
+            {
+                string rkWhy = RkBegin(lot, lot.LotId, ids, true);
+                d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
+                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) : null;
+                return d == CloudedCore.kCloudable && obj == null;
+            }
+            finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }
         }
         static long sRcNpcT0;
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
@@ -2461,13 +2477,9 @@ namespace Ts3Fixes
                     // docs/370 §157 gate 3: the vacant pick stays 250 m from the camera target and eye (a near-the-camera home is a must-load: its drop is flushed and the type change reads it STILL-OUT); EA's camera world view keeps a target 47 m from a lot on Aurora Skies, so the pick moves, not the camera
                     if (kind == "vacant" && (CldNear(CameraController.GetTarget(), lot) || CldNear(CameraController.GetPosition(), lot))) continue;
                     if (any == 0) any = lot.LotId;
-                    List<ulong> ids = new List<ulong>();
-                    RcCensus(lot.LotId, ids);
-                    if (CloudedCore.RecloudDecide(RcFacts(lot, ids)) == CloudedCore.kCloudable)
-                    {
-                        if (RcObjectsRefusal(lot, ids) == null) return lot.LotId;
-                        if (objRefused == 0) objRefused = lot.LotId;
-                    }
+                    int d; string obj;
+                    if (RcPickOk(lot, out d, out obj)) return lot.LotId;
+                    if (d == CloudedCore.kCloudable && objRefused == 0) objRefused = lot.LotId;
                 }
                 catch (Exception) { }
             }
@@ -2503,9 +2515,7 @@ namespace Ts3Fixes
                 checkedN++;
                 try
                 {
-                    List<ulong> ids = new List<ulong>();
-                    RcCensus(lots[i].LotId, ids);
-                    if (CloudedCore.RecloudDecide(RcFacts(lots[i], ids)) != CloudedCore.kCloudable || RcObjectsRefusal(lots[i], ids) != null) continue;
+                    if (RcWouldRefuse(lots[i])) continue;
                     best = lots[i].LotId;
                     break;
                 }

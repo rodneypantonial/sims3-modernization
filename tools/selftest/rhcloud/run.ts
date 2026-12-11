@@ -28,12 +28,24 @@ const MUT: [string, string, string][] = [
   ['unknown facts cloud', 'if (!known || playerInside', 'if (playerInside'],
   ['household inside clouds', 'playerInside > 0 || carryBlockers', 'carryBlockers'],
   ['map tag clouds', 'carryBlockers > 0 || kept', 'kept'],
-  ['empty keep set clouds', ' || kept <= 0) return kKeep;', ') return kKeep;'],
+  ['empty keep set clouds', 'kept <= 0 || atDoor', 'atDoor'],
   ['one kept object is no keep set', 'kept <= 0', 'kept <= 1'],
   ['trim keeps kept ids', 'return keep.ContainsKey(v);', 'return false;'],
   ['trim drops everything', 'return keep.ContainsKey(v);', 'return true;'],
   ['trim without null guard on keep', 'if (vector == null || keep == null || keep.Count == 0) return 0;', 'if (vector == null) return 0;'],
   ['left ignores kept', 'return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot;', 'return onLot;'],
+  ['at the door clouds', ' || atDoor > 0) return kKeep;', ') return kKeep;'],
+  ['hidden with the switch off', 'return on && !player && listed', 'return !player && listed'],
+  ['household hidden', 'on && !player && listed', 'on && listed'],
+  ['unlisted hidden', '!player && listed && distSq', '!player && distSq'],
+  ['visible hidden', 'listed && distSq < kHideM * kHideM', 'listed'],
+  ['hide radius not squared', 'kHideM * kHideM', 'kHideM'],
+  ['exit of a live lot pages in', 'rowOut && (player || seen)', '(player || seen)'],
+  ['household exit waits', '(player || seen)', '(seen)'],
+  ['seen exit waits', '(player || seen)', '(player)'],
+  ['in for a Sim without null guard', 'why != null && (why.Contains', '(why.Contains'],
+  ['in for a Sim on the lot not counted', 'why.Contains(simsOn) || ', ''],
+  ['in for a Sim on its way not counted', ' || why.Contains(simRefers)', ''],
   ['left can go negative', 'keptLive > 0 && onLot >= keptLive ?', 'keptLive > 0 ?'],
 ];
 
@@ -59,9 +71,17 @@ function shape(): [string, boolean][] {
     ['drop left check counts live kept objects', /CloudedRhCloudCore\.Left\(CloudedIc\.LotCount\(lo, hi\), s\.RkKept \? CloudedIc\.KeptOn\(id\) : 0\)/.test(rc)],
     ['identity walk: kept objects are no holders', /if \(on && RkKeptRef\(g, cl\)\) on = false;/.test(ci)],
     ['native: page row carries CL_KEEPS only when armed for this lot', /row\.flags = ClPageRowFlags\(keeps\)/.test(cl) && /const bool keeps = g_clOutKeep != 0 && g_clOutKeep == g_clOut\.id;/.test(cl) && /g_clOutKeep = 0;  \/\/ docs\/1003: an arm belongs to one cycle/.test(cl)],
-    ['counters 9236-9243 (registry fixes-9236) inside kCounterSlots', /kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkErrors = 9243;/.test(rh)
+    ['counters 9236-9245 (registry fixes-9236) inside kCounterSlots', /kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9244, kRkPagedInSim = 9245;/.test(rh)
       && /c\[kRkArmed\]\+\+;/.test(rh) && /\[kRkArmFailed\]\+\+;/.test(rh)
-      && Number((readFileSync(join(SRC, 'Fixes.cs'), 'utf8').match(/const int kCounterSlots = (\d+);/) ?? [])[1]) > 9243],
+      && Number((readFileSync(join(SRC, 'Fixes.cs'), 'utf8').match(/const int kCounterSlots = (\d+);/) ?? [])[1]) > 9245],
+    ['page-in churn counted once per lot of ours', /if \(r\.RkKept\) RkIn\(k\.Why\);/.test(rc) && /rl2\.RkKept = s\.RkKept;/.test(rc)],
+    ['harness picks read a lot as RcOut does, and put the keep state back', /string rkWhy = RkBegin\(lot, lot\.LotId, ids, true\);[^]{0,300}rkWhy \?\? RcObjectsRefusal\(lot, ids\)[^]{0,200}finally \{ sRkKeep = keep; sRkInside = inside; sRkLot = rk; \}/.test(rc)
+      && /if \(RcWouldRefuse\(lots\[i\]\)\) continue;/.test(rc) && /if \(RcPickOk\(lot, out d, out obj\)\) return lot\.LotId;/.test(rc) && /return !RcPickOk\(lot, out d, out obj\);/.test(rc)],
+    ['real re-cloud entries (after a save, second pass) name the lot and let RcOut decide', /sRcJob = "recloud:0x" \+ next/.test(readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8'))
+      && /RcHarness\("recloud:0x" \+ id/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'))],
+    ['hidden NPCs leave only the scan and the re-cloud facts', /RkScanBegin\(\);[^]{0,120}try \{ CbScanBody\(\); \} finally \{ sRkScan = null; \}/.test(born) && /try \{ return RcFactsBody\(lot, ids\); \} finally \{ sRkScan = null; \}/.test(rc)],
+    ['hidden / walk-out: household, selected, unknown scope count', /Hidden\(CloudedIc\.RhCloudOn\(\), UdPlayer\(s\) \|\| s == Sim\.ActiveActor, listed/.test(rh) && /bool out1 = false, player = true, seen = true;/.test(rh)],
+    ['native: each page-out starts the identity over, a full table refuses before the twin-all rule', /if \(g_clKeptFull\) return -2;\s*if \(g_clOutKeep != lot\) ClKeptForget\(lot\);/.test(cl)],
     ['no save path of ours (no mod data in the .sims3)', !/SaveGame|Persistable|ISaveable/.test(core)],
   ];
 }

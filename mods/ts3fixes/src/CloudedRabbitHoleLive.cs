@@ -295,12 +295,16 @@ namespace Ts3Fixes
         static ulong sRkLot;
         // Counters (registry fixes-9236): [9236] keep sets armed / [9237] kept whole: household, selected or unknown-scope Sim inside /
         // [9238] kept whole: unknown scope, map tag or no keep set / [9239] NPCs left inside / [9240] objects kept live /
-        // [9241] native keep arm failed / [9242] page-ins before an NPC walks out / [9243] errors. Household commute to a partial row: CbScan HpMust route-through
+        // [9241] native keep arm failed / [9242] page-ins before an NPC walks out / [9243] errors /
+        // [9244] paged in again, any cause / [9245] of those, for a Sim on the lot or on its way (an NPC going to work; churn = [9245] against [9236] per
+        // sim day). Household commute to a partial row: CbScan HpMust route-through
         // (CloudedHousehold.cs, every native row incl. re-cloud page rows) and AcMust (active careers), no extra trigger.
-        const int kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243;
+        const int kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9244, kRkPagedInSim = 9245;
 
         // null = go on (keep set armed, or no rabbit hole / switch off: whole-lot rules); else the refusal (the lot stays whole)
-        static string RkBegin(Lot lot, ulong id, List<ulong> vector)
+        static string RkBegin(Lot lot, ulong id, List<ulong> vector) { return RkBegin(lot, id, vector, false); }
+        // pick = a harness pick only asks (RcPickOk): no counter, no log line
+        static string RkBegin(Lot lot, ulong id, List<ulong> vector, bool pick)
         {
             sRkKeep = null; sRkInside = null; sRkLot = id;
             if (lot == null || !CloudedIc.RhCloudOn()) return null;
@@ -348,12 +352,13 @@ namespace Ts3Fixes
             try { if (MtRecloudRefusal(lot) != null) carry++; } catch (Exception) { known = false; }
             int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count, door);
             int[] c = PatchCounters();
-            if (d != CloudedRhCloudCore.kCloud) c[known && player > 0 ? kRkPlayerInside : kRkKeptOther]++;
+            if (!pick && d != CloudedRhCloudCore.kCloud) c[known && player > 0 ? kRkPlayerInside : kRkKeptOther]++;
             if (d != CloudedRhCloudCore.kCloud)
                 return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : door > 0 ? door + " Sim(s) at the door (retry)" : "no keep set");
             sRkKeep = keep; sRkInside = inside;
-            c[kRkArmed]++; c[kRkInsideNpc] += inside.Count; c[kRkKeptObjects] += keep.Count;
             CloudedRhCloudCore.Trim(vector, keep);
+            if (pick) return null;
+            c[kRkArmed]++; c[kRkInsideNpc] += inside.Count; c[kRkKeptObjects] += keep.Count;
             DiagLine("recloud rh-keep lot=0x" + id.ToString("X16") + " kept=" + keep.Count + " inside-npc=" + inside.Count);
             return null;
         }
@@ -420,6 +425,13 @@ namespace Ts3Fixes
             PatchCounters()[kRkExitPageIn]++;
             DiagLine("recloud rh-exit lot=0x" + lot.LotId.ToString("X16") + " page-in before the walk-out");
             CbFirst(lot, "rabbit-hole exit");
+        }
+
+        // RcFinish: a lot of ours came back; why = the page-in's cause (CbCheck.Why)
+        static void RkIn(string why)
+        {
+            PatchCounters()[kRkPagedIn]++;
+            if (CloudedRhCloudCore.InForSim(why, CloudedCore.Name(CloudedCore.kSimsOn), CloudedCore.Name(CloudedCore.kSimRefers))) PatchCounters()[kRkPagedInSim]++;
         }
 
         static bool RkOn(ulong id) { return sRkKeep != null && sRkLot == id; }
