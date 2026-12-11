@@ -12,8 +12,8 @@
 //  4 build      native/ or mods/ changed => builds.json gains a row naming the lane; each changed queue passes `queue.ts --dry-run` (parse also
 //               enforces regexCases for every logRequire/logForbid regex)
 //  5 household  WARN only: added line with cap/skip/throttle/teleport/defer in .cs/.cpp, no HhExempt / HouseholdExempt within 30 lines
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -29,6 +29,8 @@ export type Ctx = {
   stamp: (kind: 'selftest' | 'mutation', key: string) => any | undefined;
   buildsAdded: string[];
   dryRun: (queue: string) => { ok: boolean; out: string };
+  queuesToRun?: () => string[];                            // scoped dry-run set (see selectQueues); default: the changed queues
+  prefetch?: (qs: string[]) => Promise<void>;              // runs the dry-runs in parallel into dryRun's cache
   selftestText: () => string;                              // all tools/selftest/** text, for "has a selftest touching it"
 };
 
@@ -79,11 +81,21 @@ export function checkDocs(c: Ctx): Row {
   return { check: 'docs', status: miss.length ? 'FAIL' : 'PASS', detail: miss.length ? miss : [code ? 'doc has pre-mortem + static review; PLAN.md + ledger touched' : 'no code changed'] };
 }
 
+// Queues worth a dry-run for a branch: changed ones, plus ones naming a build the branch added/changed (builds.json) or a repro id it added/changed
+// (repros.json). all = old behaviour for every queue (--all-queues). shortcut: repro.ts op changes are not matched (no per-op map), use --all-queues.
+export function selectQueues(a: { changed: string[]; all: string[]; text: (q: string) => string; builds: string[]; repros: string[]; allQueues?: boolean }): string[] {
+  if (a.allQueues) return [...a.all].sort();
+  const sel = new Set(a.changed);
+  const keys = [...a.builds.filter(Boolean), ...a.repros.filter(Boolean).map(r => `"${r}"`)];
+  if (keys.length) for (const q of a.all) { const t = a.text(q); if (keys.some(k => t.includes(k))) sel.add(q); }
+  return [...sel].sort();
+}
+
 export function checkBuild(c: Ctx): Row {
   const miss: string[] = [];
   const nat = c.changes.some(x => live(x) && /^(native\/|mods\/)/.test(x.path) && !/\.md$/.test(x.path));
   if (nat && !c.buildsAdded.some(l => l.includes(c.slug))) miss.push(`native/mods changed but docs/data/builds.json gained no row naming "${c.slug}" (<kind>.<lane>-<mmdd>)`);
-  const qs = c.changes.filter(x => live(x) && /^tools\/harness\/queues\/[^/]+\.json$/.test(x.path));
+  const qs = (c.queuesToRun ? c.queuesToRun() : c.changes.filter(x => live(x) && /^tools\/harness\/queues\/[^/]+\.json$/.test(x.path)).map(x => x.path)).map(path => ({ path }));
   for (const q of qs) { const r = c.dryRun(q.path); if (!r.ok) miss.push(`${q.path}: --dry-run failed: ${r.out.split('\n').filter(Boolean).slice(-2).join(' | ').slice(0, 220)}`); }
   return { check: 'build+queues', status: miss.length ? 'FAIL' : 'PASS', detail: miss.length ? miss : [`${nat ? 'builds.json row ok; ' : ''}${qs.length} queue(s) dry-run ok`] };
 }
@@ -117,7 +129,7 @@ function worktreeOf(root: string, branch: string): string | undefined {
   }
 }
 
-function build(root: string, branch: string, base: string): Ctx {
+function build(root: string, branch: string, base: string, allQueues = false, jobs = 4): Ctx {
   const main = mainRoot(root), head = git(root, 'rev-parse', branch).trim(), tree = git(root, 'rev-parse', `${branch}^{tree}`).trim();
   const changes = git(root, 'diff', '--name-status', '-M', `${base}...${branch}`).split('\n').filter(Boolean).map(l => { const p = l.split('\t'); return { status: p[0], path: p[p.length - 1] }; });
   const show = (p: string) => { try { return git(root, 'show', `${branch}:${p}`); } catch { return undefined; } };
@@ -134,16 +146,42 @@ function build(root: string, branch: string, base: string): Ctx {
     return diffCache.get(p)!;
   };
   let st: string | undefined;
+  const dry = new Map<string, { ok: boolean; out: string }>();
+  const mb = git(root, 'merge-base', base, branch).trim();
+  const at = (ref: string, p: string) => { try { return git(root, 'show', `${ref}:${p}`); } catch { return undefined; } };
+  const arr = (t: string | undefined, k?: string): any[] => { try { const j = JSON.parse(t ?? 'null'); return (k ? j?.[k] : j) ?? []; } catch { return []; } };
+  const changedBy = (p: string, k: string | undefined, key: string, addedOnly = false): string[] => {
+    const old = new Map(arr(at(mb, p), k).map(x => [x[key], JSON.stringify(x)]));
+    return arr(show(p), k).filter(x => addedOnly ? !old.has(x[key]) : old.get(x[key]) !== JSON.stringify(x)).map(x => x[key] as string);
+  };
+  const allQ = git(root, 'ls-tree', '--name-only', branch, 'tools/harness/queues/').split('\n').filter(x => /\.json$/.test(x));
+  // one git process for all queue texts (1200+ separate git show calls cost ~1 min)
+  let qt: Map<string, string> | undefined;
+  const qtext = () => qt ??= (() => {
+    const m = new Map<string, string>(); const buf = execFileSync('git', ['-C', root, 'cat-file', '--batch'], { input: allQ.map(q => `${branch}:${q}`).join('\n') + '\n', maxBuffer: 1 << 30 }); let o = 0;
+    for (const q of allQ) { const nl = buf.indexOf(10, o), n = +buf.toString('latin1', o, nl).split(' ')[2]; m.set(q, buf.toString('latin1', nl + 1, nl + 1 + n)); o = nl + 1 + n + 1; }
+    return m;
+  })();
+  const queues = selectQueues({ changed: changes.filter(x => live(x) && /^tools\/harness\/queues\/[^/]+\.json$/.test(x.path)).map(x => x.path), all: allQ, text: q => qtext().get(q) ?? '',
+    builds: changedBy('docs/data/builds.json', 'builds', 'name', true), repros: changedBy('tools/harness/repros.json', undefined, 'id'), allQueues });
   return {
     head, tree, slug: slugOf(branch), changes, read: show, added,
     blob: p => git(root, 'rev-parse', `${branch}:${p}`).trim(),
     stamp: (kind, key) => { try { return JSON.parse(readFileSync(join(main, 'probe-out', kind, `${key}.json`), 'utf8')); } catch { return undefined; } },
     buildsAdded: added('docs/data/builds.json').map(a => a.text),
-    dryRun: q => {
+    dryRun: q => dry.get(q) ?? { ok: false, out: `dry-run of ${q} not run (prefetch missing)` },
+    queuesToRun: () => queues,
+    prefetch: async qs => {
       const wt = worktreeOf(root, branch);
-      if (!wt) return { ok: false, out: `no worktree has ${branch} checked out: cannot dry-run ${q}` };
-      const r = spawnSync(process.execPath, ['tools/harness/queue.ts', q, '--dry-run'], { cwd: wt, encoding: 'utf8', timeout: 120000, windowsHide: true });
-      return { ok: r.status === 0, out: (r.stderr || '') + (r.stdout || '') };
+      const one = (q: string) => new Promise<void>(res => {
+        if (!wt) { dry.set(q, { ok: false, out: `no worktree has ${branch} checked out: cannot dry-run ${q}` }); return res(); }
+        const p = spawn(process.execPath, ['tools/harness/queue.ts', q, '--dry-run'], { cwd: wt, windowsHide: true });
+        let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
+        const t = setTimeout(() => p.kill(), 120000);
+        p.on('close', code => { clearTimeout(t); dry.set(q, { ok: code === 0, out }); res(); });
+        p.on('error', e => { clearTimeout(t); dry.set(q, { ok: false, out: String(e) }); res(); });
+      });
+      let i = 0; await Promise.all(Array.from({ length: Math.min(jobs, qs.length) }, async () => { while (i < qs.length) await one(qs[i++]); }));
     },
     selftestText: () => st ??= git(root, 'grep', '-h', '-I', '', branch, '--', 'tools/selftest') ,
   };
@@ -190,6 +228,14 @@ function selfCheck() {
   ok(checkBuild(mk({ changes: ch('native/ts3native/a.cpp'), buildsAdded: ['{"name":"asi.lane-1210"}'] })).status === 'PASS', 'build row present');
   ok(checkBuild(mk({ changes: ch('tools/harness/queues/q.json'), dryRun: () => ({ ok: false, out: 'regexCases has no case for /x/' }) })).status === 'FAIL', 'dry-run fail');
   ok(checkBuild(mk({ changes: ch('tools/harness/queues/q.json') })).status === 'PASS', 'dry-run ok');
+  // 4b queue scope: changed + queues pinning a changed build / repro id; --all-queues = every queue
+  const all = ['q/a.json', 'q/b.json', 'q/c.json', 'q/d.json'], txt: Record<string, string> = { 'q/a.json': 'x', 'q/b.json': 'game-copy/ts3native.asi.lane-1211', 'q/c.json': '{"repro":"my-repro"}', 'q/d.json': 'my-repro-longer' };
+  const sel = (o: Partial<Parameters<typeof selectQueues>[0]> = {}) => selectQueues({ changed: ['q/a.json'], all, text: q => txt[q], builds: [], repros: [], ...o }).join();
+  ok(sel() === 'q/a.json', 'scope: changed only');
+  ok(sel({ builds: ['asi.lane-1211'] }) === 'q/a.json,q/b.json', 'scope: build pin');
+  ok(sel({ repros: ['my-repro'] }) === 'q/a.json,q/c.json', 'scope: repro id matched quoted');
+  ok(sel({ allQueues: true }) === all.join(), 'scope: --all-queues');
+  ok(checkBuild(mk({ changes: ch('q/a.json'), queuesToRun: () => ['q/a.json', 'q/b.json'], dryRun: q => ({ ok: q !== 'q/b.json', out: 'bad' }) })).detail[0].startsWith('q/b.json'), 'scoped queue dry-run fails');
   // 5 household
   const hh = (text: string, extra = '') => mk({ changes: ch('mods/a/src/B.cs'), read: () => `${extra}\n${text}`, added: () => [{ line: 2, text }] });
   ok(checkHousehold(hh('int cap = 5;')).status === 'WARN' && checkHousehold(hh('int cap = 5;')).detail[0].startsWith('mods/a/src/B.cs:2'), 'cap without exempt warns');
@@ -201,8 +247,8 @@ function selfCheck() {
 }
 
 // ---------------------------------------------------------------- main
-function main() {
-  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'self-check': { type: 'boolean' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
+async function main() {
+  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
   const root = process.cwd();
   if (v['record-mutation']) {
@@ -212,9 +258,11 @@ function main() {
     console.log(`mutation record for ${p} (${blob.slice(0, 10)}): killed ${v.killed ?? 0}, survived ${v.survived ?? 0}`);
     return;
   }
-  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
+  if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] | --record-mutation <file> --killed N | --self-check'); process.exit(2); }
   const base = v.base ?? 'master';
-  const c = build(root, v.branch, base), rows = runChecks(c), fail = rows.some(r => r.status === 'FAIL');
+  const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
+  await c.prefetch!(c.queuesToRun!());
+  const rows = runChecks(c), fail = rows.some(r => r.status === 'FAIL');
   if (v.json) console.log(JSON.stringify({ branch: v.branch, base, sha: c.head, pass: !fail, rows }, null, 1));
   else console.log(`gate-check ${v.branch} (${c.head.slice(0, 10)}) vs ${base}: ${c.changes.length} changed files\n${render(rows)}\nGATE ${fail ? 'FAIL' : 'PASS'}`);
   if (!fail && !v['no-stamp']) {
