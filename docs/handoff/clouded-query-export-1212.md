@@ -6,3 +6,10 @@ queue `tools/harness/queues/clouded-query-ls-1212.json` (dry-run green, hold; ba
 `preflightExternal` (preflight.ts / queue.ts, self-check), docs, PLAN.
 Left: wait until dev master has bugfix/selftest-scope-1212, merge master in (3-way, rerere off), `node tools/selftest-all.ts --cache`, gate-check --base master, push dev.
 Queue prerequisite: an Apex build with the lot_clouded_skip layer (PR #215) as Apex latest.
+
+## Post-scope steps (wait loop stopped; no process alive)
+1. After bugfix/selftest-scope-1212 is in dev master: merge master in (real 3-way, rerere off).
+2. `node tools/selftest-all.ts --cache` (stamp).
+3. `node tools/harness/gate-check.ts --branch feature/clouded-query-export-1212 --base master --json`.
+4. Verify the hand-added `ts3native.ini.clouded-query-1212` entry in docs/data/builds.json (sha256 2bc72edd..., kind ini); builds.ts rewrote indentation of a few older lines, check the merge keeps them.
+5. Push dev; queue stays `.hold` until an Apex build with PR #215 exists.
