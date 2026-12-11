@@ -38,7 +38,7 @@ const need: [string, string, string][] = [
   [born, 'CiPageIn(lot, lot.LotId, st.Ids, st.Classes, "roundtrip");', 'ids checked in the round trip'],
   [born, 's.Ids.Add(g.ObjectId.Value);', 'ids counted as the check counts objects'],
   [inst, 'public static bool kCloudedBornUrns = true;', 'born urns switch default on'],
-  [bu, 'static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns; }', 'born urns need stable ids'],
+  [bu, 'static bool BuOn() { return CiOn() && Instantiator.kCloudedBornUrns && !CbKeepUrnOn(); }', 'born urns need stable ids'],
   [bu, 'u.DeadSimsDescription = null;                         // the script tick', 'description detached before the destroy'],
   [bu, 'if (wb != null && wb.ClaimedGrave.Value == p.Guid)', 'claimed grave never parked'],
   [bu, 'CloudedIdentityCore.BornHold(', 'duplicate guard used'],
