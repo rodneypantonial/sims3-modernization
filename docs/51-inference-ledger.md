@@ -9611,3 +9611,13 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
 - [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 808. Keep rows and EA's world-builder data lifecycle (2026-12-11, docs/413, `docs/clouding-keep-re-1211`)
+
+- a [verified, decompiled 1.67] A reader's world-builder value is found through the data object on the reader's own lot (`GetWorldBuilderDataObject` -> `SafeGetOnLot`, `LotCurrent` + resource key); values are keyed by the reader's id. The data object's own id never matters, its lot and the readers' ids do.
+- b [inferred, each step verified in code] Keep-row data loss (§213/§214): the data object's record is on no cloud list (the mark runs after `StartupComplete` destroyed it), loads as kept, EA destroys it at `StartupComplete`, the page-in makes it with id (0,0) as a twin and EA's tail destroys it, so the replay finds none. Check: a keep row run with the docs/413 live-id rule (or §214 foldfe) shows non-zero `data-keyed readers ran: objects=` on the Nectary.
+- c [verified] After `StartupComplete` the world-builder mode is None and every lookup returns null; outside our replay's reopened window no reader can read data.
+- d [verified fields, inferred semantics] Treasure keys and `mSpawnedTreasure` are not `Persistable(false)`, so a save-load carries them; world-builder data matters only for a lot whose first world load was clouded. Check: save-load a France keep row, `tomb treasure replay .. held=` equals `spawn=`.
+- e [inferred] Live-id twin rule: calling `FindById` 0x939560 before the create at 0xC71067 is safe and a not-live record created with its own id reads its record in full (§56.1 N4 covers only the live-id case). Check: native selftest + one France keep-row round trip with census equal and no `identity collision`.
+- f [inferred] The §214 snapshot (taken at `StartupComplete` entry) can hold replacement ids from `StartupBegin`'s `ReplaceWithCorrectInstanceIfNecessary`; the live-id rule removes the need for any data-object id.
+- g [verified, decompiled] Rabbit-hole door jigs are made only by `RabbitHole.DeriveAndSetupDoors` (from OnCreation / OnLoad / ImportContent) with fresh ids, so a kept hole's jigs must be kept with it (Steam a9466e12f); no page-in can recreate them.
