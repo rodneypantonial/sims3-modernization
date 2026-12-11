@@ -8967,7 +8967,7 @@ lot=0xADE500295BB04C30 rc=-21 objects=44/7 .. diff missing SculptureScholarRock1
   `ea-1208w-fold-rerun3-1211` (China, TB sweep, France roundtrip, IP hbdock), not armed. Save path: the full save matrix
   (memory `save-change-test-matrix`) is pending before this ships.
 
-## 213. France Nectary born keep lot: no world-builder data at the page-in, tomb treasure `made=0` of 70 (2026-12-11, `bugfix/ea-france-tomb-1211`, built ts3fixes, not run)
+## 213. France Nectary born keep lot: no world-builder data at the page-in, tomb treasure `made=0` of 70 (2026-12-11, `bugfix/ea-france-tomb-1211`, ran foldfd: FAIL, the fix never fired, see §214)
 
 **Evidence.** `ea-1208w-fold-rerun3-1211` job `france-clouded-roundtrip-foldfc-ea169` (set clouded-1208w-ea169-foldfc), Champs Les
 Sims Nectary `0xB128002996900480` (§56 keep row, `keep ... kept=-34`): `replay ... data-keyed readers ran: objects=0 others=0`,
@@ -8991,3 +8991,34 @@ the new `wbd=` count tells the two apart.
 (`kCloudedKeepObjects` + `[Clouded] KeepObjects=1`), no Sim touched. Offline: cloudedcensus `§213` checks, the on-lot-only mutant
 fails. Rerun: `ea-1208w-fold-france-rerun2-1211` (set clouded-1208w-ea169-foldfd) requires `keep lot=0xB128002996900480 ... wbd=[1-9]`
 and a non-zero `data-keyed readers ran: objects=` on the Nectary; `wbd=0` there means the alternative cause (look at the mark).
+
+**What went wrong (foldfd rerun2, 2026-12-11) [verified, log + code].** `keep lot=0xB128002996900480 objects=1774 clouded=1800/1800
+kept=-26 wbd=0`, and `wbd=0` on all 5 France keep rows (Alexis's Relics A170 / A0D0 / A110, B8A0AC650, Nectary). The fix ran but could
+never add anything: `CbMark` is called at the end of `WbCompleteHook`, after `WbCompleteOrig` (EA's `StartupComplete`, which destroys
+every world-builder data object in the world). At the mark no data object is live, so neither the lot query nor the §213 live query
+sees one. The cause stated above (the data object's record is on no list, so it loads as kept, EA destroys it, the page-in drops its
+copy as a twin) holds; only its premise "off any lot at the mark" was wrong: on or off a lot, it is gone at the mark. Same job:
+`roundtrip listed 10 equal 10 differs 1` is Chateau du Landgraab `0xB128002ADF784A80` (`grew +1`, door fx `D1E6729E` on
+`DoorSingleExteriorCountry` after the save re-cloud), not the Nectary; open, not touched here. The Nectary `rc=-7` before the real
+page-in is the §58 first-try lag (`census=none`); the page-in completed at the save (`rc=0 objects=1774 census=equal`) after the replay
+had already read nothing.
+
+## 214. Keep-row world-builder data ids snapshotted before EA's StartupComplete (2026-12-11, `bugfix/ea-france-tomb-1211`, built ts3fixes, not run)
+
+- **Cause [verified, code + log]**: §213 above. Native side [verified, `clouded.cpp` §56 comment]: on a `CL_KEEPS` row a record not on the
+  cloud list loads at world load; at the page-in it is created with a fresh id and destroyed as a twin. Every keep row loses its data
+  object, so EA's data-keyed readers (Donatable, Treasure, Tomb) and the adventure keys read nothing (`objects=0`, `srcmiss=10`) and
+  `SpawnTreasure` has no set to roll (`made=0` of 70); about 190 Nectary objects the player never gets.
+- **Fix** (managed, under `cloudedborn` + `kCloudedKeepObjects` / `[Clouded] KeepObjects=1`; no new switch): `WbCompleteHook` takes
+  `CbWbdSnapTake` before `WbCompleteOrig`: id, lot (0 = none or the world lot) and lot at its position of every live data object. It logs
+  `cloudedborn: wbd-snap objects=N off-lot=M`. `CbKeepCloud` adds the snapshot ids whose lot is this one, or that are off any lot and
+  stand on it (`CloudedCore.KeepCloudWbd`, the §213 rule), instead of querying live objects. Keep rows only (the snapshot is read
+  nowhere else), no Sim touched, household rules unchanged (keep rows are never household lots: `CloudedCore.Decide`).
+- **Open [inferred, docs/51 §799]**: the snapshot ids are the world-file record ids (no `ReplaceWithCorrectInstanceIfNecessary` swap at
+  `StartupBegin`). `wbd>=1` with readers still `objects=0` would refute it; then the native keep list needs a type rule.
+- **Checks**: `tools/selftest/keepwbd/run.ts` (text checks: snapshot before EA's body, keep list reads the snapshot, no live data-object
+  query there) fails on the §213 tree (4 of 5) and passes now; 3 source mutants killed (snapshot after `WbCompleteOrig`, keep list back
+  to the live query, snapshot dropped).
+- **Build / queue**: set `clouded-1208w-ea169-foldfe` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
+  `ea-1208w-fold-france-rerun3-1211` (France round trip only; requires `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and
+  non-zero data-keyed readers on it), not armed. The Chateau du Landgraab door-fx `differs 1` still fails its roundtrip require.

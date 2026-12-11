@@ -9600,3 +9600,9 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, log] Defer list staged before the save-complete page-in on the game save (`mark source=save` line before `pagein .. why=savecomplete`); row 7 vs 45 written. Fixed by order (§212).
 - [inferred] `SculptureScholarRock1` on lot 0xADE500295BB04C30 is missing from the saved lot data (31 bound save indexes vs 32 marked ids; the reload lacks only that class). Alternative: written under another lot. Check: `findclass:SculptureScholarRock1` after the save and after the reload in `ea-1208w-fold-rerun3-1211` (China job).
+
+## 799. Keep-row world-builder data ids come from before EA's StartupComplete (2026-12-11, docs/370 §214, `bugfix/ea-france-tomb-1211`)
+
+- [verified, code] `CbMark` runs at the end of `WbCompleteHook`, after `WbCompleteOrig` (EA's `StartupComplete`, which destroys every world-builder data object); the §213 live query in `CbKeepCloud` therefore found none: `wbd=0` on all 5 France keep rows in foldfd.
+- [verified, native source comment, clouded.cpp §56 block] On a keep row a record whose id is not on the cloud list loads at world load and, at the page-in, is created with a fresh id and destroyed as a twin.
+- [inferred] The data object ids seen just before `StartupComplete` are the world-file record ids the native keep list matches (no `ReplaceWithCorrectInstanceIfNecessary` swap at `StartupBegin` on these lots). Check: foldfe rerun3 must show `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and non-zero data-keyed readers; `wbd>=1` with readers still 0 means the snapshot id is a replacement id (then the native keep list needs a type rule).

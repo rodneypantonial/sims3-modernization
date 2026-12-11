@@ -236,6 +236,23 @@ namespace Ts3Fixes
         // the lot's cloud ids (every object outside the keep set) when the lot can be born with its kept objects, else null.
         // Objects the lot query does not return (combo rabbit-hole parts, world-file door jigs) are on no list: they load.
         static int sCbKeepWbd;   // §213: data objects the last CbKeepCloud added off the lot query
+        // §214: this load's world-builder data objects as EA's StartupComplete found them, before its destroy: {id, lot (0 = none or
+        // the world lot), lot at its position (0 = none)}
+        static readonly List<ulong[]> sCbWbdSnap = new List<ulong[]>();
+        static void CbWbdSnapTake()
+        {
+            sCbWbdSnap.Clear();
+            int off = 0;
+            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            {
+                if (o == null || o.HasBeenDestroyed) continue;
+                ulong cur = o.LotCurrent == null || o.LotCurrent.IsWorldLot ? 0UL : o.LotCurrent.LotId;
+                Lot at = cur == 0 ? LotManager.GetLotAtPoint(o.Position) : null;
+                if (cur == 0) off++;
+                sCbWbdSnap.Add(new ulong[] { o.ObjectId.Value, cur, at == null ? 0UL : at.LotId });
+            }
+            CbDiag("cloudedborn: wbd-snap objects=" + sCbWbdSnap.Count + " off-lot=" + off);
+        }
         static List<ObjectGuid> CbKeepCloud(Lot lot, bool wbKnown, bool spawnerQuiet)
         {
             List<GameObject> objs = new List<GameObject>();
@@ -263,13 +280,15 @@ namespace Ts3Fixes
             List<ObjectGuid> cloud = new List<ObjectGuid>();
             for (int i = 0; i < n; i++) if (!keep[i]) cloud.Add(objs[i].ObjectId);
             // docs/370 §213: the lot's world-builder data object off any lot (§41.11) is not in the lot query; on no list its record
-            // counted as kept at the page-in and the copy went (France Nectary: data-keyed readers objects=0, tomb made=0 of 70)
+            // counted as kept at the page-in and the copy went (France Nectary: data-keyed readers objects=0, tomb made=0 of 70).
+            // §214: the mark runs after EA's StartupComplete destroyed every data object, so the live query found none (wbd=0 on
+            // every keep row); the ids come from the snapshot taken before EA's destroy (CbWbdSnapTake).
             sCbKeepWbd = 0;
-            foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject>())
+            foreach (ulong[] w in sCbWbdSnap)
             {
-                if (o == null || o.HasBeenDestroyed || cloud.Contains(o.ObjectId)) continue;
-                bool off = o.LotCurrent == null || o.LotCurrent.IsWorldLot;
-                if (CloudedCore.KeepCloudWbd(o.LotCurrent == lot, off, off && LotManager.GetLotAtPoint(o.Position) == lot)) { cloud.Add(o.ObjectId); sCbKeepWbd++; }
+                ObjectGuid id = new ObjectGuid(w[0]);
+                if (cloud.Contains(id)) continue;
+                if (CloudedCore.KeepCloudWbd(w[1] == lot.LotId, w[1] == 0, w[1] == 0 && w[2] == lot.LotId)) { cloud.Add(id); sCbKeepWbd++; }
             }
             return cloud;
         }
@@ -2653,6 +2672,7 @@ namespace Ts3Fixes
             public static void WbCompleteHook()
             {
                 try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
+                try { if (ShortcutOn("cloudedborn")) CbWbdSnapTake(); } catch (Exception) { sCbWbdSnap.Clear(); }   // §214: before EA's destroy
                 WbCompleteOrig();
                 sCbWorldStarted = true;
                 try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
