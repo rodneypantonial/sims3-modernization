@@ -234,6 +234,9 @@ built; counters live in own arrays (maintainer counter blocks full, decision for
    op ~60 s in), job `lv-g-correct-party` in world-liveness-correct-1211 (op ok woke >= 1 player 0, liveness host >= 1).
 4. Defaults: the four G switches stay OFF until world-liveness-abba-1211 passes (>= 0.9 per metric); then ON with clouding
    (memory clouding-all-on-1210). Not changed here.
+Build `ts3fixes.package.liveness-g-1211b` (sha256 6beb114a..., builds.json, commit e41838601); the three queues repinned to it, dry-run
+preflight OK on every job (18 checks on lv-g-correct-party), only the Baseline-BP reach miss left.
+
 5. Baseline-BP saves: backlog 32-restore-baseline-bp-saves.sh restores them at the next chain gap; dry-runs re-run after that
    (until then the only preflight miss is "save Baseline-BP missing in Saves/").
 
