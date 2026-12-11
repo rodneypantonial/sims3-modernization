@@ -1007,6 +1007,6 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   ];
   const surv = muts.findIndex(ok);
   if (surv >= 0) { console.log('FAIL docs/415 resort mutant ' + surv + ' survived'); process.exit(1); }
-  if (ok(rz.replace('sRzMissed.Remove(id);', '').replace('sRzDoUpdate.Invoke(rm, null);', 'sRzMissed.Remove(id); sRzDoUpdate.Invoke(rm, null);')) !== true) { console.log('FAIL docs/415 order check too strict'); process.exit(1); }
+  if (ok(rz.replace('sRzMissed.Remove(id);', '').replace('((RzVoidFn)Bind(typeof(RzVoidFn), rm, sRzDoUpdate))();', 'sRzMissed.Remove(id); ((RzVoidFn)Bind(typeof(RzVoidFn), rm, sRzDoUpdate))();')) !== true) { console.log('FAIL docs/415 order check too strict'); process.exit(1); }
   console.log('docs/415 resort skip + catch-up + stay-loaded wired, ' + muts.length + ' mutants killed');
 }
