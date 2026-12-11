@@ -2,13 +2,13 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
-## v0.3.4 (release candidate, 2026-12-11)
+## v0.3.4 (2026-12-11, contributor release)
 
-A release candidate on top of v0.3.3. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired), and they ship on. A second group has an in-game check or an offline test of its decision logic (a self-test that catches changes to the rule) and ships on too. Contributor fixes with neither are not in this release. The lot clouding work is in the code but every part of it stays off (`[Clouded] Born=0`, all `kClouded*` tunables false).
+A contributor release on top of v0.3.3. It adds the contributor fixes that have in-game proof (a check that shows the bug with the switch off and gone with it on, or a natural run where the fix fired), and they ship on. A second group has an in-game check or an offline test of its decision logic (a self-test that catches changes to the rule) and ships on too. Contributor fixes with neither are not in this release. The lot clouding work is in the code but every part of it stays off (`[Clouded] Born=0`, all `kClouded*` tunables false). There is no new overall speed number in this release: no new timing run was made for it, so the v0.3.1 table in the README stands.
 
 ### Download
 
-- `ts3native-v0.3.4.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.338-rc1210`.
+- `ts3native-v0.3.4.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.338-rc1211b`.
 - `ts3native-ea169-v0.3.4.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and an EA `ts3fixes.package`; replace all three.
 - `ts3fixes.package`: replace the v0.3.3 file.
 - Same setup as before (Apex Radiance with its RTX Remix bridge recommended), and nothing of ours is written into your save.
@@ -42,6 +42,14 @@ A release candidate on top of v0.3.3. It adds the contributor fixes that have in
 - The household variants of the new fixes, `kAutQueueHh` (household-first autonomy queue, PR #935), the other hourly-sweep switches of PR #982 and `kSprinklerSnowShelter` (PR #1002) stay off.
 - Of the fixed-by-us group: `fglcensus`, `npcpopcensus`, `taxiwarm` / `servicewarm` (PR #908), the other cuts of PR #901, `routefailflagfix` and `autonomyfailcooldownimm` (PR #979), the situation watch of PR #917 (`wwagonexit`, `burglarreact`, `copbreakleave`, `timetravelleave`), `errfirstlog` (PR #941) and the sibling fixes of PRs #945, #946, #947 and #949 stay off.
 - `kLotEntryPet` and `kHorseLotEntry` (PR #583) fired in a natural run but have no off/on check yet; the household variants (`*hh`) of every fix stay off.
+
+### Known issues
+
+- Everything listed under v0.3.3's known issues still applies.
+
+### Tested
+
+Steam 1.67 with Apex Radiance and its RTX Remix bridge, on the exact files above (set `rc-v034-1211c`): the release smoke on Bridgeport (passed, 7.5 minutes), the travel checks with S3SS and with three trips in a row, the dance floor guard and the three stair checks, 7 of 7 passed; the release checks before that (save matrix, bar service, unseen boats and houseboats, book carry, outfit wait) passed. EA app 1.69.47 (laptop run, set `earc-v034-1211c`): the parity smoke, the dance floor guard and the three stair checks, 5 of 5 passed. Four Steam checks and the EA smoke also check that no user folder path is written to our log. The results are listed in `docs/release-notes/v0.3.4.md`. We do not publish new speed numbers for this release.
 
 ### Thanks
 
