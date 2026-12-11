@@ -9995,3 +9995,12 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
   `SharedObjectMarshaler.Read` needs the static table that exists only between ObjectGroupsPreLoad/PostLoad (dry read: refs null);
   `Sim.PersistGroup` returns this with no proxy; `IPersistPreSave.PersistPreSave` runs game code on detached objects. [inferred]
   references to world objects would be re-serialized as detached copies. v2 stays the relocating re-serializer (docs/1001 §8).
+- V-827-11 [verified, Steam 1.67] a failed game save is safe to redo: on error 0xAB1030 skips the backup 0xAB0F80 and the copy over the save
+  (0xAB1329 to 0xAB1375) and only copies the working file to `<name>.sims3.bad`; only OptionsModel.SaveGame shows an error, after
+  `LoadSaveManager.SaveGame` returned; `BeginSaveObjects` makes a new writer and task collection each call; page-ins read the mod's own
+  snapshot or the pinned original. The retry (`SbRun`, docs/1001 section 5) rests on this. [inferred] the second write behaves like the
+  first one in a live game: queue (e) and `clouded-carrysave-e2-bp` not run yet.
+- V-827-12 [verified, counted] real lot records, `tools/carry-records.ts` on the head: layout read for 403 of 467, our reader agrees with the
+  independent port on 467, damaged records refused 2418, findings 0, would carry 391; mutants 12/12 killed. 64 lots return -6 "nothing
+  scripted" and are left to page in. [inferred] those 64 may hold objects without a script: not known empty, so not skipped (open, docs/1001
+  section 5).

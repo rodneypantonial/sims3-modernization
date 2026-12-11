@@ -114,3 +114,8 @@ CloudedCarry.cs 8/8); (c) only then the backlog rename and unlinking game-copy t
 - Build set `.clouded-carry-save-1212` (asi, ini, ts3fixes, ts3agent; one tree, commit dd64decff, registered, `builds.ts check` OK x4). All 5 queues dry-run rc 0.
 - carry-records on the head: layout 403 of 467, agree 467, damaged refused 2418, findings 0, would carry 391; `--mutants` 12/12 killed (recorded for clouded-carry.inl and carry-records.ts).
 - Still to do: item 6 (docs/1001 §5, docs/51 V-827-11/12), item 7 (the 64 "nothing scripted" lots), then the gate agent steps (a) (b) (c) above. Native mutants listed in Step 3 item 2 were not run as separate native builds.
+
+## Step 6 (2026-12-12, gate agent): items 6 and 7 closed, head = the commit pushed after this note
+- docs/1001 §5, docs/51 V-827-11 / V-827-12 written; the 64 "nothing scripted" lots are listed as OPEN (not carried, they page in at the save).
+- Native mutants run as four real native builds (selftest killed each): `CarryEmit` accepted, `g_clCarryBroken` check dropped, op 2 without `ClCarryGet`, `prepared &&` dropped. Recorded for clouded-carry.inl: killed 16 (12 records + 4 native), survived 0.
+- `CarryFailTest` default 0 and absent from every ini (checked the pinned ini); the 5 queues carry `gateBranch` bugfix/carry-layout-1212.

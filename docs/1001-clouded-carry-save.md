@@ -77,6 +77,20 @@ Added 2026-12-11 (seventh / eighth agent):
   native `ClCarryWrite` honours a mark only while the lot is still in the out set.
 - Round trip after a carry save: the carried lots stay out, so "pending 0" can only hold after a save without carry (b2).
 
+Added 2026-12-12 (save retry, real records):
+- A failed save is redone once (`SbRun`, `CloudedCarryCore.Redo` / `RedoWrite`): the whole barrier runs again with carry off and every lot
+  paged in. Still a lot out, or the second write fails: EA's own "save failed, error code 12" dialog and the old save stays (EA only replaces
+  it after a full success, V-827-11). A failed carried write sets `g_clCarryBroken`, so no later save carries either.
+  Test-only `CarryFailTest=1` (first write fails, the retry must succeed) and `=2` (both fail, old save byte-identical, `.bad` present); both
+  default 0 and absent from every ini. Proof: queue (e) and repro `clouded-carrysave-e2-bp`. Not run yet.
+- The emitter is `CarryEmit15`: an older ts3fixes answers 0 from op 6 and every lot pages in. Op 2 refuses an unprepared lot (-3);
+  `ClCarryWritePlan` never carries an unprepared lot. Native mutants for all four are recorded (real native builds, selftest kills each).
+- Real lot records (V-827-12): layout read for 403 of 467, 2418 damaged records refused, 0 findings.
+- OPEN: 64 of the 467 lots are "nothing scripted" (-6) and are not carried: they page in at the save (safe, slower). Such a lot is not known
+  to be empty (objects without a script, its group index must still be re-emitted), so skipping it could drop content. Fix: carry it
+  (`ClCarryBuild` returns 0 with n = 0, `CloudedCarryCore.Record` accepts 0 objects when the group is held, carry-diff port, carry-records
+  expectation, mutants). First count objects and group >= 0 in those 64 records. Not done.
+
 ## 6. Static review
 
 Save-complete skip (2026-12-11, read against docs/1005 §1): `CslPageInDeferred` (the pick) runs before `ScPageInAll` in every pass of
