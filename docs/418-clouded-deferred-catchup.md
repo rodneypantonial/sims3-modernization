@@ -1,4 +1,5 @@
 # 418: clouded deferred catch-up (save-load deferred lots)
+Merge note: docs/418 is `418-save-without-pagein.md` on `docs/save-without-pagein-1211`; this file is its §4.1 (fold it in there at merge, then drop this file and fix the index line).
 
 Status 2026-12-11: built (ts3fixes `ts3fixes.package.clouded-deferred-catchup-1211`), selftest `tools/selftest/csldeferredcatchup`, queue
 `clouded-deferred-catchup-1211` dry-run green, NOT RUN in game. Branch `feature/clouded-deferred-catchup-1211`. Rides `cloudedsaveload`
