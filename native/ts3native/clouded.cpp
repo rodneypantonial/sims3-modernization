@@ -1029,6 +1029,9 @@ static int ClRhKeepArm(bool on, ClU64 outLot, ClU64 lot, ClU64 obj) {  // Sim th
     g_clOutKeep = lot;
     return ClKeptCount(lot);
 }
+static void ClRhArmBegin() { g_clOutKeep = 0; }  // OutBegin: an arm belongs to one cycle
+// OutWrite: the arm is consumed; the row carries kept objects only when it was armed for the lot being written
+static bool ClRhArmTake(ClU64 outId) { const bool k = g_clOutKeep != 0 && g_clOutKeep == outId; g_clOutKeep = 0; return k; }
 static DWORD ClPageRowFlags(bool keeps) { return CL_PAGED | (keeps ? CL_KEEPS : 0); }  // pure: selftest
 // kept ids among the lot's live object ids (ClLotObjectsInto); pure over the id array: selftest
 static int ClKeptLive(ClU64 lot, const ClU64* ids, int n) {
@@ -1855,7 +1858,7 @@ static int ClOutAbortImpl() {
 }
 // 0 ok; -1..-8 refused, the lot untouched; <= -9 failed (nothing written)
 static int ClOutBeginImpl(ClU64 id) {
-    g_clOutKeep = 0;  // docs/1003: an arm belongs to one cycle
+    ClRhArmBegin();  // docs/1003: an arm belongs to one cycle
     if (!g_clLive || g_clOut.pkg) return -1;
     const DWORD wm = ClWorld();
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return -2;  // no world, or a save is being written
@@ -1904,8 +1907,7 @@ static int ClOutBeginImpl(ClU64 id) {
 }
 // 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
 static int ClOutWriteImpl(int count, DWORD census, int same) {
-    const bool keeps = g_clOutKeep != 0 && g_clOutKeep == g_clOut.id;  // docs/1003: armed for this lot (op 14)
-    g_clOutKeep = 0;
+    const bool keeps = ClRhArmTake(g_clOut.id);  // docs/1003: armed for this lot (op 14)
     if (g_clOut.stage != 1) return -1;
     const ClU64 id = g_clOut.id;
     const DWORD lot = g_clOut.lot;

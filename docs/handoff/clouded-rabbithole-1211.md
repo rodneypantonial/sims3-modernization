@@ -126,3 +126,26 @@ Details: docs/handoff/hbdock-doorjig-1211.md in the main checkout.
 ### Next (agent 6)
 1. If builds.json still has the bf7d4eba8 hashes: rebuild / re-register both (see the commit log), `builds.ts check`.
 2. Queue, docs/1003, docs/51 §831, PLAN, fix ledger, docs/index.md, selftest-all, gate-check (agent 4's items 3-4).
+
+## Agent 6 (2026-12-11): native mutants, harness ops, repro, queue (context cap, hand off)
+- Native 1211c built on the final code of that moment and passed its selftest (asi registered, `builds.ts check` OK). Then I changed native
+  again (testable arm helpers `ClRhArmBegin` / `ClRhArmTake`, new asserts in clouded-test.h): REBUILD running at stop, log `build/rhc-native2.log`,
+  out `native/ts3native/build/native-rhcloud-1211d` (low priority; read the log for `selftest ok`, not the exit code). When done: replace the
+  builds.json line `ts3native.asi.clouded-rabbithole-1211` (new sha) with `node tools/builds.ts add <asi> --name ... --commit <head>`, `builds.ts check`.
+- Native mutants: `tools/selftest/rhcloud/native-mutate.ts` (11 mutants of clouded.cpp keep arm, run with `node tools/selftest/rhcloud/native-mutate.ts`,
+  ~15 min): 11/11 killed (first run 3 build-failed + 2 survived: fixed by the helpers and safer mutant texts). `gate-check.ts --record-mutation
+  native/ts3native/clouded.cpp --killed 11` was run; confirm with `gate-check.ts --branch feature/clouded-rabbithole-1211 --json` (the gate agent reruns).
+- ts3fixes harness ops (CloudedRabbitHoleLive.cs `RhHarness`, dispatched from CloudedRecloud.cs RcHarnessOp, all log their answer with DiagLine):
+  `recloud-rhsnap`, `recloud-rhdiff` (rabbit-hole ids + every NPC job by reflection over Pay/Salary/Hour/Time/Level/Days props), `recloud-rhwork` (sample of NPCs
+  inside rabbit holes), `recloud-rhplayer` / `recloud-rhnpc` (pick the lot with a household Sim / the most hidden NPCs inside and re-cloud it), `recloud-rhstay`,
+  `recloud-rhstatus` (counters 9236-9243, 9246, 9247 + sim day). ts3fixes rebuilt (build/ts3fixes.package) AFTER these edits: builds.json
+  `ts3fixes.package.clouded-rabbithole-1211` is STALE: re-register (`builds.ts add build/ts3fixes.package --name ... --commit <head>`; remove the old line first).
+- Repro `recloud-rabbithole-sv` in tools/harness/repros.json (fix-repro-check ok). Queue `tools/harness/queues/clouded-rabbithole-1211.json`
+  (jobs sv-rh-on / sv-rh-off, gateBranch set, regexCases for every regex). Dry-run FAILED only on missing game-copy pins: stage
+  `game-copy/ts3native.asi.clouded-rabbithole-1211` (the 1211d asi), `game-copy/ts3native.ini.clouded-rabbithole-1211` (copy of native/ts3native/ts3native.ini),
+  `game-copy/ts3fixes.package.clouded-rabbithole-1211` (build/ts3fixes.package), then rerun `node tools/harness/queue.ts tools/harness/queues/clouded-rabbithole-1211.json --dry-run`.
+  The queue's logRequire for the household refusal assumes the refusal line is `recloud refused lot=0x..: rabbit-hole cloud kept: N household, ...`: check RcOut's refusal DiagLine text.
+- NOT DONE: docs/1003 (design, static review, pre-mortem, counters), docs/51 §831, PLAN.md, fix ledger, docs/index.md line, own-lane selftests rerun on head
+  (rhcloud run.ts, native selftest in the 1211d build), `registry.ts check --worktrees` for 9236-9247.
+- Jig overlap with bugfix/clouded-doorjig-1211 (CloudedBorn.cs CbKeptNote): this lane touches CloudedBorn.cs `CloudedIc.RhCloudOn / RhKeepArm` and CbScan (CbScanBody wrap), not
+  CbKeptNote; sRkKeep / RkKeptRef / RkArm go by id (jigs by type in RkBegin): the same functions as the jig fix only if it edits CbScan.

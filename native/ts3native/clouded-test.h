@@ -297,6 +297,13 @@ static void TestClouded() {
             g_clKeptN = 1, g_clKeptFull = true, g_clKeptGen++;
             assert(ClRhKeepArm(true, 7, 7, 0xD1) == -2 && g_clOutKeep == 0);
             assert(ClPageRowFlags(false) == CL_PAGED && ClPageRowFlags(true) == (CL_PAGED | CL_KEEPS));
+            // an arm is for one cycle and one lot: OutBegin drops a stale arm (an aborted cycle), OutWrite takes it only for its own lot
+            ClKeptReset(), g_clOutKeep = 0;
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && g_clOutKeep == 7);
+            ClRhArmBegin();
+            assert(g_clOutKeep == 0 && !ClRhArmTake(7));   // the aborted cycle's arm does not reach the next page-out of the lot
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && !ClRhArmTake(8) && g_clOutKeep == 0);   // another lot's write takes nothing, and clears it
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClRhArmTake(7) && g_clOutKeep == 0 && !ClRhArmTake(7));   // consumed once
             ClKeptReset(), g_clOutKeep = 0;
         }
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped

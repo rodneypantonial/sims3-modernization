@@ -427,6 +427,138 @@ namespace Ts3Fixes
             CbFirst(lot, "rabbit-hole exit");
         }
 
+        // ---- harness (queue clouded-rabbithole-1211), CloudedBornCheck ops; read-only, no switch ----
+        // rhstatus: the docs/1003 counters + sim day; rhsnap / rhdiff: rabbit-hole ids and every NPC's job (career, level, pay, hours)
+        // before and after a partial re-cloud; rhwork: one sample of the NPCs inside rabbit holes (distinct Sims over the samples)
+        static Dictionary<ulong, string> sRhSnapHoles, sRhSnapJobs;
+        static Dictionary<ulong, bool> sRhSeen;
+        static int sRhSamples, sRhInsideSum;
+        static ulong sRhPick;
+        static PropertyInfo[] sRhProps;
+        static PropertyInfo[] RhPropList(Type t)
+        {
+            List<PropertyInfo> l = new List<PropertyInfo>();
+            foreach (PropertyInfo pi in t.GetProperties())
+                if (pi.GetIndexParameters().Length == 0 && pi.CanRead && (pi.PropertyType == typeof(int) || pi.PropertyType == typeof(float) || pi.PropertyType == typeof(double) || pi.PropertyType.IsEnum)
+                    && System.Text.RegularExpressions.Regex.IsMatch(pi.Name, "Pay|Salary|Hour|Time|Level|Days"))
+                    l.Add(pi);
+            l.Sort(delegate (PropertyInfo x, PropertyInfo y) { return string.CompareOrdinal(x.Name, y.Name); });
+            return l.ToArray();
+        }
+        static string RhJob(Sim s)
+        {
+            try
+            {
+                Occupation o = s.SimDescription != null ? s.SimDescription.Occupation : null;
+                if (o == null) return "none";
+                // level, pay and hours by reflection over the numeric Pay/Salary/Hour/Time/Level properties (names differ by career kind)
+                string r = o.Guid.ToString();
+                foreach (PropertyInfo pi in sRhProps ?? (sRhProps = RhPropList(o.GetType())))
+                {
+                    try { object v = pi.GetValue(o, null); r += " " + pi.Name + "=" + (v is float ? ((float)v).ToString("0.##") : Convert.ToString(v)); } catch (Exception) { }
+                }
+                return r;
+            }
+            catch (Exception x) { return "unreadable " + x.GetType().Name; }
+        }
+        static int RhScan(Dictionary<ulong, string> holes, Dictionary<ulong, string> jobs, bool sample)
+        {
+            int inside = 0;
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                RabbitHole[] rhs;
+                try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { continue; }
+                foreach (RabbitHole rh in rhs)
+                {
+                    if (rh == null) continue;
+                    if (holes != null) holes[rh.ObjectId.Value] = "lot=0x" + lot.LotId.ToString("X16");
+                    if (rh.ActorsUsingMe == null) continue;
+                    foreach (Sim s in rh.ActorsUsingMe)
+                        if (!UdPlayer(s) && s != Sim.ActiveActor && s.SimDescription != null)
+                        {
+                            inside++;
+                            if (sample) sRhSeen[s.SimDescription.SimDescriptionId] = true;
+                        }
+                }
+            }
+            if (jobs != null)
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                    if (!UdPlayer(s) && s != Sim.ActiveActor && s.SimDescription != null && s.SimDescription.Occupation != null)
+                        jobs[s.SimDescription.SimDescriptionId] = RhJob(s);
+            return inside;
+        }
+        static string RhHarness(string op)
+        {
+            int[] c = PatchCounters();
+            if (op == "recloud-rhstatus")
+                return "recloud: rhstatus on " + (CloudedIc.RhCloudOn() ? 1 : 0) + " day " + SimClock.ElapsedTime(TimeUnit.Days).ToString("0.00") + " armed " + c[kRkArmed] + " player-inside " + c[kRkPlayerInside]
+                    + " kept-other " + c[kRkKeptOther] + " inside-npc " + c[kRkInsideNpc] + " kept-objects " + c[kRkKeptObjects] + " arm-failed " + c[kRkArmFailed] + " exit-pagein " + c[kRkExitPageIn]
+                    + " errors " + c[kRkErrors] + " paged-in " + c[kRkPagedIn] + " paged-in-sim " + c[kRkPagedInSim];
+            if (op == "recloud-rhsnap")
+            {
+                sRhSnapHoles = new Dictionary<ulong, string>(); sRhSnapJobs = new Dictionary<ulong, string>();
+                RhScan(sRhSnapHoles, sRhSnapJobs, false);
+                return "recloud: rhsnap holes " + sRhSnapHoles.Count + " jobs " + sRhSnapJobs.Count;
+            }
+            if (op == "recloud-rhdiff")
+            {
+                if (sRhSnapHoles == null) return "recloud: rhdiff REFUSED no snapshot";
+                Dictionary<ulong, string> h = new Dictionary<ulong, string>(), j = new Dictionary<ulong, string>();
+                RhScan(h, j, false);
+                int hs = 0, hd = 0, js = 0, jd = 0, jg = 0;
+                foreach (KeyValuePair<ulong, string> kv in sRhSnapHoles) { string v; if (h.TryGetValue(kv.Key, out v) && v == kv.Value) hs++; else hd++; }
+                foreach (KeyValuePair<ulong, string> kv in sRhSnapJobs) { string v; if (!j.TryGetValue(kv.Key, out v)) jg++; else if (v == kv.Value) js++; else jd++; }
+                return "recloud: rhdiff holes same " + hs + " differs " + hd + " jobs same " + js + " differs " + jd + " gone " + jg;
+            }
+            if (op == "recloud-rhplayer" || op == "recloud-rhnpc")
+            {
+                // the loaded rabbit-hole lot with a household / selected Sim inside (rhplayer) or the most hidden NPC workers (rhnpc): re-cloud it
+                bool player = op == "recloud-rhplayer";
+                ulong best = 0; int bestN = 0;
+                foreach (Lot lot in LotManager.AllLots)
+                {
+                    RabbitHole[] rhs;
+                    try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { continue; }
+                    int n = 0;
+                    foreach (RabbitHole rh in rhs)
+                    {
+                        if (rh == null || rh.ActorsUsingMe == null) continue;
+                        foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
+                            if (h != null && h.ActorsUsingMe != null)
+                                foreach (Sim s in h.ActorsUsingMe)
+                                    if (player ? (UdPlayer(s) || s == Sim.ActiveActor) : (!UdPlayer(s) && s != Sim.ActiveActor && RkHidden(true, h, s))) n++;
+                    }
+                    if (n > bestN) { bestN = n; best = lot.LotId; }
+                }
+                if (best == 0) return "recloud: " + op.Substring(9) + " none inside";
+                sRhPick = best;
+                string r = RcHarnessOp("recloud:0x" + best.ToString("X16"));
+                return r ?? "recloud: begun recloud:0x" + best.ToString("X16") + " inside " + bestN;
+            }
+            if (op == "recloud-rhstay")
+            {
+                // the picked lot now: still paged out, and how many hidden NPC workers are inside its rabbit holes
+                Lot lot = sRhPick == 0 ? null : LotManager.GetLot(sRhPick);
+                if (lot == null) return "recloud: rhstay none";
+                int n = 0;
+                try
+                {
+                    foreach (RabbitHole rh in lot.GetObjects<RabbitHole>())
+                        if (rh != null && rh.ActorsUsingMe != null)
+                            foreach (Sim s in rh.ActorsUsingMe) if (!UdPlayer(s) && RkHidden(true, rh, s)) n++;
+                }
+                catch (Exception) { }
+                return "recloud: rhstay lot=0x" + sRhPick.ToString("X16") + " paged=" + (CbIndex(sRhPick) >= 0) + " inside=" + n;
+            }
+            if (op == "recloud-rhwork")
+            {
+                if (sRhSeen == null) sRhSeen = new Dictionary<ulong, bool>();
+                sRhSamples++; sRhInsideSum += RhScan(null, null, true);
+                return "recloud: rhwork samples " + sRhSamples + " inside-sum " + sRhInsideSum + " distinct " + sRhSeen.Count;
+            }
+            return null;
+        }
+
         // a rabbit hole remakes its door jigs with new ids at world load: no kept id of an earlier world may match an object of this one
         static void RkWorldReset() { sRkKeep = null; sRkInside = null; sRkScan = null; sRkLot = 0; }
         // RcFinish: a lot of ours came back; why = the page-in's cause (CbCheck.Why)

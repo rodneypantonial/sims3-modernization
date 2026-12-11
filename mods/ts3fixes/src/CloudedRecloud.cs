@@ -2140,6 +2140,7 @@ namespace Ts3Fixes
 
         static string RcHarnessOp(string op)
         {
+            if (op.StartsWith("recloud-rh")) { string rh = RhHarness(op); if (rh != null) { DiagLine(rh); return rh; } }
             if (op == "recloud-status") return RcStatus();
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();
