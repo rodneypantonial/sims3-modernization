@@ -88,6 +88,7 @@ namespace Ts3Fixes
         // docs/395 (ic version >= 11; 10 = CallerFrames): preload names a lot it is about to page in; native reads and checks a paged row's page file on its
         // file worker ([Clouded] Offload). 1 posted, 0 not a paged row / one in flight, -1 off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Prefetch(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi);   // docs/370 §217.6 (ic version 12)
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -152,6 +153,8 @@ namespace Ts3Fixes
         public static uint Gen() { return Fixes.CbLive() && IcV8() ? CloudedNative.Gen() : 0; }
         public static int LotObjects(uint lo, uint hi, ulong[] buf) { return Fixes.CbLive() && IcV8() && buf != null ? CloudedNative.LotObjects(lo, hi, buf) : -1; }
         public static int CallerFrames(char[] buf) { return Fixes.CbLive() && buf != null && CloudedNative.Version() >= 10 ? CloudedNative.CallerFrames(buf) : -1; }   // docs/370 §159.3: -1 = no answer, read StackTrace
+        // docs/370 §217.6: 0 probe (1 = keep re-cloud live), 1 clear, 2 add a dropped id, 3 count, 4 kept count; -1 = off or older ts3native
+        public static int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? CloudedNative.RcKeep(op, lo, hi, objLo, objHi) : -1; }
         public static int Prefetch(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 11 ? CloudedNative.Prefetch(lo, hi) : -1; }   // docs/395: -1 = off or older ts3native
     }
 
@@ -609,6 +612,7 @@ namespace Ts3Fixes
                     }
                     r = CbHomeGate(lot, r, markHh, ref hhDeferred, ref hhHeld);   // docs/370 §167 household rule
                     if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);   // §187: read now, offered again once the household is known
+                    else if (r == CloudedCore.kPinned && hbUnit == 0 && markHh == null && RkOn()) Cb2Defer(lot, markSp);   // §217.5 (a): pinned, maybe by keep kinds the unknown household blocked
                     if (r >= 0 && r < why.Length) why[r]++;
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }

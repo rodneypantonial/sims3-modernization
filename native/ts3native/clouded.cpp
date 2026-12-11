@@ -69,9 +69,9 @@ typedef void* ClP;
 // docs/370 §120, or PageInCost on pc1207, docs/384 §7; 4 = both, merged at clouded-1207; 5 = PageInSlice + PageInSliced,
 // docs/384 §12.1 / §13 (on saveload-born-cloud-1208 alone: 5 = save-load Defer*/Bound/Census, docs/370 §10.1); 6 = ImposterGate,
 // docs/382 §8, merged at clouded-1207r2 (3 on clouded-imposter-veto-1206 only); 7 = DestroyRec + DestroyRecId, docs/384 §4.1 r2k;
-// 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
+// 12 = RcKeep, docs/370 §217.6; 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
-static const int CL_VERSION = 1, CL_IC_VERSION = 11, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 12, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -969,8 +969,54 @@ template <class T> static int ClPairFind(ClPairIx& x, const T* a, int n, DWORD g
 }
 static ClPairIx g_clCloudIx;
 static DWORD g_clCloudGen;  // bumped whenever g_clCloud is parsed anew
-static bool ClClouds(ClU64 lot, ClU64 obj) { return ClPairFind(g_clCloudIx, g_clCloud, g_clCloudN, g_clCloudGen, lot, obj) >= 0; }
+// docs/370 §217.6 K3 ([Clouded] RecloudKeep=1, default 0): a live re-cloud with a keep set. ts3fixes names the dropped ids of the lot
+// (RcKeep op 2) and its kept count (op 4) before OutWrite; the page row then carries CL_KEEPS and its page-in runs the §56 twin
+// gate on these ids instead of the list file's: a record not on them is a kept object that stayed live (twin, destroyed in EA's
+// tail). Session only: never in the list file, cleared when the row leaves the set and at world quit.
+static const int CL_RCK_MAX = 4096, CL_RCK_LOTS = 64;
+static ClCloud g_clRck[CL_RCK_MAX];
+static int g_clRckN;
+static struct { ClU64 lot; int kept; } g_clRckKept[CL_RCK_LOTS];
+static int g_clRckKeptN;
+static bool g_clRckOn;  // [Clouded] RecloudKeep=1 and the keep gate site patched (g_clKeepOn)
+static int ClRckCount(ClU64 lot) {
+    int n = 0;
+    for (int i = 0; i < g_clRckN; i++) n += g_clRck[i].lot == lot;
+    return n;
+}
+static bool ClRckHas(ClU64 lot) {
+    for (int i = 0; i < g_clRckN; i++)
+        if (g_clRck[i].lot == lot) return true;
+    return false;
+}
+static int ClRckKept(ClU64 lot) {
+    for (int i = 0; i < g_clRckKeptN; i++)
+        if (g_clRckKept[i].lot == lot) return g_clRckKept[i].kept;
+    return -1;
+}
+static int ClRckClear(ClU64 lot) {  // pure on the tables: selftest
+    int w = 0, gone = 0;
+    for (int i = 0; i < g_clRckN; i++)
+        if (g_clRck[i].lot != lot) g_clRck[w++] = g_clRck[i];
+        else gone++;
+    g_clRckN = w, w = 0;
+    for (int i = 0; i < g_clRckKeptN; i++)
+        if (g_clRckKept[i].lot != lot) g_clRckKept[w++] = g_clRckKept[i];
+    g_clRckKeptN = w;
+    return gone;
+}
+// OutWrite's keep request (same bit 2): honoured only with the gate live, ids named and kept objects left; else the write refuses
+static bool ClRckOutOk(bool on, int dropped, int kept) { return on && dropped > 0 && kept > 0; }
+static bool ClClouds(ClU64 lot, ClU64 obj) {
+    if (ClRckHas(lot)) {  // §217.6: a live keep re-cloud's own ids replace the list file's for this lot
+        for (int i = 0; i < g_clRckN; i++)
+            if (g_clRck[i].lot == lot && g_clRck[i].obj == obj) return true;
+        return false;
+    }
+    return ClPairFind(g_clCloudIx, g_clCloud, g_clCloudN, g_clCloudGen, lot, obj) >= 0;
+}
 static int ClCloudCount(ClU64 lot) {
+    if (ClRckHas(lot)) return ClRckCount(lot);
     int n = 0;
     for (int i = 0; i < g_clCloudN; i++) n += g_clCloud[i].lot == lot;
     return n;
@@ -1632,7 +1678,8 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
     const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
-    const int kept = keeps ? ClKeptOf(g_clSet[k].count, ClCloudCount(id)) : 0;  // §56: the kept objects on the lot since world load
+    const int rck = keeps && paged ? ClRckKept(id) : -1;  // §217.6: a keep re-cloud names its kept count (the census count skips no-content objects)
+    const int kept = keeps ? (rck >= 0 ? rck : ClKeptOf(g_clSet[k].count, ClCloudCount(id))) : 0;  // §56: the kept objects on the lot since world load
     const int before = ClLotObjects(lot);
     if (before < kept || !ClBeforeOk(before - kept, ClHintBeside(pre, kept))) {  // objects of another source on the lot: stays born, flagged foreign
         if (ClB7First(id)) Log("clouded: born before-objects lot=0x%016I64X before=%d kept=%d hint=%lu foreign=%d: -7", id, before, kept, pre, (g_clSet[k].flags & CL_FOREIGN) ? 1 : 0);
@@ -1712,7 +1759,7 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     }
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     if ((rc == 0 || now != 0) && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--;
-    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++;
+    if (rc == 0 || now != 0) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
     ClImpDone(id, !(rc == 0 || now != 0));
     InterlockedIncrement(rc == 0 ? &ts3native_clouded.pagedIn : &ts3native_clouded.pageFail);
     if (rc == 0 && refill) InterlockedIncrement(&ts3native_clouded.refills);
@@ -1833,6 +1880,12 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     const ClU64 id = g_clOut.id;
     const DWORD lot = g_clOut.lot;
     if (ClFindLotWalk(id) != lot) return ClOutAbortImpl(), -25;  // the lot left the world tree since OutBegin (a walk, never the memo)
+    const bool keeps = (same & 2) != 0;  // §217.6: a keep re-cloud (RcKeep ids named)
+    if (keeps && !ClRckOutOk(g_clRckOn && g_clKeepOn, ClRckCount(id), ClRckKept(id))) {
+        Log("clouded: recloud keep refused lot=0x%016I64X gate %d ids %d kept %d (lot untouched)", id, g_clRckOn ? 1 : 0, ClRckCount(id), ClRckKept(id));
+        return ClOutAbortImpl(), -26;
+    }
+    same &= 1;
     const u8 had75 = CL_RB(lot + 0x75);
     DWORD r = 0;
     u8 ctxOk = 0;
@@ -1896,7 +1949,8 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
     ClLot& row = g_clSet[g_clSetN++];
     g_clGen++;
-    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED, row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED | (keeps ? CL_KEEPS : 0), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    if (keeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
@@ -2122,6 +2176,7 @@ static int ClQuitImpl() {
     ClJnQuit();  // docs/389 N2: before ClDrQuit closes the world gate
     ClDrQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
+    g_clRckN = 0, g_clRckKeptN = 0;  // §217.6: session only
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
@@ -2286,6 +2341,28 @@ static int __cdecl ClIcPrefetch(DWORD lo, DWORD hi) {
     const int k = ClFind(g_clSet, g_clSetN, ClU(lo, hi));
     if (k < 0 || !(g_clSet[k].flags & CL_PAGED) || (g_clSet[k].defer & CL_SLDEF)) return 0;
     return CoVerHas(g_clSet[k].id, g_clSet[k].gen) || CoPostCheck(g_clSet[k].id, g_clSet[k].gen, true) ? 1 : 0;  // cached: read once per generation
+}
+// docs/370 §217.6 (ic version 12): 0 probe (1 = keep re-cloud live), 1 clear the lot, 2 add a dropped id, 3 count, 4 set the kept count
+static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) {
+    if (!g_clLive) return -1;
+    const ClU64 lot = ClU(lo, hi);
+    if (op == 0) return g_clRckOn && g_clKeepOn ? 1 : 0;
+    if (op == 1) return ClRckClear(lot);
+    if (op == 3) return ClRckCount(lot);
+    if (!g_clRckOn || g_clOut.pkg || ClFind(g_clSet, g_clSetN, lot) >= 0) return -3;  // never while a page-out is open or the lot is a row
+    if (op == 2) {
+        if (g_clRckN >= CL_RCK_MAX) return -2;
+        g_clRck[g_clRckN].lot = lot, g_clRck[g_clRckN].obj = ClU(oLo, oHi), g_clRckN++;
+        return ClRckCount(lot);
+    }
+    if (op == 4) {
+        for (int i = 0; i < g_clRckKeptN; i++)
+            if (g_clRckKept[i].lot == lot) return g_clRckKept[i].kept = (int)oLo;
+        if (g_clRckKeptN >= CL_RCK_LOTS) return -2;
+        g_clRckKept[g_clRckKeptN].lot = lot, g_clRckKept[g_clRckKeptN].kept = (int)oLo, g_clRckKeptN++;
+        return (int)oLo;
+    }
+    return -4;
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
 static DWORD __cdecl ClIcPageInCost(int what) { return g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
@@ -2920,6 +2997,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::LotObjects", (const void*)ClIcLotObjects},
         {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §159.3 (ic version >= 10)
         {"Ts3Fixes.CloudedNative::Prefetch", (const void*)ClIcPrefetch},  // docs/395 (ic version 11)
+        {"Ts3Fixes.CloudedNative::RcKeep", (const void*)ClIcRcKeep},  // docs/370 §217.6 (ic version 12)
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
@@ -2978,6 +3056,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     // §56 per-object keep: only with [Clouded] KeepObjects=1 (default 0); without it a keep row is an ordinary born lot
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepObjects", 0, ini) == 1)
         g_clKeepOn = PatchCalls("clouded: born keep objects (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    // §217.6 keep re-cloud: only with [Clouded] RecloudKeep=1 (default 0) and the keep gate live
+    if (g_clKeepOn && GetPrivateProfileIntW(L"Clouded", L"RecloudKeep", 0, ini) == 1) g_clRckOn = true, Log("OK   clouded: keep re-cloud RecloudKeep=1 (page rows with CL_KEEPS, session-only drop ids, ic version 12)");
     // §57 record skip: only with [Clouded] RecordSkip=1 (default 0); shares the 0xC71067 site with the keep gate (one patch)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"RecordSkip", 0, ini) == 1)
         g_rkOn = g_clKeepOn || PatchCalls("clouded: record skip (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);

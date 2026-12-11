@@ -809,6 +809,33 @@ namespace Ts3Fixes
             foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone") return false;
             return true;
         }
+        // docs/370 §217.5 (a) / §217.6: the kinds a live keep re-cloud may keep (1 vehicle, 2 urnstone, 4 gangway); any other kind on the
+        // row (role giver, role set, stone) keeps the lot loaded as before
+        public static bool RecloudKeepKinds(string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return false;
+            foreach (string k in kinds.Split('+')) if (k != "vehicle" && k != "urnstone" && k != "gangway") return false;
+            return true;
+        }
+        // may this lot re-cloud with its keep set now: switch + native gate, household known, not the household's lot (home,
+        // property, held), no household / selected / unknown-scope Sim on it or living there, only kinds 1, 2, 4. Unknown counts as household.
+        public static bool RecloudKeepGate(bool switchOn, bool nativeOk, bool hhKnown, bool hhLot, bool exemptSimOn, string kinds)
+        {
+            return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);
+        }
+        // the drop list of a keep re-cloud: every vector id not kept (the kept objects stay live, never destroyed)
+        public static List<ulong> RecloudKeepDrop(List<ulong> vector, Dictionary<ulong, bool> kept)
+        {
+            List<ulong> r = new List<ulong>();
+            foreach (ulong id in vector) if (kept == null || !kept.ContainsKey(id)) r.Add(id);
+            return r;
+        }
+        // OutWrite's same word: bit 0 same (ignored, every re-cloud is a page row), bit 1 keep row (native §217.6)
+        public static int RecloudOutSame(bool same, bool keeps) { return (same ? 1 : 0) | (keeps ? 2 : 0); }
+        // what the §187 second pass does with a keep lot: feed the live keep re-cloud (this session) or nothing; never a list row
+        // (a persisted row is honoured at the next world-file load, where the household is unknown again)
+        public const int kKeepNone = 0, kKeepFeed = 1, kKeepRow = 2;
+        public static int SecondKeepAction(bool gateOk, int pass) { return gateOk && pass == 2 ? kKeepFeed : kKeepNone; }
         // one line per keep row at the mark (docs/990 performance rule: the set is decided once, no per-frame work)
         public static string KeepKindLine(ulong lot, string kinds, int kept, int clouded)
         {

@@ -39,6 +39,13 @@ const mutants: [string, string, string][] = [
   ['gangway kind ignores the world', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && !hullBound && !hhExempt;'],
   ['named warp: names ignored (targets cloud)', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && !narrowOn;'],
   ['named warp ignores the switch', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (named || hhExempt);'],
+  ['keep re-cloud: household lot re-clouded', 'return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);', 'return switchOn && nativeOk && hhKnown && !exemptSimOn && RecloudKeepKinds(kinds);'],
+  ['keep re-cloud: unknown-household lot re-clouded', 'return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);', 'return switchOn && nativeOk && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);'],
+  ['keep re-cloud: household Sim on the lot ignored', 'return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);', 'return switchOn && nativeOk && hhKnown && !hhLot && RecloudKeepKinds(kinds);'],
+  ['keep re-cloud: kept object destroyed', 'foreach (ulong id in vector) if (kept == null || !kept.ContainsKey(id)) r.Add(id);', 'foreach (ulong id in vector) r.Add(id);'],
+  ['keep re-cloud: persisted row written', 'public static int SecondKeepAction(bool gateOk, int pass) { return gateOk && pass == 2 ? kKeepFeed : kKeepNone; }', 'public static int SecondKeepAction(bool gateOk, int pass) { return gateOk ? kKeepRow : kKeepNone; }'],
+  ['keep re-cloud: other kinds kept', 'foreach (string k in kinds.Split(\'+\')) if (k != "vehicle" && k != "urnstone" && k != "gangway") return false;', ''],
+  ['keep re-cloud: OutWrite keep bit lost', 'public static int RecloudOutSame(bool same, bool keeps) { return (same ? 1 : 0) | (keeps ? 2 : 0); }', 'public static int RecloudOutSame(bool same, bool keeps) { return same ? 1 : 0; }'],
   ['named warp ignores the household rule', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (!narrowOn || named);'],
 ];
 for (const [name, from, to] of mutants) {
@@ -53,6 +60,23 @@ for (const [name, from, to] of mutants) {
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
 const replay = readFileSync(join(SRC, 'CloudedReplay.cs'), 'utf8');
+// docs/370 §217.5 (a) / §217.6 hook shape: switch on with clouding, second pass feeds keep lots (no row), the op re-reads the set,
+// kept objects stay off the drop and the objects refusal, native ids before the cycle opens, the keepkind recloud line
+const rk = readFileSync(join(SRC, 'CloudedRecloudKeep.cs'), 'utf8');
+const rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8');
+const sm = readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8');
+must(/kCloudedRecloudKeep = true;/.test(inst) && tuning.includes('<kCloudedRecloudKeep value="True" />'), 'kCloudedRecloudKeep on with clouding (switch + tuning XML)');
+must(rk.includes('static bool RkOn() { return Instantiator.kCloudedRecloudKeep && CbKeepOn() && Cb2On() && RecloudOn(); }'), 'keep re-cloud needs its switch, keep objects, the second pass and the re-cloud');
+must(rk.includes('if (HouseholdExempt(s) || IsPlayerSim(s) || s == Sim.ActiveActor) return true;') && rk.includes('catch (Exception) { return true; }'), 'household / selected / unknown-scope Sim exempts the lot');
+must(rk.includes('if (hh == null) return true;') && rk.includes('return CldHeld(lot, hh) != CloudedCore.kNo;'), 'household lot (home, property, held, unknown) exempt');
+must(sm.includes('if (feed && keepKinds != null) sRcKeepWant[lot.LotId] = keepKinds;') && !/Mark\(1,/.test(sm), 'second pass feeds keep lots and writes no row');
+must(born.includes('else if (r == CloudedCore.kPinned && hbUnit == 0 && markHh == null && RkOn()) Cb2Defer(lot, markSp);'), 'pinned lots of an unknown-household mark offered to the second pass');
+must(rc.includes('try { rkWhy = RkPlan(lot, vector, out rkKept, out rkKinds); }'), 'the op re-reads the keep set live');
+must(rc.includes('RcObjectsRefusal(lot, rkDrop)') && rc.includes('sl.Vector = rkDrop;') && rc.includes('AcCapture(lot, id, rkDrop);'), 'kept objects stay off the refusal, the drop and the alarm capture');
+must(rc.indexOf('RkRegister(id, rkDrop, rkKept.Count)') > 0 && rc.indexOf('RkRegister(id, rkDrop, rkKept.Count)') < rc.indexOf('int rc = CloudedIc.OutBegin(lo, hi);'), 'native keep ids before OutBegin');
+must(rc.includes('CloudedCore.RecloudOutSame(same, rkKept != null)'), 'OutWrite carries the keep bit');
+must(rc.includes('CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");'), 'one keepkind recloud line per keep re-cloud');
+must(rc.includes('FAIL keep set lost'), 'a lost kept object fails the drop');
 const tuning = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 must(/kCloudedKeepVehicles = true;/.test(inst) && tuning.includes('<kCloudedKeepVehicles value="True" />'), 'kCloudedKeepVehicles on with clouding (switch + tuning XML)');
 must(born.includes('static bool CbKeepVehOn() { return CbKeepOn() && Instantiator.kCloudedKeepVehicles; }'), 'vehicle kind needs kCloudedKeepObjects and its own switch');

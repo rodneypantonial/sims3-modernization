@@ -184,6 +184,25 @@ static class KeepKindsTest
         List<Obj> whole = clouded.Where(o => !(o.Lot == 1)).ToList();
         Check(AllVehicles(whole) != AllVehicles(world) && ParkedPick(whole, 1) != ParkedPick(world, 1), "mutant: home 1 clouded whole is caught");
         Console.WriteLine(sFail == 0 ? "keepkinds: all passed" : "keepkinds: " + sFail + " FAILED");
+        // docs/370 §217.5 (a) / §217.6: live keep re-cloud gate, drop list, out flags, no persisted row
+        Check(CloudedCore.RecloudKeepGate(true, true, true, false, false, "vehicle+urnstone"), "keep re-cloud: NPC home with vehicles + urns, household known");
+        Check(CloudedCore.RecloudKeepGate(true, true, true, false, false, "gangway"), "keep re-cloud: empty port gangway");
+        Check(!CloudedCore.RecloudKeepGate(true, true, true, true, false, "vehicle"), "keep re-cloud: household lot never re-clouded");
+        Check(!CloudedCore.RecloudKeepGate(true, true, false, false, false, "vehicle"), "keep re-cloud: unknown household never re-clouded");
+        Check(!CloudedCore.RecloudKeepGate(true, true, true, false, true, "vehicle"), "keep re-cloud: household / selected Sim on or living there");
+        Check(!CloudedCore.RecloudKeepGate(false, true, true, false, false, "vehicle"), "keep re-cloud: switch off");
+        Check(!CloudedCore.RecloudKeepGate(true, false, true, false, false, "vehicle"), "keep re-cloud: native gate off");
+        Check(!CloudedCore.RecloudKeepGate(true, true, true, false, false, "vehicle+role giver") && !CloudedCore.RecloudKeepGate(true, true, true, false, false, "role set") && !CloudedCore.RecloudKeepGate(true, true, true, false, false, ""), "keep re-cloud: kinds 1, 2, 4 only");
+        {
+            List<ulong> vec = new List<ulong> { 1, 2, 3, 4 };
+            Dictionary<ulong, bool> kept = new Dictionary<ulong, bool> { { 2, true }, { 4, true } };
+            List<ulong> drop = CloudedCore.RecloudKeepDrop(vec, kept);
+            Check(drop.Count == 2 && drop.Contains(1) && drop.Contains(3) && !drop.Contains(2) && !drop.Contains(4), "keep re-cloud: kept objects never on the drop list");
+            Check(CloudedCore.RecloudKeepDrop(vec, null).Count == 4, "plain re-cloud: whole vector dropped");
+        }
+        Check(CloudedCore.RecloudOutSame(false, true) == 2 && CloudedCore.RecloudOutSame(true, false) == 1 && CloudedCore.RecloudOutSame(false, false) == 0, "keep re-cloud: OutWrite keep bit");
+        Check(CloudedCore.SecondKeepAction(true, 2) == CloudedCore.kKeepFeed && CloudedCore.SecondKeepAction(false, 2) == CloudedCore.kKeepNone, "second pass: keep lot fed to the live re-cloud");
+        Check(CloudedCore.SecondKeepAction(true, 2) != CloudedCore.kKeepRow && CloudedCore.SecondKeepAction(true, 1) != CloudedCore.kKeepRow, "second pass: no persisted keep row");
         return sFail == 0 ? 0 : 1;
     }
 }

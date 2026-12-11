@@ -242,6 +242,19 @@ static void TestClouded() {
         assert(ClGateAct(1, true) == 1 && ClGateAct(1, false) == 0);   // born: cloud ids flagged, kept load
         assert(ClGateAct(2, false) == 2 && ClGateAct(2, true) == 0);   // page-in: kept records twin, cloud records load
         assert(ClGateAct(0, true) == 0 && ClGateAct(0, false) == 0);   // off: EA as is
+        {   // docs/370 §217.6 K3: a keep re-cloud's own ids replace the list file's for its lot, cleared with the row
+            const ClU64 L = 0x1111, M = 0x2222;
+            g_clRckN = 0, g_clRckKeptN = 0;
+            g_clRck[g_clRckN].lot = L, g_clRck[g_clRckN].obj = 7, g_clRckN++;
+            g_clRck[g_clRckN].lot = L, g_clRck[g_clRckN].obj = 8, g_clRckN++;
+            g_clRck[g_clRckN].lot = M, g_clRck[g_clRckN].obj = 9, g_clRckN++;
+            g_clRckKept[0].lot = L, g_clRckKept[0].kept = 3, g_clRckKeptN = 1;
+            assert(ClClouds(L, 7) && ClClouds(L, 8) && !ClClouds(L, 9) && ClCloudCount(L) == 2 && ClRckKept(L) == 3);
+            assert(ClGateAct(2, ClClouds(L, 5)) == 2);   // a kept object's record twins at the page-in
+            assert(ClRckClear(L) == 2 && !ClRckHas(L) && ClRckKept(L) == -1 && ClRckHas(M) && ClRckCount(M) == 1);
+            assert(ClRckOutOk(true, 2, 1) && !ClRckOutOk(false, 2, 1) && !ClRckOutOk(true, 0, 1) && !ClRckOutOk(true, 2, 0));
+            g_clRckN = 0, g_clRckKeptN = 0;
+        }
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;
     }

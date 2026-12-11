@@ -9193,6 +9193,53 @@ and log].
   vehicle and urnstone job, the OL/BP role-set jobs and the IP gangway job of `ea-pins-keep-1211` will fail the same way, or pass
   hollow.
 
+### 217.5 (a) Built: keep kinds as a live keep re-cloud after Play (2026-12-11, `feature/clouded-pins-recloud-1211`, built, NOT RUN)
+
+Rodney approved option (a) on 12-11. Switch `kCloudedRecloudKeep` (ts3fixes, ON with clouding, own off switch; needs
+`kCloudedKeepObjects`, `kCloudedSecondMark`, `cloudedrecloud` and native `[Clouded] RecloudKeep=1`, §217.6).
+
+- **Pass 1.** A lot that the mark refuses as `pinned object` while the household is unknown now joins the §187 defer list (only with the
+  switch on). Before, only `kHomeUnknownHh` lots joined it, so SV's urn/vehicle lot and every urn lot of TB never reached pass 2.
+- **Pass 2 (household known).** For a `kPinned` lot, `CbKeepCloud` runs again; the household is now known, so `hhExempt` is false on NPC
+  lots. When the keep plan holds only kinds 1, 2 and 4 (`CloudedCore.RecloudKeepKinds`: `vehicle`, `urnstone`, `gangway`), the pin is
+  lifted as in the mark's keep branch and Decide runs again. Then come the §187 home gate, the held gate, the changed-since-mark check
+  and `CloudedCore.RecloudKeepGate`: switch, native, household known, not a household lot (home, property, held, unknown = held), and no
+  household, selected or unknown-scope Sim on the lot or living there (`HouseholdExempt` / `IsPlayerSim` / `ActiveActor`; HouseholdToo
+  never lifts a destroy + recreate). A lot that passes goes to the §75 re-cloud through the existing feed (`sRcKeepWant`).
+  `SecondKeepAction` never returns a list row: nothing is persisted.
+- **The op (`RcOutIter`).** `RkPlan` reads the keep set again live: the plan's script objects, plus native-only effects slotted to them.
+  It refuses when a kept object holds an inventory, is off the vector, or when the set is empty or the whole lot. Kept objects are left
+  out of `RcObjectsRefusal` (a kept urn no longer refuses through `PinReason`), out of the drop (`sl.Vector`, native-only) and out of
+  the alarm capture. The page file is still EA's whole-lot save, kept objects included. The native drop ids and the kept count are
+  registered before `OutBegin`, and `OutWrite` gets the keep bit. The drop end fails with `FAIL keep set lost` if a kept object died.
+  On success it logs one line, `keepkind: lot=0x.. kind=<kinds> kept=N clouded=M recloud`.
+- **Named warp.** In pass 2 `CbWarpExempt` is false on NPC lots, so the §217.4 narrowing applies. A lot it frees is now in the pass-2
+  list (pass-1 change above) and clouds by a plain re-cloud. No new code was needed for this.
+- **Offline.** `keepkinds`: 12 new gate / drop / flag / row cases. 7 new mutants die: household lot re-clouded, unknown-household lot
+  re-clouded, household Sim on the lot ignored, kept object destroyed, persisted row written, other kinds kept, keep bit lost. 11
+  hook-shape checks.
+
+### 217.6 K3: native re-cloud keep set (2026-12-11, same branch, built, selftest ok, NOT RUN)
+
+The stone lane's gap K3 (§56.4, docs/414 §3.5) is built here for both lanes. Switch: `[Clouded] RecloudKeep=1` (default 0, live only
+with `KeepObjects=1` and the 0xC71067 keep gate patched). ic version 12, new call `RcKeep(op, lot, obj)`:
+0 probe, 1 clear, 2 add a dropped id, 3 count, 4 kept count.
+
+- **Page-out.** ts3fixes registers the drop ids and the kept count for the lot (session-only table `g_clRck`, never written to the list
+  file). `OutWrite(same & 2)` refuses with -26 unless the gate is live, ids are named and kept > 0. On success the page row is
+  `CL_PAGED | CL_KEEPS`.
+- **Page-in.** It is the existing §56 gate 2: `ClClouds` / `ClCloudCount` read the lot's `g_clRck` ids instead of the list file's.
+  A record on them is created as written. A record not on them is a kept object that stayed live: twin created with id 0, flagged,
+  destroyed in EA's tail. `ClPageInPrep` takes the named kept count (the census count skips no-content objects, so count - drop ids
+  would be short).
+- **Lifetime.** The ids are cleared when the row leaves the set (`ClDoneImpl`), on any managed failure (op 1) and at world quit. The
+  save pages every page row in first (§75 D3), so no keep row reaches a save.
+- **Selftest** (`clouded-test.h`): override and clear of the ids, twin decision for a kept record, the OutWrite keep rule.
+- **[inferred, ledger]** The kept object's script half in the page stream: the twin is a flagged placeholder, so no second script
+  instance binds (same path as born keep page-ins from world files). Paged objects that referenced a kept object get the page's copy
+  of the reference, not the live object. The page-in census, dangling-ref walk and roundtrip census must show it. Proof is the queue
+  below.
+
 ### 217.9 Not built yet
 
 Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other
