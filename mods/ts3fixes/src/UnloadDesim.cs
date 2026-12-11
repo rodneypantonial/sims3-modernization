@@ -81,7 +81,7 @@ namespace Ts3Fixes
             foreach (Sim s in all) { try { Sim p = s == null ? null : s.Parent as Sim; if (p != null) carriers[p] = true; } catch (Exception) { } }
             foreach (Sim s in all)
             {
-                if (s == null || s.HasBeenDestroyed) continue;
+                if (s == null || s.HasBeenDestroyed || RkStays(lot.LotId, s)) continue;   // docs/1003: NPCs inside a kept rabbit hole stay inside
                 bool onLot, resident, heading, player;
                 try { onLot = s.LotCurrent == lot; resident = s.LotHome == lot; heading = !onLot && UdHeading(s, lot); bool p = UdPlayer(s); player = UnloadDesimCore.KeepScope(p, onLot, heading, !p && (onLot || heading) && UdOdd(s, carriers)); }
                 catch (Exception) { onLot = true; resident = heading = false; player = true; }

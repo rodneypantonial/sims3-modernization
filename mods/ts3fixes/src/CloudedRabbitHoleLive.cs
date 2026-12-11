@@ -286,9 +286,91 @@ namespace Ts3Fixes
         // docs/370 sec. 159 (G5): the one entry before any rabbit-hole lot's objects are destroyed by a re-cloud: the refusal, then
         // the detach. null = the page-out may go on (its jobs are parked); a lot without rabbit holes passes untouched. Called from
         // RcOut after its last refusal (the object check pins rabbit holes today, so this is the second line of defence).
+        // ---- docs/1003 RabbitHoleCloud: partial re-cloud of a rabbit-hole lot ([Clouded] RabbitHoleCloud=1, default 0) ----
+        // RcOut calls RkBegin right after its first census: the keep set (rabbit holes + door jigs by type, closed over parent links
+        // by CloudedCore.KeepPlan over the native vector) leaves the vector, so kept objects are never reset, judged, detached or
+        // destroyed; NPCs inside its rabbit holes stay inside (never judged, desimmed or cancelled: no shift paid twice, docs/1003 §3).
+        static Dictionary<ulong, bool> sRkKeep;   // kept ids of the lot paged out now (null: the whole-lot rules)
+        static Dictionary<Sim, bool> sRkInside;   // NPCs inside the kept rabbit holes
+        static ulong sRkLot;
+
+        // null = go on (keep set armed, or no rabbit hole / switch off: whole-lot rules); else the refusal (the lot stays whole)
+        static string RkBegin(Lot lot, ulong id, List<ulong> vector)
+        {
+            sRkKeep = null; sRkInside = null; sRkLot = id;
+            if (lot == null || !CloudedIc.RhCloudOn()) return null;
+            RabbitHole[] rhs;
+            try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { return "rabbit-hole cloud: rabbit holes unreadable (unknown scope)"; }
+            if (rhs == null || rhs.Length == 0) return null;
+            bool known = true;
+            int player = 0;
+            Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();
+            Dictionary<Sim, bool> inside = new Dictionary<Sim, bool>();
+            try
+            {
+                int n = vector.Count;
+                int[] parent = new int[n];
+                bool[] kind = new bool[n], pins = new bool[n];
+                Dictionary<ulong, int> at = new Dictionary<ulong, int>();
+                for (int i = 0; i < n; i++) at[vector[i]] = i;
+                for (int i = 0; i < n; i++)
+                {
+                    GameObject g = RcObj(vector[i]);
+                    kind[i] = g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig;   // by type, never by id
+                    ObjectGuid pg = g != null ? (g.Parent != null ? g.Parent.ObjectId : ObjectGuid.InvalidObjectGuid) : Slots.GetParentId(new ObjectGuid(vector[i]));
+                    int pi;
+                    parent[i] = !pg.IsValid ? -1 : at.TryGetValue(pg.Value, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
+                }
+                bool[] plan = CloudedCore.KeepPlan(parent, kind, pins);
+                if (plan != null) for (int i = 0; i < n; i++) if (plan[i]) keep[vector[i]] = true;
+                // inside = the rabbit hole's and its proxy's users (RabbitHole.cs:5303 add on entry, :5436 remove on exit)
+                foreach (RabbitHole rh in rhs)
+                {
+                    if (rh == null) continue;
+                    foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
+                        if (h != null && h.ActorsUsingMe != null)
+                            foreach (Sim s in h.ActorsUsingMe)
+                            {
+                                // household, selected or unknown scope keeps the whole lot; HouseholdToo never lifts a page-out (a cut)
+                                if (UdPlayer(s) || s == Sim.ActiveActor) player++;
+                                else inside[s] = true;
+                            }
+                }
+            }
+            catch (Exception) { known = false; }
+            int carry = 0;
+            try { if (MtRecloudRefusal(lot) != null) carry++; } catch (Exception) { known = false; }
+            int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count);
+            if (d != CloudedRhCloudCore.kCloud)
+                return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : "no keep set");
+            sRkKeep = keep; sRkInside = inside;
+            CloudedRhCloudCore.Trim(vector, keep);
+            DiagLine("recloud rh-keep lot=0x" + id.ToString("X16") + " kept=" + keep.Count + " inside-npc=" + inside.Count);
+            return null;
+        }
+
+        static bool RkOn(ulong id) { return sRkKeep != null && sRkLot == id; }
+        static void RkTrim(ulong id, List<ulong> vector) { if (RkOn(id)) CloudedRhCloudCore.Trim(vector, sRkKeep); }
+        static bool RkStays(ulong id, Sim s) { return s != null && RkOn(id) && sRkInside != null && sRkInside.ContainsKey(s); }
+        static Sim[] RkSims(ulong id, Sim[] all) { return RkOn(id) && sRkInside.Count > 0 ? Array.FindAll(all, delegate (Sim s) { return !RkStays(id, s); }) : all; }
+        // a reference to a kept object (or a career location of a kept rabbit hole) is no page holder: the object stays live
+        static bool RkKeptRef(GameObject g, CareerLocation cl)
+        {
+            GameObject o = g ?? (cl == null ? null : cl.Owner as GameObject);
+            return o != null && sRkKeep != null && sRkKeep.ContainsKey(o.ObjectId.Value);
+        }
+        // after OutBegin, before OutWrite: native records each kept id (its page row gets CL_KEEPS); null = armed
+        static string RkArm(ulong id)
+        {
+            if (!RkOn(id)) return null;
+            foreach (ulong k in sRkKeep.Keys) { int r = CloudedIc.RhKeepArm(id, k); if (r < 0) return "rabbit-hole cloud: native keep arm " + r + " for " + k.ToString("X16"); }
+            return null;
+        }
+
         public static string RhRecloudGate(Lot lot)
         {
             if (lot == null) return null;
+            if (RkOn(lot.LotId)) return MtRecloudRefusal(lot);   // docs/1003: the rabbit holes stay live, no settle refusal, no job detach
             RabbitHole[] rhs;
             try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { return CloudedCareersSettleCore.RecloudRefusal(0, false); }
             // docs/370 sec. 201: a lot holding a rabbit hole never pages out; the old refusal / detach below is unreachable

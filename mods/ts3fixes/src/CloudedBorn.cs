@@ -108,6 +108,10 @@ namespace Ts3Fixes
         // of them are live on the lot now (native count, objects the lot query misses included). Older ts3native: false / 0.
         public static bool IsKept(ulong id, ulong o) { return Fixes.CbLive() && CloudedNative.Version() >= 12 && CloudedNative.Mark(12, (uint)id, (uint)(id >> 32), (uint)o, (uint)(o >> 32), 0, 0) > 0; }
         public static int KeptOn(ulong id) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? Math.Max(0, CloudedNative.Mark(13, (uint)id, (uint)(id >> 32), 0, 0, 0, 0)) : 0; }
+        // docs/1003 (CL_IC_VERSION 13): [Clouded] RabbitHoleCloud read back (1 only with the native keep gate); RhKeepArm names object o
+        // of lot id as kept live by the page-out open now (>0 = kept count, <0 = refused: the lot stays). Older ts3native: off / -1.
+        public static bool RhCloudOn() { return Fixes.CbLive() && CloudedNative.Version() >= 13 && CloudedNative.Mark(15, 0, 0, 0, 0, 0, 0) == 1; }
+        public static int RhKeepArm(ulong id, ulong o) { return Fixes.CbLive() && CloudedNative.Version() >= 13 ? CloudedNative.Mark(14, (uint)id, (uint)(id >> 32), (uint)o, (uint)(o >> 32), 0, 0) : -1; }
         public static void Clock(uint gLo, uint gHi, uint tLo, uint tHi) { if (Fixes.CbLive()) CloudedNative.Clock(gLo, gHi, tLo, tHi); }
         public static int Open(string world, uint gLo, uint gHi, uint tLo, uint tHi) { return Fixes.CbLive() ? CloudedNative.Open(world, gLo, gHi, tLo, tHi) : -1; }
         public static int Quit() { return Fixes.CbLive() ? CloudedNative.Quit() : -1; }

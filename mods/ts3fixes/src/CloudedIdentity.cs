@@ -540,6 +540,7 @@ namespace Ts3Fixes
                 else if (cl != null) on = cl.Owner != null && cl.Owner.LotCurrent == lot;
             }
             catch (Exception) { on = true; key += " (threw)"; }   // unknown = treated as a holder: refuses unless catalogued
+            if (on && RkKeptRef(g, cl)) on = false;   // docs/1003: a kept rabbit hole / door jig stays live, no page holder
             int step = CloudedIdentityCore.Step(on, player);
             if (step == CloudedIdentityCore.kStepRefuse) { refuse = "household or unknown Sim holds " + key; return; }
             if (step == CloudedIdentityCore.kStepHit) { if (!hits.Contains(key)) hits.Add(key); return; }

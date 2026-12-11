@@ -1,0 +1,81 @@
+// Offline self-check of the partial re-cloud of rabbit-hole lots (mods/ts3fixes/src/CloudedRhCloudCore.cs, docs/1003).
+// Windows (.NET Framework csc).
+//   node tools/selftest/rhcloud/run.ts            rules (RhCloudTest.cs) + game-side / native source shape
+//   node tools/selftest/rhcloud/run.ts --mutate   each mutation of the core must make the rules FAIL (prints survivors)
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const NAT = join(ROOT, 'native', 'ts3native');
+const OUT = join(ROOT, 'build', 'selftest');
+mkdirSync(OUT, { recursive: true });
+const nl = (t: string) => t.replace(/\r\n/g, '\n');
+const core = nl(readFileSync(join(SRC, 'CloudedRhCloudCore.cs'), 'utf8'));
+
+function run(src: string, tag: string): boolean {
+  const c = join(OUT, `rhcloud-core${tag}.cs`), exe = join(OUT, `rhcloud-test${tag}.exe`);
+  writeFileSync(c, src);
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
+    join(import.meta.dirname, 'RhCloudTest.cs'), c, join(SRC, 'CloudedCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
+  try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+}
+
+// mutants: each one alone must make RhCloudTest fail
+const MUT: [string, string, string][] = [
+  ['off ignored', '            if (!on) return kOff;\n', ''],
+  ['unknown facts cloud', 'if (!known || playerInside', 'if (playerInside'],
+  ['household inside clouds', 'playerInside > 0 || carryBlockers', 'carryBlockers'],
+  ['map tag clouds', 'carryBlockers > 0 || kept', 'kept'],
+  ['empty keep set clouds', ' || kept <= 0) return kKeep;', ') return kKeep;'],
+  ['one kept object is no keep set', 'kept <= 0', 'kept <= 1'],
+  ['trim keeps kept ids', 'return keep.ContainsKey(v);', 'return false;'],
+  ['trim drops everything', 'return keep.ContainsKey(v);', 'return true;'],
+  ['trim without null guard on keep', 'if (vector == null || keep == null || keep.Count == 0) return 0;', 'if (vector == null) return 0;'],
+  ['left ignores kept', 'return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot;', 'return onLot;'],
+  ['left can go negative', 'keptLive > 0 && onLot >= keptLive ?', 'keptLive > 0 ?'],
+];
+
+// game side and native: pinned by text (the game DLLs are not loadable here)
+function shape(): [string, boolean][] {
+  const rh = readFileSync(join(SRC, 'CloudedRabbitHoleLive.cs'), 'utf8'), rc = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8');
+  const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8'), ci = readFileSync(join(SRC, 'CloudedIdentity.cs'), 'utf8');
+  const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8'), cl = readFileSync(join(NAT, 'clouded.cpp'), 'utf8');
+  const ini = readFileSync(join(NAT, 'ts3native.ini'), 'utf8');
+  return [
+    ['switch [Clouded] RabbitHoleCloud=0 in the shipped ini, read only with the keep gate', /^RabbitHoleCloud=0\r?$/m.test(ini)
+      && /g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW\(L"Clouded", L"RabbitHoleCloud", 0, ini\) == 1;/.test(cl)],
+    ['switch read-back in the native log line', /KeepObjects=%d RabbitHoleCloud=%d/.test(cl)],
+    ['managed reads the switch through native op 15 (IC 13)', /RhCloudOn\(\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 13 && CloudedNative\.Mark\(15,/.test(born)
+      && /CL_IC_VERSION = 13/.test(cl)],
+    ['keep set by type (rabbit hole + door jig), KeepPlan closure', /kind\[i\] = g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig;/.test(rh) && /CloudedCore\.KeepPlan\(parent, kind, pins\)/.test(rh)],
+    ['household / selected / unknown scope inside keeps the lot', /if \(UdPlayer\(s\) \|\| s == Sim\.ActiveActor\) player\+\+;/.test(rh)],
+    ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
+      && (rc.match(/before = RcCensus\(id, vector\); RkTrim\(id, vector\);/g) ?? []).length === 2 && /RkTrim\(id, now\);/.test(rc)],
+    ['inside NPCs never judged, desimmed or cancelled', /Sim\[\] sims = RkSims\(lot\.LotId, w\.Sims\);/.test(rc) && /!RkStays\(id, s\)\)\)/.test(rc) && /RkStays\(lot\.LotId, s\)\) continue;/.test(ud)],
+    ['gate: armed lot skips the settle refusal and the job detach', /if \(RkOn\(lot\.LotId\)\) return MtRecloudRefusal\(lot\);/.test(rh)],
+    ['native arm before OutWrite, abort on refusal', /string rkArm = RkArm\(id\);[^]{0,300}CloudedIc\.OutAbort\(\);[^]{0,600}RcStage\("write"\);/.test(rc)],
+    ['drop left check counts live kept objects', /CloudedRhCloudCore\.Left\(CloudedIc\.LotCount\(lo, hi\), s\.RkKept \? CloudedIc\.KeptOn\(id\) : 0\)/.test(rc)],
+    ['identity walk: kept objects are no holders', /if \(on && RkKeptRef\(g, cl\)\) on = false;/.test(ci)],
+    ['native: page row carries CL_KEEPS only when armed for this lot', /row\.flags = ClPageRowFlags\(keeps\)/.test(cl) && /const bool keeps = g_clOutKeep != 0 && g_clOutKeep == g_clOut\.id;/.test(cl) && /g_clOutKeep = 0;  \/\/ docs\/1003: an arm belongs to one cycle/.test(cl)],
+    ['no save path of ours (no mod data in the .sims3)', !/SaveGame|Persistable|ISaveable/.test(core)],
+  ];
+}
+
+const args = process.argv.slice(2);
+if (args.includes('--mutate')) {
+  const survivors: string[] = [];
+  for (const [i, [name, a, b]] of MUT.entries()) {
+    if (!core.includes(a)) { console.log(`MUTANT ANCHOR MISSING: ${name}`); survivors.push(name); continue; }
+    if (run(core.replace(a, b), `-m${i}`)) survivors.push(name);
+  }
+  console.log(`rhcloud mutation: ${MUT.length - survivors.length}/${MUT.length} killed` + (survivors.length ? '; SURVIVED: ' + survivors.join(', ') : ''));
+  process.exit(survivors.length ? 1 : 0);
+}
+let bad = 0;
+const sh = shape();
+for (const [name, ok] of sh) if (!ok) { bad++; console.log('FAIL shape: ' + name); }
+console.log(`rhcloud shape: ${sh.length - bad}/${sh.length}`);
+if (!run(core, '')) bad++;
+process.exit(bad ? 1 : 0);

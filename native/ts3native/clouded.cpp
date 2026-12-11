@@ -72,7 +72,8 @@ typedef void* ClP;
 // 8 = N1 IndexOf / Gen / LotObjects, perf/n1-clouded-index-1208; 9 = LotJournal + LotJournalId, docs/389 N2; 10 = CallerFrames, docs/370 §159.3; the save-load ICs
 // joined at clouded-cost-1208 (present from 9 on in joined builds); the export struct stays CL_VERSION
 // 12 = Mark ops 12 / 13 (kept identity query / live kept count, docs/370 §56.5, bugfix/keep-rabbit-hole-1210); 11 = Prefetch, docs/395
-static const int CL_VERSION = 1, CL_IC_VERSION = 12, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+// 13 = Mark ops 14 / 15 (re-cloud keep arm / RabbitHoleCloud read-back, docs/1003, feature/clouded-rabbithole-1211)
+static const int CL_VERSION = 1, CL_IC_VERSION = 13, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -1004,6 +1005,21 @@ static int ClKeptCount(ClU64 lot) {
     return n;
 }
 static void ClKeptReset() { g_clKeptN = 0, g_clKeptFull = false, g_clKeptGen++; }
+// ---- docs/1003 partial re-cloud of a rabbit-hole lot ([Clouded] RabbitHoleCloud=1, default 0; needs KeepObjects=1) ----
+// ts3fixes names the kept objects (rabbit holes + door jigs by type, closed over parent links) after OutBegin (op 14). They join
+// the §56.5 identity set and the page row gets CL_KEEPS, so its page-in runs keep gate 2: the page's record of a kept object
+// (live) loads as a twin that EA's tail destroys, the rest loads around it. EA's lot save still writes the kept records (one page
+// format); ts3fixes never destroys them. A full identity table refuses (-2): the lot stays live.
+static bool g_clRhCloud;
+static ClU64 g_clOutKeep;  // the lot whose next OutWrite carries kept objects (armed by op 14, consumed by OutWrite, cleared by OutBegin)
+static int ClRhKeepArm(bool on, ClU64 outLot, ClU64 lot, ClU64 obj) {  // Sim thread
+    if (!on || !lot || !obj || lot != outLot) return -1;
+    ClKeptAdd(lot, obj);
+    if (!ClKept(lot, obj)) return -2;
+    g_clOutKeep = lot;
+    return ClKeptCount(lot);
+}
+static DWORD ClPageRowFlags(bool keeps) { return CL_PAGED | (keeps ? CL_KEEPS : 0); }  // pure: selftest
 // kept ids among the lot's live object ids (ClLotObjectsInto); pure over the id array: selftest
 static int ClKeptLive(ClU64 lot, const ClU64* ids, int n) {
     int k = 0;
@@ -1826,6 +1842,7 @@ static int ClOutAbortImpl() {
 }
 // 0 ok; -1..-8 refused, the lot untouched; <= -9 failed (nothing written)
 static int ClOutBeginImpl(ClU64 id) {
+    g_clOutKeep = 0;  // docs/1003: an arm belongs to one cycle
     if (!g_clLive || g_clOut.pkg) return -1;
     const DWORD wm = ClWorld();
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return -2;  // no world, or a save is being written
@@ -1874,6 +1891,8 @@ static int ClOutBeginImpl(ClU64 id) {
 }
 // 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
 static int ClOutWriteImpl(int count, DWORD census, int same) {
+    const bool keeps = g_clOutKeep != 0 && g_clOutKeep == g_clOut.id;  // docs/1003: armed for this lot (op 14)
+    g_clOutKeep = 0;
     if (g_clOut.stage != 1) return -1;
     const ClU64 id = g_clOut.id;
     const DWORD lot = g_clOut.lot;
@@ -1941,10 +1960,11 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
     ClLot& row = g_clSet[g_clSetN++];
     g_clGen++;
-    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = CL_PAGED, row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = ClPageRowFlags(keeps), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
+    if (keeps) Log("clouded: recloud keep-row lot=0x%016I64X kept=%d (docs/1003: kept objects stay live, page-in twins their records)", id, ClKeptCount(id));
     return 0;
 }
 static DWORD g_clImpWas;
@@ -2221,6 +2241,8 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
     }
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
+    if (op == 15) return g_clRhCloud ? 1 : 0;  // docs/1003: [Clouded] RabbitHoleCloud read back (1 only with the keep gate patched)
+    if (op == 14) return ClRhKeepArm(g_clRhCloud, g_clOut.stage == 1 ? g_clOut.id : 0, id, count | (ClU64)census << 32);  // docs/1003: object kept live by this page-out
     if (op == 11) return ClHbvLive(id, count | (ClU64)census << 32);  // docs/370 §174: a unit re-cloud's live capture (no mark needed)
     if (!g_clMarkFor[0]) return -1;
     if (op == 10) return ClHbvMark(id, count | (ClU64)census << 32);  // docs/394 §14: hull = count (lo), census (hi)
@@ -3026,6 +3048,8 @@ static bool ApplyClouded(const wchar_t* ini) {
     // §56 per-object keep: only with [Clouded] KeepObjects=1 (default 0); without it a keep row is an ordinary born lot
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"KeepObjects", 0, ini) == 1)
         g_clKeepOn = PatchCalls("clouded: born keep objects (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
+    // docs/1003: partial re-cloud of rabbit-hole lots, default 0; its page-in needs the keep gate (KeepObjects=1)
+    g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW(L"Clouded", L"RabbitHoleCloud", 0, ini) == 1;
     // §57 record skip: only with [Clouded] RecordSkip=1 (default 0); shares the 0xC71067 site with the keep gate (one patch)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"RecordSkip", 0, ini) == 1)
         g_rkOn = g_clKeepOn || PatchCalls("clouded: record skip (create 0x939B60 at 0xC71067 gated)", kClKeepSite, 1);
@@ -3055,7 +3079,7 @@ static bool ApplyClouded(const wchar_t* ini) {
         if (sw) g_clSaveLoad = 0;
         Log("%s clouded: saveload source recorder (DBPF vtable 0x00FB2600 slot +0x18 -> .nhd open): %s", sw ? "SKIP" : "OK  ", sw ? sw : "read back ok");
     }
-    Log("%s clouded: born version %d Born=%d SaveLoad=%d Verbose=%d KeepObjects=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clSaveLoad, g_clVerbose, g_clKeepOn ? 1 : 0,
+    Log("%s clouded: born version %d Born=%d SaveLoad=%d Verbose=%d KeepObjects=%d RabbitHoleCloud=%d: %s", g_clLive ? "OK  " : "SKIP", CL_VERSION, on, g_clSaveLoad, g_clVerbose, g_clKeepOn ? 1 : 0, g_clRhCloud ? 1 : 0,
         g_clLive ? "lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok" : why);
     return g_clLive;
 }

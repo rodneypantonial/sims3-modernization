@@ -267,6 +267,21 @@ static void TestClouded() {
             ClKeptReset();
             assert(g_clKeptN == 0 && !g_clKeptFull && !ClKept(lot, 0xB1));
         }
+        // docs/1003 RabbitHoleCloud: the arm adds the kept id for the lot being paged out only; a keep row is a page row + CL_KEEPS
+        {
+            ClKeptReset(), g_clOutKeep = 0;
+            assert(ClRhKeepArm(false, 7, 7, 0xB1) == -1 && g_clOutKeep == 0 && !ClKept(7, 0xB1));   // switch off: nothing armed
+            assert(ClRhKeepArm(true, 0, 7, 0xB1) == -1 && ClRhKeepArm(true, 8, 7, 0xB1) == -1);   // no cycle open / another lot
+            assert(ClRhKeepArm(true, 7, 7, 0) == -1 && ClRhKeepArm(true, 7, 0, 0xB1) == -1 && g_clOutKeep == 0);
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClRhKeepArm(true, 7, 7, 0xB2) == 2 && ClRhKeepArm(true, 7, 7, 0xB1) == 2);
+            assert(g_clOutKeep == 7 && ClKept(7, 0xB2) && ClGateAct(2, false, ClKept(7, 0xB1)) == 2);   // its page-in twins the kept record
+            const ClU64 onLot[] = {0xB1, 0xB2};
+            assert(ClKeptLive(7, onLot, 2) == 2 && ClBeforeOk(2 - ClKeptLive(7, onLot, 2), ClHintBeside(0, 2)));   // only kept left: the page-in runs
+            g_clKeptN = CL_CLOUD_MAX, g_clKeptFull = false, g_clOutKeep = 0;
+            assert(ClRhKeepArm(true, 7, 7, 0xD1) == -2 && g_clOutKeep == 0);   // table full: refused, the lot stays
+            assert(ClPageRowFlags(false) == CL_PAGED && ClPageRowFlags(true) == (CL_PAGED | CL_KEEPS));
+            ClKeptReset(), g_clOutKeep = 0;
+        }
         assert(ClParseCloud(kt, strlen(kt), g_clCloud, 1) == 1);       // capped
         g_clCloudN = 0;
     }
