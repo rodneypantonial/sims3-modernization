@@ -9686,3 +9686,10 @@ Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), 
 | I-803-4 | 410 §4.3 | `farsimnraas` matters only while NRaas StoryProgression is loaded, so the gate checks it only when `FsnSp() < 0` | FS-14 stand-down read in FarSimNraas.cs [verified, code]; the effect on installs without NRaas inferred | gate line on BP (no NRaas): `far gate open` with `farsimnraas` off | open | closed on farsimnraas | inferred |
 
 Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 6247 gate first-missing index, 6248 kept total; `unloaddesimfarsave` default ON, acts only with the gate open). Queues `clouded-far-gate-1208y`, `clouded-savematrix-1208y` (NOT RUN).
+
+## 814. Destroy-loop re-entry gate and Central Park re-cloud (2026-12-11, docs/405 §9, §10; built, not run)
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-814-1 | 405 §9 | A page-in can nest inside our own managed destroy loops: EA's `Sim.Destroy`, situation exits and map-tag removal run synchronously before `base.Destroy` | decompile paths of 405 §2.1; native destroy's only managed entry is event 0x13 [verified, byte scan] | queue `clouded-destroy-gate-1211` | `native-defer ... src=ourdestroy` >= 1 | no line (HOLLOW: EA fade de-sims outside our loop) | inferred |
+| I-814-2 | 405 §9 | Indirect (vtable) calls of the event 5 / 6 native handlers do not reach managed dispatch | direct calls followed to depth 4-5 only | x32dbg break on `0x78F2B0` during a native destroy | no hit outside 0x13 | a hit | inferred |
+| I-814-3 | 405 §10 | On a new game EA places its required EP venues inside Play, so `RequiredHook` returning means the B4 target is rebuilt and can re-cloud | B4 census (docs/370 §60), `EpMarkKeep` | queue `clouded-epvenue-recloud-1211` | `ep-venue recloud lot=0x7D6F001A00D62480 out` once | refused / no queue line | inferred |

@@ -18,5 +18,15 @@ namespace Ts3Fixes
         public static bool EpQueue(bool switchOn, bool placingLoad, bool returned, int kept) { return switchOn && placingLoad && returned && kept > 0; }
         // hand the next queued lot to the re-cloud job: live mode, job free, no save, its retry gap over
         public static bool EpHand(bool live, bool jobFree, bool saving, long dueUs, long nowUs) { return live && jobFree && !saving && nowUs >= dueUs; }
+        // after the hand (sRcJob is shared with the save-complete / second-pass feeds, lane B's trigger and harness ops):
+        // 3 wait (our op still runs), 0 out, 1 stays in, 2 hand again. Another job holding sRcJob means ours ended and its answer
+        // was lost: the lot's state decides, else one more hand (never dropped unseen, never a loop). answerAfter = SaveAllCore.After.
+        public static int EpAfter(bool busy, bool ours, bool lotOut, bool lostOnce, int answerAfter)
+        {
+            if (busy && ours) return 3;
+            if (lotOut) return 0;
+            if (busy) return lostOnce ? 1 : 2;
+            return answerAfter;
+        }
     }
 }

@@ -501,7 +501,7 @@ namespace Ts3Fixes
             // after our B4 page-in's native half but before its script init, so 223 old objects stayed beside the new venue. A
             // new game's candidate targets stay loaded (vanilla); only narrows what we cloud. Unknown targets: old B4 path.
             List<ulong> epKeep = null; int epKept = 0;
-            sEvrKept.Clear(); sEvrQueue.Clear(); sEvrRunning = 0; sEvrDue = 0; sEvrPlacing = false;   // docs/405 §10: this load only
+            sEvrKept.Clear(); sEvrQueue.Clear(); sEvrRunning = 0; sEvrDue = 0; sEvrPlacing = false; sEvrJob = null; sEvrLost = false;   // docs/405 §10: this load only
             try { int rows; int[] vt; if (InWorldSubState.ShouldPlaceRequiredEPVenues()) { epKeep = CbEpTargetList("ep venue mark", out rows, out vt); sEvrPlacing = epKeep != null; } }
             catch (Exception x) { ShortcutLog("cloudedborn: ep venue mark threw " + x.GetType().Name); }
             foreach (Lot lot in LotManager.AllLots)
@@ -1884,26 +1884,31 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: ep-venue recloud queued=" + sEvrQueue.Count + " (EA placement returned)");
             CbEnsureTask();
         }
+        static string sEvrJob;   // the op string we handed (another holder of sRcJob means ours ended)
+        static bool sEvrLost;    // this lot's answer was already lost once to a concurrent job (CloudedReentryCore.EpAfter)
         static void EvrStep()
         {
             if (sEvrRunning != 0)
             {
-                if (sRcJob != null) return;
-                ulong id = sEvrRunning; sEvrRunning = 0;
-                int a = SaveAllCore.After(sRcJobAnswer, sEvrFirst, CbNowUs());
+                ulong id = sEvrRunning;
+                int a = CloudedReentryCore.EpAfter(sRcJob != null, sRcJob == sEvrJob, CbIndex(id) >= 0 || RcIsOut(id), sEvrLost,
+                    sRcJob == null ? SaveAllCore.After(sRcJobAnswer, sEvrFirst, CbNowUs()) : 1);
+                if (a == 3) return;
+                bool lost = sRcJob != null;
+                sEvrRunning = 0; sEvrJob = null;
                 if (a == 0) PatchCounters()[kEvrDone]++;
-                else if (a == 2) { sEvrQueue.Insert(0, id); sEvrDue = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - sEvrFirst); return; }
+                else if (a == 2) { if (lost) sEvrLost = true; sEvrQueue.Insert(0, id); sEvrDue = CbNowUs() + (lost ? 1 : RecloudCore.RetryGapUs(CbNowUs() - sEvrFirst)); return; }
                 else PatchCounters()[kEvrRefused]++;
-                DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : "stays in: " + sRcJobAnswer));
+                DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : "stays in: " + (lost ? "answer lost to " + sRcJob : sRcJobAnswer)));
                 return;
             }
             if (sEvrQueue.Count == 0 || !CloudedReentryCore.EpHand(GameStates.IsLiveState, sRcJob == null, sRcSaving || sCbSaving || SaveInProgress(), sEvrDue, CbNowUs())) return;
             ulong next = sEvrQueue[0]; sEvrQueue.RemoveAt(0);
             if (LotManager.GetLot(next) == null) { PatchCounters()[kEvrRefused]++; return; }
-            if (sEvrDue == 0) sEvrFirst = CbNowUs();
+            if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; }   // a fresh lot (not a retry)
             sEvrDue = 0;
             sEvrRunning = next; PatchCounters()[kEvrHanded]++;
-            sRcJob = "recloud:0x" + next.ToString("X16"); sRcJobAnswer = null;
+            sRcJob = sEvrJob = "recloud:0x" + next.ToString("X16"); sRcJobAnswer = null;
         }
         // <<< docs/405 §10
 

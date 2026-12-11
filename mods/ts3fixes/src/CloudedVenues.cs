@@ -384,6 +384,7 @@ namespace Ts3Fixes
         static bool NevDeferPageIn(ulong id, string why)
         {
             PatchCounters()[kNevDeferred]++;
+            if (CloudedReentryCore.OurDestroy(sCbNativeEv.Src)) PatchCounters()[kDgDeferred]++;   // docs/405 §9
             if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;
             if (sNevPaged.Count < kNevMax) sNevPaged[id] = true;
             if (sCbAfterFlush.Defer(id, why + " native-event") && sNevLines++ < 50) DiagLine("cloudedborn: native-defer kind=pagein lot=0x" + id.ToString("X16") + " depth=" + sCbNativeEv.Depth + " src=" + sCbNativeEv.Src);
@@ -393,6 +394,7 @@ namespace Ts3Fixes
         static void NevDeferFlush(ulong id, string why)
         {
             PatchCounters()[kNevDeferred]++;
+            if (CloudedReentryCore.OurDestroy(sCbNativeEv.Src)) PatchCounters()[kDgDeferred]++;   // docs/405 §9
             if (CloudedVenuesCore.ExtendedSrc(sCbNativeEv.Src)) PatchCounters()[kNevExtended]++;
             foreach (KeyValuePair<ulong, string> q in sNevFlush) if (q.Key == id) return;
             if (sNevFlush.Count >= kNevMax) return;
