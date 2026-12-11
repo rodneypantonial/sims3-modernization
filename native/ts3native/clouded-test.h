@@ -283,6 +283,10 @@ static void TestClouded() {
             // the next page-out keeps 0xB1 only: 0xB2 (dead, or an object that pages now) is out of the identity; another lot's stays
             ClKeptAdd(9, 0xB2), g_clOutKeep = 0;
             assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1 && ClKept(7, 0xB1) && !ClKept(7, 0xB2) && ClKept(9, 0xB2));
+            // a world load: the old ids match nothing, and 0xB1 as another object of the new world is no kept one
+            ClKeptReset(), g_clOutKeep = 0;
+            assert(!ClKept(7, 0xB1) && !ClKept(9, 0xB2) && ClKeptLive(7, onLot, 2) == 0 && ClGateAct(2, false, ClKept(7, 0xB1)) == 0);
+            assert(ClRhKeepArm(true, 7, 7, 0xB1) == 1);
             // kept now, on the mark's cloud list: kept wins on the page-in only
             g_clCloud[0].lot = 7, g_clCloud[0].obj = 0xB1, g_clCloud[1].lot = 7, g_clCloud[1].obj = 0xB3, g_clCloudN = 2, g_clCloudGen++;
             assert(!ClCloudsHere(2, 7, 0xB1) && ClCloudsHere(1, 7, 0xB1) && ClCloudsHere(2, 7, 0xB3) && !ClCloudsHere(0, 7, 0xB3));

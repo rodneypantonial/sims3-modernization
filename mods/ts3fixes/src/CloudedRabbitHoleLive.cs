@@ -296,10 +296,10 @@ namespace Ts3Fixes
         // Counters (registry fixes-9236): [9236] keep sets armed / [9237] kept whole: household, selected or unknown-scope Sim inside /
         // [9238] kept whole: unknown scope, map tag or no keep set / [9239] NPCs left inside / [9240] objects kept live /
         // [9241] native keep arm failed / [9242] page-ins before an NPC walks out / [9243] errors /
-        // [9244] paged in again, any cause / [9245] of those, for a Sim on the lot or on its way (an NPC going to work; churn = [9245] against [9236] per
+        // [9246] paged in again, any cause / [9247] of those, for a Sim on the lot or on its way (an NPC going to work; churn = [9247] against [9236] per
         // sim day). Household commute to a partial row: CbScan HpMust route-through
         // (CloudedHousehold.cs, every native row incl. re-cloud page rows) and AcMust (active careers), no extra trigger.
-        const int kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9244, kRkPagedInSim = 9245;
+        const int kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9246, kRkPagedInSim = 9247;
 
         // null = go on (keep set armed, or no rabbit hole / switch off: whole-lot rules); else the refusal (the lot stays whole)
         static string RkBegin(Lot lot, ulong id, List<ulong> vector) { return RkBegin(lot, id, vector, false); }
@@ -427,6 +427,8 @@ namespace Ts3Fixes
             CbFirst(lot, "rabbit-hole exit");
         }
 
+        // a rabbit hole remakes its door jigs with new ids at world load: no kept id of an earlier world may match an object of this one
+        static void RkWorldReset() { sRkKeep = null; sRkInside = null; sRkScan = null; sRkLot = 0; }
         // RcFinish: a lot of ours came back; why = the page-in's cause (CbCheck.Why)
         static void RkIn(string why)
         {

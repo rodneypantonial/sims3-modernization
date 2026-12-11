@@ -2203,7 +2203,7 @@ static int ClQuitImpl() {
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
     if (g_clKeptN || g_clKeepAssert) Log("clouded: keep identity at quit kept=%d full=%d asserts=%ld", g_clKeptN, g_clKeptFull ? 1 : 0, (long)g_clKeepAssert);
-    ClKeptReset();
+    ClKeptReset(), g_clOutKeep = 0;  // an id of this world never matches an object of the next
     ClLmDrop();
     g_clB7N = 0;
     ClSnapDrop();

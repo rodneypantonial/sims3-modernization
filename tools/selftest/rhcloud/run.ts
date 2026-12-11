@@ -71,9 +71,11 @@ function shape(): [string, boolean][] {
     ['drop left check counts live kept objects', /CloudedRhCloudCore\.Left\(CloudedIc\.LotCount\(lo, hi\), s\.RkKept \? CloudedIc\.KeptOn\(id\) : 0\)/.test(rc)],
     ['identity walk: kept objects are no holders', /if \(on && RkKeptRef\(g, cl\)\) on = false;/.test(ci)],
     ['native: page row carries CL_KEEPS only when armed for this lot', /row\.flags = ClPageRowFlags\(keeps\)/.test(cl) && /const bool keeps = g_clOutKeep != 0 && g_clOutKeep == g_clOut\.id;/.test(cl) && /g_clOutKeep = 0;  \/\/ docs\/1003: an arm belongs to one cycle/.test(cl)],
-    ['counters 9236-9245 (registry fixes-9236) inside kCounterSlots', /kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9244, kRkPagedInSim = 9245;/.test(rh)
+    ['counters 9236-9243, 9246-9247 (registry fixes-9236) inside kCounterSlots', /kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9246, kRkPagedInSim = 9247;/.test(rh)
       && /c\[kRkArmed\]\+\+;/.test(rh) && /\[kRkArmFailed\]\+\+;/.test(rh)
-      && Number((readFileSync(join(SRC, 'Fixes.cs'), 'utf8').match(/const int kCounterSlots = (\d+);/) ?? [])[1]) > 9245],
+      && Number((readFileSync(join(SRC, 'Fixes.cs'), 'utf8').match(/const int kCounterSlots = (\d+);/) ?? [])[1]) > 9247],
+    ['a world load or quit drops every kept id, managed and native', (rc.match(/sRcBorn\.Clear\(\); RkWorldReset\(\);/g) ?? []).length === 2
+      && /RkWorldReset\(\) \{ sRkKeep = null; sRkInside = null; sRkScan = null; sRkLot = 0; \}/.test(rh) && /ClKeptReset\(\), g_clOutKeep = 0;  \/\/ an id of this world/.test(cl)],
     ['page-in churn counted once per lot of ours', /if \(r\.RkKept\) RkIn\(k\.Why\);/.test(rc) && /rl2\.RkKept = s\.RkKept;/.test(rc)],
     ['harness picks read a lot as RcOut does, and put the keep state back', /string rkWhy = RkBegin\(lot, lot\.LotId, ids, true\);[^]{0,300}rkWhy \?\? RcObjectsRefusal\(lot, ids\)[^]{0,200}finally \{ sRkKeep = keep; sRkInside = inside; sRkLot = rk; \}/.test(rc)
       && /if \(RcWouldRefuse\(lots\[i\]\)\) continue;/.test(rc) && /if \(RcPickOk\(lot, out d, out obj\)\) return lot\.LotId;/.test(rc) && /return !RcPickOk\(lot, out d, out obj\);/.test(rc)],
