@@ -9193,6 +9193,36 @@ and log].
   vehicle and urnstone job, the OL/BP role-set jobs and the IP gangway job of `ea-pins-keep-1211` will fail the same way, or pass
   hollow.
 
+### 217.7 Egypt Temple re-cloud: tomb-door effects come back unslotted (EA `egypt-pins-keep-warp-ea169`, 2026-12-11)
+
+- **Symptom.** `sweep 0xF5900029188E5620: FAIL page-in recloud in lot=0xF5900029188E5620 census=differs objects=506/506 same=0
+  kept=134/134 ... pose=equal state=equal fields=4307 grew=6 missing [FXEADF002A43F7DE70.D1E6729E:<no script>, ...] extra
+  [FFD200F633111500:<no script>, ...]`. Lot = The Temple of Queen Hatshepsut (community, venue `kEP1_LandmarkTomb`). The other
+  Egypt lots: 6 PASS, 1 FAIL (this), 4 N/A.
+- **`same=0` is not identity.** `same` (`CloudedRecloud.cs`, `RcLot.Same` = `FpoSame(id, RecloudCore.Unchanged(before, born, kept))`)
+  is "lot unchanged since its born census, exact path"; the page-out already printed `recloud out ... same=0` (`frozen path=dirty`,
+  `census-gone=1`). It only selects the written page over the exact path.
+- **Cause [verified, log + code].** The 6 differing lines are native-only effects `2da18f83:00000001:d1e6729e` slotted (slot
+  `0x318A282C`) to 5 `Door*Tomb` doors and one `DoorSingleExteriorCountry`. `RcLine` names a slotted effect by owner + effect
+  (`FX<owner>.<instance>`). At the page-in the same ids (`FFD200F633111500/540/550/560/580/5A0`) are live again, so counts and the
+  identity objdiff agree (`basis=identity missing=0 extra=0 nativeonly=6`), but `Slots.GetParentId` is invalid, so they are named by
+  raw id: same objects, slot parent lost. `recloud fx-restore ... lost=6 offlist=0 restored=0 failed=0` restores nothing: no script
+  field on a door holds this effect (`RcFxOf` finds none), so the §121 `PersistPostLoad` path cannot reach it. The coin piles' and
+  fountains' script effects in the same lot come back slotted (`fx-diag stage=finish`).
+- **Pre-existing, not the keep kinds.** Kind 5 wrote `keepkind ... named warp` rows only for 5 other lots; the Temple is no keep-kind
+  lot and Egypt has no ports (kind 4). The same lot failed the same way on the 12-09 `fix2g` roundtrip
+  (`world-ep-fix2g-rerun-1209-ea ... egypt-clouded-roundtrip-1208l-sp-ea-fix2g`: `fx-restore lost=4`, `grew=4`, 4 of the same doors),
+  and §213 saw one on Chateau du Landgraab's `DoorSingleExteriorCountry` (France). The 12-09 `fix2` sweep passed this lot (`census=equal
+  objects=500/500 same=0`) with no `D1E6729E` effect live at all (0 lines in that log), so the passes are runs where the doors had
+  no effect up [inferred: what lights the door effect is not read].
+- **Not the §219 identity class.** Ids survive; only the slot link is lost (docs/1000 R8, `N` rows "kept with its slot parent id").
+  §219 (`feature/clouded-identity-keep-1211`) leaves `RcLine` / `LostFx` / `RcRestoreFx` unchanged and its ledger feeds only
+  `RcReloadSame`; `ea-identity-keep-1211` holds no Egypt job (France, China, TB, SV). It would not cover this lot.
+- **Fix needed (not built).** At the page-out record each native-only slotted effect as id -> (parent, slot); at the page-in re-slot a
+  live, unslotted id to its recorded parent before the census, or have the native page restore the slot link. Needs the native
+  re-slot call verified for a script-less effect first (ledger entry + probe); no household impact (re-clouded lots never hold one).
+- **Queue.** `ea-pins-keep-egypt-rerun1-1211` (not armed), for after that fix; without it the Temple fails again.
+
 ### 217.9 Not built yet
 
 Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other
