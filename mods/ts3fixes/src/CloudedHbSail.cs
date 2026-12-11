@@ -109,14 +109,14 @@ namespace Ts3Fixes
         static bool HsDeckBorn(Houseboat h) { return h != null && CbIndex(h.GetHouseboatLotId()) >= 0; }
 
         // ---- stand-in sail alarm: EA's NpcMovePortCallback re-armed and returned (no crew on a born deck); mirror its odds ----
-        static void HsStandIn(Houseboat h)
+        static void HsStandIn(Houseboat h, bool force)
         {
             if (!HsOn() || !HsDeckBorn(h) || sHsTrips.ContainsKey(h.ObjectId.Value)) return;
             Lot l = h.GetHouseboatLot();
             Household hh = l == null ? null : l.Household;
             if (hh == null || HbHullHousehold(h)) return;
             bool atSea = h.CurrentStatus == Houseboat.Status.StationaryAtSea;
-            bool fires = HbSailCore.Fires(RandomUtil.GetFloat(1f), HbSailCore.kDailyChance);
+            bool fires = force || HbSailCore.Fires(RandomUtil.GetFloat(1f), HbSailCore.kDailyChance);
             if (!fires && !atSea) return;
             PatchCounters()[kHsRolls]++;
             Lot dest = fires ? Helm.GetRandomValidPortForHousehold(hh) : null;
@@ -159,6 +159,56 @@ namespace Ts3Fixes
             foreach (Houseboat b in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
                 if (b != null && b != me && !b.HasBeenDestroyed && b.GetPortGangway() == g) return true;
             return false;
+        }
+
+        // ---- test entry (reflect_call Ts3Fixes.Fixes.HbSailCheck), read-only except "sail" ----
+        //   "status": the 6251-6264 counters and the running trips.  "sail": the stand-in roll forced on the first docked born-deck NPC
+        //   hull (same gate as the alarm, one trip).  "helm": our hand-off label next to EA's own name from a live helm, per EA helm entry.
+        public static string HbSailCheck(string op)
+        {
+            try
+            {
+                if (op == "status")
+                {
+                    int[] c = PatchCounters();
+                    return "hbsail: status trips=" + c[kHsTrips] + " refused=" + c[kHsRefused] + " arrived=" + c[kHsArrived] + " failed=" + c[kHsFailed] + " savesnap=" + c[kHsSaveSnap]
+                        + " rolls=" + c[kHsRolls] + " doublebook=" + c[kHsDoubleBook] + " disposepage=" + c[kHsDisposePage] + " handpushed=" + c[kHsHandPushed] + " handdropped=" + c[kHsHandDropped]
+                        + " h0=" + c[kHsH0] + " kept=" + c[kHsKept] + " running=" + sHsTrips.Count;
+                }
+                if (op == "sail")
+                {
+                    if (!HsOn()) return "hbsail: sail REFUSED switch off";
+                    foreach (Houseboat h in Sims3.Gameplay.Queries.GetObjects<Houseboat>())
+                    {
+                        if (h == null || h.HasBeenDestroyed || !h.IsDocked || !HsDeckBorn(h) || HbHullHousehold(h)) continue;
+                        int before = PatchCounters()[kHsTrips] + PatchCounters()[kHsRefused];
+                        HsStandIn(h, true);
+                        if (PatchCounters()[kHsTrips] + PatchCounters()[kHsRefused] == before) continue;   // no pick or no household on this deck
+                        return "hbsail: sail forced hull=0x" + h.ObjectId.Value.ToString("X16") + " trips=" + PatchCounters()[kHsTrips] + " refused=" + PatchCounters()[kHsRefused];
+                    }
+                    return "hbsail: sail REFUSED no docked NPC hull with a born deck";
+                }
+                if (op == "helm")
+                {
+                    Sim a = Sim.ActiveActor;
+                    Helm real = null;
+                    foreach (Helm hm in Sims3.Gameplay.Queries.GetObjects<Helm>()) { real = hm; break; }
+                    if (a == null || real == null) return "hbsail: helm REFUSED no active Sim or no live helm";
+                    int n = 0, bad = 0; string all = "";
+                    foreach (InteractionDefinition d in HsHelmDefs())
+                    {
+                        string ours = HsEaName(a, null, d);
+                        string ea = null;
+                        try { ea = d.GetInteractionName(a, real, new InteractionObjectPair(d, real)); } catch (Exception) { }
+                        bool same = !string.IsNullOrEmpty(ours) && ours == ea;
+                        n++; if (!same) bad++;
+                        all += " [" + d.GetType().Name + " ours='" + ours + "' ea='" + ea + "']";
+                    }
+                    return "hbsail: helm labels defs=" + n + " differ=" + bad + all;
+                }
+                return "hbsail: unknown op " + op;
+            }
+            catch (Exception x) { return "hbsail: check " + op + " threw " + x.GetType().Name; }
         }
 
         // ---- trip: EA's own driverless LeavePort / ReturnToPort on a task fiber (both block on DoRoute) ----
@@ -252,7 +302,7 @@ namespace Ts3Fixes
             public void NpcMoveHook()
             {
                 NpcMoveOrig();
-                try { HsStandIn((Houseboat)(object)this); } catch (Exception x) { HsLog("hbsail: stand-in threw " + x.GetType().Name); }
+                try { HsStandIn((Houseboat)(object)this, false); } catch (Exception x) { HsLog("hbsail: stand-in threw " + x.GetType().Name); }
             }
             public void NpcMoveOrig() { }   // receives Houseboat.NpcMovePortCallback's original body
 
