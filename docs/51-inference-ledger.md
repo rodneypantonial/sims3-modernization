@@ -9686,3 +9686,10 @@ Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), 
 | I-803-4 | 410 §4.3 | `farsimnraas` matters only while NRaas StoryProgression is loaded, so the gate checks it only when `FsnSp() < 0` | FS-14 stand-down read in FarSimNraas.cs [verified, code]; the effect on installs without NRaas inferred | gate line on BP (no NRaas): `far gate open` with `farsimnraas` off | open | closed on farsimnraas | inferred |
 
 Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 6247 gate first-missing index, 6248 kept total; `unloaddesimfarsave` default ON, acts only with the gate open). Queues `clouded-far-gate-1208y`, `clouded-savematrix-1208y` (NOT RUN).
+
+## 813. In-play re-cloud trigger (2026-12-11, docs/416; built, not run)
+
+| Id | Doc | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-813-1 | 416 §1 | 30 s idle under memory pressure is enough relief without thrash | none, chosen | mem-tight job: outs > 0, no lot re-clouded twice in 5 min | outs, no thrash | thrash | inferred |
+| I-813-2 | 416 §1 | Beyond 370 m of anchors and 390 m of the camera a lot is not paged back by the ring or must-load within 120 s | PreloadCore radii [verified, code] | auto job: no page-in of an auto-out lot within 120 s without a household approach | none | page-in | inferred |

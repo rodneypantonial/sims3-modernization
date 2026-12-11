@@ -124,6 +124,7 @@ namespace Ts3Fixes
         static void RcWorldLoaded()
         {
             sRcNative = -1;
+            RtReset();   // docs/416
             sWsTags.Clear(); sSpMadeBy.Clear(); sWsScope = 0; sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
@@ -2115,6 +2116,7 @@ namespace Ts3Fixes
         static string RcHarness(string op)
         {
             sRcOp = new RcWalk();
+            if (!op.StartsWith("recloud-auto:")) sRtHarnessAt = CbNowUs();   // docs/416: a repro owns the re-cloud job; the in-play trigger waits
             try { return RcHarnessOp(op); }
             finally { sRcOp = null; }
         }
@@ -2122,6 +2124,7 @@ namespace Ts3Fixes
         static string RcHarnessOp(string op)
         {
             if (op == "recloud-status") return RcStatus();
+            if (op.StartsWith("recloud-auto:")) return RtHarness(op.Substring(13));   // docs/416 in-play trigger (test only)
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();
             if (op == "recloud-fill" || op.StartsWith("recloud-fill:")) return RcFillOp(op == "recloud-fill" ? null : op.Substring(13));
