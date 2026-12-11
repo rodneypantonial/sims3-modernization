@@ -385,8 +385,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCarrySave value="True" />
     <kCloudedFrozenPageOut value="True" />
     <kCloudedModGuardLog value="True" />
-    <kCloudedModGuardG1 value="False" />
-    <kCloudedModGuardG2 value="False" />
+    <kCloudedModGuardG1 value="True" />
+    <kCloudedModGuardG2 value="True" />
     <kCloudedCensus value="True" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />

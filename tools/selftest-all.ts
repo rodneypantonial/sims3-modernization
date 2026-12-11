@@ -165,7 +165,6 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/epcensus/run.ts': CSC,
   'tools/selftest/cloudedworldtypes/run.ts': CSC,
   'tools/selftest/cloudedtimestatue/run.ts': CSC,
-  'tools/selftest/csldeferredcatchup/run.ts': CSC,
   'tools/selftest/rhlive/run.ts': CSC,
   'tools/selftest/careerssettle/run.ts': CSC,
   'tools/selftest/keepidentity/run.ts': CSC,
@@ -365,6 +364,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 
 const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/cloudedcensusflags/run.ts': 420, // csc per core mutant: 117 mutants over 6 areas (~3-4 min alone, docs/393 gap 4)
+  'tools/selftest/rhhousehold/run.ts': 240, // csc per mutant: rhgate 58 core + 81 game mutants (fold 1208z), 47 s alone, over 60 s beside other csc checks
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
   'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
@@ -587,17 +587,16 @@ async function main() {
     console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)`);
     if (st !== 'PASS') console.log(tail(r.out));
   };
-  // the rewind toy selftest has wall-clock asserts (settle/gone/steady ms): 62 s instead of ~35 s and a FAIL beside 4 csc builds
-  // (2026-12-06), so it runs alone first, before the other TIMING lanes start
-  const EXCLUSIVE = ['tools/harness/rewind-smoke.ts'];
-  const heavy = (f: string) => !!TIMEOUT_S[f] && !EXCLUSIVE.includes(f);
+  const heavy = (f: string) => !!TIMEOUT_S[f];
   const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 };
   let release = () => {};
   const tPure = Date.now(); let pureS = 0;
   await runPhases({ files: checks, isPure, lock: lockOpts, noLock: !!values['no-lock'],
     runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); },
     onLock: r => { release = r; for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { release(); process.exit(130); }); process.on('exit', () => release()); },
-    runTiming: async fs => { await pool(fs.filter(f => EXCLUSIVE.includes(f)), 1, check); await Promise.all([pool(fs.filter(heavy), 1, check), pool(fs.filter(f => !heavy(f) && !EXCLUSIVE.includes(f)), 3, check)]); } });
+    // the rewind toy selftest has wall-clock asserts (settle/gone/steady ms): 62 s instead of ~35 s and a FAIL beside 4 csc builds
+    // (2026-12-06), so it runs alone first in the timing phase, before the lanes start
+    runTiming: async fs => { const EXCLUSIVE = ['tools/harness/rewind-smoke.ts']; await pool(fs.filter(f => EXCLUSIVE.includes(f)), 1, check); fs = fs.filter(f => !EXCLUSIVE.includes(f)); await Promise.all([pool(fs.filter(heavy), 1, check), pool(fs.filter(f => !heavy(f)), 3, check)]); } });
   const nPure = checks.filter(isPure).length;
   console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${checks.length - nPure} TIMING (lock)`);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
