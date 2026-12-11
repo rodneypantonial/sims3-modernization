@@ -33,6 +33,11 @@ function checks(f: F): [string, boolean][] {
     ['§219.7: data-object snapshot before EA StartupComplete', (() => { const h = f.born.indexOf('public static void WbCompleteHook()'); const s1 = f.born.indexOf('CbWbdSnapTake();', h), o = f.born.indexOf('WbCompleteOrig();', h); return h >= 0 && s1 > h && o > s1; })()],
     ['§219.7: keep cloud list adds the snapshot ids', f.born.includes('foreach (ulong[] w in sCbWbdSnap)') && f.born.includes('if (CloudedCore.KeepCloudWbd(w[1] == lot.LotId, w[1] == 0, w[1] == 0 && w[2] == lot.LotId)) { cloud.Add(id); sCbKeepWbd++; }')],
     ['§219.7: on-lot or off-lot-standing-here rule', /public static bool KeepCloudWbd\(bool onThisLot, bool offAnyLot, bool standsHere\)\s*\{\s*return onThisLot \|\| \(offAnyLot && standsHere\);/.test(f.core)],
+    // §219.9: France r2 A170 door twin `tail=kept` (EA's tail skipped it): the spot rule on the live W originals drops the twin
+    ['§219.9: keep rows drop the twin EA\'s tail kept', f.born.includes('else CbDropKeepTwins(lot, id, dropped);')],
+    ['§219.9: the paired lot object (twin) is destroyed, not the original', f.born.includes('tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i]));') && f.born.includes('try { tw.Destroy(); }')],
+    ['§219.9: household or unknown-scope lot never touched', f.born.includes('if (lot == null || lot.Household != null || !sCbKeepLive.TryGetValue(id, out live) || live.Count == 0) return;')],
+    ['§219.9: drop line', f.born.includes('CbDiag("cloudedborn: keep-twin drop lot=0x"')],
   ];
 }
 let bad = 0;
@@ -52,6 +57,9 @@ const mutants: [string, (f: F) => F][] = [
   ['snapshot after EA destroy (the §213 foldfd bug)', f => ({ ...f, born: f.born.replace(/(\n\s+try \{ if \(ShortcutOn\("cloudedborn"\)\) CbWbdSnapTake\(\);[^\n]*)(\n\s+WbCompleteOrig\(\);)/, '$2$1') })],
   ['keep list ignores the snapshot', f => ({ ...f, born: f.born.replace('{ cloud.Add(id); sCbKeepWbd++; }', '{ sCbKeepWbd++; }') })],
   ['off-lot data object not adopted', f => ({ ...f, core: f.core.replace('return onThisLot || (offAnyLot && standsHere);', 'return onThisLot;') })],
+  ['§219.9: kept twin not dropped (France r2 extra door)', f => ({ ...f, born: f.born.replace('else CbDropKeepTwins(lot, id, dropped);', '') })],
+  ['§219.9: original dropped instead of the twin', f => ({ ...f, born: f.born.replace('tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i]));', 'tw = w[i];') })],
+  ['§219.9: household lot touched', f => ({ ...f, born: f.born.replace('if (lot == null || lot.Household != null || !sCbKeepLive', 'if (lot == null || !sCbKeepLive') })],
 ];
 for (const [name, m] of mutants) {
   const f2 = m(files);

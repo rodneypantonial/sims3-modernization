@@ -1237,6 +1237,14 @@ namespace Ts3Fixes
         // check still reads differs (fails closed), nothing is destroyed here. Once per page-in, flat arrays.
         static int CbSpotTwins(ulong id, List<GameObject> kept, List<ulong> lotIds)
         {
+            ulong[] pair = new ulong[kept.Count];
+            int twins = CbSpotPair(kept, lotIds, pair);
+            if (twins > 0) { CloudedCore.IdLedger led = CbLedger(id); for (int i = 0; i < kept.Count; i++) if (pair[i] != 0) led.Alias[pair[i]] = kept[i].ObjectId.Value; }
+            return twins;
+        }
+        // pair[i] = the lot id kept[i] pairs with by the docs/1000 spot rule (key, level, spot), 0 none
+        static int CbSpotPair(List<GameObject> kept, List<ulong> lotIds, ulong[] pair)
+        {
             int n = kept.Count;
             if (n == 0) return 0;
             ulong[] sI = new ulong[n]; string[] sK = new string[n]; int[] sL = new int[n]; float[][] sP = new float[n][];
@@ -1252,10 +1260,40 @@ namespace Ts3Fixes
                 try { l = GameObject.GetObject<GameObject>(new ObjectGuid(lI[j])); } catch (Exception) { }
                 if (l != null && !l.HasBeenDestroyed) { lL[j] = l.Level; Vector3 p = l.Position; lP[j] = new float[] { p.x, p.y, p.z }; }
             }
-            ulong[] pair = new ulong[n];
-            int twins = CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);
-            if (twins > 0) { CloudedCore.IdLedger led = CbLedger(id); for (int i = 0; i < n; i++) if (pair[i] != 0) led.Alias[pair[i]] = sI[i]; }
-            return twins;
+            return CloudedCore.SpotTwins(sI, sK, sL, sP, lI, lK, lL, lP, pair);
+        }
+
+        // docs/370 §219.9: a keep-row twin EA's tail kept (France Alexis's Relics 0xB128002B8215A170: original 0x6C11002BB3E7A250 live,
+        // its twin `tail=kept`, `differs .. extra DoorDoubleAsianGardenArch2x1`). The §219.2 spot rule on the row's live W originals:
+        // a lot object that is no W row with the original's key, level and spot is the twin and is destroyed; the original stays.
+        // Community keep rows only: a lot with a household, or of unknown scope (null), is never touched; a twin in use is left.
+        static int sCbKeepTwinDrops;
+        static void CbDropKeepTwins(Lot lot, ulong id, List<ObjectGuid> dropped)
+        {
+            Dictionary<ulong, bool> live;
+            if (lot == null || lot.Household != null || !sCbKeepLive.TryGetValue(id, out live) || live.Count == 0) return;
+            List<GameObject> w = new List<GameObject>();
+            foreach (ulong o in live.Keys)
+            {
+                GameObject g = null;
+                try { g = GameObject.GetObject<GameObject>(new ObjectGuid(o)); } catch (Exception) { }
+                if (g != null && !g.HasBeenDestroyed && g.LotCurrent == lot) w.Add(g);
+            }
+            if (w.Count == 0) return;
+            List<ulong> lotIds = new List<ulong>();
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed) lotIds.Add(g.ObjectId.Value);
+            ulong[] pair = new ulong[w.Count];
+            if (CbSpotPair(w, lotIds, pair) == 0) return;
+            for (int i = 0; i < w.Count; i++)
+            {
+                if (pair[i] == 0) continue;
+                GameObject tw = null;
+                try { tw = GameObject.GetObject<GameObject>(new ObjectGuid(pair[i])); } catch (Exception) { }
+                if (tw == null || tw.HasBeenDestroyed || (tw.ActorsUsingMe != null && tw.ActorsUsingMe.Count > 0)) continue;
+                try { tw.Destroy(); } catch (Exception) { continue; }
+                dropped.Add(tw.ObjectId); sCbKeepTwinDrops++;
+                CbDiag("cloudedborn: keep-twin drop lot=0x" + id.ToString("X16") + " kept=0x" + w[i].ObjectId.Value.ToString("X16") + " dropped=0x" + pair[i].ToString("X16") + " class " + tw.GetType().Name + " n=" + sCbKeepTwinDrops);
+            }
         }
         static string CbKeyOf(ulong o) { try { return World.ObjectGetProductKey(new ObjectGuid(o)).ToString(); } catch (Exception) { return null; } }
 
@@ -1272,6 +1310,7 @@ namespace Ts3Fixes
             // helper, so each record adopted its layer copy by id; position = pre-existing helpers paired by class + spot (fallback)
             uint bits = 0; try { bits = CloudedIc.Expect(Lo(id), Hi(id), 4); } catch (Exception) { }
             if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);   // §211 plain rows only; keep rows: §219 live-id rule never re-creates a live id
+            else CbDropKeepTwins(lot, id, dropped);   // §219.9: a twin EA's tail kept
             if (!sCbArch.TryGetValue(id, out ids))
             {
                 CbDiag("cloudedborn: pairing lot=0x" + id.ToString("X16") + " path=" + ((bits & 0x80000000u) != 0 ? "defer" : "none") + " defer=0x" + (bits & 0x7FFFFFFFu).ToString("X"));
