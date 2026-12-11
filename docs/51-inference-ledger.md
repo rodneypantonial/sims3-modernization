@@ -9686,3 +9686,10 @@ Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), 
 | I-803-4 | 410 §4.3 | `farsimnraas` matters only while NRaas StoryProgression is loaded, so the gate checks it only when `FsnSp() < 0` | FS-14 stand-down read in FarSimNraas.cs [verified, code]; the effect on installs without NRaas inferred | gate line on BP (no NRaas): `far gate open` with `farsimnraas` off | open | closed on farsimnraas | inferred |
 
 Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 6247 gate first-missing index, 6248 kept total; `unloaddesimfarsave` default ON, acts only with the gate open). Queues `clouded-far-gate-1208y`, `clouded-savematrix-1208y` (NOT RUN).
+
+## 809. FO-6 page-in oracle (2026-12-11, docs/385 §9, far-stack step 3; built, not run)
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-809-1 | 385 §9 | `FaModelRow` with the timer's raw due tick gives FO-6 the same start state at page-in as at an FO-4 park (food quality stage, dish, trash age from the armed callback name) | reader reused unchanged; FO-7 seeded proof compared EA vs model for the same three classes in farstack runs [verified doc]; page-in use not run | `ea-fo6-oracle-1211`: summary `rows=` > 0, `refused` below rows | rows > 0, equal > 0 | every row refused, or a `pre threw` line | inferred |
+| I-809-2 | 385 §9 | A clouded sweep pages in lots with overdue food / dish / trash timers on an EA world (Moonlight Falls) | sweep repro read; timers on venue / NPC lots not counted | same job | at least one `rows=` >= 1 | rows=0 on every page-in (then the long-dt job) | inferred |
+| I-809-3 | 385 §9 | Diffs come from catch-up policy (GC-9 once-fire, end-state damping), not from reader errors | policies read in CloudedCatchUp.cs / docs/403 [verified code]; no run | same job: diff lines per class against the policy that fired (`mechanisms=` of the same lot) | each diff explained by a fired policy | a diff with no matching mechanism | inferred |

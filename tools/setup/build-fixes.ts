@@ -522,6 +522,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarObjLot value="False" />
     <kFarObjLotShadow value="False" />
     <kFarObjApply value="False" />
+    <kFarFo6Oracle value="False" />
     <kFarObjFire value="False" />
     <kFarObjPulseProbe value="False" />
     <kDeadRefConvo value="True" />
