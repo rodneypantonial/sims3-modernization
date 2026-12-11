@@ -1035,7 +1035,7 @@ namespace Ts3Fixes
                         // an object paged in earlier in this call is bound but has not run PostLoad: GetProxy answers null for it, EA's
                         // own load path asks GetProxyPreInit (a unit's deck reads its dock's objects: 1208y unresolved=26)
                         ObjectGuid og = new ObjectGuid(id);
-                        IScriptProxy p = Simulator.GetProxy(og) ?? Simulator.GetProxyPreInit(og); live = p == null ? null : p.Target; byRef = sRcTokObject; break;
+                        IScriptProxy p = CloudedHouseboatsCore.Fallback(Simulator.GetProxy(og), Simulator.GetProxyPreInit(og)); live = p == null ? null : p.Target; byRef = sRcTokObject; break;
                     }
                 case RecloudCore.kTokSim:
                     { SimDescription d = SimDescription.Find(id); live = d == null ? null : d.CreatedSim; byRef = sRcTokSim; break; }

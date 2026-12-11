@@ -97,6 +97,21 @@ static class CloudedHouseboatsTest
         Check(CloudedHouseboatsCore.FeedLot(false, false) && !CloudedHouseboatsCore.FeedLot(true, false) && !CloudedHouseboatsCore.FeedLot(false, true), "camera near dock or deck");
         Check(CloudedHouseboatsCore.DepartPageIn(1000, 850) && !CloudedHouseboatsCore.DepartPageIn(1000, 849) && CloudedHouseboatsCore.DepartPageIn(1000, 1100), "pages in one lead before the alarm");
 
+        // early page-in keeps the original sail time
+        Check(CloudedHouseboatsCore.RearmMinutes(1000, 850) == 150f, "re-arm with the minutes left");
+        Check(CloudedHouseboatsCore.RearmMinutes(1000, 1000) == 0f && CloudedHouseboatsCore.RearmMinutes(1000, 1200) == 0f, "due passed: leave the fresh roll");
+        Check(CloudedHouseboatsCore.RearmMinutes(1000, 999.5) == 0f && CloudedHouseboatsCore.RearmMinutes(1000, 998.5) > 0f, "under 1 minute left: leave it");
+
+        // GetProxyPreInit fallback: a dock whose objects (and the objects its containers hold) are bound but not through PostLoad
+        var live = new System.Collections.Generic.Dictionary<int, string>();   // GetProxy: empty before PostLoad
+        var pre = new System.Collections.Generic.Dictionary<int, string> { { 1, "deck" }, { 2, "gangway" }, { 3, "chest" }, { 4, "inChest" } };
+        int[] tokens = { 1, 2, 3, 4 }; int lost = 0;   // 4 is held by 3 (a container)
+        foreach (int t in tokens) { string a1, b1; live.TryGetValue(t, out a1); pre.TryGetValue(t, out b1); if (CloudedHouseboatsCore.Fallback(a1, b1) == null) lost++; }
+        Check(lost == 0, "no dock reference lost, containers included");
+        live[2] = "gangwayLive";
+        Check(CloudedHouseboatsCore.Fallback(live[2], pre[2]) == "gangwayLive", "a live proxy wins over pre-init");
+        Check(CloudedHouseboatsCore.Fallback<string>(null, null) == null, "neither: unresolved stays null (counted, fails the page-in check)");
+
         Console.WriteLine(fails == 0 ? "cloudedhouseboats ok" : fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

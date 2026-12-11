@@ -20,10 +20,12 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sHlTried = new Dictionary<ulong, bool>();      // port lots whose op ran this load
         static readonly Dictionary<ulong, double> sHlDue = new Dictionary<ulong, double>();    // clouded port lot -> sim minute its boat's alarm was due
         static ulong sHlOp;        // the port lot whose feed op runs (RcUnitRun requires its visual)
+        static readonly Dictionary<ulong, double> sHlRearm = new Dictionary<ulong, double>();   // paged in early: original sail time to put back
+        static int sHlRearmTries;
         static long sHlDueAt;
         static double sHlNextScan;
 
-        static void HlReset() { sHlTried.Clear(); sHlDue.Clear(); sHlOp = 0; sHlDueAt = 0; sHlNextScan = 0; }
+        static void HlReset() { sHlTried.Clear(); sHlDue.Clear(); sHlRearm.Clear(); sHlRearmTries = 0; sHlOp = 0; sHlDueAt = 0; sHlNextScan = 0; }
 
         static double HlNow() { return SimClock.ElapsedTime(TimeUnit.Minutes); }
 
@@ -44,6 +46,29 @@ namespace Ts3Fixes
             catch (Exception) { sHlDue[portId] = HlNow(); }   // unknown = due now: pages back in
         }
 
+        // the lot paged in early: its hull's OnStartup rolled a new sail alarm; put the original due time back (in memory, never saved)
+        static bool HlRearm(ulong portId, double due, double now)
+        {
+            try
+            {
+                float min = CloudedHouseboatsCore.RearmMinutes(due, now);
+                Lot port = LotManager.GetLot(portId);
+                MethodInfo cb = typeof(Houseboat).GetMethod("NpcMovePortCallback", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (min <= 0f || sHbMoveAlarm == null || cb == null) return true;   // nothing to keep
+                if (port == null) return false;
+                foreach (Houseboat h in port.GetObjects<Houseboat>())
+                {
+                    if (h == null || h.HasBeenDestroyed || !h.IsDocked || (AlarmHandle)sHbMoveAlarm.GetValue(h) == AlarmHandle.kInvalidHandle) continue;
+                    h.RemoveAlarm((AlarmHandle)sHbMoveAlarm.GetValue(h));
+                    sHbMoveAlarm.SetValue(h, h.AddAlarm(min, TimeUnit.Minutes, (AlarmTimerCallback)Fixes.Bind(typeof(AlarmTimerCallback), h, cb), "Npc move port alarm", AlarmType.NeverPersisted));
+                    HbLog("cloudedhouseboats: live sail alarm kept port=0x" + portId.ToString("X16") + " in " + min + " min");
+                    return true;
+                }
+            }
+            catch (Exception) { return true; }   // the fresh roll stands (NPC boat only)
+            return false;   // hull not bound yet: again next step
+        }
+
         static bool HlCamNear(Lot l)
         {
             return l == null || CldNear(CameraController.GetTarget(), l) || CldNear(CameraController.GetPosition(), l);
@@ -53,13 +78,20 @@ namespace Ts3Fixes
         {
             if (!RcUnitsOn()) return;
             if (RcPaused() || sSaveBarrier || SaveInProgress()) return;
+            if (sHlRearm.Count > 0 && ++sHlRearmTries % 5 == 0)
+            {
+                double now1 = HlNow();
+                foreach (ulong port in new List<ulong>(sHlRearm.Keys))
+                    if (HlRearm(port, sHlRearm[port], now1) || sHlRearmTries > 400) sHlRearm.Remove(port);
+                if (sHlRearm.Count == 0) sHlRearmTries = 0;
+            }
             if (sHlDue.Count > 0)
             {
                 double now0 = HlNow();
                 foreach (ulong port in new List<ulong>(sHlDue.Keys))
                 {
                     if (sRcJob != null) break;   // the op may still be taking this unit out
-                    if (!RcIsOut(port)) { sHlDue.Remove(port); continue; }
+                    if (!RcIsOut(port)) { sHlRearm[port] = sHlDue[port]; sHlDue.Remove(port); continue; }
                     if (CloudedHouseboatsCore.DepartPageIn(sHlDue[port], now0)) CbPageIn(port, "houseboat departure");   // false = again next step
                 }
             }

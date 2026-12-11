@@ -112,6 +112,11 @@ namespace Ts3Fixes
         public static bool FeedLot(bool dockNear, bool deckNear) { return !dockNear && !deckNear; }
         // a clouded boat pages in one lead before its sail alarm was due
         public static bool DepartPageIn(double dueMinute, double nowMinute) { return dueMinute - nowMinute <= kDepartLeadMinutes; }
+        // an early page-in re-arms EA's sail alarm at OnStartup with a fresh roll: put the original due time back (memory only, never the save).
+        // minutes to re-arm with, 0 = leave it (due passed or within the 1-minute floor: the fresh roll is no later than vanilla would be)
+        public static float RearmMinutes(double dueMinute, double nowMinute) { double left = dueMinute - nowMinute; return left > 1.0 ? (float)left : 0f; }
+        // a deck's tokens: a dock object bound but not yet through PostLoad answers null to GetProxy, EA's own load path asks GetProxyPreInit
+        public static T Fallback<T>(T proxy, T preInit) where T : class { return proxy != null ? proxy : preInit; }
 
         // ---- unit re-cloud (docs/370 §78.2, switch cloudedrecloudunits, default off) ----
 

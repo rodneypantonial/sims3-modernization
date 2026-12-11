@@ -65,7 +65,7 @@ const need: [string, string, string][] = [
   [rc, 'if (RcUnitLifted(lot.LotId)) return null;', 'unit refusal lifted only for the op members'],
   [rc, 'string hullWhy = RcHullsOut(vector);', 'hull detach before the port destroys'],
   [rc, 'RcHullRebind();', 'rebind on page-in'],
-  [rc, 'Simulator.GetProxy(og) ?? Simulator.GetProxyPreInit(og)', 'tokens resolve objects paged in but not yet started'],
+  [rc, 'CloudedHouseboatsCore.Fallback(Simulator.GetProxy(og), Simulator.GetProxyPreInit(og))', 'tokens resolve objects paged in but not yet started'],
   [born, 'HlStep();', 'live feed step'],
   [unit, 'if (sHlOp == portId && vis <= 0)', 'live feed refuses without the visual'],
   // docs/370 §206: a live hull whose gangway EA disposed gets its port back after the unit page-in
@@ -118,6 +118,12 @@ const mutants: [string, string, string][] = [
   ['feed: deck near', '!dockNear && !deckNear', '!dockNear'],
   ['departure page-in late', 'dueMinute - nowMinute <= kDepart', 'dueMinute - nowMinute < kDepart'],
   ['lead shortened', 'kDepartLeadMinutes = 150;', 'kDepartLeadMinutes = 60;'],
+  ['rearm floor dropped', 'return left > 1.0 ? (float)left : 0f;', 'return (float)left;'],
+  ['rearm floor off by one', 'left > 1.0 ?', 'left > 2.0 ?'],
+  ['rearm wrong sign', 'double left = dueMinute - nowMinute; return left', 'double left = nowMinute - dueMinute; return left'],
+  ['fallback ignores pre-init', 'return proxy != null ? proxy : preInit;', 'return proxy;'],
+  ['fallback pre-init only', 'return proxy != null ? proxy : preInit;', 'return preInit;'],
+  ['fallback wrong winner', 'return proxy != null ? proxy : preInit;', 'return preInit != null ? preInit : proxy;'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
