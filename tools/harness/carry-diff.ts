@@ -2,8 +2,9 @@
 //   carry_diff {name, minLots?}   every lot ts3native logged "OK   clouded: carry write lot=0x..." for is read back from the new
 //   save <user>\Saves\<name>.sims3 and compared with the page-out cache (<user>\ts3native\lw\clouded\saveload-source.nhd, the held
 //   copy the carry read from) resource by resource:
-//     0x4D1A5589 lot record   byte-equal except the patched index fields (group index, each object's script index), found the way
-//                             native ClCarryIds / ClCarryBuild find them (clouded-carry.inl, ported below)
+//     0x4D1A5589 lot record   byte-equal except the patched index fields (group index, each scripted object's script and stack index), found
+//                             the way native ClCarryBuild finds them (clouded-carry.inl, ported below); every stack index of
+//                             the save must hold the same number (the carry's shared "not sleeping" entry)
 //     0x05ED1226 key table    byte-equal (the replay redoes the same local=1 inserts, I-827-4)
 //     0xB125533A lot+0x2D0    byte-equal (EA writes it from the live lot before our call, V-827-1), or absent in both
 // Read-only. Answer: "carrydiff <name> lots=N rec=a/N keys=b/N lotdata=c/N patched=W" (W = differing 4-byte index fields);
@@ -20,77 +21,98 @@ export const CARRY_OK = /OK {3}clouded: carry write lot=0x([0-9A-F]{16})/g;
 export const CARRY_FAIL = /FAIL clouded: carry write lot=0x([0-9A-F]{16})/;
 const SCRIPT_TYPE = 0x23177498;
 
-const rd = (b: Buffer, p: number) => b.readInt32LE(p);
-const rd64 = (b: Buffer, p: number) => b.readBigUInt64LE(p);
+const rd = (b: Buffer, p: number) => b.readInt32LE(p), ru = (b: Buffer, p: number) => b.readUInt32LE(p);
 
-// native ClCarryObjAt
-function objAt(r: Buffer, p: number, end: number): boolean {
-  if (p + 16 > end || rd(r, p + 8) !== 0xa) return false;
-  const nc = rd(r, p + 12) >>> 0;
-  if (nc < 1 || nc > 64 || p + 16 + 4 * nc + 6 > end) return false;
-  let s = 0;
-  for (let i = 0; i < nc; i++) s += (rd(r, p + 16 + 4 * i) >>> 0) === SCRIPT_TYPE ? 1 : 0;
-  return s === 1;
-}
-// native ClCarryIds: held object ids, ascending; string = refused
-function ids(r: Buffer): bigint[] | string {
-  if (r.length < 24) return 'short record';
-  let sec = 0, end = 0;
-  for (let p = 16; p + 16 <= r.length && !sec; p++) {
-    const len = rd(r, p - 8) >>> 0;
-    if (rd(r, p - 4) >= 1 && len >= 4 && p - 4 + len <= r.length && objAt(r, p, p - 4 + len)) sec = p, end = p - 4 + len;
+// every component type seen in real lot records (docs/51 V-827-11, native kClCarryTypes)
+const TYPES = new Set([0x54cb7ebb, 0x2954e734, 0xee17c6ad, SCRIPT_TYPE, 0x1a8feb14, 0x2ef1e401, 0xda6c50fd, 0x50b3d17c,
+  0xc807312a, 0x3fc40859, 0x461922c8, 0x3ae9a8e7, 0x22706efa, 0x61bd317c, 0xc602cd31, 0x80d91e9e]);
+
+// native ClCarryObjAt: an object header at p: where its component bodies start and its script components; null = none
+function objAt(r: Buffer, p: number, end: number): { body: number; scripts: number } | null {
+  if (p + 16 > end || rd(r, p + 8) !== 0xa) return null;
+  const nc = ru(r, p + 12);
+  if (nc < 1 || nc > 16 || p + 16 + 4 * nc + 6 > end) return null;
+  let scripts = 0;
+  for (let i = 0; i < nc; i++) {
+    const ty = ru(r, p + 16 + 4 * i);
+    if (!TYPES.has(ty)) return null;
+    if (ty === SCRIPT_TYPE) scripts++;
   }
-  if (!sec) return 'no object section';
-  const want = rd(r, sec - 4), out: bigint[] = [];
-  for (let p = sec; p + 16 <= end; p++) if (objAt(r, p, end)) { if (out.length >= want) return 'count differs'; out.push(rd64(r, p)); }
-  if (out.length !== want) return 'count differs';
-  out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  for (let i = 1; i < out.length; i++) if (out[i] === out[i - 1]) return 'id twice';
-  return out;
+  return { body: p + 16 + 4 * nc + 6, scripts };
 }
-// native ClCarryBuild: offsets of the group index and of each object's script index; string = refused
-export function patchFields(r: Buffer): { groupOff: number; offs: number[] } | string {
-  const id = ids(r);
-  if (typeof id === 'string') return id;
-  const has = new Set(id), n = id.length;
-  let sec = 0, end = 0;
-  for (let p = 16; p + 12 <= r.length && !sec; p++)
-    if (rd(r, p + 8) === 0xa && has.has(rd64(r, p)) && rd(r, p - 4) === n) {
-      const len = rd(r, p - 8) >>> 0;
-      if (len >= 4 && p - 4 + len <= r.length) sec = p, end = p - 4 + len;
+// native ClCarryScriptAt: class name length of the script part at q (0 only with both indexes -1), -1 = none
+function scriptAt(r: Buffer, q: number, end: number): number {
+  if (q + 17 > end || rd(r, q) !== 6) return -1;
+  const len = ru(r, q + 4);
+  if (q + 17 + len > end) return -1;
+  for (let i = 0; i < len; i++) if (r[q + 8 + i] < 0x21 || r[q + 8 + i] > 0x7e) return -1;
+  return len || (rd(r, q + 9) === -1 && rd(r, q + 13) === -1) ? len : -1;
+}
+// native ClCarryBuild: offsets of the group index and of each scripted object's script index (its stack index follows), class name
+// lengths, and the headers of objects whose script part is empty (no entry); string = refused
+export function patchFields(r: Buffer): { groupOff: number; offs: number[]; lens: number[]; empty: number[] } | string {
+  const n = r.length;
+  if (n < 8 || rd(r, 0) !== 20) return 'head';
+  let p = 4;
+  for (let k = 0; k < 2; k++) {
+    if (p + 4 > n) return 'head';
+    let c = ru(r, p);
+    for (p += 4; c; c--) {
+      if (p + 8 > n) return 'head';
+      p += 8 + 12 * ru(r, p + 4);
     }
-  if (!sec) return 'no object section';
-  const at: number[] = [];
-  for (let p = sec; p + 12 <= end; p++) if (rd(r, p + 8) === 0xa && has.has(rd64(r, p))) { if (at.length >= n) return 'id twice'; at.push(p); }
-  if (at.length !== n || at[0] !== sec) return 'id missing';
-  at.push(end);
-  const seen = new Set<bigint>(), offs: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const oid = rd64(r, at[i]);
-    if (seen.has(oid)) return 'id twice';
-    seen.add(oid);
-    let chains = 0, off = -1;
-    for (let q = at[i] + 12; q + 17 <= at[i + 1]; q++) {
-      if (rd(r, q) !== 6) continue;
-      const len = rd(r, q + 4) >>> 0;
-      if (q + 8 + len + 9 > at[i + 1]) continue;
-      chains++, off = q + 8 + len + 1;
-    }
-    if (chains !== 1) return `object ${oid.toString(16)} has ${chains} script chains`;
-    offs.push(off);
   }
-  return { groupOff: sec - 12, offs };
+  p += 16;
+  if (p + 20 > n || rd(r, p) || rd(r, p + 4)) return 'head';
+  const groupOff = p + 8, end = p + 16 + ru(r, p + 12), want = ru(r, p + 16), sec = p + 20;
+  if (end < sec || end + 4 > n) return 'head';
+  if (r.readUInt16LE(end) !== 0x101) return 'tail';
+  let e = end + 4;
+  for (let k = r.readUInt16LE(end + 2); k; k--) {
+    if (e + 8 > n) return 'tail';
+    e += 8 + ru(r, e + 4);
+  }
+  if (e !== n) return 'tail';
+  const offs: number[] = [], lens: number[] = [], empty: number[] = [];
+  let seen = 0;
+  for (let at = sec; at < end;) {
+    const h = objAt(r, at, end);
+    if (!h || ++seen > want) return 'object count';
+    let next = h.body, hits = 0;
+    while (next < end && !objAt(r, next, end)) next++;
+    for (let q = h.body; h.scripts && q + 17 <= next; q++) {
+      const len = scriptAt(r, q, next);
+      if (len < 0) continue;
+      hits++;
+      if (len) offs.push(q + 9 + len), lens.push(len); else empty.push(at);
+    }
+    if (h.scripts > 1 || hits !== h.scripts) return `object ${seen - 1} has ${hits} script parts`;
+    if (offs.length > 4096) return 'object count';
+    at = next;
+  }
+  if (seen !== want) return 'object count';
+  return offs.length ? { groupOff, offs, lens, empty } : 'nothing scripted';
 }
 
-// cached vs saved record: null = equal outside the patched fields (count of differing fields in w), else why not
-export function recDiff(cached: Buffer, saved: Buffer, w: { patched: number }): string | null {
+// cached vs saved record: null = equal outside the patched fields (count of differing fields in w), else why not. w.stack = the
+// stack index every carried object of this save must hold (set by the first one)
+export function recDiff(cached: Buffer, saved: Buffer, w: { patched: number; stack?: number }): string | null {
   if (cached.length !== saved.length) return `size ${saved.length} != cached ${cached.length}`;
   const f = patchFields(cached);
   if (typeof f === 'string') return `cached record refused: ${f}`;
-  const allowed = [f.groupOff, ...f.offs];
-  const inField = (p: number) => allowed.some(o => p >= o && p < o + 4);
-  for (let p = 0; p < cached.length; p++) if (cached[p] !== saved[p] && !inField(p)) return `byte 0x${p.toString(16)} differs outside the index fields`;
-  w.patched += allowed.filter(o => !cached.subarray(o, o + 4).equals(saved.subarray(o, o + 4))).length;
+  const allowed = new Set([f.groupOff, ...f.offs.flatMap(o => [o, o + 4])]);
+  for (let p = 0; p < cached.length;) {
+    if (allowed.has(p)) { if (rd(cached, p) !== rd(saved, p)) w.patched++; p += 4; continue; }
+    if (cached[p] !== saved[p]) return `byte 0x${p.toString(16)} differs outside the index fields`;
+    p++;
+  }
+  if (rd(saved, f.groupOff) < 0) return 'group index below 0';
+  for (const o of f.offs) {
+    if (rd(saved, o) < 0) return `script index at 0x${o.toString(16)} below 0`;
+    const st = rd(saved, o + 4);
+    w.stack ??= st;
+    if (st < 0 || st !== w.stack) return `stack index ${st} at 0x${(o + 4).toString(16)}, not the shared ${w.stack}`;
+  }
   return null;
 }
 
@@ -115,7 +137,7 @@ export function carryDiff(cachePkg: Buffer | null, savePkgs: Buffer[], log: stri
   if (!cachePkg) return { ok: false, error: `carrydiff ${name}: page-out cache saveload-source.nhd missing` };
   if (!savePkgs.length) return { ok: false, error: `carrydiff ${name}: no save package` };
   let rec = 0, keys = 0, lotdata = 0;
-  const w = { patched: 0 }, bad: string[] = [];
+  const w: { patched: number; stack?: number } = { patched: 0 }, bad: string[] = [];
   for (const hex of lots) {
     const inst = BigInt('0x' + hex);
     const c = resIn([cachePkg], T_REC, inst), s = resIn(savePkgs, T_REC, inst);
@@ -144,14 +166,16 @@ if (process.argv[2] === '--self-test') {
   const { writePackage } = await import('../dbpf.ts');
   const u32 = (v: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };
   const u64 = (v: bigint) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(v); return b; };
-  // record: 16 bytes head, group index, size, count, then objects {id, 0xA, nComp 1, script type, 3 handles, script chain}
-  const chain = (script: number) => Buffer.concat([u32(6), u32(3), Buffer.from('abc'), Buffer.from([0]), u32(script), u32(0xffffffff)]);
-  const obj = (id: bigint, script: number, extra = Buffer.alloc(0)) => Buffer.concat([u64(id), u32(0xa), u32(1), u32(SCRIPT_TYPE), Buffer.alloc(6, 0x11),
-    chain(script), extra, Buffer.alloc(5, 0x22)]);
-  const mkRec = (group: number, s1: number, s2: number, extra2 = Buffer.alloc(0)) => {
-    const body = Buffer.concat([obj(0x1001n, s1), obj(0x1002n, s2, extra2)]);
-    return Buffer.concat([Buffer.alloc(16, 0x33), u32(group), u32(body.length + 4), u32(2), body, Buffer.alloc(8, 0x44)]);
-  };
+  // record in the real layout (docs/51 V-827-11): head, two key tables, 16 bytes, two 0, group, span, count, objects, shared sections
+  const part = (script: number, stack: number, name = 'abc') => Buffer.concat([u32(6), u32(name.length), Buffer.from(name), Buffer.from([1]), u32(script), u32(stack)]);
+  const head = (id: bigint, ...types: number[]) => Buffer.concat([u64(id), u32(0xa), u32(types.length), ...types.map(u32), Buffer.alloc(6)]);
+  const obj = (id: bigint, body: Buffer, ...types: number[]) => Buffer.concat([head(id, ...types), Buffer.alloc(3, 0x11), body, Buffer.alloc(5, 0x22)]);
+  const PLAIN = 0x54cb7ebb, none = Buffer.alloc(0);
+  const wrap = (group: number, count: number, objs: Buffer) => Buffer.concat([u32(20), u32(1), u32(0x55), u32(1), Buffer.alloc(12, 0x33), u32(0), Buffer.alloc(16, 0x44), u32(0), u32(0),
+    u32(group), u32(objs.length + 4), u32(count), objs, Buffer.from([1, 1, 2, 0]), u32(0x77), u32(3), Buffer.alloc(3, 0x66), u32(0x78), u32(0)]);
+  // object 3 has no script component, object 4's script was gone at the save: neither has an entry
+  const mkRec = (group: number, s1: number, s2: number, st1 = 3, st2 = st1, body2 = part(s2, st2)) => wrap(group, 4, Buffer.concat([
+    obj(0x1001n, part(s1, st1), PLAIN, SCRIPT_TYPE), obj(0x1002n, body2, SCRIPT_TYPE), obj(0x1003n, none, PLAIN), obj(0x1004n, part(-1, -1, ''), SCRIPT_TYPE)]));
   const keyTab = Buffer.from([3, 0, 1, 0, 0, 0, 0]);
   const LOT = 0x00000000ABCD0001n;
   const pkg = (rec: Buffer, keys = keyTab, lotdata: Buffer | null = Buffer.from('lotdata')) => writePackage([
@@ -173,8 +197,17 @@ if (process.argv[2] === '--self-test') {
   const r2 = mkRec(3, 40, 41); r2[2] ^= 1;
   assert.match(carryDiff(cache, [pkg(r2)], log, 'S').error!, /rec=0\/1 .*byte 0x2 differs/);
   // the stack index (after the script index) is not an allowed field
-  const r3 = mkRec(7, 10, 11); r3.writeInt32LE(5, (f as any).offs[0] + 4);
-  assert.match(carryDiff(cache, [pkg(r3)], log, 'S').error!, /outside the index fields/);
+  const r3 = mkRec(3, 40, 41, 3, 5);
+  assert.match(carryDiff(cache, [pkg(r3)], log, 'S').error!, /stack index 5 .* not the shared 3/, 'one wrong stack index');
+  assert.match(carryDiff(cache, [pkg(mkRec(3, 40, 41, -1))], log, 'S').error!, /stack index -1/);
+  assert.match(carryDiff(cache, [pkg(mkRec(3, -1, 41))], log, 'S').error!, /script index .* below 0/);
+  assert.match(carryDiff(cache, [pkg(mkRec(-1, 40, 41))], log, 'S').error!, /group index below 0/);
+  assert.equal(recDiff(mkRec(7, 10, 11), mkRec(3, 40, 41), { patched: 0, stack: 3 }), null);
+  assert.match(recDiff(mkRec(7, 10, 11), mkRec(3, 40, 41), { patched: 0, stack: 9 })!, /not the shared 9/, 'one stack index for the whole save');
+  assert.match(carryDiff(pkg(mkRec(7, 10, 11, 1, 2)), [pkg(mkRec(3, 40, 41, 8))], log, 'S').result!, /patched=5$/, 'both stack indexes are patched fields');
+  // the empty script part keeps its -1s
+  const r4 = mkRec(3, 40, 41); r4.writeInt32LE(4, r4.lastIndexOf(Buffer.concat([u32(-1), u32(-1)])));
+  assert.match(carryDiff(cache, [pkg(r4)], log, 'S').error!, /outside the index fields/);
   // size differs, key table differs, lot data differs / missing, both missing ok
   assert.match(carryDiff(cache, [pkg(Buffer.concat([mkRec(7, 10, 11), Buffer.alloc(1)]))], log, 'S').error!, /size/);
   assert.match(carryDiff(cache, [pkg(mkRec(7, 10, 11), Buffer.from([3, 0, 1, 1, 0, 0, 0]))], log, 'S').error!, /keys=0\/1 .*keys: differ/);
@@ -187,9 +220,23 @@ if (process.argv[2] === '--self-test') {
   assert.match(carryDiff(cache, [cache], 'nothing carried', 'S').error!, /0 carried lots < 1 \(hollow\)/);
   assert.match(carryDiff(cache, [cache], log + 'FAIL clouded: carry write lot=0x00000000ABCD0001 emit=0 patch=-5: x\n', 'S').error!, /FAIL carry write/);
   assert.match(carryDiff(cache, [], log, 'S').error!, /no save package/);
-  // a record with two script chains in one object is refused, never compared loosely
-  assert.match(String(patchFields(mkRec(7, 10, 11, chain(12)))), /2 script chains/, 'two chains refused');
-  assert.match(carryDiff(pkg(mkRec(7, 10, 11, chain(12))), [pkg(mkRec(7, 10, 11, chain(12)))], log, 'S').error!, /cached record refused/);
+  // records native refuses, never compared loosely
+  const bad = (r: Buffer, why: RegExp) => assert.match(String(patchFields(r)), why);
+  bad(mkRec(7, 10, 11, 3, 3, Buffer.concat([part(11, 3), part(12, 3)])), /object 1 has 2 script parts/);
+  bad(mkRec(7, 10, 11, 3, 3, none), /object 1 has 0 script parts/);
+  bad(mkRec(7, 10, 11, 3, 3, part(11, 3, '')), /object 1 has 0 script parts/);
+  bad(mkRec(7, 10, 11, 3, 3, part(11, 3, 'a c')), /object 1 has 0 script parts/);
+  bad(wrap(7, 1, obj(1n, part(1, 1), SCRIPT_TYPE, SCRIPT_TYPE)), /script parts/);
+  bad(wrap(7, 2, obj(1n, part(1, 1), SCRIPT_TYPE)), /object count/);
+  bad(wrap(7, 1, Buffer.concat([obj(1n, part(1, 1), SCRIPT_TYPE), obj(2n, none, PLAIN)])), /object count/);
+  bad(wrap(7, 1, obj(1n, part(1, 1), SCRIPT_TYPE, 0x12345678)), /object count/);
+  bad(wrap(7, 0, none), /nothing scripted/);
+  const whole = mkRec(7, 10, 11);
+  for (let n = 0; n < whole.length; n++) assert.equal(typeof patchFields(whole.subarray(0, n)), 'string', `cut to ${n} bytes`);
+  bad(Buffer.concat([whole, Buffer.alloc(1)]), /tail/);
+  const at = (p: number, v: number) => { const b = Buffer.from(whole); b.writeInt32LE(v, p); return b; };
+  bad(at(0, 19), /head/); bad(at(48, 1), /head/); bad(at(52, 1), /head/); bad(at(60, 3), /head/);
+  assert.match(carryDiff(pkg(at(0, 19)), [pkg(at(0, 19))], log, 'S').error!, /cached record refused/);
   // log regexes
   assert.equal([...'OK   clouded: carry write lot=0x00000000ABCD0001 a\nOK  clouded: carry write lot=0x00000000ABCD0002'.matchAll(CARRY_OK)].length, 1);
   assert.equal(CARRY_FAIL.test('FAIL clouded: carry write lot=0x00000000ABCD0001 emit=1 patch=0'), true);

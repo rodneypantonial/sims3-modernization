@@ -35,11 +35,18 @@ past the end 1 and 7 answer int.MinValue. `ClCarryPatch` refuses a script or sta
   Better: look for the awake object in `CarryPick`, so that none found = page in, not a failed save.
 - Counts: reset state on load is `proxy.mResetSavedObject`; a count of it over a carried lot's objects after its page-in is the read-back for step D.
 
-### B. carry-diff.ts
+### B. carry-diff.ts (DONE, branch `bugfix/carry-layout-test-1212`)
 Port `patchFields` from `ClCarryBuild` (types list, head, tail, name) and allow 8 bytes per object (script + stack); all stack fields of one
 save must be equal. `tools/save-lot-records.ts` has most of it, but refuses the empty-name object (both -1), which native carries unchanged.
 
-### C. Offline test on real records (not started)
+### C. Offline test on real records (DONE 2026-12-12, branch `bugfix/carry-layout-test-1212`)
+`tools/carry-records.ts [--mutants] <copies>` + `native/ts3native/carry-records.cpp` (the native reader itself); `--reader <dir>` until
+`save-lot-records.ts` / `save-objs.ts` are on the same branch. Result [measured]: 467 lots, native / carry-diff port / independent reader agree on
+467, 0 findings; layout accepted 403 (8 of them with an empty-name object), refused 64, all "nothing scripted" (-6). Of the 403 a save would carry 391: 8
+have a sleeper, 4 a Sim on the lot, 0 a class mismatch (the not-held objects, the household and the live-only checks are not in a file).
+Patched and restored byte-equal 403 of 403; 2418 damaged records refused by all three; 12 of 12 mutants killed (wrong stack number, missing
+script part, cut record, ...). The sleeper read uses the collection's entry table (header 257, count, 20 = its offset, k, offset of k x 8 bytes).
+The original plan, for reference:
 Copies (not in the repo): `carry1212/{SV,IP,BP,FAR}.nhd` in the session scratchpad of 2026-12-12; else copy the .nhd of Baseline-SV-Spring,
 Baseline-IP-Spring, Baseline-BP-Spring and CloudedFar-bp (134 + 139 + 97 + 97 lots). `save-lot-records.ts` fits 459; the other 8 have the empty-name object.
 Plan: `native/ts3native/carry-records.cpp` (`#define CL_CARRY_PURE`) + `tools/carry-records.ts`: extract each 0x4D1A5589, build, patch with
