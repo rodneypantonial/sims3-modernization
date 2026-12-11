@@ -984,3 +984,27 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   if (muts.some(ok)) { console.log('FAIL §206 mutant survived'); process.exit(1); }
   console.log('§206 re-clouded lots off the defer list, 3 mutants killed');
 }
+// docs/415 §2 (kCloudedResorts): the resort's DoUpdate is skipped only while the lot is out and a known active household does not own it, it
+// runs once at page-in; a resort stays loaded for any check-in, an owning household or no known active household. Each piece is checked on the
+// source; every mutant (a guard dropped) must fail the same check.
+{
+  const dir = join(ROOT, 'mods', 'ts3fixes', 'src');
+  const rz = readFileSync(join(dir, 'CloudedResort.cs'), 'utf8'), dr = readFileSync(join(dir, 'CloudedDayReplay.cs'), 'utf8'), cb = readFileSync(join(dir, 'CloudedBorn.cs'), 'utf8'), cc = readFileSync(join(dir, 'CloudedCensus.cs'), 'utf8');
+  const skipLine = 'return RzOn() && lot != null && hh != null && hh.RealEstateManager != null && hh.RealEstateManager.FindVenueProperty(lot) == null && CbOut(lot);';
+  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { sRzMarkKept++; return CloudedCore.kYes; }';
+  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }')
+    && s.includes('try { lot = sRzOwner.GetValue(rm) as Lot; skip = RzSkip(lot); }') && s.includes('catch (Exception) { skip = false; }') && s.includes('if (!skip) { DoUpdateOrig(); return; }')
+    && s.includes('if (lot.CommercialLotSubType != CommercialLotSubType.kEP10_Resort) return CloudedCore.kNo;') && s.includes('if (!RzOn()) return CloudedCore.kYes;')
+    && s.indexOf('sRzMissed.Remove(id);') > 0 && s.indexOf('sRzMissed.Remove(id);') < s.indexOf('sRzDoUpdate.Invoke(rm, null);');
+  if (!ok(rz) || !dr.includes('RzCatchUp(lot, id);') || !cb.includes('RzReset();') || !cc.includes('f.Resort = RzResortFact(lot);')) { console.log('FAIL docs/415 resort wiring'); process.exit(1); }
+  const muts = [
+    rz.replace(' && hh != null', ''), rz.replace(' && hh.RealEstateManager.FindVenueProperty(lot) == null', ''), rz.replace(' && CbOut(lot);', ';'), rz.replace('return RzOn() && ', 'return '),
+    rz.replace('hh == null || ', ''), rz.replace(' || hh.RealEstateManager.FindVenueProperty(lot) != null', ''), rz.replace('bool born = checkins == 0;', 'bool born = true;'),
+    rz.replace('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
+    rz.replace('if (!RzOn()) return CloudedCore.kYes;', ''), rz.replace('sRzMissed.Remove(id);', ''),
+  ];
+  const surv = muts.findIndex(ok);
+  if (surv >= 0) { console.log('FAIL docs/415 resort mutant ' + surv + ' survived'); process.exit(1); }
+  if (ok(rz.replace('sRzMissed.Remove(id);', '').replace('sRzDoUpdate.Invoke(rm, null);', 'sRzMissed.Remove(id); sRzDoUpdate.Invoke(rm, null);')) !== true) { console.log('FAIL docs/415 order check too strict'); process.exit(1); }
+  console.log('docs/415 resort skip + catch-up + stay-loaded wired, ' + muts.length + ' mutants killed');
+}
