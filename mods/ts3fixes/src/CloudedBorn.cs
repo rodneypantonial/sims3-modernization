@@ -586,7 +586,7 @@ namespace Ts3Fixes
                             int ok = 0;
                             foreach (ObjectGuid o in cloudIds) if (CloudedIc.Mark(6, Lo(lot.LotId), Hi(lot.LotId), Lo(o.Value), Hi(o.Value), 0, 0) > 0) ok++;
                             sCbSumKeepLots++;
-                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count + " wbd=" + sCbKeepWbd);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
+                            CbDiag("cloudedborn: keep lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " clouded=" + ok + "/" + cloudIds.Count + " census-count=" + st.Count);   // §56.5: no kept count here (census count and cloud list are two object sets); native logs it at the born load
                         }
                         if (pxRec != 0) { sCbSumProxy++; CbDiag("cloudedborn: proxy lot=0x" + lot.LotId.ToString("X16") + " objects=" + st.Count + " record=0x" + pxRec.ToString("X8") + " pins=" + string.Join(",", f.Pins.ToArray())); }
                         sCbMarkClasses[lot.LotId] = st.Classes; sCbMarkLv[lot.LotId] = st.Lv; sCbMarkOut[lot.LotId] = st.Outside; sCbMarkNoScript[lot.LotId] = st.NoScript; sCbMarkIds[lot.LotId] = st.Ids; CiMark(lot.LotId, st.Ids); CbStationsMark(lot);
