@@ -1797,8 +1797,14 @@ namespace Ts3Fixes
         // replacement (a kept spawn) sits in the same set's slot; one movieset-paired line each. Anything else still reads differs.
         static int CbPageInMovieSetPaired(ulong id, CbLotState st)
         {
-            Dictionary<ulong, ulong> par; List<ObjectGuid> keep; List<ulong> markIds; List<string> markLv;
-            if (!sCbMsPar.TryGetValue(id, out par) || !sCbKept.TryGetValue(id, out keep) || keep.Count == 0) return 0;
+            Dictionary<ulong, ulong> par = null; List<ObjectGuid> keep = null; List<ulong> markIds; List<string> markLv;
+            if (!sCbMsPar.TryGetValue(id, out par) || !sCbKept.TryGetValue(id, out keep) || keep.Count == 0)
+            {   // 1212 diag (1208z-fixes: Plumbob Pictures piece missing, no movieset-paired line): which input was absent
+                List<string> mc;
+                if (par != null || (sCbMarkClasses.TryGetValue(id, out mc) && mc != null && mc.Contains(CloudedCore.kMovieSetPiece)))
+                    CbDiag("cloudedborn: movieset-unpaired lot=0x" + id.ToString("X16") + " marked-pieces=" + (par == null ? -1 : par.Count) + " kept=" + (keep == null ? -1 : keep.Count));
+                return 0;
+            }
             sCbMarkIds.TryGetValue(id, out markIds); sCbMarkLv.TryGetValue(id, out markLv);
             ulong[] mI = new ulong[par.Count], mP = new ulong[par.Count]; bool[] mG = new bool[par.Count];
             int i = 0;
@@ -1837,6 +1843,13 @@ namespace Ts3Fixes
                 CbDiag(CloudedCore.MovieSetPairLine(id, mI[i], kI[pair[i]], mP[i]));
             }
             if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);
+            else
+            {   // 1212 diag: per marked piece gone/alive and on/off the lot, per kept row its class, set and slot
+                string d = "";
+                for (i = 0; i < mI.Length; i++) d += " m=0x" + mI[i].ToString("X") + (mG[i] ? ":gone" : ":alive") + (now.ContainsKey(mI[i]) ? ":on" : ":off") + ":set=0x" + mP[i].ToString("X");
+                for (int j = 0; j < n; j++) d += " k=0x" + kI[j].ToString("X") + ":" + (kC[j] == null ? "dead" : kC[j] == CloudedCore.kMovieSetPiece ? "piece" : "other") + ":set=0x" + kP[j].ToString("X") + (kS[j] ? ":slot" : ":noslot") + (now.ContainsKey(kI[j]) ? ":on" : ":off");
+                CbDiag("cloudedborn: movieset-unpaired lot=0x" + id.ToString("X16") + d);
+            }
             return added;
         }
 
