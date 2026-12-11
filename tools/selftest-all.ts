@@ -6,7 +6,9 @@
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
 //   node tools/selftest-all.ts --changed --base <ref>  only the core set + self-checks whose script or sources/targets changed vs <ref> (default master); full run stays the default for merges/folds
 //   --no-lock                                   do not take the machine-wide lock (CI); --lock-timeout <min>  wait for it at most N min (default 60)
-// Real runs take the machine-wide lock (tools/selftest-lock.ts) so parallel lanes queue instead of flaking each other; each run
+// Only TIMING self-checks take the machine-wide lock (tools/selftest-lock.ts), so parallel lanes queue instead of flaking each other's timing;
+// PURE ones (listed in tools/selftest-pure.txt, verified: static clock-API scan + runtime trap tools/selftest-clock-trap.mjs, a violation is RED)
+// run first, without the lock, cores/2 in parallel at BelowNormal priority. Unlisted = TIMING. each run
 // writes a result stamp <main checkout>/probe-out/selftest/<sha>.json.
 // Compile check, no script code runs: .js/.mjs/.cjs = `node --check <file>`. .ts/.mts/.cts = node:module
 // stripTypeScriptTypes (full TS parse; rejects syntax Node cannot strip, such as enum) then `node --check` on the stripped
@@ -19,10 +21,11 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
-import { tmpdir } from 'node:os';
+import { availableParallelism, constants as osc, setPriority, tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { acquireLock, changedFiles, selectChanged, sharedDir, writeStamp } from './selftest-lock.ts';
+import { changedFiles, loadPure, pureViolations, runPhases, selectChanged, sharedDir, writeStamp } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
@@ -303,6 +306,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/'];
 const NO_SELF_CHECK: Record<string, string> = {
+  'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
   'tools/local-re/prep.ts': 'one-off pilot data prep (docs/871); needs game copy + packets',
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
@@ -405,12 +409,16 @@ type Res = { code: number | null; out: string; timedOut: boolean; ms: number };
 // Self-checks get a machine-neutral env: the EA laptop's harness vars (TS3_EXE=Sims3Launcher.exe, TS3_LAUNCH=ea, ...) failed
 // game-alive / cleanup / queue / track checks there, and a PSModulePath inherited from pwsh 7 hides Get-FileHash from the
 // Windows PowerShell 5.1 that kitbench starts (2026-12-03).
+const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs')).href;
+const PURE_FILE = join(import.meta.dirname, 'selftest-pure.txt');
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
 for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
-function run(args: string[], timeoutS: number): Promise<Res> {
+function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean } = {}): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
+    if (opt.trap) args = ['--import', TRAP, ...args];
     const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: CHILD_ENV });
+    if (opt.low && c.pid) try { setPriority(c.pid, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
     let out = '', timedOut = false;
     c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
     const t = setTimeout(() => {
@@ -432,7 +440,7 @@ let TMP = '';
 const strip = (src: string) => stripTypeScriptTypes(src, { mode: 'strip' });
 async function compile(rel: string): Promise<string> {
   const abs = join(ROOT, rel);
-  if (!/\.(ts|mts|cts)$/.test(rel)) { const r = await run(['--check', abs], 30); return r.code === 0 ? '' : r.out.trim(); }
+  if (!/\.(ts|mts|cts)$/.test(rel)) { const r = await run(['--check', abs], 30, { low: true }); return r.code === 0 ? '' : r.out.trim(); }
   let js: string;
   try { js = strip(readFileSync(abs, 'utf8')); } catch (e: any) { return `${rel}: ${e.code ?? ''} ${e.message}`; }
   const base = join(TMP, rel.replaceAll('/', '__'));
@@ -440,7 +448,7 @@ async function compile(rel: string): Promise<string> {
   let first = '';
   for (const x of exts) {
     writeFileSync(base + x, js);
-    const r = await run(['--check', base + x], 30);
+    const r = await run(['--check', base + x], 30, { low: true });
     if (r.code === 0) return '';
     first ||= r.out.trim().replaceAll(base + x, rel);
   }
@@ -465,12 +473,13 @@ function selfCheck() {
   const all = [...Object.keys(ARGS), ...Object.keys(LOCAL_ONLY), ...Object.keys(NO_SELF_CHECK), ...Object.keys(TIMEOUT_S)];
   // internal tools stay out of the public repo (.gitattributes export-ignore), so their entries may be missing there
   for (const k of all) ok(existsSync(join(ROOT, k)) || INTERNAL.some(p => k.startsWith(p)), `listed file exists: ${k}`);
+  for (const k of loadPure(PURE_FILE)) { ok(existsSync(join(ROOT, k)), `pure-listed file exists: ${k}`); ok(!TIMEOUT_S[k], `pure-listed script has a TIMEOUT_S entry (heavy = TIMING): ${k}`); }
   for (const k of Object.keys(ARGS)) ok(!NO_SELF_CHECK[k], `in ARGS and NO_SELF_CHECK: ${k}`);
   console.log('selftest-all self-check ok');
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'lock-timeout': { type: 'string' } } });
+  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
   const t0 = Date.now();
   const files: string[] = [];
@@ -503,12 +512,12 @@ async function main() {
     return;
   }
 
-  let release = () => {};
-  if (!values['no-lock']) {
-    release = await acquireLock({ file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 });
-    for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { release(); process.exit(130); });
-    process.on('exit', () => release());
-  }
+  // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING)
+  const pureList = loadPure(PURE_FILE), violated = new Map<string, string[]>();
+  for (const f of sel) if (pureList.has(f)) { const v = pureViolations(ROOT, f); if (v.length) violated.set(f, v); }
+  const isPure = (f: string) => pureList.has(f) && !TIMEOUT_S[f] && !violated.has(f) && !values['no-pure'];
+  let clockUse = violated.size;
+  for (const [f, v] of violated) console.log(`  PURE VIOLATION ${f}: marked pure but uses the clock (add '// selftest-pure-ok: <reason>' on the line, or remove it from tools/selftest-pure.txt)\n${v.slice(0, 5).map(x => '      ' + x).join('\n')}`);
   const t1 = Date.now();
   TMP = mkdtempSync(join(tmpdir(), 'selftest-all-'));
   const compileErr = await pool(sel, 4, compile);
@@ -528,15 +537,26 @@ async function main() {
     const skip = lo && (values.ci ? `local-only: ${lo.why}` : lo.needs && !existsSync(join(ROOT, lo.needs)) ? `local-only, no ${lo.needs}` : '');
     if (skip) { counts.SKIP++; console.log(`  SKIP    ${f} (${skip})`); return; }
     if (bad.includes(f)) { counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (does not compile)`); return; }
-    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60);
+    const pure = isPure(f);
+    const r = await run([join(ROOT, f), ...a], TIMEOUT_S[f] ?? 60, { low: pure, trap: pure });
+    const clock = pure ? /^SELFTEST-CLOCK: .*$/m.exec(r.out)?.[0] : undefined;
+    if (clock) { clockUse++; counts.FAIL++; notPass.push(`FAIL ${f}`); console.log(`  FAIL    ${f} (${clock})`); return; }
     // console.assert only prints: count its message as a failure
     const st = r.timedOut ? 'TIMEOUT' : r.code === 0 && !/^Assertion failed/m.test(r.out) ? 'PASS' : 'FAIL';
     counts[st]++; if (st !== 'PASS') notPass.push(`${st} ${f}`);
     console.log(`  ${st.padEnd(7)} ${f} ${a.join(' ')} (${(r.ms / 1000).toFixed(1)} s)`);
     if (st !== 'PASS') console.log(tail(r.out));
   };
-  const heavy = checks.filter(f => TIMEOUT_S[f]);
-  await Promise.all([pool(heavy, 1, check), pool(checks.filter(f => !TIMEOUT_S[f]), 3, check)]);
+  const heavy = (f: string) => !!TIMEOUT_S[f];
+  const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 };
+  let release = () => {};
+  const tPure = Date.now(); let pureS = 0;
+  await runPhases({ files: checks, isPure, lock: lockOpts, noLock: !!values['no-lock'],
+    runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); },
+    onLock: r => { release = r; for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { release(); process.exit(130); }); process.on('exit', () => release()); },
+    runTiming: async fs => { await Promise.all([pool(fs.filter(heavy), 1, check), pool(fs.filter(f => !heavy(f)), 3, check)]); } });
+  const nPure = checks.filter(isPure).length;
+  console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${checks.length - nPure} TIMING (lock)`);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
   for (const l of notPass.sort()) console.log(`  NOT PASS ${l}`);
@@ -545,10 +565,10 @@ async function main() {
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   try {
     const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
-    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), at: new Date().toISOString(), selected: sel.length });
+    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, timingN: checks.length - nPure, at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
-  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci });
-  if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length) process.exit(1);
+  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, timing: checks.length - nPure });
+  if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length || clockUse) process.exit(1);
 }
 
 // tools/harness/gate-check.ts reads probe-out/selftest/<tree sha>.json in the main checkout: the tree of the working copy (index + untracked,
