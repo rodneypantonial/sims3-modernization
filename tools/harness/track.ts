@@ -41,11 +41,23 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 // Windows PowerShell 5.1 ConvertTo-Json leaves raw control chars (e.g. 0x15) in long command lines: JSON.parse threw "Bad control character".
 export const parseProcJson = (out: string): any[] => JSON.parse(out.replace(/[\x00-\x1f]/g, ' '));
+// Process list as JSON rows. 2026-12-10: `track.ts stop --after-job` died with "Command failed: powershell ..." (non-zero exit): PowerShell exits 1
+// when the last pipeline hit any error (a process gone mid-listing, a null CreationDate), even with full output. Null-safe date, errors silenced,
+// forced exit 0, and a failed run still yields its stdout when that holds JSON; up to 3 tries.
+export const PROC_PS = `$ErrorActionPreference='SilentlyContinue'; Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,@{n='S';e={if ($_.CreationDate) { $_.CreationDate.ToString('s') }}} | ConvertTo-Json -Compress; exit 0`;
+export function winProcRows(run: (ps: string) => string = ps => execFileSync('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 30000, maxBuffer: 256 << 20 }).toString()): any[] {
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    let out = '';
+    try { out = run(PROC_PS); } catch (e: any) { last = e; out = e?.stdout ? String(e.stdout) : ''; }
+    if (out.trim()) { try { const r = parseProcJson(out); return Array.isArray(r) ? r : [r]; } catch (e) { last = e; } }
+  }
+  throw last instanceof Error ? last : new Error('process list: no output');
+}
 export function realProcs(): Proc[] {
-  const ps = `Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine,@{n='S';e={$_.CreationDate.ToString('s')}} | ConvertTo-Json -Compress`;
-  const out = execFileSync('powershell', ['-NoProfile', '-Command', ps], { windowsHide: true, timeout: 30000, maxBuffer: 64 << 20 }).toString();
+  const rows = winProcRows();
   const mp = msysParents();
-  return parseProcJson(out).map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name ?? '', cmd: p.CommandLine ?? '', start: p.S, mppid: mp.get(p.ProcessId) }));
+  return rows.map(p => ({ pid: p.ProcessId, ppid: p.ParentProcessId, name: p.Name ?? '', cmd: p.CommandLine ?? '', start: p.S, mppid: mp.get(p.ProcessId) }));
 }
 // 2026-11-18 chain-1117j deadlock: `$(timeout 30 node track.ts status)` in a child chain: the $( ) subshell forks, execs timeout and
 // exits, so timeout.exe's Windows parent is dead and the Windows walk never reached the chain scripts. MSYS ps keeps the parent link.
@@ -362,6 +374,13 @@ if (import.meta.main) {
     try {
       assert.equal(parseProcJson('[{"ProcessId":7,"CommandLine":"a\u0015b"}]')[0].CommandLine, 'a b');   // raw 0x15 in a command line
       assert.equal(parseProcJson('[{"ProcessId":7,"CommandLine":"plain \\\\n ok"}]')[0].ProcessId, 7);   // already-escaped input unchanged
+      // winProcRows: non-zero exit with usable stdout is kept; a single process (bare object) becomes a row; empty output retries then throws; PROC_PS is null-safe
+      let tries = 0;
+      assert.equal(winProcRows(() => { tries++; const e: any = new Error('Command failed: powershell'); e.stdout = '[{"ProcessId":7,"S":null}]'; throw e; })[0].ProcessId, 7);
+      assert.equal(tries, 1);
+      assert.equal(winProcRows(() => '{"ProcessId":9}')[0].ProcessId, 9);
+      tries = 0; assert.throws(() => winProcRows(() => { tries++; return ''; })); assert.equal(tries, 3);
+      assert.ok(/if \(\$_\.CreationDate\)/.test(PROC_PS) && /exit 0$/.test(PROC_PS));
       let ps: Proc[] = [
         { pid: 10, ppid: 1, name: 'bash.exe', cmd: 'bash probe-out/queue/chain-mono.sh' },
         { pid: 11, ppid: 10, name: 'bash.exe', cmd: 'bash probe-out/queue/chain-mono.sh' },
@@ -439,7 +458,7 @@ if (import.meta.main) {
       writeFileSync(join(d, 'job-running'), 'j4 12');
       const kept = await stop({ ...e, me: oWt, roots: oRoots }, false);
       assert.deepEqual(killed.filter(p => [10, 12, 15].includes(p)), [], 'unknown owner: nothing killed');
-      assert.ok(kept.some(l => /^not killed .*--all kills them\): chain-mono\.sh\(10\) owner unknown, queue mono-x\(12\) owner unknown, job j4\(12\) owner unknown, TS3W\.exe\(15\) owner unknown$/i.test(l)), kept.join(' | '));
+      assert.ok(kept.some(l => /^not killed .*--all kills them\): chain-mono\.sh\(10\) owner unknown, queue mono-x\(12\) owner unknown, job j4\(12\) owner unknown, \S+\.exe\(15\) owner unknown$/i.test(l)), kept.join(' | '));
       mkdirSync(join(d, 'owners'), { recursive: true }); writeFileSync(join(d, 'owners', '10'), oMain);
       writeFileSync(join(d, 'owners', '777'), oMain);
       const other = await stop({ ...e, me: oWt, roots: oRoots }, false);

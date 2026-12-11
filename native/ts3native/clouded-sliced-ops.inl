@@ -225,6 +225,14 @@ static bool ClSlCancel(const char* why) {
     Log("sliced-pagein: cancelled lot=0x%016I64X why=%s slices=%lu (fiber dropped: no post, no creates; freed %d)", L.id, why, slices, ClSlDropFree());
     return true;
 }
+// world quit (ClQuitImpl): the cancel above, with a line when nothing is in flight too (docs/67 §44.2 EA quit crash triage)
+static void ClSlQuitCancel() {
+    if (!g_clSlL.on) {
+        if (g_clSlOn) Log("sliced-pagein: quit cancel none in flight");
+        return;
+    }
+    ClSlCancel("quit");
+}
 // the rest of a page-in whose call cannot slice (refused after pre): the vtable call in one go
 static int ClSlOneCall(ClU64 id) {
     ClSlLoad& L = g_clSlL;

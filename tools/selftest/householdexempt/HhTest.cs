@@ -177,7 +177,63 @@ static class HhTest
         Eq(false, CloudedCore.SecondFeedDue(true, true, false, true, true, true), "second feed: a save runs");
 
         Console.WriteLine(sFail == 0 ? "householdexempt ok" : "householdexempt FAILED " + sFail);
+        // ---- docs/370 §216 homes at load (CloudedHomesCore, kCloudedHomesAtLoad) ----
+        {
+            int hY = CloudedCore.kYes, hN = CloudedCore.kNo, Uk = CloudedCore.kUnknown, H = CloudedCore.kHome;
+            // gate, switch off = MarkHomeGate unchanged
+            Eq(D, CloudedHomesCore.MarkGate(C, false, false, true, false, false, hN), "homes off: empty home, household unknown: deferred (§167)");
+            Eq(D, CloudedHomesCore.MarkGate(C, false, true, true, true, false, hN), "homes off: empty base camp, household known: deferred (§167)");
+            // switch on
+            Eq(C, CloudedHomesCore.MarkGate(C, true, false, true, false, false, hN), "homes on: empty home, household unknown: born");
+            Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, false, false, hY), "homes on: inhabited home, household unknown: stays loaded");
+            Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, false, false, Uk), "homes on: unknown inhabitant counts as inhabited");
+            Eq(C, CloudedHomesCore.MarkGate(C, true, false, true, true, false, hN), "homes on: empty travel home (base camp / dorm / travel world), household unknown: born");
+            Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, true, false, hY), "homes on: inhabited travel home: stays loaded");
+            Eq(H, CloudedHomesCore.MarkGate(C, true, true, true, false, true, hN), "homes on: known household's home: kHome");
+            Eq(H, CloudedHomesCore.MarkGate(C, true, true, false, false, true, hN), "homes on: known household's property: kHome");
+            Eq(C, CloudedHomesCore.MarkGate(C, true, false, false, false, false, hY), "homes on: not home-capable: cloudable");
+            Eq(CloudedCore.kPinned, CloudedHomesCore.MarkGate(CloudedCore.kPinned, true, false, true, false, false, hN), "homes on: earlier refusal stays");
+            // held check after the gate (shell order MarkGate -> HeldGate): household Sim / suitcase / car / unknown refuse
+            Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, true, false, hN), CloudedCore.Held(true, false, false)), "homes on: empty base camp holding a household Sim: held");
+            Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, true, false, hN), CloudedCore.Held(false, true, false)), "homes on: SU suitcase: held");
+            Eq(CloudedCore.kUnknownFact, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, false, false, hN), U), "homes on: held unknown: refused");
+            // arrival candidates
+            Eq(true, CloudedHomesCore.ArrivalCandidate(false, false, false, true, false, false, false, false, false, false), "arrival: WA base camp");
+            Eq(true, CloudedHomesCore.ArrivalCandidate(false, false, false, false, true, false, false, false, true, false), "arrival: WA player-ownable vacation home");
+            Eq(true, CloudedHomesCore.ArrivalCandidate(false, false, false, false, false, true, false, false, true, false), "arrival: owned vacation home");
+            Eq(true, CloudedHomesCore.ArrivalCandidate(false, false, true, false, false, false, false, false, true, true), "arrival: the household's current home");
+            Eq(false, CloudedHomesCore.ArrivalCandidate(false, false, false, false, false, false, false, false, true, false), "arrival: WA plain residential: not a pick");
+            Eq(true, CloudedHomesCore.ArrivalCandidate(true, false, false, false, false, false, true, false, false, true), "arrival: SU dorm");
+            Eq(true, CloudedHomesCore.ArrivalCandidate(true, false, false, false, false, false, false, true, true, false), "arrival: SU apartment");
+            Eq(true, CloudedHomesCore.ArrivalCandidate(true, false, false, false, false, false, false, false, true, false), "arrival: SU empty house");
+            Eq(false, CloudedHomesCore.ArrivalCandidate(true, false, false, false, false, false, false, false, true, true), "arrival: SU house with a household: not a pick");
+            Eq(false, CloudedHomesCore.ArrivalCandidate(false, true, true, true, true, true, true, true, true, false), "arrival: world lot never");
+            // scope: unknown / exempt / player scope = required; HouseholdToo-lifted exempt still required through player scope
+            Eq(true, CloudedHomesCore.Required(0, 0, 0), "scope: no actor known = household");
+            Eq(true, CloudedHomesCore.Required(2, 1, 0), "scope: a household-exempt actor");
+            Eq(true, CloudedHomesCore.Required(2, 0, 2), "scope: player scope with HouseholdToo lifting the exemption");
+            Eq(false, CloudedHomesCore.Required(2, 0, 0), "scope: known NPC household");
+            // ordering glue: the original sees every candidate whole; off = no page-in
+            Eq("orig:0,0;left=", Glue(true, 1, 3), "glue: arrival pre-hook pages both candidates in before the orig");
+            Eq("orig:0,0;left=", Glue(true, 2, 3), "glue: a page-in lagging once is retried before the orig");
+            Eq("orig:0,1;left=2", Glue(true, 5, 3), "glue: a lot still born after the tries is reported, the orig still runs once");
+            Eq("orig:1,1;left=", Glue(false, 1, 3), "glue: switch off: no page-in, orig as before");
+        }
         return sFail == 0 ? 0 : 1;
+    }
+
+    // two born lots (1, 2); lot 2 needs `need` page-in calls to land. Returns which were still born when the orig ran and the left list.
+    static string Glue(bool on, int need, int tries)
+    {
+        Dictionary<ulong, int> born = new Dictionary<ulong, int>();
+        born[1] = 1; born[2] = need;
+        string seen = null; int origRuns = 0;
+        List<ulong> left = new List<ulong>();
+        CloudedHomesCore.PageBefore(on, new List<ulong>(new ulong[] { 1, 2 }), delegate (ulong id) { return born[id] > 0; },
+            delegate (ulong id) { born[id]--; return true; }, tries,
+            delegate { origRuns++; seen = "orig:" + (born[1] > 0 ? 1 : 0) + "," + (born[2] > 0 ? 1 : 0); }, left);
+        if (origRuns != 1) return "orig ran " + origRuns;
+        return seen + ";left=" + Join(left.ConvertAll<int>(delegate (ulong x) { return (int)x; }));
     }
 
     // a lot every fact says no to (a clean NPC lot with objects): only the fact a case sets makes it refuse

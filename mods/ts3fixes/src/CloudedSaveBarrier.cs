@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+#if !SAVEBARRIER_TEST
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Core;
+using Sims3.SimIFace;
+#endif
+
+namespace Ts3Fixes
+{
+    // docs/412 §3 (docs/370 §218): one save barrier in EA's two static save forwarders (LoadSaveManager.SaveGame / SaveTravel).
+    // freeze (sSaveBarrier: every clouding step that can start a transition reads it) -> settle (bounded fixpoint: finish in-flight
+    // transitions, page in per policy, drain checks, drain catch-up) -> snapshot (clock, manifest rows, defer list, re-cloud keep data,
+    // save-complete list, all from the settled state) -> EA write -> commit (managed snapshot kept only for r == 0; native ClSavePost
+    // writes its rows only for r == 0) -> thaw (game save: re-cloud queue, flag off; travel: frozen until World.OnWorldQuit).
+    // Orders our own work only: no Sim, household or save field changes. Pure rules here (selftest tools/selftest/savebarrier).
+    public static class SaveBarrierCore
+    {
+        public const int kMaxPasses = 4;   // a save is never blocked: past the cap the write goes ahead with a log line
+        public delegate bool Pass();       // one settle pass; true = it did work (so the state may have moved: run again)
+
+        // runs passes until one does nothing (fixpoint) or the cap; returns the passes run, settled = a pass did nothing
+        public static int Settle(Pass pass, out bool settled)
+        {
+            settled = false;
+            int n = 0;
+            while (n < kMaxPasses)
+            {
+                n++;
+                if (!pass()) { settled = true; break; }
+            }
+            return n;
+        }
+
+        public delegate void Act();
+        public delegate uint Write();
+
+        // the whole barrier order in one place (the game side passes its steps, the selftest a model world): freeze, settle to a
+        // fixpoint (cap kMaxPasses), snapshot from the settled state, EA's write, rollback of the snapshot unless the write worked,
+        // thaw (game saves only). A throw in the write still rolls back and thaws.
+        public static uint Run(bool travel, Act freeze, Pass pass, Act notSettled, Act snapshot, Write write, Act rollback, Act thaw, out int passes, out bool settled)
+        {
+            freeze();
+            passes = Settle(pass, out settled);
+            if (!settled) notSettled();
+            snapshot();
+            uint r = 1;
+            try { r = write(); }
+            finally
+            {
+                if (!Commit(r)) rollback();
+                if (ThawAfterWrite(travel)) thaw();
+            }
+            return r;
+        }
+
+        // 3.3 policy: which out lot pages in during settle. F (deferred save-load lot) always; a changed re-clouded page always
+        // (re-cloud D3); born and re-clouded lots in save-complete mode only (kCloudedSaveComplete), else they stay out as rows
+        public static bool PageIn(bool complete, bool deferred, bool born, bool reclouded, bool changed)
+        {
+            return deferred || (reclouded && changed) || (complete && (born || reclouded));
+        }
+
+        // 3.2.5: the managed snapshot is kept only when EA's write worked (native ClSavePost has the same rule)
+        public static bool Commit(uint result) { return result == 0; }
+
+        // 3.2.5: a game save thaws after the write; a travel save stays frozen until World.OnWorldQuit
+        public static bool ThawAfterWrite(bool travel) { return !travel; }
+
+        public static string Line(string kind, int passes, bool settled, double ms, int paged, int net, uint result)
+        {
+            return "save-barrier: passes=" + passes + " ms=" + ms.ToString("F1") + " paged=" + paged + " kind=" + kind
+                + (settled ? "" : " not-settled") + (net > 0 ? " net=" + net : "") + " r=" + result;
+        }
+    }
+
+#if !SAVEBARRIER_TEST
+    public static partial class Fixes
+    {
+        static bool sSaveBarrier;   // the one freeze flag (docs/412 §3.2.1); only this read is on the per-frame path
+        static bool sSbTravel;      // a travel save froze: stays until World.OnWorldQuit (ScReset)
+        static string sSbWhy;
+        static int sSbPassN;
+
+        static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
+        static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
+        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; }
+
+        // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
+        static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
+
+        static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
+        {
+            long t0 = CbNowUs();
+            double ms = 0;
+            List<ulong> paged = new List<ulong>();
+            // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
+            Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
+            ulong rcGuid = sRcSavedGuid;
+            bool settled = true;
+            int passes = 0, net0 = 0;
+            bool notSettled = false;
+            // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
+            // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
+            SaveBarrierCore.Write ea = write;
+            write = delegate { if (CbLive() && CslSaveRefuse(travel, kind, notSettled)) return 11; return ea(); };
+            uint r = 1;
+            try
+            {
+                r = SaveBarrierCore.Run(travel,
+                    delegate { SaveFreeze(kind); if (travel) sSbTravel = true; sSbPassN = 0; if (CbLive()) RcSaveBegin(); },
+                    delegate
+                    {
+                        if (!CbLive()) return false;
+                        try { return SbPass(travel, paged); }
+                        catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name); return false; }   // never block a save
+                    },
+                    delegate { notSettled = true; SbNotSettled(sSbPassN); },
+                    delegate { ms = (CbNowUs() - t0) / 1000.0; SbSnapshot(travel, kind, paged); net0 = SbNet(); },
+                    write,
+                    delegate
+                    {
+                        CbSnapClear();   // the reload takes the row path
+                        sRcSaved.Clear(); sRcSavedPose.Clear();
+                        foreach (KeyValuePair<ulong, List<string>> e in rcSaved) sRcSaved[e.Key] = e.Value;
+                        foreach (KeyValuePair<ulong, List<string>> e in rcPose) sRcSavedPose[e.Key] = e.Value;
+                        sRcSavedGuid = rcGuid;
+                    },
+                    SaveThaw, out passes, out settled);
+            }
+            finally
+            {
+                int net = SbNet() - net0;
+                if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
+                DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
+                try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
+            }
+            return r;
+        }
+
+        // one settle pass (docs/412 §3.2.2); true when it did any work
+        static bool SbPass(bool travel, List<ulong> paged)
+        {
+            int work = 0;
+            sSbPassN++;
+            // a. in-flight transitions: a half-dropped re-cloud lot (§114) and a sliced page-in (docs/384 §6)
+            if (sFpoIt != null || sRcSlice != null) { work++; RcSliceFlushAny(travel ? "travel" : "save"); }
+            if (sSpiFlight != 0 || sSpiLoading.Count > 0) { work++; SpiFlushAll(travel ? "travel" : "save"); }
+            // b. page-ins per policy: deferred lots, changed re-clouded pages (keep rows for the rest), save-complete lots
+            work += CslPageInDeferred(travel ? "travel save" : "save");
+            work += RecloudSavePageIn();
+            work += ScPageInAll(paged);
+            // c. checks (replay, twins, data-object sweep, late kills, kept spawns), d. catch-up runs
+            work += CbSaveFlush(travel, sSbPassN == 1);
+            if (sCxJobs.Count > 0) { work += sCxJobs.Count; CxDrainAll(travel ? "travel" : "save"); }
+            return work > 0;
+        }
+
+        static void SbNotSettled(int passes)
+        {
+            int left = CslDeferCount();
+            string l = "save-barrier: not settled passes=" + passes + " left=checks:" + sCbChecks.Count + ",deferred:" + left + ",catchup:" + sCxJobs.Count
+                + ",slice:" + (sRcSlice != null || sSpiFlight != 0 ? 1 : 0) + " (written as is; a save is never blocked)";
+            if (left > 0) PatchCounters()[6077]++;   // deferred lots left at a save (was CslBeforeSave's error)
+            ShortcutLog(l); DiagLine(l);
+        }
+
+        // 3.2.3: every row from the same settled state, right before the write; staged, written by native ClSavePost on r == 0
+        static void SbSnapshot(bool travel, string kind, List<ulong> paged)
+        {
+            try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
+            if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
+            CslStageStep(kind);   // §212: the defer list after every page-in
+            // complete mode: changed re-clouded lots paged in by D3 re-cloud after the save too (RcOut's rules still decide)
+            if (ScOn()) foreach (ulong id in sRcSaved.Keys) if (!paged.Contains(id) && CbIndex(id) < 0 && LotManager.GetLot(id) != null) paged.Add(id);
+        }
+    }
+#endif
+}

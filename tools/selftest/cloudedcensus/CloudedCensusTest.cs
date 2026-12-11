@@ -7,6 +7,32 @@ static class CloudedCensusTest
 {
     static int sFails;
     static void Check(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
+    // docs/1000 spot rule over S ids 100.. and lot ids 7..
+    static int ST(string[] sk, int[] sl, float[][] sp, string[] lk, int[] ll, float[][] lp)
+    {
+        ulong[] si = new ulong[sk.Length], li = new ulong[lk.Length];
+        for (int i = 0; i < si.Length; i++) si[i] = 100 + (ulong)i;
+        for (int i = 0; i < li.Length; i++) li[i] = 7 + (ulong)i;
+        return CloudedCore.SpotTwins(si, sk, sl, sp, li, lk, ll, lp, new ulong[si.Length]);
+    }
+    // the retired §17 rule (SpawnTwins): kept classes the lot holds more often than the kept list
+    static int OldClassTwins(string[] lotWithKept, string[] kept)
+    {
+        int t = 0;
+        foreach (string k in new HashSet<string>(kept)) { int a = 0, b = 0; foreach (string x in lotWithKept) if (x == k) a++; foreach (string x in kept) if (x == k) b++; if (a > b) t++; }
+        return t;
+    }
+    // docs/1000 N rows: the CbState loop's count of N rows still on the lot (listed = lot query lists it now, ruled = effect / Sim / spirit)
+    static int NL(CloudedCore.IdLedger l, ulong[] vec, Dictionary<ulong, bool> listed, Dictionary<ulong, bool> ruled)
+    {
+        int n = 0;
+        foreach (ulong v in vec) if (CloudedCore.NRowLeft(l != null && l.Is(v, CloudedCore.kRoleN), listed != null && listed.ContainsKey(v), ruled != null && ruled.ContainsKey(v))) n++;
+        return n;
+    }
+    static CloudedCore.IdLedger L2(ulong a, ulong b) { CloudedCore.IdLedger l = new CloudedCore.IdLedger(); if (a != 0) l.Set(a, CloudedCore.kRoleN); if (b != 0) l.Set(b, CloudedCore.kRoleN); return l; }
+    static CloudedCore.IdLedger LN(Dictionary<ulong, bool> ids) { CloudedCore.IdLedger l = new CloudedCore.IdLedger(); foreach (ulong k in ids.Keys) l.Set(k, CloudedCore.kRoleN); return l; }
+    // the retired §193 rule (CarriedHidden + HiddenNow): a carried count, clamped to native minus visible
+    static int OldCarry(int native, int carried, int visible) { return native - Math.Min(carried, Math.Max(0, native - visible)); }
 
     // a community lot that passes every rule
     static CloudedCore.LotFacts Clear()
@@ -119,7 +145,7 @@ static class CloudedCensusTest
         Check(CloudedCore.WorldStartLinkDue(true, false, 0) && !CloudedCore.WorldStartLinkDue(true, false, CloudedCore.kFlagPaged), "horse jump on: born row linked on a save load, re-cloud row not");
         // docs/370 §168: late data-object kill by origin, foreign-owned objects out of the count
         Check(CloudedCore.WbdLateKill(true, true, false), "exact count (99/99) with a leftover this page-in made: killed (BP 1208k, was saved)");
-        Check(CloudedCore.CountNow(163, 0, 2, 0, 0, 163) == 161 && CloudedCore.WbdLateKill(true, true, false), "foreign surplus (163/161, 2 NPC cars): count back to the mark, our leftover killed (HS 1208l)");
+        Check(CloudedCore.CountNow(163, 0, 2, 0, 0) == 161 && CloudedCore.WbdLateKill(true, true, false), "foreign surplus (163/161, 2 NPC cars): count back to the mark, our leftover killed (HS 1208l)");
         Check(!CloudedCore.WbdLateKill(true, false, true), "a data object in the world before the page-in: never killed, even when the count matches");
         Check(CloudedCore.WbdLateKill(false, false, true) && !CloudedCore.WbdLateKill(false, false, false), "origin unknown: the strict surplus rule (§93)");
         Check(CloudedCore.ForeignOwnedOut(true, true, false), "NPC-owned object parked on the lot: foreign, out of the count (kept in the world)");
@@ -158,15 +184,21 @@ static class CloudedCensusTest
         List<int> d = CloudedCore.DropByRecord(new[] { 10, 11, 12, 13 }, new[] { true, true, true, false }, new[] { 11, 99 });
         Check(d.Count == 2 && d[0] == 0 && d[1] == 2, "drop every REC layer object no record points to; non-REC kept");
         // §41.5 kept spawn counted symmetrically: gapbc SV spawn lot (native 27 = 26 + 1 stone off the query, random 0)
-        Check(CloudedCore.CountNow(27, 0, 0, 1, 0, 26) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
-        Check(CloudedCore.CountNow(31, 4, 1, 0, 0, 31) == 26, "kept spawn visible: out of the count");
-        Check(CloudedCore.CountNow(28, 0, 0, 1, 1, 26) == 26, "hidden object plus off-query kept spawn");
-        // docs/370 §188: the reload snap carries the save snap's hidden count (china 0xADE5002A7211E140 save 19, load 20): one native-only spawn, 20 native, 19 visible
-        Check(CloudedCore.CountNow(20, 0, 0, 0, 1, 19) == 19 && CloudedCore.CountNow(20, 0, 0, 0, 0, 19) == 20, "carried hidden 1 with native-only 1: 19, save and load equal");
-        // docs/370 §193: the page-in compare after the reload carries the same count (page-in 20 native, vanilla 19)
-        Check(CloudedCore.CarriedHidden(true, 1) == 1 && CloudedCore.CountNow(20, 0, 0, 0, Math.Max(0, CloudedCore.CarriedHidden(true, 1)), 19) == 19, "page-in after reload: saved hidden 1 reads 19 (was 20 / 19)");
-        Check(CloudedCore.CarriedHidden(false, 1) == 0 && CloudedCore.CarriedHidden(true, 0) == 0 && CloudedCore.CarriedHidden(true, -3) == 0, "no reload, nothing saved or a bad value: no carry");
-        Check(CloudedCore.CountNow(19, 0, 0, 0, 1, 19) == 19, "carried hidden with no native-only object left: the clamp keeps 19 (a gone stone does not push the count down)");
+        Check(CloudedCore.CountNow(27, 0, 0, 1, 0) == 26, "kept spawn no longer visible: out of the count (was 27/26)");
+        Check(CloudedCore.CountNow(31, 4, 1, 0, 0) == 26, "kept spawn visible: out of the count");
+        Check(CloudedCore.CountNow(28, 0, 0, 1, 1) == 26, "hidden object plus off-query kept spawn");
+        // docs/370 §188 / §193 -> docs/1000 §4 (§219.1): a reload carries the N rows, not a count (china 0xADE5002A7211E140 save 19, load 20)
+        {
+            CloudedCore.IdLedger saved = new CloudedCore.IdLedger(); saved.Set(0xA1UL, CloudedCore.kRoleN);
+            CloudedCore.IdLedger now = new CloudedCore.IdLedger(); now.Under(saved);
+            Check(CloudedCore.CountNow(20, 0, 0, 0, NL(now, new ulong[] { 0xA1UL }, null, null)) == 19, "carried N row on the lot: 19, save and load equal");
+            Check(CloudedCore.CountNow(20, 0, 0, 0, NL(null, new ulong[] { 0xA1UL }, null, null)) == 20, "no carried row: the native-only object counts (fails closed)");
+            // symptom (old count carry): the saved native-only object is gone and a new one appeared; a count of 1 hid the new one (equal)
+            Check(CloudedCore.CountNow(20, 0, 0, 0, NL(now, new ulong[] { 0xB2UL }, null, null)) == 20 && OldCarry(20, 1, 19) == 19, "symptom §193: new native-only object after a reload reads differs by id (old count carry read equal)");
+            Check(CloudedCore.CountNow(19, 0, 0, 0, NL(now, new ulong[0], null, null)) == 19, "carried row with the object gone: nothing subtracted");
+            CloudedCore.IdLedger both = new CloudedCore.IdLedger(); both.Set(0xA1UL, CloudedCore.kRoleS); both.Under(saved);
+            Check(both.Is(0xA1UL, CloudedCore.kRoleS) && both.Count(CloudedCore.kRoleN) == 0, "this world's row wins over the carried one");
+        }
     }
 
     // docs/370 §54: a fake lot alarm manager for CloudedCore.CatchUpRun (keys are names; fire runs the scripted callback)
@@ -970,10 +1002,33 @@ static class CloudedCensusTest
     }
     static CloudedCore.ReachRef R(string op, string type, string member, string callee) { CloudedCore.ReachRef r = new CloudedCore.ReachRef(); r.Op = op; r.Type = type; r.Member = member; r.Callee = callee; return r; }
 
+    // docs/370 §220.4: a marked MovieSetPiece EA's UpdateVisualState replaced pairs with the kept piece in the same set's slot only
+    static void MovieSetPairing()
+    {
+        string P = CloudedCore.kMovieSetPiece;
+        Dictionary<ulong, bool> now = new Dictionary<ulong, bool>(); now[1] = true;
+        ulong[] mI = { 0xF875 }, mP = { 0xF590 }; bool[] gone = { true };
+        // 1208z bp-careers-settle-keep 0xF590003350CDCE20: Crates piece gone, the new theme piece kept in the same set's slot
+        int[] r = CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true });
+        Check(r.Length == 1 && r[0] == 0, "movieset: replacement in the same set's slot pairs");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[0], new string[0], new ulong[0], new bool[0])[0] == -1, "movieset: a piece missing with no replacement still differs");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xAAAA }, new[] { true })[0] == -1, "movieset: a replacement in a different set does not pair");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { false })[0] == -1, "movieset: a kept piece off the containment slot does not pair");
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, now, new ulong[] { 0x9F63 }, new[] { "Sims3.Gameplay.Objects.Decorations.Sculpture" }, new ulong[] { 0xF590 }, new[] { true })[0] == -1, "movieset: another class in the slot does not pair");
+        Check(CloudedCore.MovieSetPair(mI, mP, new[] { false }, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true })[0] == -1, "movieset: a marked piece still alive (not replaced) does not pair");
+        Dictionary<ulong, bool> has = new Dictionary<ulong, bool>(); has[0xF875] = true;
+        Check(CloudedCore.MovieSetPair(mI, mP, gone, has, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true })[0] == -1, "movieset: a marked piece on the lot now is not paired");
+        Check(CloudedCore.MovieSetPair(new ulong[] { 0xF875 }, new ulong[] { 0 }, gone, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0 }, new[] { true })[0] == -1, "movieset: a piece with no recorded set does not pair");
+        int[] two = CloudedCore.MovieSetPair(new ulong[] { 0xA1, 0xA2 }, new ulong[] { 0xF590, 0xF590 }, new[] { true, true }, now, new ulong[] { 0x9F63 }, new[] { P }, new ulong[] { 0xF590 }, new[] { true });
+        Check(two[0] == 0 && two[1] == -1, "movieset: one replacement pairs one marked piece");
+        Check(CloudedCore.MovieSetPairLine(0xF590003350CDCE20, 1, 2, 3) == "cloudedborn: movieset-paired lot=0xF590003350CDCE20 mark=0x0000000000000001 kept=0x0000000000000002 set=0x0000000000000003", "movieset: pair line");
+    }
+
     static void Main()
     {
         Generic();
         RandomEquivalence();
+        MovieSetPairing();
         // EA's Lot.UpdateVirtualResidentialSlots formula at the mark (bp-publicroom c1205c10)
         Check(CloudedCore.AptSlots(true, true, true, false) && CloudedCore.AptSlots(true, true, false, true), "apt slots: residential + PublicRoomMarker + NPC door or elevator");
         Check(!CloudedCore.AptSlots(true, true, false, false), "apt slots: marker without NPC door or elevator = not an apartment unit (EA clears the flag)");
@@ -1033,7 +1088,7 @@ static class CloudedCensusTest
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0; g.SimsOn = 1; Check(CloudedCore.Decide(g, false, true) == CloudedCore.kSimsOn, "venue lift keeps the Sim rules");
         g = Clear(); g.PurchasableVenue = 1; g.Resort = 0;
         Check(!CloudedCore.AllReasons(g, false, true).Contains(CloudedCore.kPurchasable) && CloudedCore.AllReasons(g, false, false).Contains(CloudedCore.kPurchasable), "AllReasons follows the venue lift");
-        Check(CloudedCore.kApiVersion == 21, "api version 21");
+        Check(CloudedCore.kApiVersion == 24, "api version 24");
         {   // docs/370 §55: the masks of each row word are pairwise disjoint and cover the word
             uint[] fm = { CloudedCore.kFlagForeign, CloudedCore.kFlagVacant, CloudedCore.kFlagRefill, CloudedCore.kFlagWbData, CloudedCore.kFlagKeeps,
                 CloudedCore.kFlagProxy, CloudedCore.kFlagProxyKinds, CloudedCore.kFlagProxyWStart, CloudedCore.kFlagProxyWEnd, CloudedCore.kFlagPaged, CloudedCore.kFlagVenueMask };
@@ -1168,6 +1223,39 @@ static class CloudedCensusTest
         Check(CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "Piano pins a community lot");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("Piano") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins, "Piano on a residential lot: no pin");
         Check(!CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, false).Pins && CloudedCore.ClassifyHooks(new[] { EA("BarProfessional") }, new[] { "IRoleGiver" }, true, true, true, false, true).Pins, "BarProfessional: its H3 is replayed (§48 RP), so it pins as a role giver on a community lot only");
+        // docs/370 §213: France Nectary keep row, its data object off any lot standing on it joins the cloud list (mutant: on-lot only fails)
+        // docs/370 §219 live-id twin rule + docs/1000 roles
+        Check(CloudedCore.KeepLiveAct(true, false) == 0 && CloudedCore.KeepLiveAct(true, true) == 2, "§219.3 cloud-list record loads with its id unless its id is live");
+        Check(CloudedCore.KeepLiveAct(false, true) == 2, "§219 off-list record with a live id = twin of a kept object");
+        Check(CloudedCore.KeepLiveAct(false, false) == 0, "§219 off-list record with a dead id (EA destroyed it at world start) loads with its own id");
+        Check(CloudedCore.KeepLiveOriginal(0x10u, true), "217: keep row, id live at the page-in = original (TB Salon StylingStation)");
+        Check(!CloudedCore.KeepLiveOriginal(0x10u, false), "217: keep row, id not live at the page-in = a real spawn, still kept");
+        Check(!CloudedCore.KeepLiveOriginal(0x02u, true), "217: no keep flag = spawn rule unchanged");
+        Check(!CloudedCore.KeepLiveOriginal(0x00800000u | 0x02u, false), "217: other flags, not live = spawn");
+        Check(CloudedCore.KeepLiveOriginal(0x00800000u | 0x10u, true), "217: keep bit among other flags");
+        Check(CloudedCore.IdRole(true, true) == 'W' && CloudedCore.IdRole(false, true) == 'S' && CloudedCore.IdRole(true, false) == 'N' && CloudedCore.IdRole(false, false) == 'N', "docs/1000 roles W/S/N");
+        // past symptoms as records of one keep row; old = every off-list record twins (§56), new = §219. Per record:
+        // {onCloudList, liveAtPageIn, mustExistAfter}. Nectary: the world-builder data object (off-list, destroyed by EA at
+        // StartupComplete) must exist for the replay (readers objects=0 / made=0 when it does not); kept RabbitHole + door jig
+        // live (twins, destroyed); §211 doors: cloud-list records load once; a twin pair: kept Stairs live, its record twins.
+        {
+            bool[][] rows = {
+                new bool[] { false, false, true },   // Nectary world-builder data object
+                new bool[] { false, true, false },   // kept RabbitHole's own record: live -> twin destroyed (no second hole)
+                new bool[] { false, true, false },   // kept Stairs (twin pair): the record's copy is destroyed
+                new bool[] { true, false, true },    // §211 door on the cloud list: loads with its id, once
+                new bool[] { true, true, false },    // §219.3 France door on the cloud list, already loaded by a reader: twin, no collision copy
+            };
+            int newBad = 0, oldBad = 0;
+            foreach (bool[] r in rows)
+            {
+                bool madeNew = CloudedCore.KeepLiveAct(r[0], r[1]) == 0, madeOld = r[0];
+                if (madeNew != r[2]) newBad++;
+                if (madeOld != r[2]) oldBad++;
+            }
+            Check(newBad == 0, "§219 symptom model: Nectary data object, kept twins, §211 doors all right under the live-id rule");
+            Check(oldBad > 0, "§219 symptom model: the old rule (off-list = twin) fails it (Nectary readers objects=0)");
+        }
         // docs/370 §56 keep plan: rabbit holes and role givers load alone; children / parents follow; other pins refuse
         Check(CloudedCore.KeepKind("rabbit hole") && CloudedCore.KeepKind("role giver") && !CloudedCore.KeepKind("urnstone") && !CloudedCore.KeepKind(null), "keep kinds: rabbit hole, role giver only");
         bool[] kp = CloudedCore.KeepPlan(new[] { -1, -1, -1 }, new[] { true, false, false }, new[] { true, false, false });
@@ -1183,6 +1271,37 @@ static class CloudedCensusTest
         Check(CloudedCore.KeepPlan(new[] { -1, 0 }, new[] { true, false }, new[] { true, false }) == null, "the whole lot kept = no gain, stays loaded");
         Check(CloudedCore.KeepPlan(new[] { -1, -1 }, new[] { false, false }, new[] { false, false }) == null, "no kept kind = no keep set");
         Check(CloudedCore.KeepPlan(new[] { -1 }, new[] { true, false }, new[] { true, false }) == null, "length mismatch refuses");
+        // docs/990 §3.3 keep kind "vehicle": NPC homes only, own switch, household / unknown scope exempt
+        Check(CloudedCore.KeepVehicle(true, true, true, false), "vehicle on an NPC home is a kept kind");
+        Check(!CloudedCore.KeepVehicle(false, true, true, false), "kCloudedKeepVehicles off: no vehicle kind");
+        Check(!CloudedCore.KeepVehicle(true, true, true, true), "household / unknown-scope home: never a vehicle keep row");
+        Check(!CloudedCore.KeepVehicle(true, true, false, false) && !CloudedCore.KeepVehicle(true, false, true, false), "no resident home or no vehicle: no kind");
+        // car parented to its ParkingSpace (index 1), a pinning resident-vehicle hold on the car: car + space kept, the rest clouds
+        kp = CloudedCore.KeepPlan(new[] { 1, -1, -1, -1 }, new[] { true, false, false, false }, new[] { true, false, false, false });
+        Check(kp != null && kp[0] && kp[1] && !kp[2] && !kp[3], "vehicle keeps its holder, the home clouds");
+        Check(CloudedCore.KeepPlan(new[] { -2, -1 }, new[] { true, false }, new[] { true, false }) == null, "vehicle parented off the lot refuses");
+        Check(CloudedCore.KeepDesim("vehicle") && !CloudedCore.KeepDesim("role giver") && !CloudedCore.KeepDesim("vehicle+role giver") && !CloudedCore.KeepDesim(null), "only a vehicle-only row keeps the de-sim lift");
+        // docs/990 §3.5 keep kind "urnstone"
+        Check(CloudedCore.KeepUrn(true, true, false) && !CloudedCore.KeepUrn(false, true, false) && !CloudedCore.KeepUrn(true, true, true) && !CloudedCore.KeepUrn(true, false, false), "urn kind: switch, household / unknown scope, urns only");
+        Check(CloudedCore.KeepDesim("urnstone") && CloudedCore.KeepDesim("vehicle+urnstone") && !CloudedCore.KeepDesim("urnstone+role giver"), "urn rows keep the de-sim lift, role-giver rows drop it");
+        // docs/990 §3.2 keep kind "role set" (M5 givers + partners)
+        {
+            List<string> part = new List<string>();
+            CloudedCore.KeepAddPartners(new[] { "PianoGrand", "Piano", "BandInstrument" }, part);
+            CloudedCore.KeepAddPartners(new[] { "BarProfessional", "BarAdvanced" }, part);
+            Check(part.Contains("BandInstrument") && part.Contains("BarExtender") && part.Contains("BarAdvanced") && part.Count == 3, "M5 partners: piano instruments, bars + extenders");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "Register" }, part, false) == "role giver" && CloudedCore.KeepRoleKind(false, true, new[] { "Register" }, part, true) == "role giver", "plain giver unchanged (switch / exempt do not matter)");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "PianoGrand", "Piano" }, part, false) == "role set" && CloudedCore.KeepRoleKind(false, true, new[] { "PianoGrand", "Piano" }, part, false) == null, "M5 giver: role set on, refused off");
+            Check(CloudedCore.KeepRoleKind(true, false, new[] { "GuitarElectric", "BandInstrument" }, part, false) == "role set" && CloudedCore.KeepRoleKind(true, false, new[] { "Bench" }, part, false) == null, "partner kept, other objects not");
+            Check(CloudedCore.KeepRoleKind(true, true, new[] { "VelvetRopes" }, part, true) == null && CloudedCore.KeepRoleKind(true, false, new[] { "BarExtender" }, part, true) == null, "exempt lot: no role set");
+            Check(CloudedCore.KeepPartners("Bench") == null && !CloudedCore.KeepDesim("role set"), "non-M5 has no partners; role-set rows drop the de-sim lift");
+        }
+        // docs/990 §3.4 keep kind "gangway"
+        Check(CloudedCore.KeepGangway(true, true, false, true, false) && !CloudedCore.KeepGangway(false, true, false, true, false) && !CloudedCore.KeepGangway(true, true, true, true, false) && !CloudedCore.KeepGangway(true, true, false, false, false) && !CloudedCore.KeepGangway(true, true, false, true, true) && !CloudedCore.KeepGangway(true, false, false, true, false), "gangway kind: switch, hull bound, Isla Paradiso, household / houseboat scope, gangways only");
+        Check(!CloudedCore.KeepDesim("gangway"), "gangway rows drop the de-sim lift");
+        // docs/990 §3.6 named-warp step 1
+        Check(CloudedCore.WarpHolds(true, true, true, false) && !CloudedCore.WarpHolds(true, true, false, false) && CloudedCore.WarpHolds(false, true, false, false) && CloudedCore.WarpHolds(true, true, false, true) && !CloudedCore.WarpHolds(true, false, true, false), "named warp: named targets hold, sources stop; switch off / exempt lot hold as before; no link no hold");
+        Check(CloudedCore.KeepKindLine(0x1AUL, "vehicle", 3, 40) == "keepkind: lot=0x000000000000001A kind=vehicle kept=3 clouded=40" && CloudedCore.KeepKindLine(1, null, 0, 0).Contains("kind=-"), "keepkind line");
         // §31: architecture objects (Stairs, Pool) made before the page-in pair with the layer copy of the same class at the same spot
         {
             string St = "Sims3.Gameplay.Core.Stairs", Po = "Sims3.Gameplay.Pools.Pool";
@@ -1419,16 +1538,14 @@ static class CloudedCensusTest
         Check(CloudedCore.KeepBeside(2, 0, 0, 2, true), "retry: all seen still pages in");
         Check(!CloudedCore.KeepBeside(1, 0, 0, 2, true), "retry: script sees more than native: stays born");
         Check(!CloudedCore.KeepBeside(0, 0, 0, 0, true), "retry: empty lot needs no keep");
-        // §33: hidden objects as the lot holds them now, capped at the page-in count
-        Check(CloudedCore.HiddenNow(2, 1 + 1 + 6 + 16, 1 + 6 + 16) == 1, "rerun19 stone lot: hidden 2 at the page-in, 1 now: counts 1 (objects 16/16, not 15)");
-        Check(CloudedCore.HiddenNow(1, 1 + 26, 26) == 1, "hidden still there: unchanged");
+        // §33 -> docs/1000 N rows: rerun19 stone lot, two N rows at the page-in, one left now: subtract 1 (objects 16/16, not 15)
+        Check(CloudedCore.CountNow(1 + 1 + 6 + 16, 0, 1, 0, NL(L2(0xA1UL, 0xA2UL), new ulong[] { 0xA1UL }, null, null)) == 6 + 16, "rerun19 stone lot: one of two N rows left counts 1");
         // §59 gape3 bp park: native 71 = 69 lot + kept stone + 1 Sim; the Sim leaves the count (was 70/69, census equal)
-        Check(CloudedCore.CountNow(CloudedCore.NativeLessSims(71, 1), 0, 1, 0, 0, 70) == 69, "Sim on the lot: out of the count");
+        Check(CloudedCore.CountNow(CloudedCore.NativeLessSims(71, 1), 0, 1, 0, 0) == 69, "Sim on the lot: out of the count");
+        Check(CloudedCore.CountNow(2 + 26, 0, 0, 0, NL(L2(0xA1UL, 0), new ulong[] { 0xA1UL, 0xC3UL }, null, null)) == 27, "a new native-only object after the page-in is no N row: the count differs");
+        Check(CloudedCore.CountNow(1 + 26, 0, 0, 0, NL(L2(0xA1UL, 0), new ulong[] { 0xA1UL }, new Dictionary<ulong, bool> { { 0xA1UL, true } }, null)) == 27, "an N row the lot query lists now is content again");
+        Check(!CloudedCore.NRowLeft(true, false, true) && !CloudedCore.NRowLeft(false, false, false) && CloudedCore.NRowLeft(true, false, false), "N row ruled out (effect, Sim, spirit) or not an N row: not subtracted");
         Check(CloudedCore.NativeLessSims(-1, 2) == -1 && CloudedCore.NativeLessSims(1, 3) == 0, "unreadable stays -1, never below 0");
-        Check(CloudedCore.HiddenNow(1, 2 + 26, 26) == 1, "a new native-only object after the page-in: not hidden, the count differs");
-        Check(CloudedCore.HiddenNow(0, 1 + 26, 26) == 0, "nothing kept hidden: none subtracted");
-        Check(CloudedCore.HiddenNow(2, 25, 26) == 0, "script sees more than native: none subtracted");
-        Check(CloudedCore.HiddenNow(2, -1, 26) == 0, "unreadable native count: none subtracted");
         // §58: a first-try lag at Play (rc1i / rerun19: 14 vacant lots -7, each in on the 5 s retry) waits uncounted, up to the cap
         Check(CloudedCore.SettleWait(0, CloudedCore.kLagView), "script view behind the native list: wait, no failure");
         Check(CloudedCore.SettleWait(0, CloudedCore.kLagDestroy), "placeholders destroyed, still listed: wait, no failure");
@@ -1443,21 +1560,21 @@ static class CloudedCensusTest
         Check(!CloudedCore.SettleWait(CloudedCore.kSettleHouseholdMaxTries, CloudedCore.kLagHousehold), "household unknown: cap reached, counted (ceiling)");
         Check(!CloudedCore.SettleWait(-1, CloudedCore.kLagHousehold), "household unknown: odd tries counted");
         Check(CloudedCore.LagName(CloudedCore.kLagHousehold) == "household", "lag name household");
-        List<string> kept = new List<string> { "G.WeatherStone" };
-        Check(CloudedCore.SpawnTwins(new List<string> { "G.PlantBoxwood", "G.TreePalmDate", "G.WeatherStone" }, kept) == 0, "stone of no layer class: no twin");
-        Check(CloudedCore.SpawnTwins(new List<string> { "G.WeatherStone", "G.PlantBoxwood", "G.WeatherStone" }, kept) == 1, "the layer brought the spawn's class too: twin");
-        Check(CloudedCore.SpawnTwins(new List<string> { "G.Chair" }, new List<string>()) == 0, "nothing kept: no twin");
-        // docs/370 §192: replay-kept spawns by id and spot (china roundtrip `kept-settle twins=1`: a kept coin pile and the lot's own piles)
+        // docs/1000 §4 twin rule (§219.2): S rows vs lot objects by key + level + spot, each once (replaces §17 SpawnTwins, §192 ReplayTwins)
         {
-            List<ulong> rki = new List<ulong> { 100 }; List<string> rkc = new List<string> { "G.AncientCoinPile" }; List<float[]> rkp = new List<float[]> { new float[] { 1f, 0f, 1f } };
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7, 8 }, new List<string> { "G.AncientCoinPile", "G.Chair" }, new List<float[]> { new float[] { 5f, 0f, 5f }, null }) == 0, "replay: the layer's own coin pile elsewhere is no twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1.04f, 0f, 0.96f } }) == 1, "replay: same class at the same spot is a twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1.2f, 0f, 1f } }) == 0, "replay: 0.2 away is not the same spot");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.HarvestMoneyBag" }, new List<float[]> { new float[] { 1f, 0f, 1f } }) == 0, "replay: another class at the spot is no twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 100 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { new float[] { 1f, 0f, 1f } }) == 0, "replay: the kept object itself is no twin");
-            Check(CloudedCore.ReplayTwins(rki, rkc, rkp, new List<ulong> { 7 }, new List<string> { "G.AncientCoinPile" }, new List<float[]> { null }) == 0, "replay: layer position unread is no twin");
-            List<ulong> k2 = new List<ulong> { 100, 101 }; List<string> c2 = new List<string> { "G.AncientCoinPile", "G.AncientCoinPile" }; List<float[]> p2 = new List<float[]> { new float[] { 1f, 0f, 1f }, new float[] { 1f, 0f, 1f } };
-            Check(CloudedCore.ReplayTwins(k2, c2, p2, new List<ulong> { 100, 101 }, c2, p2) == 0, "replay: two kept at one spot are not each other's twin");
+            float[] at = { 1f, 0f, 1f };
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin", "K.Chair" }, new[] { 0, 0 }, new[] { new float[] { 5f, 0f, 5f }, at }) == 0, "the layer's own coin pile elsewhere is no twin");
+            // symptom §17 (China roundtrip `kept-settle twins=1`): the old class count read a same-class layer object anywhere as a twin
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new[] { new float[] { 5f, 0f, 5f } }) == 0 && OldClassTwins(new[] { "K.Coin", "K.Coin" }, new[] { "K.Coin" }) == 1, "symptom §17: coin pile elsewhere, old class rule twin, new none");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new[] { new float[] { 1.04f, 0f, 0.96f } }) == 1, "same key at the same spot is a twin");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new[] { new float[] { 1.2f, 0f, 1f } }) == 0, "0.2 away is not the same spot");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Bag" }, new[] { 0 }, new[] { at }) == 0, "another key at the spot is no twin");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 1 }, new[] { at }) == 0, "another level at the spot is no twin");
+            Check(ST(new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new[] { "K.Coin" }, new[] { 0 }, new float[][] { null }) == 0, "layer position unread is no twin");
+            Check(ST(new[] { "K.Coin", "K.Coin" }, new[] { 0, 0 }, new[] { at, at }, new[] { "K.Coin" }, new[] { 0 }, new[] { at }) == 1, "one layer object pairs once (two kept at one spot: one twin)");
+            ulong[] sI = { 100, 101 }, pr = new ulong[2];
+            Check(CloudedCore.SpotTwins(sI, new[] { "K.Coin", "K.Coin" }, new[] { 0, 0 }, new[] { at, at }, sI, new[] { "K.Coin", "K.Coin" }, new[] { 0, 0 }, new[] { at, at }, pr) == 0, "two S rows at one spot are not each other's twin");
+            Check(CloudedCore.SpotTwins(new ulong[] { 100 }, new[] { "K.Coin" }, new[] { 0 }, new[] { at }, new ulong[] { 7 }, new[] { "K.Coin" }, new[] { 0 }, new[] { at }, pr) == 1 && pr[0] == 7, "pair names the layer id (ledger alias)");
         }
         // class diff of a differing page-in (rerun8 -21: one Ingredient fewer)
         List<string> mk = new List<string> { "G.Ingredient", "G.Ingredient", "G.PlantBoxwood", "G.LotPond" };
@@ -1675,19 +1792,16 @@ static class CloudedCensusTest
             Check(sg.Count == 1 && sg[0] == 0xF87500F61FD1D060UL, "strays gone: only the stray missing after the reload");
             Check(CloudedCore.StraysGone(new List<ulong>(), new List<ulong> { 0x2UL }).Count == 0 && CloudedCore.StraysGone(null, null).Count == 0, "strays gone: none at the save");
             // lever1c 1209 ip Los Libros: hidden 1 at the page-in, gone by the check: subtract 0 (was 1 through native minus visible)
-            Dictionary<ulong, bool> hid = new Dictionary<ulong, bool> { { 0xAAUL, true } };
-            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0x2UL }, 2) == 0, "hidden left: gone hidden object not subtracted");
-            Check(CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL, 0xAAUL }, 2) == 1, "hidden left: present hidden object subtracted");
-            Check(CloudedCore.HiddenLeft(1, null, new ulong[] { 0x1UL }, 1) == 1 && CloudedCore.HiddenLeft(0, hid, new ulong[] { 0xAAUL }, 1) == 0, "hidden left: no ids = count bound as before; none hidden = 0");
-            Check(CloudedCore.CountNow(351, 0, 1, 0, CloudedCore.HiddenLeft(1, hid, new ulong[] { 0x1UL }, 1), 337) == 350, "hidden left: ip Los Libros check reads vanilla 350");
+            Check(CloudedCore.CountNow(351, 0, 1, 0, NL(L2(0xAAUL, 0), new ulong[] { 0x1UL }, null, null)) == 350, "N row gone by the check: ip Los Libros reads vanilla 350");
+            Check(CloudedCore.CountNow(351, 0, 1, 0, NL(L2(0xAAUL, 0), new ulong[] { 0xAAUL }, null, null)) == 349, "N row still there: subtracted");
             // bp-treedrop 1209 Civic Plaza: WeatherStone 0x10 kept + its effect 0x11 before the page-in; the effect leaves as Fx, never as hidden too
             Dictionary<ulong, bool> wsSeen = new Dictionary<ulong, bool> { { 0x10UL, true } }, wsFx = new Dictionary<ulong, bool> { { 0x11UL, true } };
             ulong[] wsVec = { 0x10UL, 0x11UL };
             Dictionary<ulong, bool> wsHid = CloudedCore.HiddenIds(wsVec, 2, wsSeen, wsFx);
             Check(wsHid.Count == 0, "hidden ids: effect ruled out, spawn seen: none hidden");
             ulong[] wsNow = new ulong[17]; for (int i = 0; i < 17; i++) wsNow[i] = 0x100UL + (ulong)i; wsNow[0] = 0x10UL; wsNow[1] = 0x11UL;
-            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(Math.Min(1, wsHid.Count), wsHid, wsNow, 17), 15) == 15, "hidden ids: Civic Plaza reads the mark's 15 (was 14: effect out twice)");
-            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, CloudedCore.HiddenLeft(1, CloudedCore.HiddenIds(wsVec, 2, wsSeen, new Dictionary<ulong, bool>()), wsNow, 17), 15) == 14, "hidden ids: without the rule the effect leaves twice (the 1208o bug)");
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, NL(LN(wsHid), wsNow, null, null)) == 15, "hidden ids: Civic Plaza reads the mark's 15 (was 14: effect out twice)");
+            Check(CloudedCore.CountNow(17 - 1, 0, 1, 0, NL(LN(CloudedCore.HiddenIds(wsVec, 2, wsSeen, new Dictionary<ulong, bool>())), wsNow, null, null)) == 14, "hidden ids: without the rule the effect leaves twice (the 1208o bug)");
             Dictionary<ulong, bool> wsReal = CloudedCore.HiddenIds(new ulong[] { 0x10UL, 0x11UL, 0x12UL, 0x13UL }, 3, wsSeen, wsFx);
             Check(wsReal.Count == 1 && wsReal.ContainsKey(0x12UL), "hidden ids: a real hidden entry stays, bound by n (0x13 past n)");
             Check(CloudedCore.HiddenIds(null, 3, wsSeen, wsFx).Count == 0 && CloudedCore.HiddenIds(wsVec, 5, wsSeen, wsFx).Count == 0, "hidden ids: null vector / n past the array read nothing extra");

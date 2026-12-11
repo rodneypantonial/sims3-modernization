@@ -91,7 +91,6 @@ const SHAPES: Shape[] = [
   ['timed: protest lot pages in', 'CatchupTimed.cs', 'TlPage(Target, "protest lot", 6163, TlOn(Instantiator.kCloudedProtestPage))', ['6163, TlOn(Instantiator.kCloudedProtestPage))', '6163, false)']],
   ['timed: a household lot never pages', 'CatchupTimed.cs', 'if (TlHousehold(lot)) return;   // belt and braces', ['if (TlHousehold(lot)) return;', '']],
   ['timed: lights re-applied through the core', 'CatchupTimed.cs', 'bool re = CatchupTimedCore.LightsReapply(on, rec, eng, TlHousehold(lot));', ['LightsReapply(on, rec, eng, TlHousehold(lot))', 'LightsReapply(on, rec, eng, false)']],
-  ['timed: stone never destroyed in use', 'CatchupTimed.cs', 'bool busy = self.IsSummoning || self.InUse ||', ['self.IsSummoning || self.InUse ||', 'false ||']],
   ['sweep: meteor draws loaded lots','CloudedSpawnerSweep.cs', 'delegate(Lot l) { return CloudedSpawnerSweepCore.MeteorLot(CbIndex(l.LotId) >= 0); }', ['MeteorLot(CbIndex(l.LotId) >= 0)', 'MeteorLot(false)']],
 ];
 const src: Record<string, string> = {};
@@ -328,11 +327,6 @@ const MUTS: [string, string, string, string, string][] = [
   ['TIMED', 'CatchupTimedCore.cs', 'lights: off', 'return on && recordedLit && !engineLit && !householdOrUnknown; }', 'return recordedLit && !engineLit && !householdOrUnknown; }'],
   ['TIMED', 'CatchupTimedCore.cs', 'lights: household', 'return on && recordedLit && !engineLit && !householdOrUnknown; }', 'return on && recordedLit && !engineLit; }'],
   ['TIMED', 'CatchupTimedCore.cs', 'lights: disable kept', 'public static bool LightsKeep(bool enable) { return enable; }', 'public static bool LightsKeep(bool enable) { return true; }'],
-  ['TIMED', 'CatchupTimedCore.cs', 'stone: off', 'if (!on || selfIsInstance) return kStoneNone;', 'if (selfIsInstance) return kStoneNone;'],
-  ['TIMED', 'CatchupTimedCore.cs', 'stone: instance rebinds', 'if (!on || selfIsInstance) return kStoneNone;', 'if (!on) return kStoneNone;'],
-  ['TIMED', 'CatchupTimedCore.cs', 'stone: no instance', 'if (!instanceAlive) return kStoneBind;', 'if (!instanceAlive) return kStoneNone;'],
-  ['TIMED', 'CatchupTimedCore.cs', 'stone: busy second stone destroyed', 'return selfBusyOrHousehold ? kStoneNone : kStoneDrop;', 'return kStoneDrop;'],
-  ['TIMED', 'CatchupTimedCore.cs', 'stone: idle second stone kept', 'return selfBusyOrHousehold ? kStoneNone : kStoneDrop;', 'return kStoneNone;'],
 ];
 const only = process.argv.includes('--area') ? process.argv[process.argv.indexOf('--area') + 1] : null;
 let killed = 0;

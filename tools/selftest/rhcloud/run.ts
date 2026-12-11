@@ -59,8 +59,8 @@ function shape(): [string, boolean][] {
     ['switch [Clouded] RabbitHoleCloud=0 in the shipped ini, read only with the keep gate', /^RabbitHoleCloud=0\r?$/m.test(ini)
       && /g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW\(L"Clouded", L"RabbitHoleCloud", 0, ini\) == 1;/.test(cl)],
     ['switch read-back in the native log line', /KeepObjects=%d RabbitHoleCloud=%d/.test(cl)],
-    ['managed reads the switch through native op 15 (IC 13)', /RhCloudOn\(\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 13 && CloudedNative\.Mark\(15,/.test(born)
-      && /CL_IC_VERSION = 13/.test(cl)],
+    ['managed reads the switch through native op 15 (IC 14, merge 1212)', /RhCloudOn\(\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 14 && CloudedNative\.Mark\(15,/.test(born)
+      && /CL_IC_VERSION = 14/.test(cl)],
     ['keep set by type (rabbit hole + door jig), KeepPlan closure', /kind\[i\] = g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig;/.test(rh) && /CloudedCore\.KeepPlan\(parent, kind, pins\)/.test(rh)],
     ['household / selected / unknown scope inside keeps the lot', /if \(UdPlayer\(s\) \|\| s == Sim\.ActiveActor\) player\+\+;/.test(rh)],
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
@@ -68,15 +68,15 @@ function shape(): [string, boolean][] {
     ['inside NPCs never judged, desimmed or cancelled', /Sim\[\] sims = RkSims\(lot\.LotId, w\.Sims\);/.test(rc) && /!RkStays\(id, s\)\)\)/.test(rc) && /RkStays\(lot\.LotId, s\)\) continue;/.test(ud)],
     ['gate: armed lot skips the settle refusal and the job detach', /if \(RkOn\(lot\.LotId\)\) return MtRecloudRefusal\(lot\);/.test(rh)],
     ['native arm before OutWrite, abort on refusal', /string rkArm = RkArm\(id\);[^]{0,300}CloudedIc\.OutAbort\(\);[^]{0,600}RcStage\("write"\);/.test(rc)],
-    ['drop left check counts live kept objects', /CloudedRhCloudCore\.Left\(CloudedIc\.LotCount\(lo, hi\), s\.RkKept \? CloudedIc\.KeptOn\(id\) : 0\)/.test(rc)],
+    ['drop left check counts live kept objects', /CloudedRhCloudCore\.Left\(CloudedIc\.LotCount\(lo, hi\), s\.RhKept \? CloudedIc\.KeptOn\(id\) : 0\)/.test(rc)],
     ['identity walk: kept objects are no holders', /if \(on && RkKeptRef\(g, cl\)\) on = false;/.test(ci)],
-    ['native: page row carries CL_KEEPS only when armed for this lot', /row\.flags = ClPageRowFlags\(keeps\)/.test(cl) && /const bool keeps = g_clOutKeep != 0 && g_clOutKeep == g_clOut\.id;/.test(cl) && /g_clOutKeep = 0;  \/\/ docs\/1003: an arm belongs to one cycle/.test(cl)],
+    ['native: page row carries CL_KEEPS only when armed for this lot', /row\.flags = ClPageRowFlags\(keeps\)/.test(cl) && /const bool rhKeeps = ClRhArmTake\(g_clOut\.id\);/.test(cl) && /const bool keeps = rhKeeps \|\| rckKeeps;/.test(cl) && /ClRhArmTake\(ClU64 outId\) \{ const bool k = g_clOutKeep != 0 && g_clOutKeep == outId; g_clOutKeep = 0; return k; \}/.test(cl) && /ClRhArmBegin\(\);  \/\/ docs\/1003: an arm belongs to one cycle/.test(cl)],
     ['counters 9236-9243, 9246-9247 (registry fixes-9236) inside kCounterSlots', /kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9246, kRkPagedInSim = 9247;/.test(rh)
       && /c\[kRkArmed\]\+\+;/.test(rh) && /\[kRkArmFailed\]\+\+;/.test(rh)
       && Number((readFileSync(join(SRC, 'Fixes.cs'), 'utf8').match(/const int kCounterSlots = (\d+);/) ?? [])[1]) > 9247],
     ['a world load or quit drops every kept id, managed and native', (rc.match(/sRcBorn\.Clear\(\); RkWorldReset\(\);/g) ?? []).length === 2
       && /RkWorldReset\(\) \{ sRkKeep = null; sRkInside = null; sRkScan = null; sRkLot = 0; \}/.test(rh) && /ClKeptReset\(\), g_clOutKeep = 0;  \/\/ an id of this world/.test(cl)],
-    ['page-in churn counted once per lot of ours', /if \(r\.RkKept\) RkIn\(k\.Why\);/.test(rc) && /rl2\.RkKept = s\.RkKept;/.test(rc)],
+    ['page-in churn counted once per lot of ours', /if \(r\.RhKept\) RkIn\(k\.Why\);/.test(rc) && /rl2\.RhKept = s\.RhKept;/.test(rc)],
     ['harness picks read a lot as RcOut does, and put the keep state back', /string rkWhy = RkBegin\(lot, lot\.LotId, ids, true\);[^]{0,300}rkWhy \?\? RcObjectsRefusal\(lot, ids\)[^]{0,200}finally \{ sRkKeep = keep; sRkInside = inside; sRkLot = rk; \}/.test(rc)
       && /if \(RcWouldRefuse\(lots\[i\]\)\) continue;/.test(rc) && /if \(RcPickOk\(lot, out d, out obj\)\) return lot\.LotId;/.test(rc) && /return !RcPickOk\(lot, out d, out obj\);/.test(rc)],
     ['real re-cloud entries (after a save, second pass) name the lot and let RcOut decide', /sRcJob = "recloud:0x" \+ next/.test(readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8'))

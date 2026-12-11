@@ -105,6 +105,36 @@ static int ClHbvMark(ClU64 lot, ClU64 hull) {
     const int rc = ClHbvCapture(g_clMarkHbv[g_clMarkHbvN], lot, hull, "mark");
     return rc < 0 ? rc : ++g_clMarkHbvN;
 }
+// Mark op 14 (sim thread, read-only, docs/394 §15 H0): what the engine holds for a born deck lot while its hull stays live.
+// Bits: 1 lot renderer (+0x364), 2 renderer byte +0x3D5 set, 4 renderer +0x2A8/+0x2AC == hull, 8 link object (+0x2A4),
+// 16 link translation (+0x80 floats 12-14) within 0.05 of the hull scene object's [layout inferred], 32 hull scene object found.
+// A fault reading any of it = -9.
+static int ClHbH0(ClU64 lot, ClU64 hull) {
+    __try {
+        int b = 0;
+        const DWORD l = ClFindLot(lot), r = l ? CL_RD(l + 0x364) : 0;
+        if (r && Readable((const void*)(uintptr_t)r, 0x3D8)) {
+            b |= 1;
+            if (*(const BYTE*)(uintptr_t)(r + 0x3D5)) b |= 2;
+            if (CL_RD(r + 0x2A8) == (DWORD)hull && CL_RD(r + 0x2AC) == (DWORD)(hull >> 32)) b |= 4;
+        }
+        const DWORD c = (b & 1) ? CL_RD(r + 0x2A4) : 0;
+        if (c && Readable((const void*)(uintptr_t)c, 0xC0)) b |= 8;
+        const DWORD som = ClHbvRowsMapped() ? ((DWORD(__cdecl*)())(uintptr_t)CL_HBV_SOM)() : 0;
+        const DWORD o = som ? CL_T2(CL_HBV_SOM_FIND, som, (DWORD)hull, (DWORD)(hull >> 32)) : 0;
+        if (o && Readable((const void*)(uintptr_t)o, 0xC0)) {
+            b |= 32;
+            if (b & 8) {
+                const float* p = (const float*)(uintptr_t)(c + 0x80), *q = (const float*)(uintptr_t)(o + 0x80);
+                bool same = true;
+                for (int i = 12; i < 15; i++) { const float d = p[i] - q[i]; if (d > 0.05f || d < -0.05f) same = false; }
+                if (same) b |= 16;
+            }
+        }
+        Log("clouded: hbsail H0 lot=0x%016I64X hull=0x%016I64X bits=%d", lot, hull, b);
+        return b;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -9; }
+}
 // Op 11 (writer: sim thread via CloudedIc.Mark; reader: ClHbvStep on the render update thread; docs/370 §172): a unit re-cloud captures its docked hull before the page-out, straight into the live list
 // (never the skip list or a save). The entry is written before the count grows, so the main thread never reads a half record;
 // a lot already listed keeps its entry (the main thread owns its state). <0 = not captured.

@@ -440,7 +440,6 @@ namespace Ts3Fixes
             ApplyUnicornSpawnFail();   // docs/614 §4 (Scan84.cs)
             ApplyDataDiscPutBack();   // docs/614 §5 (Scan84.cs)
             ApplySpoilBroadcast();   // docs/615 §1 (Scan85.cs)
-            ApplyStoneBind();   // docs/404 rank 5 (CatchupTimed.cs)
             ApplyWeatherStoneRelisten();   // docs/615 §2 (Scan85.cs)
             ApplyBirthdayAgeRecord();   // docs/615 §3 (Scan85.cs)
             ApplyUnseenService();   // docs/628 (UnseenService88.cs)
@@ -663,6 +662,7 @@ namespace Ts3Fixes
             ApplyCloudedRhAwayTuned();       // kCloudedRhAway (CloudedRhAway.cs): its 4 query sites (no key shared with ApplyCloudedRhQuery's), FindClosestCareerLocation
             ApplyCloudedRhqLengthTuned();    // kCloudedRhqLength (CloudedRhQuery.cs): 3 Length-only sites (no key shared with the other sites)
             ApplyCloudedSaveLoadTuned();     // kCloudedSaveLoad (CloudedSaveLoad.cs): arms the native save-load deferral with the tuned switches (was armed in Apply with the C# defaults)
+            ApplyHbSail();                   // docs/394 §15 (CloudedHbSail.cs): kHbDockDoubleBookFix (EA fix, ON) swaps Houseboat.SetPortGangway; kCloudedHbSail (ON, needs kCloudedHouseboats) swaps Houseboat.NpcMovePortCallback, Houseboat.Dispose; its world-load handler is added after ApplyCloudedBorn's (Apply)
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
@@ -2675,7 +2675,7 @@ namespace Ts3Fixes
                 case "unicornspawnfail": return Instantiator.kUnicornSpawnFail;  // docs/614 §4 (Scan84.cs), EA bug fix, off
                 case "datadiscputback": return Instantiator.kDataDiscPutBack;  // docs/614 §5 (Scan84.cs), EA bug fix, off
                 case "spoilbroadcast": return Instantiator.kSpoilBroadcast;  // docs/615 §1 (Scan85.cs), EA bug fix, off
-                case "weatherstonebind": return Instantiator.kWeatherStoneBind;  // docs/404 rank 5 (CatchupTimed.cs), EA bug fix, on
+                case "cloudedstonecleanup": return Instantiator.kCloudedStoneCleanup;  // docs/924 §4.4 (CloudedWeatherStone.cs), needs cloudedborn, on
                 case "weatherstonerelisten": return Instantiator.kWeatherStoneRelisten;  // docs/615 §2 (Scan85.cs), EA bug fix, off
                 case "unseenservice": return Instantiator.kUnseenService;  // docs/628 (UnseenService88.cs), unseen bar orders served at once, off
                 case "unseenloopskip": return Instantiator.kUnseenLoopSkip;  // docs/632 (LoopSkip632.cs), unseen allow-listed loops end early / step, off
@@ -3159,6 +3159,7 @@ namespace Ts3Fixes
                 case "farobjshadow": return Instantiator.kFarObjShadow;  // docs/358 diagnostic, off
                 case "farobjlot": return Instantiator.kFarObjLot;  // docs/358 §9 (FO-4), off
                 case "farobjapply": return Instantiator.kFarObjApply;  // docs/358 section 12 (FO-7), off
+                case "fo6oracle": return Instantiator.kFarFo6Oracle;  // docs/385 §9 (far-stack step 3) diagnostic, off
                 case "farobjfire": return Instantiator.kFarObjFire;  // docs/358 section 18 (FO-11), off
                 case "farobjlotshadow": return Instantiator.kFarObjLotShadow;  // docs/358 section 10 (FO-5) diagnostic, off
                 case "farobjpulseprobe": return Instantiator.kFarObjPulseProbe;  // docs/358 diagnostic, off

@@ -21,7 +21,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1');
 const CORES = ['PlayerScopeCore.cs', 'CloudedRhLiveCore.cs', 'CloudedHouseholdCore.cs', 'CloudedRhHouseholdCore.cs', 'CloudedHouseboatsCore.cs',
-  'UnloadDesimCore.cs', 'CloudedCore.cs'];
+  'UnloadDesimCore.cs', 'CloudedCore.cs', 'CloudedHomesCore.cs'];
 
 type Site = { file: string; text: string; cls: string; test: string };
 const SITES: Site[] = JSON.parse(readFileSync(join(import.meta.dirname, 'sites.json'), 'utf8'));
@@ -84,19 +84,35 @@ const SHAPES: [string, string][] = [
   ['CloudedRecloudUnit.cs', 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));'],
   ['UnloadDesim.cs', 'bool p = UdPlayer(s); player = UnloadDesimCore.KeepScope(p, onLot, heading, !p && (onLot || heading) && UdOdd(s, carriers)); }'],
   ['UnloadDesim.cs', 'catch (Exception) { onLot = true; resident = heading = false; player = true; }'],
-  ['UnloadDesim.cs', 'int a = UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);'],
+  ['UnloadDesim.cs', 'return UnloadDesimCore.Classify(player, true, onLot, resident, heading, seen, clouded);'],   // hbdock pick: ClearArea and UdKeepers share UdAction
   ['FarSimT4.cs', 'int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),'],
   // docs/370 sec. 167: the mark's household gate, its home-capable facts and the live / census / re-cloud hard checks
   ['CloudedBorn.cs', 'r = CbHomeGate(lot, r, markHh, ref hhDeferred, ref hhHeld);'],
   ['CloudedBorn.cs', 'bool homeCapable = travelHome || lot.IsResidentialLot || lot.IsHouseboatLot();'],
-  ['CloudedBorn.cs', 'g = CloudedCore.MarkHomeGate(r, hh != null, homeCapable, travelHome, hhLot);'],
+  ['CloudedBorn.cs', 'int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;'],
+  ['CloudedBorn.cs', 'g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);'],
+  // docs/370 sec. 216 homes at load: every placement path pages in before EA's body, the switch gates each hook
+  ['CloudedBorn.cs', 'if (!bOnLoad && HlOn()) HlPageSync((Lot)(object)this, "move-in", household);'],
+  ['CloudedBorn.cs', 'else if (!bOnLoad) CbFirst((Lot)(object)this, "move-in");'],
+  ['CloudedBorn.cs', 'MoveInOrig(household, bOnLoad);'],
+  ['CloudedBorn.cs', 'ApplyCloudedHomesAtLoad();'],
+  ['CloudedBorn.cs', 'HlArrivalWorldStart(); }'],
+  ['CloudedHomesAtLoad.cs', 'static bool HlOn() { return Instantiator.kCloudedHomesAtLoad && ShortcutOn("cloudedborn") && CbLive(); }'],
+  ['CloudedHomesAtLoad.cs', 'Patch(typeof(TravelUtil), "ProcessDeedsAndMoveInHousehold", typeof(CbHomesHooks), "DeedsHook", "DeedsOrig");'],
+  ['CloudedHomesAtLoad.cs', 'Patch(typeof(TravelUtil), "MoveIntoUniversityHousehold", typeof(CbHomesHooks), "UniHook", "UniOrig");'],
+  ['CloudedHomesAtLoad.cs', 'HlBefore("arrival home pick", c, HlRequired(household), delegate { DeedsOrig(household); });'],
+  ['CloudedHomesAtLoad.cs', 'HlBefore("arrival university pick", c, HlRequired(household), delegate { UniOrig(household); });'],
+  ['CloudedHomesAtLoad.cs', 'CloudedHomesCore.PageBefore(true, cands, HlBorn, delegate (ulong id) { return HlPage(id, why); }, kHlTries, orig, left);'],
+  ['CloudedHomesAtLoad.cs', 'foreach (Sim s in hh.AllActors) { n++; if (HouseholdExempt(s)) ex++; if (IsPlayerSim(s)) pl++; }'],
+  ['CloudedHomesAtLoad.cs', 'return CloudedHomesCore.Required(n, ex, pl);'],
+  ['CloudedHomesAtLoad.cs', 'if (!HlOn() || !GameStates.IsTravelling) return;'],
   ['CloudedBorn.cs', 'if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));'],
   ['CloudedBorn.cs', 'return lot.IsResidentialLot && t != WorldType.Base && t != WorldType.Downtown;'],
   ['CloudedBorn.cs', 'if (r == CloudedCore.kCloudable) { r = CloudedCore.HeldGate(r, CldHeld(lot, hh)); if (r != CloudedCore.kCloudable) CbHeldBorn(id, r); }'],
   ['CloudedCensus.cs', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));'],
   // docs/370 sec. 187: second mark pass, its home / held gate, the row read in the pass, the pass-1 deferral hook
   ['CloudedBorn.cs', 'if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);'],
-  ['CloudedBorn.cs', 'if (CloudedCore.SaveRefuse(out0, travel)) return 11;'],
+  ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive() && CslSaveRefuse(travel, kind, notSettled)) return 11; return ea(); };'],
   ['CloudedSaveLoad.cs', 'while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - r0)))'],
   ['CloudedSaveLoad.cs', 'bool refuse = CloudedCore.SaveRefuse(left, travel);'],
   ['CloudedSecondMark.cs', 'if (!Cb2On() || CbTravelHome(lot)) return;'],
@@ -106,7 +122,7 @@ const SHAPES: [string, string][] = [
   ['CloudedSecondMark.cs', 'uint[] row = Cb2Read(now, pass);'],
   ['CloudedSecondMark.cs', 'int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);'],
   ['CloudedSecondMark.cs', 'if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }'],
-  ['CloudedSecondMark.cs', 'due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sCbSaving || SaveInProgress());'],
+  ['CloudedSecondMark.cs', 'due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sSaveBarrier || SaveInProgress());'],
   ['CloudedSecondMark.cs', 'string r = RcHarness("recloud:0x" + id.ToString("X16"));'],
   ['CloudedSecondMark.cs', 'if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }'],
 ];
@@ -189,6 +205,22 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'second feed: over a running re-cloud op', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return recloudOn && candidates && householdKnown && live && !saving;'],
   ['CloudedCore.cs', 'second feed: re-cloud off', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return candidates && !jobBusy && householdKnown && live && !saving;'],
   ['CloudedCore.cs', 'second: due on another world epoch', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && householdKnown && homeSet && live && !saving;'],
+  // docs/370 sec. 216 homes at load
+  ['CloudedHomesCore.cs', 'homes: switch ignored (gate on while off)', 'if (!on) return CloudedCore.MarkHomeGate(r, householdKnown, homeCapable, travelHome, householdLot);', ''],
+  ['CloudedHomesCore.cs', 'homes: inhabited home born', 'return inhabited == CloudedCore.kNo ? CloudedCore.kCloudable : CloudedCore.kHomeUnknownHh;', 'return CloudedCore.kCloudable;'],
+  ['CloudedHomesCore.cs', 'homes: unknown inhabitant born', 'return inhabited == CloudedCore.kNo ? CloudedCore.kCloudable', 'return inhabited != CloudedCore.kYes ? CloudedCore.kCloudable'],
+  ['CloudedHomesCore.cs', 'homes: known household home born', 'if (householdKnown && householdLot) return CloudedCore.kHome;', ''],
+  ['CloudedHomesCore.cs', 'homes: drop the page-in', 'for (int t = 0; t < tries && born(id); t++) pageIn(id);', ''],
+  ['CloudedHomesCore.cs', 'homes: page in after the orig', '            if (on && candidates != null)', '            orig(); if (on && candidates != null)'],
+  ['CloudedHomesCore.cs', 'homes: switch ignored (page-in while off)', 'if (on && candidates != null)', 'if (candidates != null)'],
+  ['CloudedHomesCore.cs', 'homes: one try only', 'for (int t = 0; t < tries && born(id); t++) pageIn(id);', 'if (born(id)) pageIn(id);'],
+  ['CloudedHomesCore.cs', 'homes: unfinished lot not reported', 'if (born(id) && left != null) left.Add(id);', ''],
+  ['CloudedHomesCore.cs', 'homes: unknown scope not household', 'return actors == 0 || exempt > 0 || playerScope > 0;', 'return exempt > 0 || playerScope > 0;'],
+  ['CloudedHomesCore.cs', 'homes: HouseholdToo lifts the page-in', 'return actors == 0 || exempt > 0 || playerScope > 0;', 'return actors == 0 || exempt > 0;'],
+  ['CloudedHomesCore.cs', 'homes: SU empty house not a candidate', 'return dorm || apartment || (residential && !hasHousehold);', 'return dorm || apartment;'],
+  ['CloudedHomesCore.cs', 'homes: base camp not a candidate', 'return baseCamp || playerOwnable || owned;', 'return playerOwnable || owned;'],
+  ['CloudedHomesCore.cs', 'homes: owned vacation home not a candidate', 'return baseCamp || playerOwnable || owned;', 'return baseCamp || playerOwnable;'],
+  ['CloudedHomesCore.cs', 'homes: current home not a candidate', 'if (home) return true;', ''],
 ];
 let killed = 0;
 MUTS.forEach(([f, name, a, b], i) => {

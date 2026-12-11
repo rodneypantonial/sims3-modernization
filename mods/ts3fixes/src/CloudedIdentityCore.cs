@@ -174,6 +174,15 @@ namespace Ts3Fixes
             return n;
         }
 
+        // docs/370 §211: a page-in collision pair whose old id is still a live object of the same class at the same spot on the
+        // paging lot (EA loaded that original before the page-in, France Alexis's Relics doors) made the layer copy a twin: drop the
+        // copy, keep the original (its id is the save's). Anything else (old gone, other lot, class, spot, copy in use) stays as now.
+        public static bool CollisionTwin(bool oldAlive, bool sameLot, string oldCls, string newCls, float[] oldPos, float[] newPos, bool newBusy)
+        {
+            return oldAlive && sameLot && !newBusy && oldCls != null && oldCls == newCls && oldPos != null && newPos != null
+                && Math.Abs(oldPos[0] - newPos[0]) <= 0.05f && Math.Abs(oldPos[1] - newPos[1]) <= 0.05f && Math.Abs(oldPos[2] - newPos[2]) <= 0.05f;
+        }
+
         // native Reserve ops 6..9 answer one 32-bit half each as an int (negative when bit 31 is set)
         public static ulong U64(int lo, int hi) { return (ulong)(uint)lo | (ulong)(uint)hi << 32; }
 
@@ -256,6 +265,26 @@ namespace Ts3Fixes
         // Mark: a dead description with no household and no live Sim can never be a household or selected Sim, and a born urn only
         // holds it unchanged (served by the §65.9 lookups) until its lot pages in, so it is known non-player even before a household
         // is active. Any other shape: DeadDescPlayer (unknown = household, refused).
+        // docs/370 §220.1: the building of a career on a lot being released, 0 = not on the lot. A combo building's piece is a hidden
+        // rabbit hole made out of world (EA ComboRabbitHole.AddComboPiece; its LotCurrent can read the world lot) whose RabbitHoleProxy
+        // is the visible combo building: it counts when either lot is the released one, and the site is the combo building (a lot
+        // object, kept id; the piece itself is re-made with the combo). Lot ids: 0 = no lot. proxyId 0 or == ownerId = not a piece.
+        public static ulong CareerSite(ulong lot, ulong ownerLot, ulong ownerId, ulong proxyLot, ulong proxyId)
+        {
+            bool piece = proxyId != 0 && proxyId != ownerId;
+            if (ownerLot == lot || (piece && proxyLot == lot)) return piece ? proxyId : ownerId;
+            return 0;
+        }
+
+        // docs/370 §220.1: the careers compare key of a live building: lot + whole-unit position. A hidden combo piece reads the combo
+        // lot or the world lot depending on the load (both at -20000,-20000), so it is keyed by its visible combo building plus the
+        // piece's type: the same piece of the same building stays equal, another building or another piece still differs.
+        public static string CareerOwnerKey(ulong ownerLot, float ox, float oz, bool piece, ulong proxyLot, float px, float pz, string pieceType)
+        {
+            if (piece) return proxyLot.ToString("X16") + "/" + (int)Math.Round(px) + "," + (int)Math.Round(pz) + "#" + pieceType;
+            return ownerLot.ToString("X16") + "/" + (int)Math.Round(ox) + "," + (int)Math.Round(oz);
+        }
+
         public static bool BornDescPlayer(bool activeKnown, bool isDead, bool hasHousehold, bool hasCreatedSim, bool playerCheck)
         {
             if (isDead && !hasHousehold && !hasCreatedSim) return activeKnown && playerCheck;

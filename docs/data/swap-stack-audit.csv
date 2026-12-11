@@ -356,7 +356,6 @@ TlHooks.HappeningHook,Sims3.Gameplay.Situations.NpcParty,OnHappening,CatchupTime
 TlHooks.PileHook,GiftGivingParty,TryCreateAndPlaceGiftPile,CatchupTimed.cs,PileOrig,yes,GiftGivingParty::TryCreateAndPlaceGiftPile > ScubaBuoy::AddToWorld > ScubaBuoy::StartUpStateMachine > StateMachineClient::RequestState,CatchupTimed,"keep, stub remap (SavedStacks.cs)"
 TlProtestHook.RunHook,st,Run,CatchupTimed.cs,RunOrig,?,not found in the index: st::Run,---- rank 4: StartImprovedProtest.Run: `Target` is the protest lot (a park or the City Hall,"keep, stub remap (SavedStacks.cs)"
 TlHooks.LightsHook,Lot,SetHolidayHouseLightsColor,CatchupTimed.cs,LightsOrig,no,no path to a yield in 1 overload(s),CatchupTimed,keep
-TlHooks.StoneHook,WeatherStone,OnStartup,CatchupTimed.cs,StoneOrig,no,no path to a yield in 1 overload(s),CatchupTimed,keep
 CdHook.RunHook,Toilet.Clean,Run,CleanDefer.cs,RunOrig,yes,Toilet+Clean::Run > StateMachineClient::RequestState,cleandefer (docs/686 §45): a Sim's own pick to clean a toilet ends before its walk while other Sims wait for the toilet; otherwise the game's body,"keep, stub remap (SavedStacks.cs)"
 CfPitHook.RunHook,FirePit+PutAway,Run,CleanFlag.cs,RunOrig,yes,FirePit+PutAway::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,---------- cleanflag,"keep, stub remap (SavedStacks.cs)"
 CfBasketHook.RunHook,PicnicBasket.CleanUp,Run,CleanFlag.cs,RunOrig,yes,PicnicBasket+CleanUp::Run > InteractionInstance::AnimateSim > StateMachineClient::RequestState,GameplayLogic559b,"keep, stub remap (SavedStacks.cs)"
@@ -368,6 +367,7 @@ CbLotHook.MoveOutHook,Lot,MoveOut,CloudedBorn.cs,MoveOutOrig,yes,Lot::MoveOut > 
 CbHooks.NpcPickHook,LotManager,SelectRandomLotForNPCMoveIn,CloudedBorn.cs,NpcPickOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
 CbHooks.ChooseLotHook,RealEstateManager,ChooseLot,CloudedBorn.cs,ChooseLotOrig,yes,RealEstateManager::ChooseLot > IntroTutorial::AreYouExitingTutorial > .. 5 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbHooks.MovingShowHook,Sims3.Gameplay.UI.MovingDialog,Show,CloudedBorn.cs,MovingShowOrig,yes,MovingDialog::Show > MapTagPickerDialog::Show > .. 3 .. > Simulator::Sleep,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
+CbPortHook.PortHook,Sims3.Gameplay.Objects.Island.Houseboat,SetPortGangway,CloudedBorn.cs,PortOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
 CbHooks.WbCompleteHook,Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData,StartupComplete,CloudedBorn.cs,WbCompleteOrig,yes,WorldBuilderData::StartupComplete > Kraken::Destroy > .. 2 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbEpVenueHook.RequiredHook,InWorldSubState,PlaceRequiredEPVenues,CloudedBorn.cs,RequiredOrig,yes,InWorldSubState::PlaceRequiredEPVenues > EditTownModel::EndPlaceLotContents > Simulator::Sleep,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
 CbEpVenueHook.WizardHook,InWorldSubState,PlaceLotWizardCheck,CloudedBorn.cs,WizardOrig,yes,InWorldSubState::PlaceLotWizardCheck > BinModel::ClearExportBin > .. 4 .. > StateMachineClient::RequestState,CloudedBorn,"keep, stub remap (SavedStacks.cs)"
@@ -377,8 +377,8 @@ CbAptHooks.DoorsHook,Lot,AssignNPCDoors,CloudedBorn.cs,DoorsOrig,no,no path to a
 CbAptHooks.DoorOfHook,Lot,GetAssociatedNPCDoor,CloudedBorn.cs,DoorOfOrig,no,no path to a yield in 1 overload(s),CloudedBorn,keep
 CbTruckHook.RouteHook,Sims3.Gameplay.Objects.Vehicles.FoodTruckBase,OneShotRouteToLot,CloudedBorn.cs,RouteOrig,yes,FoodTruckBase::OneShotRouteToLot > CarOwnable::PlaceAt > StateMachineClient::RequestState,FoodTruckBase.OneShotRouteToLot and its IceCreamTruck override read,"keep, stub remap (SavedStacks.cs)"
 CbTruckHook.IceHook,Sims3.Gameplay.Objects.Vehicles.IceCreamTruck,OneShotRouteToLot,CloudedBorn.cs,IceOrig,yes,IceCreamTruck::OneShotRouteToLot > CarOwnable::PlaceAt > StateMachineClient::RequestState,FoodTruckBase.OneShotRouteToLot and its IceCreamTruck override read,"keep, stub remap (SavedStacks.cs)"
-CbSaveHook.SaveGameHook,LoadSaveManager,SaveGame,CloudedBorn.cs,SaveGameOrig,yes,hook body: CbSaveFlush > Simulator::Sleep (page-in drain before the save),CloudedBorn,keep
-CbSaveHook.SaveTravelHook,LoadSaveManager,SaveTravel,CloudedBorn.cs,SaveTravelOrig,yes,hook body: CbSaveFlush > Simulator::Sleep (page-in drain before the save),CloudedBorn,keep
+CbSaveHook.SaveGameHook,LoadSaveManager,SaveGame,CloudedBorn.cs,SaveGameOrig,yes,hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save),CloudedBorn,keep
+CbSaveHook.SaveTravelHook,LoadSaveManager,SaveTravel,CloudedBorn.cs,SaveTravelOrig,yes,hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save),CloudedBorn,keep
 CdHooks.CreateHook,Sims3.SimIFace.Simulator,CreateObject,CloudedCreate.cs,CreateOrig,no,no path to a yield in 3 overload(s),CloudedCreate,keep
 CdHooks.CloneHook,Sims3.SimIFace.Objects,Clone,CloudedCreate.cs,CloneOrig,no,no path to a yield in 1 overload(s),CloudedCreate,keep
 CbSpiritHooks.FromSpawnerHook,SpiritMaker,MakeSpiritFromSpawner,CloudedEpCensus.cs,FromSpawnerOrig,yes,SpiritMaker::MakeSpiritFromSpawner > SpiritMaker::MakeSpirit > .. 3 .. > StateMachineClient::RequestState,CloudedEpCensus,"keep, stub remap (SavedStacks.cs)"
@@ -391,6 +391,10 @@ FpoEtHook.EndPlaceHook,sFpoEtModel,EndPlaceLotContents,CloudedFrozenPageOut.cs,E
 FpoEtHook.EndMoveHook,sFpoEtModel,EndMoveRotateLotContents,CloudedFrozenPageOut.cs,EndMoveOrig,?,not found in the index: sFpoEtModel::EndMoveRotateLotContents,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
 FpoEtHook.TypeHook,sFpoEtModel,ChangeLotType,CloudedFrozenPageOut.cs,TypeOrig,?,not found in the index: sFpoEtModel::ChangeLotType,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
 FpoEtBin.BulldozeHook,sFpoBinCommon,BulldozeLot,CloudedFrozenPageOut.cs,BulldozeOrig,?,not found in the index: sFpoBinCommon::BulldozeLot,CloudedFrozenPageOut,"keep, stub remap (SavedStacks.cs)"
+HsHullHook.NpcMoveHook,Houseboat,NpcMovePortCallback,CloudedHbSail.cs,NpcMoveOrig,yes,Houseboat::NpcMovePortCallback > Houseboat::PushSimToMoveHouseboatToPort > .. 6 .. > StateMachineClient::RequestState,---- hooks,"keep, stub remap (SavedStacks.cs)"
+HsHullHook.DisposeHook,Houseboat,Dispose,CloudedHbSail.cs,DisposeOrig,yes,Houseboat::Dispose > Houseboat::StopIdle > StateMachineClient::RequestState,---- hooks,"keep, stub remap (SavedStacks.cs)"
+CbHomesHooks.DeedsHook,TravelUtil,ProcessDeedsAndMoveInHousehold,CloudedHomesAtLoad.cs,DeedsOrig,yes,TravelUtil::ProcessDeedsAndMoveInHousehold > TravelUtil::ChooseHomeLot > Simulator::Sleep,CloudedHomesAtLoad,"keep, stub remap (SavedStacks.cs)"
+CbHomesHooks.UniHook,TravelUtil,MoveIntoUniversityHousehold,CloudedHomesAtLoad.cs,UniOrig,yes,TravelUtil::MoveIntoUniversityHousehold > Lot::CleanUpForMoving > .. 2 .. > StateMachineClient::RequestState,CloudedHomesAtLoad,"keep, stub remap (SavedStacks.cs)"
 CiFindHook.FindHook,SimDescription,Find,CloudedIdentityUrn.cs,FindOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.HomelessHook,SimDescription,GetHomelessSimDescriptionsFromUrnstones,CloudedIdentityUrn.cs,HomelessOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
 CiFindHook.UrnExistsHook,SimDescription,DoesUrnstoneExistForSimDescriptionId,CloudedIdentityUrn.cs,UrnExistsOrig,no,no path to a yield in 1 overload(s),CloudedIdentityUrn,keep
@@ -462,6 +466,7 @@ RhLiveGetJobHook.IsValidHook,ctx,IsValid,CloudedRabbitHoleLive.cs,IsValidOrig,?,
 RsReaderHook.ReadObjectsHook,PersistReader,ReadObjects,CloudedReadSlice.cs,ReadObjectsOrig,no,no path to a yield in 1 overload(s),CloudedReadSlice,keep
 RsLsmHook.BindHook,ScriptCore.LoadSaveManager,BindLoadedObject,CloudedReadSlice.cs,BindOrig,no,no path to a yield in 1 overload(s),CloudedReadSlice,keep
 RsLsmHook.EndHook,ScriptCore.LoadSaveManager,EndLoadObjects,CloudedReadSlice.cs,EndOrig,yes,LoadSaveManager::EndLoadObjects > PersistReader::ExecutePostLoads > .. 8 .. > StateMachineClient::RequestState,CloudedReadSlice,"keep, stub remap (SavedStacks.cs)"
+RzHook.DoUpdateHook,ResortManager,DoUpdate,CloudedResort.cs,DoUpdateOrig,yes,ResortManager::DoUpdate > Simulator::AddObject > .. 5 .. > SACS::SACS_AcquireDriverImpl,CloudedResort,"keep, stub remap (SavedStacks.cs)"
 RhAwayHooks.FindHook,Career,FindClosestCareerLocation,CloudedRhAway.cs,FindOrig,no,no path to a yield in 3 overload(s),CloudedRhAway,keep
 RhGateManagerHook.AcqHook,CareerManager,AcquireOccupation,CloudedRhGate.cs,AcqOrig,yes,CareerManager::AcquireOccupation > Career::TryDisplayingGetHiredUi > CareerSelectionModel::ShowCareerSelection > Simulator::Sleep,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"
 RhGateCareerHook.LeaveHook,Career,LeaveJob,CloudedRhGate.cs,LeaveOrig,yes,Career::LeaveJob > ActiveFireFighter::LeaveJobNow > .. 3 .. > StateMachineClient::RequestState,CloudedRhGate,"keep, stub remap (SavedStacks.cs)"

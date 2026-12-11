@@ -35,7 +35,7 @@ const shape: [string, boolean][] = [
   ['CbStep calls the ring before the pause line', /if \(CdPageOne\(\)\) return;[^\n]*\n\s*if \(PlStep\(tickMs\)\) return;[^\n]*\n\s*if \(sCbHold \|\| Sims3\.Gameplay\.Gameflow\.CurrentGameSpeed == /.test(born)],
   ['player pause = Pause, no speed lock, live, not travelling (docs/384 §13.2)', /GameSpeed\.Pause && !Sims3\.Gameplay\.Gameflow\.GameSpeedLocked && GameStates\.IsLiveState\s+&& !GameStates\.IsTravelling/.test(pr)],
   ['seam fallback starts nothing in a pause (it cannot hide the lot)', /if \(Sims3\.Gameplay\.Gameflow\.CurrentGameSpeed == Sims3\.SimIFace\.Gameflow\.GameSpeed\.Pause\) return false;\s+PsReq best = null;/.test(ps)],
-  ['pause / CAS / Buy-Build / Edit Town / save gate; a player pause passes', /\(!PlPlayerPaused\(\) && SimFrozenOrNotLive\(\)\) \|\| GameStates\.IsCasState \|\| GameStates\.IsBuildBuyLikeState \|\| GameStates\.IsEditTownState \|\| sCbSaving/.test(pr)],
+  ['pause / CAS / Buy-Build / Edit Town / save gate; a player pause passes', /\(!PlPlayerPaused\(\) && SimFrozenOrNotLive\(\)\) \|\| GameStates\.IsCasState \|\| GameStates\.IsBuildBuyLikeState \|\| GameStates\.IsEditTownState \|\| sSaveBarrier/.test(pr)],
   ['gated: nothing starts', /PatchCounters\(\)\[kPlGated\]\+\+; \}\s*\n\s*return false;/.test(pr)],
   ['anchors household scope only (unknown = household)', /if \(s == null \|\| s\.HasBeenDestroyed \|\| !IsPlayerSim\(s\)\) continue;/.test(pr)],
   ['route end = planned destination', /GetSegmentEndPoint\(n - 1, out end\)/.test(pr)],

@@ -79,7 +79,7 @@ export function classifyRefusal(text: string): { cls: RefusalClass; why: string 
   const r = REFUSALS.find(e => e.re.test(text));
   return r ? { cls: r.cls, why: r.why } : { cls: 'unknown', why: 'unlisted' };
 }
-export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number };
+export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number; sameMaxS?: number };
 // fail-fast on a stuck dialog (c13 sv-smoke 12-05: World.OnWorldLoadFailed's dialog stayed up 15 min under a 900 s load_world until):
 // a poll answer with modal true and one modal_title (agent picker_state) for more than maxS fails the wait with that title. The loading
 // screen ("Loading...") is no dialog. A changed title restarts the clock. Returns the FAIL text or ''. load_world steps use it by
@@ -90,6 +90,14 @@ export function modalStuck(seen: { title?: string; since?: number }, res: any, n
   if (!t || /^[^:]*: ?loading\b/i.test(t)) { seen.title = undefined; return ''; }
   if (t !== seen.title) { seen.title = t; seen.since = now; return ''; }
   return now - seen.since! > maxS * 1000 ? `dialog up ${Math.round((now - seen.since!) / 1000)} s: ${t}` : '';
+}
+// fail-fast on an answer that stops moving (docs/370 §210: France born lot left 1 for the whole 1200 s CloudedBornLeft wait, every
+// retry -7): "sameMaxS" on an until fails the wait once the polled value at all[0].path has stayed the same for that long. A changed
+// value restarts the clock. Returns the FAIL text or ''.
+export function sameStuck(seen: { v?: string; since?: number }, v: unknown, now: number, maxS: number): string {
+  const t = JSON.stringify(v) ?? 'undefined';
+  if (t !== seen.v || seen.since === undefined) { seen.v = t; seen.since = now; return ''; }
+  return now - seen.since > maxS * 1000 ? `answer ${t.slice(0, 120)} unchanged for ${Math.round((now - seen.since) / 1000)} s (sameMaxS ${maxS})` : '';
 }
 export const HOLLOW = /^hollow repro: /;
 // "soft": true on a repro step (docs/370 §37): its failure is recorded and the repro goes on, so one run reaches save, reload and the
@@ -592,6 +600,16 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       modalStuck(ch, st(true, 'A: one'), 0); assert.equal(modalStuck(ch, st(true, 'A: two'), 61_000), '', 'mutation: a new title restarts the clock');
       modalStuck(ch, st(false), 62_000); assert.equal(modalStuck(ch, st(true, 'A: two'), 70_000), '', 'mutation: a closed dialog resets');
       assert.equal(modalStuck({ title: 'x', since: 0 }, st(true), 999_000), '', 'old agent (no modal_title): never fails');
+    }
+    // sameStuck: the 1208w EA France wait (CloudedBornLeft 1 from 13:49:38 to 14:09:51)
+    {
+      const sd: { v?: string; since?: number } = {};
+      assert.equal(sameStuck(sd, 1, 0, 660), '', 'first sight starts the clock');
+      assert.equal(sameStuck(sd, 1, 600_000, 660), '', 'mutation: under sameMaxS is no FAIL');
+      assert.match(sameStuck(sd, 1, 661_000, 660), /^answer 1 unchanged for 661 s/, 'left 1 for 661 s fails');
+      const mv2: { v?: string; since?: number } = {};
+      sameStuck(mv2, 3, 0, 660); assert.equal(sameStuck(mv2, 2, 500_000, 660), '', 'mutation: progress restarts the clock');
+      assert.equal(sameStuck(mv2, 2, 1_100_000, 660), '', 'mutation: 600 s after the last change is no FAIL');
     }
     const answers = ['recloud: move none placed (born baselines 6) skips 0908001F397A8970 pending routes',
       'recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime from 488.60,933.14 to 489.78,931.45 turned'];

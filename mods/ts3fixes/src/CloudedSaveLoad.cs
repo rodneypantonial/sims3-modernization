@@ -22,7 +22,7 @@ namespace Ts3Fixes
     // - Page-in (CbPageIn, CL_SLDEF row): statics restored; native binds the lot's rows; the bound objects post-load in save-index order,
     //   then each held group whose objects are all bound; statics nulled again. The last deferred lot post-loads the leftovers and
     //   disposes the stash.
-    // - SaveGame / SaveTravel (cloudedborn's CbSaveHook calls CslBeforeSave first): every deferred lot pages in first (retried; never refused: a failure is logged and counted
+    // - SaveGame / SaveTravel (the save barrier, CloudedSaveBarrier.cs, pages them in during its settle): every deferred lot pages in first (retried; never refused: a failure is logged and counted
     //   and the save goes on), then the defer list for the next load is staged (native writes it after a successful save).
     // Household lots (home, property), the active lot, lots near household or selected Sims or the camera, lots with a Sim, an owner
     // or an outside Sim / script reference are never listed (CloudedCore.Decide; unknown = not listed). A defer list is per world key
@@ -273,43 +273,39 @@ namespace Ts3Fixes
         }
         static void CslAfterDone() { if (sCslReader != null && CslDeferCount() == 0) CslFinish(); }
 
-        // before every save: no lot stays deferred (the save writes from memory, as EA's), then the list for the next load
-        static int CslBeforeSave(string why)
+        // save barrier settle pass (docs/412 §3.2.2b): no lot stays deferred into a save (the save writes from memory, as EA's); the
+        // barrier repeats the pass and logs what is left at its cap (counter 6077). Returns the lots paged in this pass.
+        // merge 1212: the lane's retry (docs/370 §10.2, Rodney 12-11) rides here: a normal save waits for lots still out, one
+        // kSaveRetryMs budget per save (sCslRetry0, set on the first pass); the refusal is CslSaveRefuse, run by the barrier's write.
+        static int sCslRetry0;
+        static int CslPageInDeferred(string why)
         {
+            HsBeforeSave();   // docs/394 §15: boats under way snap to their port first (CloudedHbSail.cs)
             if (!CslNative()) return 0;
             CslArm();
             int left = CslDeferCount();
-            for (int pass = 0; pass < 3 && left > 0; pass++)
+            if (left <= 0) return 0;
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
+            foreach (ulong id in ids)
             {
-                List<ulong> ids = new List<ulong>();
-                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
-                foreach (ulong id in ids) CbPageIn(id, "before " + why);
-                left = CslDeferCount();
+                try { CbPageIn(id, "before " + why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
             }
             bool travel = why == "travel save";
-            // docs/370 §10.2 retry, then refuse (Rodney 12-11): a normal save waits for the lots still out and pages them in synchronously
-            int r0 = System.Environment.TickCount, tries = 0;
+            int left0 = left;
+            if (sSbPassN <= 1) sCslRetry0 = System.Environment.TickCount;
+            int r0 = sCslRetry0, tries = 0;
+            left = CslDeferCount();
             while (CloudedCore.SaveRetry(left, travel, unchecked(System.Environment.TickCount - r0)))
             {
                 long w0 = CbNowUs(); while (CbNowUs() - w0 < 50000) { }   // no Thread in the game's mscorlib; the flush settle is wall time, a "not yet" page-in goes in once it passed
-                List<ulong> ids = new List<ulong>();
-                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
-                foreach (ulong id in ids) CbPageIn(id, "retry before " + why);
+                List<ulong> rids = new List<ulong>();
+                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) rids.Add(id); }
+                foreach (ulong id in rids) CbPageIn(id, "retry before " + why);
                 left = CslDeferCount(); tries++;
             }
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - r0));
-            bool refuse = CloudedCore.SaveRefuse(left, travel);
-            if (left != 0)
-            {
-                PatchCounters()[6077]++;
-                string lots = "";
-                for (int i = 0; i < CloudedIc.Count() && lots.Length < 200; i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) lots += " 0x" + id.ToString("X16"); }
-                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why + (tries > 0 ? " after " + tries + " retries" : "")
-                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel: saved as loaded; not refused)") + " lots" + (lots.Length > 0 ? lots : " ?");
-                ShortcutLog(l); DiagLine(l);
-            }
-            if (!refuse && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage();
-            return left;
+            return Math.Max(0, left0 - left);
         }
 
         static void CslStage()
@@ -353,7 +349,7 @@ namespace Ts3Fixes
                     int d = CloudedCore.Decide(f, vacantOn);
                     npc = npc && d == CloudedCore.kCloudable;
                     if (!npc && !CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
-                    // docs/370 §206: a lot re-clouded this session (out now, or paged in for this save) loads whole at the next load: its
+                    // docs/370 §208: a lot re-clouded this session (out now, or paged in for this save) loads whole at the next load: its
                     // deferred page-in read 0 objects from the save (EA 1208w China, bound 0 of 0, rc=-21 forever)
                     if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
@@ -532,16 +528,53 @@ namespace Ts3Fixes
             static void EndLoadOrig() { } // receives ScriptCore.LoadSaveManager.EndLoadObjects' original body
         }
 
-        // CbSaveHook (CloudedBorn.cs) calls this first at every save. Returns the deferred lots still out (-1 = unknown); the hook refuses
-        // a normal save while any is (CloudedCore.SaveRefuse), so no deferred lot is ever written empty
-        static int CslSaveStep(string why)
+        // the save barrier's write (CloudedSaveBarrier.cs SbRun) asks this first, after the settle and its retry (merge 1212: the
+        // lane's refusal, docs/370 §10.2, carried into the barrier). True = refuse a normal save while any deferred lot is still out
+        // (-1 = unknown counts as out): EA keeps the old file, so no deferred lot is ever written empty. A travel save is written as is.
+        static bool CslSaveRefuse(bool travel, string why, bool counted)
         {
-            try { return CslBeforeSave(why); }
-            catch (Exception x)
+            int left;
+            try { left = CslNative() ? CslDeferCount() : 0; } catch (Exception) { left = -1; }
+            bool refuse = CloudedCore.SaveRefuse(left, travel);
+            if (left != 0)
             {
-                ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name);
-                try { return CslNative() ? CslDeferCount() : 0; } catch (Exception) { return -1; }
+                if (!counted) PatchCounters()[6077]++;
+                string lots = "";
+                try { for (int i = 0; i < CloudedIc.Count() && lots.Length < 200; i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) lots += " 0x" + id.ToString("X16"); } } catch (Exception) { }
+                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
+                    + (refuse ? " (save refused: EA keeps the old file)" : " (travel: saved as loaded; not refused)") + " lots" + (lots.Length > 0 ? lots : " ?");
+                ShortcutLog(l); DiagLine(l);
             }
+            return refuse;
+        }
+
+        // harness (docs/370 §212): every live object of one class name, its lot and spot; tells a lost object from one saved on
+        // another lot. Read-only.
+        static string CslFindClass(string name)
+        {
+            string r = "cloudedborn: findclass " + name;
+            int n = 0;
+            foreach (Sims3.Gameplay.Abstracts.GameObject g in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Abstracts.GameObject>())
+            {
+                if (g == null || g.HasBeenDestroyed || g.GetType().Name != name) continue;
+                n++;
+                if (n > 16) continue;
+                Lot l = g.LotCurrent; Vector3 p = g.Position;
+                r += " [0x" + g.ObjectId.Value.ToString("X16") + " lot=" + (l == null ? "none" : "0x" + l.LotId.ToString("X16")) + " inworld=" + (g.InWorld ? 1 : 0)
+                    + " pos=" + p.x.ToString("F1") + "," + p.y.ToString("F1") + "," + p.z.ToString("F1") + "]";
+            }
+            r += " n=" + n;
+            DiagLine(r);
+            return r;
+        }
+
+        // the save barrier's snapshot (CloudedSaveBarrier.cs SbSnapshot) calls this right before EA's write, after the settle: the
+        // list rows are the counts EA writes (docs/370 §212: staged before the page-in, EA 1208w China listed 0xADE500295BB04C30 at 7
+        // of the 45 objects saved); never blocks or refuses the save
+        static void CslStageStep(string why)
+        {
+            try { if (CslNative() && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage(); }
+            catch (Exception x) { ShortcutLog("cloudedsaveload: stage at " + why + " threw " + x.GetType().Name); }
         }
     }
 }

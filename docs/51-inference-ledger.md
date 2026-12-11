@@ -9411,7 +9411,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | V-783-7 | 399 §10.1 O4 | `GameObject.AddAlarmDay` puts the timer on the lot manager when the object is on a lot (about 30 classes: Stadium, Theatre, rabbit holes, `SeasonalLotMarker`, ...) | `GameObject.cs:7533-7537`, scan of the decompile | - | - | - | verified |
 | V-783-8 | 399 §10.1 O6 | `FoLotHook` patches `Lot.UpdateReactions` at Apply with no switch gate; WakePark chains on top in ApplyTuned; `FpoReactSkip` runs in either order; no third patch | `EaFixes.cs:125`, `FarObj.cs:87-110/133`, `Fixes.cs:603/3257-3262`, `WakePark.cs:79` | - | - | - | verified |
 | I-783-3 | 399 §10.1 O6 | EA 1.69 script assemblies carry the same `Lot.UpdateReactions` / `AlarmManager` bodies | not diffed | diff 1.69 vs 1.67 DLL members | same | differs | inferred |
-?
+
+?
 ## 779. Careers settle: a rabbit hole is never out (2026-12-10, docs/370 §201, `bugfix/clouded-careers-settle-1210`, static + logs, NOT RUN)
 
 | id | where | claim | evidence | status |
@@ -9470,6 +9471,13 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
   count. Confirm with the native `clouded: keep-assert ... census count N < cloud list M` line on the next keep run.
 - [inferred] Every kept object goes through the create site 0xC71067 at gate 1 (`ClKeptAdd` sees it); objects made outside that
   site (EnsureLotObjects, ponds) are not kept ids and stay counted beside. Check: `keep identity at quit kept=` vs the mark's kept.
+
+## 960. fix2l France rt EA crash: the sim thread ran its own main stack after a nested sliced page-in flush (2026-12-10, triage, queue sv-sliced-nested-flush-1210-ea, not run)
+
+- [verified, log] The crash (xcpt 11:48:08.124 PHT, AV writing 0xFD510035 at eip 0x35A3F85A, thread 6100) came 8 s before the `travel_vacation` step (job log 03:48:16Z): travel and world unload are not involved. It happened in Sunset Valley live mode (third game of the job, born SV after the France trip).
+- [verified, log] eip and esp are on the sim thread's main stack: `mono thread: GC table at first tick ... tid 6100 (sim) base 35A40000`; heapcall's `[stack]` tag reads the current TIB range, and no sliced page-in was in flight (last `sliced-pagein: done` before the fault, no later `begin`). The bytes at eip (`A3 35 00 51 FD` = `mov [0xFD510035], eax`) are stack data run as code; esp 0x35A3C745 and ebp 0x35A3F7A5 are misaligned, so control reached the stack through a corrupt transfer, not a normal call.
+- [verified, log] Right before it: `cloudedborn: venue-missed lot=0x0908001FD5991D50 sim=Keenan Russ` (CloudedVenues H8, `Sim.InternalOnSetLotCurrent`) -> `sliced-pagein: flush lot=0x6C11001CC6D05A30 why=managed` (Papyrus Memorial Library in flight, 143 slices, flush slice 87 ms) -> `done rc=-21` -> one-call `born pagein-native lot=0x0908001FD5991D50 rc=-21` (Fort Gnome Military Base) -> fault. This sequence (a flush plus a second lot's page-in inside the native lot-change callback) is in none of the three passing fix2l jobs (Egypt sweep, Egypt rt, China rt: 0 `venue-missed`), and no earlier capture in any worktree has an eip in `[stack]`.
+- [inferred, medium] Cause = ours: the nested flush / page-in inside `Sim.InternalOnSetLotCurrent` (SlicedPageIn flush, or the CloudedBorn one-call page-in of a rabbit-hole venue with a kept object, `kept=1`). Not EA package-lock (no hang), not MonoJit (eip not in jit), not the GPU driver (igc32 frame is the stack tail). Return addresses Sims3Launcher+0x2B20C4 / +0x3D3D1B / +0x419C4A not mapped (EA 1.69 table has no near rows; capstone unavailable here). Check: queue `sv-sliced-nested-flush-1210-ea` (SlicedPageIn=1 vs 0, 8 rounds of a sync page-in while the Library slices).
 
 ## 782. Native event re-entry audit: our heavy work inside EA native events (2026-12-10, docs/405, static only)
 
@@ -9687,19 +9695,264 @@ Status 2026-12-10: I-797-1 and I-797-2 built (docs/409 Status, docs/406 §9.9), 
 
 Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 6247 gate first-missing index, 6248 kept total; `unloaddesimfarsave` default ON, acts only with the gate open). Queues `clouded-far-gate-1208y`, `clouded-savematrix-1208y` (NOT RUN).
 
-## 815. Far-Sim takeover S3/S4/S6 and NPC homes in clouding (2026-12-11, docs/385 §9, docs/410 §6 S3/S4/S6; built, not run)
+## 809. FO-6 page-in oracle (2026-12-11, docs/385 §9, far-stack step 3; built, not run)
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
+| I-809-1 | 385 §9 | `FaModelRow` with the timer's raw due tick gives FO-6 the same start state at page-in as at an FO-4 park (food quality stage, dish, trash age from the armed callback name) | reader reused unchanged; FO-7 seeded proof compared EA vs model for the same three classes in farstack runs [verified doc]; page-in use not run | `ea-fo6-oracle-1211`: summary `rows=` > 0, `refused` below rows | rows > 0, equal > 0 | every row refused, or a `pre threw` line | inferred |
+| I-809-2 | 385 §9 | A clouded sweep pages in lots with overdue food / dish / trash timers on an EA world (Moonlight Falls) | sweep repro read; timers on venue / NPC lots not counted | same job | at least one `rows=` >= 1 | rows=0 on every page-in (then the long-dt job) | inferred |
+| I-809-3 | 385 §9 | Diffs come from catch-up policy (GC-9 once-fire, end-state damping), not from reader errors | policies read in CloudedCatchUp.cs / docs/403 [verified code]; no run | same job: diff lines per class against the policy that fired (`mechanisms=` of the same lot) | each diff explained by a fired policy | a diff with no matching mechanism | inferred |
+
+## 810. Cloud venues and resorts (2026-12-11, docs/415; built, not run)
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-810-1 | 415 §1 | The SV 28 "untagged venue" lots are not a hold: B3 + lever 1 already lift them in game; the matrix "OPEN" is an offline limit (record v32 has no sub type) | live 12-09 logs: 26/28 marked, 10 untagged `equal=yes`, page-in mismatches 0 [verified, counted] | `sv-venuetype` | `venuetype mark no 0 page-in no 0` | any mismatch | built |
+| I-810-2 | 415 §2 | Only `DailyUpdate -> DoUpdate` harms a born resort; hourly check, bubbles, degradation and NPC feeding are inert without controllable Sims or buffets | decompiled ResortManager [verified] | `ip-resort-daily` | skipped>=1, caught-up>=1 fail 0, `closed=False` | script error, closed=True after catch-up | built |
+| I-810-3 | 415 §2 | One DoUpdate at page-in equals the daily updates a loaded resort would have run (idempotent per day) | DoUpdate body not traced for per-day accumulation [inferred] | catch-up line `rating-before` vs `rating`, `same=` | same=True on an unvisited resort | same=False with no cause | open |
+| I-810-4 | 415 §2 | A household-owned or checked-in resort stays loaded (fact keep, skip False) | code + selftest [verified]; live only in a test world via `resort-own` | `ip-resort-owned` | fact=keep skip=False | fact=born | built |
+
+## 961. EA 1.69 state controller sim slot: the queued-state pop (2026-12-10, docs/67 §44.2, quit crash diagnostics)
+
+- [verified, capstone on the EA 1.69.47 file image and Steam TS3W.exe 1.67] Steam `0xEC5340` = EA `0xEC51B0`, same bytes and layout (EA = Steam - 0x190 through `0xEC52ED`); prologue `56 8B F1 8B 46 10` (push esi; mov esi,ecx; mov eax,[esi+10h]) on both, no relative operand, no jump into the first 6 bytes; thiscall, `ret 8`.
+- [verified, same disassembly] pop branch EA `0xEC52AE..0xEC52E6` (Steam `0xEC543E..0xEC5476`): taken when `[esi+0x10] != 0` and `[esi+0x14] != [esi+0x18]`; `edi = [esi+0x18] - 8`, new current `[esi+0x24] = [edi]`, old current released through its `vtbl[+4]` (EA `0xEC52C6`), `[esi+0x28] = [edi+4]`, `[esi+0x18] -= 8`, null state returns, else `call [[state]+0x18](controller, arg)` at EA `0xEC52E6`.
+- [inferred, from the triage report] this function is the `ServiceList_SimUpdate` state controller sim slot on the crash stack; the stack layout (pairs `{state, arg}`, begin `+0x14`, end `+0x18`) and the meaning of `+0x10` (active flag) are read from the code only. Check: the `StateCtlCheck` detour logs `stateChecks > 0` at world quit on the next run.
+- [inferred] `vtbl[+4]` is a release / delete of the old current state; if the queued state equals the current one it is freed right before its enter call. Check: `ea fix: statectl: ... is the current state` before a crash.
+- [inferred] the crash's freed state came from a stale VbFreeDelay ring entry (address freed by EA, reused for the state, freed again by our quit flush). Check: `ea fix: VbFreeDelay: stale block` before the next quit crash; no crash with that line = the skip prevented it.
+- [dropped 12-10, EA 1208w port `bugfix/ea-1208w-port-1210`] `StateCtlCheck` removed: the ea-quitdiag-1210 run showed only normal re-entry (noise); the stale-entry suspect is covered by Steam's `VqStillOurs` (pin / +0x70 check) and the quit hold in 1208w, so the EA push fingerprint was dropped too. The quit crash itself is the sliced flush at quit (now cancelled, docs/384 §16).
+
+
+## 962. EA 1.69 addresses for the quit cancel (dev bugfix/quit-cancel-stone-pair-1210 @c22ed7ee4, 2026-12-10, static only)
+
+- [verified, byte compare of the decrypted EA 1.69.47 image `probe-out/ts3-ea169.bin` and Steam TS3W.exe 1.67] The only new EA addresses in the quit-cancel commits are the two GC globals of the fiber free gate (`clouded-sliced.inl`): mark state Steam `0x11F3078` = EA `0x124D108`, mark stack base `0x1234338` = EA `0x128E6B8`, top `0x1234340` = EA `0x128E6C0`. `GC_collection_in_progress` `0xE4C060` = EA `0xE4C0B0` (12 bytes equal but the operand), `GC_mark_some` `0xE4D270` = EA `0xE4D2C0` (first 48 bytes equal but pointers and the jump table), MS_NONE store `0xE4D38F` = EA `0xE4D3DF`; each EA pattern occurs once in `.text`. Every absolute reference matches one to one at Steam + 0x50 (mark state 17/17, base 20/20, top 40/40). The pairs were already in `native/ts3native/ts3addr-ea169.h` (generated map); rows added to `docs/data/ea169-overrides.csv` as hand-verified evidence.
+- [verified, code read] `ClQuitImpl` (`clouded.cpp`) is our function, reached through our internal call `Ts3Fixes.CloudedNative::Quit`, and `SaveTravelHook` (`CloudedBorn.cs`) is a managed patch of `LoadSaveManager.SaveTravel` by name: neither carries an EA address. Their native path is the existing save body call: `LoadSaveManager_SaveGame_Impl` call site `0x742A95` = EA `0x743905` (call rel32 to `0xAB1030` = EA `0xAAFB70`, the only E8/E9 caller in EA `.text`; save body prologue `B8 44 31 00 00 E8` equal), already in the header and V-622-1.
+- [inferred] the gate's semantics on EA (state 0 = MS_NONE, empty stack = top < base) carry over, since the Boehm code around each reference is byte-equal. Check: `spFiberFreed > 0` on an EA quit-cancel run.
+
+## 963. China Dragon Springs scholar rock after a save-complete save (2026-12-11, docs/370 §212, `bugfix/ea-china-savemark-1211`)
+
+- [verified, log] Defer list staged before the save-complete page-in on the game save (`mark source=save` line before `pagein .. why=savecomplete`); row 7 vs 45 written. Fixed by order (§212).
+- [inferred] `SculptureScholarRock1` on lot 0xADE500295BB04C30 is missing from the saved lot data (31 bound save indexes vs 32 marked ids; the reload lacks only that class). Alternative: written under another lot. Check: `findclass:SculptureScholarRock1` after the save and after the reload in `ea-1208w-fold-rerun3-1211` (China job).
+
+## 964. Keep-row world-builder data ids come from before EA's StartupComplete (2026-12-11, docs/370 §214, `bugfix/ea-france-tomb-1211`)
+
+- [verified, code] `CbMark` runs at the end of `WbCompleteHook`, after `WbCompleteOrig` (EA's `StartupComplete`, which destroys every world-builder data object); the §213 live query in `CbKeepCloud` therefore found none: `wbd=0` on all 5 France keep rows in foldfd.
+- [verified, native source comment, clouded.cpp §56 block] On a keep row a record whose id is not on the cloud list loads at world load and, at the page-in, is created with a fresh id and destroyed as a twin.
+- [inferred] The data object ids seen just before `StartupComplete` are the world-file record ids the native keep list matches (no `ReplaceWithCorrectInstanceIfNecessary` swap at `StartupBegin` on these lots). Check: foldfe rerun3 must show `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and non-zero data-keyed readers; `wbd>=1` with readers still 0 means the snapshot id is a replacement id (then the native keep list needs a type rule).
+
+## 965. EA's world-start WeatherStone can be in a China first-visit mark (2026-12-11, docs/370 §202.2, `bugfix/ea-stone-repro-1211`)
+
+- [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
+- [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 966. Save barrier: EA yields before every save, our steps can run there (2026-12-11, docs/412 §1, §3; static, nothing run)
+
+- [verified, decompiled Steam 1.67] `OptionsModel.SaveGameSynchronous` calls `Simulator.Sleep(0)` before the second gate and the `LoadSaveManager.SaveGame` forwarder (OptionsModel.cs:1053, :1109); `GameStates.SwitchWorlds` calls `Sleep(0)` right before each `SaveTravel` (GameStates.cs:1642, :1677), `EditOtherTownSwitchWorlds` likewise (:1782). The forwarder's `bIsTravelling` is `HasTravelData || MovingWorldName != null`.
+- [verified, our code] Today the clouding save work is spread over `DisposeSaveHook` (OptionsModel prefix), `CbSaveHook.SaveGameHook` / `SaveTravelHook` (seven calls in a fixed order) and native `ClSavePre` / `ClSavePost`.
+- [inferred] Not every clouding step that can start work during those yields reads a save flag (`sCbSaving` / `sRcSaving` cover born page-in and re-cloud; sliced page-in starts, deferred-lot steps and catch-up scheduling were not checked one by one). Check: grep each step's start condition, or a harness save with `save-barrier: native net fired` counting.
+
+## 967. A referenced managed object of a clouded lot is written as a free record (2026-12-11, docs/412 §1.1 G12, open question 1)
+
+- [verified, decompiled ScriptCore] `PersistWriter.End` serializes roots and every object first reached through a field (`GetObjectIndex` appends on a miss); there is no check for a live script proxy; group affinity only skips objects whose group is not in the save, and in a full save every lot group is added (docs/26 §1.3).
+- [inferred] An object destroyed by a page-out but still referenced from a saved object (Sim, role, alarm) is therefore written as an ordinary record with no native object, and comes back at the save load as a managed object with no proxy. Check: save a world with re-clouded lots, reload, and look for script objects of those lots' classes with no `ObjectId` (harness object diff `kind=orphan` or a read-only finder op).
+
+## 968. End-of-vacation resets can send non-household Sims toward clouded home lots before the travel save (2026-12-11, docs/412 §1.2 T2)
+
+- [verified, decompiled] At travel end `SwitchWorlds` calls `SetToResetAndSendHome` on every Sim living in the world whose `LotHome != LotCurrent` (GameStates.cs:1670-1675), then `Sleep(0)` and `SaveTravel`.
+- [inferred] A non-household Sim whose home is born or re-clouded (NPC home with de-sim) may be reset onto that lot during the yield, i.e. onto an empty lot, and saved there. Household Sims are exported first and their home is never clouded. Check: travel-end repro with an NPC away from a re-clouded home; log the Sim's lot at the save.
+
+## 969. Save barrier build: what is verified and what is not (2026-12-11, docs/370 §218, `feature/clouded-save-barrier-1211`)
+
+- [verified, our code] Both static forwarders run one order (`SaveBarrierCore.Run`): freeze, settle, snapshot, write, rollback on
+  `r != 0`, thaw; the offline model and 7 mutants (`tools/selftest/savebarrier`) check the order, not the game.
+- [inferred] Freezing at the `OptionsModel.SaveGame` prefix (before EA's G3 `Sleep(0)`) and thawing in its `finally` covers every
+  game-save path, including a save cancelled at EA's second gate; NRaas Saver passes the forwarders (docs/353 §1.2). Needs the save
+  matrix.
+- [inferred] Keeping the existing `SaveInProgress()` reads beside `sSaveBarrier` changes nothing in the save window (the flag is set
+  there too) and still covers EA's G1 window before our prefix runs.
+- [inferred] Re-taking re-cloud keep rows every settle pass gives the page-out values of the settled state (§207); not run.
+- [inferred] A settle pass that waits only for unreplayed checks after the first pass keeps save time close to the old single drain
+  (forced checks' tails no longer hold later passes); `save-barrier: passes= ms=` lines will show it.
+- [verified, our code] §218.1: the save-load defer path dropped `CL_KEEPS` at stage, file and load; now carried and refused for
+  deferral (why 14). Selftest + mutant.
+- [inferred] A born keep lot is staged as a defer row at a save (`CbStateMk` counts its live kept objects > 0) and its kept objects
+  keep their ids in the save, so the reload's keep page-in with the world file's cloud lines drops only the clouded rest. Needs
+  `sb-keeprow-defer-sv` (keep-rows line manifest >= 1, no foreign / census differs lines).
+- [inferred] `ClReadList` at a save load reads the world file's list as at a first visit; a changed world file refuses and removes the
+  list (existing behaviour), then the keep page-in counts 0 kept objects and stays born (-7) rather than doubling kept objects.
+
+## 970. Clouding identity: ids, references, twins (2026-12-11, docs/1000, static only, `docs/clouding-identity-re-1211`)
+
+- [verified, Ghidra decompile Steam 1.67] `ObjectService_ReserveId 0x9399F0` returns a non-zero id only when `ObjectId_Lookup 0x939100` misses (1,033 buckets, id at `+0x08/+0x0C`, chain `+0x10`); id 0 goes to `0x939680`, which redraws `0x7CFC00` until a miss. So a twin can never share an id with a live object.
+- [verified, Ghidra decompile] `ObjectService_DestroyById 0x939420` erases the hash node in the same call (after event 5 and the owner `+0x3C` vcall, before event 6): a stream create can take the same id again at once.
+- [verified, Ghidra decompile] Event `0x27` handler `0x945200` vetoes a stream record whose effect component has resource type `0x2DA18F83`, group 0 or 1, and bit `& 2` of its `+0x18` byte clear.
+- [inferred] bit `& 2` of the effect component `+0x18` byte marks an effect that must persist (or is slotted). Check: decompile the writer of that byte; count vetoed records at a page-in.
+- [verified, decompiled ScriptCore / Sims3GameplaySystems 1.67] `ScriptProxy.Dispose` sets the proxy id to `kBadObjectGuid` and leaves `target.Proxy` set, so `ScriptObject.HasBeenDestroyed` stays true for a dead C# instance even after its old id is live again; managed references to instances never rebind themselves.
+- [verified, decompiled ScriptCore `PersistReader`] `ReadObjects` precreates every save-table entry before fields are read and `ReadReference` returns the table entry, so a `[PersistableStatic]` slot whose object's lot group never loads gets a non-null shell with no proxy (`HasBeenDestroyed` true), not null. Refines docs/924 §6 open question 1 (managed side).
+- [inferred] The §189 held-half bind fills the same precreated table entry, so a statics slot becomes the live object once the lot pages in. Check: log `sInstance.ObjectId` after a deferred page-in of the stone lot.
+- [inferred] Every twin in docs/370 §31, §189, §192, §202, §209 is a stream-id copy plus a random-id copy of the same resource key at the same spot; no case pairs two stream ids. Check: the id-ledger check (docs/1000 §4) logs role and id for both members.
+- [inferred] A re-instantiated Sim gets a new object id (script create), so Sim object refs are not part of object identity; `SimDescription` refs are. Check: log a far-Sim's `ObjectId` before and after a round trip.
+## 971. Keep rows and EA's world-builder data lifecycle (2026-12-11, docs/413, `docs/clouding-keep-re-1211`)
+
+- a [verified, decompiled 1.67] A reader's world-builder value is found through the data object on the reader's own lot (`GetWorldBuilderDataObject` -> `SafeGetOnLot`, `LotCurrent` + resource key); values are keyed by the reader's id. The data object's own id never matters, its lot and the readers' ids do.
+- b [inferred, each step verified in code] Keep-row data loss (§213/§214): the data object's record is on no cloud list (the mark runs after `StartupComplete` destroyed it), loads as kept, EA destroys it at `StartupComplete`, the page-in makes it with id (0,0) as a twin and EA's tail destroys it, so the replay finds none. Check: a keep row run with the docs/413 live-id rule (or §214 foldfe) shows non-zero `data-keyed readers ran: objects=` on the Nectary.
+- c [verified] After `StartupComplete` the world-builder mode is None and every lookup returns null; outside our replay's reopened window no reader can read data.
+- d [verified fields, inferred semantics] Treasure keys and `mSpawnedTreasure` are not `Persistable(false)`, so a save-load carries them; world-builder data matters only for a lot whose first world load was clouded. Check: save-load a France keep row, `tomb treasure replay .. held=` equals `spawn=`.
+- e [inferred] Live-id twin rule: calling `FindById` 0x939560 before the create at 0xC71067 is safe and a not-live record created with its own id reads its record in full (§56.1 N4 covers only the live-id case). Check: native selftest + one France keep-row round trip with census equal and no `identity collision`.
+- f [inferred] The §214 snapshot (taken at `StartupComplete` entry) can hold replacement ids from `StartupBegin`'s `ReplaceWithCorrectInstanceIfNecessary`; the live-id rule removes the need for any data-object id.
+- g [verified, decompiled] Rabbit-hole door jigs are made only by `RabbitHole.DeriveAndSetupDoors` (from OnCreation / OnLoad / ImportContent) with fresh ids, so a kept hole's jigs must be kept with it (Steam a9466e12f); no page-in can recreate them.
+
+## 972. Keep-row live-id twin rule as built (docs/370 §219, 2026-12-11)
+- a [inferred] EA 1.69 `FindById` = 0x939920, `ObjectService_CreateFromStream` = 0x939F20 and the create site = 0xC703A3 come from `ts3addr-ea169.h` (generated by `tools/addr-codemod.ts`). They were not byte-checked in this lane (no EA exe copy on disk). `RkLive` has called the same mapped address at this site since §57. Confirm by an EA run that shows `clouded: keep-live ... live=N` with N > 0.
+- b [verified, code] `RkLive` (FindById) was called inside `ClCreateBody` before EA's create by the §57 page-in gate, so the docs/413 §5 question 2 (safety at the hook site) is answered by existing use: same thread, same service object, no lock taken.
+- c [inferred] On a keep row every live off-list id at the page-in is a kept original, and every dead one is a record EA destroyed at world start that the replay needs. Exception: classes EA destroys for a reason the replay does not rerun (docs/413 §4 risk 1). The census `extra` check fails them closed.
+- d [inferred] With the live-id rule, §211 collision twins cannot happen on keep rows, because a live id is never created a second time. A §211 pair seen on a keep row after this build points to a create path outside the stream.
+
+## 973. Id ledger N rows and the spot twin rule as built (docs/370 §219.1-§219.2, docs/1000 §4, 2026-12-11)
+- a [inferred] At a born page-in the native-only count (`n - e.Count - p.Count - sp.Count`) and the id set `HiddenIds` (vector minus script-seen minus effects / Sims) hold the same objects, so taking every id as an N row (the old rule capped the subtraction at the count) changes no verdict. Confirm: an EA run whose `kept ... hidden=` line equals the earlier builds' on the same lot.
+- b [inferred] An N row that the lot query lists later has become script content and must count; the retired `HiddenNow` clamp (native minus visible) covered the same case by number. No run has shown such an object.
+- c [inferred] Resource key + level + spot (0.05 m) never pairs two distinct real objects on a born lot; same-model decorations placed on one spot are the only false-pair case, and a pair only feeds the `twins=` diag and a ledger alias (nothing is destroyed by this rule).
+
+## 974. Clouding pins: away-readers of the pinned classes (2026-12-11, docs/990, `docs/clouding-pins-re-1211`, static only)
+
+## 987. WeatherStone lifecycle (2026-12-11, docs/924, `docs/weatherstone-re-1211`, static only)
+
+- [verified, decompiled] `WeatherStone.sInstance` is `[PersistableStatic(false)]`; `PersistStatic.Read` restores it with `ReadReference` on every load (`LoadFromMainMenuOnly` false). Refutes docs/370 §17.4 / §33 / §91 and docs/404 O14 ("never set on load") and the premise of `kWeatherStoneBind`.
+- [verified, decompiled] `TrySpawnWeatherStone` is reached only from `LiveModeState.Startup` (selected Sim present) and the intro tutorial end, through `Responder.TrySpawnWeatherStone` reflection; no world-start, alarm, season or travel caller. Corrects §800's "EA's world-start WeatherStone": the marked stone is the save's persisted stone.
+- [verified, decompiled] `WeatherStone.Dispose` nulls `sInstance` for the bound stone, so a re-cloud page-out of the stone's lot unbinds the singleton.
+- [verified, decompiled] `WeatherStone.SetToDestroy` acts only when EP7 is not installed, and `ShouldSpawn` requires EP7: `kWeatherStoneBind`'s drop branch (counter 6168) destroys nothing in any setup that spawns stones.
+- [inferred] When the born skip leaves the saved stone uncreated, `ReadReference` yields null, `sInstance` stays null and the first live-mode entry spawns a second stone (docs/370 §17). Check: clouded load of a save with a stone on a born lot: log `WeatherStone.Instance` before live mode (null) and the stone count after page-in (2).
+- [inferred] The `existing` answer of `CbForceSpawn` on China `0xADE5002A5306D280` was the world's single stone (EA's load-time replacement or a kept spawn) already beside the re-clouded lot's layer. Check: log the existing stone's id against the save's stone id and `sWsTags`.
+- [inferred] Meteor space rocks and spawner spawns are not singletons; tag/id attribution (§186, §196) is sufficient, pinning not needed (docs/924 §7.4).
+
+## 988. WeatherStone pin sources (docs/370 §215, docs/924 §4)
+- [verified, our code] No pre-skip native row reader exists in ts3native, so the docs/924 §4.1 class scan of layer rows is not built. A save whose stone lot is born with no sidecar and no mark falls back to an EA second spawn, which `cloudedstonecleanup` then removes.
+- [inferred] A stone paged in at live-mode entry (`CbPageIn` on the pin lot) has its script object before `StoneSettle` lists stones in the same call. If not, EA spawns one, and the next live-mode entry drops the extra idle one. Check: `stone-legacy` / `stone-pin` log order of `stonepin: paged` and `stonepin: bound`.
+
+## 989. Clouding pins: away-readers of the pinned classes (2026-12-11, docs/990, `docs/clouding-pins-re-1211`, static only)
+
+- [verified, decompiled 1.67] `Sim.GetOwnedAndUsableVehicle` falls back to the parked vehicles of `LotHome` from any lot (`GetMostExpensiveUsableParkedVehicle(LotHome)`); with nothing found an NPC gets `GetNpcVehicle()` in `Sim.GetVehicle`. A resident's car on a clouded home is replaced by a generic NPC car.
+- [inferred] A keep row of each vehicle + its holder (ParkingSpace / BikeRack / BroomStand) answers every away-reader as vanilla. Check: a keep-row resident leaving a venue drives the same car id as in a vanilla control.
+
+## 975. Change-port social reads every port while no household Sim is on a houseboat (2026-12-11, docs/990 §3.4)
+
+- [verified, decompiled 1.67] `SocialCallback.OnAskToChangePort` calls `Helm.GetRandomValidPortForHousehold(target.Household)`, which lists ports through `Lot.IsUnoccupiedPortLot` (live `Gangway`). The §44.2 / §172.2 port gate covers only a household on or living on a houseboat.
+- [inferred] With a clouded empty port the social can answer `AskToChangePortNoneAvailable` or pick another port. Check: forced repro (household Sim asks an NPC houseboat owner, one empty port clouded vs loaded).
+
+## 976. World-wide urnstone readers not served by the held set (2026-12-11, docs/990 §2)
+
+- [verified, grep] 18 `Queries.GetObjects<Urnstone/IUrnstone>()` world-wide sites, among them the resurrection / ghost pickers of PhilosopherStone, MagicWand, SpellBook, CrystalBall, BabyDragon, HauntedGnome and BuffHaunted.
+- [inferred] None of these is served by the §65.9 / §135 hooks (no clouded hook names them): a dead Sim whose urn is clouded is missing from these pickers. A keep row with the urn closes all 18. Check: Philosopher's Stone picker lists the same dead Sims with the cemetery born-keep vs vanilla.
+
+## 977. Named-warp targets are matched by name; closest-type wells are lot-local (2026-12-11, docs/990 §3.6)
+
+- [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` query every `DiveWell` / `IUnderwaterCaveDestination` in the world and keep those whose name equals the source's link name; `DiveWell.GetClosestWarpWell` reads only `LotCurrent`.
+- [inferred] Only lots holding a named target need the pin; sources and closest-type wells pin for nothing today. Check: census of targets vs all wells / caves per world.
+
+## 978. Role-giver world query and role drop (2026-12-11, docs/990 §3.2)
+
+- [verified, decompiled 1.67] `RoleManagerTask.FillRoleGiverObjects` reads `Queries.GetObjects<IRoleGiver>()`; `RoleManager.VerifyRoleGivingObjectRoles` removes a merchant role whose giver is null or destroyed.
+- [inferred] A kept giver (keep row) gets its role Sim as vanilla and the Sim's route pages the lot in before arrival (§56.4 K2 timing). Check: keep-tier role-giver job, role start time vs vanilla.
+
+## 979. One keep-row design for all away-read pins (2026-12-11, docs/990 §1)
+
+- [inferred, design] Every pinned class of docs/990 is read from away only through the object itself (type query or owner link), so a §56 keep row with the class's object set is exact for every EA path in docs/990 §2. Exceptions needing a trigger: a hull sent to a clouded port, a named-warp teleport. Check: keep-tier jobs per class (careers-settle-keep first).
+
+## 980. Resident-vehicle keep row answers EA's away readers as vanilla (2026-12-11, docs/370 §217, docs/990 §3.3)
+
+- [verified, decompiled 1.67] `Vehicle.OnStartupFogSnow` only sets or clears a visual override (idempotent); `CreateHoverEffectHelper` makes a new helper on every call (not idempotent, now guarded in `CbOwnablesReplay`).
+- [inferred] With every vehicle of an NPC home and its holder kept, `GetMostExpensiveUsableParkedVehicle(LotHome)`, preferred / reserved picks and boasts answer as vanilla; the de-simmed residents page the home in when instantiated on it or bound for it. Check: `ea-pins-keep-1211` (keepkind rows, roundtrip differs 0), then a resident-drives-own-car reader check.
+- [inferred] A kept car driven away and back while its home is a keep row re-parks on the live space as vanilla (docs/990 §3.3 risk). Check: same queue, roundtrip census of the home after the sweep.
+
+## 981. Urnstone keep row answers the world-wide urn readers as vanilla (2026-12-11, docs/370 §217.1, docs/990 §3.5)
+
+- [inferred] A kept urn's world-file script half binds to its live native object as at any world load, so the 18 `GetObjects<Urnstone>` readers (docs/990 §2) and `SimDescription` lookups answer as vanilla without the §71.4 park / held set. Check: `ea-pins-keep-1211` TB job (keepkind urnstone rows, roundtrip census differs 0, scriptErrorsMax 0), then a resurrection-picker reader check.
+- [inferred] A ghost spawned by a kept urn's `mGhostAlarm` is a Sim on the lot and pages the rest of the cemetery in before it needs any other object (one pass). Check: a night on TB with a kept cemetery, page-in line before the ghost routes.
+
+## 982. Role-giver M5 partner sets are the only away reads of their lots (2026-12-11, docs/370 §217.2, docs/990 §3.2)
+
+- [verified, decompiled 1.67] Partner reads of M5 givers: `Piano.PushRoleStartingInteraction` (room `BandInstrument`s), `BarAdvanced.GetReviewText` (`mOwnerLot.GetObjects<BarAdvanced>`), `ShowStage.FindNearestShowFloor` (`ShowFloor`), `VelvetRopes.PostWorldLoad` (world-wide ropes); `BarProfessional` is an `IExtendableObject` (`BarExtender`).
+- [inferred] The other partner reads (bar room surfaces, `CounterIsland`, show lights, jukebox / DJ) run only while a Sim uses the giver, i.e. on a paged-in lot, so giver + `KeepPartners` set answers every away reader as vanilla. Check: `ea-pins-keep-1211` OL / BP jobs (role-set keepkind rows, census differs 0), then a bartender / pianist role-start check on a kept lot.
+
+## 983. Empty-port gangway keep row and the hull-to-port page-in (2026-12-11, docs/370 §217.3, docs/990 §3.4)
+
+- [verified, decompiled 1.67] `Lot.GetGangway` / `IsUnoccupiedPortLot` read only the port lot's first `Gangway` and its bound hull; the hull docks at the gangway's own `DockingSlot` (`Gangway.CreateAndDockHouseboat`); every hull-to-port bind goes through `Houseboat.SetPortGangway` (`Helm.MoveToPort.Run`, `Gangway.CreateAndDockHouseboat`, `Houseboat.cs:789/1424`).
+- [inferred] Paging the port in at `SetPortGangway` lands before the hull reaches the dock (it sails after `ReturnToPort` starts), and no other non-Sim moves onto an empty port lot. Check: `ip-pins-keep-gangway-ea169` (gangway keepkind rows, census differs 0), then a forced helm move to a kept port (`cloudedborn: pagein ... why=hull to port`, hull docked, pairing ok).
+
+## 984. Named-warp step 1: only objects with a name of their own are read from away (2026-12-11, docs/370 §217.4, docs/990 §3.6)
+
+- [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` return a random object whose own name (`mDiveWellName`, `IUnderwaterCaveDestination.Name`) equals the source link, over the whole world; closest-type wells read `LotCurrent` only; link and name are set by build-buy interactions (`AddBuildBuyInteractions`).
+- [inferred] Holding every object with a set name (not only names linked at the mark) keeps every named pick equal to vanilla, also after a build-mode link edit, and no other away path reads a link-only source or an unnamed well. Check: `egypt-pins-keep-warp-ea169` (named-warp lines, census differs 0), then a named dive on a world with links (target found, same pick list).
+
+## 985. Kept record in a keep re-cloud page stream: the twin binds no second script instance (2026-12-11, docs/370 §217.6)
+
+- [verified, code] `OutWrite` writes EA's whole-lot save, kept objects included; at page-in `ClClouds` reads the lot's session-only `g_clRck` ids, so a record not on them is created with id 0, flagged and destroyed in EA's tail (`clouded-test.h` twin case).
+- [inferred] The kept object's script half in the page stream lands on that flagged placeholder only, so no second script instance binds to the live kept object (same path as born keep page-ins from world files). Check: `ea-pins-recloud-1211` (keepkind ... recloud, page-in census equal, no `FAIL keep set lost`, script errors 0).
+
+## 986. Paged objects that referenced a kept object get the page copy of the reference (2026-12-11, docs/370 §217.6)
+
+- [inferred] A paged-out object that held a reference to a kept (live) object reads, after page-in, the page stream's copy of that reference, not the live object. Harmless only if no such reference exists on the kinds 1, 2, 4 lots (vehicle holder, urn, gangway) or the dangling-ref walk repairs it. Check: `ea-pins-recloud-1211` page-in census, dangling-ref walk and roundtrip census after the save + reload.
+
+## 820. WeatherStone keep row (2026-12-11, docs/370 §215.1, docs/414)
+
+- [verified, decompiled 1.67] `WeatherStone.CurrentWeatherStoneState` is public (`=> mWeatherStoneState`); `mFogEmitters` is a private `List<IGameObject>` (read by reflection; an unread field counts as busy).
+- [inferred] A stone record not on a keep row's cloud list loads at a born load and `PersistStatic` binds `sInstance` to it as vanilla (docs/414 I-809-1); first live check: `findclass WeatherStone n=1` after reload in `stone-keep`.
+- [inferred] The stone's slotted effects are script children (KeepPlan closure keeps them); native-only effect rows next to it are not on the lot query, so they load (fail-safe, §56.2).
+- [inferred] The §56.2 destination rule (SimRefers live scan) pages the stone lot in before a Sim summoning the stone needs the rest of the lot; the docs/414 §3.3 queue-time trigger would make it synchronous (not built).
+
+## 823. Re-slot of a script-less native effect with EA's ParentTo call (2026-12-11, docs/370 §217.7)
+
+- [verified, decompiled ScriptCore 1.67] `ScriptCore.VisualEffect.ParentTo` attaches every script effect with `Sims3.SimIFace.Slots.AttachToSlot(effect, parent, slot, occupySlot: false, ref trans, ref axis, 0f)` (`AttachToBone` when bone-parented); the effect handle (`Swarm_CreateVisualEffect`) has no script proxy, so the call works on a script-less effect id.
+- [verified, EA log `egypt-pins-keep-warp-ea169`] the Temple of Queen Hatshepsut tomb-door effects `D1E6729E` come back with the same ids but `Slots.GetParentId` invalid; no script field holds them (`fx-restore restored=0`).
+- [inferred] the native door effect sits at zero offset on its slot (offset not read), so re-attaching at the recorded slot with a zero offset gives the vanilla pose; `IsSuccess` plus the parent read-back is the restore check. Check: `ea-pins-keep-egypt-rerun1-1211` (`recloud fx-reslot ... reslotted=N failed=0`, Temple `census=equal`); a visual check of a tomb door effect after a re-cloud would close the offset part.
+
+## 990. Homes at load: EA household placement paths (2026-12-11, docs/370 §216, `feature/clouded-homes-at-load-1211`, built, not run)
+
+| ID | Doc | Claim | Evidence | Test | Confirms | Refutes | Status |
+|---|---|---|---|---|---|---|---|
+| V-801-1 | 370 §216 | `Household.SetLot` (sets `LotHome`) is called only from `Lot.MoveIn` and `EditTownModel`; `MoveSelectableIntoRoommateLot` and the travel / SU picks go through `Lot.MoveIn` | decompiled Sims3GameplaySystems grep (`.SetLot(`, `MoveIn(`) | - | - | - | **verified** (decompiled) |
+| V-801-2 | 370 §216 | `MoveIntoUniversityHousehold` filters candidates on `!IsLotEmptyFromObjects()`, so a born lot is never picked unless paged in first | decompiled TravelUtil | - | - | - | **verified** (decompiled) |
+| V-801-3 | 370 §216 | `ImportTravellingHousehold` runs before PostWorldInitializers (our world start) and `PostTravelingFixUp` after | decompiled InWorldState.Startup | - | - | - | **verified** (decompiled) |
+| I-801-4 | 370 §216 | The travelling Sims are not yet on the base camp at our world start, so the world-start page-in meets no foreign objects | Egypt rc -7 at MoveIn (§167) but no placement before `PlaceSimsOnSafeSpots` in managed code | homes-china / homes-france | `arrival ... left=0` and no `foreign-objects` on the base camp | `born foreign-objects` on a base camp | inferred |
+| I-801-5 | 370 §216 | No home lot needs a new keep class: keep rows (§56 / §214) cover home lots like any lot | keep decided before the home gate in `CbMark` | the queue's roundtrip + page-in census on 4 worlds | `census=equal`, roundtrip differs 0 | a home-lot `census=differs` | inferred |
+| I-801-6 | 370 §216 | Three synchronous tries are enough for an arrival page-in (no sliced flush in flight at arrival) | `CbPageIn` defers only on flush / native-event | homes-* | no `unfinished` line | `unfinished ... scope=household` | inferred |
+
+## 811. Houseboat sailing lane: T0 and the live-hull hybrid (2026-12-11, docs/394 §15, static)
+- I-811-1 [inferred] Group `+0x268` / `+0x26C` need their own vtable `+0x10` (`0x6FAAD0`) call after a pose change; only `+0x264` is
+  refreshed by `0xA44305`. Test: IP run, deck parts other than the base model follow the pose.
+- I-811-2 [inferred] The hull model setter `0x6F51C0` skips while `+0x1F8 == +0x1FC` because meshes are not loaded yet. Test: read
+  `+0x80` back after the set in the IP run.
+- I-811-3 [inferred] A clouded houseboat lot keeps its renderer with `+0x3D5` and boat id `+0x2A8` set under `[Clouded] ImposterVeto`,
+  so EA's attach `0xAE3CD0` makes the stored imposter ride a live hull with no new code. Test: hybrid RUN FIRST job (hull kept live,
+  deck clouded, forced driverless sail, screenshot + `hbvis`/attach read-back).
+- I-811-4 [inferred] A driverless `LeavePort(null)` / `SetPortGangway` / `ReturnToPort(null)` sequence from a ts3fixes alarm docks a
+  live hull exactly as `MoveToPort.Run` does (decompiled null guards read; never run). Test: the same job, arrival `SetDocked` line.
+- I-811-5 [inferred] The docking heading after a placement is `GetForwardOfSlot(DockingSlot)` (the hull backs in, `RouteBackwards`).
+- I-811-6 [measure] Houseboat speed (walk-style enum only).
+
+## 812. Houseboat sailing B build (2026-12-11, docs/394 §15.6; built, not run)
+- I-812-1 [inferred] `InteractionDefinition.GetInteractionName(actor, null, new InteractionObjectPair(ea, hull))` on EA's
+  `Helm.MoveToPort` / `ReturnToPort` / `GoCruising` definitions gives the same localized name the real helm lists: with a null
+  target the base resolves the localization key on `typeof(Helm)` (decompiled `InteractionDefinition<,,>.GetInteractionName`
+  read), but `iop.Tuning` is looked up from a pair whose target is the hull. Test: IP hand-off job, menu label read-back equals the
+  helm's own entry; if it falls back to the type-name guess, build the pair on the helm type instead.
+- I-812-2 [inferred] H0 probe bit 16 compares link `+0x80` floats 12-14 with the hull scene object's `+0x80` floats 12-14 as the
+  translation row (layout from `ClHbvCapture`, not read in the disassembly for the link class). Test: H0 job, bit 16 set on a docked
+  born deck, cleared mid-trip if the link does not follow.
+- I-812-3 [inferred] `Houseboat.NpcMovePortCallback` returns before any EA roll side effect on a born deck (the crew list is empty
+  under UnloadDesim), so the stand-in's own roll never doubles EA's. Test: sail job, `hbsail: trip` lines vs EA `MoveToPort` pushes.
+
+## 839. 1208z fixes: hidden combo piece career, MovieSetPiece pairing (2026-12-12, docs/370 §220.1 and §220.4; built, not run)
+- I-839-1 [verified, decompiled] `ComboRabbitHole.AddComboPiece` creates the piece with `CreateObjectOutOfWorld`; `RabbitHole.OnCreation` sets the saved field `RabbitHoleProxy` to the combo building; `CareerLocation.Owner` is the piece. Test: `bp-careers-settle-keep` Lala row equal after the combined build.
+- I-839-2 [inferred] Only the hidden piece's `mLotCurrent` flips (combo lot -> FFFFFFFFFFFFFFFF) between loads; the career keeps its building (same off-world position, same owner type). The object id is not logged, so the piece identity across loads rests on lot + position + piece type. Test: same job, key line `lot/x,z#Type` equal at both loads.
+- I-839-3 [inferred] After a page-in the combo's pieces are re-made with the combo, so `CiAttach` finds the career location through the building's `ContainedRabbitholes` (piece ids after a page-in not logged). Test: a re-cloud of a combo lot with an NPC career, career row equal.
+- I-839-4 [verified, decompiled `MovieSet.UpdateVisualState`] It destroys the object in containment slot 0xA820F8A6 and creates `movieSetPiece<theme>` there; the new piece is a kept spawn, left out of the count at the mark. A mark taken with the piece already off the slot records nothing (stays differs, fails closed). Test: Bridgeport Backlot census `objects=` equal in `bp-careers-settle-keep`.
+- Mutants: CloudedIdentityCore.cs 71/71 and CloudedCore.cs 190/190 killed, recorded with `gate-check.ts --record-mutation` (real selftest runs, 2026-12-12).
+## 815. Far-Sim takeover S3/S4/S6 and NPC homes in clouding (2026-12-11, docs/385 §9, docs/410 §6 S3/S4/S6; built, not run)
 | I-815-1 | 385 §9 S3 | With the 250 m wake radius a held no-placeholder Sim is rebuilt where clouding pages its lot in, so no extra page-in churn | WakeCm selftest boundaries [verified]; churn not measured | `clouded-far-gate-fst1211` | page-in count equal to the 1208y arm | more page-ins per sim hour | inferred |
 | I-815-2 | 385 §9 S4 | A TG visit later moves an S4 hold to `TgVisit.Dest` (TgTick), so S4 changes only flush / story wakes | TgTick read [verified, code] | far gate job: counter 6276 with no household touch | 6276 > 0, household-touched 0 | a held visitor stuck at home past its visit | verified (read) |
 | I-815-3 | 385 §9 NPC homes | A save-load deferred NPC home is in `g_clSet` (`CbIndex >= 0`) at the reinstate pass, so its residents go to `UhHoldAtLoad` | ClDoneImpl removes only at page-in [verified, code] | `clouded-desim-save-fst1211` far-held= > 0 | far-held >= 1 | far-held=0 with npc-homes>0 | verified (read) |
 | I-815-4 | 385 §9 S6 | `farfirst` reaches farsim/t3/t4/farhold/oneinst before they are read (world load / per switch gen) | SwitchCache off until tuning set, FhRefresh per gen [verified, code] | farfirst variant queue (RX-9) | switch read-back all on | any read-back off | verified (read) |
 | I-815-5 | 370 §10.2 | No EA path reads a deferred NPC home's objects before a page-in besides MoveIn/MoveOut, which page in | MoveIn/MoveOut page-in hooks read; other readers not traced | `sm-{bp,sv}-saveload-npc-equal-fst` digest equal | digest equal after save B -> load B | digest differs / household data missing | inferred |
 | I-815-6 | 370 §10.2 | A lot that answered "not yet" in the 3 passes pages in once the 1 s flush settle has passed, so the synchronous retry (10 s ceiling) turns would-be refusals into saves | `PageInAfterFlush` settle rule [verified, code]; other not-yet causes (native event defer) not seen at save | save-matrix jobs: `save retry tries=` lines with left=0, no `save refused` | left=0 after retry | `save refused` line | inferred |
-
 ## 831. Rabbit-hole partial re-cloud (2026-12-11, docs/1003; built, not run)
-| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
-|---|---|---|---|---|---|---|---|
 | I-831-1 | 1003 §1 | NPCs left inside a kept rabbit hole finish their shift as in vanilla (no cancel, EA pays once at the end) | WorkInRabbitHole decompile: a cancel still runs FinishWorking [verified, code]; not run | `clouded-rabbithole-1211` rhdiff: NPC jobs same | `rhdiff ... jobs same N differs 0` | any job differs | inferred |
 | I-831-2 | 1003 §1 | Hidden = listed on the proxy and within 0.5 m (XZ) of PositionToHideSimInRabbitHole | RabbitHole enter/exit animation order read [verified, code] | rhstatus inside-npc > 0, no household re-cloud | counts match rhwork | household Sim on a re-clouded lot | inferred |
 | I-831-3 | 1003 §1 | Kept rabbit hole twins on page-in and EA's tail destroys the twin: same id, no duplicates | native selftest asserts [verified]; live not run | rhdiff holes same, census=equal | `holes same N differs 0` | census=differs | inferred |

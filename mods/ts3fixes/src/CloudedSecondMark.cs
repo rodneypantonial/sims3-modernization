@@ -63,7 +63,7 @@ namespace Ts3Fixes
                 bool live = GameStates.IsLiveState && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState
                     && !GameStates.IsPlayFlowState && !GameStates.IsTravelling;
                 due = CloudedCore.SecondPassDue(Cb2On(), sCb2Pending, sCb2Epoch == sCbEpoch && sCbMarkedWorld == GameUtils.GetCurrentWorld().ToString(),
-                    hh != null, hh != null && hh.LotHome != null, live, sCbSaving);
+                    hh != null, hh != null && hh.LotHome != null, live, sSaveBarrier);
             }
             catch (Exception) { due = false; }
             if (sCb2Epoch != sCbEpoch) { sCb2Pending = false; return; }   // the world quit: the native mark belongs to another load
@@ -119,6 +119,19 @@ namespace Ts3Fixes
                     if (VnOn() && f.UntaggedVenue == CloudedCore.kYes) { venueType = CbCountedVenueType(lot); if (venueType > 0) f.UntaggedVenue = CloudedCore.kNo; else venueType = 0; }
                     int r = CloudedCore.Decide(f, vacantOn, VnOn());
                     if (r == CloudedCore.kCloudable && HbUnitAtMark(lot.LotId) > 0) r = CloudedCore.kHouseboat;   // units mark whole, in pass 1 only
+                    // docs/370 §217.5 (a): a lot pinned only by keep kinds 1, 2, 4 is read with the household known now; it clouds by a live
+                    // keep re-cloud (this session, no row). Same lift as the mark's keep branch (CbKeepCloud, KeepDesim).
+                    string keepKinds = null;
+                    if (r == CloudedCore.kPinned && RkOn() && HbUnitAtMark(lot.LotId) == 0)
+                    {
+                        List<ObjectGuid> cl = CbKeepCloud(lot, wbKnown, spawnerQuiet);
+                        if (cl != null && CloudedCore.RecloudKeepKinds(sCbKeepKinds))
+                        {
+                            f.PinnedObject = null; if (!CloudedCore.KeepDesim(sCbKeepKinds)) f.DesimClear = CloudedCore.kUnknown;
+                            r = CloudedCore.Decide(f, vacantOn, VnOn());
+                            if (r == CloudedCore.kCloudable) keepKinds = sCbKeepKinds;
+                        }
+                    }
                     r = Cb2HomeGate(lot, r, hh);
                     if (r == CloudedCore.kHome || r == CloudedCore.kHomeUnknownHh) { skHh++; continue; }
                     if (r == CloudedCore.kHouseholdHeld) { skHeld++; continue; }
@@ -135,10 +148,13 @@ namespace Ts3Fixes
                     if (g != CloudedCore.kCloudable) { skOther++; continue; }
                     // §187: no pass-2 row reaches the native list; the next world-file load (household unknown) would born it (§167)
                     if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }
+                    if (keepKinds != null && CloudedCore.SecondKeepAction(CloudedCore.RecloudKeepGate(RkOn(), RkNativeOn(), true, RkHouseholdLot(lot, hh), RkExemptSimOn(lot), keepKinds), pass) != CloudedCore.kKeepFeed)
+                    { skOther++; CbDiag("cloudedborn: born-second-pass keep refused lot=0x" + lot.LotId.ToString("X16") + " kind=" + keepKinds + " (stays loaded)"); continue; }
                     n++;
                     bool feed = RecloudOn();   // §187 feed: the §75 re-cloud pages it out in this load (its own switch, default off)
                     if (feed) sCb2Feed.Add(lot.LotId);
-                    CbDiag("cloudedborn: born-second-pass candidate lot=0x" + lot.LotId.ToString("X16") + " objects=" + now.Count + " vacant=" + vacant + " (not written" + (feed ? ", fed to re-cloud)" : ")"));
+                    if (feed && keepKinds != null) sRcKeepWant[lot.LotId] = keepKinds;   // §217.5 (a): RcOutIter reads the keep set again at the op
+                    CbDiag("cloudedborn: born-second-pass candidate lot=0x" + lot.LotId.ToString("X16") + " objects=" + now.Count + " vacant=" + vacant + (keepKinds != null ? " keep=" + keepKinds : "") + " (not written" + (feed ? ", fed to re-cloud)" : ")"));
                 }
                 catch (Exception x) { skOther++; ShortcutLog("cloudedborn: second mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
@@ -162,6 +178,7 @@ namespace Ts3Fixes
             {
                 if (sRcJob != null) return;
                 CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + (sRcJobAnswer ?? "recloud: out"));
+                sRcKeepWant.Remove(sCb2FeedLot);
                 sCb2FeedLot = 0;
                 if (sCb2Feed.Count == 0) { CbDiag("cloudedborn: born-second-pass feed done"); return; }
             }
@@ -169,7 +186,7 @@ namespace Ts3Fixes
             try
             {
                 Household hh = Household.ActiveHousehold;
-                due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sCbSaving || SaveInProgress());
+                due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sSaveBarrier || SaveInProgress());
             }
             catch (Exception) { due = false; }
             if (!due) return;
@@ -179,6 +196,7 @@ namespace Ts3Fixes
             if (r != null && r.StartsWith("recloud: begun")) sCb2FeedLot = id;
             else
             {
+                sRcKeepWant.Remove(id);
                 CbDiag("cloudedborn: born-second-pass recloud lot=0x" + id.ToString("X16") + " answer " + r);
                 if (sCb2Feed.Count == 0) CbDiag("cloudedborn: born-second-pass feed done");
             }

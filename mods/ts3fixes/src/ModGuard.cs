@@ -12,19 +12,19 @@ namespace Ts3Fixes
 {
     // docs/402 frozen-lot mod guard (rules and truth table: ModGuardCore.cs). Memory only, never saved.
     // M  kCloudedModGuardLog (default on, log only): one `recloud: frozen dirty-why` line per frozen page-out that reaches the path
-    //    decision; creators come from createdetect's CdSaw (no extra stack walk). Counters 6178-6183.
-    // G1 kCloudedModGuardG1 (default off): hooks ScriptCore.Objects.SetPosition / SetTransform (E2), GameObject.ParentToSlot (both
+    //    decision; creators come from createdetect's CdSaw (no extra stack walk). Counters 6465-6470.
+    // G1 kCloudedModGuardG1 (default ON from fold 1208z): hooks ScriptCore.Objects.SetPosition / SetTransform (E2), GameObject.ParentToSlot (both
     //    terminal overloads) / UnParent() (E3), Inventory.TryToAdd(obj, testPurge) / TryToMove / RemoveInternal(5 args) for a lot
     //    object's inventory (E6), plus guard calls in CbLotHook MoveIn / MoveOut (E10) and the S6 lot type / bulldoze hooks (E11).
-    // G2 kCloudedModGuardG2 (default off): the DrPlDestroyHook guard (E5) and the tombstone replay after page-in. Counters 6184-6189.
+    // G2 kCloudedModGuardG2 (default off): the DrPlDestroyHook guard (E5) and the tombstone replay after page-in. Counters 6471-6476.
     // Sims are never E2/E3 targets (their arrival has its own hooks). A household, selected or unknown-scope actor (IsPlayerSim of the
     // current task's Sim) never gets a tombstone; nobody is refused. Off: the hooks are not patched, the call sites read one bool.
     public static partial class Fixes
     {
-        const int kMg = 6178;   // 6178 dirty-why lines, 6179 why=mark/both, 6180 census changed, 6181 census equal (would-be clean),
-                                // 6182 every add mod-made, 6183 adds made by a mod (ids), 6184 G1/G2 F cancels, 6185 D-flushes,
-                                // 6186 tombstones placed, 6187 tombstones destroyed after page-in, 6188 end-check ids forgiven as
-                                // guard-destroyed, 6189 guard hits left vanilla (own write / W / switch off)
+        const int kMg = 6465;   // 6465 dirty-why lines, 6466 why=mark/both, 6467 census changed, 6468 census equal (would-be clean),
+                                // 6469 every add mod-made, 6470 adds made by a mod (ids), 6471 G1/G2 F cancels, 6472 D-flushes,
+                                // 6473 tombstones placed, 6474 tombstones destroyed after page-in, 6475 end-check ids forgiven as
+                                // guard-destroyed, 6476 guard hits left vanilla (own write / W / switch off)
         static readonly Dictionary<ulong, byte> sMgCreator = new Dictionary<ulong, byte>();   // id -> ModGuardCore.kWho*, M only
         static readonly Dictionary<ulong, int> sMgMoved = new Dictionary<ulong, int>();       // lot -> census-moved refusals
         static readonly Dictionary<ulong, int> sMgMark = new Dictionary<ulong, int>();        // lot -> first dirty mark counter (32-34)
