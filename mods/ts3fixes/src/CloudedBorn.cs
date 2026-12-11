@@ -1078,9 +1078,27 @@ namespace Ts3Fixes
         // §209 / §219: rowFlags = the row's flags read before the page-in; on a §56 keep row the objects native found live at the
         // page-in are the row's kept originals (lot content), never kept spawns; exact in every session (no mark ids needed).
         // hidIds = the page-in's native-only ids (docs/1000 N rows); the kept spawns become S rows of the same ledger.
+        // docs/370 §56.6: the door jigs the lot's rabbit holes own now, read per hole and door slot (RabbitHole.DeriveAndSetupDoors
+        // makes one per slot at OnCreation / OnLoad; a combo piece's slots are on its proxy). A jig no hole owns stays a spawn.
+        static Dictionary<ulong, bool> CbDoorJigs(ulong id)
+        {
+            Dictionary<ulong, bool> d = new Dictionary<ulong, bool>();
+            Lot lot = LotManager.GetLot(id);
+            if (lot == null) return d;
+            foreach (RabbitHole rh in lot.GetObjects<RabbitHole>())
+            {
+                RabbitHole px = rh == null || rh.HasBeenDestroyed ? null : rh.RabbitHoleProxy ?? rh;
+                if (px == null || px.SlotToSlotInfo == null) continue;
+                foreach (RabbitHole.SlotInfo si in px.SlotToSlotInfo.Values)
+                    if (si != null && si.Footprint is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig && !si.Footprint.HasBeenDestroyed) d[si.Footprint.ObjectId.Value] = true;
+            }
+            return d;
+        }
         static void CbKeptNote(ulong id, List<GameObject> spKept, Dictionary<ulong, bool> hidIds, uint rowFlags, Dictionary<ulong, bool> live)
         {
-            spKept = spKept.FindAll(g => !CbKeptIdAssert(id, g.ObjectId, "note"));   // §56.5 identity first, then the §219 live-original split
+            Dictionary<ulong, bool> jigs = CbDoorJigs(id);   // §56.6: EA remakes a hole's door jigs with new ids each load: lot content, as the mark counted them
+            if (hidIds != null) foreach (ulong j in jigs.Keys) hidIds.Remove(j);
+            spKept = spKept.FindAll(g => !jigs.ContainsKey(g.ObjectId.Value) && !CbKeptIdAssert(id, g.ObjectId, "note"));   // §56.5 identity first, then the §219 live-original split
             List<GameObject> spawns = new List<GameObject>();
             foreach (GameObject g in spKept) if (!CloudedCore.KeepLiveOriginal(rowFlags, live != null && live.ContainsKey(g.ObjectId.Value))) spawns.Add(g);
             if (spawns.Count < spKept.Count) CbDiag("cloudedborn: keep-row lot=0x" + id.ToString("X16") + " originals=" + (spKept.Count - spawns.Count) + " spawns=" + spawns.Count + " (lot content, not kept)");
@@ -1265,7 +1283,8 @@ namespace Ts3Fixes
             foreach (GameObject g in objs)
             {
                 // a vehicle may be a household's car: never moved (household untouched)
-                if (g.Parent != null || !g.InWorld || g is Sims3.Gameplay.Objects.Vehicles.IOwnableVehicle || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0)) continue;
+                // a rabbit hole's door jig stays at the door slot EA put it on (§56.6)
+                if (g.Parent != null || !g.InWorld || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig || g is Sims3.Gameplay.Objects.Vehicles.IOwnableVehicle || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0)) continue;
                 try
                 {
                     Vector3 pos = g.Position, fwd = g.ForwardVector, was = pos;

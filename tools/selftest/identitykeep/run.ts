@@ -28,6 +28,10 @@ function checks(f: F): [string, boolean][] {
     ['managed: idledger cost line', f.born.includes('CbDiag("idledger: lot=0x" + id.ToString("X16") + " n=" + n + " us=" + (CbNowUs() - t0));')],
     ['managed: §211 collision twins skip keep rows', f.born.includes('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins(lot, id, dropped);')],
     ['managed: sliced keep page-in reads the live ids (§219.4)', f.born.includes('else if (spi && (k.Flags & CloudedCore.kFlagKeeps) != 0 && (rc == 0 || rc == -21))') && f.born.includes('foreach (ulong v in CbKeepLiveRead(id).Keys) lw.Set(v, CloudedCore.kRoleW);')],
+    ['managed: a hole\'s own door jigs are content, per hole and slot (§56.6)', /foreach \(RabbitHole rh in lot\.GetObjects<RabbitHole>\(\)\)[\s\S]{0,400}px\.SlotToSlotInfo\.Values\)\r?\n\s*if \(si != null && si\.Footprint is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig && !si\.Footprint\.HasBeenDestroyed\) d\[si\.Footprint\.ObjectId\.Value\] = true;/.test(f.born)],
+    ['managed: combo doors read on the proxy (§56.6)', f.born.includes('rh.HasBeenDestroyed ? null : rh.RabbitHoleProxy ?? rh;')],
+    ['managed: door jigs leave the kept spawns and the hidden ids (§56.6)', f.born.includes('if (hidIds != null) foreach (ulong j in jigs.Keys) hidIds.Remove(j);') && f.born.includes('spKept.FindAll(g => !jigs.ContainsKey(g.ObjectId.Value) && !CbKeptIdAssert(')],
+    ['managed: kept-settle never moves a door jig (§56.6)', f.born.includes('!g.InWorld || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig ||')],
     ['retired: §213/§214/§209 mark stores gone', !/sCbWbdSnap|CbWbdSnapTake|KeepCloudWbd|sCbMarkKeepNat|KeepRowOriginal/.test(f.born + f.core)],
   ];
 }
@@ -44,6 +48,12 @@ const mutants: [string, (f: F) => F][] = [
   ['§219 cloud-list exemption back (France doors collide)', f => ({ ...f, nat: f.nat.replace('(live ? 2 : 0)', '(clouds || !live ? 0 : 2)').replace('g_clGate == 2 && RkLive(svc, id);', 'g_clGate == 2 && !clouds && RkLive(svc, id);') })],
   ['collision twins back on keep rows', f => ({ ...f, born: f.born.replace('if (!sCbKeepLive.ContainsKey(id)) CiDropCollisionTwins', 'CiDropCollisionTwins') })],
   ['sliced keep page-in without the live read (China Shang Simla Market tomb made=0)', f => ({ ...f, born: f.born.replace('else if (spi && (k.Flags & CloudedCore.kFlagKeeps) != 0 && (rc == 0 || rc == -21))', 'else if (false)') })],
+  ['door jigs filed as spawns (IP El Hospital 7/9)', f => ({ ...f, born: f.born.replace('!jigs.ContainsKey(g.ObjectId.Value) && ', '') })],
+  ['door jigs left in the hidden ids', f => ({ ...f, born: f.born.replace('if (hidIds != null) foreach (ulong j in jigs.Keys) hidIds.Remove(j);', '') })],
+  ['any jig counts, not the hole\'s own', f => ({ ...f, born: f.born.replace('foreach (RabbitHole rh in lot.GetObjects<RabbitHole>())', 'foreach (RabbitHole rh in new RabbitHole[0])') })],
+  ['combo piece read instead of its proxy', f => ({ ...f, born: f.born.replace('rh.RabbitHoleProxy ?? rh;', 'rh;') })],
+  ['destroyed jig counted', f => ({ ...f, born: f.born.replace(' && !si.Footprint.HasBeenDestroyed', '') })],
+  ['kept-settle moves a door jig', f => ({ ...f, born: f.born.replace('g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig || g is Sims3.Gameplay.Objects.Vehicles', 'g is Sims3.Gameplay.Objects.Vehicles') })],
   ['§214 snapshot back', f => ({ ...f, born: f.born + '\nstatic void CbWbdSnapTake() {}' })],
 ];
 for (const [name, m] of mutants) {
