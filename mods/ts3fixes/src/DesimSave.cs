@@ -47,7 +47,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDs.Clear(); sDsResume.Clear(); }
+        static void DsReset() { sDs.Clear(); sDsResume.Clear(); DvReset(); }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
 
@@ -95,6 +95,7 @@ namespace Ts3Fixes
         {
             sDsResume.Clear();
             long t0 = CbNowUs();
+            sDvFading.Clear();
             int placeholders = 0;
             // FS-16 placeholders (no clouding take): EA's own Rematerialize. EA's travel paths reach this with no other flush
             try { if (sFt4.Count > 0) placeholders = sFt4.Flush(sFt4Ops, true, sUhNoPh); } catch (Exception) { sFt4.Errors++; }
@@ -104,6 +105,7 @@ namespace Ts3Fixes
                 {
                     Sim s = e.Value.Old;
                     if (s == null || e.Value.D.CreatedSim != s || UdPlayer(s)) continue;
+                    sDvFading.Add(e.Key);
                     if (!DsDoomed(e.Value.D)) s.Destroy();
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file
                 }
@@ -116,6 +118,11 @@ namespace Ts3Fixes
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc) desc[e.Key] = e.Value;
             List<ulong> far = new List<ulong>(desc.Keys), gone = new List<ulong>(sDs.Keys);
             foreach (KeyValuePair<ulong, DsRec> e in sDs) desc[e.Key] = e.Value.D;
+            List<ulong> all = new List<ulong>(desc.Keys);
+            bool direct = DvOn(travel);
+            DvBeforeSave(travel, all, desc);   // kDirectSimSave: an armed NPC needs no Sim in the file
+            far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
+            gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             string names = "";
             UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { return DsDecide(desc[id]); }, delegate (ulong id, int attempt)
             {
@@ -131,6 +138,14 @@ namespace Ts3Fixes
             string l = "desimsave: held " + n.Held + " made " + n.Made + " refused " + n.Refused + " simless-by-us " + n.Left + " kind=" + kind + " placeholders-left=" + placeholders
                 + " not-ours scope=" + n.Skip[UD.kRsScope] + " away=" + n.Skip[UD.kRsAway] + " dead=" + n.Skip[UD.kRsDead] + " odd=" + n.Skip[UD.kRsOdd] + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1");
             ShortcutLog(l); DiagLine(l);
+            if (direct)
+            {
+                l = "directsave: held " + sDv.Held + " direct " + sDv.Ids.Count + " fallback " + n.Held + " refused " + n.Left + " ms " + ((CbNowUs() - t0) / 1000.0).ToString("F1");
+                ShortcutLog(l); DiagLine(l);
+                l = "directsave: why";
+                for (int w = 1; w < DirectSaveCore.kWhy; w++) l += " " + DirectSaveCore.kWhyName[w] + "=" + sDv.Why[w];
+                ShortcutLog(l); DiagLine(l);
+            }
             return n.Left == 0 ? null : names;
         }
 

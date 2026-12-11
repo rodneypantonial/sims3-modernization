@@ -97,7 +97,7 @@ namespace Ts3Fixes
             SaveFreeze(kind);
             string noSim = null;
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
-            if (noSim != null && DsRefuse(travel, noSim)) { SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
+            if (noSim != null && DsRefuse(travel, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -117,7 +117,7 @@ namespace Ts3Fixes
                     },
                     delegate { SbNotSettled(sSbPassN); },
                     delegate { ms = (CbNowUs() - t0) / 1000.0; SbSnapshot(travel, kind, paged); net0 = SbNet(); },
-                    write,
+                    delegate { return DvRecheck() ? write() : (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; },
                     delegate
                     {
                         CbSnapClear();   // the reload takes the row path
@@ -130,6 +130,7 @@ namespace Ts3Fixes
             }
             finally
             {
+                try { DvClear(); } catch (Exception x) { ShortcutLog("directsave: clear threw " + x.GetType().Name); }   // DvTick tries again
                 int net = SbNet() - net0;
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));
