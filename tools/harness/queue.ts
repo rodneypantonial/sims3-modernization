@@ -329,7 +329,7 @@ import { abFixesClash } from './native-switches.ts';
 import { checkLoop, ruleText, STOP_LINE, withRule, type Loop } from './repro-loop.ts';
 import { drift, driftLine, failMode, logCopy, parseReuse, readSwitches, REUSE_DEFAULTS, reproItems, restoreSwitches, reuseBlock, snapshot, stableKey, subTag, type Extra, type ReproItem, type ReuseOpts, type WorldSnap } from './session-reuse.ts';
 import { agentOpsFrom, reachProblems } from './reach-check.ts';
-import { bridgeGivenUp, bySaveGain, COMBASE_KEPT, groupBySave, groupCut, prefixKey, SNAP_NAMES, snapCut, snapPlan, type SnapName, parseRewindMode, rewindRequireFail, rewindRequireUnmet, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
+import { bridgeGivenUp, bySaveGain, COMBASE_KEPT, groupBySave, groupCut, prefixKey, reloadStepAfter, SNAP_NAMES, snapCut, snapPlan, type SnapName, parseRewindMode, rewindRequireFail, rewindRequireUnmet, SETTLE_S, queueRewind, REWIND_INI, rewindBlock, rewindExeState, rewindGroups, rewindReady, rewindSession, rewindSummary, startLine, switchDiff } from './queue-rewind.ts';
 import { recordRefusals, REFUSALS } from './rewind-refusals.ts';
 import { EXE as REWIND_EXE, pidOf, REWIND_ON, REWIND_PICK } from './rewind-smoke.ts';
 const rewindExe = () => rewindExeState(REWIND_EXE);
@@ -350,8 +350,8 @@ import { earlyNoise, rowsOf, startMachineLoad, summarize as loadSummary } from '
 import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
 import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
-import { agentDbProblem, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { recordMemAtLoad, memLine as memAtLoadLine } from './mem-at-load.ts';
+import { agentDbProblem, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
 import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '../mod-set.ts';
@@ -473,7 +473,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'needs', 'memAtLoad', 'lotTypePair', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
+const JOB_KEYS = new Set(['id', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -3234,6 +3234,13 @@ function rwCutOf(j: Job): number { const g = rwGroups.get(j); return g === undef
 // how j starts after prev kept the game: rewind / derive (rewind + the steps between the cuts + a new snapshot) / fresh; save groups always rewind
 const rwPlan = (j?: Job, prev?: Job): 'rewind' | 'derive' | 'fresh' => !j || !prev || !rwGroups.has(j) || rwGroups.get(j) !== rwGroups.get(prev) ? 'fresh'
   : !reproSteps(j) ? 'rewind' : snapPlan({ cut: rwCutOf(prev), steps: reproSteps(prev)! }, { cut: rwCutOf(j), steps: reproSteps(j)! });
+// docs/370 §220.3a: a member whose own steps (from its cut) go to the menu, load or travel would hold a snapshot there: EA's LoadWorld fails
+// (1208z reload failures). It runs fresh instead: out of its group, then groups left without a neighbour are dropped.
+for (const j of [...rwGroups.keys()]) {
+  const why = j.run.repro ? reloadStepAfter(REPROS.find(r => r.id === j.run.repro)?.steps ?? [], rwCutOf(j)) : '';
+  if (why) { console.log(`${j.id}: rewind: not grouped: ${why} would reload with a snapshot held (docs/370 §220.3a); set "rewind": false to silence`); rwGroups.delete(j); }
+}
+for (const j of [...rwGroups.keys()]) { const n = jobs.indexOf(j); if (rwGroups.get(jobs[n - 1]) !== rwGroups.get(j) && rwGroups.get(jobs[n + 1]) !== rwGroups.get(j)) rwGroups.delete(j); }
 const rwSnapName = (j: Job) => j.rewindAt ?? `cut ${rwCutOf(j)}`;
 const rwPlanned = rewindSummary({ groups: new Set(rwGroups.values()).size, members: rwGroups.size, jobs: jobs.length, planned: jobs.filter((j, i) => rwPlan(j, jobs[i - 1]) !== 'fresh').length });
 if (!values['dry-run'] && rwGroups.size && !rwBin) { log('rewind: Bin state is not apex-rewind (no rewindMode = True in Bin\\bridge.conf): every job starts fresh, no [Rewind] ini added'); rwGroups.clear(); }

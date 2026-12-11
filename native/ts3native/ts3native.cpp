@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.343-cc1208z"  // clouded-cost-1208z = 1208y + hb1 pose fix + fold 1208z merges 1-9 (pins-recloud, stone-pin, egypt reslot, homes-at-load OFF, houseboat sailing with ONE SetPortGangway swap, FO-6 oracle) + master 5d1037613; ModGuard G1/G2 ON
+#define TS3NATIVE_VERSION "0.36.344-cc1208zf"  // clouded-1208z-fix-1212 = clouded-cost-1208z fold + 3 managed fixes (docs/370 §220), asi unchanged; was clouded-cost-1208z = 1208y + hb1 pose fix + fold 1208z merges 1-9 (pins-recloud, stone-pin, egypt reslot, homes-at-load OFF, houseboat sailing with ONE SetPortGangway swap, FO-6 oracle) + master 5d1037613; ModGuard G1/G2 ON
 // was "0.36.342-hbs1211"  // 1208y + houseboat sailing lane (Mark op 14 H0 probe, CL_IC_VERSION 13, docs/394 §15)
 // was "0.36.341-cc1208yhb1"  // hb1 = 1208y + clouded-hbvis.inl 16-byte aligned pose copies (EA 0x6FCF50 movaps); before: 0.36.341-cc1208y; clouded-cost-1208y = 1208x3 + careers-settle 1208x + far-clouding S1 gate truth (farsimoneinst, farsimnraas, counter 6247) + S2 save keep (unloaddesimfarsave, counter 6248) (ts3fixes, docs/410 S1/S2); native code unchanged; before: 0.36.340-cc1208x3
 // was "0.36.339-cc1208x2"  // clouded-cost-1208x2 = 1208x + household wishes never cancelled (ts3fixes), far-rh L1 holiday pay = EA GetPayForPto (ts3fixes), 1208v repro fixes + vacate_home force (agent), worktree rewind-spike.exe preflight (harness); native code unchanged; before: 0.36.338-cc1208x

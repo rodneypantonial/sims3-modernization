@@ -31,7 +31,7 @@ must(/int nk = CloudedCore\.BesideKept\(n, CloudedIc\.KeptOn\(id\)\);/.test(born
 must(/CloudedCore\.KeptHint\(sp\.Count, CloudedIc\.KeptOn\(id\), CloudedIc\.LotCount/.test(born), 'CbSpawnHint counts kept objects in the hint');
 must(/if \(CbKeptIdAssert\(id, g\.ObjectId, "late"\)\) return false;/.test(born), 'late spawn guard');
 must(/!CbKeptIdAssert\(id, o, "settle"\)/.test(born), 'kept-settle never moves a kept object');
-must(/spKept\.FindAll\(g => !CbKeptIdAssert\(id, g\.ObjectId, "note"\)\)/.test(born), 'kept note guard');
+must(/spKept\.FindAll\(g => !jigs\.ContainsKey\(g\.ObjectId\.Value\) && !CbKeptIdAssert\(id, g\.ObjectId, "note"\)\)/.test(born), 'kept note guard');
 must(/PatchCounters\(\)\[6246\]\+\+;/.test(born) && /PatchCounters\(\)\[6245\]\+\+;/.test(born), 'counters 6245 / 6246');
 must(!/" kept=" \+ \(st\.Count - ok\)/.test(born), 'mark diag no longer prints census count minus cloud list');
 // every kept kind: the rabbit hole is a kept kind again (both bugs fixed at the source)
