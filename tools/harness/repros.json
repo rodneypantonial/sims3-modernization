@@ -281288,8 +281288,8 @@
     "bug": "docs/924 / docs/414: the WeatherStone lot clouds as a keep row; the stone stays live in place so EA never spawns a second stone",
     "fix": "ts3fixes CloudedBorn.cs CbKeepKind \"weather stone\", CloudedCore KeepStone / StoneCalm / StoneKeptLift, CloudedWeatherStone.cs (sidecar, settle), native played.cpp op 6",
     "save": "menu",
-    "note": "Realistic (natural save with a stone). Born mark logs keepkind kind=weather stone for the stone lot; findclass WeatherStone n=1 after load, after re-cloud (the stone lot itself is refused: gap K3), after save + reload (same id: the stonepin bound line must not appear after reload, logForbid in the queue). Supersedes stone-pin (docs/370 §215.1). NOT RUN.",
-    "expect": "keepkind: lot=.. kind=..weather stone; findclass WeatherStone n=1 after load, re-cloud, reload; roundtrip differs 0",
+    "note": "Realistic (natural save with a stone), all in the home world (Sunset Valley, Seasons: the stone lives there; China is a travel world with no stone). Born mark logs keepkind kind=weather stone for the stone lot (queue logRequire); findclass WeatherStone n=1 after the fill and after save + reload (same id: the stonepin bound line must not appear after reload, logForbid in the queue). No re-cloud step: the stone lot re-cloud is refused by design (gap K3, docs/414 §3.5). Supersedes stone-pin (docs/370 §215.1). NOT RUN.",
+    "expect": "keepkind: lot=.. kind=..weather stone; findclass WeatherStone n=1 after fill and after save + reload; roundtrip differs 0",
     "steps": [
       {
         "cmd": "game_state",
@@ -281440,43 +281440,6 @@
         "note": "home world settles (born home lots fill)"
       },
       {
-        "timeoutS": 300,
-        "cmd": "travel_vacation",
-        "args": {
-          "world": "china",
-          "days": 5
-        },
-        "waitS": 5,
-        "until": {
-          "timeoutS": 300,
-          "cmd": "travel_state",
-          "all": [
-            {
-              "path": "on_vacation",
-              "equals": true
-            },
-            {
-              "path": "in_travel",
-              "equals": false
-            },
-            {
-              "path": "household"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 30,
-        "note": "page-in and re-cloud run on unpaused frames only"
-      },
-      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornLeft"
@@ -281508,56 +281471,6 @@
         },
         "mustMatch": "cloudedborn: findclass WeatherStone .*n=1( |$)",
         "note": "one WeatherStone after load (docs/414 keep row: n == 1, stone live on its born lot)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120
-        },
-        "note": "FORCED: re-cloud the first lot RecloudDecide accepts (RcPick; household home, selected Sim's lot and unknown scope are refused by RecloudDecide)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-poll"
-          ]
-        },
-        "mustMatch": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
-        "note": "fail fast: the re-cloud was refused or failed (the answer names why)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "findclass:WeatherStone"
-          ]
-        },
-        "mustMatch": "cloudedborn: findclass WeatherStone .*n=1( |$)",
-        "note": "re-cloud never took the stone lot, still one stone"
       },
       {
         "cmd": "reflect_call",
