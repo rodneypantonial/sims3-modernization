@@ -247,7 +247,7 @@ namespace Ts3Fixes
             {
                 Lot home = d == null ? null : d.LotHome;
                 SimDescription held;
-                refuse = UnloadDesimCore.RecoverRefused(UdOn(), d == null || d.CreatedSim != null, IsPlayerDesc(d),
+                refuse = UnloadDesimCore.RecoverRefused(NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), d == null || d.CreatedSim != null, IsPlayerDesc(d),
                     home != null && CbIndex(home.LotId) >= 0, d != null && sFt4Desc.TryGetValue(d.SimDescriptionId, out held) && held == d);
             }
             catch (Exception) { return false; }   // unreadable: the mod's own answer (unknown scope is never refused)

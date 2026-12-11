@@ -1020,6 +1020,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kPhoneCallSchedule = true;    // phonecallschedule (docs/573 §2): a load or travel arrival before 7:00 gets no random phone calls that day
         [Tunable] public static bool kPhoneCallRearm = true;    // phonecallrearm (docs/573 §3): random phone calls stop for the session after the prom-call branch throws
         [Tunable] public static bool kWooHootyWait = true;     // woohootywait (docs/573 §4, ON 11-18: EA hang fix, the 400-poll cap is a long hard ceiling for every Sim, docs/289): the WooHooty-text invitee can wait forever for the texter
+        [Tunable] public static bool kCompatOverwatchShim = false;  // overwatchshim ([Compat] OverwatchShim, docs/386 L2 + L3, default OFF): NRaas Overwatch leaves far-held / T3-parked NPCs alone (no rebuild on a clouded home, no StuckCheck reset); no-op without the mod
+        [Tunable] public static bool kCompatStoryProgressionShim = false;  // storyprogressionshim ([Compat] StoryProgressionShim, docs/386 L4, default OFF): NRaas SP home inspection passes a clouded target lot; no-op without the mod
         [Tunable] public static bool kInviteCallReply = true;    // invitecallreply (docs/573 §5): declining a random invitation call plays the accept reply; a household-less caller throws
         [Tunable] public static bool kGradVisitors = true;    // gradvisitors (docs/573 §6): the graduation visitor list offers dead Sims, toddlers and pets
         [Tunable] public static bool kResumeTns = true;    // resumetns (docs/573 §7): the upload-resume phone notice never shows for return-home graduates
