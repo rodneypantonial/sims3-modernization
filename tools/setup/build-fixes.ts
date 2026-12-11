@@ -331,6 +331,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedDesimStub value="True" />
     <kUnloadDesimFar value="True" />
     <kUnloadDesimFarSave value="True" />
+    <kUnloadDesimFarWake value="True" />
+    <kUnloadDesimFarBlock value="True" />
+    <kCloudedSaveLoadNpc value="True" />
     <kCloudedHouseboats value="True" />
     <kCloudedOwnables value="True" />
     <kCloudedKeepObjects value="True" />
@@ -515,6 +518,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarCareer value="True" />
     <kFarRhL1 value="True" />
     <kFarHold value="False" />
+    <kFarFirst value="False" />
     <kFarHoldShadow value="False" />
     <kFarObj value="False" />
     <kFarObjLight value="False" />
