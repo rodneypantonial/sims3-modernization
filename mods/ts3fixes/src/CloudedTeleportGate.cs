@@ -196,7 +196,7 @@ namespace Ts3Fixes
         // a far hold survives only past R_far of every viewer with T4 live (Ft4Frame: off or near = rebuilt on the next frame)
         static bool TgHoldStays(Sim s)
         {
-            try { return Ft4On() && sFs != null && FsDistCm(s.Position) > sFs.C.FarRadiusCm; }
+            try { return Ft4On() && sFs != null && FsDistCm(s.Position) > UhWakeCm(); }   // docs/410 S3: the clouding radius with unloaddesimfarwake
             catch (Exception) { return false; }
         }
 

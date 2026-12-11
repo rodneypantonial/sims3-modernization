@@ -315,7 +315,8 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
             Dictionary<ulong, bool> sp = CbSpawned();   // as the mark: without the random fruit and spawns (docs/370 §104 R2)
-            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0;
+            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0;
+            bool npcOn = ShortcutOn("cloudedsaveloadnpc") && UdOn(), gate = npcOn && UhOn();   // docs/370 §10.2 NPC homes (docs/410 S6)
             int[] why = new int[64];
             foreach (Lot lot in LotManager.AllLots)
             {
@@ -327,15 +328,20 @@ namespace Ts3Fixes
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
                     int community = lot.IsCommunityLot ? CloudedCore.kYes : CloudedCore.kNo;
                     int owned = lot.Household != null || f.PurchasableVenue != CloudedCore.kNo ? CloudedCore.kYes : CloudedCore.kNo;
-                    bool vac = CloudedCore.VacantRow(f, vacantOn) && f.Occupied == CloudedCore.kNo;   // vacant home only (no NPC homes: no de-sim on a save load)
+                    bool vac = CloudedCore.VacantRow(f, vacantOn) && f.Occupied == CloudedCore.kNo;   // vacant home (NPC homes only below, with the far-first gate open)
+                    // docs/370 §10.2 + docs/410 S6: an NPC home with no Sim on it or referring to it; its residents with no Sim are held
+                    // far at load (UdReinstate -> UhHoldAtLoad). Only the residential / occupied rules are lifted (DesimClear).
+                    bool npc = UnloadDesimCore.NpcHomeLift(npcOn, gate, f);
+                    if (npc) f.DesimClear = CloudedCore.kYes;
                     int d = CloudedCore.Decide(f, vacantOn);
-                    if (!CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
+                    npc = npc && d == CloudedCore.kCloudable;
+                    if (!npc && !CloudedCore.DeferListable(d, community, owned, vac)) { if (d >= 0 && d < why.Length) why[d]++; else other++; continue; }
                     // docs/370 §206: a lot re-clouded this session (out now, or paged in for this save) loads whole at the next load: its
                     // deferred page-in read 0 objects from the save (EA 1208w China, bound 0 of 0, rc=-21 forever)
                     if (sRcLots.ContainsKey(lot.LotId) || sRcSaved.ContainsKey(lot.LotId)) { reclouded++; continue; }
                     CbLotState st = CbStateMk(lot, lot.LotId, sp, "stage");
                     if (st.Count <= 0) { empty++; continue; }
-                    if (CloudedIc.DeferStage(vac ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; FpMark(lot, lot.LotId, sp); }   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
+                    if (CloudedIc.DeferStage(vac || npc ? 4 : 1, Lo(lot.LotId), Hi(lot.LotId), (uint)st.Count, st.Census, st.Worth) > 0) { added++; if (vac) vacant++; if (npc) { npcHomes++; PatchCounters()[kUhNpcListed]++; } FpMark(lot, lot.LotId, sp); }   // op 4: residential row (native CL_VACANT), as born NPC homes   // docs/370 §145: the save-load lot's identity basis (kCloudedBornIdentity; nothing when off)
                 }
                 catch (Exception x) { ShortcutLog("cloudedsaveload: stage lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (not listed)"); }
             }
@@ -344,7 +350,7 @@ namespace Ts3Fixes
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
             if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
-            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none");
+            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " npc-homes=" + npcHomes + (npcOn && !gate ? " (npc homes: far gate closed)" : "") + " refused " + (mix.Length > 0 ? mix : "none");
             ShortcutLog(ln); DiagLine(ln);
             FpMarkSum();   // docs/370 §145: the identity capture price, stage included
         }

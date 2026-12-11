@@ -83,6 +83,36 @@ namespace Ts3Fixes
         // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
         public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }
 
+        // docs/410 S3 (unloaddesimfarwake): a clouding take (FS-16 hold with no placeholder) wakes on the clouding radius (kCldFarM,
+        // where a household Sim or the camera pages a lot in), not R_far; its take keeps the same gap past that radius. Holds
+        // with a placeholder (FS-16's own demotes) keep R_far.
+        public static int WakeCm(bool noPh, bool cloudRule, int farCm, int cldCm) { return noPh && cloudRule ? cldCm : farCm; }
+
+        // docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its next far block, its home, instead of its spot on the
+        // clouded lot, so a flush or story wake rebuilds it at home and the clouded lot stays out. Homeless, a resident of the lot
+        // itself, or the switch off: the spot (as before).
+        public static bool HoldAtHome(bool on, ulong homeId, ulong lotId) { return on && homeId != 0 && homeId != lotId; }
+
+        // docs/370 §10.2 NPC homes on save load (cloudedsaveloadnpc, docs/410 S6): an occupied NPC home goes on the defer list only
+        // with the far-first gate open, its household known and not the player's (home, property, active lot: never; unknown:
+        // never), and no Sim on it or referring to it: a save cannot clear Sims, so only the residential and occupied rules are
+        // lifted (through DesimClear); every other Decide rule still applies.
+        public static bool NpcHomeLift(bool on, bool gateOpen, CloudedCore.LotFacts f)
+        {
+            const int Y = CloudedCore.kYes, N = CloudedCore.kNo;
+            return on && gateOpen && f != null && f.Residential == Y && f.Occupied == Y && f.HouseholdKnown == Y && f.HouseholdHome == N
+                && f.HouseholdProperty == N && f.ActiveLot == N && f.SimsOn == N && f.SimRefers == N;
+        }
+
+        // docs/370 §10.2 at load: a resident with no Sim of a home that is still out (deferred or clouded) is held far at its home
+        // (FS-16 record, no placeholder) when the switch is on, the far-first gate is open, the resident would be made were the
+        // home loaded (rsIfLoaded: Reinstate with homeClouded false, so scope, away, dead and odd keep their answers) and T4 takes
+        // its age and career (else T4's scope wake would rebuild it at once). Else it stays de-simmed, as before.
+        public static bool HoldAtLoad(bool homeOut, int rsIfLoaded, bool on, bool gateOpen, bool ageCareerOk)
+        {
+            return homeOut && rsIfLoaded == kRsYes && on && gateOpen && ageCareerOk;
+        }
+
         // a pending take, polled once a frame: gone = far (held, no placeholder); past the take window = back to the stub
         public const double kTakeWindowMin = 3;   // sim-minutes (docs/385 §5); EA's fade alarm destroys after one
         public const int kPendWait = 0, kPendHeld = 1, kPendStub = 2;

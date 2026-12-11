@@ -2405,7 +2405,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception) { continue; }
                 bool far = false;
-                try { far = sFs != null && UnloadDesimCore.HoldStays(FsDistCm(lot.EntryPoint()), sFs.C.FarRadiusCm, kFt4GapCm); } catch (Exception) { }
+                try { far = sFs != null && UnloadDesimCore.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm); } catch (Exception) { }
                 bool sim = false;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.LotCurrent == lot && !UdPlayer(s)) { sim = true; break; }
                 if (far && sim) return lot.LotId;

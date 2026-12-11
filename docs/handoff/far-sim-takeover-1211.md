@@ -1,0 +1,58 @@
+# Handoff: far-sim-takeover-1211 (2026-12-11, WIP, context cap)
+
+Branch `feature/far-sim-takeover-1211` off `feature/far-clouding-1208y-1211` @baa2c92e0, worktree
+`.claude/worktrees/far-sim-takeover-1211` (game-copy junction linked). Design: docs/410 far-stack-reuse (dev branch
+`docs/far-clouding-merge-1210`, file `docs/410-far-stack-reuse-in-clouding.md`, not on this branch) §4.1, §4.4, §6 S3/S4/S6;
+docs/370 §10.2. Announced on dev PR #3 and public PR #977 (comments posted 12-11).
+
+## Reserved
+- Counter slots 6275-6278 (`fixes-6275`): 6275 clouding takes woken on the clouding radius (S3), 6276 taken visitors held at
+  home (S4), 6277 NPC homes put on a save's defer list, 6278 residents of an out home held far at load. Fill docs/registry.md.
+- docs/51 §815 (`ledger-815`): write the [inferred] items below there.
+
+## Code written (NOT BUILT, NOT COMPILED yet)
+- `UnloadDesimCore.cs`: `WakeCm`, `HoldAtHome`, `NpcHomeLift`, `HoldAtLoad` (pure rules).
+- `FarTake.cs`: `UhWakeCm()` (S3 radius, kCldFarM 250 m), `UhHoldStays` uses it; S4 in `UhTick` (held at `LotHome.EntryPoint()`);
+  `UhHoldAtLoad` (T4 record, no placeholder, at home); `UhState` line gets `farfirst= wake-cld= at-home= npc-homes= listed=
+  load-held=` appended at the end (old regexes keep matching).
+- `FarSimT4.cs` `Ft4Frame` (Dalexlol's FS-16 file; marked `[Steam docs/410 S3, for Dalexlol's review]`): MustWake gets
+  `WakeCm(noPh, unloaddesimfarwake, R_far, 250 m)` for no-placeholder holds; counter 6275. **FarSimT4Core.cs is unchanged**
+  (MustWake already takes the radius as an argument).
+- `CloudedTeleportGate.cs` TgHoldStays and `CloudedRecloud.cs` (far NPC pick) use `UhWakeCm()`.
+- `CloudedSaveLoad.cs` CslStage: NPC homes listed (op 4 row) when `cloudedsaveloadnpc` + unloaddesim + far gate open;
+  mark line gets `npc-homes=N`.
+- `UnloadDesim.cs` UdReinstate: clouded-home residents go to `UdRsHoldFar` -> `UhHoldAtLoad`; count line gets ` far-held=N` at
+  the end.
+- Switches (Instantiator.cs + Fixes.cs SwDefault): `unloaddesimfarwake` ON, `unloaddesimfarblock` ON, `cloudedsaveloadnpc` ON
+  (all inert while the far gate is closed), `farfirst` OFF (S6: makes farsimt3 / farsimt4 / farhold / farsimoneinst default ON;
+  still needs ts3native `[Far] Surface=1`; needs Dalexlol's RX-9 sign-off + S5 runs).
+
+## Item 3 (far career holidays / free will): already built in the base
+docs/409 Status 2026-12-10: `FarCareerCore.Run` holiday probe (EA PTO pay, no shift, no performance), row 16 = EA's own
+TwoHour handler, row 9 = `FsExcl` SituationFact. Selftests exist (farcareer 23 holiday refs, farsimown). Nothing to build; only
+the two repros are still to run. The inventory row 5 was stale.
+
+## Next steps (in order)
+1. Build managed (repo build script for ts3fixes, BelowNormal priority); fix compile errors (check `SimDescription.LotHome`,
+   `kCldFarM` const cast).
+2. Selftests: add cases to `tools/selftest/unloaddesim/UnloadDesimTest.cs` for WakeCm (249/251/449/451 m boundaries with
+   R_far 300/450), HoldAtHome (0 home, same lot, off), NpcHomeLift (each fact unknown/yes refuses; household home/property/active
+   never), HoldAtLoad; run `--mutate`, record with `gate-check.ts --record-mutation`.
+3. Version bump (native `TS3NATIVE_VERSION` in native/ts3native/ts3native.cpp, e.g. `0.36.341-fst1211`) if the queue read-back
+   needs it; register builds `ts3fixes.far-sim-takeover-1211` (+ set) in docs/data/builds.json with sha256.
+4. Queues (dry-run, do NOT arm): copy `clouded-far-gate-1208y` / `clouded-desim-save-1208y` / `clouded-savematrix-1208y` to
+   `-fst1211` with `gateBranch`, a variant with `farfirst=1` + `[Far] Surface=1` marked "needs RX-9 sign-off", regexCases for
+   the new UhState fields, mark-line `npc-homes=` and reinstate `far-held=`.
+5. Docs: docs/385 new section (S3/S4/S6/NPC homes built), static review + pre-mortem, docs/370 §10.2 note, docs/index line,
+   docs/51 §815, docs/registry.md 6275-6278, PLAN.md line, fix ledger. Then `selftest-all --changed`, full run in background,
+   `gate-check.ts --branch feature/far-sim-takeover-1211 --json`.
+6. Post the FarSimT4.cs diff (the 4-line Ft4Frame change) on PR #977 for Dalexlol.
+
+## Pre-mortem / risks [inferred, for docs/51 §815]
+- S3: with the 250 m radius more takes are accepted; a held Sim rebuilt at 250 m pages its clouded lot in at the same radius
+  clouding does (no extra churn) [inferred].
+- S4: a TG visit later moves the hold to `TgVisit.Dest` (TgTick), so S4 only changes flush / story wakes [verified read].
+- NPC homes on save load: assumes a deferred lot is in the born index (`CbIndex >= 0`) at the reinstate pass [inferred]; a
+  non-YA/adult resident stays de-simmed as today; save-path change: full save matrix before ON in a release.
+- `farfirst` reads farsimt3/farsimt4 through SwDefault: CheckLiveMap / hook apply paths that read those at app start must see the
+  tuned value (check apply-tuning-gate order) [inferred].
