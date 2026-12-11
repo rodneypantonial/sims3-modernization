@@ -1,4 +1,4 @@
-# Handoff: clouded carry-save LAZY (2026-12-11, fourth agent, stopped at the context cap)
+# Handoff: clouded carry-save LAZY (2026-12-11, fifth agent stopped at the context cap after step 2)
 
 Branch `feature/clouded-carry-save-1211` (dev remote), worktree `.claude/worktrees/clouded-carry-save-1211`. Design: docs/1001.
 RE: docs/51 §827. Reserved: doc 1001, §827, fixes 6285-6288. CL_IC_VERSION 14.
@@ -38,3 +38,16 @@ RE: docs/51 §827. Reserved: doc 1001, §827, fixes 6285-6288. CL_IC_VERSION 14.
    CloudedBornCheck "saveload-touch"); no read-back for counters 6285-6287 (log twins used); (c) has no T0 read-back.
 3. `node tools/selftest-all.ts --changed`, then `node tools/harness/gate-check.ts --branch feature/clouded-carry-save-1211 --json`.
 4. Backlog item and the ON flip per the end state above.
+
+## Fifth agent (2026-12-11) - done, left
+- DONE e76a5035a (pushed): Left items 1-2 closed. (a) `carry_diff` step (tools/harness/carry-diff.ts, selftest, 7/7 mutants;
+  record its mutant result with gate-check --record-mutation). (d) `carry-touch` / `carry-touchcheck` + logRequire why=touched;
+  `CloudedCarryCore.Near` (cloudedcarry selftest 17/17 mutants). Fixes rebuilt + registered `ts3fixes.package.clouded-carry-save-1211b`
+  (parked in game-copy), all five queues repinned, asi version read-back `^ts3native 0.36.343-cc1208z ` + regexCases; all five
+  dry-run exit 0 (only the usual picker_play WARN). c still has no T0 read-back; counters 6285-6287 still log twins.
+- LEFT step 3: `git -c rerere.enabled=false merge dev/master` (has f84bd91cb farobj TIMING) conflicts: queue.ts 5 hunks (imports,
+  Job type, JOB_KEYS, recordGif check, self-check asserts) and selftest-all.ts 3 hunks: take the UNION (HEAD keeps needs/lotTypePair/
+  agentDbProblem/run.repro recordGif/--no-compile/EXCLUSIVE rewind-smoke; master adds memAtLoad, mem-at-load import, selftest-clock-trap
+  line, runPhases lock; keep the rewind-smoke exclusive run before runPhases). Then `selftest-all --changed`, gate-check.
+- LEFT steps 4-5 as in "End state" above (backlog NN = next free, QS = the five queues, PINS asi/ini .clouded-carry-save-1211,
+  fixes .clouded-carry-save-1211b, agent .clouded-carry-save-1211).
