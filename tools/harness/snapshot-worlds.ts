@@ -6,6 +6,7 @@
 //   node tools/harness/snapshot-worlds.ts <queue.json> [<queue.json> ...]   per-world plan: jobs, cold loads now and grouped, saving
 //   node tools/harness/snapshot-worlds.ts <queue.json> --out <file>          also write the queue with "rewind": "auto",
 //                                                                             "rewindGroupBySave": true and "independentJobs": true
+//   ... --repros <repros.json>                                                other branch's repro list (default: this tree's)
 //   node tools/harness/snapshot-worlds.ts --self-check
 // Several queue files are planned as one list (--out takes one). The plan is static; queue.ts --dry-run prints the real grouping
 // (rewindGroupBySave line), including the asi / ini / content parts of the key this helper does not compare.
@@ -86,11 +87,11 @@ function selfCheck() {
 }
 
 if (import.meta.main) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, 'self-check': { type: 'boolean' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, repros: { type: 'string' }, 'self-check': { type: 'boolean' } } });
   if (values['self-check']) selfCheck();
   else {
     if (!positionals.length || (values.out && positionals.length > 1)) { console.error('usage: snapshot-worlds.ts <queue.json> [...] [--out <file>] | --self-check (--out takes one queue)'); process.exit(2); }
-    const repros = new Map<string, any>((JSON.parse(readFileSync(H('repros.json'), 'utf8')) as any[]).map(x => [x.id, x]));
+    const repros = new Map<string, any>((JSON.parse(readFileSync(values.repros ? resolve(values.repros) : H('repros.json'), 'utf8')) as any[]).map(x => [x.id, x]));
     const qs = positionals.map(f => JSON.parse(readFileSync(resolve(f), 'utf8')));
     const jobs = qs.flatMap(q => Array.isArray(q) ? q : q.jobs);
     for (const l of planLines(planJobs(jobs, repros))) console.log(l);

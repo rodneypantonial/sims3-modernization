@@ -71,6 +71,29 @@ Kept: a job's own `stopQueueOnFail` (smoke gates), the crash stops (`crashStop`)
 VOID stop. Inside a rewind group a FAIL in a job's own steps already lets the next job rewind (docs/270 §42). Self-checks in
 queue.ts (default dropped, own gate kept, FAIL goes on, contradiction and type refused).
 
+## 2. Dropped: no combined per-world job (Rodney 2026-12-11, taken as recommended)
+
+A generator for one `clouded-world-all-<world>` job (catch-up, saveload, roundtrip, sweep as steps of one game) is not built. One job
+per check stays; every world shares a single load through the §1 rewind grouping, so each check keeps its own verdict, ini and
+failure scope.
+
+## 4. queue.ts --dry-run reachability (`tools/harness/reach-check.ts`)
+
+Per job and repro, static: save exists in Saves/ (ERROR), every `load_world` file resolves (installed, so its EP is installed,
+staged or generated; ERROR), every step op is a `Register("op"` in `mods/ts3agent/src` or a harness / native op (ERROR; checked
+against the source the package is built from, not the compressed package), and hollow risk: a check step (reflect_call,
+reflect_get, native_check, list_sims ...) right after a non-soft `picker_play` with no `until` (WARN). Prints `reach: ...` lines and
+`reach: N error(s)`; an ERROR exits 2, dry run only. Self-check: clean, save, world, op, harness-local op, hollow, until, step
+between, soft play. [verified: master clouded-sweep-1205 dry run: 0 errors, 6 WARN, the check after each Play]
+
+`snapshot-worlds.ts --repros <repros.json>` plans queues whose repros live on another branch.
+
+## 1208x3 proposal (not armed)
+
+`*-rw.json` next to the six 1208x3 queues (merge-clouded-cost-1208x3 worktree, untracked, dry-run OK): static cold loads 39 -> 37.
+Only far-rh-l1 (3 -> 1) gains: every other job differs in ini (Clouded.SaveLoad, ReserveIds, KeepScriptState, ...), and a switch
+change needs a new game start, so those cannot share a load. [verified: planner over the queues]
+
 ## Queues
 
 No game run in this lane (a chain was running). Nothing queued yet: the first use is the next clouded chain written with
