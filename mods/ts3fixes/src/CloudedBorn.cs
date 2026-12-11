@@ -501,7 +501,8 @@ namespace Ts3Fixes
             // after our B4 page-in's native half but before its script init, so 223 old objects stayed beside the new venue. A
             // new game's candidate targets stay loaded (vanilla); only narrows what we cloud. Unknown targets: old B4 path.
             List<ulong> epKeep = null; int epKept = 0;
-            try { int rows; int[] vt; if (InWorldSubState.ShouldPlaceRequiredEPVenues()) epKeep = CbEpTargetList("ep venue mark", out rows, out vt); }
+            sEvrKept.Clear(); sEvrQueue.Clear(); sEvrRunning = 0; sEvrDue = 0; sEvrPlacing = false;   // docs/405 §10: this load only
+            try { int rows; int[] vt; if (InWorldSubState.ShouldPlaceRequiredEPVenues()) { epKeep = CbEpTargetList("ep venue mark", out rows, out vt); sEvrPlacing = epKeep != null; } }
             catch (Exception x) { ShortcutLog("cloudedborn: ep venue mark threw " + x.GetType().Name); }
             foreach (Lot lot in LotManager.AllLots)
             {
@@ -555,7 +556,7 @@ namespace Ts3Fixes
                     if (r != CloudedCore.kCloudable && r != CloudedCore.kWorldLot) CbRefusedLot(lot, f, vacantOn, ruleLots, pinLots, sole, ref lines);
                     if (r == CloudedCore.kPinned) { int k; pins.TryGetValue(f.PinnedObject, out k); pins[f.PinnedObject] = k + 1; }
                     if (r != CloudedCore.kCloudable) continue;
-                    if (CloudedCore.EpMarkKeep(epKeep, lot.LotId)) { epKept++; CbDiag("cloudedborn: ep-venue target lot=0x" + lot.LotId.ToString("X16") + " kept loaded (EA rebuilds it at Play)"); continue; }
+                    if (CloudedCore.EpMarkKeep(epKeep, lot.LotId)) { epKept++; sEvrKept.Add(lot.LotId); CbDiag("cloudedborn: ep-venue target lot=0x" + lot.LotId.ToString("X16") + " kept loaded (EA rebuilds it at Play)"); continue; }
                     bool vacant = CloudedCore.VacantRow(f, vacantOn);
                     int count = CloudedIc.LotCount(Lo(lot.LotId), Hi(lot.LotId));
                     if (count <= 0) { noCount++; continue; }
@@ -1073,7 +1074,7 @@ namespace Ts3Fixes
             }
             int hidden = nk - e.Count - p.Count - sp.Count;   // native objects script does not see (retry only, §22): not layer content
             foreach (GameObject g in e) if (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0) return -7;
-            foreach (GameObject g in e) if (!g.HasBeenDestroyed) { g.Destroy(); PatchCounters()[6012]++; }
+            foreach (GameObject g in e) if (!g.HasBeenDestroyed) { CbDestroyGated(g); PatchCounters()[6012]++; }
             if (CloudedIc.LotCount(Lo(id), Hi(id)) != n - e.Count) { lag = CloudedCore.kLagDestroy; return -7; }
             // the terrain ponds stay (their pond ids tie them to the terrain); native loads the object layer next to exactly them,
             // and the check (vanilla count includes them) catches a layer that brought a second copy. Script spawns stay too (§17):
@@ -1249,7 +1250,7 @@ namespace Ts3Fixes
                 if (rk < 0) { wbdKept++; continue; }
                 rekeyed += rk;
                 dropped.Add(g.ObjectId);
-                try { g.Destroy(); } catch (Exception) { }
+                try { CbDestroyGated(g); } catch (Exception) { }
             }
             sCbSumUnpaired += unpaired.Count;
             CbDiag("cloudedborn: arch-twins lot=0x" + id.ToString("X16") + " arch=" + arch.Count + " layer=" + layer.Count + " dropped=" + dropped.Count + " busy=" + busy
@@ -1457,7 +1458,7 @@ namespace Ts3Fixes
             foreach (Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.WorldBuilderDataObject o in w)
             {
                 if (!CloudedCore.WbdLateKill(known, known && !k.WbdPre.ContainsKey(o.ObjectId) && !sCbWbdKept.ContainsKey(o.ObjectId), surplus)) { kept++; continue; }
-                try { o.Destroy(); n++; } catch (Exception) { }
+                try { CbDestroyGated(o); n++; } catch (Exception) { }
             }
             if (n > 0 || kept > 0) CbDiag("cloudedborn: wbd-late lot=0x" + k.Id.ToString("X16") + " destroyed=" + n + " kept=" + kept + " basis=" + (known ? "origin" : "count") + " passes=" + k.Passes);
             return n;
@@ -1473,7 +1474,7 @@ namespace Ts3Fixes
             {
                 if (o == null || o.HasBeenDestroyed) continue;
                 if (!sCbWbdOurs.ContainsKey(o.ObjectId)) { kept++; continue; }
-                try { o.Destroy(); swept++; } catch (Exception) { }
+                try { CbDestroyGated(o); swept++; } catch (Exception) { }
             }
             sCbWbdOurs.Clear();
             if (swept > 0 || kept > 0) CbDiag("cloudedborn: wbd-sweep destroyed=" + swept + " kept-foreign=" + kept + " checks=" + sCbChecks.Count);
@@ -1861,6 +1862,51 @@ namespace Ts3Fixes
             CbDiag("cloudedborn: " + why + " rows=" + rows + " targets=" + targets.Count + " born=" + born);
         }
 
+        // >>> docs/405 §9 kCloudedDestroyGate: our own destroy loops raise the native-event depth (CbPageIn / flush asks inside wait
+        // for the next CbStep, NevDefers); the native destroy's only managed entry is event 0x13, gated at World.OnObjectPendingDestruction
+        const int kDgDeferred = 6271, kEvrHanded = 6272, kEvrDone = 6273, kEvrRefused = 6274;
+        static string CbDestroyEnter() { return CloudedReentryCore.DestroyEnter(Instantiator.kCloudedDestroyGate, sCbNativeEv); }
+        static void CbDestroyLeave(string t) { CloudedReentryCore.DestroyLeave(t, sCbNativeEv); }
+        static void CbDestroyGated(GameObject g) { string t = CbDestroyEnter(); try { g.Destroy(); } finally { CbDestroyLeave(t); } }
+        // <<< docs/405 §9
+
+        // >>> docs/405 §10 kCloudedEpVenueRecloud: B4 targets kept loaded on a new game (CbMark, EpMarkKeep) re-cloud once EA's
+        // PlaceRequiredEPVenues returned: queued in RequiredHook, handed to the re-cloud job (RcOut: household / selected / unknown-scope
+        // refusals) one at a time from CbStep once the game is live. No timer: the trigger is EA's return; retries use the job's own gap.
+        static readonly List<ulong> sEvrKept = new List<ulong>(), sEvrQueue = new List<ulong>();
+        static ulong sEvrRunning;
+        static bool sEvrPlacing;   // the mark ran on a load where EA places its required venues (new game, its own gate)
+        static long sEvrFirst, sEvrDue;
+        static void EvrQueue()
+        {
+            if (!CloudedReentryCore.EpQueue(Instantiator.kCloudedEpVenueRecloud, sEvrPlacing, true, sEvrKept.Count)) return;
+            sEvrQueue.AddRange(sEvrKept); sEvrKept.Clear();
+            CbDiag("cloudedborn: ep-venue recloud queued=" + sEvrQueue.Count + " (EA placement returned)");
+            CbEnsureTask();
+        }
+        static void EvrStep()
+        {
+            if (sEvrRunning != 0)
+            {
+                if (sRcJob != null) return;
+                ulong id = sEvrRunning; sEvrRunning = 0;
+                int a = SaveAllCore.After(sRcJobAnswer, sEvrFirst, CbNowUs());
+                if (a == 0) PatchCounters()[kEvrDone]++;
+                else if (a == 2) { sEvrQueue.Insert(0, id); sEvrDue = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - sEvrFirst); return; }
+                else PatchCounters()[kEvrRefused]++;
+                DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : "stays in: " + sRcJobAnswer));
+                return;
+            }
+            if (sEvrQueue.Count == 0 || !CloudedReentryCore.EpHand(GameStates.IsLiveState, sRcJob == null, sRcSaving || sCbSaving || SaveInProgress(), sEvrDue, CbNowUs())) return;
+            ulong next = sEvrQueue[0]; sEvrQueue.RemoveAt(0);
+            if (LotManager.GetLot(next) == null) { PatchCounters()[kEvrRefused]++; return; }
+            if (sEvrDue == 0) sEvrFirst = CbNowUs();
+            sEvrDue = 0;
+            sEvrRunning = next; PatchCounters()[kEvrHanded]++;
+            sRcJob = "recloud:0x" + next.ToString("X16"); sRcJobAnswer = null;
+        }
+        // <<< docs/405 §10
+
         public class CbEpVenueHook
         {
             public void RequiredHook()
@@ -1868,6 +1914,7 @@ namespace Ts3Fixes
                 try { if (InWorldSubState.ShouldPlaceRequiredEPVenues()) CbEpVenues("ep venue placement"); }   // EA's own first gate
                 catch (Exception x) { ShortcutLog("cloudedborn: ep venue placement threw " + x.GetType().Name); }
                 RequiredOrig();
+                try { EvrQueue(); } catch (Exception x) { ShortcutLog("cloudedborn: ep-venue recloud queue threw " + x.GetType().Name); }   // docs/405 §10: after EA's placement returned
             }
             public void RequiredOrig() { } // receives InWorldSubState.PlaceRequiredEPVenues's original body
 
@@ -1971,6 +2018,7 @@ namespace Ts3Fixes
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             MrpLaterStep();   // docs/370 §166: unknown-scope page-ins re-pushed once there is an active household
+            EvrStep();   // docs/405 §10: EP-venue targets kept for EA's placement re-cloud (before ScStep / RcStep: hands its lot when the job is free)
             ScStep();   // docs/370 §67: the save-complete re-cloud hands its next lot to the re-cloud job
             BuSaveDetach();   // docs/370 §71.4: parked urns leave the groups again once the save is written
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left

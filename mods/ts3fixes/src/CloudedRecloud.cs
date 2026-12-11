@@ -1390,6 +1390,7 @@ namespace Ts3Fixes
             if (fz && FrozenPageOutCore.PreNote(true, s.OwnNext, s.Vector.Count)) noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);   // sec. 10.3: all owners before any destroy, sliced
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             sMgOwn++;   // docs/402: the drop's own writes are never guarded
+            string dg = CbDestroyEnter();   // docs/405 §9: a page-in asked inside the drop waits for the next CbStep
             try
             {
             while (!noteOnly && s.Next < n && RecloudCore.SliceMore(CbNowUs() - t0, budgetUs, s.Next - first))
@@ -1416,7 +1417,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("recloud: drop native-only " + no.ToString("X16") + " threw " + x.GetType().Name); }
             }
             }
-            finally { sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); }
+            finally { sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); CbDestroyLeave(dg); }
             if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // sec. 10.3 O4: handles added in this slice start now
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
@@ -1694,7 +1695,7 @@ namespace Ts3Fixes
             else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
             // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
-            if (lot != null) FpoKillAfterPageIn(k.Id);   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
+            if (lot != null) { string dg = CbDestroyEnter(); try { FpoKillAfterPageIn(k.Id); } finally { CbDestroyLeave(dg); } }   // docs/405 §9   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
             if (why == null && lot != null) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
             CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {
