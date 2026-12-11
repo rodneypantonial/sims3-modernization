@@ -19,7 +19,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sCarry = new Dictionary<ulong, long>();   // carried in this save: lot -> its T0
         static readonly Dictionary<ulong, int> sCarryTries = new Dictionary<ulong, int>();   // fallback page-ins tried in this save
 
-        static bool CarryOn() { return Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedCarryCore.IcOk(CloudedIc.Version()); }
+        static bool sCarryRedo;   // the second write of a failed save runs: nothing is carried
+        static bool CarryOn() { return !sCarryRedo && Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedCarryCore.IcOk(CloudedIc.Version()); }
 
         // household home, a household / selected Sim on the lot, or unknown scope (no active household): never carried
         static bool CarryExempt(Lot lot)

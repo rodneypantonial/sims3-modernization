@@ -76,3 +76,35 @@ Left, in order:
 5. Remove the junction with `cleanup.ts` / `worktree-clean.ts` only. docs/51 V-827-11 / V-827-12 and docs/1001 §5 / §7 are still to be written.
 
 Update: the native build compiled; its selftest failed on one old assert (op 2 marked an unprepared lot, now -3). The test is changed to prepare a lot first, NOT rerun: do item 1 (rebuild).
+
+## Step 4: save retry built (2026-12-12, fourth agent, stopped at the context cap). START HERE; do not read the rest
+- Merged dev `bugfix/carry-layout-test-1212` 0937bbf4f (no conflicts).
+- **A failed save is redone automatically** (`SbRun` in CloudedSaveBarrier.cs; pure rules `CloudedCarryCore.Redo` / `RedoWrite`): a game save that
+  carried lots and returned an error runs the whole barrier once more at once, with carry off and every lot paged in. If a lot is still out then, or
+  the second write fails, EA's own "save failed, error code 12" dialog shows. docs/1004 stage 3 (write once more) exists only as a design, so there
+  was nothing to reuse. Selftest PASS, mutants 34/34 managed.
+- Why it is safe [verified, Steam 1.67]: on an error 0xAB1030 skips the backup 0xAB0F80 and the copy over the save (0xAB1329 to 0xAB1375) and
+  only copies the working file to `<name>.sims3.bad`; only OptionsModel.SaveGame shows an error, after `LoadSaveManager.SaveGame` returned;
+  `BeginSaveObjects` makes a new writer and task collection each time; page-ins read the mod's own snapshot or the pinned original. Not run yet.
+- Native selftest of bb4e65c11 + the merge: running in this worktree, log `build/native.log` (it must end in "built"). clouded-carry.inl did
+  change after 211dd9a23, so carry-records must be rerun.
+
+Left, in order:
+1. Read `build/native.log`. Record the native mutants (Step 3 item 2 above).
+2. `node tools/carry-records.ts <SV|IP|BP|FAR>.nhd --mutants` (copies: `carry1212` in the session scratchpad).
+3. Queue e and its repro `clouded-carrysave-e-bp` still expect the save to fail. CarryFailTest=1 must now give: `FAIL clouded: carry write`, then
+   `clouded carry: save written again r=0` (logRequire + regexCases), `.bad` present, the save loads, `carry-held` / census clean. Its `same=prev` check
+   then no longer holds (the second write replaces the save). To keep the old-save proof add a test-only CarryFailTest=2 (after EA's write in
+   `ClCarryWrite`, also fail the unmarked lots once `g_clCarryBroken` is set): both writes fail, `same=yes bad=present`, `written again r=12`.
+4. b1 (queue b) and d: lost=0 reset=0 check (op `carry-held`, as a and c). d has none yet, because its travel save needs lots that are still out: run
+   it after the travel return.
+5. Build set as in Step 3 items 3 and 4 (one tree, after the last native change), register, `builds.ts check`, dry-run the 5 queues.
+6. docs/1001 §5 (the retry), docs/51 V-827-11 / V-827-12 still to be written.
+7. The 64 "nothing scripted" (-6) lots: **listed, not done.** Such a lot is not known to be empty (objects without a script, and its group index must still
+   be re-emitted), so just skipping it at the write could drop content. The right fix is to carry it: `ClCarryBuild` returns 0 with n = 0 and
+   `CloudedCarryCore.Record` accepts 0 objects when the group is held; plus the carry-diff port, carry-records' expectation, and mutants. First count
+   in those 64 records the objects and whether the group is >= 0.
+
+After that, the gate agent does, in this order: (a) `node tools/selftest-all.ts --max-hours 3` green on the head; (b) `node tools/harness/gate-check.ts
+--branch bugfix/carry-layout-1212 --json`, fix every failing row (mutation stamps for `native/ts3native/clouded-carry.inl`, CloudedCarryCore.cs 34/34,
+CloudedCarry.cs 8/8); (c) only then the backlog rename and unlinking game-copy through `tools/worktree-clean.ts`.

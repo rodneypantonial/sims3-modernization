@@ -26,6 +26,10 @@ const mutants: [string, string, string][] = [
   ['Why: touched ignored', 'if (touched) return kWhyTouched;', ''],
   ['Refuse >= to >', 'tries >= kRetries', 'tries > kRetries'],
   ['Refuse ignores stillOut', 'return stillOut && tries', 'return tries'],
+  ['Redo: travel', 'return !travel && carried', 'return carried'],
+  ['Redo: nothing carried', 'carried > 0 && result', 'carried >= 0 && result'],
+  ['Redo: good save', 'carried > 0 && result != 0', 'carried > 0'],
+  ['RedoWrite: a lot still out', 'return stillOut <= 0;', 'return true;'],
   ['LotT0 clamp dropped', '(saveClock < 0 || rowT0 <= saveClock)', 'true'],
   ['LotT0 > 0 to >= 0', 'rowT0 > 0 &&', 'rowT0 >= 0 &&'],
   ['RowT0 ignores carried', 'return carried && lotT0 > 0', 'return lotT0 > 0'],
@@ -84,5 +88,11 @@ for (const [s, why] of shape) {
 const on = (s: string) => shape.every(([x]) => s.split(x).length === 2);
 // source mutants: the shape check must see each one go
 for (const [s] of shape) if (on(c.replace(s, ''))) fail('source mutant survived: ' + s); else { killed++; console.log('mutant killed: source ' + s); }
+// the second write of a failed save: carry off, only then, and only with no lot out
+if (c.split('CarryOn() { return !sCarryRedo && ').length !== 2) fail('CarryOn must be off during the second write');
+const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
+for (const s of ['if (!CloudedCarryCore.Redo(travel, carried, r)) return r;', 'sCarryRedo = true;', 'finally { sCarryRedo = false; }',
+  'CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first;', 'carried = sCarry.Count;'])
+  if (sb.split(s).length !== 2) fail('save barrier: missing ' + s);
 if (!c.includes('w.AddGroup(g);') || !c.includes('sCarryPreSave.Invoke(g, null);')) fail('CarryEmit must save the group as SaveObjectGroup does');
 process.exit(bad ? 1 : 0);

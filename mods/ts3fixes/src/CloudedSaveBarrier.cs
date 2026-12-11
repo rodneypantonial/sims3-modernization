@@ -102,8 +102,30 @@ namespace Ts3Fixes
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
 
+        // docs/1001 §5: EA copies its working file over the old save only after a full success, so a save that failed with carried lots
+        // is written again at once with every lot paged in; the player sees EA's error only if that fails too
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
+            int carried;
+            uint r = SbRunOnce(travel, kind, write, out carried);
+            if (!CloudedCarryCore.Redo(travel, carried, r)) return r;
+            string l = "clouded carry: save failed r=" + r + " carried=" + carried + ", writing it again with every lot paged in";
+            ShortcutLog(l); DiagLine(l);
+            sCarryRedo = true;
+            try
+            {
+                uint first = r;
+                r = SbRunOnce(travel, kind, delegate { return CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first; }, out carried);
+            }
+            finally { sCarryRedo = false; }
+            l = "clouded carry: save written again r=" + r;
+            ShortcutLog(l); DiagLine(l);
+            return r;
+        }
+
+        static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried)
+        {
+            carried = 0;
             long t0 = CbNowUs();
             double ms = 0;
             List<ulong> paged = new List<ulong>();
@@ -147,6 +169,7 @@ namespace Ts3Fixes
                 foreach (KeyValuePair<ulong, string> e in sSbPagedIn) { if (lots.Length > 600) { lots += " ..."; break; } lots += " 0x" + e.Key.ToString("X16") + ":" + e.Value.Replace(' ', '-'); }
                 DiagLine("save-report: kind=" + kind + " carried=" + sCarry.Count + " pagedin=" + sSbPagedIn.Count + " sims=" + sims0 + ">" + sims1 + " r=" + r + lots);
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
+                carried = sCarry.Count;
                 if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
                 CarryReset();   // docs/1001: carry marks live for one save
             }
