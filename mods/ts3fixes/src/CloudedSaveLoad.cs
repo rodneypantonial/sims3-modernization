@@ -22,7 +22,7 @@ namespace Ts3Fixes
     // - Page-in (CbPageIn, CL_SLDEF row): statics restored; native binds the lot's rows; the bound objects post-load in save-index order,
     //   then each held group whose objects are all bound; statics nulled again. The last deferred lot post-loads the leftovers and
     //   disposes the stash.
-    // - SaveGame / SaveTravel (cloudedborn's CbSaveHook calls CslBeforeSave first): every deferred lot pages in first (retried; never refused: a failure is logged and counted
+    // - SaveGame / SaveTravel (the save barrier, CloudedSaveBarrier.cs, pages them in during its settle): every deferred lot pages in first (retried; never refused: a failure is logged and counted
     //   and the save goes on), then the defer list for the next load is staged (native writes it after a successful save).
     // Household lots (home, property), the active lot, lots near household or selected Sims or the camera, lots with a Sim, an owner
     // or an outside Sim / script reference are never listed (CloudedCore.Decide; unknown = not listed). A defer list is per world key
@@ -273,25 +273,21 @@ namespace Ts3Fixes
         }
         static void CslAfterDone() { if (sCslReader != null && CslDeferCount() == 0) CslFinish(); }
 
-        // before every save: no lot stays deferred (the save writes from memory, as EA's), then the list for the next load
-        static void CslBeforeSave(string why)
+        // save barrier settle pass (docs/412 §3.2.2b): no lot stays deferred into a save (the save writes from memory, as EA's); the
+        // barrier repeats the pass and logs what is left at its cap (counter 6077). Returns the lots paged in this pass.
+        static int CslPageInDeferred(string why)
         {
-            if (!CslNative()) return;
+            if (!CslNative()) return 0;
             CslArm();
             int left = CslDeferCount();
-            for (int pass = 0; pass < 3 && left > 0; pass++)
+            if (left <= 0) return 0;
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
+            foreach (ulong id in ids)
             {
-                List<ulong> ids = new List<ulong>();
-                for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
-                foreach (ulong id in ids) CbPageIn(id, "before " + why);
-                left = CslDeferCount();
+                try { CbPageIn(id, "before " + why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
             }
-            if (left > 0)
-            {
-                PatchCounters()[6077]++;
-                string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why + " (saved as loaded; not refused)";
-                ShortcutLog(l); DiagLine(l);
-            }
+            return Math.Max(0, left - CslDeferCount());
         }
 
         static void CslStage()
@@ -494,19 +490,13 @@ namespace Ts3Fixes
             return r;
         }
 
-        // CbSaveHook (CloudedBorn.cs) calls this right before EA's write, after the save-complete page-in and the check drain: the
+        // the save barrier's snapshot (CloudedSaveBarrier.cs SbSnapshot) calls this right before EA's write, after the settle: the
         // list rows are the counts EA writes (docs/370 §212: staged before the page-in, EA 1208w China listed 0xADE500295BB04C30 at 7
         // of the 45 objects saved); never blocks or refuses the save
         static void CslStageStep(string why)
         {
             try { if (CslNative() && ShortcutOn("cloudedsaveload") && ShortcutOn("cloudedborn")) CslStage(); }
             catch (Exception x) { ShortcutLog("cloudedsaveload: stage at " + why + " threw " + x.GetType().Name); }
-        }
-
-        // CbSaveHook (CloudedBorn.cs) calls this first at every save; never blocks or refuses the save
-        static void CslSaveStep(string why)
-        {
-            try { CslBeforeSave(why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
         }
     }
 }

@@ -1918,11 +1918,13 @@ static int ClImposterImpl(ClU64 id, int op) {  // op 0 note lot+0xBA, 1 put it b
 
 static ClU64 g_clHeld[CL_MAX];
 static int g_clHeldN;
+static LONG g_clSbNet;  // docs/412 §3.2.4: ClSavePre's nets that did work (a save-barrier bug); read as PageInCost(100), always on
 static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for the save (no empty imposter baked), 1 again after
     if (!g_clLive) return;
     CoDrain("native save"), CoSummary("save");  // docs/395: the snapshot copy reads the .nhd the save rewrites; the last prune is done
     __try {
-        if (ClSlFlush("native save")) Log("sliced-pagein: flush at native save");  // docs/384 §13: the last net (ts3fixes flushes first)
+        // docs/412 §3.2.4: the save barrier settles every slice before EA's write; work here is a barrier bug, logged and counted
+        if (ClSlFlush("native save")) Log("save-barrier: native net fired (sliced page-in flushed at native save)"), InterlockedIncrement(&g_clSbNet);
     } __except (ClFault(GetExceptionInformation())) {
     }
     __try {
@@ -1931,7 +1933,7 @@ static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for 
     }
     g_clHeldN = 0;
     __try {
-        if (g_clOut.pkg) Log("clouded: recloud page-out still open at save: aborted"), ClOutAbortImpl();  // EA's save opens its own script save cycle
+        if (g_clOut.pkg) Log("save-barrier: native net fired (recloud page-out still open at save: aborted)"), ClOutAbortImpl(), InterlockedIncrement(&g_clSbNet);  // EA's save opens its own script save cycle
         for (int i = 0; i < g_clSetN; i++) {
             const DWORD lot = ClFindLot(g_clSet[i].id);
             if (lot && CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 0, g_clHeld[g_clHeldN++] = g_clSet[i].id;
@@ -2288,7 +2290,7 @@ static int __cdecl ClIcPrefetch(DWORD lo, DWORD hi) {
     return CoVerHas(g_clSet[k].id, g_clSet[k].gen) || CoPostCheck(g_clSet[k].id, g_clSet[k].gen, true) ? 1 : 0;  // cached: read once per generation
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
-static DWORD __cdecl ClIcPageInCost(int what) { return g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
+static DWORD __cdecl ClIcPageInCost(int what) { return what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
 static int __cdecl ClIcCount() { return g_clLive ? g_clSetN : -1; }
 static ClU64 __cdecl ClIcId(int i) { return i >= 0 && i < g_clSetN ? g_clSet[i].id : 0; }
 // docs/389 N1 (a), ic version 8: the row of a lot in one call (what ts3fixes' Count + Id(i) loop answered: the first row

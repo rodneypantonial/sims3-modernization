@@ -1,7 +1,11 @@
 # 412. Clouding around saves: EA's real save and load order, and one save barrier
 
 2026-12-11. Static RE only (TS3W Steam 1.67 addresses, EA 1.69 through the `TS3A()` map; decompiled Steam 1.67 script DLLs, kept local;
-our sources). Nothing built or run. Ledger §805-§807. Branch `docs/clouding-save-re-1211`.
+our sources). Ledger §805-§808. Branch `docs/clouding-save-re-1211`.
+
+**Status (2026-12-11):** §3 built on `feature/clouded-save-barrier-1211` (docs/370 §218): `CloudedSaveBarrier.cs`, offline
+selftest `savebarrier` (model per §2 class, 7 mutants killed), EA set `clouded-save-barrier-1211-ea169`, save-matrix queue
+`ea-save-barrier-matrix-1211.json` (dry-run, not armed). NOT RUN; tests after the v0.3.4 RC. §4 questions still open.
 
 Goal: replace the save-time patch stack of docs/370 (§53, §67, §10.2, §114, §205, §212, §54.10, b2 1208 clock) with one design that
 follows how EA saves. Decompiled file:line references are to the local `game-copy/decompiled` tree (Steam 1.67); no EA code here.

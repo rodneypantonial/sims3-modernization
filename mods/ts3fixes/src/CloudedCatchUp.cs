@@ -175,7 +175,7 @@ namespace Ts3Fixes
             return sCxCostKill == 0;
         }
         // a run that must end in this call: no save hook to drain it, a save or travel under way, not live mode (Edit Town, CAS)
-        static bool CxSyncNow() { return !sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState; }
+        static bool CxSyncNow() { return !sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState; }
 
         // null = the run goes on in a later frame (j set); else the line (exits as before, or the end of a one-slice run)
         static string CxRun(Lot lot, ulong id, long t0, string path, CxFail late, out CxJob j)

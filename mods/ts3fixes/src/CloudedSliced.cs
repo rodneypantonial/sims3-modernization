@@ -109,7 +109,7 @@ namespace Ts3Fixes
         // LockGameSpeed]; live mode only, never travelling or saving
         static bool SpiPlayerPaused()
         {
-            return SpiPaused() && !Sims3.Gameplay.Gameflow.GameSpeedLocked && GameStates.IsLiveState && !GameStates.IsTravelling && !sCbSaving;
+            return SpiPaused() && !Sims3.Gameplay.Gameflow.GameSpeedLocked && GameStates.IsLiveState && !GameStates.IsTravelling && !sSaveBarrier;
         }
 
         // CbRunChecks, a passed check of a Loading lot during any pause (not a save drain): the lot stays Loading (hidden, no footprint,
@@ -117,7 +117,7 @@ namespace Ts3Fixes
         static bool SpiPark(CbCheck k)
         {
             SpiFrozen f;
-            if (sCbSaving || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;
+            if (sSaveBarrier || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;
             k.Parked = true; f.PausedLoad = true;
             PatchCounters()[6064]++;
             DiagLine(CloudedSlicedCore.PausedLoadLine(k.Id, (CbNowUs() - f.StartUs) / 1000.0));
@@ -308,7 +308,7 @@ namespace Ts3Fixes
         // starts. True = worked. paused: the idle-frame budget (25 ms a frame), no slack rule; a unit (never frozen) waits for unpause.
         static bool SpiStep(double tickMs, bool paused)
         {
-            if (!SpiAny()) return false;
+            if (!SpiAny() || sSaveBarrier) return false;   // docs/412 §3.2.1: frozen; the barrier's settle flushes a flight in progress
             if (paused && !SpiOn()) return false;   // docs/370 §154: with P1 off a floor lot waits out a pause (the floor never starts in one)
             if (sSpiFlight != 0)
             {

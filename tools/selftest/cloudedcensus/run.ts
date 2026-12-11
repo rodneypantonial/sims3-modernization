@@ -685,7 +685,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
 // paged out, household / unknown scope cancels, the kill switch reaches native q 17, and the cache hit still checks liveness.
 {
   const rd = (n: string) => readFileSync(join(ROOT, n), 'utf8').replace(/\r?\n/g, '\r\n');   // anchors are CRLF; LF checkouts too
-  const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
+  const srcs = { cx: rd('mods/ts3fixes/src/CloudedCatchUp.cs'), born: rd('mods/ts3fixes/src/CloudedBorn.cs'), sb: rd('mods/ts3fixes/src/CloudedSaveBarrier.cs'), fpo: rd('mods/ts3fixes/src/CloudedFrozenPageOut.cs'),
     inst: rd('mods/ts3fixes/src/Instantiator.cs'), xml: rd('tools/setup/build-fixes.ts'), nat: rd('native/ts3native/ts3native.cpp') };
   type S = typeof srcs;
   const fn = (t: string, sig: string) => { const i = t.indexOf(sig); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }', i)); };
@@ -695,7 +695,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const iU = slice.indexOf('CxUnpark(j);'), iS = slice.indexOf('CloudedCore.CatchUpStep('), iP = slice.indexOf('if (!done) { CxPark(j, eH); return null; }');
     if (iU < 0 || iS < 0 || iP < 0 || iU > iS || iP < iS) bad.push('CxSlice: unpark before the step, park only an unfinished run');
     if (!slice.includes('bool sync = !j.Cost || CxSyncNow() || CloudedCore.CatchUpMustDrain(eH);') || !slice.includes('if (!sync) more = delegate { return CbNowUs() < end; };')) bad.push('CxSlice: budget only when the cost switch is on and nothing forces a finish');
-    if (!fn(s.cx, 'static bool CxSyncNow()').includes('!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState')) bad.push('CxSyncNow: a save, travel or non-live state must finish the run now');
+    if (!fn(s.cx, 'static bool CxSyncNow()').includes('!sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState')) bad.push('CxSyncNow: a save, travel or non-live state must finish the run now');
     const pump = fn(s.cx, 'static void CxPump()');
     if (!pump.includes('Household.ActiveHousehold == null ? "unknown-scope"') || !pump.includes('j.Lot.Household == Household.ActiveHousehold ? "household"') || !pump.includes('"lot-gone"')) bad.push('CxPump: household / unknown scope / lot gone must cancel');
     const iCan = pump.indexOf('if (cancel != null)'), iSl = pump.indexOf('CxSlice(j, false)');
@@ -710,8 +710,9 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const step = fn(s.born, 'static void CbStep(');
     if (!step.includes('CxPump();')) bad.push('CbStep: no pump');
     if (!fn(s.born, 'static void CbWorldQuit(').includes('CxJobsReset();')) bad.push('world quit: open runs not dropped');
-    const iD = s.born.indexOf('CxDrainAll(travel ? "travel" : "save");'), iW = s.born.indexOf('uint r = SaveGameOrig(info, bIsTravelling);');
-    if (iD < 0 || iW < 0 || iD > iW || !/CxDrainAll\("travel"\);( CslStageStep\("travel save"\);)? uint r = SaveTravelOrig\(\);/.test(s.born)) bad.push('save / travel: open runs drained before the write');
+    // docs/412 §3.2.2d: the barrier's settle pass drains the open runs (game and travel saves alike), and the settle runs before the write
+    const iD = s.sb.indexOf('CxDrainAll(travel ? "travel" : "save");'), iPs = s.sb.indexOf('return SbPass(travel, paged);'), iW = s.sb.indexOf('write,', s.sb.indexOf('SaveBarrierCore.Run(travel'));
+    if (iD < 0 || iPs < 0 || iW < 0 || iPs > iW || iD < s.sb.indexOf('static bool SbPass(') || !/if \(sCxJobs\.Count > 0\) \{ work \+= sCxJobs\.Count; CxDrainAll\(/.test(s.sb)) bad.push('save / travel: open runs drained before the write');
     if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
     if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');
     if (!fn(s.cx, 'static string CxCostTail(').includes('" cache-leak=" + c.Leak') || !fn(s.cx, 'static string CxCostTail(').includes('if (c.Leak > 0) k[6197]++;')) bad.push('log: cache size and leak in the catch-up line');
@@ -723,12 +724,12 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['park before the step', 'cx', 'if (!done) { CxPark(j, eH); return null; }', 'if (!done) { return null; }'],
     ['no unpark on cancel', 'cx', 'sCxJobs.RemoveAt(0);\r\n                CxUnpark(j);', 'sCxJobs.RemoveAt(0);'],
     ['household cancel dropped', 'cx', 'j.Lot.Household == Household.ActiveHousehold ? "household"', 'false ? "household"'],
-    ['save drain dropped', 'born', 'CxDrainAll(travel ? "travel" : "save");', ''],
-    ['travel drain dropped', 'born', 'CxDrainAll("travel"); CslStageStep("travel save"); uint r = SaveTravelOrig();', 'CslStageStep("travel save"); uint r = SaveTravelOrig();'],
+    ['save drain dropped', 'sb', 'CxDrainAll(travel ? "travel" : "save");', ''],
+    ['settle pass never run', 'sb', 'return SbPass(travel, paged);', 'return false;'],
     ['page-out drain dropped', 'fpo', 'CxDrain(id, "recloud");', ''],
     ['no pump', 'born', 'CxPump();', ''],
     ['kill switch ignored', 'cx', 'HcWould(sYieldProbe, 17)', 'false'],
-    ['budget while saving', 'cx', '!sCbSaveHooked || sCbSaving || sRcSaving || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState', '!sCbSaveHooked || GameStates.IsTravelling || !GameStates.IsLiveState'],
+    ['budget while saving', 'cx', '!sCbSaveHooked || sSaveBarrier || SaveInProgress() || GameStates.IsTravelling || !GameStates.IsLiveState', '!sCbSaveHooked || GameStates.IsTravelling || !GameStates.IsLiveState'],
     ['cache hit ignores a destroyed owner', 'cx', 'if (co == null || co.Proxy == null) continue;', 'if (co == null) continue;'],
     ['cache always on', 'cx', 'job.Cache = new CloudedCore.CatchUpCache(job.Cost);', 'job.Cache = new CloudedCore.CatchUpCache(true);'],
     ['switch default off', 'inst', '[Tunable] public static bool kCloudedCatchUpCost = true;', '[Tunable] public static bool kCloudedCatchUpCost = false;'],

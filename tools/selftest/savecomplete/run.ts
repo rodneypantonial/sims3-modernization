@@ -20,6 +20,7 @@ function run(src: string, tag: string): boolean {
 
 const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
+const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8');
 const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 if (!run(sa, '')) process.exit(1);
@@ -27,14 +28,14 @@ if (!run(sa, '')) process.exit(1);
 const shape: [string, boolean][] = [
   ['switch default on', /\[Tunable\] public static bool kCloudedSaveComplete = true;/.test(inst) && bf.includes('<kCloudedSaveComplete value="True" />')],
   ['gate: cloudedborn + kCloudedSaveComplete', /static bool ScOn\(\) \{ return ShortcutOn\("cloudedborn"\) && Instantiator\.kCloudedSaveComplete; \}/.test(sa)],
-  ['game save: page in before the flush and EA, re-cloud queue after', /List<ulong> sc = ScPageInAll\(\);[^]{0,120}CbSaveFlush\(travel\);[^]{0,400}uint r = SaveGameOrig\(info, bIsTravelling\);\s+ScAfterSave\(sc, travel, r, ms\);/.test(born)],
-  ['travel save: page in at once, no re-cloud', /SaveTravelHook\(\)\s*\{[^]{0,300}RcSliceFlushAny\(\"travel\"\);[^]{0,120}ScPageInAll\(\); CbSaveFlush\(true\);[^}]*ScAfterSave\(sc, true, r, ms\);/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],
-  ['no page-out in the save window', /sRcSaving = true;[^]{0,800}finally \{ sRcSaving = rcSaving; \}/.test(sa)],
-  ['re-cloud waits for saves, checks and the hold', /if \(sScQueue\.Count == 0 \|\| sScHold \|\| sRcJob != null \|\| sRcSaving \|\| sCbSaving \|\| SaveInProgress\(\)\) return;/.test(sa) && /if \(pending\) return;/.test(sa)],
+  ['game save: barrier settle pages in (ScPageInAll) then flushes, re-cloud queue after EA', /work \+= ScPageInAll\(paged\);[^]{0,300}work \+= CbSaveFlush\(travel, sSbPassN == 1\);/.test(sb) && /SaveGameOrig\(info, bIsTravelling\); \}\);/.test(born) && /try \{ ScAfterSave\(paged, travel, r, ms\); \}/.test(sb)],
+  ['travel save: same barrier, no re-cloud', /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],
+  ['no page-out in the save window (one barrier flag)', /static void SaveFreeze\(string why\)[^\n]*sSaveBarrier = true;/.test(sb) && /static void SbReset\(\) \{ sSaveBarrier = false;/.test(sb) && /static void ScReset\(\) \{ SbReset\(\);/.test(sa)],
+  ['re-cloud waits for saves, checks and the hold', /if \(sScQueue\.Count == 0 \|\| sScHold \|\| sRcJob != null \|\| sSaveBarrier \|\| SaveInProgress\(\)\) return;/.test(sa) && /if \(pending\) return;/.test(sa)],
   // household / selected / unknown scope: the re-cloud runs through RcOut (RecloudDecide + ClearArea), never its own page-out
   ['re-cloud only through the re-cloud job (RcOut rules)', /sRcJob = "recloud:0x" \+ next\.ToString\("X16"\);/.test(sa) && !/OutBegin|OutWrite|PageOut/.test(sa)],
   ['ScStep runs before RcStep in CbStep', /ScStep\(\);(?:[^\n]*\n){1,3}?\s+RcStep\(\);/.test(born)],
-  ['reset at world load and quit', (born.match(/ScReset\(\);/g) || []).length === 2],
+  ['reset at world load and quit', (born.match(/ScReset\(\);/g) || []).length === 2 && /SbReset\(\)/.test(sa)],
   ['harness ops wired', born.includes('if (op.StartsWith("savecomplete-")) return ScHarness(op);')],
   ['log line keys', /"clouded-savecomplete: lots=" \+ lots \+ " pagein-ms=" \+ [^;]+" recloud-ms=" \+ recloudMs \+ " save=" \+ save/.test(sa)],
 ];
@@ -43,21 +44,21 @@ const shape: [string, boolean][] = [
 const csl = readFileSync(join(SRC, 'CloudedSaveLoad.cs'), 'utf8');
 function stageOrder(b: string, c: string): [string, boolean][] {
   return [
-    ['game save: stage after page-in + flush, before EA', /CslSaveStep\([^;]*\);[^]{0,200}ScPageInAll\(\);[^]{0,160}CbSaveFlush\(travel\);[^]{0,300}CslStageStep\([^;]*\);[^;]*\s+uint r = SaveGameOrig\(/.test(b)],
-    ['travel save: stage after page-in + flush, before EA', /ScPageInAll\(\); CbSaveFlush\(true\);[^}]{0,160}CslStageStep\("travel save"\); uint r = SaveTravelOrig\(\);/.test(b)],
-    ['before-save step pages in only (no staging)', /static void CslBeforeSave\(string why\)\s*\{(?:(?!CslStage\(\))[^])*?\n        \}/.test(c)],
+    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate \{ ms = [^]{0,200}SbSnapshot\(travel, kind, paged\);[^]{0,300}write,/.test(b)],
+    ['snapshot stages after the settle, before the write', /SbSnapshot\(bool travel, string kind, List<ulong> paged\)[^]{0,700}CslStageStep\(kind\);/.test(b)],
+    ['page-in-deferred step pages in only (no staging)', /static int CslPageInDeferred\(string why\)\s*\{(?:(?!CslStage\(\))[^])*?\n        \}/.test(c)],
     ['stage step gated on cloudedsaveload + cloudedborn', /static void CslStageStep\(string why\)\s*\{\s*try \{ if \(CslNative\(\) && ShortcutOn\("cloudedsaveload"\) && ShortcutOn\("cloudedborn"\)\) CslStage\(\); \}/.test(c)],
   ];
 }
-shape.push(...stageOrder(born, csl));
+shape.push(...stageOrder(sb, csl));
 const orderMutants: [string, (b: string) => string, (c: string) => string][] = [
-  ['game save: stage before the page-in (the 1208w bug)', b => b.replace(/(\n\s+)(CslStageStep\(travel \? "travel save" : "save"\);[^\n]*)/, '').replace('List<ulong> sc = ScPageInAll();   //', 'CslStageStep("save"); List<ulong> sc = ScPageInAll();   //'), c => c],
-  ['travel save: stage dropped', b => b.replace(' CslStageStep("travel save"); uint r = SaveTravelOrig();', ' uint r = SaveTravelOrig();'), c => c],
-  ['staging back in the before-save step', b => b, c => c.replace(/(static void CslBeforeSave\(string why\)\s*\{)/, '$1 CslStage();')],
+  ['snapshot (staging) moved before the settle: SbSnapshot call dropped from the snapshot step', b => b.replace(' SbSnapshot(travel, kind, paged); net0', ' net0'), c => c],
+  ['staging dropped from the snapshot', b => b.replace('CslStageStep(kind);   //', '//'), c => c],
+  ['staging back in the page-in-deferred step', b => b, c => c.replace(/(static int CslPageInDeferred\(string why\)\s*\{)/, '$1 CslStage();')],
 ];
 for (const [name, mb, mc] of orderMutants) {
-  const b2 = mb(born), c2 = mc(csl);
-  if (b2 === born && c2 === csl) { console.log('FAIL order mutation anchor missing: ' + name); process.exit(1); }
+  const b2 = mb(sb), c2 = mc(csl);
+  if (b2 === sb && c2 === csl) { console.log('FAIL order mutation anchor missing: ' + name); process.exit(1); }
   if (stageOrder(b2, c2).every(([, ok]) => ok)) { console.log('FAIL order mutant survived: ' + name); process.exit(1); }
 }
 console.log(`savecomplete stage-order mutations killed ${orderMutants.length}/${orderMutants.length}`);

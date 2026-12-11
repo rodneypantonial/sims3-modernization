@@ -9411,7 +9411,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 | V-783-7 | 399 §10.1 O4 | `GameObject.AddAlarmDay` puts the timer on the lot manager when the object is on a lot (about 30 classes: Stadium, Theatre, rabbit holes, `SeasonalLotMarker`, ...) | `GameObject.cs:7533-7537`, scan of the decompile | - | - | - | verified |
 | V-783-8 | 399 §10.1 O6 | `FoLotHook` patches `Lot.UpdateReactions` at Apply with no switch gate; WakePark chains on top in ApplyTuned; `FpoReactSkip` runs in either order; no third patch | `EaFixes.cs:125`, `FarObj.cs:87-110/133`, `Fixes.cs:603/3257-3262`, `WakePark.cs:79` | - | - | - | verified |
 | I-783-3 | 399 §10.1 O6 | EA 1.69 script assemblies carry the same `Lot.UpdateReactions` / `AlarmManager` bodies | not diffed | diff 1.69 vs 1.67 DLL members | same | differs | inferred |
-?
+
+?
 ## 779. Careers settle: a rabbit hole is never out (2026-12-10, docs/370 §201, `bugfix/clouded-careers-settle-1210`, static + logs, NOT RUN)
 
 | id | where | claim | evidence | status |
@@ -9627,3 +9628,16 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, decompiled] At travel end `SwitchWorlds` calls `SetToResetAndSendHome` on every Sim living in the world whose `LotHome != LotCurrent` (GameStates.cs:1670-1675), then `Sleep(0)` and `SaveTravel`.
 - [inferred] A non-household Sim whose home is born or re-clouded (NPC home with de-sim) may be reset onto that lot during the yield, i.e. onto an empty lot, and saved there. Household Sims are exported first and their home is never clouded. Check: travel-end repro with an NPC away from a re-clouded home; log the Sim's lot at the save.
+
+## 808. Save barrier build: what is verified and what is not (2026-12-11, docs/370 §218, `feature/clouded-save-barrier-1211`)
+
+- [verified, our code] Both static forwarders run one order (`SaveBarrierCore.Run`): freeze, settle, snapshot, write, rollback on
+  `r != 0`, thaw; the offline model and 7 mutants (`tools/selftest/savebarrier`) check the order, not the game.
+- [inferred] Freezing at the `OptionsModel.SaveGame` prefix (before EA's G3 `Sleep(0)`) and thawing in its `finally` covers every
+  game-save path, including a save cancelled at EA's second gate; NRaas Saver passes the forwarders (docs/353 §1.2). Needs the save
+  matrix.
+- [inferred] Keeping the existing `SaveInProgress()` reads beside `sSaveBarrier` changes nothing in the save window (the flag is set
+  there too) and still covers EA's G1 window before our prefix runs.
+- [inferred] Re-taking re-cloud keep rows every settle pass gives the page-out values of the settled state (§207); not run.
+- [inferred] A settle pass that waits only for unreplayed checks after the first pass keeps save time close to the old single drain
+  (forced checks' tails no longer hold later passes); `save-barrier: passes= ms=` lines will show it.

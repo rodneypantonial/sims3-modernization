@@ -482,7 +482,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'NPC arrival ends F', '|| !FpoInF(lot.LotId) || !IsPlayerSim(sim)) return false;', '|| !FpoInF(lot.LotId)) return false;'],
     ['CloudedFrozenPageOut.cs', 'household arrival does not end F', '|| !FpoInF(lot.LotId) || !IsPlayerSim(sim)) return false;', '|| !FpoInF(lot.LotId) || IsPlayerSim(sim)) return false;'],
     ['CloudedFrozenPageOut.cs', 'F cancel ignores the household exemption', 'if (FarLotExempt(lot)) return "household";', ''],
-    ['CloudedFrozenPageOut.cs', 'F cancel ignores a save', 'if (sRcSaving || SaveInProgress()) return "save";', ''],
+    ['CloudedFrozenPageOut.cs', 'F cancel ignores a save', 'if (sSaveBarrier || SaveInProgress()) return "save";', ''],
     ['CloudedFrozenPageOut.cs', 'F cancel ignores the cap', 'return "off";\n            if (FrozenPageOutCore.TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";', 'return "off";'],
     ['CloudedFrozenPageOut.cs', 'F budget 1 s', 'FrozenPageOutCore.kFBudgetUs, ', '1000000L, '],
     ['CloudedFrozenPageOut.cs', 'sliced op not stepped', 'if (frozen && sliced)', 'if (false)'],

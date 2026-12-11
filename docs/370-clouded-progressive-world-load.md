@@ -9031,3 +9031,47 @@ had already read nothing.
 - **Build / queue**: set `clouded-1208w-ea169-foldfe` (ts3fixes only; asi/ini/agent of `clouded-1208w-ea169-fold`); queue
   `ea-1208w-fold-france-rerun3-1211` (France round trip only; requires `wbd-snap objects=[1-9]`, the Nectary keep line `wbd=[1-9]` and
   non-zero data-keyed readers on it), not armed. The Chateau du Landgraab door-fx `differs 1` still fails its roundtrip require.
+
+## 218. Save barrier: one ordered save path replaces the save patch stack (2026-12-11, `feature/clouded-save-barrier-1211`, built, NOT RUN)
+
+Design: docs/412 §3 (root cause: docs/412 §2, three kinds: our work in a save yield, a sidecar row from another moment, a lot
+half-done at the write). Ledger §805-§808. No new switch: `kCloudedSaveComplete` (default on) still picks manifest vs complete mode
+(docs/412 §3.3); the barrier itself is the save order, not an option (docs/412 §3.6: the order is the fix).
+
+- **Where:** `CbSaveHook.SaveGameHook` / `SaveTravelHook` (EA's two static forwarders) only call `SbRun` (`CloudedSaveBarrier.cs`).
+  The order lives in one pure function `SaveBarrierCore.Run`: freeze, `Settle` (fixpoint, cap `kMaxPasses` = 4, never blocks),
+  snapshot, EA's write, rollback unless `r == 0`, thaw (game save only; travel stays frozen until `World.OnWorldQuit` via `ScReset`).
+- **Freeze:** one flag `sSaveBarrier` replaces `sCbSaving` and `sRcSaving`. Read by `CbStep` (no new born / deferred page-in start:
+  deferred lots ride `CbStep`, so `CslStep` of docs/412 is this read), `RcStep` / `CiStaticStep`, `ScStep`, `SpiStep` (returns at once;
+  the settle flushes a flight), `CxSyncNow` (catch-up runs sync, never parks), far parking (`FpGate` GF1), preload, second mark,
+  frozen page-out. The `OptionsModel.SaveGame` prefix (`DisposeSaveHook`) lost `RecloudSavePageIn` and only calls
+  `SaveFreeze("options")` before EA's G3 `Sleep(0)`; its `finally` thaws (a save cancelled at EA's second gate).
+  Existing `SaveInProgress()` reads stay as a second guard (they cover EA's G1 window before our prefix) [inferred harmless].
+- **Settle pass (`SbPass`):** a. `RcSliceFlushAny` + `SpiFlushAll` when a drop / slice is in flight; b. `CslPageInDeferred` (F),
+  `RecloudSavePageIn` (changed R; keep rows for the rest, taken again every pass so they come from the settled state;
+  `RcSaveBegin` clears them once), `ScPageInAll` (B / R, complete mode only); c. `CbSaveFlush(travel, first)` (the first pass
+  waits for every pending check, later passes only for unreplayed ones); d. `CxDrainAll`. A pass that did work runs again, so a
+  spawn made by the drain (§91 / §202) is settled before the snapshot. Cap: `save-barrier: not settled passes=4 left=..`, counter
+  6077 when deferred lots are left (was `CslBeforeSave`'s error).
+- **Snapshot (`SbSnapshot`):** `CbClock` (b2 1208), `CbSaveSnapTake` (§82, game saves), `CslStageStep` (§212), complete-mode list.
+  Rollback on `r != 0`: `CbSnapClear` (the reload takes the row path) and the last good save's `sRcSaved` / pose / guid restored.
+- **Native nets:** `ClSavePre` keeps `CoDrain`, `RkSavePre` and the imposter byte; `ClSlFlush` / `ClOutAbortImpl` work now logs
+  `save-barrier: native net fired (...)` and bumps `g_clSbNet` (read as `PageInCost(100)`, always on). Managed logs
+  `save-barrier: native net fired n=K` when the count moved across the write. No ts3fixes counter slot: the maintainer blocks are full
+  (`tools/registry.ts reserve fixes` refused, 2026-12-11), decision for Rodney.
+- **Per save:** `save-barrier: passes=N ms=M paged=K kind=save|travel save [not-settled] [net=n] r=R` (one DiagLine; nothing on
+  normal frames: only the flag read is on the per-frame path).
+- **Retired:** `sCbSaving`, `sRcSaving`, `CbSaveClock`, `CbSaveSnapAfterFlush`, `CslSaveStep`, `CslBeforeSave`, the one-by-one calls in
+  two hook bodies, `RecloudSavePageIn` in G2. Stays: `TransitionSave`, `RkSavePre`, imposter byte, manifest / defer formats,
+  `ClReloadTakes`, the load side, harness ops (`savecomplete-hold`, `pageinsave` freeze still thawed by the first settle pass).
+- **Household:** the barrier pages in and finishes transitions only; the post-save re-cloud goes through `RcOut` / `RecloudDecide`
+  (household, selected, unknown-scope refuse). No Sim, household or save field changes.
+- **Far (1208y, `feature/far-clouding-1208y-1211`, not in this base):** `FpSaveFlush` stays in the G2 prefix (non-clouding work). On
+  merge, the 1208y keep set must follow the home lot's policy (docs/412 §3.7): pass `sUhNoPh` only in manifest mode
+  (`savePath && ShortcutOn("unloaddesimfarsave") && !ScOn() ? sUhNoPh : null`), so complete mode rebuilds the take with its
+  paged-in home. Travel far flush (`FslTravel`) still runs outside the forwarder (I-803-3, open).
+- **Offline proof:** `tools/selftest/savebarrier` runs `SaveBarrierCore.Run` on a model world per docs/412 §2 class (yield,
+  sidecar moment, half state), each also in the old hook order where it must break; fixpoint, cap and policy; 15 wiring checks;
+  7 mutants (skip settle, snapshot before settle, commit on failure, no freeze, travel thaws, no cap log, policy) all killed.
+- **Queue:** `tools/harness/queues/ea-save-barrier-matrix-1211.json` (correctness, full save matrix, dry-run only, not armed); runs
+  after the v0.3.4 RC.

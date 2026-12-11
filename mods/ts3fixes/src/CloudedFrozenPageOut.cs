@@ -557,7 +557,7 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(sFpoItId);
             if (lot == null || lot.HasBeenDestroyed) return "lot-gone";
             if (FarLotExempt(lot)) return "household";   // household, selected or unknown scope arrived: the vanilla path, the lot waits
-            if (sRcSaving || SaveInProgress()) return "save";   // decision 3: cancel, restart after the save
+            if (sSaveBarrier || SaveInProgress()) return "save";   // decision 3: cancel, restart after the save
             if (!RecloudOn() || !FpoOn()) return "off";
             if (FrozenPageOutCore.TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";
             return null;
