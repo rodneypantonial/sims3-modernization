@@ -108,3 +108,9 @@ Left, in order:
 After that, the gate agent does, in this order: (a) `node tools/selftest-all.ts --max-hours 3` green on the head; (b) `node tools/harness/gate-check.ts
 --branch bugfix/carry-layout-1212 --json`, fix every failing row (mutation stamps for `native/ts3native/clouded-carry.inl`, CloudedCarryCore.cs 34/34,
 CloudedCarry.cs 8/8); (c) only then the backlog rename and unlinking game-copy through `tools/worktree-clean.ts`.
+
+## Step 5 (2026-12-12, fifth agent): items 1-5 and the records rerun DONE; head = the commit pushed after this note
+- Native `CarryFailTest=2` (test only, needs CarrySaveArmed): the write after the failed carry fails too. Queue e: job 1 (`=1`) now requires `save written again r=0`, `.bad` present, the save loads, `carry-held` lost=0 reset=0; new job `bp-carrysave-failtest2` + repro `clouded-carrysave-e2-bp` keeps the old-save proof (`same=yes bad=present`, `written again r=12`). b1 and d got a `carry-held` step. NOT RUN.
+- Build set `.clouded-carry-save-1212` (asi, ini, ts3fixes, ts3agent; one tree, commit dd64decff, registered, `builds.ts check` OK x4). All 5 queues dry-run rc 0.
+- carry-records on the head: layout 403 of 467, agree 467, damaged refused 2418, findings 0, would carry 391; `--mutants` 12/12 killed (recorded for clouded-carry.inl and carry-records.ts).
+- Still to do: item 6 (docs/1001 §5, docs/51 V-827-11/12), item 7 (the 64 "nothing scripted" lots), then the gate agent steps (a) (b) (c) above. Native mutants listed in Step 3 item 2 were not run as separate native builds.
