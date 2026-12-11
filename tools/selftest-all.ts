@@ -454,7 +454,7 @@ async function compile(rel: string): Promise<string> {
 
 const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l => '      ' + l).join('\n');
 
-function selfCheck() {
+async function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
   ok(selfCheckArgs('tools/a.ts', "parseArgs({ options: { 'self-check': { type: 'boolean' } } })")?.[0] === '--self-check', 'parseArgs key');
   ok(selfCheckArgs('tools/a.ts', "if (process.argv.includes('--self-test')) t();")?.[0] === '--self-test', 'argv literal');
@@ -473,6 +473,19 @@ function selfCheck() {
   for (const k of loadClasses(PURE_FILE).keys()) ok(existsSync(join(ROOT, k)), `class-listed file exists: ${k}`);
   for (const k of loadPure(PURE_FILE)) { ok(!TIMEOUT_S[k], `pure-listed script has a TIMEOUT_S entry (heavy = TIMING): ${k}`); }
   for (const k of Object.keys(ARGS)) ok(!NO_SELF_CHECK[k], `in ARGS and NO_SELF_CHECK: ${k}`);
+  // ESM fixture (import + export) must compile as .ts and .mts
+  TMP = mkdtempSync(join(tmpdir(), 'selftest-all-sc-'));
+  try {
+    mkdirSync(join(ROOT, 'probe-out'), { recursive: true });
+    const fx = mkdtempSync(join(ROOT, 'probe-out', 'esmfix-'));
+    try {
+      for (const n of ['a.ts', 'a.mts']) {
+        writeFileSync(join(fx, n), "import { join } from 'node:path';\nexport const x: string = join('a', 'b');\n");
+        const r = await compile(relative(ROOT, join(fx, n)).replaceAll('\\', '/'));
+        ok(r === '', `ESM fixture ${n} must compile: ${r}`);
+      }
+    } finally { rmSync(fx, { recursive: true, force: true }); }
+  } finally { rmSync(TMP, { recursive: true, force: true }); }
   console.log('selftest-all self-check ok');
 }
 
