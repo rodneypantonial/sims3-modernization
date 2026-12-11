@@ -20,7 +20,7 @@ import { recloudAll } from './recloud-all.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { mustMatchFail } from './fixes-require.ts';
+import { mustMatchFail, mustMatchRetry } from './fixes-require.ts';
 import { condMet, softGate, softVerdict, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
@@ -212,9 +212,9 @@ for (const s of (r.steps ?? []).slice(stepFrom, stepTo)) {
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
   if (!res.ok && !s.optional && !s.until) await bad(s, stepNo, 'FAIL: step failed');
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
-  const mm = mustMatchFail(s, res);
+  const { r: resF, fail: mm } = await mustMatchRetry(s, res, () => ag(s.cmd, args), sleep);  // the `left 0` race: re-read while the fill drains
   if (mm) await bad(s, stepNo, 'FAIL: ' + mm);
-  if (res.ok) prev = res.result;
+  if (resF.ok) prev = resF.result;
   if (s.waitS) await sleep(s.waitS * 1000);
   // "until": poll an agent command until every condition holds (fail-fast: give up after maxS with a FAIL), e.g. the
   // warm-up waits for temperature instead of a fixed time and the save step for save_in_progress false (2026-10-17);
