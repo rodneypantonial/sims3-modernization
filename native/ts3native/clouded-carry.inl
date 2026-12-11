@@ -76,7 +76,7 @@ static int ClCarryIdAt(const ClU64* sorted, int n, ClU64 id) {  // index in the 
 // script index and stack index. ids ascending, unique. 0 = built (tabIds[i] = the object of t->off[i]); < 0 refused, nothing kept:
 // -1 args, -2 no object section, -3 an id missing, twice or outside the section, -4 an object with no or two script chains.
 static inline int ClCarryBuild(const u8* rec, DWORD size, const ClU64* ids, int n, ClCarryTab* t, ClU64* tabIds) {
-    if (!rec || !ids || !t || !tabIds || n <= 1 || n > CL_CARRY_MAXOBJ || size < 24) return -1;
+    if (!rec || !ids || !t || !tabIds || n < 1 || n > CL_CARRY_MAXOBJ || size < 24) return -1;
     for (int i = 1; i < n; i++) if (ids[i] <= ids[i - 1]) return -1;
     DWORD sec = 0, end = 0;
     for (DWORD p = 16; p + 12 <= size && !sec; p++)

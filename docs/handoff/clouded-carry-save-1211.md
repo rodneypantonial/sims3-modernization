@@ -10,6 +10,10 @@ fixes 6285-6288. CL_IC_VERSION 14: no collision on the 1210/1211 dev branches (h
   them): `ClCarryRes`, `ClCarryBuild`, `ClCarryKeys`, `ClCarryPatch`; `ClDbpf` gained an optional location out. Tests:
   `TestClCarryBuild` in clouded-carry-test.h.
 - tools/selftest/cloudedcarry (9/9 mutants killed); `mutate-clouding-native.ts` now includes clouded-carry.inl (`--only carry`).
+  Native mutation run 1: 4/6 killed (survivors: `newGroup < 0` off-by-one, Carry icall gate or-and); tests added for both in
+  TestClCarry (icall gate, group 0), rerun with `--n 8` was in flight at handoff: rerun it, record with gate-check.
+- v2 verdict (docs/1001 §8, V-827-8): raw blob appends NOT valid (OBJS records hold per-save object/class/key indexes); needs a
+  re-serializer, ~2-3 agent days + 4-6 live jobs + 1-2 nights; cheaper option to check first: dry PersistReader load + AddObject.
 - Docs 1001 / 51 / index / PLAN / fix-ledger.
 
 ## Left, in order

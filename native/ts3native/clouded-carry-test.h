@@ -74,6 +74,19 @@ static void TestClCarryBuild() {
 }
 static void TestClCarry() {
     TestClCarryBuild();
+    {   // Carry icall gate: needs both CarrySave and SaveLoad; mark / clear when on
+        const int on = g_clCarryOn, sl = g_clSaveLoad;
+        g_clCarryOn = 1, g_clSaveLoad = 0, assert(ClCarryImpl(3, 0) == -1);
+        g_clCarryOn = 0, g_clSaveLoad = 1, assert(ClCarryImpl(3, 0) == -1);
+        g_clCarryOn = 1, assert(ClCarryImpl(2, 0x77) == 1 && ClCarryImpl(2, 0x77) == 1 && g_clCarryMarkN == 1 && ClCarryImpl(3, 0) == 0 && g_clCarryMarkN == 0);
+        g_clCarryOn = on, g_clSaveLoad = sl;
+    }
+    {   // group index 0 is a valid new index
+        static ClCarryTab t0;
+        u8 r[8] = {1, 0, 0, 0, 0, 0, 0, 0};
+        t0.groupOff = 0, t0.n = 0;
+        assert(ClCarryPatch(r, 8, &t0, 0, NULL, NULL, 0) == 0 && ClCarryRd(r) == 0);
+    }
     static ClCarryTab t;
     u8 rec[64], keep[64];
     const int oldI[3] = {7, 9, 12}, newI[3] = {101, 102, 103};
