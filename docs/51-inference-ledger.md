@@ -9611,3 +9611,13 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, source] `CbPageInStonePaired` pairs only a `.WeatherStone` id from the lot's first-visit mark; no China world file holds a stone (docs/370 §202, static census).
 - [inferred] The marked stone in the §202 45/44 case was EA's world-start / live spawn standing on the lot when `CbMark` ran. Check: `stone-force` logs `cloudedborn: findclass WeatherStone [0x.. lot=0x..]` right after the China mark; a lot id there (not `none`) confirms a mark can hold one.
+
+## 801. WeatherStone lifecycle (2026-12-11, docs/924, `docs/weatherstone-re-1211`, static only)
+
+- [verified, decompiled] `WeatherStone.sInstance` is `[PersistableStatic(false)]`; `PersistStatic.Read` restores it with `ReadReference` on every load (`LoadFromMainMenuOnly` false). Refutes docs/370 §17.4 / §33 / §91 and docs/404 O14 ("never set on load") and the premise of `kWeatherStoneBind`.
+- [verified, decompiled] `TrySpawnWeatherStone` is reached only from `LiveModeState.Startup` (selected Sim present) and the intro tutorial end, through `Responder.TrySpawnWeatherStone` reflection; no world-start, alarm, season or travel caller. Corrects §800's "EA's world-start WeatherStone": the marked stone is the save's persisted stone.
+- [verified, decompiled] `WeatherStone.Dispose` nulls `sInstance` for the bound stone, so a re-cloud page-out of the stone's lot unbinds the singleton.
+- [verified, decompiled] `WeatherStone.SetToDestroy` acts only when EP7 is not installed, and `ShouldSpawn` requires EP7: `kWeatherStoneBind`'s drop branch (counter 6168) destroys nothing in any setup that spawns stones.
+- [inferred] When the born skip leaves the saved stone uncreated, `ReadReference` yields null, `sInstance` stays null and the first live-mode entry spawns a second stone (docs/370 §17). Check: clouded load of a save with a stone on a born lot: log `WeatherStone.Instance` before live mode (null) and the stone count after page-in (2).
+- [inferred] The `existing` answer of `CbForceSpawn` on China `0xADE5002A5306D280` was the world's single stone (EA's load-time replacement or a kept spawn) already beside the re-clouded lot's layer. Check: log the existing stone's id against the save's stone id and `sWsTags`.
+- [inferred] Meteor space rocks and spawner spawns are not singletons; tag/id attribution (§186, §196) is sufficient, pinning not needed (docs/924 §7.4).
