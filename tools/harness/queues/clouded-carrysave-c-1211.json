@@ -471,7 +471,7 @@
       "note": "[carrysave-c] carry save, reload, 3 sim days, page in, save. scriptErrors 0.",
       "asi": "game-copy/ts3native.asi.clouded-carry-save-1212",
       "iniBase": "game-copy/ts3native.ini.clouded-carry-save-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212",
+      "fixesPackage": "game-copy/ts3fixes.package.clouded-carry-save-1212b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

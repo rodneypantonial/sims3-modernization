@@ -119,3 +119,11 @@ CloudedCarry.cs 8/8); (c) only then the backlog rename and unlinking game-copy t
 - docs/1001 §5, docs/51 V-827-11 / V-827-12 written; the 64 "nothing scripted" lots are listed as OPEN (not carried, they page in at the save).
 - Native mutants run as four real native builds (selftest killed each): `CarryEmit` accepted, `g_clCarryBroken` check dropped, op 2 without `ClCarryGet`, `prepared &&` dropped. Recorded for clouded-carry.inl: killed 16 (12 records + 4 native), survived 0.
 - `CarryFailTest` default 0 and absent from every ini (checked the pinned ini); the 5 queues carry `gateBranch` bugfix/carry-layout-1212.
+
+## Step 7 (2026-12-12, seventh agent): self-test failures fixed
+- Exemption bugs fixed in `CarryExempt`: `HouseholdExempt` (lifted by `HouseholdToo`) became `IsPlayerSim`; property the household bought and
+  household-owned objects now refuse too. Only ts3fixes changed: pins are `ts3fixes.package.clouded-carry-save-1212b` + asi / ini / ts3agent `-1212`.
+- keepidentity pin 15; `0x654321` (a test constant in carry-records) was the only hook-sites / ts3a-raw-addr-check hit, no save-write site clash.
+- Residual, accepted: op 2 marks cannot be undone within one save. A lot that turns exempt between two settle passes and whose page-in then fails
+  is written from its cached record by native (the alternative is an empty lot).
+- Left: selftest-all stamp, gate-check, backlog 33 to 24-carrysave.sh.
