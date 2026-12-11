@@ -294,7 +294,17 @@ namespace Ts3Fixes
         static void CslT0Note(ulong id) { if (sCslT0 >= 0) sCslT0Of[id] = sCslT0; }
         static long CslT0Peek(ulong id) { long t; return sCslT0Of.TryGetValue(id, out t) ? t : -1; }
         static long CslT0Take(ulong id) { long t = CslT0Peek(id); sCslT0Of.Remove(id); return t; }
-        static void CslAlarmReset() { sCslAl.Clear(); sCslT0Of.Clear(); sCslT0 = -1; }
+        static void CslAlarmReset() { sCslAl.Clear(); sCslT0Of.Clear(); sCslAtOff.Clear(); sCslT0 = -1; }
+        // model-restored alarms due at or before the save clock (alarm handle -> lot): the replay fires them at virtual 0 (CatchUpAlarm.AtOff)
+        static readonly Dictionary<object, ulong> sCslAtOff = new Dictionary<object, ulong>();
+        static bool CslAtOff(object handle) { return sCslAtOff.Count > 0 && sCslAtOff.ContainsKey(handle); }
+        static void CslAtOffDrop(ulong id)
+        {
+            if (sCslAtOff.Count == 0) return;
+            List<object> drop = new List<object>();
+            foreach (KeyValuePair<object, ulong> kv in sCslAtOff) if (kv.Value == id) drop.Add(kv.Key);
+            foreach (object k in drop) sCslAtOff.Remove(k);
+        }
 
         static void CslAlarmPark(object[][] tables)
         {
@@ -365,7 +375,9 @@ namespace Ts3Fixes
                     a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);   // its saved time (a removed handle: EA's no-op)
                     if (model && dtH > 0)
                     {
-                        double want = now + CloudedCore.CslAlarmLeftH((double)(a.Saved - sCslT0) / tph, a.PeriodH, dtH) * tph;
+                        double vH = (double)(a.Saved - sCslT0) / tph;
+                        double want = now + CloudedCore.CslAlarmLeftH(vH, a.PeriodH, dtH) * tph;
+                        if (CloudedCore.CslDueAtT0(vH, a.PeriodH)) sCslAtOff[a.Handle] = a.Lot;
                         a.Mgr.UpdateAlarmTime(a.Handle, (float)((want - a.Saved) / tph), TimeUnit.Hours);
                     }
                     n++;

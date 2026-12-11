@@ -252,7 +252,7 @@ namespace Ts3Fixes
                     long ticks = ((DateAndTime)sCxTicks.GetValue(t)).Ticks;
                     double period = rep ? (double)SimClock.ConvertToTicks((float)sCxRepLen.GetValue(t), (TimeUnit)sCxUnit.GetValue(t, null)) / tph : 0;
                     CloudedCore.CatchUpAlarm a = new CloudedCore.CatchUpAlarm();
-                    a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - now) / tph);
+                    a.Key = e.Key; a.Name = name; a.PeriodH = period; a.LeftH = Math.Max(0, (double)(ticks - now) / tph); a.AtOff = CslAtOff(e.Key);
                     a.Allowed = name != null && ((byte)sCxData.GetValue(t) & 0x40) == 0;   // not YieldRequired: a yielding alarm needs its own task, not replayed. EA's getter body, read from mData: get_YieldRequired is swapped (GameSpeed78 AzTimerHook) and Invoke on a swapped method throws TargetException (c1205c8)
                     a.Once = once; a.Steps = endSteps; a.Owner = owner;   // §54.10: the cache hit checks the owner is still live (NegCap 0 = never damped)
                     a.Producer = endSteps > 0 && CloudedCore.IsProducer(name);   // docs/403 §1b: undamped batches (coop eggs)
@@ -317,6 +317,7 @@ namespace Ts3Fixes
             job.St = new CloudedCore.CatchUpState(dt, kCxCapFires);
             CloudedCore.StaleSkips = 0;
             CloudedCore.CatchUpBegin(job.St, snap);
+            CslAtOffDrop(id);   // docs/418 §4.1: the tag counts only at the run's start
             foreach (CxFish f in fish.Values)   // §54.7 net state: the spots are not in the replay, so it is set from the first read
             {
                 int bits = CloudedCore.FishNet(f.ActLeft, f.DeactLeft, f.DepLeft, dt);
