@@ -1363,7 +1363,7 @@
         "ts3fixes: clouded-desim: far state on=False gate=far driver save-keep=True farfirst=True wake-cld=True/0 at-home=True/0 npc-homes=True listed=0 load-held=0"
       ]
     },
-    "clouded-desim: far state on=True .* farfirst=(True|False) wake-cld=True/\\d+ at-home=True/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": {
+    "clouded-desim: far state on=True .* farfirst=(True|False) wake-cld=True/\\d+ at-home=(True|False)/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": {
       "match": [
         "ts3fixes: clouded-desim: far state on=True gate=open save-keep=True kept=0 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/2 at-home=True/1 npc-homes=True listed=0 load-held=0"
       ],

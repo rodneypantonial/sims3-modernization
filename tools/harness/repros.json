@@ -286225,6 +286225,7 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
+          "unloaddesimfarblock": true,
           "farsimnraas": true
         },
         "waitS": 2,
@@ -286650,6 +286651,7 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
+          "unloaddesimfarblock": true,
           "farsimnraas": true
         },
         "waitS": 2,
@@ -286842,6 +286844,7 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
+          "unloaddesimfarblock": true,
           "farsimnraas": true
         },
         "waitS": 2,
@@ -286977,6 +286980,7 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
+          "unloaddesimfarblock": true,
           "farsimnraas": true,
           "cloudedsaveloadnpc": true
         },
@@ -287418,6 +287422,7 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
+          "unloaddesimfarblock": true,
           "farsimnraas": true,
           "cloudedsaveloadnpc": true
         },
@@ -287816,6 +287821,7 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
+          "unloaddesimfarblock": true,
           "farsimnraas": true,
           "cloudedsaveloadnpc": true
         },
@@ -288238,6 +288244,7 @@
         "cmd": "patches",
         "args": {
           "farfirst": true,
+          "unloaddesimfarblock": true,
           "farsimnraas": true,
           "cloudedsaveloadnpc": true
         },

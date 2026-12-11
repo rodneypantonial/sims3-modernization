@@ -28,7 +28,6 @@ const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
   unloaddesimfarwake: 'docs/385 §9 S3, default ON but inert until the far gate opens (farfirst, RX-9 unsigned); covered by the farfirst repros (clouded-tpgate-farfirst-bp, clouded-desimfar-save-farfirst-bp: far state wake-cld=True) and pure rule UnloadDesimCore.WakeCm in tools/selftest/unloaddesim',
-  unloaddesimfarblock: 'docs/385 §9 S4, default ON but inert until the far gate opens (farfirst, RX-9 unsigned); covered by the farfirst repros (far state at-home=True) and pure rule UnloadDesimCore.HoldAtHome in tools/selftest/unloaddesim',
   rhimportcache: 'load-time cache during the world-file character import (docs/130): measured by new-game load A/B on Sims University, not a forced live-mode repro',
   rhimportcacheverify: DIAG,
   lanewaitspot: 'docs/686 §49: stair_trial A/B s716 (docs/871 cases, agent step on post/stairstack-1128, not on main yet); a forced repro needs that step',

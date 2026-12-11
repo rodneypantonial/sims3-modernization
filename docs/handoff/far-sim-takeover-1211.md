@@ -106,3 +106,6 @@ householdexempt 72/72 mutants (recorded for CloudedCore.cs, killed 8). ts3fixes 
 unchanged (95c49eb8). Queues dry-run: far-gate and desim-save green; savematrix has one environmental ERROR
 (`bp-sm-oldsave-fst`: Baseline-BP not in Saves/ on this machine). Docs 385 §9, 370 §10.2, 51 §815, registry 6275-6278, index,
 PLAN, fix-ledger done. FarSimT4.cs diff posted on PR #977. Left: selftest full run stamp + gate-check (see final report).
+Coordinator 12-11 (liveness audit docs/1002): `unloaddesimfarblock` (S4) default flipped to OFF (Instantiator.cs, build-fixes.ts
+TUNING_XML; Fixes.cs reads the tunable, no shipped ini carries ts3fixes switches). S4 needs a liveness check (docs/1002 G4): ships
+off until it passes `world-liveness-s4-1211`. The farfirst repro steps turn it on; RC-default jobs accept at-home=(True|False).

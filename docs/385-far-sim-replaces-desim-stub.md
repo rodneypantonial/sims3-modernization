@@ -191,7 +191,7 @@ Design docs/410 far-stack-reuse §4.1, §4.4, §6 S3/S4/S6. Counters 6275-6278, 
 - **S3 wake radius** (`unloaddesimfarwake`, ON, inert while the far gate is closed): `UnloadDesimCore.WakeCm` wakes a held
   no-placeholder take on the clouding radius (`kCldFarM` 250 m) instead of R_far; used by `UhHoldStays`, `TgHoldStays`, the
   re-cloud far NPC pick and `Ft4Frame` (FarSimT4.cs, Dalexlol's FS-16 file, 4 lines, for his review). Counter 6275.
-- **S4 visitors held at home** (`unloaddesimfarblock`, ON): `HoldAtHome` holds a taken visitor at `LotHome.EntryPoint()`;
+- **S4 visitors held at home** (`unloaddesimfarblock`, **OFF**: S4 needs a liveness check (docs/1002 G4); the liveness audit inferred it cuts NPC-lot visits short, so it ships off until it passes `world-liveness-s4-1211`; the farfirst repros turn it on): `HoldAtHome` holds a taken visitor at `LotHome.EntryPoint()`;
   a later TG visit moves the hold to `TgVisit.Dest`. Counter 6276.
 - **NPC homes on save** (`cloudedsaveloadnpc`, ON, needs `unloaddesim` + the far gate): `NpcHomeLift` lists an NPC home as an
   op-4 row in the defer sidecar (household home / property / active lot never; any unknown fact refuses). Counter 6277; mark
