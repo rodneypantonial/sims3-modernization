@@ -88,7 +88,7 @@ function shape(): [string, boolean][] {
     ['demotion: saved left at detach, re-armed cut to what is left', /sFcL1Dem\[id\] = new double\[\] \{ AlarmManager\.Global\.GetTimeLeft\(/.test(g) && /sL1AddDem\.Invoke\(c, null\);[^]{0,300}SetNewAlarmTime\([^]{0,80}L1\.DemotionLeftH\(dem0\[0\], dem0\[1\], FcNowH\(\)\)/.test(g) && /FcL1Reset\(\) \{ sFcL1\.Clear\(\); sFcL1Dem\.Clear\(\);|static void FcL1Reset\(\) \{ sFcL1\.Clear\(\); sFcL1Dem\.Clear\(\);/.test(g)],
     ['game-day push: EA hour-before handler after the re-arm, rule-gated', /L1ArmGameDays\(ps\);[^]{0,300}L1\.GameDayPushDue\(m, FcNowH\(\)[^]{0,200}sL1GdM\[1\]\.Invoke\(ps, null\)/.test(g) && sL1GdOrder(g)],
     ['no save path of ours', !/SaveGame|Persistable|ISaveable/.test(g)],
-    ['counters 6224-6231 in registry', /kL1 = 6224/.test(g) && /kL1N = 8/.test(g) && /\| 6224-6231 \|/.test(reg)],
+    ['counters 6490-6497 in registry', /kL1 = 6490/.test(g) && /kL1N = 8/.test(g) && /\| 6490-6497 \|/.test(reg)],
   ];
 }
 

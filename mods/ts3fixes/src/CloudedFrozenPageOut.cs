@@ -48,9 +48,9 @@ namespace Ts3Fixes
         // NPC sent to the household path (O1-b), +2 blocked spawns replayed after an F cancel (O1-c), +3 F cancelled by a CbFirst reader (O3-a), +4 day-period
         // timer handles kept on their phase (O4)
         const int kFpoGap = 6201;
-        // docs/399 sec. 10.3, counters [6219-6223] (fixes-6219): +0 kill-after-page-in ids noted at a drop end (O3-b), +1 of those destroyed again after
+        // docs/399 sec. 10.3, counters [6485-6489] (fixes-6485): +0 kill-after-page-in ids noted at a drop end (O3-b), +1 of those destroyed again after
         // the page-in, +2 lot timer handles shifted from their own start (O4 snapshot), +3 threaded objects that refused the reset pass (O2), +4 cascade pre-pass runs
-        const int kFpoGap2 = 6219;
+        const int kFpoGap2 = 6485;
         static readonly List<ObjectSpawner> sFpoSpawnRe = new List<ObjectSpawner>(), sFpoSpawnDue = new List<ObjectSpawner>();   // O1-c: blocked during this F / to replay next tick
         static ulong sFpoId;
         static long sFpoTicks, sFpoUs;
