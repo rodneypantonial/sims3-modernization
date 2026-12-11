@@ -12,14 +12,14 @@ namespace Ts3Fixes
     // docs/403 §1b coop eggs catch-up (feature/coop-eggs-catchup-1210, switch kCloudedCatchUpCoopEggs under cloudedcatchup).
     // The run itself is the generic producer path (CloudedCore.kProducerItems / ProducerCount, CatchUpRun): a non-household coop
     // paged in after N missed 05:00 egg alarms gets min(5, N) AddEggs calls through EA's own callback, once, at the first due moment.
-    // Here: counters 6198-6200, the log tail, and the harness ops (a coop placed on the picked lot, coop state in catchupstate).
+    // Here: counters 6498-6500, the log tail, and the harness ops (a coop placed on the picked lot, coop state in catchupstate).
     // Household / selected Sim / unknown scope: CxRun returns before any fire on the active household's lot and with no active
-    // household (unknown scope = household); a household lot never clouds. Those coops are only counted (6200), never changed.
+    // household (unknown scope = household); a household lot never clouds. Those coops are only counted (6500), never changed.
     // Coops are matched by type name: the Store repack (Store Updates 041-051) ships StoreObjectsChickenCoopClassic.dll next to
     // the Sims3StoreObjects copy of Sims3.Store.Objects.ChickenCoopClassic, so typeof() could name the other assembly's type.
     public static partial class Fixes
     {
-        const int kCeBatches = 6198, kCeCoops = 6199, kCeExempt = 6200;   // registry fixes-6198
+        const int kCeBatches = 6498, kCeCoops = 6499, kCeExempt = 6500;   // registry fixes-6498
         internal const string kCoopType = "ChickenCoopClassic", kCoopEggsCb = "ChickenCoopClassic.AddEggs";
         // coop OBJD keys (0x319E4F1D, group 0) read from the Store repack's DBPF index; 0xF5B5E also has a group 0x1000000 fix override
         static readonly ulong[] kCoopObjd = { 0xF5B5AuL, 0xF5B5EuL };

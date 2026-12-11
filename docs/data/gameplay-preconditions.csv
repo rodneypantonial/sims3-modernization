@@ -68,7 +68,6 @@ camera,ContentHandlers,Live;Build;Buy;Map,moving the camera / map view click,nat
 camera_pan,ContentHandlers,Live;Build;Buy,panning the camera,natural,,handler,live
 camera_sweep,CameraSweepHandlers,Live;Build;Buy,zooming / rotating / panning the camera,natural,fast rotate (2 turns in 20 s) and 2.5 s zoom steps are quicker than most players (stress),handler,live
 camera_line,CameraLineHandlers,Live,scripted ping-pong camera pan at a fixed speed for world-view stutter (docs/367),natural,200 m/s at 600 m height is quicker than most players (stress),handler,live
-camera_line,CameraLineHandlers,Live,scripted ping-pong camera pan at a fixed speed for world-view stutter (docs/367),natural,200 m/s at 600 m height is quicker than most players (stress),handler,live
 look,ControlHandlers,Any,none (read),harness,,handler,none
 time,ControlHandlers,Any,none (read),harness,,handler,none
 set_speed,ControlHandlers,Live,speed buttons (pause / 1 / 2 / 3); skip only while the whole household sleeps or works,natural,speed skip: the game offers it only when every active Sim sleeps or is away,handler + R-MODE-4,none
@@ -332,3 +331,4 @@ opp_state,LotsSpecialHandlers,Any,none (read: the last opp_accept phase and id),
 scuba_dive,LotsSpecialHandlers,Live,Go Here to a dive lot then Scuba Dive Here on the buoy,natural,EP Island Paradise; active household Sim; a dive lot with a scuba buoy (docs/370 §59.6),handler + R-HH-4,live
 scuba_state,LotsSpecialHandlers,Any,none (read: Sim on a dive lot; scuba interaction seen),harness,,handler,none
 season_settings,HarnessHandlers,Live,Options > Seasons: enable or disable seasons and set their lengths (the same EA options path),cheat,needs Seasons (EP8); never SaveOptions; refuses to disable the last enabled season,handler + docs/408,live
+start_room_fire,StoryHandlers,Live,"none: fires come from cooking at low skill / fireplaces / candles / lightning (a whole room at once is a test setup; docs/629)",cheat,home lot,handler,live

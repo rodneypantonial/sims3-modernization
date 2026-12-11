@@ -7,10 +7,13 @@
 //   node tools/selftest-all.ts --list          print each script's self-check (args, local-only, none) and exit
 //   node tools/selftest-all.ts --self-check    check this runner's own helpers and lists
 //   node tools/selftest-all.ts --changed --base <ref>  only the core set + self-checks whose script or sources/targets changed vs <ref> (default master); full run stays the default for merges/folds
+//   --max-hours <h>                             wall-clock limit (default 3, 0 = off): TIMEOUT line, exit 3, process tree killed
 //   --no-lock                                   do not take the machine-wide lock (CI); --lock-timeout <min>  wait for it at most N min (default 60)
-// Only TIMING self-checks take the machine-wide lock (tools/selftest-lock.ts), so parallel lanes queue instead of flaking each other's timing;
-// PURE ones (listed in tools/selftest-pure.txt, verified: static clock-API scan + runtime trap tools/selftest-clock-trap.mjs, a violation is RED)
-// run first, without the lock, cores/2 in parallel at BelowNormal priority. Unlisted = TIMING. each run
+// Classes in tools/selftest-pure.txt (tools/selftest-lock.ts): PURE (no clock; verified by a static clock-API scan + runtime trap
+// tools/selftest-clock-trap.mjs, a violation is RED) run first, no lock, cores/2 in parallel at BelowNormal priority. SLOW (the clock only
+// feeds timeouts, or just slow; static scan verifies, a violation runs as TIMING) run without the lock, cores/4 per machine via a slot
+// semaphore. TIMING (PASS depends on measured time) take the machine-wide exclusive lock for ONE check at a time (FIFO tickets), so
+// parallel runs interleave instead of one holding it for an hour. Unlisted = TIMING. Each run
 // writes a result stamp <main checkout>/probe-out/selftest/<sha>.json.
 // Compile check, no script code runs: .js/.mjs/.cjs = `node --check <file>`. .ts/.mts/.cts = node:module
 // stripTypeScriptTypes (full TS parse; rejects syntax Node cannot strip, such as enum) then `node --check` on the stripped
@@ -27,7 +30,7 @@ import { availableParallelism, constants as osc, setPriority, tmpdir } from 'nod
 import { pathToFileURL } from 'node:url';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { changedFiles, loadPure, pureViolations, runPhases, selectChanged, sharedDir, writeStamp } from './selftest-lock.ts';
+import { armMaxHours, parseMaxHours, changedFiles, classOf, loadClasses, loadPure, pool, pureViolations, releaseAll, runPhases, selectChanged, sharedDir, slowViolations, writeStamp } from './selftest-lock.ts';
 
 process.removeAllListeners('warning'); // stripTypeScriptTypes is experimental: its warning is noise here
 const ROOT = resolve(import.meta.dirname, '..');
@@ -43,6 +46,7 @@ const ARGS: Record<string, string[]> = {
   'tools/local-re/coverage.ts': ['--selftest'],
   'tools/local-re/score.ts': ['--selftest'],
   'tools/check-docs-code.ts': [],              // own self-check first, then scans docs/
+  'tools/check-log-paths.ts': [],              // own self-check first, then scans native/ts3native Log() lines for raw paths
   'tools/dbpf.ts': [],
   'tools/github/create-issues.ts': ['--dry-run'], // validates labels/milestones/issues.json, no gh call
   'tools/harness/fixes-require.ts': [],
@@ -72,9 +76,11 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/binder-bodies.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/mscorlib.dll' },
   'tools/offload-override-scan.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/mod-method-diff.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
+  'tools/selftest/eabugs500/run.ts': CSC,
   'tools/offload3-closure.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/uselist-writers.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/selftest/autlive/run.ts': CSC,
+  'tools/selftest/career2/run.ts': CSC,
   'tools/selftest/kitbench/run.ts': { why: 'Windows .NET Framework csc + Windows PowerShell (kit benchmark runner)' },
   'tools/selftest/boatroamcap/run.ts': CSC,
   'tools/selftest/doorshare/run.ts': CSC,
@@ -96,31 +102,41 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/dishpilecap/run.ts': CSC,
   'tools/selftest/npcstallend/run.ts': CSC,
   'tools/selftest/objfailmemo/run.ts': CSC,
+  'tools/selftest/kids/run.ts': CSC,
   'tools/selftest/owelevidle/run.ts': CSC,
+  'tools/selftest/owidlehome/run.ts': CSC,
+  'tools/selftest/situwatch/run.ts': CSC,
+  'tools/selftest/contribfix1210/run.ts': CSC,
   'tools/selftest/ownbugs/run.ts': CSC,
   'tools/selftest/perfjobmissedlistener/run.ts': CSC,
   'tools/selftest/paparazzicooldown/run.ts': CSC,
+  'tools/selftest/celebrityfans/run.ts': CSC,
   'tools/selftest/picnicexit/run.ts': CSC,
   'tools/selftest/poolfailmemo/run.ts': CSC,
   'tools/selftest/shuffleboardnpccap/run.ts': CSC,
+  'tools/selftest/sibhits/run.ts': CSC,
   'tools/selftest/socialunlinkend/run.ts': CSC,
   'tools/selftest/trashoutsidefallback/run.ts': CSC,
   'tools/selftest/burglarapt/run.ts': CSC,
   'tools/selftest/firenre/run.ts': CSC,
   'tools/selftest/firecount/run.ts': CSC,
+  'tools/selftest/fireclip/run.ts': CSC,
   'tools/selftest/blanktns/run.ts': CSC,
   'tools/selftest/easpread/run.ts': CSC,
   'tools/selftest/errortrapspread/run.ts': CSC,
   'tools/selftest/switchcache/run.ts': CSC,
   'tools/selftest/eventcost/run.ts': CSC,
   'tools/selftest/routerelax/run.ts': CSC,
+  'tools/selftest/fglfamily/run.ts': CSC,
   'tools/selftest/casdefaultskin/run.ts': CSC,
   'tools/selftest/casoccultlog/run.ts': CSC,
   'tools/selftest/caspropagateextra/run.ts': CSC,
   'tools/selftest/caspropagateoutfits/run.ts': CSC,
   'tools/selftest/castintreset/run.ts': CSC,
   'tools/selftest/elevatorlightrig/run.ts': CSC,
+  'tools/selftest/elevhold/run.ts': CSC,
   'tools/selftest/lotgameplay/run.ts': CSC,
+  'tools/selftest/frontdoornull/run.ts': CSC,
   'tools/selftest/optionsnoopapply/run.ts': CSC,
   'tools/selftest/algosweep/run.ts': CSC,
   'tools/selftest/nearestlot/run.ts': CSC,
@@ -152,14 +168,18 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/buffupdate/run.ts': CSC,
   'tools/selftest/carnoroute/run.ts': CSC,
   'tools/selftest/autonomyfailcooldown/run.ts': CSC,
+  'tools/selftest/routefailflagfix/run.ts': CSC,
   'tools/selftest/dancefloorlistdiag/run.ts': CSC,
   'tools/selftest/autlocalprobe/run.ts': CSC,
   'tools/selftest/autshadowlocal/run.ts': CSC,
   'tools/selftest/npcdriverpool/run.ts': CSC,
+  'tools/selftest/npcpop/run.ts': CSC,
   'tools/selftest/bookcarry/run.ts': CSC,
   'tools/selftest/bookhand/run.ts': CSC,
+  'tools/selftest/boxstallwait/run.ts': CSC,
   'tools/selftest/weddingcleanup/run.ts': CSC,
   'tools/selftest/actdelay/run.ts': CSC,
+  'tools/selftest/modsubclass/run.ts': CSC,
   'tools/selftest/ageupabort/run.ts': CSC,
   'tools/selftest/cloudedcensus/run.ts': CSC,
   'tools/selftest/epcensus/run.ts': CSC,
@@ -213,8 +233,10 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/tripstage/run.ts': CSC,
   'tools/selftest/ageupswap/run.ts': CSC,
   'tools/selftest/bakesale/run.ts': CSC,
+  'tools/selftest/bathtwin/run.ts': CSC,
   'tools/selftest/nullservice/run.ts': CSC,
   'tools/selftest/vacation/run.ts': CSC,
+  'tools/selftest/linestale/run.ts': CSC,
   'tools/selftest/uniformbackup/run.ts': CSC,
   'tools/selftest/convturn/run.ts': CSC,
   'tools/selftest/savecleanup/run.ts': CSC,
@@ -222,6 +244,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/menumaven/run.ts': CSC,
   'tools/selftest/minihomelot/run.ts': CSC,
   'tools/selftest/envlistexact/run.ts': CSC,
+  'tools/selftest/epcareer/run.ts': CSC,
   'tools/selftest/compatresolve/run.ts': CSC,
   'tools/selftest/typecache/run.ts': CSC,
   'tools/selftest/unseen/run.ts': CSC,
@@ -235,25 +258,36 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/camsafe/run.ts': CSC,
   'tools/selftest/alibiwalk/run.ts': CSC,
   'tools/selftest/termlenguard/run.ts': CSC,
+  'tools/selftest/stab1205/run.ts': CSC,
   'tools/selftest/cartrip/run.ts': CSC,
   'tools/selftest/elevskip/run.ts': CSC,
   'tools/selftest/elevparked/run.ts': CSC,
   'tools/selftest/poolshare/run.ts': CSC,
+  'tools/selftest/portalask/run.ts': CSC,
   'tools/selftest/standwaitsocial/run.ts': CSC,
+  'tools/selftest/standwaitnodest/run.ts': CSC,
   'tools/selftest/reactoverlay/run.ts': CSC,
   'tools/selftest/sharelanes/run.ts': CSC,
   'tools/selftest/stairflow/run.ts': CSC,
+  'tools/selftest/sprinklerbasement/run.ts': CSC,
+  'tools/selftest/stairstop/run.ts': CSC,
+  'tools/selftest/ladderkeep/run.ts': CSC,
+  'tools/selftest/stairchain/run.ts': CSC,
   'tools/selftest/blockeduse/run.ts': CSC,
   'tools/selftest/makebedboth/run.ts': CSC,
   'tools/selftest/clipwait/run.ts': CSC,
   'tools/selftest/petrelax/run.ts': CSC,
   'tools/selftest/reachuse/run.ts': CSC,
+  'tools/selftest/reachassist/run.ts': CSC,
   'tools/selftest/objshare/run.ts': CSC,
   'tools/selftest/fridgeshare/run.ts': CSC,
   'tools/selftest/woohoosnap/run.ts': CSC,
   'tools/selftest/slotretry/run.ts': CSC,
   'tools/selftest/queuewake/run.ts': CSC,
+  'tools/selftest/autqueue/run.ts': CSC,
   'tools/selftest/partnerpull/run.ts': CSC,
+  'tools/selftest/hourly/run.ts': CSC,
+  'tools/selftest/alarmquit/run.ts': CSC,
   'tools/selftest/privacyshoo/run.ts': CSC,
   'tools/selftest/readwalk/run.ts': CSC,
   'tools/selftest/sinkfree/run.ts': CSC,
@@ -262,12 +296,15 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/socialreach/run.ts': CSC,
   'tools/selftest/unstuck/run.ts': CSC,
   'tools/selftest/lanewaitspot/run.ts': CSC,
+  'tools/selftest/smooth2/run.ts': CSC,
   'tools/selftest/crowdport/run.ts': CSC,
   'tools/selftest/rhexitshare/run.ts': CSC,
   'tools/selftest/failreplanboat/run.ts': CSC,
+  'tools/selftest/vhomefadewalk/run.ts': CSC,
   'tools/selftest/unseenboatwide/run.ts': CSC,
   'tools/selftest/cleandefer/run.ts': CSC,
   'tools/selftest/seatclash/run.ts': CSC,
+  'tools/selftest/inusesweep/run.ts': CSC,
   'tools/selftest/mopclaim/run.ts': CSC,
   'tools/selftest/familybath/run.ts': CSC,
   'tools/selftest/petarrivepoint/run.ts': CSC,
@@ -280,8 +317,15 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/unseenskip/run.ts': CSC,
   'tools/selftest/facilityplan/run.ts': CSC,
   'tools/selftest/doorseat/run.ts': CSC,
+  'tools/selftest/stairnear/run.ts': CSC,
   'tools/selftest/nextplan/run.ts': CSC,
   'tools/selftest/hhshared/run.ts': CSC,
+  'tools/selftest/basementsweep/run.ts': CSC,
+  'tools/selftest/sib1205/run.ts': CSC,
+  'tools/selftest/oldsib1205/run.ts': CSC,
+  'tools/selftest/emptypick2/run.ts': CSC,
+  'tools/selftest/sib3fix1205/run.ts': CSC,
+  'tools/selftest/alarmsib1205/run.ts': CSC,
 };
 
 // No self-check, on purpose (the gap stays visible here). A new script needs a self-check or an entry with its reason.
@@ -369,6 +413,12 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
   // each of these 3 parses the 37 MB call-graph index (~25-30 s alone, over 60 s with a game and agents on the machine), so they run in the heavy lane, one at a time
+  // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
+  'tools/selftest/cloudedidentity/run.ts': 75, // 25 s alone
+  'tools/selftest/rhhousehold/run.ts': 45, // 15 s alone
+  'tools/selftest/rhlive/run.ts': 30, // 6 s alone (floor 30)
+  'tools/selftest/rhquery/run.ts': 30, // 8 s alone (floor 30)
+  'tools/selftest/typecache/run.ts': 36, // 12 s alone
   'tools/offload3-closure.ts': 180,
   'tools/autonomy-tier2.ts': 180,
   'tools/tier2-blockers.ts': 180,
@@ -415,11 +465,19 @@ const TRAP = pathToFileURL(join(import.meta.dirname, 'selftest-clock-trap.mjs'))
 const PURE_FILE = join(import.meta.dirname, 'selftest-pure.txt');
 const CHILD_ENV: NodeJS.ProcessEnv = { ...process.env, NODE_NO_WARNINGS: '1' };
 for (const k of Object.keys(CHILD_ENV)) if (/^(TS3_(EXE|LAUNCH|MACHINE|BIN)|PSModulePath)$/i.test(k)) delete CHILD_ENV[k];
+const RUNNING = new Set<number>();   // running check pids, killed when the run stops early (lock timeout)
+const killTree = (pid: number) => { if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' }); else try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } };
+// A lock or slot wait past --lock-timeout (selftest-lock.ts take): one FAIL line naming the holder; undefined for any other error.
+function lockFail(e: unknown): string | undefined {
+  const m = e instanceof Error ? e.message : String(e);
+  return /^selftest lock timeout after /.test(m) ? `FAIL ${m.split('\n')[0]}: another run holds the lock; wait for it, or rerun with --lock-timeout <min>` : undefined;
+}
 function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: boolean } = {}): Promise<Res> {
   return new Promise(res => {
     const t0 = Date.now();
     if (opt.trap) args = ['--import', TRAP, ...args];
     const c = spawn(process.execPath, args, { windowsHide: true, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: CHILD_ENV });
+    if (c.pid) RUNNING.add(c.pid);
     if (opt.low && c.pid) try { setPriority(c.pid, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
     let out = '', timedOut = false;
     c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d);
@@ -428,15 +486,10 @@ function run(args: string[], timeoutS: number, opt: { low?: boolean; trap?: bool
       // kill the tree (a self-check may start csc or a test exe)
       if (process.platform === 'win32') spawn('taskkill', ['/T', '/F', '/PID', String(c.pid)], { windowsHide: true, stdio: 'ignore' }); else c.kill('SIGKILL');
     }, timeoutS * 1000);
-    c.on('close', code => { clearTimeout(t); res({ code, out, timedOut, ms: Date.now() - t0 }); });
+    c.on('close', code => { clearTimeout(t); if (c.pid) RUNNING.delete(c.pid); res({ code, out, timedOut, ms: Date.now() - t0 }); });
   });
 }
 
-async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length); let i = 0;
-  await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
-  return out;
-}
 
 let TMP = '';
 const strip = (src: string) => stripTypeScriptTypes(src, { mode: 'strip' });
@@ -459,7 +512,7 @@ async function compile(rel: string): Promise<string> {
 
 const tail = (s: string, n = 15) => s.trimEnd().split(/\r?\n/).slice(-n).map(l => '      ' + l).join('\n');
 
-function selfCheck() {
+async function selfCheck() {
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
   ok(selfCheckArgs('tools/a.ts', "parseArgs({ options: { 'self-check': { type: 'boolean' } } })")?.[0] === '--self-check', 'parseArgs key');
   ok(selfCheckArgs('tools/a.ts', "if (process.argv.includes('--self-test')) t();")?.[0] === '--self-test', 'argv literal');
@@ -472,11 +525,49 @@ function selfCheck() {
   ok(threw, 'strip rejects a syntax error');
   threw = false; try { strip('enum E { A }'); } catch { threw = true; }
   ok(threw, 'strip rejects enum');
+  const lf = lockFail(new Error('selftest lock timeout after 3600 s (held by wt-a pid 42 since 2026-12-11T00:00:00Z)\n    at take'));
+  ok(!!lf && lf.startsWith('FAIL selftest lock timeout after 3600 s (held by wt-a pid 42') && !lf.includes(' at take'), `lock timeout FAIL line: ${lf}`);
+  ok(lockFail(new Error('EEXIST: other')) === undefined && lockFail('x') === undefined, 'other errors are not lock failures');
   const all = [...Object.keys(ARGS), ...Object.keys(LOCAL_ONLY), ...Object.keys(NO_SELF_CHECK), ...Object.keys(TIMEOUT_S)];
   // internal tools stay out of the public repo (.gitattributes export-ignore), so their entries may be missing there
   for (const k of all) ok(existsSync(join(ROOT, k)) || INTERNAL.some(p => k.startsWith(p)), `listed file exists: ${k}`);
-  for (const k of loadPure(PURE_FILE)) { ok(existsSync(join(ROOT, k)), `pure-listed file exists: ${k}`); ok(!TIMEOUT_S[k], `pure-listed script has a TIMEOUT_S entry (heavy = TIMING): ${k}`); }
+  for (const k of loadClasses(PURE_FILE).keys()) ok(existsSync(join(ROOT, k)), `class-listed file exists: ${k}`);
+  for (const k of loadPure(PURE_FILE)) { ok(!TIMEOUT_S[k], `pure-listed script has a TIMEOUT_S entry (heavy = TIMING): ${k}`); }
   for (const k of Object.keys(ARGS)) ok(!NO_SELF_CHECK[k], `in ARGS and NO_SELF_CHECK: ${k}`);
+  // ESM fixture (import + export) must compile as .ts and .mts
+  TMP = mkdtempSync(join(tmpdir(), 'selftest-all-sc-'));
+  try {
+    mkdirSync(join(ROOT, 'probe-out'), { recursive: true });
+    const fx = mkdtempSync(join(ROOT, 'probe-out', 'esmfix-'));
+    try {
+      for (const n of ['a.ts', 'a.mts']) {
+        writeFileSync(join(fx, n), "import { join } from 'node:path';\nexport const x: string = join('a', 'b');\n");
+        const r = await compile(relative(ROOT, join(fx, n)).replaceAll('\\', '/'));
+        ok(r === '', `ESM fixture ${n} must compile: ${r}`);
+      }
+    } finally { rmSync(fx, { recursive: true, force: true }); }
+  } finally { rmSync(TMP, { recursive: true, force: true }); }
+  // end-to-end: a held lock is waited out and the run still ends with a summary; a lock timeout, a silent exit(0) and a 0-script selection all end non-zero
+  const lk = mkdtempSync(join(tmpdir(), 'selftest-all-lk-'));
+  try {
+    const me = (extra: string[], env: Record<string, string>, only = 'tools/registry.ts') => new Promise<{ code: number | null; out: string }>(res => {
+      const c = spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } });
+      let out = ''; c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out }));
+    });
+    const holder = JSON.stringify({ pid: process.pid, worktree: 'selfcheck-holder', check: 'x', start: new Date().toISOString() });
+    writeFileSync(join(lk, 'lock'), holder);
+    const waiting = me(['--lock-timeout', '5'], {});
+    await new Promise(r => setTimeout(r, 4000)); rmSync(join(lk, 'lock'), { force: true });
+    const w = await waiting;
+    ok(w.code === 0 && /PASS +tools\/registry\.ts/.test(w.out) && /^self-checks: 1 PASS/m.test(w.out), `held lock: waits, runs, summary, exit 0 (exit ${w.code}): ${w.out.slice(-300)}`);
+    writeFileSync(join(lk, 'lock'), holder);
+    const t = await me(['--lock-timeout', '0.02'], {});
+    ok(t.code === 1 && /FAIL selftest lock timeout/.test(t.out) && /did not run/.test(t.out), `lock timeout: FAIL line, non-zero (exit ${t.code}): ${t.out.slice(-300)}`);
+    const d = await me(['--lock-timeout', '5'], { SELFTEST_ALL_DIE_MS: '2500' });
+    ok(d.code === 1 && /NO SUMMARY: run ended early/.test(d.out), `silent exit(0) while waiting: NO SUMMARY, exit 1 (exit ${d.code}): ${d.out.slice(-300)}`);
+    const z = await me([], {}, 'tools/no-such-script.ts');
+    ok(z.code === 1 && /0 scripts selected/.test(z.out), `0 scripts: FAIL, exit 1 (exit ${z.code})`);
+  } finally { rmSync(lk, { recursive: true, force: true }); }
   console.log('selftest-all self-check ok');
 }
 
@@ -518,8 +609,9 @@ ${tail(String(e.stdout ?? '') + String(e.stderr ?? '') + String(e.message ?? '')
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, 'no-compile': { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { ci: { type: 'boolean' }, 'no-compile': { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
+  armMaxHours('selftest-all', parseMaxHours(values['max-hours']));   // default 3 h wall clock, 0 = off
   const t0 = Date.now();
   if (!values.list && !values.ci && !values['no-compile'] && !compileGate()) { console.log('compile gate FAILED: no self-check ran (--no-compile skips the gate)'); process.exit(1); }
   const files: string[] = [];
@@ -552,10 +644,24 @@ async function main() {
     return;
   }
 
-  // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING)
-  const pureList = loadPure(PURE_FILE), violated = new Map<string, string[]>();
-  for (const f of sel) if (pureList.has(f)) { const v = pureViolations(ROOT, f); if (v.length) violated.set(f, v); }
-  const isPure = (f: string) => pureList.has(f) && !TIMEOUT_S[f] && !violated.has(f) && !values['no-pure'];
+  // The run must end with a summary whatever stopped it (silent deaths 2026-12-11: no summary, exit 0 or 1). SIGHUP/SIGBREAK (console or
+  // parent closed, Windows) were unhandled: node died with no line. The exit net prints and forces a non-zero code if the summary did not.
+  const st = { done: false, ran: () => 0, want: 0 };
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) try { process.on(s, () => { console.log(`NO SUMMARY: run stopped by ${s} (${st.ran()} of ${st.want} checks ran)`); releaseAll(); process.exit(130); }); } catch { /* signal not on this platform */ }
+  process.on('exit', code => { releaseAll(); if (!st.done) { console.log(`NO SUMMARY: run ended early (${st.ran()} of ${st.want} checks ran, exit ${code}); treating as FAIL`); if (!code) process.exitCode = 1; } });
+  if (process.env.SELFTEST_ALL_DIE_MS) setTimeout(() => process.exit(0), Number(process.env.SELFTEST_ALL_DIE_MS)).unref();   // tests only: simulates a silent death
+  if (!sel.length) { console.log('FAIL: 0 scripts selected (check --only / --changed); nothing ran'); st.done = true; process.exit(1); }
+  // PURE = listed + not heavy + verified by the static clock scan (a violation is RED and the script runs as TIMING);
+  // SLOW = listed + verified by the static scan with the timeout-only rule (a violation only costs speed: it runs as TIMING)
+  const classes = loadClasses(PURE_FILE), violated = new Map<string, string[]>(), slowBad = new Map<string, string[]>();
+  for (const f of sel) {
+    const c = classes.get(f);
+    if (c === 'PURE') { const v = pureViolations(ROOT, f); if (v.length) violated.set(f, v); }
+    if (c === 'SLOW') { const v = slowViolations(ROOT, f); if (v.length) slowBad.set(f, v); }
+  }
+  const cls = (f: string) => values['no-pure'] ? 'TIMING' : classOf(f, classes, { heavy: !!TIMEOUT_S[f], pureBad: violated.has(f), slowBad: slowBad.has(f) });
+  const isPure = (f: string) => cls(f) === 'PURE';
+  for (const [f, v] of slowBad) console.log(`  SLOW claim not verified, runs as TIMING: ${f} (mark a timeout-only line '// selftest-slow-ok: <why>', or list it TIMING)\n${v.slice(0, 3).map(x => '      ' + x).join('\n')}`);
   let clockUse = violated.size;
   for (const [f, v] of violated) console.log(`  PURE VIOLATION ${f}: marked pure but uses the clock (add '// selftest-pure-ok: <reason>' on the line, or remove it from tools/selftest-pure.txt)\n${v.slice(0, 5).map(x => '      ' + x).join('\n')}`);
   const t1 = Date.now();
@@ -569,6 +675,7 @@ async function main() {
   const checks = sel.filter(f => args.get(f));
   const notPass: string[] = []; // named again in the summary, so a FAIL is never only in the middle of the log
   const counts: Record<string, number> = { PASS: 0, FAIL: 0, TIMEOUT: 0, SKIP: 0 };
+  st.want = checks.length; st.ran = () => counts.PASS + counts.FAIL + counts.TIMEOUT + counts.SKIP;
   // the heavy checks (TIMEOUT_S: cl / csc builds, timing toys) run one at a time in their own lane beside 3 light workers:
   // all 4 in one pool let both overlap each other and 2 more checks, and under load deadrefs passed 180 s (TIMEOUT) and the
   // rewind toy build passed its 200 s (2026-11-27 / 11-28, on a machine with a game job running)
@@ -589,25 +696,35 @@ async function main() {
   };
   const heavy = (f: string) => !!TIMEOUT_S[f];
   const lockOpts = { file: join(sharedDir(ROOT), 'lock'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, timeoutMs: Number(values['lock-timeout'] ?? 60) * 60_000 };
-  let release = () => {};
   const tPure = Date.now(); let pureS = 0;
-  await runPhases({ files: checks, isPure, lock: lockOpts, noLock: !!values['no-lock'],
-    runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); },
-    onLock: r => { release = r; for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { release(); process.exit(130); }); process.on('exit', () => release()); },
-    runTiming: async fs => { await Promise.all([pool(fs.filter(heavy), 1, check), pool(fs.filter(f => !heavy(f)), 3, check)]); } });
-  const nPure = checks.filter(isPure).length;
-  console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${checks.length - nPure} TIMING (lock)`);
+  const slowN = Math.max(1, Math.floor(availableParallelism() / 4));
+  try {
+    await runPhases({ files: checks, classOf: cls, check, heavy, lock: lockOpts, slowN, noLock: !!values['no-lock'],
+      runPure: async fs => { await pool(fs, Math.max(1, Math.floor(availableParallelism() / 2)), check); pureS = Math.round((Date.now() - tPure) / 1000); } });
+  } catch (e) {
+    console.log(lockFail(e) ?? `FAIL run aborted: ${(e as Error)?.stack?.split('\n').slice(0, 4).join(' | ') ?? e}`);
+    console.log(`self-checks so far: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${checks.length - st.ran()} did not run (run stopped, no stamp)`);
+    st.done = true;
+    for (const pid of RUNNING) killTree(pid);
+    process.exit(1);   // the 'exit' handler releases our lock, slots and tickets
+  }
+  const nPure = checks.filter(isPure).length, nSlow = checks.filter(f => cls(f) === 'SLOW').length;
+  console.log(`phases: ${nPure} PURE (no lock, ${pureS} s), ${nSlow} SLOW (${slowN} slots per machine), ${checks.length - nPure - nSlow} TIMING (exclusive lock per check)`);
   const none = sel.filter(f => NO_SELF_CHECK[f]);
   console.log(`self-checks: ${counts.PASS} PASS, ${counts.FAIL} FAIL, ${counts.TIMEOUT} TIMEOUT, ${counts.SKIP} SKIP`);
+  // a check that did not run is a FAIL, never a silent pass (SKIP only for listed local-only checks)
+  const notRun = checks.length - st.ran();
+  if (notRun > 0) { console.log(`  NOT RUN ${notRun} of ${checks.length} checks did not run`); counts.FAIL += notRun; }
+  st.done = true;
   for (const l of notPass.sort()) console.log(`  NOT PASS ${l}`);
   console.log(`without self-check: ${none.length} listed in NO_SELF_CHECK${unlisted.length ? `, ${unlisted.length} UNLISTED (add a self-check or a NO_SELF_CHECK entry):` : ''}`);
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   try {
     const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
-    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, timingN: checks.length - nPure, at: new Date().toISOString(), selected: sel.length });
+    writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed ? 'changed' : values.only?.length ? 'only' : 'full', base: values.changed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
-  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, timing: checks.length - nPure });
+  stampResult({ pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: !!values.only?.length || !!values.ci, pureViolations: clockUse, pure: nPure, slow: nSlow, timing: checks.length - nPure - nSlow });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length || clockUse) process.exit(1);
 }
 
