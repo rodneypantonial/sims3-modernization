@@ -2,7 +2,7 @@
   "note": "recloud-trigger-1211 CORRECTNESS C2: household untouched while the trigger runs on its own (2026-12-11, docs/416 §4). Branch feature/clouded-recloud-trigger-1211; pair native.clouded-cost-1208y + ts3fixes.recloud-trigger-1211. Bin state apex (Apex latest + RTX Remix bridge). Dry-run clean, NOT RUN, not armed.",
   "gateBranch": "feature/clouded-recloud-trigger-1211",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208y",
+  "agentPackage": "game-copy/ts3agent.package.recloud-trigger-1211",
   "regexCases": {
     "^ts3native 0[.]36[.]341-cc1208y ": {
       "match": [
