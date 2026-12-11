@@ -359,7 +359,8 @@ static const char* ClPageCheck(const u8* hb, DWORD hn, const u8* p, DWORD pn, Cl
     return NULL;
 }
 // DBPF 2.0 index walk (Atlas pagecore.h Dbpf): resource count, -1 when not a complete package; *size = stored size of (type, inst)
-static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size) {
+// loc (optional, docs/1001): [0] file offset, [1] memory size, [2] compression word (0 none, 0xFFFF RefPack) of the match
+static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size, DWORD* loc = NULL) {
     *size = 0;
     if (n < 96 || memcmp(p, "DBPF", 4) || *(const DWORD*)(p + 4) != 2) return -1;
     const DWORD count = *(const DWORD*)(p + 36), isize = *(const DWORD*)(p + 44), ioff = *(const DWORD*)(p + 64);
@@ -384,7 +385,10 @@ static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size) {
         const DWORD off = q[0], fsz = q[1] & 0x7FFFFFFF;
         q += 4;
         if ((ClU64)off + fsz > n) return -1;
-        if (f[0] == type && ((ClU64)f[2] << 32 | f[3]) == inst) *size = fsz;
+        if (f[0] == type && ((ClU64)f[2] << 32 | f[3]) == inst) {
+            *size = fsz;
+            if (loc) loc[0] = off, loc[1] = q[-2], loc[2] = q[-1] & 0xFFFF;
+        }
     }
     return (int)count;
 }
