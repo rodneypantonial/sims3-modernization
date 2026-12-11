@@ -2052,3 +2052,7 @@ rewind; the S1 state equals a Born=0 load for the lots. The S2 smoke pair proves
 The first version (commit 87baa5e7) suspended the threads, copied writable memory and the region map, and on rewind restored
 the region map, memory and contexts; it refused when the thread set changed and only counted unmapped views. 3 rewinds on a
 single-thread toy came back exact. §8 replaces it.
+
+## 61. A held snapshot never crosses a reload (bugfix/clouded-1208z-harness-1212, 2026-12-12)
+
+[verified in queue.ts + selftest] Reload-after-snapshot makes EA's LoadWorld fail (OnWorldLoadFailed before any born list line; docs/370 §220.3a, on the dev branch). queue.ts now checks every rewind-group member: if its own steps from its group cut (`rwCutOf`, 0 for save jobs) contain a main_menu, load_world, load_save, hard picker_play or travel_* step (`reloadStepAfter`, queue-rewind.ts), the job leaves its group and runs fresh; the dry run prints `<job>: rewind: not grouped: step N <cmd> would reload with a snapshot held`. Groups left without a neighbour are dropped. A group cut that already lies after the reload (identical repros share the deepest cut) is unaffected. Self-check pins plus 3 mutants killed (queue-rewind.ts). Repro: `careers-settle-bp-x2` jobs `bp-x2-rewind-off`, `bp-x2-held-a/b` (rewindAt S1) in clouded-1208z-harness-rerun1-1212. The §43 `filesByName` fix concerned the rewind tool's pinned files, not this; whether it is still needed is open (it is not on this path).

@@ -112,6 +112,14 @@ export function snapPlan(held: Snap | undefined, want: Snap | undefined): 'rewin
   if (want.cut === held.cut) return 'rewind';
   return want.steps.slice(held.cut, want.cut).some(s => NOT_IN_WORLD.test(s?.cmd ?? '')) ? (want.leave ? 'leave' : 'fresh') : 'derive';
 }
+// 1208z reload failures (docs/370 §220.3a): a snapshot held while the game quits to the main menu and loads again makes EA's LoadWorld
+// fail (OnWorldLoadFailed before any born list line). '' or the first step from `cut` on that goes to the menu, loads or travels
+// (a soft picker_play loads nothing); a group member with such a step runs fresh (no group, no snapshot) instead of holding one.
+const RELOAD_STEP = /^(main_menu|load_world|load_save|picker_play|travel_\w+)$/;
+export function reloadStepAfter(steps: any[], cut: number): string {
+  const i = steps.findIndex((s, n) => n >= cut && RELOAD_STEP.test(s?.cmd ?? '') && !s.soft);
+  return i < 0 ? '' : `step ${i} ${steps[i].cmd}`;
+}
 // repro.ts --steps a:b (either end may be empty) -> [from, to) within n steps
 export function stepRange(v: string | undefined, n: number): [number, number] {
   if (v === undefined) return [0, n];
@@ -304,6 +312,12 @@ async function selfCheck() {
   const born = (w: string, ...tail: any[]) => [...g1(w), bc('status'), menu, load(w), bc('hold'), play, bc('status'), ...tail];
   const recl = (w: string, ...tail: any[]) => [...g1(w), bc('status'), menu, load(w), play, ...tail];
   assert.deepEqual(playCuts(born('SV')), [4, 9]);
+  // reload while holding a snapshot (docs/370 §220.3a): steps from the cut on; the born prefix (cut 9) holds none, cut 4 does
+  assert.equal(reloadStepAfter(born('SV', bc('x')), 9), '', 'cut after the born Play: the reload is in the prefix');
+  assert.equal(reloadStepAfter(born('SV', bc('x')), 4), 'step 5 main_menu', 'cut after the first Play: menu + load follow');
+  assert.equal(reloadStepAfter([...g1('SV'), { ...play, soft: true }, bc('x')], 4), '', 'a soft Play loads nothing');
+  assert.equal(reloadStepAfter([load('SV'), bc('x')], 0), 'step 0 ' + load('SV').cmd, 'no cut (save job): any load counts');
+  assert.equal(reloadStepAfter([{ cmd: 'travel_to' }], 0), 'step 0 travel_to');
   assert.equal(groupCut([born('SV', bc('npcpick')), born('SV', bc('recloud'))]), 9, 'same born game: cut after the born Play');
   assert.equal(groupCut([born('SV', bc('a')), recl('SV', bc('b'))]), 4, 'hold vs no hold: cut after the first Play');
   assert.equal(groupCut([[...g1('SV'), bc('status', 'x'), menu, load('SV'), bc('hold'), play], born('SV')]), 9, 'notes do not split the prefix');
