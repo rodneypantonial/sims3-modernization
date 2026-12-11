@@ -9662,3 +9662,8 @@ Same columns as §3. Read in our own code on `merge/clouded-cost-1208p` and the 
 
 - [verified, decompiled 1.67] `Lot.GetGangway` / `IsUnoccupiedPortLot` read only the port lot's first `Gangway` and its bound hull; the hull docks at the gangway's own `DockingSlot` (`Gangway.CreateAndDockHouseboat`); every hull-to-port bind goes through `Houseboat.SetPortGangway` (`Helm.MoveToPort.Run`, `Gangway.CreateAndDockHouseboat`, `Houseboat.cs:789/1424`).
 - [inferred] Paging the port in at `SetPortGangway` lands before the hull reaches the dock (it sails after `ReturnToPort` starts), and no other non-Sim moves onto an empty port lot. Check: `ip-pins-keep-gangway-ea169` (gangway keepkind rows, census differs 0), then a forced helm move to a kept port (`cloudedborn: pagein ... why=hull to port`, hull docked, pairing ok).
+
+## 818. Named-warp step 1: only objects with a name of their own are read from away (2026-12-11, docs/370 §217.4, docs/990 §3.6)
+
+- [verified, decompiled 1.67] `DiveWell.GetNamedWarpWell` and `UnderwaterCave.GetNamedDestination` return a random object whose own name (`mDiveWellName`, `IUnderwaterCaveDestination.Name`) equals the source link, over the whole world; closest-type wells read `LotCurrent` only; link and name are set by build-buy interactions (`AddBuildBuyInteractions`).
+- [inferred] Holding every object with a set name (not only names linked at the mark) keeps every named pick equal to vanilla, also after a build-mode link edit, and no other away path reads a link-only source or an unnamed well. Check: `egypt-pins-keep-warp-ea169` (named-warp lines, census differs 0), then a named dive on a world with links (target found, same pick list).

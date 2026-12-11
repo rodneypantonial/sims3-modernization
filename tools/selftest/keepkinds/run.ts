@@ -37,6 +37,9 @@ const mutants: [string, string, string][] = [
   ['gangway kind keeps a bound gangway', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && portWorld && !hhExempt;'],
   ['gangway kind ignores the household rule', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && !hullBound && portWorld;'],
   ['gangway kind ignores the world', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && !hullBound && !hhExempt;'],
+  ['named warp: names ignored (targets cloud)', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && !narrowOn;'],
+  ['named warp ignores the switch', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (named || hhExempt);'],
+  ['named warp ignores the household rule', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (!narrowOn || named);'],
 ];
 for (const [name, from, to] of mutants) {
   must(coreSrc.includes(from), `mutant anchor present: ${name}`);
@@ -78,6 +81,13 @@ must(born.includes('CloudedCore.KeepGangway(CbKeepGwOn(), true, gw.GetHouseboat(
 must(born.includes('"SetPortGangway", new Type[] { typeof(Sims3.Gameplay.Objects.Island.Gangway) }, typeof(CbPortHook), "PortHook", "PortOrig")'), 'hull-to-port trigger patched');
 must(born.includes('if (CbKeepGwOn() && sCbWorldStarted && gangway != null && gangway.LotCurrent != null) CbFirst(gangway.LotCurrent, "hull to port");'), 'hull-to-port pages the port in (switch, live only)');
 must(born.includes('if (r == CloudedCore.kPinned && hbUnit == 0 && CbKeepOn())'), 'houseboat unit lots never become keep rows (§174)');
+// docs/990 §3.6 named-warp step 1: own switch, named check, household gate, one keepkind line per warp lot
+const special = readFileSync(join(SRC, 'CloudedSpecial.cs'), 'utf8');
+must(/kCloudedNamedWarpTargets = true;/.test(inst) && tuning.includes('<kCloudedNamedWarpTargets value="True" />'), 'kCloudedNamedWarpTargets on with clouding (switch + tuning XML)');
+must(special.includes('static bool CbWarpNarrowOn() { return CbKeepOn() && Instantiator.kCloudedNamedWarpTargets; }'), 'named warp needs kCloudedKeepObjects and its own switch');
+must(special.includes('return CloudedCore.WarpHolds(CbWarpNarrowOn(), warp, warp && CbWarpNamed(g), CbWarpExempt(g.LotCurrent));'), 'named warp hold from WarpHolds with the household gate');
+must(special.includes('static bool CbWarpExempt(Lot lot) { return Household.ActiveHousehold == null || (lot != null && lot.Household == Household.ActiveHousehold); }'), 'household / unknown-scope lot exempt');
+must(special.includes('bool warp = CbWarpHolds(g);') && special.includes('CbWarpLines();'), 'mark hold and keepkind lines use the narrowed rule');
 
 if (process.argv.includes('--self-check')) must(mutants.length >= 3, 'self-check: mutants listed');
 console.log(fails === 0 ? 'keepkinds: OK' : `keepkinds: ${fails} FAIL`);

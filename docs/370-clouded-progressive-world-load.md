@@ -9135,6 +9135,33 @@ picks, `SocialTest` boasts, `Vehicle.IsOwnershipMeaningful`) see the real object
   port is a keep row and the require FAILs loudly (not hollow), same picker caveat as §172.6. The trigger itself needs a forced
   hull-to-port repro (not in this queue).
 
+### 217.4 Kind 5: named-warp step 1 (docs/990 §3.6, rank 6: tomb / dive worlds, not counted)
+
+- **Rule.** The §70 `named warp` hold (every lot with a `DiveWell` / `UnderwaterCave` / `IUnderwaterCaveDestination` once the world
+  holds any named link of that kind) now holds a lot only for a **possible named target**: a well or destination whose own name is set
+  (`CloudedCore.WarpHolds(switch, warp, named, hhExempt)`, `CbWarpNamed`: `DiveWell.mDiveWellName`, `IUnderwaterCaveDestination.Name`;
+  an unreadable name field counts as set). Link-only sources and closest-type wells (`LotCurrent.GetObjects<DiveWell>`, lot-local) stop
+  holding. EA's `GetNamedWarpWell` / `GetNamedDestination` match a link against every object's name world-wide and pick at random, so
+  with every named object live the pick list equals vanilla [verified, decompiled 1.67 `DiveWell.cs:1082-1101`,
+  `UnderwaterCave.cs:1377-1396`].
+- **Any set name, not only linked names.** docs/990 §3.6 says "name matched by some source link"; a link can be set later in build
+  mode (`DiveWell` / `UnderwaterCave` set-link interactions are build-buy interactions on the active, loaded lot), and it can only
+  match an object that has a name, so holding every named object stays exact under such edits; holding only the names linked at the
+  mark would not [inferred, ledger §818]. Step 2 (keep row with the targets + page-in when a dive starts) is not built: divers are
+  mostly household Sims in tombs (docs/990 §3.6).
+- **Line.** One per lot with warp objects at the mark: `keepkind: lot=0x.. kind=named warp kept=<named, still holding>
+  clouded=<warp objects no longer holding>` (not a keep row: a held lot stays whole, a freed lot clouds by the other rules).
+- **Household.** On the active household's lot, and on every lot while the household is unknown (`CbWarpExempt`), every warp object
+  holds as before. Results for every Sim are unchanged (the narrowing only drops holds no EA path reads).
+- **Switch.** `kCloudedNamedWarpTargets` (default **on** with clouding, needs `kCloudedKeepObjects`); off = §70 hold as before.
+- **Offline proof.** `cloudedcensus` (WarpHolds cases); `keepkinds` glue: named-target lists equal for every link and every name (a
+  later build-mode link), sources / closest wells cloud, switch off and unknown household = warp lots whole; 3 more mutants die (names
+  ignored, switch ignored, household rule ignored); hook shape (switch, `WarpHolds` with the household gate, mark lines).
+- **Queue.** `ea-pins-keep-1211` job `egypt-pins-keep-warp-ea169` (Al Simhara sweep, roundtrip census) requires `keepkind ... kind=named
+  warp` and `settings on: kCloudedNamedWarpTargets`. No line = Al Simhara holds no named link (I-660-S03, docs/990 §6 Q4): a FAIL that
+  answers the census question, not a code fault.
+
 ### 217.9 Not built yet
 
-Named-warp step 1 (docs/990 §4 order).
+Named-warp step 2 (keep row with the targets + page-in on dive start; docs/990 §3.6) and the WeatherStone keep row (docs/990 §3.7, other
+lane).

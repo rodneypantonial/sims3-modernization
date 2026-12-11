@@ -9,9 +9,10 @@ using Ts3Fixes;
 
 static class KeepKindsTest
 {
-    sealed class Obj { public int Id; public int Lot; public string Type; public int Parent = -1; public int Price; public int Dead; public bool Giver; public bool Bound; public string[] Chain; public string[] Types { get { return Chain ?? new[] { Type }; } } public bool Urn { get { return Type == "Urnstone"; } } public bool Vehicle { get { return Type == "Car" || Type == "Bicycle" || Type == "Broom"; } } }
+    sealed class Obj { public int Id; public int Lot; public string Type; public int Parent = -1; public int Price; public int Dead; public bool Giver; public bool Bound; public string Name; public string Link; public bool Warp { get { return Type == "DiveWell" || Type == "Cave"; } } public string[] Chain; public string[] Types { get { return Chain ?? new[] { Type }; } } public bool Urn { get { return Type == "Urnstone"; } } public bool Vehicle { get { return Type == "Car" || Type == "Bicycle" || Type == "Broom"; } } }
     sealed class LotM { public int Id; public bool Home; public bool ActiveHh; }
 
+    static bool sWarpOn = true;   // docs/990 §3.6 kCloudedNamedWarpTargets
     static bool sGwOn = true, sHhSails = false, sIp = true;   // docs/990 §3.4: gangway switch, household / selected Sim on a houseboat, Isla Paradiso
     static int sFail;
     static void Check(bool ok, string what) { if (!ok) { sFail++; Console.WriteLine("FAIL " + what); } else Console.WriteLine("ok   " + what); }
@@ -25,6 +26,7 @@ static class KeepKindsTest
         foreach (LotM l in lots)
         {
             List<Obj> objs = world.Where(o => o.Lot == l.Id).ToList();
+            bool wellLinks = world.Any(o => o.Type == "DiveWell" && !string.IsNullOrEmpty(o.Link)), caveLinks = world.Any(o => o.Type == "Cave" && !string.IsNullOrEmpty(o.Link));
             int n = objs.Count;
             int[] parent = new int[n]; bool[] kind = new bool[n], pins = new bool[n];
             bool hhExempt = !activeKnown || l.ActiveHh;
@@ -33,7 +35,8 @@ static class KeepKindsTest
             for (int i = 0; i < n; i++)
             {
                 Obj o = objs[i];
-                pins[i] = (o.Vehicle && l.Home) || o.Urn || (o.Giver && !l.Home) || o.Type == "Gangway" || o.Type == "Houseboat";   // Gangway / Houseboat: class pins   // OwnableHold(resident, ...) != null; an urn pins (UrnLift off with the urn kind)
+                pins[i] = (o.Vehicle && l.Home) || o.Urn || (o.Giver && !l.Home) || o.Type == "Gangway" || o.Type == "Houseboat"
+                    || CloudedCore.WarpHolds(sWarpOn, o.Warp && (o.Type == "DiveWell" ? wellLinks : caveLinks), !string.IsNullOrEmpty(o.Name), hhExempt);   // §70 named-warp hold   // Gangway / Houseboat: class pins   // OwnableHold(resident, ...) != null; an urn pins (UrnLift off with the urn kind)
                 kind[i] = CloudedCore.KeepVehicle(switchOn, o.Vehicle, l.Home, hhExempt) || CloudedCore.KeepUrn(urnOn, o.Urn, hhExempt)
                     || (CloudedCore.KeepRoleKind(setsOn, o.Giver, o.Types, partners, hhExempt || l.Home) != null)
                     || (o.Type == "Gangway" && CloudedCore.KeepGangway(sGwOn, true, o.Bound, sIp, hhExempt || sHhSails));
@@ -81,12 +84,24 @@ static class KeepKindsTest
     // a hull sailing back to its bound port moves onto that lot: the whole port must be live when it arrives
     static string BoundPorts(List<Obj> w, List<Obj> world) { return string.Join(",", world.Where(g => g.Type == "Gangway" && g.Bound).SelectMany(g => world.Where(o => o.Lot == g.Lot)).Where(o => w.Contains(o)).Select(o => o.Id).OrderBy(x => x)); }
 
+    // DiveWell.GetNamedWarpWell / UnderwaterCave.GetNamedDestination: every object of the kind whose name equals the link (any lot)
+    static string Named(List<Obj> w, string type, string link) { return string.Join(",", w.Where(o => o.Type == type && o.Name == link).Select(o => o.Id).OrderBy(x => x)); }
+    // every link a source has now, and every name a build-mode link could be set to later
+    static bool WarpsEqual(List<Obj> w, List<Obj> world)
+    {
+        foreach (string t in new[] { "DiveWell", "Cave" })
+            foreach (string n in world.Where(o => o.Type == t).SelectMany(o => new[] { o.Link, o.Name }).Where(x => !string.IsNullOrEmpty(x)).Distinct())
+                if (Named(w, t, n) != Named(world, t, n)) return false;
+        return true;
+    }
+
     static int Main()
     {
         List<LotM> lots = new List<LotM> {
             new LotM { Id = 1, Home = true }, new LotM { Id = 2, Home = true }, new LotM { Id = 3, Home = false },
             new LotM { Id = 4, Home = true, ActiveHh = true }, new LotM { Id = 5, Home = false }, new LotM { Id = 6 }, new LotM { Id = 7 }, new LotM { Id = 8 },
-            new LotM { Id = 9 }, new LotM { Id = 10 }, new LotM { Id = 11 } };
+            new LotM { Id = 9 }, new LotM { Id = 10 }, new LotM { Id = 11 },
+            new LotM { Id = 12 }, new LotM { Id = 13 }, new LotM { Id = 14 }, new LotM { Id = 15 }, new LotM { Id = 16 } };
         List<Obj> world = new List<Obj> {
             new Obj { Id = 10, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 11, Lot = 1, Type = "Car", Parent = 10, Price = 900 },
             new Obj { Id = 12, Lot = 1, Type = "ParkingSpace" }, new Obj { Id = 13, Lot = 1, Type = "Car", Parent = 12, Price = 400 },
@@ -108,7 +123,12 @@ static class KeepKindsTest
             new Obj { Id = 81, Lot = 8, Type = "ShowFloor" }, new Obj { Id = 82, Lot = 8, Type = "ShowStageRig" }, new Obj { Id = 83, Lot = 8, Type = "Chair" },
             new Obj { Id = 90, Lot = 9, Type = "Gangway" }, new Obj { Id = 91, Lot = 9, Type = "MooringPost" }, new Obj { Id = 92, Lot = 9, Type = "Bench" },
             new Obj { Id = 100, Lot = 10, Type = "Gangway", Bound = true }, new Obj { Id = 101, Lot = 10, Type = "Bench" },
-            new Obj { Id = 110, Lot = 11, Type = "Gangway", Bound = true }, new Obj { Id = 111, Lot = 11, Type = "Houseboat" }, new Obj { Id = 112, Lot = 11, Type = "Bench" } };
+            new Obj { Id = 110, Lot = 11, Type = "Gangway", Bound = true }, new Obj { Id = 111, Lot = 11, Type = "Houseboat" }, new Obj { Id = 112, Lot = 11, Type = "Bench" },
+            new Obj { Id = 120, Lot = 12, Type = "DiveWell", Link = "A" }, new Obj { Id = 121, Lot = 12, Type = "Bench" },
+            new Obj { Id = 130, Lot = 13, Type = "DiveWell", Name = "A" }, new Obj { Id = 131, Lot = 13, Type = "DiveWell", Name = "Z" }, new Obj { Id = 132, Lot = 13, Type = "Bench" },
+            new Obj { Id = 140, Lot = 14, Type = "DiveWell" }, new Obj { Id = 141, Lot = 14, Type = "Bench" },
+            new Obj { Id = 150, Lot = 15, Type = "Cave", Name = "B" }, new Obj { Id = 151, Lot = 15, Type = "Bench" },
+            new Obj { Id = 160, Lot = 16, Type = "Cave", Link = "B" }, new Obj { Id = 161, Lot = 16, Type = "Bench" } };
 
         List<Obj> clouded = Cloud(lots, world, true, true);
         Check(AllVehicles(clouded) == AllVehicles(world), "GetObjects<Vehicle> world-wide: same answer with homes clouded");
@@ -139,6 +159,13 @@ static class KeepKindsTest
         sIp = false; List<Obj> notIp = Cloud(lots, world, true, true); sIp = true;
         Check(notIp.Any(o => o.Id == 92), "not Isla Paradiso: ports stay whole");
         Check(Ports(clouded.Where(o => o.Lot != 9).ToList()) != Ports(world), "mutant: empty port clouded whole is caught");
+        // docs/990 §3.6 named-warp step 1: named targets hold (also names no link uses yet: build-mode links), sources and closest wells cloud
+        Check(WarpsEqual(clouded, world), "GetNamedWarpWell / GetNamedDestination: same targets for every link and every name");
+        Check(!clouded.Any(o => o.Id == 121 || o.Id == 141 || o.Id == 161), "link-only sources and closest wells cloud (gain)");
+        sWarpOn = false; List<Obj> warpOff = Cloud(lots, world, true, true); sWarpOn = true;
+        Check(WarpsEqual(warpOff, world) && warpOff.Any(o => o.Id == 121) && warpOff.Any(o => o.Id == 141), "kCloudedNamedWarpTargets off: every warp lot whole");
+        Check(world.Where(o => o.Lot >= 12).All(o => Cloud(lots, world, true, false).Contains(o)), "active household unknown: every warp lot whole");
+        Check(!WarpsEqual(clouded.Where(o => o.Id != 131).ToList(), world), "mutant: a named target no link uses yet clouded is caught");
         // docs/990 §3.5 urnstone kind
         Check(Urns(clouded) == Urns(world), "GetObjects<Urnstone> pickers: same list with cemetery + homes clouded");
         foreach (int d in new[] { 701, 702, 703, 704 }) Check(DeadFound(clouded, d) == DeadFound(world, d), "dead Sim " + d + " found through its urn");

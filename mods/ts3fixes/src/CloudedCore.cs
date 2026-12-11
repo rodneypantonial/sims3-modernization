@@ -792,6 +792,16 @@ namespace Ts3Fixes
         {
             return switchOn && isGangway && !hullBound && portWorld && !hhExempt;
         }
+        // docs/990 §3.6 / docs/370 §217.4 named-warp step 1 (kCloudedNamedWarpTargets): a warp object (Warp: the world holds a named link
+        // of its kind) still holds its lot only when it can be a named target: its own name is set (EA's GetNamedWarpWell /
+        // GetNamedDestination match a source's link against the name of every DiveWell / IUnderwaterCaveDestination, any lot, random
+        // pick) [V decompiled 1.67 DiveWell.cs:1082-1101, UnderwaterCave.cs:1377-1396]. Any set name counts, not only names linked at
+        // the mark: a link set later in build mode can only name an object that has a name. Sources without a name and closest-type
+        // wells (lot-local) stop holding. hhExempt (the household's lot, or the household unknown): every warp object holds as before.
+        public static bool WarpHolds(bool narrowOn, bool warp, bool named, bool hhExempt)
+        {
+            return warp && (!narrowOn || named || hhExempt);
+        }
         // urns keep the de-sim lift too (an NPC home's family graves; a ghost spawned by a kept urn is a Sim on the lot: page-in)
         public static bool KeepDesim(string kinds)
         {
