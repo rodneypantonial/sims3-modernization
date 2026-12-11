@@ -9950,3 +9950,15 @@ Status 2026-12-11: S1 + S2 built on `feature/far-clouding-1208y-1211` (counters 
 | I-835-1 | 1004 §0 | A save with these alarms, loaded without our mod, has every held NPC back within 30 sim-min | V-835-1, V-835-2 | docs/1004 stage 1 | every NPC exists once | one missing | open |
 | I-835-2 | 1004 §2 | A script Sim record with no native row loads as a Sim with no object | bind path, docs/26 §1.2 | none planned (way b dropped) | - | - | open |
 | I-835-3 | 1004 §6 | The fallback costs enough (300 ms and 5% of a save) to be worth replacing | one run: 1 held NPC, save 31.3 s | docs/1004 stage 0 | over both | under either: keep the fallback | open |
+
+## 836. Additions 2026-12-11 (docs/handoff/desimsave-1211.md, NPCs made before a save)
+
+- V-836-1 [verified, decompiled] A leftover fade alarm cannot destroy the remade Sim: the timer's callback is bound to the OLD Sim
+  object and destroys that object's own id; `GameObject.Dispose` clears it (`AlarmManager.OnDispose` nulls the callback),
+  `AlarmManager.Write` skips null callbacks, and `Simulate` drops a timer whose target has no proxy.
+- V-836-2 [verified, V-631-10 + decompiled] `Sim.Destroy` leaves `SimDescription.CreatedSim` set until the next script tick's drain,
+  and `SimDescription.Instantiate` returns a non-null `CreatedSim` as it is. So destroy + remake in one frame remakes nothing.
+- I-836-1 [inferred] `Simulator.Sleep(0)` inside the save forwarders runs that drain before it returns (EA itself sleeps there before
+  `SaveTravel`, GameStates.cs:1642). Test: mid-fade save repro logs `desimsave: ... refused 0 simless-by-us 0`, N > 0.
+- I-836-2 [inferred] `Objects.IsValid` is false right after `Destroy` (native map only, V-660-60c) and true for every live Sim.
+  Test: no `save REFUSED` line in the same repro.

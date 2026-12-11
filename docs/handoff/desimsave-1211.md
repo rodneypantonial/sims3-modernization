@@ -80,3 +80,13 @@ Live repros for the next agent:
 4. Two saves in one shift: no double pay. Save As, autosave, save-and-quit: one line each.
 5. Forced make failure: dialog, no file change; next save works.
 6. Kept save `game-copy/evidence-1211/CloudedFar-bp.sims3`: Wayne Bumble: census, page his home in, he is made after the page-in ends.
+
+# Handoff 4 (2026-12-11, fourth agent)
+Built and registered: `ts3fixes.package.desimsave-1211` (sha256 f7be8cd4603c..., also `game-copy/ts3fixes.package.desimsave-1211`). Compiles; unloaddesim selftest passes, 51/51 mutants killed and recorded. NOT run; full selftest-all and gate-check not run.
+- Fade alarm: NO, it cannot destroy the remade Sim [verified, ledger V-836-1]; the remake also removes it.
+- A worse hole in the same place, fixed: EA disposes a destroyed Sim one tick late, so a Sim caught mid-fade still looked present, was not remade, and no line said so (V-836-2). The make waits up to three `Sleep(0)` for it; still pending = refused (game save) or logged (travel).
+- Second hole, fixed: an EA `Instantiate` on a fading Sim returned that Sim and ended our claim, so the save forgot it.
+- Travel: same three tries as a game save, then a log line and the write; `UdReinstate` makes the NPC on return. Never blocked.
+- Not fixed, not cheap: after a load, a remade Sim walks home and pages its clouded home in. The save holds no mod data, so nothing tells it from a normal street walker, and taking every unseen street NPC would thin the world. Cost: extra page-ins, no loss.
+- Limit: a file saved mid-fade by an earlier clouding test build still loses that Sim within one sim-minute of the load, after the load census ran. Those builds were never released. Its description stays, and the next load makes the Sim.
+Checks for the live run: I-836-1 and I-836-2 (the `Sleep(0)` drain and `Objects.IsValid`).

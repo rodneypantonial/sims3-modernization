@@ -27,7 +27,11 @@ const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const t4 = readFileSync(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = readFileSync(join(SRC, 'FarTake.cs'), 'utf8'), fp = readFileSync(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = readFileSync(join(SRC, 'Instantiator.cs'), 'latin1');
+const ds = readFileSync(join(SRC, 'DesimSave.cs'), 'utf8');
 const shape: [string, boolean][] = [
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 3 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
+  ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
   ['household rule IsPlayerSim (unknown = household: null description)', /s == null \|\| s\.SimDescription == null \|\| IsPlayerSim\(s\)/.test(ud)],
   ['cancel before walk-off or fade', ud.indexOf('CancelAllInteractions()') >= 0 && ud.indexOf('CancelAllInteractions()') < ud.indexOf('Terrain.GoHere')],
@@ -97,11 +101,12 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
-    ['save: second group skipped', 'if (!ids.Contains(id)) ids.Add(id);', '', 'core'],
+    ['save: second group skipped', 'if (!ids.Contains(id)) ids.Add(id);', ';', 'core'],
     ['save: household made', 'return Reinstate(hasSim, player, false, away', 'return Reinstate(hasSim, false, false, away', 'core'],
     ['save: one try', 't <= kSaveTries && !ok', 't <= 1 && !ok', 'core'],
     ['save: both lists twice', 'if (!ids.Contains(id)) ids.Add(id);', 'ids.Add(id);', 'core'],
-    ['save: no read-back', 'if (rule(id) == kRsYes) n.Left++;', '', 'core'],
+    ['save: no read-back', 'if (rule(id) == kRsYes) n.Left++;', ';', 'core'],
+    ['save: written with one Sim-less', 'return left && !travel;', 'return false;', 'core'],
     ['save: travel refused', 'return left && !travel;', 'return left;', 'core'],
     ['save: resume household', 'return ours && !player && !seen', 'return ours && !seen', 'core'],
     ['save: resume seen', 'return ours && !player && !seen', 'return ours && !player', 'core'],

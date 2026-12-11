@@ -37,7 +37,16 @@ namespace Ts3Fixes
             catch (Exception) { }
         }
         // any creation of the Sim ends our claim: if EA removes it later, that is EA's
-        static void DsBuilt(SimDescription d) { if (d != null && sDs.Count > 0) sDs.Remove(d.SimDescriptionId); }
+        static void DsBuilt(SimDescription d)
+        {
+            DsRec r;
+            if (d == null || !sDs.TryGetValue(d.SimDescriptionId, out r)) return;
+            if (r.Old != null && d.CreatedSim == r.Old) return;   // EA's Instantiate gave back the Sim still fading: the fade alarm will take it, so the claim stays
+            sDs.Remove(d.SimDescriptionId);
+        }
+        // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
+        static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
+        static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
         static void DsReset() { sDs.Clear(); sDsResume.Clear(); }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
@@ -48,14 +57,14 @@ namespace Ts3Fixes
             try
             {
                 Lot home = d == null ? null : DsHome(d);
-                return UD.SaveDecide(d == null || d.CreatedSim != null, IsPlayerDesc(d), home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
+                return UD.SaveDecide(d == null || DsHasSim(d), IsPlayerDesc(d), home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
                     d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend));
             }
             catch (Exception) { return UD.kRsScope; }   // unreadable = unknown scope = household: EA's
         }
 
         // try 1: footpath beside the home; later tries: the home's entry point (the Instantiate hook pages a clouded home in)
-        static bool DsMake(SimDescription d, int attempt, bool travel)
+        static bool DsMake(SimDescription d, int attempt)
         {
             sNoYield++;
             try
@@ -65,9 +74,9 @@ namespace Ts3Fixes
             }
             catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
             finally { sNoYield--; }
-            if (d.CreatedSim != null) return true;
-            if (attempt == 2 && !travel) { try { Simulator.Sleep(0); } catch (Exception) { } }
-            return d.CreatedSim != null;
+            if (DsHasSim(d)) return true;
+            if (attempt == 2) { try { Simulator.Sleep(0); } catch (Exception) { } }
+            return DsHasSim(d);
         }
 
         // the far career's pay and level apply now: the normal hand-back pass waits out a save, so the write would miss them
@@ -94,9 +103,14 @@ namespace Ts3Fixes
                 try
                 {
                     Sim s = e.Value.Old;
-                    if (s != null && !s.HasBeenDestroyed && e.Value.D.CreatedSim == s && !UdPlayer(s)) s.Destroy();
+                    if (s == null || e.Value.D.CreatedSim != s || UdPlayer(s)) continue;
+                    if (!DsDoomed(e.Value.D)) s.Destroy();
+                    AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file
                 }
                 catch (Exception) { }
+            // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
+            for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => !IsPlayerDesc(r.D) && DsDoomed(r.D)); k++)
+                try { Simulator.Sleep(0); } catch (Exception) { break; }
             UhTick();   // a far take whose Sim just went becomes a far record (its car with it)
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>();
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc) desc[e.Key] = e.Value;
@@ -107,7 +121,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = desc[id];
                 DsRec r = new DsRec(); r.D = d; r.Far = sFt4Desc.ContainsKey(id); r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
-                if (!DsMake(d, attempt, travel)) { if (attempt == UD.kSaveTries) names += (names.Length > 0 ? ", " : "") + d.FullName; return false; }
+                if (!DsMake(d, attempt)) { if (attempt == UD.kSaveTries) names += (names.Length > 0 ? ", " : "") + d.FullName; return false; }
                 sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
                 try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + d.FullName); }
                 r.Old = d.CreatedSim; sDsResume[id] = r;
